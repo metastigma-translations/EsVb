@@ -901,6 +901,16 @@ These FT4 findings do not resolve the primitive type or field meanings of the te
 - **Important boundary:** this is a strong explanation of the 11 logical movie entries, not yet a byte-level proof that the US disc has exactly 11 independent MDEC streams. The current supplied archive is the Japanese `Epica Stella` set only; its confirmed XA payload has three MDEC sequences. To prove the US physical-file/sector layout, inspect the actual `SLUS-01070` disc image and compare its XA extents, MDEC frame headers, and movie-selection tables. Do not infer the physical layout from the unlock list alone.
 - References: [Vanguard Bandits walkthrough — route rewards and Bloopers 1–9](https://gamefaqs.gamespot.com/ps/199182-vanguard-bandits/faqs/9149); [RPGClassics Vanguard Bandits shrine — Opening Movie option and lyric changes](https://shrines.rpgclassics.com/psx/vanguard/starting.shtml); [GameFAQs release data — US Working Designs release / SLUS-01070](https://gamefaqs.gamespot.com/ps/199182-vanguard-bandits/data).
 
+### Audio localization comparison and North American XA extras
+
+- Two major vocal tracks have distinct English performances and lyrics, not merely dubbed dialogue: `Believe My Heart` (Yuko Nagashima / Kōji Niikura in Japanese; Jennifer Stigile / Victor Ireland in English) and `Together` (Ai Maeda / Chiyomaru Shikura in Japanese; Shiya Almeda / Victor Ireland in English). Their compositions remain by Kōji Niikura and Chiyomaru Shikura respectively.
+- `Tomorrow to Start` remains credited to Yukiko Mannaka with Chiyomaru Shikura lyrics and Masafumi Takada composition; no separate English vocal/lyric credits were found. Treat retention of the Japanese vocal as probable, pending direct audio comparison.
+- The Japanese 34-track OST includes the vocal/short versions and the same main instrumental score. A 36-file game-rip list includes both Japanese and English versions of `Believe My Heart` and `Together`. No evidence found for a wholesale re-composition of the background score.
+- The fan-maintained XA list for the North American release identifies: `Believe My Heart (Blooper version)`, `The Final Battle` (`Together` plus Faulkner/Bastion dialogue), `2nd Title Screen Theme`, `Promotional Video Song`, `Tomorrow`, and `Bells`. Exact mapping to BIN XA audio IDs 5–17 is open.
+- The user screenshot shows 13 XA audio objects `[5]–[17]` and 11 video objects `[18]–[28]`. Their displayed durations are recorded in HANDOFF; ID-to-track mapping remains open.
+- English guide unlocks: Cecilia Empire → Believe/Together/The Battle/Tomorrow; good Kingdom ending → Ballad/Fanfare/Bells; Ruin → normal opening + Bloopers 1–3 + Introduction Movie; Sadira Empire → Bloopers 4–8; bad Kingdom → Blooper 9.
+- A contemporaneous mini-FAQ says the Japanese version's advertisement-style second opening was omitted in the English release. The US 11-video count is consistent with normal opening + Bloopers 1–9 + Introduction Movie, but individual XA video IDs still require frame-level matching.
+
 ## Next research tasks
 
 1. Establish the runtime caller/entry path for range setup APIs `0x8001433C` and `0x80014438`; identify the caller-supplied `$a2` Setfilter channel and the channel/extent selected for each CD-XA stream.
