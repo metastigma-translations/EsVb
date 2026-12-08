@@ -1088,9 +1088,30 @@ Callback-slot follow-up commits: `docs/HANDOFF.md` — `6ce95d98d9214f17c3033226
 - Trace the loader that reads resource IDs 0–3 and determine their runtime code/data placement; identify which resource is resident when each selector call is executed.
 - Trace the state values and payload fields feeding dynamic selector indices at resource 1 `+0x03EAC`, `+0x18304` and resource 3 `+0x09BE4` / `+0x0F1AC`.
 - Map selector index/channel/flags to the corresponding XA audio sequence and determine the caller that observes `0x80063AE0==2` and removes the persistent callback.
+## 2026-12-09 checkpoint: overlay code acknowledges XA state 2 and rearms the callback
+
+### Confirmed
+
+- `0x80014618` is a direct getter for active-state global `0x80063AE0`; it returns the current 32-bit state unchanged.
+- In code-bearing resource 1, the selector call with index 36 / flags 1 at payload offset `+0x18248` is followed by repeated `0x80014618` polling until `$v0==2` (`+0x1826C..+0x18274`), then the overlay calls `0x800144E8` at `+0x182AC`. A similar pattern follows selector index 56 (`+0x19BDC` → poll at `+0x19C00..+0x19C08` → `0x800144E8` at `+0x19C10`) and index 52 (`+0x19D28` → poll at `+0x19D4C..+0x19D54` → `0x800144E8` at `+0x19D5C`).
+- `0x800144E8` does not remove a callback. If active state `0x80063AE0` is nonzero, it clears bit 0 of `0x80063AF0` (`flags &= 0xFFFE`), changes phase `0x80063AE4` from 26 to 7 or from 25 to 5, and sets active state `0x80063AE0=1`. It does not call `0x8001300C` and does not modify the callback queue.
+- The same helper is called after state-2 polling in resource 0 (`+0x0BAD0` after setup through `0x8001433C` at `+0x0BAB0`) and resource 1 (`+0x013C8` after `0x8001433C` at `+0x013A4`). The resource-1 selector sequences above confirm this is also used after `0x800212D0` starts.
+- This establishes a two-stage use of flags bit 0: a selector call with `$a1=1` enters the seek-related phases; once the overlay observes active state 2 it calls `0x800144E8`, which clears the one-shot bit and restarts the state machine from phase 7 (or 5). After that re-arm, the state machine no longer takes the bit-0 `CdlSeekL` branch. This explains why six of the seven recovered selector call sites pass flags 1, while one resource-3 call site passes flags 0.
+- The callback record is persistent (flags 3) and remains in `0x800639E0` when state 2 is observed. `0x800144E8` only rearms the phase/active state; actual callback removal remains the explicit `0x8001300C(0x80013F88)` in terminal phase 24 or stop helper `0x80014560`.
+- The inspected resource 0/1 overlays call `0x800144E8` after state-2 polling, but the complete resource payloads 0–3 contain no direct `JAL 0x80014560`. No external stop-helper call has been established from these overlay code sections.
+
+### Inferred
+
+- For the resource-1 selector events, `$a1=1` is used as a one-shot seek stage before the state machine is rearmed to its phase-7 read path. `$a1=0` starts without that initial seek stage. The phase and flag changes directly support this interpretation; the exact media-level meaning of the requested seek position remains dependent on the selector's range calculation.
+
+### Open
+
+- Identify the fixed runtime load addresses and loader for code-bearing resource payloads 0–3; the direct selector calls are confirmed in the raw payloads, but their loader/overlay activation chain is not yet traced.
+- Trace the remaining resource-2/3 state-2 handling and determine which paths let phase 24 remove the persistent callback versus explicitly rearm it.
+- Map dynamic selector indices from script/event data to the corresponding XA audio range/channel and replacement-asset manifest.
 ## Immediate next action
 
-Resolve the remaining XA runtime gaps: (1) trace the loader/runtime placement for code-bearing resource IDs 0–3 and identify which resource context executes the recovered `0x800212D0` call sites; (2) find the runtime owner that reacts to `0x80063AE0==2` and invokes callback removal after XA completion; (3) determine whether external callback/CD completion logic clears SPUCNT bit 0 after stop/error, and whether `0x8001433C` has any non-direct caller.
+Resolve the remaining XA runtime gaps: (1) trace the loader/runtime placement for code-bearing resource IDs 0–3 and identify which resource context executes the recovered `0x800212D0` call sites; (2) trace the resource-2/3 state-2 paths and identify which overlay events reach terminal phase 24 rather than the `0x800144E8` rearm path; (3) determine whether external callback/CD completion logic clears SPUCNT bit 0 after stop/error, and whether `0x8001433C` has any non-direct caller.
 
 VAB body-DMA evidence commits: `docs/HANDOFF.md` — `f3a43e6e3b54622fa940d5303016d267ccd84f87`; `docs/RESEARCH_STATUS.md` — `d814e56a83dd0038e8b419a94c39e55f90ff7422`.
 Indirect-dispatch candidate checkpoint commits: `docs/HANDOFF.md` — `d9e39aa3a1b64e1e57f05ec353165361890ea3f1`; `docs/RESEARCH_STATUS.md` — `62bef34d0687cbb82e42b461970f6ed587528bbe`.
