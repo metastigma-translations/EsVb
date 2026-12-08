@@ -55,13 +55,13 @@ The executable contains the labels `SCSFONT` and `W_FONT` at file offsets `0xA4C
 
 At virtual address `0x80016EC4`, the code begins the first font-resource setup:
 
-1. Requests a `0xF000)-byte buffer through helper `0x80013418`, passing the `SCSFONT` label pointer.
+1. Requests a `0xF000`-byte buffer through helper `0x80013418`, passing the `SCSFONT` label pointer.
 2. Passes resource ID 5 and the returned buffer to helper `0x800148FC`.
 3. Stores the resulting pointer at `0x80066590`.
 
 At `0x80016EE8`, the second setup follows:
 
-1. Requests a `0x7800)-byte buffer through helper `0x80013418`, passing the `W_FONT` label pointer.
+1. Requests a `0x7800`-byte buffer through helper `0x80013418`, passing the `W_FONT` label pointer.
 2. Passes resource ID 6 and the returned buffer to helper `0x800148FC`.
 3. Stores the resulting pointer at `0x80066598`.
 
