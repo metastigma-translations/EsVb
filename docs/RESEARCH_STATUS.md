@@ -49,25 +49,90 @@ The first payload begins at offset `0x1800`. The table entries relevant to font 
 
 These values were read directly from the container index.
 
-## Font-resource initialization: confirmed instruction flow
+## Font-resource initialization and loader disassembly
 
 The executable contains the labels `SCSFONT` and `W_FONT` at file offsets `0xA4C` and `0xA54`, respectively. Under the PS-X EXE load mapping, these correspond to addresses `0x8001024C` and `0x80010254`.
 
-At virtual address `0x80016EC4`, the code begins the first font-resource setup:
+### Call site at `0x80016EC4`
 
-1. Requests a `0xF000`-byte buffer through helper `0x80013418`, passing the `SCSFONT` label pointer.
-2. Passes resource ID 5 and the returned buffer to helper `0x800148FC`.
-3. Stores the resulting pointer at `0x80066590`.
+The call-site sequence is directly confirmed by MIPS disassembly:
 
-At `0x80016EE8`, the second setup follows:
+| Instruction address | Operation |
+|---|---|
+| `0x80016EC4` | `$a0 = 0xF000` |
+| `0x80016EC8–0x80016ED0` | `$a1 = 0x8001024C`; call `0x80013418` |
+| `0x80016ED4` | `$a0 = 5` |
+| `0x80016ED8` | `$a1 = $v0` (allocated destination) |
+| `0x80016EE0` | call `0x800148FC`; store destination pointer at `0x80066590` |
+| `0x80016EE8` | `$a0 = 0x7800` |
+| `0x80016EEC–0x80016EF4` | `$a1 = 0x80010254`; call `0x80013418` |
+| `0x80016EF8` | `$a0 = 6` |
+| `0x80016EFC` | `$a1 = $v0` (allocated destination) |
+| `0x80016F04` | call `0x800148FC`; store destination pointer at `0x80066598` |
 
-1. Requests a `0x7800`-byte buffer through helper `0x80013418`, passing the `W_FONT` label pointer.
-2. Passes resource ID 6 and the returned buffer to helper `0x800148FC`.
-3. Stores the resulting pointer at `0x80066598`.
+### Helper `0x80013418`: heap allocation
 
-The instruction sequence and resource-index arithmetic in helper `0x800148FC` support identifying it as the resource-container loading path: it indexes records using `resource_id * 8`, reads offset and size, and uses the container base. The helper's complete semantic contract and all callers still need to be documented.
+This helper is an allocator, not a resource reader.
 
-Important distinction: `0xF000` and `0x7800` are requested buffer sizes; they are not the resource payload sizes. The indexed payload sizes are 36,128 and 13,266 bytes respectively.
+Confirmed from its instructions:
+
+- Input `$a0` is the requested byte count.
+- The count is rounded up to a 4-byte boundary.
+- The allocator adds `0x18` bytes of block metadata/overhead.
+- It operates on the heap descriptor rooted at global `0x80063A40`, checks the current block and follows the free-block link when necessary.
+- It calls `0x80030280` while setting up the selected block.
+- The returned `$v0` points to the usable allocation at the block address plus `0x18`.
+- The call site passes the label address in `$a1`, but this function body does not read `$a1`; do not treat that label as a proven allocator feature.
+
+Thus `0xF000` and `0x7800` are allocation sizes, not the sizes of the font payloads.
+
+### Helper `0x800148FC`: resource read by index
+
+The helper accepts:
+
+- `$a0`: zero-based resource ID.
+- `$a1`: destination buffer.
+
+Its disassembly shows the following path:
+
+1. Saves the ID and destination pointer.
+2. Calls `0x80015388` with the destination pointer. That helper clears the 0x400-byte scratchpad region at `0x1F800000` and initializes the shared CD-transfer state, including the destination pointer stored at `0x80066450`.
+3. Computes the resource record address as `0x80063AF8 + resource_id * 8`.
+4. Reads the record's first word as the byte offset and its second word as the resource size.
+5. Reads the base disc LBA from `0x80065AF8`.
+6. Computes the resource's starting LBA as `base_LBA + (resource_offset >> 11)`; the shift is consistent with the 0x800-byte PS1 CD data-sector size.
+7. Converts the LBA to the three-byte CD position format through helper `0x8003E33C`.
+8. Issues CD-ROM Setloc (`0x02`) and ReadN (`0x06)) commands, waits for completion, and transfers the data into the supplied buffer. The routine also handles a final non-full-sector remainder.
+
+The table data used by this helper matches the offset/size records at the start of the supplied resource container. The loader therefore reads indexed payloads from the container's disc sectors; it does not decompress or interpret font glyphs in this routine.
+
+### Resource records and loaded buffers
+
+The resource table uses 8-byte little-endian records: 32-bit byte offset followed by 32-bit payload size.
+
+| Resource ID | Container offset | Payload size |
+|---:|---:|---:|
+| 5 | `0x83800` | `0x8D20` (36,128 bytes) |
+| 6 | `0x8C800` | `0x33D2` (13,266 bytes) |
+
+The two allocated buffers are larger than their corresponding payloads. Keep allocation sizes and resource sizes as separate values.
+
+### First downstream use found for `SCSFONT`
+
+The pointer stored at `0x80066590` is read at `0x800166B4` and `0x8001948C`. In both sites it is placed into the first field of a graphics/object descriptor before calling helper `0x8001E548`.
+
+This confirms that the loaded `SCSFONT` buffer is passed into a graphics-object initialization path. It does not yet reveal whether the payload is a glyph atlas, a code-to-glyph map, or a more complex packed font object.
+
+A direct absolute load from `0x80066598` for the `W_FONT` pointer was not found in the current static cross-reference pass; its consumer remains unresolved. This is not proof that the resource is unused, because indirect references or pointer-table access remain possible.
+
+### Raw resource prefixes: observed, not decoded
+
+The first 16 bytes of the extracted payloads are:
+
+- ID 5: `02 18 BB C1 38 00 00 64 CD 00 08 00 7C CE C8 C0`
+- ID 6: `82 18 BB C1 38 00 00 F4 6F C4 CB 80 00 00 01 00`
+
+The common byte sequence is a useful format-identification lead, but no header fields, compression scheme, glyph dimensions, or character-map layout have been established from it yet.
 
 ## Additional font lead
 
