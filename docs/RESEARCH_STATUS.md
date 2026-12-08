@@ -942,20 +942,35 @@ These FT4 findings do not resolve the primitive type or field meanings of the te
 
 - VAB header magic `70 42 41 56` occurs at resource IDs 11 (`0x1420) bytes), 13 (`0x3A20)) and 420 (`0x3E20)); their paired body resources are 12 (`0x6340)), 14 (`0x53360)) and 421 (`0x51190)). Resource IDs 413–415 do not begin with this VAB signature.
 - `0x800210C8(index)` reads a 16-bit base ID from runtime table `0x8005AB28 + 2*index`, writes `{base, base+1, base+2}` at scratch global `0x80066678`, and returns the triplet pointer. Its direct callers: `0x800185B8` (index from `lhu 8($s3)`), `0x8002A450` (index 3), `0x8002ABBC` (index 0). The source table is static executable data at VA `0x8005AB28` (file offset `0x4B328`); its 32 halfwords are [422, 424, 426, 428, 422, 422, 422, 430, 432, 434, 436, 438, 440, 442, 444, 446, 448, 450, 452, 454, 456, 458, 460, 462, 464, 466, 468, 470, 472, 474, 476, 477]. The output triplet is written to runtime scratch `0x80066678`.
-- The object-owned VAB path `0x80017D3C` is reached by `0x80019B8C → 0x80017530 → 0x80017650`. It selects the triplet from `$s3+8`, loads triplet[0] compressed and triplet[1] raw, computes the header pointer as `buffer + 4*word[buffer+4]`, then calls `0x80013C58(header, body, -1)`. Returned handle stored at object `+0x13C6); `0x80013CC8` result stored at `+0x13C4`; resources 476 and 477 loaded afterward.
+- The object-owned VAB path `0x80017D3C` is reached by `0x80019B8C → 0x80017530 → 0x80017650`. It selects the triplet from `$s3+8`, loads triplet[0] compressed and triplet[1] raw, computes the header pointer as `buffer + 4*word[buffer+4]`, then calls `0x80013C58(header, body, -1)`. Returned handle stored at object `+0x13C6`; `0x80013CC8` result stored at `+0x13C4`; resources 476 and 477 loaded afterward.
 - `0x8002A3C0` (caller `0x80029C08`) selects raw resource 414 for selector values 12–22 and 36–43, 415 for values >=46, otherwise 413. It also opens a triplet-selected VAB from `0x800210C8(3)` and stores its handle at object `+0x0C`.
 - `0x8002AB70` (called from `0x8002AA90` in `0x8002AA0C`, called by `0x8002A81C`) loads resource 417 and a VAB pair selected through `0x800210C8(0)`; handle stored at object `+0x12`. It is independent of the global DSE handle.
-- `0x80020D38` direct callers are `0x8001BE28` and `0x8001C140`; each passes a computed `$s7` event index and default-volume sentinels `-1,-1`. At `0x8001BE28`, the index originates from a per-event stack lookup (`0x8001BDE0–0x8001BDEC)), not a literal.
+- `0x80020D38` direct callers are `0x8001BE28` and `0x8001C140`; each passes a computed `$s7` event index and default-volume sentinels `-1,-1`. At `0x8001BE28`, the index originates from a per-event stack lookup (`0x8001BDE0–0x8001BDEC`), not a literal.
 - `0x80020C50` is called with mode 1 at `0x8001759C` and mode 0 at `0x8002790C`; the resource pairs are 13/14 and 420/421, respectively.
 
 **Inferred:** `0x800210C8` selects a group of consecutive resource IDs; `0x80020D38` selects a voice event inside the currently active DSE bank. They are separate ID domains.
 
-**Open:** runtime contents/initializer of `0x8005AB28); semantic mapping of triplets and event indexes to audio files; roles of resources 413–415, 417, 476 and 477. No audio filenames are assigned from resource IDs alone.
+**Open:** semantic mapping of resource groups and voice-event indices to actual audio payloads; determine where triplet[2] is consumed; establish the roles of resources 413–415, 417, 476 and 477. No audio filenames are assigned from resource IDs alone.
 
+## 2026-12-09 checkpoint: XA callback queue and command-state flow
+
+**Confirmed from executable instructions:**
+
+- `0x80014438` initializes start/end/current LBA globals `0x80063AD0`, `0x80063AD4`, `0x80063AD8`, filter channel `0x80063AE8`, flags `0x80063AF0`, loop counter `0x80063ADC`, phase `0x80063AE4`, and active flag `0x80063AE0`. It calls `0x80047384` and `0x80014598(112)` during setup.
+- It registers `0x80013F88` via `0x80012F1C` in queue `0x800639E0`, a four-entry array with 12-byte `{function,arg,flags}` records. Passing `$a2=1` sets flags to 3 (active and persistent). Generic dispatcher `0x80012E94` invokes active entries by `jalr`; `0x80013AE4` calls it with queue `0x800639E0`. A separate queue `0x80063A10` is passed to the same dispatcher by `0x80012D80`.
+- The scheduling/incoming-call root for `0x80013AE4` is not established: no direct `JAL` caller or literal pointer to it was found. The callback machinery is statically linked, but end-to-end XA playback reachability is not yet proven.
+- `0x80013F88` is a 27-phase CD-ROM state machine. It reads phase `0x80063AE4`, response status from `0x8003DE74`, and dispatches through the table at `0x8001002C`. Confirmed command sequence includes `CdlSetmode(14, 0xC8)`, `CdlSetfilter(13, {1, channel})`, `CdlDemute(12)`, `CdlSetloc(2)`, `CdlReadS(27)`, `CdlGetlocL(16)`, and terminal `CdlMute(11)` followed by `CdlPause(9)`. The flag-bit-0 route uses `CdlSeekL(21)` instead of `CdlReadS`.
+- At the stream boundary, flag bit 1 loops back to phase 6 and increments `0x80063ADC`; otherwise the phase machine waits through Mute/Pause and removes `0x80013F88` using `0x8001300C`, then clears `0x80063AE0`. The stop helper `0x80014560` performs callback removal + Pause + active clear but has no direct caller.
+- The command names and numeric codes match PsyQ Run-Time Library Reference Table 10-1: https://psx.arthus.net/sdk/Psy-Q/DOCS/LibRef47.pdf#page=677.
+- Static reachability: `0x80014438` has one direct caller (`0x80021338`) inside `0x800212D0`; `0x800212D0` and alternate setup `0x8001433C` have no direct `JAL` callers.
+
+**Inferred:** persistent callback registration plus phase polling, `CdlReadS`, `CdlGetlocL`, and loop handling form the intended XA stream scheduler.
+
+**Open:** identify the scheduling root for `0x80013AE4`; resolve any indirect caller of `0x800212D0`; find all writers of XA flags and active-state globals; prove `SPUCNT.bit0` cleanup on normal stop, error and cancellation. The current disassembly of the terminal Mute/Pause branch does not itself show a `SPUCNT.bit0` clear.
 ## Next research tasks
 
-1. Establish the runtime caller/entry path for range setup APIs `0x8001433C` and `0x80014438`; identify the caller-supplied `$a2` Setfilter channel and the channel/extent selected for each CD-XA stream.
-2. Trace the shutdown/error path that clears `SPUCNT.bit0` or stops the filtered `CdlReadS` stream; confirm the ordering against the Mute/Pause/SeekL states.
+1. Locate the scheduling root for `0x80013AE4` and the indirect/runtime caller of `0x800212D0`; confirm whether the `0x800639E0` callback queue is reached during a normal session.
+2. Trace all writers of `0x80063AF0` and `0x80063AE0`; prove `SPUCNT.bit0` cleanup on normal stop, error and cancellation, and establish the source of the SeekL/loop flags.
 3. Establish the primitive type and packet layout used by the text callback's `0x80016448` path; do not infer it from the separate `0x80016708` initializer.
 4. Decode the text renderer's 44-byte draw records and trace their actual UV, CLUT, and TPage fields to their sources. The confirmed FT4 TPage/CLUT values belong to the separate 40-byte graphics path, not to the text renderer.
 5. Determine whether the separate FT4 packet initializer `0x80016708` participates in text rendering; its call relationship is currently unproven.
