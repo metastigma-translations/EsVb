@@ -1033,10 +1033,22 @@ These FT4 findings do not resolve the primitive type or field meanings of the te
 **Inferred:** the inspected local action/audio dispatch table is not the missing XA selector caller. `0x800212D0` may be dormant or entered through a runtime/host path not represented by direct in-EXE branches.
 
 **Open:** inspect other state/event tables or callback registrations for `0x800212D0`; continue the XA callback lifetime and SPUCNT cleanup work.
+## 2026-12-09 checkpoint: XA state callback persistence and removal
+
+**Confirmed:**
+
+- Queue registration at `0x80012F1C` with `$a2=1` stores flags `3` in callback record `+8`, meaning active + persistent.
+- Dispatcher `0x80012E94` invokes active callbacks by `jalr`; after invocation it preserves any record with flag bit 1 set. Thus `0x80013F88` remains queued across successive DMA4 completions and is stepped by each `0x80013AE4` callback while registered.
+- `0x8001300C(0x80013F88)` clears the matching callback record's flag word. It is called by the normal state-machine terminal phase 24 and by stop helper `0x80014560`.
+- Setup routines `0x8001433C` / `0x80014438` register only when `0x80063AE0==0`, then set that active state to 1. State-machine phase 26 changes it to 2, but does not itself remove the persistent callback.
+
+**Inferred:** XA state advances in DMA4-completion context rather than a free-running frame loop. The exact frequency depends on DMA4 completion traffic.
+
+**Open:** identify the runtime owner that observes active state 2 and stops/removes the XA callback; locate the caller of `0x800212D0`; determine SPUCNT bit-0 teardown outside the two known stop helpers.
 ## Next research tasks
 
 1. Locate a caller or indirect/runtime entry to `0x800212D0` / `0x80014438`; trace the range index, filter channel, and flag values supplied by the game.
-2. Establish whether `0x80013F88` remains queued across multiple VAB body DMA4 completions, how often it is invoked, and exactly when it is removed.
+2. Find the runtime owner that observes active state `0x80063AE0==2` and removes the persistent XA callback through `0x8001300C` / `0x80014560`.
 3. Determine whether external callback/CD completion logic clears `SPUCNT.bit0` on stop/error; the two code-side stop paths do not explicitly clear it. Find any non-direct caller of `0x8001433C`.
 4. Establish the primitive type and packet layout used by the text callback's `0x80016448` path; do not infer it from the separate `0x80016708` initializer.
 5. Decode the text renderer's 44-byte draw records and trace their actual UV, CLUT, and TPage fields to their sources. The confirmed FT4 TPage/CLUT values belong to the separate 40-byte graphics path, not to the text renderer.
