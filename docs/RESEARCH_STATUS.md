@@ -981,12 +981,27 @@ These FT4 findings do not resolve the primitive type or field meanings of the te
 **Inferred:** event 4 is the periodic/service trigger for the `0x800639E0` callback queue, but its exact timing is not proven. Because the start path explicitly sets SPUCNT bit 0 and the examined stop paths do not clear it, do not assume it is disabled by Mute/Pause alone.
 
 **Open:** identify event 4; find runtime/indirect entry to `0x800212D0`; determine whether external service or hardware cleanup clears SPUCNT after a stopped/failed stream; find any non-direct caller of `0x8001433C`.
+## 2026-12-09 checkpoint: internal callback-slot manager behind `0x80013AE4`
+
+**Confirmed:**
+
+- `0x80042360` installs internal function `0x80042BAC` as interface method `+0x14` on the object referenced by `0x80062EA4`. Thus `0x800421C0` is a wrapper around this internal callback-slot registration method.
+- `0x80042BAC(index, callback)` stores callbacks in the eight-entry table at `0x80062EF8 + 4*index`. It updates the control word addressed by `*(u32*)0x80062EF4`, setting slot-enable bit `index+16` plus `0x00800000` for registration; callback 0 removes the slot and clears its enable bit.
+- `0x80013088` therefore registers `0x80013AE4` in local slot 4, rather than proving a BIOS event named/type 4. Previous generic 'platform event/type 4' wording is superseded.
+- `0x800429E0` zeroes the eight-entry table/control word and registers `0x80042A2C` in slot 3 through wrapper `0x80042160` (`$a0=3`). `0x80042A2C` reads pending bits 24–30 from the control word; for each pending slot 0–6, it clears the pending bit and invokes the corresponding handler by `jalr`.
+- The callback layers are: local slot 4 → `0x80013AE4` → queue dispatcher `0x80012E94(0x800639E0)`; local slot 3 → `0x80042A2C` → pending-bit scan and callback execution. The producer of pending bit 28 and the trigger for slot 3 are not established.
+- Globals `0x80062EA4` and `0x80062EF4` are read as interface/control pointers, but no direct initializer/store to either was found in the PS-X EXE.
+
+**Inferred:** the slot mechanism is an interrupt/event callback layer because handlers are gated by pending high-byte bits and their corresponding lower enable bits. The precise upstream event source and cadence remain unknown.
+
+**Open:** source of pending bit 28, trigger for slot 3, initialization of the two global pointers, and the still-unresolved game-facing caller/indirect entry for `0x800212D0`.
 ## Next research tasks
 
-1. Identify the semantic name and cadence of platform event 4 registered by `0x80013088` through `0x800421C0`.
-2. Locate a caller or indirect/runtime entry to `0x800212D0` / `0x80014438` so the registered `0x800639E0` queue can receive an actual XA stream state machine.
-3. Determine whether external callback/CD completion logic clears `SPUCNT.bit0` on stop/error; the two code-side stop paths do not explicitly clear it. Find any non-direct caller of `0x8001433C`.
-4. Establish the primitive type and packet layout used by the text callback's `0x80016448` path; do not infer it from the separate `0x80016708` initializer.
+1. Identify the producer of pending bit 28 for local callback slot 4 and the trigger that invokes slot-3 dispatcher `0x80042A2C`.
+2. Trace initialization/ownership of global pointers `0x80062EA4` and `0x80062EF4`; determine how the local callback manager receives its upstream event source.
+3. Locate a caller or indirect/runtime entry to `0x800212D0` / `0x80014438` so the registered `0x800639E0` queue can receive an actual XA stream state machine.
+4. Determine whether external callback/CD completion logic clears `SPUCNT.bit0` on stop/error; the two code-side stop paths do not explicitly clear it. Find any non-direct caller of `0x8001433C`.
+5. Establish the primitive type and packet layout used by the text callback's `0x80016448` path; do not infer it from the separate `0x80016708` initializer.
 5. Decode the text renderer's 44-byte draw records and trace their actual UV, CLUT, and TPage fields to their sources. The confirmed FT4 TPage/CLUT values belong to the separate 40-byte graphics path, not to the text renderer.
 6. Determine whether the separate FT4 packet initializer `0x80016708` participates in text rendering; its call relationship is currently unproven.
 7. Closed for static xrefs: resource ID 6 / `W_FONT` is loaded and stored at `0x80066598`, but no direct reads of that global exist in the executable. Reopen only if a concrete runtime alias or dynamic consumer is identified.
