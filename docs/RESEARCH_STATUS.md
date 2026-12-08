@@ -911,6 +911,12 @@ These FT4 findings do not resolve the primitive type or field meanings of the te
 - English guide unlocks: Cecilia Empire → Believe/Together/The Battle/Tomorrow; good Kingdom ending → Ballad/Fanfare/Bells; Ruin → normal opening + Bloopers 1–3 + Introduction Movie; Sadira Empire → Bloopers 4–8; bad Kingdom → Blooper 9.
 - A contemporaneous mini-FAQ says the Japanese version's advertisement-style second opening was omitted in the English release. The US 11-video count is consistent with normal opening + Bloopers 1–9 + Introduction Movie, but individual XA video IDs still require frame-level matching.
 
+### User-verified US video comparison: visuals largely unchanged, vocals differ
+
+- The user watched all 11 video entries in the North American BIN. Their direct observation is that the visual footage is essentially the same; the principal difference is the vocal performance/audio.
+- This supersedes any inference that the 11 entries necessarily represent substantially different visual scenes. Do not spend further effort classifying the XA audio IDs or mapping each clip to a song until the user resumes that task.
+- Current practical priority is the vocal/audio differences, not reclassifying the visual footage.
+
 ## Next research tasks
 
 1. Establish the runtime caller/entry path for range setup APIs `0x8001433C` and `0x80014438`; identify the caller-supplied `$a2` Setfilter channel and the channel/extent selected for each CD-XA stream.
