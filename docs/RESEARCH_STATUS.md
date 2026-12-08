@@ -211,7 +211,21 @@ The callback queue is a four-entry array at `0x80063A10`, with 12 bytes per entr
 
 `0x80012F94` finds the first unused entry, stores the three fields, and marks it active. The dispatcher `0x80012E94` walks all four entries and invokes the function pointer with the stored argument when the active flag is set. `0x80012D80` calls this dispatcher as part of the drawing/update path.
 
-The callback target `0x8002EBDC` is an interior callback entry in the surrounding drawing routine. In the active draw context it iterates eight 712-byte state records (stride `0x2C8`). For records whose halfword at offset `+0x350` is nonzero, it calls `0x80016448` with that record and an output/draw-environment pointer derived from the current display object. This routine builds the corresponding drawing structures; the exact primitive-type mix and every field of those structures remain to be labelled.
+The callback target `0x8002EBDC` is an interior callback entry in the surrounding drawing routine. In the active draw context it iterates eight 712-byte state records (stride `0x2C8`). For records whose halfword at offset `+0x350` is nonzero, it calls `0x80016448` with that record and an output/draw-environment pointer derived from the current display object.
+
+### Text callback emits POLY_FT4 packets
+
+The routine `0x80016448` allocates two packet banks sized as `40 × item_count`, selects a bank using the display-buffer index returned by `0x80034450`, and initializes each packet through helper `0x80033E30`.
+
+The helper writes:
+- byte `+3 = 9` — DMA tag word count;
+- byte `+7 = 0x2C` — GP0 polygon command.
+
+The caller then fills the packet's colour bytes and vertex coordinates. It writes the four XY pairs at offsets `+8/+10`, `+16/+18`, `+24/+26), and `+32/+34`, and stores a CLUT value at offset `+14`. UV pairs and the TPage halfword at `+22` are carried through the packet template/descriptor path; their exact source and per-glyph calculation remain open.
+
+GP0 command `0x2C) is the PlayStation flat-shaded, modulated-texture quadrilateral command, named `POLY_FT4` in libgpu. The nine GP0 data words plus the four-byte DMA tag give the 40-byte packet bank stride observed in the executable. This identifies the callback's output as textured-quad packets, not only abstract rectangles.
+
+Reference: PSX Wiki, GP0 polygon command table (command `0x2C`, nine words, `POLY_FT4`): https://psx.wiki/hardware/gpu/gp0-drawing/
 
 The outer drawing routine then calls `0x80035250` with the current display object. That wrapper:
 1. loads the pointer at object offset `+0x10`;
@@ -233,7 +247,7 @@ The observed path is therefore:
 
 ## Next research tasks
 
-1. Label the primitive/draw structures built by `0x80016448`, including texture-page and CLUT state, without assuming one PSX primitive type for all records.
+1. Trace where each FT4 packet's UV coordinates and TPage value are assigned, and how the selected CLUT/TPage reference the glyph atlas.
 2. Validate horizontal VRAM address wrapping for the glyph atlas at base X 960 and confirm its actual sampled texture coordinates.
 3. Trace the independent consumer of resource ID 6 / `W_FONT`.
 4. Identify the role of `MFONT` and the optional secondary section in resource ID 5.
