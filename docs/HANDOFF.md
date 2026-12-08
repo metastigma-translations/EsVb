@@ -120,6 +120,18 @@ The functions around `0x80040F14` are a match for the PsyQ `libcd` streaming rin
 
 References: PsyQ Run-Time Library Reference, `StFreeRing` (10-47), `StGetNext` (10-49), `StSetRing` (10-56), `StSetStream` (10-57): https://psx.arthus.net/sdk/Psy-Q/DOCS/LibRef47.pdf#page=715 ; https://psx.arthus.net/sdk/Psy-Q/DOCS/LibRef47.pdf#page=717 ; https://psx.arthus.net/sdk/Psy-Q/DOCS/LibRef47.pdf#page=724 ; https://psx.arthus.net/sdk/Psy-Q/DOCS/LibRef47.pdf#page=725 . Run-Time Library Overview, ring layout and Form-1-only limitation: https://psx.arthus.net/sdk/Psy-Q/DOCS/Devrefs/Libovr.pdf#page=195 and #page=196.
 
+
+### Active audio-subsystem initialization: 4×4 record grid
+
+- `0x80013B58` has two direct callers in the executable: `0x80012B84` and `0x80012D18`. Both call it with `$a0=2`, `$a1=4`, `$a2=4` (the third argument is supplied in the JAL delay slot). These are active startup/reinitialization paths, not merely an unreferenced library helper.
+- `0x80013B58` first calls `0x800449F4` with `$a0=$a2` (4 in these two callers), then sign-extends `$a1/$a2` and computes allocation size as `$a1 * ($a2 * 0xB0)`. With the observed parameters this is `4 * (4 * 176) = 2,816` bytes. It allocates this block through `0x80013418`, saves the returned base at `0x80063AC8`, and calls `0x80047C04(base, 4, 4)`.
+- `0x80047C04` stores the group count/stride at `0x8006B248` and `0x8006B24A`, builds a pointer table at `0x8007A9C8`, and writes one group pointer per outer index. The group pointer formula is `base + outer_index * stride * 0xB0`; with stride 4, the four pointers reference blocks at offsets `0x000`, `0x2C0`, `0x580`, and `0x840`.
+- For each group pointer, `0x80047C04` iterates `stride` records at 0xB0-byte intervals. The observed calls therefore initialize 16 records total (4 groups × 4 records). Each record receives initialization writes to fields including `+0x98`, `+0x9C`, `+0xA0`, `+0xA4`, `+0xA8`, `+0xAC`, byte fields `+0x22/+0x23`, halfwords `+0x48/+0x4A/+0x4C/+0x4E`, and defaults `0x7F` at `+0x58/+0x5A/+0x5C/+0x5E`.
+- The same initializer constructs a bit mask in global `0x8007A9C0` for the configured group count and later reads the group pointers from `0x8007A9C8`. This is a fixed grouped-record pool managed by the sound/SPU subsystem; the exact public meaning of the two dimensions (count vs. stride/group width) is not inferred beyond the observed values.
+- After `0x80047C04`, `0x80013B58` calls `0x80047E24(5)`, `0x80047F74(0x80013B18)`, `0x80047444(0x7F)`, `0x800492D4(1)`, and `0x800493E4()`. The first three configure supporting sound state; `0x800492D4(1)` enters the SPU transfer-control routine `0x8004F264` through its direct wrapper. The exact relationship between these 16 records and the ten SPU RAM destination regions in `0x80063658` is still open.
+- A separate routine `0x8004F744` consumes a pointer to a record and writes halfwords from offsets `+0x04..+0x3E` into the SPU hardware register block beginning at `0x1F801DC0` (SPU voice register region). `0x8004F264` calls it with a stack-built record before its optional upload path. This confirms that the transfer controller also applies SPU voice-register state, but it does not identify the source of the `0x80063258` DMA staging bytes.
+- Boundary: the grouped audio/SPU initialization is active and calls the voice/transfer control layer. No direct data-flow edge from the XA `CdReady` Form-1 ring, resource ID 4, or `STELLA.XA` Form-2 sectors to the 176-byte records or to staging source `0x80063258` has been established.
+
 ### SPU data-transfer caller chain (separate from CD-XA sector streaming)
 
 - `0x8004F264` is a directly referenced SPU transfer/setup routine. Direct callers include `0x80049228`, `0x800492B8`, `0x8004934C`, and `0x800493A8`; these entry points are themselves called by multiple higher-level paths (`0x80013BE4`, `0x80013D30`, `0x80013D80`, `0x8002117C`, `0x80021234`, `0x80045598`, `0x800464F0`, `0x80046524`, `0x80046550`, `0x80046580`, and `0x800465B0`).
@@ -235,7 +247,7 @@ Expanded resource ID 6 header:
 
 ## Immediate next action
 
-First establish whether the PsyQ streaming-ring setup functions (`0x8003DBF0`, `0x80041110`, `0x80041290`) and range helper (`0x800212D0`) have any runtime entry/caller; static direct references are currently absent. Separately trace the XA Form-2 sectors through a confirmed active caller into XA callbacks, ADPCM decode, and SPU output. Keep this distinct from the still-open 44-byte text draw-record decoding and the separate ID-6 font consumer.
+Trace the producer of the SPU DMA staging source `0x80063258` and the origin of the ten SPU region requests; compare those sources against the active 4×4 grouped-record initialization at `0x80013B58`. Separately establish the Form-2 XA audio route from an active caller into XA callbacks, ADPCM decode, and SPU output. Keep the unreferenced PsyQ ring/range APIs out of the active path unless reachability is proven. Keep this distinct from the still-open 44-byte text draw-record decoding and the separate ID-6 font consumer.
 
 ## Still open
 
