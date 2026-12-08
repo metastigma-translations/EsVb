@@ -49,12 +49,12 @@ These are on-disc compressed payload sizes, not the sizes of the expanded resour
 The executable contains labels `SCSFONT` and `W_FONT` at file offsets `0xA4C` and `0xA54`, corresponding to VAs `0x8001024C` and `0x80010254`.
 
 At `0x80016EC4`, the code:
-1. Requests a `0xF000)-byte heap buffer through `0x80013418), passing the `SCSFONT` label in `$a1`.
+1. Requests a `0xF000`-byte heap buffer through `0x80013418`, passing the `SCSFONT` label in `$a1`.
 2. Calls `0x800148FC` with resource ID 5 and the allocated destination.
 3. Stores the destination pointer at `0x80066590`.
 
 At `0x80016EE8`, the code similarly:
-1. Requests a `0x7800)-byte buffer through `0x80013418), passing the `W_FONT` label in `$a1`.
+1. Requests a `0x7800`-byte buffer through `0x80013418`, passing the `W_FONT` label in `$a1`.
 2. Calls `0x800148FC` with resource ID 6.
 3. Stores the destination pointer at `0x80066598`.
 
@@ -63,8 +63,8 @@ At `0x80016EE8`, the code similarly:
 Confirmed from the instructions:
 - `$a0` is the requested size.
 - The size is rounded to a 4-byte boundary.
-- The allocator adds `0x18) bytes of block overhead and returns the usable pointer at block+0x18.
-- It operates on the heap descriptor rooted at `0x80063A40).
+- The allocator adds `0x18` bytes of block overhead and returns the usable pointer at block+0x18.
+- It operates on the heap descriptor rooted at `0x80063A40`.
 - The call-site `$a1` label is not read by this helper.
 
 Therefore `0xF000` and `0x7800` are expanded-buffer capacities, not the compressed sizes in the resource index.
@@ -85,7 +85,7 @@ Confirmed flow:
 
 ### Helper `0x80015388` / `0x800153C8`: LZSS-style streaming decoder
 
-The instructions at `0x80015388` clear the 0x400-byte scratchpad window at `0x1F800000`, set the initial dictionary write cursor to `958` (`0x3BE)), store the output pointer at `0x80066450), and reset the decoder state.
+The instructions at `0x80015388` clear the 0x400-byte scratchpad window at `0x1F800000`, set the initial dictionary write cursor to `958` (`0x3BE`), store the output pointer at `0x80066450`, and reset the decoder state.
 
 The streaming routine at `0x800153C8` maintains:
 - a 1 KiB dictionary window;
@@ -130,34 +130,34 @@ The first word is positive (`0x18`) after expansion, so the relocation path in `
 ### Primary table and glyph data
 
 For both expanded resources:
-- the primary 16-bit lookup table begins at offset `0x18);
-- the primary bitmap data begins at offset `0x3818);
+- the primary 16-bit lookup table begins at offset `0x18`;
+- the primary bitmap data begins at offset `0x3818`;
 - the primary table occupies `0x3800` bytes = 7,168 little-endian 16-bit entries.
 
 Resource ID 5:
-- primary bitmap region: `0x3818–0xCD64);
+- primary bitmap region: `0x3818–0xCD64`;
 - length: 38,220 bytes = 1,470 × 26 bytes;
 - primary lookup table maps to 1,470 distinct glyph IDs, from 0 through 1,469.
 
 Resource ID 6:
-- primary bitmap region: `0x3818–0x6FF4);
+- primary bitmap region: `0x3818–0x6FF4`;
 - length: 14,300 bytes = 550 × 26 bytes;
 - primary lookup table maps to 550 distinct glyph IDs, from 0 through 549.
 
 ### Optional secondary section in resource ID 5
 
 The decoded resource-5 header also provides:
-- secondary lookup-table offset `0xCE7C);
-- secondary bitmap-base offset `0xD27C);
-- terminal offset `0xE6B4).
+- secondary lookup-table offset `0xCE7C`;
+- secondary bitmap-base offset `0xD27C`;
+- terminal offset `0xE6B4`.
 
 The secondary lookup table occupies `0x400` bytes (512 halfword entries). It maps to 199 distinct glyph IDs, from 0 through 198. The secondary bitmap region contains 5,176 bytes: 199 × 26 bytes plus 2 trailing bytes whose role is not yet established.
 
-In `0x8001EDF4), the secondary table is selected only when descriptor field `+0x20` is nonzero and the computed character index is below 462. Both currently observed setup callers initialize descriptor field `+0x20` to zero, so their normal path uses the primary table. The other selector states remain possible in other callers.
+In `0x8001EDF4`, the secondary table is selected only when descriptor field `+0x20` is nonzero and the computed character index is below 462. Both currently observed setup callers initialize descriptor field `+0x20` to zero, so their normal path uses the primary table. The other selector states remain possible in other callers.
 
 ### Glyph index calculation and bitmap expansion
 
-`0x8001F1CC` parses the input text stream. It handles ASCII bytes, two-byte high-bit sequences, a special `0x8140` case, and a single-byte mapping lookup at `0x8006A8C9).
+`0x8001F1CC` parses the input text stream. It handles ASCII bytes, two-byte high-bit sequences, a special `0x8140` case, and a single-byte mapping lookup at `0x8006A8C9`.
 
 The parser calls `0x8001EDF4` for two-byte glyphs. That routine:
 1. Converts the two input bytes to a row/column index using 188 positions per lead-byte row and a trail-byte adjustment around `0x7F`. For extended lead-byte ranges it applies an additional row offset of 594.
@@ -173,7 +173,7 @@ A concrete cross-check: input pair `0x82A0` calculates lookup index 283; resourc
 
 ## Runtime glyph cache and draw records
 
-The global at `0x80066590` is the expanded resource-5 buffer. Setup paths at `0x80016654` and `0x8001942C` load it, place it at descriptor offset `+0), and call `0x8001E548`.
+The global at `0x80066590` is the expanded resource-5 buffer. Setup paths at `0x80016654` and `0x8001942C` load it, place it at descriptor offset `+0`, and call `0x8001E548`.
 
 | Descriptor field | Caller `0x80016654` | Caller `0x8001942C` |
 |---:|---:|---:|
@@ -191,20 +191,20 @@ The global at `0x80066590` is the expanded resource-5 buffer. Setup paths at `0x
 The meanings of the numeric geometry/count fields other than their allocation use are not fully established.
 
 `0x8001E548` allocates:
-- a `0xC4)-byte runtime object at descriptor `+0x30);
-- a glyph cache of count `descriptor+4` × 84 bytes at descriptor `+0x3C);
-- a 64-byte-stride runtime record array of count `descriptor+6` at descriptor `+0x38);
-- a draw-record array of count `descriptor+8` × 44 bytes at descriptor `+0x34).
+- a `0xC4)-byte runtime object at descriptor `+0x30`;
+- a glyph cache of count `descriptor+4` × 84 bytes at descriptor `+0x3C`;
+- a 64-byte-stride runtime record array of count `descriptor+6` at descriptor `+0x38`;
+- a draw-record array of count `descriptor+8` × 44 bytes at descriptor `+0x34`.
 
 `0x8001E644` initializes the 64-byte-stride runtime record array to `0xFF`, sets up the draw structures, and relocates the first five resource-header offsets after expansion. These 64-byte runtime records are separate heap objects; they are not the raw glyph payload records.
 
-`0x8001E880` walks the runtime records and fills 44-byte draw records. It reads a signed halfword at runtime-record offset `+0x16`; `-1` is an unassigned sentinel. It also reads fields at `+0x02`, `+0x04`, `+0x10`, `+0x12), and `+0x14). If the dword at `+0x38` is nonzero, it calls it indirectly with the dword at `+0x3C` as its argument.
+`0x8001E880` walks the runtime records and fills 44-byte draw records. It reads a signed halfword at runtime-record offset `+0x16`; `-1` is an unassigned sentinel. It also reads fields at `+0x02`, `+0x04`, `+0x10`, `+0x12` and `+0x14`. If the dword at `+0x38` is nonzero, it calls it indirectly with the dword at `+0x3C` as its argument.
 
 ### Confirmed renderer call chain
 
-- `0x80017940` calls `0x8001942C` with `a0 = state + 0x142C).
-- `0x80019D2C` later calls `0x8001E880` with `a1 = state + 0x142C). Its `a0` argument is derived from an input-data pointer stored at `input+4), plus 8.
-- Other calls to `0x8001E880` include `0x8002A224`, `0x8002A9D8`, `0x8002B538), and `0x8002B5C4).
+- `0x80017940` calls `0x8001942C` with `a0 = state + 0x142C`.
+- `0x80019D2C` later calls `0x8001E880` with `a1 = state + 0x142C`. Its `a0` argument is derived from an input-data pointer stored at `input+4`, plus 8.
+- Other calls to `0x8001E880` include `0x8002A224`, `0x8002A9D8`, `0x8002B538`, and `0x8002B5C4`.
 
 This connects the text parser, glyph decoder, runtime cache, and draw-record path. The exact final GPU upload/render routine is still being traced.
 
