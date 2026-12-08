@@ -313,6 +313,15 @@ After expansion, the first six 32-bit header words are:
 
 The first word is positive (`0x18`) after expansion, so the relocation path in `0x8001E644` **does execute**: it adds the expanded resource base to the first five 32-bit offsets. The earlier conclusion based on the compressed on-disc prefix was incorrect and is superseded by this expanded-data check.
 
+
+### Resource ID 6 / `W_FONT`: static consumer audit
+
+- Startup routine `0x80016E6C` allocates a `0x7800`-byte output buffer at `0x80016EE8`, calls the indexed-resource loader `0x800148FC` with resource ID 6, and stores the returned pointer at global `0x80066598` (`0x80016F08`). This confirms that ID 6 is actually loaded, not merely present in the main-container index.
+- A full disassembly xref search for global address `0x80066598` finds only the store at `0x80016F08`; there are no direct loads/reads of this pointer elsewhere in the PS-X EXE. No function is presently confirmed to consume the expanded ID-6 buffer.
+- The comparison is explicit: global `0x80066590` (resource ID 5) is read by `0x800166B4` and `0x8001948C`. These are the two observed renderer descriptor initializers; both copy ID-5's pointer into descriptor `+0` and call `0x8001E548`.
+- The ID-6 loader is followed by additional resource allocations/loads, but the ID-6 pointer is not passed into those calls: after storing it, the code proceeds to allocate/load subsequent resources.
+- Conclusion: the archive and executable confirm an allocated, expanded resource-6 buffer and a saved global pointer, but **no static runtime consumer is established**. It may be unused/dormant in this executable path or accessed through a runtime-generated alias not visible as a direct global reference; do not identify it as a battle font or secondary renderer without further evidence.
+
 ## Font table and bitmap layout
 
 ### Primary table and glyph data
