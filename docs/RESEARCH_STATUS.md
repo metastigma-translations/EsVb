@@ -445,6 +445,38 @@ Reference: PsyQ Run-Time Library Reference, `CdDataCallback`: https://psx.arthus
 - `CdlSetfilter` (`0x0D`) is confirmed in the `0x80013F88` state machine at `0x80014014`; see the section below for its exact parameter bytes and caller-supplied filter channel.
 
 
+
+#### CD range-service state table recovered from the executable header
+
+- `0x80013F88` loads the current state from `0x80063AE4`, verifies it is below 27, computes `0x8001002C + state*4`, reads the handler address, and jumps to it with `jr`. This is a true function-pointer state dispatch.
+- The 27 little-endian 32-bit handler addresses were read directly from the PS-X EXE at file offset `0x82C` (runtime VA `0x8001002C`):
+
+| State | Handler VA | Confirmed command / operation | Next-state evidence |
+|---:|---:|---|---|
+| 0 | `0x80013FD8` | `CdlSetmode` (`0x0E`), mode byte `0xC8` | sets state 1 |
+| 1 | `0x80013FF4` | polls `CdSync` result and branches on response | conditional state transition |
+| 2 | `0x80014014` | `CdlSetfilter` (`0x0D`), `{file=1, channel=(u8)0x80063AE8}` | sets state 3 |
+| 3 | `0x80014040` | polls `CdSync` response | conditional state transition |
+| 4 | `0x80014060` | `CdlPause` (`0x0C`) | sets state 5 |
+| 5 | `0x80014074` | polls command response | conditional state transition |
+| 6 | `0x80014094` | obtains current sector position via `0x8003E33C` | sets state 7 |
+| 7 | `0x800140C8` | computes next sector location; calls `Setloc` (`0x02`) and has a `CdlReadS` (`0x1B`) issue path at `0x8001412C` | moves into read/wait state depending on flags |
+| 8 | `0x80014140` | polls read/ready status | conditional state transition |
+| 9 | `0x8001416C` | checks response status bits | conditional transition |
+| 10 | `0x800141A0` | command `0x10` (name not assigned here) | sets state 11 |
+| 11 | `0x800141B4` | increments/checks sector counter and updates sector position | state depends on range completion |
+| 12–19 | `0x8001431C` | shared return/default handler | returns to dispatcher |
+| 20 | `0x80014250` | command `0x15` (name not assigned here) | conditional |
+| 21 | `0x80014270` | command `0x0B` (name not assigned here) | sets state 22 |
+| 22 | `0x80014284` | status transition | conditional |
+| 23 | `0x800142A4` | command `0x09` (name not assigned here) | sets state 24 |
+| 24 | `0x800142B4` | status transition | conditional |
+| 25 | `0x800142E4` | range/error handling | conditional |
+| 26 | `0x80014310` | sets completion state `0x80063AE0=2` | terminal/complete |
+
+- This table establishes that `CdlSetfilter` is state 2 and that the filter command is part of the same 27-state sector-range control machine that later issues `CdlReadS`. The exact PsyQ names for command IDs `0x10`, `0x15`, `0x0B`, and `0x09` are deliberately left unassigned here.
+- The state-machine entry still has no direct static caller. It is registered by `0x8001433C` / `0x80014438` via `0x80012F1C`; those two range-setup APIs also have no demonstrated active callers in the current static xref pass (`0x80014438` is called only by `0x800212D0`). Raw little-endian pointer scans of the PS-X EXE and main resource container found no literal pointers to `0x8001433C`, `0x80014438`, `0x80013F88`, `0x800212D0`, or `0x80040E90`. This narrows the search but does not rule out computed pointers, interpreted resource commands, or runtime-generated registration.
+
 ### Confirmed `CdlSetfilter` and `CdlReadS` commands inside the CD range-service state machine
 
 - `0x80013F88` contains a real `CdlSetfilter` command branch. At `0x80014014` it sets `$a0=0x0D`; `$a1=sp+0x28`; `$a2=3`; it writes file number `1` to byte `[sp+0x28]`, and in the `jal` delay slot at `0x80014034` writes the selected channel byte to `[sp+0x29]` from `lbu 0x80063AE8`. Thus the actual `CdlSetfilter` parameter pair is `{file=1, channel=(u8)global[0x80063AE8]}`.
