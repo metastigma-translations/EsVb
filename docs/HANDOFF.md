@@ -145,6 +145,16 @@ References: PsyQ Run-Time Library Reference, `StFreeRing` (10-47), `StGetNext` (
 
 
 
+
+#### Reachability audit for the optional SPU upload branch (`0x100` flag)
+
+- `0x8004F264` only calls `0x8004FC44` when stack flag `sp+0x58` is nonzero at `0x8004F6B0–0x8004F6C0`. At entry, that stack flag is set to 1 only when input record halfword/dword field `+4` has bit `0x100` set; the routine then clears that bit from the copied index. This is the guard for the optional SPU RAM upload branch.
+- The only observed code writer of the shared control record's field `+4` is `0x800492D4` at `0x8004932C`. It tests the sign of its `$a0`; for a negative input it sets an auxiliary flag, negates the index, and stores `(index | 0x100)` at `record+4`. For a nonnegative input it stores only the index.
+- Exhaustive direct-call search of the PS-X EXE found exactly two `JAL 0x800492D4` sites: `0x80013BE4`, whose delay slot supplies `$a0=+1`; and `0x800464F0`, whose preceding instruction loads `$a0` with `lbu 0x48($sp)` (therefore zero-extended, 0–255). Both observed direct call paths supply nonnegative values and cannot set bit `0x100` through the sign-test branch.
+- `0x800464F0` itself has no direct `JAL` caller in the executable. Its possible indirect reachability is not established. Static search did not identify a confirmed indirect registration pointing to it or to `0x800492D4`.
+- Other direct wrappers `0x80049204`, `0x80049244`, and `0x80049384` call `0x8004F264` using the shared object at `0x8007B960`, but do not write field `+4`; they can preserve an existing value but do not set the upload flag themselves.
+- Therefore the optional `0x8004FC44`/SPU-DMA upload path is **not demonstrated reachable from any currently confirmed direct caller**. This does not prove that the branch is dead: an indirect caller, an external callback, or a prior writer outside the statically identified paths has not been ruled out. In particular, do not claim that `0x80063258` is populated by the active startup path, and do not infer XA playback from the existence of the upload routine.
+
 #### SPU range-descriptor pool behind `0x80063250`
 
 - `0x80063250` is a pointer global, not the SPU sample staging buffer. Initialization is performed by `0x8004A694`, which calls `0x8004E694` with `$a0=0x20` (32 descriptor slots) and `$a1=0x80077620` (descriptor-array base).
