@@ -8,8 +8,8 @@ Continue from `docs/RESEARCH_STATUS.md`. The supplied archive has been inspected
 
 - Font label `SCSFONT`: executable file offset `0xA4C`, virtual address `0x8001024C`.
 - Font label `W_FONT`: executable file offset `0xA54`, virtual address `0x80010254`.
-- First setup begins at `0x80016EC4`: buffer request `0xF000), resource ID 5, result pointer stored at `0x80066590`.
-- Second setup begins at `0x80016EE8`: buffer request `0x7800), resource ID 6, result pointer stored at `0x80066598`.
+- First setup begins at `0x80016EC4`: buffer request `0xF000`, resource ID 5, result pointer stored at `0x80066590`.
+- Second setup begins at `0x80016EE8`: buffer request `0x7800`, resource ID 6, result pointer stored at `0x80066598`.
 - Resource table records are little-endian 8-byte `{offset,size}` pairs.
 - ID 5: offset `0x83800`, size `0x8D20` (36,128 bytes).
 - ID 6: offset `0x8C800`, size `0x33D2` (13,266 bytes).
@@ -25,7 +25,7 @@ Continue from `docs/RESEARCH_STATUS.md`. The supplied archive has been inspected
 
 ## Immediate next action
 
-Start with a MIPS disassembly of helpers `0x80013418` and `0x800148FC`, then trace their callers and the resource lookup table. Next parse resources 5 and 6 structurally. Do not begin by inventing a font container or audio decoder.
+The call-site setup is now mapped. Next disassemble helpers `0x80013418` and `0x800148FC` in full, document their exact input/output contracts, and trace their callers and the resource lookup table. Next parse resources 5 and 6 structurally. Do not begin by inventing a font container or audio decoder.
 
 ## Public-repository wording
 
