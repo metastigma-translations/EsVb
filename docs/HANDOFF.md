@@ -779,6 +779,23 @@ The sector offset and span columns are relative to the first extent's base LBA. 
 - `0x80021270` reads eight program/tone pairs from `0x8005AB68` and eight note values from `0x8005AB7C`, then calls `0x80048974` with the initial SSE bank handle at `0x800665B0`. The decoded pairs are `(0,0), (0,1), (1,0), (2,0), (3,0), (3,0), (4,0), (4,1)`; notes are `65,60,60,60,60,58,60,60`.
 - No direct JAL caller for `0x80021270` was found. Its table contents and `SsUtKeyOn` call are confirmed, but its game-facing trigger remains open.
 
+### Confirmed STR/MDEC video sequences interleaved with XA audio
+
+- Re-scanned all 80,501 sectors of the supplied XA sidecar, including the user-data bytes of all 29,260 sectors with XA submode `0x48` (real-time Form 1). Every one of these sectors starts its 32-byte user-data header with status `0x0160` and type `0x8001`. The type is the STR/MDEC animation-sector signature, so the former generic “Form 1 data” classification is now superseded for these three extents: they are video-frame data.
+- The 29,260 MDEC sectors occur only in XA extent entries 3, 4 and 5. Their ranges and complete frame sequences are:
+
+| XA extent entry | Sidecar sector interval | MDEC sectors | Frames | Resolution | Interleaved XA audio sectors |
+|---:|---:|---:|---:|---:|---:|
+| 3 | `[32696, 46496)` | 12,075 | 1,380 | 304×208 | 1,725 |
+| 4 | `[46496, 60296)` | 12,075 | 1,380 | 304×208 | 1,725 |
+| 5 | `[60296, 66136)` | 5,110 | 584 | 304×208 | 730 |
+
+- In each extent, MDEC frame numbering starts at 1 and runs continuously to the listed final frame number. Every parsed frame header declares its sector count; all declared sector offsets are present exactly once from 0 through count−1. No missing or incomplete frames were found in these three ranges.
+- The 32-byte MDEC header fields parsed from each Form-1 sector's user data are: status (`u16`, `0x0160`), type (`u16`, `0x8001`), sector offset (`u16`), sectors per frame (`u16`), frame number (`u32`), frame size (`u32`), width (`u16`, 304), height (`u16`, 208), followed by three 32-bit header/reserved fields. Frame size values vary per frame; the decoder-free port needs the decoded movie assets and the game-facing trigger/timing semantics, not this MDEC payload.
+- Each of the three extents also contains XA audio sectors with file 1/channel 1/submode `0x64` and coding byte `0x01`. Exact per-extent counts are 1,725 / 1,725 / 730, respectively. Their positions repeat every eight sectors: seven MDEC (`0x48`) sectors followed by one XA audio (`0x64`) sector. This confirms three interleaved video+audio sequences in the sidecar, not video-only Form-1 data.
+- **Inferred, not yet confirmed:** the three extent entries likely correspond to three replaceable movie/audio clips, because their MDEC frame counters restart independently at 1 and the XA audio channel is co-interleaved within each range. Do not assign game titles/scene names or final MP4 filenames until the runtime trigger/callers are identified.
+- **Port implication:** map each original movie sequence to a modern MP4 (H.264 video + AAC audio) while preserving the game event, start/stop, synchronization, and any loop/skip rules. Its interleaved XA audio should not be separately reimplemented as an XA decoder.
+
 ## Immediate next action
 
 Continue from the real game-facing callers, not the decoder internals: (1) resolve runtime reachability of XA range setup `0x8001433C`/`0x80014438`, the selector at `0x800212D0`, the Setfilter channel, and XA stop/error behaviour; (2) trace the five callers of VAB wrapper `0x80013C58` and the two callers of voice dispatcher `0x80020D38` to build an event/index-to-asset manifest; (3) find any movie/video trigger and stop/synchronization calls. Target playback assets are modern MP4/H.264/AAC and OGG, so keep decoder implementation out of scope.
