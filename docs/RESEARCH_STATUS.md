@@ -251,7 +251,7 @@ The exact primitive type and packet layout represented by the text renderer's 44
 
 Routine 0x80016268 is directly called at 0x800187E8, 0x8001884C, 0x80029D68, 0x8002AF80, 0x8002D7BC, and 0x8002E6B8. All six observed call sites pass a1=0x3F4, a2=0x100, and a3=0x7FC4.
 
-0x80016268 initializes two banks of eight 40-byte packet entries. It calls 0x80033E30, which writes DMA tag length 9 and GP0 command 0x2C (POLY_FT4). The initializer writes UV bytes into the four vertex records, CLUT at packet offset +0x0E, and TPage at +0x16. The supplied arguments yield TPage 0x001F (TBX=15, TBY=1, TPF=0/4bpp) and CLUT 0x7FC4 (X=64, Y=511).
+0x80016268 initializes two banks of eight 40-byte packet entries. It calls 0x80033E30, which writes DMA tag length 9 and GP0 command 0x2C (POLY_FT4). The initializer writes UV bytes into the four vertex records, the CLUT halfword at packet offset +0x0E from local stack slot sp+0x30, and TPage at +0x16. The observed a1=0x3F4 and a2=0x100 yield TPage 0x001F (TBX=15, TBY=1, TPF=0/4bpp). Callers also load a3=0x7FC4, but 0x80016268 does not read a3; 0x7FC4 is not a verified CLUT value. The origin of the sp+0x30 halfword remains open.
 
 0x80016448 updates eight 40-byte quad records. It writes the four vertex XY pairs at offsets +0x08/+0x0A, +0x10/+0x12, +0x18/+0x1A, and +0x20/+0x22, and copies RGB bytes to +4..+6. It selects one of two 0x140-byte banks using the result of 0x80034450 and reads eight 3-byte selector records from 0x80053590.
 
