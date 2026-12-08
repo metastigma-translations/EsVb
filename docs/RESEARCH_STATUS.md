@@ -125,6 +125,24 @@ This confirms that the loaded `SCSFONT` buffer is passed into a graphics-object 
 
 A direct absolute load from `0x80066598` for the `W_FONT` pointer was not found in the current static cross-reference pass; its consumer remains unresolved. This is not proof that the resource is unused, because indirect references or pointer-table access remain possible.
 
+### Font-object initialization: additional cross-reference
+
+The `SCSFONT` pointer stored at `0x80066590` is read by two sites, `0x800166B4` and `0x8001948C`. Both sites write it into offset `+0` of a graphics/object descriptor and call `0x8001E548`.
+
+Disassembly of `0x8001E548` shows it:
+
+- allocates a `0xC4)-byte object;
+- reads 16-bit descriptor fields at offsets `+4`, `+6), and `+8);
+- allocates additional arrays sized from those fields;
+- stores pointers to the allocations at descriptor offsets `+0x30`, `+0x34`, `+0x38), and `+0x3C);
+- calls `0x8001E644` for initialization.
+
+Within `0x8001E644`, the code obtains the resource base from descriptor offset `+0` and tests the signed first 32-bit word of that resource. If the word is non-negative, it rebases the first five 32-bit entries at offsets `0, 4, 8, 12, 16` by adding the resource base. If the first word is negative, it skips this pointer-rebase step.
+
+The first dwords observed in both font payloads are `0xC1BB1802` and `0xC1BB1882`, respectively; both are negative as signed 32-bit values. Thus this conditional relocation path is skipped for both currently inspected resources. This does not yet identify the meaning of the first dword or the internal record format.
+
+The later code in `0x8001E644` and `0x8001E880` initializes and processes per-entry records using the object arrays. Their complete semantics and relationship to character codes have not yet been established.
+
 ### Raw resource prefixes: observed, not decoded
 
 The first 16 bytes of the extracted payloads are:
