@@ -63,7 +63,7 @@ Expanded resource ID 6 header:
 - The callback queue is at `0x80063A10`:  four entries, 12 bytes each, with callback pointer, argument, and state flags.
 - `0x80012D80` calls dispatcher `0x80012E94`, which invokes active callback entries through their stored function pointer.
 - Callback `0x8002EBDC` processes eight 712-byte state records (stride `0x2C8`); records with a nonzero halfword at offset `+0x350` are passed to `0x80016448`.
-- Separate routine `0x80016708` allocates two banks of 40-byte packet entries and initializes them through `0x80033E30): DMA tag length 9 words, GP0 command byte `0x2C`.
+- Separate routine `0x80016708` allocates two banks of 40-byte packet entries and initializes them through `0x80033E30`: DMA tag length 9 words, GP0 command byte `0x2C`.
 - GP0 `0x2C` is `POLY_FT4`, a textured quadrilateral. This confirms FT4 packets in a separate graphics path; no direct call relationship from the text callback to `0x80016708` has been established.
 - The text callback calls `0x80016448`, which updates geometry/state and links records through `0x80033DA0`; its primitive type remains unconfirmed.
 - `0x80035250` reads the display object's pointer at offset `+0x10` and calls `0x80031690`.
