@@ -923,6 +923,33 @@ The sector offset and span columns are relative to the first extent's base LBA. 
 - Establish whether `0x8001433C` is an unused alternate setup path or reached through a non-direct mechanism.
 Checkpoint commits for the XA callback/state-machine work: `docs/HANDOFF.md` — `a481d0f8fe59d001c41d5ff0f54538da42769506`; `docs/RESEARCH_STATUS.md` — `8dd2a5aa7dc071e337046d7e5f21a8af16b5aaa2`. The next concrete target is to locate the scheduling root for `0x80013AE4` and any indirect/runtime caller of `0x800212D0`, then trace writers of `0x80063AF0`/`0x80063AE0` and `SPUCNT.bit0` cleanup.
 
+## 2026-12-09 checkpoint: XA callback scheduler root and SPUCNT flag audit
+
+### Confirmed
+
+- `0x80013AE4` is registered indirectly, not called by a static `JAL`. Initialization function `0x80013088` clears the four callback flags in each of queues `0x80063A10` and `0x800639E0`, then constructs callback address `0x80013AE4` at `0x800130C0–0x800130C8` and calls wrapper `0x800421C0`.
+- `0x800421C0` loads the platform/service interface pointer from global `0x80062EA4`, loads its method pointer at interface offset `+0x14`, and calls it with `$a0=4`, `$a1=0x80013AE4`. This confirms registration of the function under service event/type 4. The semantic name and cadence of type 4 are not identified by the executable-only evidence.
+- `0x80013088` is on the real boot path: PS-X entry `0x80042D24` calls `0x80012B14` at `0x80042DC0`; `0x80012B14` calls `0x80013088` at `0x80012B54`. It is also called during a second initialization path from `0x80012CE8` inside `0x80012BE4`.
+- The service callback `0x80013AE4` invokes `0x80012E94(0x800639E0)` at `0x80013AF0`, then increments counter global `0x8006354C`. Thus the XA callback queue has a registered system-service dispatcher root. This supersedes the earlier open statement that no scheduling root for `0x80013AE4` was found.
+- The event-4 registration is distinct from the ordinary update-queue dispatch in `0x80012D80`, which calls `0x80012E94(0x80063A10)`. The two four-entry queues remain independent.
+- `0x80063AF0` flag writes found in the complete executable are: setup stores caller `$a3` at `0x800143F4` (`0x8001433C`) or `0x800144B0` (`0x80014438`); helper `0x800144E8` clears bit 0 by `flags & 0xFFFE` at `0x80014508`. Bit 1 is read at `0x80014224` for loop/restart. The setup argument is preserved as the state-machine flags word.
+- `0x80063AE0` active-state writes are: set 1 at `0x80014410` / `0x800144CC`; set 2 at `0x80014318` when the state machine reaches phase 26; clear at `0x800142E0` on the terminal phase path and at `0x8001458C` in stop helper `0x80014560`. `0x800144E8` can re-arm it to 1 at `0x80014544` while redirecting phase 26→7 or 25→5.
+- `0x80063AE4` phase writes are: setup clear at `0x800143E8` / `0x800144A4`; state-machine next-phase store at `0x80014320`; helper transitions 26→7 (`0x80014524`) and 25→5 (`0x8001453C`); helper `0x80014550` sets phase 20 at `0x8001455C`. Filter channel stores remain `$a2` to `0x80063AE8` at `0x800143E0` / `0x80014494`.
+- `0x80047384` is the only game-side helper found that modifies `SPUCNT.bit0` through operation flag `0x200` in `0x800501A4`. It translates `(a0=0,a1=0,a2)` into a halfword RMW of hardware address `*(u32*)0x800631E8 + 0x1AA` (base `0x1F801C00`, therefore `0x1F801DAA`): `a2=1` sets bit 0; `a2=0` clears bit 0.
+- Complete-executable direct callers of `0x80047384` are exactly `0x80014124`, `0x800143C4`, and `0x80014480`. At `0x80014124`, state 7 passes `(0,0,1)` immediately before `CdlReadS` at `0x8001412C`. The two setup functions pass `(0,0,0)` at `0x800143C4` and `0x80014480`, clearing CD input before configuring a new stream.
+- The ordinary terminal path in `0x80013F88` sends `CdlMute` at `0x80014270`, `CdlPause` at `0x800142A8`, removes callback `0x80013F88` at `0x800142D0`, and clears active state at `0x800142E0`. Stop helper `0x80014560` removes the callback at `0x8001456C`, sends Pause at `0x8001457C`, and clears active at `0x8001458C`. Neither path calls `0x80047384(0,0,0)` or otherwise explicitly clears `SPUCNT.bit0` in the examined executable code.
+
+### Inferred
+
+- The event-4 platform callback invokes the XA callback queue whenever the external service delivers that event. This provides the scheduler infrastructure needed to poll `0x80013F88` after `0x80014438` registers it; the precise event cadence is still unknown.
+- Since setup clears `SPUCNT.bit0` and the read-start path sets it, while the two examined stop paths omit the matching clear operation, the register may remain enabled after a completed/stopped XA stream unless the CD-ROM command or external platform service changes it. Do not treat Mute/Pause as proof that the SPU control bit is cleared.
+
+### Open
+
+- Identify the semantic name and cadence of platform interface event 4 (`0x800421C0` → vtable method `+0x14`).
+- Resolve the game-facing caller or indirect entry to `0x800212D0`; the scheduler is now established, but no proven stream setup producer has yet been connected to it.
+- Check whether the event-4 callback or CD command completion causes any out-of-line SPUCNT cleanup not visible in the PS-X EXE. The code-side stop helpers themselves do not clear bit 0.
+- Establish whether alternate range setup `0x8001433C` is used by any non-direct path.
 ## Immediate next action
 
 Resolve the last XA runtime gaps before returning to media mapping: (1) locate the scheduler/indirect caller for `0x80013AE4` and the incoming path to `0x800212D0`; (2) audit writes to `0x80063AF0`/`0x80063AE0` and verify `SPUCNT.bit0` teardown/error handling; (3) establish whether `0x8001433C` is reachable through a non-direct mechanism. The XA stream's queue, command phases, filter arguments and normal terminal branch are now documented. After that, resume the sound-event/resource mapping and movie trigger/synchronization search.
