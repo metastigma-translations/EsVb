@@ -17,6 +17,16 @@
 
 Continue from `docs/RESEARCH_STATUS.md`. The complete Library archive contains a PS-X EXE, a main resource container, system configuration, and the CD-XA sidecar. The sidecar is present and its container/sector inventory is documented below. Public documentation must remain neutral: do not identify the original title, publisher, disc serial, or media basename. Original disc/firmware assets remain outside Git.
 
+## Port media compatibility target
+
+The user has specified the target for the eventual native port: audio and video assets will not remain in PlayStation-specific media formats. The minimum target includes **MP4 with H.264 video and AAC audio**, plus **OGG audio assets**.
+
+- Treat the PS-X EXE as the source of game-facing media semantics: resource/event IDs, lookup-table indices, play/stop/pause calls, bank/voice selection, loop boundaries, channel selection, timing and transition behaviour.
+- The port must map those semantics to external modern media assets. It is not required to reproduce XA-ADPCM, VAB/VAG, STR/MDEC, or other PlayStation-specific decoding simply to play the replacement media.
+- Do not infer the codec from an `.ogg` extension: OGG is a container; record whether each target file is Vorbis or Opus when the asset manifest is defined.
+- Keep source-binary identifiers separate from replacement filenames. The future manifest should map original resource IDs / voice or sequence indices / call sites to replacement paths and retain any confirmed loop, gain, pan, channel, and stop/pause semantics.
+- Reverse-engineer the original format only far enough to identify those mappings and timing/control rules. Do not spend the port effort implementing an XA or VAB decoder unless a separate, explicit requirement appears.
+
 ## CD-XA sidecar: container and sector evidence
 
 - The complete archive found in the Library contains a fourth file: a CD-XA media sidecar of 189,338,396 bytes. It is not missing from this archive.
@@ -648,9 +658,23 @@ Expanded resource ID 6 header:
 - GP0 `0x2C` is `POLY_FT4`, a textured quadrilateral. This confirms FT4 packets in a separate graphics path; no link from the text path to `0x80016708` has been established.
 - The eight-record geometry/state path through `0x80016448` also remains distinct; it does not call `0x80033E30`.
 
+### Confirmed VAB sound-bank setup and voice-index dispatch (separate from CD-XA)
+
+This path is relevant to mapping original sound events to replacement audio files, but it is not the CD-XA stream path.
+
+- Startup routine `0x80016E6C` allocates named buffers using the strings at executable VAs `0x8001025C` (`SSE_VH`) and `0x80010264` (`DSE_VH`). The corresponding returned pointers are saved at globals `0x800665A4` and `0x800665AC`. The names are allocator/debug labels; they must not be used by themselves to infer which argument is the VAB header or body.
+- The same routine allocates a `BOOT_LD` work buffer (`0x30000) and loads resource IDs 7–10 into it. IDs 7 and 8 use `0x800148FC`; IDs 9 and 10 use `0x8001479C`. Each result is passed to `0x80013560`. That helper parses an image descriptor through `0x80035330` and submits it through `0x80031348` (the established `LoadImage` wrapper): these four resource loads belong to an image-upload path, not the sound-bank transfer.
+- Startup then loads resource ID 11 into the buffer at `0x800665A4` (the allocation labelled `SSE_VH`) and resource ID 12 into the `BOOT_LD` work buffer. At `0x80017028`, it calls `0x80013C58(a0=resource12_work_buffer, a1=resource11_SSE_VH_buffer, a2=-1)`. The actual argument order is recorded here because the allocator labels alone are misleading.
+- `0x80013C58` performs a three-stage PsyQ VAB operation: `0x8004D394(addr, -1)`, then on success `0x8004D7F4(body_addr, returned_vab_id)`, then `0x8004D8B4(1)` if the transfer call returns the same VAB ID. The internal header routine `0x8004D424` checks the VAB header signature before registering the bank. This matches the documented `SsVabOpenHead` → `SsVabTransBody` → `SsVabTransCompleted(SS_IMMEDIATE)` sequence. The output VAB ID is saved at `0x800665B0`.
+- Direct `JAL` callers of `0x80013C58` found by scanning the complete PS-X EXE: `0x80017028`, `0x800185F8`, `0x80020CF8`, `0x8002A490`, and `0x8002ABFC`. Only the startup caller at `0x80017028` has been argument-traced in this checkpoint; the other four caller contexts remain open.
+- `0x80020D38` is a bank-aware voice/event dispatcher. It reads bank-mode state at `0x8006659E`: mode 0 accepts indices 0–23 and selects its parameter pair from the table at `0x8006AA5C); mode 1 accepts indices 0–33 and uses the tables at `0x8006AA8C`, `0x8006AAD0`, and `0x8006AAF4). It passes the selected parameters, bank handle at `0x8006659C`, and caller values to `0x80048974`. Its two direct callers are `0x8001BE28` and `0x8001C140`. The semantic mapping of each table index to a replacement filename and the precise caller argument meanings are still open.
+- This identifies a second, non-XA sound path: sound-bank/voice events are selected by game logic and routed through the PsyQ sound library. For the port, preserve the bank/index/event mapping and playback behaviour, then route each identified event to a modern audio asset; do not port the VAB-to-SPU transfer machinery as a media decoder.
+
+References for the PsyQ call identities and semantics: [Run-Time Library Reference, SsVabOpenHead](https://psx.arthus.net/sdk/Psy-Q/DOCS/LibRef47.pdf#page=971), [SsVabTransBody](https://psx.arthus.net/sdk/Psy-Q/DOCS/LibRef47.pdf#page=973), [SsVabTransCompleted](https://psx.arthus.net/sdk/Psy-Q/DOCS/LibRef47.pdf#page=975).
+
 ## Immediate next action
 
-Resolve the runtime entry/caller for CD-XA range setup APIs `0x8001433C` and `0x80014438`; determine how the 57-entry selector at `0x800212D0` is reached and identify the caller-supplied `$a2` Setfilter channel. Then trace the CD-XA stream shutdown/error path (including when `SPUCNT.bit0` is cleared and when Mute/Pause/SeekL occur). Keep the Form-1 2,016-byte sector ring and conditional SPU RAM DMA path separate from this confirmed CD-ROM XA → SPU CD-input control sequence.
+Continue from the real game-facing callers, not the decoder internals: (1) resolve runtime reachability of XA range setup `0x8001433C`/`0x80014438`, the selector at `0x800212D0`, the Setfilter channel, and XA stop/error behaviour; (2) trace the five callers of VAB wrapper `0x80013C58` and the two callers of voice dispatcher `0x80020D38` to build an event/index-to-asset manifest; (3) find any movie/video trigger and stop/synchronization calls. Target playback assets are modern MP4/H.264/AAC and OGG, so keep decoder implementation out of scope.
 
 ## Still open
 
