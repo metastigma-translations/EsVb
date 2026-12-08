@@ -1,5 +1,18 @@
 # Binary research status — 2026-12-08
 
+## Mandatory research checkpoint policy
+
+**Never defer saving confirmed research until the end of a session.** Git is the durable working memory for this project; chat context is not.
+
+1. Before starting a substantial new analysis block, read the current `HANDOFF.md` and `RESEARCH_STATUS.md`, verify the current `main` HEAD, and resume from the recorded next action. Do not repeat completed work.
+2. As soon as one function, call chain, data structure, resource layout, or other coherent unit is confirmed, immediately update `docs/HANDOFF.md` with the exact evidence and update `docs/RESEARCH_STATUS.md` with the corresponding status/task changes. Commit both files before starting the next substantial analysis block.
+3. Do not accumulate several findings in chat or private notes with the intention of writing them later. A result is not considered saved until GitHub confirms the commit SHA and the updated `main` HEAD is verified.
+4. Each checkpoint must distinguish **Confirmed**, **Inferred**, and **Open**; include exact function addresses, caller/callee relationships, relevant arguments/structure offsets, evidence source, and unresolved boundaries. Never promote a guess into a confirmed fact.
+5. After every commit, record its SHA and the next concrete action in the handoff. If interrupted, resume from the latest committed checkpoint, not from memory or from the beginning.
+6. If a tool or connection fails, stop expanding the analysis, preserve whatever is already verified in a small checkpoint as soon as Git access returns, and report precisely what was and was not committed.
+
+**Operational rule: checkpoint first, continue second.** No long reverse-engineering run should proceed through multiple independent findings without an intervening Git commit.
+
 ## Scope and public naming
 
 This repository is a native PlayStation binary-analysis and static-recompilation workspace. Public documentation intentionally uses neutral technical terminology and does not identify the original commercial title, publisher, disc serial, or original media basename.
