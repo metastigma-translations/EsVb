@@ -1109,10 +1109,38 @@ Callback-slot follow-up commits: `docs/HANDOFF.md` — `6ce95d98d9214f17c3033226
 - Identify the fixed runtime load addresses and loader for code-bearing resource payloads 0–3; the direct selector calls are confirmed in the raw payloads, but their loader/overlay activation chain is not yet traced.
 - Trace the remaining resource-2/3 state-2 handling and determine which paths let phase 24 remove the persistent callback versus explicitly rearm it.
 - Map dynamic selector indices from script/event data to the corresponding XA audio range/channel and replacement-asset manifest.
+## 2026-12-09 checkpoint: confirmed raw overlay loader and fixed execution base for resources 0–3
+
+### Confirmed
+
+- PS-X EXE data word at VA `0x80010000` (file offset `0x800`) is the fixed destination address `0x8006BDB8`. This is the first argument-2 destination value loaded by overlay-manager call sites.
+- Static selector data at VA `0x800100B8` (file offset `0x8B8`) is four little-endian halfwords `{0,1,2,3}`. `0x80014748(index, destination)` copies those four IDs to its local stack, selects the requested halfword by `index`, then calls `0x8001479C(resource_id, destination)`. `0x8001479C` is the established raw indexed-resource reader; this wrapper does not call the compressed loader `0x800148FC`.
+- The confirmed overlay-manager dispatch path at `0x80015DE0` gets a state/selector through `0x80013AD4(0x80010104)`, bounds it to 0–12, and dispatches through the 13-entry function-pointer table at `0x800101D4`. Several selected handlers call `0x80014748` with resource indices 1, 2, or 3 and then call fixed entry points in the newly loaded image.
+- Runtime placement is therefore established: raw resource payload ID 0, 1, 2, or 3 is copied to `0x8006BDB8`; the code's fixed absolute `JAL` targets and overlay-local entry points resolve relative to this address. This is not a compressed resource and does not use a separately allocated destination.
+- Confirmed overlay entry points and their exact payload-relative offsets (each first instruction is a valid MIPS function prologue):
+  - Resource 0, size `0x23F88`: `0x800893EC` (offset `0x1D634`), `0x800811E0` (`0x15428`), `0x8008D484` (`0x216CC`), and `0x800869C0` (`0x1AC08`). The manager helper `0x8001610C` loads resource 0 to `0x8006BDB8` and calls `0x800893EC`; resource-0 handlers in `0x8002FA84` select among the other three entry points.
+  - Resource 1, size `0x2C648`: `0x800736A0` (offset `0x78E8`), called after resource index 1 is loaded by the overlay manager.
+  - Resource 2, size `0x15C74`: `0x8006C6D0` (offset `0x918`), called after resource index 2 is loaded by the overlay manager.
+  - Resource 3, size `0x1A438`: `0x80074B18` (offset `0x8D60`), `0x80070A24` (`0x4C6C`), `0x800700B0` (`0x42F8`), `0x8007FC38` (`0x13E80`), `0x80074578` (`0x87C0`), `0x8007557C` (`0x97C4`), and `0x800748DC` (`0x8B24`). These are selected by handlers in the `0x80015DE0` state dispatch after resource index 3 is loaded.
+- The seven `JAL 0x800212D0` resource call sites now have exact runtime VAs after adding payload offset to `0x8006BDB8`: resource 1 — `0x8006FC64`, `0x80084000`, `0x800840BC`, `0x80085994`, `0x80085AE0`; resource 3 — `0x8007599C`, `0x8007AF64`. At all seven locations the stored instruction word is `0x0C0084B4`, which decodes to `JAL 0x800212D0`.
+- The eight direct resource-payload calls to alternate setup `0x8001433C` likewise map to runtime VAs: resource 0 — `0x80077868`, `0x800889D0`; resource 1 — `0x8006D0BC`, `0x8007B0C4`; resource 2 — `0x8006E020`; resource 3 — `0x80075900`, `0x80075970`, `0x800800CC`.
+- This establishes that the selector call sites are in actual fixed-base MIPS overlays loaded by the base EXE's raw resource loader; their existence is no longer merely a pattern scan over unplaced container bytes. The exact higher-level state/event that selects each overlay is still being traced.
+
+### Inferred
+
+- Resource IDs 0–3 are mutually exclusive or reused code overlays sharing the single destination base `0x8006BDB8`; loading another one overwrites the prior image at that base. This follows from the common destination address used by the manager and the fixed entry-point mapping. The precise lifetime/ownership protocol still needs tracing.
+
+### Open
+
+- Trace resource-2 and resource-3 caller paths that poll active state 2; determine which XA requests are rearmed with `0x800144E8` and which progress to terminal phase 24 / callback removal.
+- Resolve the runtime/event data producing dynamic selector indices in resource 1 and resource 3; map each index/channel/flag combination to actual XA range content.
+- Determine whether any external CD/SPU completion or error path clears `SPUCNT.bit0` after XA stop; the two code-side stop paths do not call the bit-clear helper.
 ## Immediate next action
 
-Resolve the remaining XA runtime gaps: (1) trace the loader/runtime placement for code-bearing resource IDs 0–3 and identify which resource context executes the recovered `0x800212D0` call sites; (2) trace the resource-2/3 state-2 paths and identify which overlay events reach terminal phase 24 rather than the `0x800144E8` rearm path; (3) determine whether external callback/CD completion logic clears SPUCNT bit 0 after stop/error, and whether `0x8001433C` has any non-direct caller.
+Resolve the remaining XA runtime gaps: (1) trace resource-2 and resource-3 state-2 paths, distinguishing explicit rearm from terminal phase-24 callback removal; (2) trace the resource-2/3 state-2 paths and identify which overlay events reach terminal phase 24 rather than the `0x800144E8` rearm path; (3) determine whether external callback/CD completion logic clears SPUCNT bit 0 after stop/error, and whether `0x8001433C` has any non-direct caller.
 
+Resource overlay loader checkpoint commits: `docs/HANDOFF.md` — `acd78b316c3a18c1a47a5192e3742776a852d30f`; `docs/RESEARCH_STATUS.md` — `4c8860f045b9a327143b03968177f9ec58cabc8c`.
+State-2 rearm checkpoint commits: `docs/HANDOFF.md` — `b98b8d8ee01b55c50051022f41eda2f9e5a85591`; `docs/RESEARCH_STATUS.md` — `e76c19ba7b06d5a7ca228a8da678b7877f3b69f0`.
 VAB body-DMA evidence commits: `docs/HANDOFF.md` — `f3a43e6e3b54622fa940d5303016d267ccd84f87`; `docs/RESEARCH_STATUS.md` — `d814e56a83dd0038e8b419a94c39e55f90ff7422`.
 Indirect-dispatch candidate checkpoint commits: `docs/HANDOFF.md` — `d9e39aa3a1b64e1e57f05ec353165361890ea3f1`; `docs/RESEARCH_STATUS.md` — `62bef34d0687cbb82e42b461970f6ed587528bbe`.
 ## Still open
