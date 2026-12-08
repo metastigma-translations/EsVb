@@ -208,6 +208,16 @@ References: PsyQ Run-Time Library Reference, `StFreeRing` (10-47), `StGetNext` (
 - `0x8004FC44` uses the saved descriptor with BIOS B(0Ah) `WaitEvent` while transferring data in chunks no larger than `0x400` bytes. The call goes through stub `0x8004FDE4`: `addiu $t2,$zero,0xB0; jr $t2; addiu $t1,$zero,0x0A` (the delay-slot instruction supplies BIOS function number `0x0A`).
 - The eight events opened by `0x80052BC0` are memory-card events: four `0xF4000001` specs (`0x0004`, `0x8000`, `0x0100`, `0x2000`) and four `0xF0000011` specs with the same values. Their handlers at `0x80052AE4`–`0x80052B70` set memory-card completion/error flags at `0x8007BD68`–`0x8007BD84`. They are unrelated to CD-XA sector-ready processing.
 - Boundary: the SPU IRQ/RAM-transfer code is a separate path. No instruction-level link has yet connected it to the XA extent-ring consumer or established XA ADPCM decode output.
+
+### CD-ROM command API table and current `Setfilter` / `ReadS` call-site audit
+
+- Global table `0x80061984` contains 28 command-name pointers indexed by CD command ID. Directly decoded entries include index `0x0D` = CdlSetfilter, index `0x0E` = CdlSetmode, index `0x06` = CdlReadN, and index `0x1B` = CdlReadS. This is a diagnostic command-name table, not by itself evidence that a command is issued.
+- `0x8003EF64` is the generic CD command-control routine. It logs the command name through table `0x80061984`, dispatches completion handling through `0x80061A04`, and has special parameter-copy handling for command `0x02` (Setloc, four bytes into `0x80061978`) and command `0x0E` (Setmode, one byte into `0x8006197C`). Other command IDs proceed through its generic dispatch path.
+- The direct JAL call sites to `0x8003EF64` in the current complete disassembly pass `$a0=0x01` (Nop), `$a0=0x02` (Setloc), `$a0=0x0A` (Init), and `$a0=0x0C` (Demute), plus three forwarding sites where `$a0` is a runtime command parameter. None of the observed immediate direct call sites passes `0x0D` (Setfilter) or `0x1B` (ReadS).
+- `0x8003DEDC` is an indirect/forwarding-style control entry that accepts command, parameter pointer, and callback arguments and forwards them to `0x8003EF64`, but no direct JAL reference to `0x8003DEDC` was found in the executable. Its runtime reachability is not established.
+- `0x8003F608` is part of CD initialization: it invokes `0x8003EF64` with commands `0x01` (Nop), `0x0A` (Init), and `0x0C` (Demute). `0x8003F7E8` is called only by thin wrapper `0x8003E324` in the static call graph; no direct caller of that wrapper was found. Do not treat this as an active XA path without a concrete caller.
+- Conclusion: `CdlSetfilter` and `CdlReadS` are present in the command-name table, but their execution in the title's runtime path is not yet demonstrated. No claim is made that XA filtering or reading is absent: the command may be reached through an unproven dynamic entry, or sector selection may occur in another layer.
+
 ## Boot executable facts
 
 | Field | Value |
