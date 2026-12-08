@@ -15,7 +15,7 @@
 
 ## Current baseline
 
-Continue from `docs/RESEARCH_STATUS.md`. The user-provided archive contains a PS-X EXE, a main resource container, and system configuration. A separate XA sidecar referenced by the executable is absent. Public documentation must remain neutral: do not identify the original title, publisher, disc serial, or media basename. Original disc/firmware assets remain outside Git.
+Continue from `docs/RESEARCH_STATUS.md`. The complete Library archive contains a PS-X EXE, a main resource container, system configuration, and the CD-XA sidecar. The sidecar is present and its container/sector inventory is documented below. Public documentation must remain neutral: do not identify the original title, publisher, disc serial, or media basename. Original disc/firmware assets remain outside Git.
 
 ## CD-XA sidecar: container and sector evidence
 
@@ -83,6 +83,28 @@ References: PSX Wiki, CD-ROM disc format (subheader/submode/coding information):
 - The exact ring-buffer record format, channel/subheader routing, the mapping from the seven resource-ID-4 extents to this callback, and any subsequent XA ADPCM decode/SPU submission are still open. Do not equate `CdReady` or `0x80041370` with the XA decoder.
 
 References: PsyQ Run-Time Library Reference, `CdReady` and `CdReadyCallback` definitions: https://psx.arthus.net/sdk/Psy-Q/DOCS/LibRef47.pdf#page=705 and https://psx.arthus.net/sdk/Psy-Q/DOCS/LibRef47.pdf#page=706 ; PsyQ Run-Time Library Overview, sector-buffer status and `CdGetSector` timing: https://psx.arthus.net/sdk/Psy-Q/DOCS/LibOver47.pdf#page=185 ; PSX Wiki, [CD/Streaming Library](https://psx.wiki/sdk/psy-q/libcd/).
+
+### Identified PsyQ CD/Streaming ring-buffer API
+
+The functions around `0x80040F14` are a match for the PsyQ `libcd` streaming ring-buffer API, not an XA ADPCM decoder.
+
+- `0x8003DBF0` is the `StSetRing`-shaped entry: it stores `$a0` as the ring base at `0x800684A8`, `$a1` as the ring size in sectors at `0x800684AC`, then calls the ring reset routine `0x80040F40`.
+- `0x80040F40` resets the ring indices/counters and clears the per-sector header state words via `0x80041250`.
+- `0x80041110` matches `StSetStream(mode, start_frame, end_frame, func1, func2)`: it forwards the first three arguments to `0x80041350`, stores `func1` at `0x8006A8F8`, stores `func2` at `0x8006A8FC`, and resets stream/frame counters.
+- `0x80041290` matches `StGetNext(addr, header)`: it tests the next header slot, changes the slot state from ready (`2`) to locked (`4`), writes the user-data pointer to the first output and the 32-byte sector-header pointer to the second output, and returns `0` on success / `1` when no frame is ready.
+- `0x800411A0` matches `StFreeRing(base)`: it derives the released data-sector index from the supplied user-data pointer using the 2016-byte user-data stride, verifies that the corresponding header is locked, and releases the associated header slots. The return convention is `0` for successful release and `1` for an invalid/unlocked region.
+- The ring has two logically separate circular regions: one 32-byte header record per sector and one 2016-byte user-data block per sector. The header records have 32-byte stride (`index << 5`); the user-data ring uses stride `0x7E0` (2016 bytes). `0x80041290` outputs both pointers, and `0x800411A0` reconstructs the slot index from the data pointer.
+- `0x80040F14` is the registered `CdReadyCallback` wrapper and calls `0x80041370`. `0x80041370` is the streaming CD-ready/interrupt handler: it polls `CdReady(1, result)`, maintains the sector-header records, and transfers the sector user-data region through DMA channel 3. Its body is consistent with the role of PsyQ's internal `StCdInterrupt`, but that private function-name identity is a high-confidence behavioral match rather than a symbol directly present in this executable.
+- `0x80041020` is the per-frame notification path used by the `func1` callback slot; `0x80041888` is a separate completion callback path associated with `func2`. Their callback payload semantics still need to be traced before assigning exact source-level prototypes.
+
+#### Why this is not yet the XA audio decoder
+
+- PsyQ's Run-Time Library Reference defines `StSetRing` as a ring for Form-1 CD-ROM sectors and describes 2048 bytes per sector. The corresponding documented ring layout is 8 words (32 bytes) of sector header plus 504 words (2016 bytes) of user data.
+- The reference defines `StGetNext` as returning the user-data start and sector-header start for a complete frame; the returned region remains locked until `StFreeRing` is called. The executable's two output pointers, state transition `2 → 4`, 32-byte header stride, 2016-byte data stride, and release-by-user-data-pointer all match that documented contract.
+- Therefore the newly identified ring is the generic PsyQ Form-1 streaming path (commonly used for sector/frame streaming). It must not be presented as the XA ADPCM audio path. The XA sidecar has audio Form-2 sectors as well as Form-1 data sectors; which of the seven extents are actually fed to this ring remains unproven.
+- The exact caller(s) of the ring setup APIs and the downstream consumer of the returned user-data/header pointers are still to be identified. No XA decoder or SPU transfer has yet been connected to these returned pointers.
+
+References: PsyQ Run-Time Library Reference, `StFreeRing` (10-47), `StGetNext` (10-49), `StSetRing` (10-56), `StSetStream` (10-57): https://psx.arthus.net/sdk/Psy-Q/DOCS/LibRef47.pdf#page=715 ; https://psx.arthus.net/sdk/Psy-Q/DOCS/LibRef47.pdf#page=717 ; https://psx.arthus.net/sdk/Psy-Q/DOCS/LibRef47.pdf#page=724 ; https://psx.arthus.net/sdk/Psy-Q/DOCS/LibRef47.pdf#page=725 . Run-Time Library Overview, ring layout and Form-1-only limitation: https://psx.arthus.net/sdk/Psy-Q/DOCS/Devrefs/Libovr.pdf#page=195 and #page=196.
 
 ### Separate SPU IRQ / RAM-transfer path
 
@@ -176,7 +198,7 @@ Expanded resource ID 6 header:
 
 ## Immediate next action
 
-Trace the `CdReady` callback's ring-buffer record layout and channel/subheader routing, then connect its sector consumption to the seven resource-ID-4 ranges. Identify any subsequent XA ADPCM-to-SPU path. Keep this distinct from the still-open 44-byte text draw-record decoding and the separate ID-6 font consumer.
+Identify the callers of the PsyQ `StSetRing`/`StSetStream` setup and the downstream consumer of `StGetNext` user-data/header pointers. Then separately trace the XA Form-2 audio sectors to an ADPCM decoder/SPU path; do not assume the Form-1 streaming ring is that path. Keep this distinct from the still-open 44-byte text draw-record decoding and the separate ID-6 font consumer.
 
 ## Still open
 
