@@ -1022,6 +1022,17 @@ These FT4 findings do not resolve the primitive type or field meanings of the te
 **Inferred:** VAB bank loads can drive the DMA4 callback queue and thereby advance the CD-XA range state machine when it has been queued. The game-side schedule and selector that starts an XA range are still not identified.
 
 **Open:** caller/indirect entry for `0x800212D0`; persistence/removal timing of the queued XA callback across VAB transfers; out-of-line SPUCNT bit-0 cleanup; any non-direct caller of `0x8001433C`.
+## 2026-12-09 checkpoint: nearby indirect dispatch tables do not reference XA selector
+
+**Confirmed:**
+
+- Full code scan found no direct `JAL`, `J`, or conditional-branch target to `0x800212D0`, and no literal absolute pointer to that address in the loaded EXE.
+- `0x8001ACF4` is a two-level `jalr` dispatch through the static 10-entry pointer table at `0x8005A7B4`; its subtables at `0x8005A724`–`0x8005A7A8` contain pointers to handlers in `0x8001Axxx` / `0x8001Exxx`, not `0x800212D0`.
+- `0x8001EA90` is the deferred text-render callback dispatch using runtime-record fields `+0x38/+0x3C`, previously documented separately.
+
+**Inferred:** the inspected local action/audio dispatch table is not the missing XA selector caller. `0x800212D0` may be dormant or entered through a runtime/host path not represented by direct in-EXE branches.
+
+**Open:** inspect other state/event tables or callback registrations for `0x800212D0`; continue the XA callback lifetime and SPUCNT cleanup work.
 ## Next research tasks
 
 1. Locate a caller or indirect/runtime entry to `0x800212D0` / `0x80014438`; trace the range index, filter channel, and flag values supplied by the game.
