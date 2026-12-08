@@ -57,18 +57,23 @@ Expanded resource ID 6 header:
 - PSY-Q docs define LoadImage rectangle coordinates in 16-bit framebuffer pixels; for 4bpp, the rectangle width is divided by four. Width 3 therefore means 12 pixels. Height 14 per glyph matches 84 bytes at 4bpp.
 - Both observed initializers set upload base X=960, base Y=256. Actual wrapping and texture-page interpretation at the VRAM boundary remain open.
 
-## Confirmed ordering-table callback and submission
+## Confirmed deferred glyph upload and ordering-table submission
 
-- `0x8001E880` registers callback `0x8002EBDC` through `0x80012F94`, passing the renderer descriptor as the callback argument.
-- The callback queue is at `0x80063A10`:  four entries, 12 bytes each, with callback pointer, argument, and state flags.
-- `0x80012D80` calls dispatcher `0x80012E94`, which invokes active callback entries through their stored function pointer.
-- Callback `0x8002EBDC` processes eight 712-byte state records (stride `0x2C8`); records with a nonzero halfword at offset `+0x350` are passed to `0x80016448`.
+- `0x8001E880` registers callback `0x8001EBDC` through `0x80012F94`, passing the renderer descriptor as callback argument.
+- The effective callback address is confirmed by `lui a0,0x8002` followed by `addiu a0,a0,-0x1424`: `0x8001EBDC), not `0x8002EBDC`.
+- The callback queue is at `0x80063A10`: four entries, 12 bytes each, with callback pointer, argument, and state flags.
+- `0x80012D80` invokes dispatcher `0x80012E94`, which invokes active callback entries through their stored function pointer.
+- The queued callback `0x8001EBDC` is the glyph-atlas uploader: it batches pending glyphs into `LoadImage` rectangles and calls `0x80031348).
+- At `0x8002EA70), call order is `0x8001E880` (build records and enqueue callback) → `0x80012D80` (dispatch callback, including LoadImage) → `0x80035250` (submit display ordering table).
+- `0x80035250` reads the ordering-table pointer at display-object offset `+0x10` and calls `0x80031690).
+- `0x80031690` logs `DrawOTag(%08x)...` at executable VA `0x80011EBC), then dispatches the ordering-table pointer to graphics-backend method `+24` through interface method pointer `+8`.
+- The exact primitive type and packet layout represented by the text renderer's 44-byte draw records remain open.
+
+### Separate FT4 graphics path
+
 - Separate routine `0x80016708` allocates two banks of 40-byte packet entries and initializes them through `0x80033E30`: DMA tag length 9 words, GP0 command byte `0x2C`.
-- GP0 `0x2C` is `POLY_FT4`, a textured quadrilateral. This confirms FT4 packets in a separate graphics path; no direct call relationship from the text callback to `0x80016708` has been established.
-- The text callback calls `0x80016448`, which updates geometry/state and links records through `0x80033DA0`; its primitive type remains unconfirmed.
-- `0x80035250` reads the display object's pointer at offset `+0x10` and calls `0x80031690`.
-- `0x80031690` logs the literal `DrawOTag(%08x)...` at executable VA `0x80011EBC`, then dispatches the ordering-table pointer to graphics-backend method `+24` through interface method pointer `+8`.
-- The observed order is: parse text → expand glyph → upload glyph atlas with `LoadImage` → build draw records → dispatch draw callback → build draw structures → submit ordering table with `DrawOTag`.
+- GP0 `0x2C` is `POLY_FT4`, a textured quadrilateral. This confirms FT4 packets in a separate graphics path; no link from the text path to `0x80016708` has been established.
+- The eight-record geometry/state path through `0x80016448` also remains distinct; it does not call `0x80033E30`.
 
 ## Immediate next action
 
