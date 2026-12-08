@@ -148,6 +148,18 @@ References: PsyQ Run-Time Library Reference, `StFreeRing` (10-47), `StGetNext` (
 - The per-chunk stub at `0x8004FDE4` sets BIOS B-function number `0x0A` in the `jr $t2` delay slot; this is `WaitEvent`, not `CloseEvent`. `0x8004FC44` calls it with the descriptor at `0x80063170` on the chunk path, so the transfer loop waits on the previously opened SPU interrupt event.
 - Boundary: the SPU transfer path is active and has direct code callers, but no direct caller/data-flow edge has yet connected `0x8004FC44`, `0x80063658`, or `0x8004E028` to the CD-XA `CdReady`/sector-ring path or to any of the seven resource-ID-4 ranges. It is not yet established as XA ADPCM playback.
 
+
+#### SPU DMA channel 4, staging source, and ten destination regions
+
+- The four hardware base pointers are initialized as literal values in the PS-X EXE data: `0x800631E8 = 0x1F801C00` (SPU register block), `0x800631EC = 0x1F8010C0` (DMA channel 4 MADR), `0x800631F0 = 0x1F8010C4` (DMA channel 4 BCR), and `0x800631F4 = 0x1F8010C8` (DMA channel 4 CHCR). This establishes that operation 3 in `0x8004E028` programs SPU DMA channel 4.
+- Operation 3 receives the source pointer `0x80063258` from `0x8004FC44` and a chunk size no larger than `0x400`; the helper calculates the transfer block count in 64-byte units (rounding up), writes the source pointer to channel-4 MADR, writes the block count to BCR, and starts the transfer through CHCR. Thus `0x80063258` is the source/staging region used for the SPU DMA upload. Its producer/fill routine has not yet been identified.
+- The static table at `0x80063658` contains ten 32-bit entries: `[0xFFFE, 0xFB28, 0xFC18, 0xF6F8, 0xF204, 0xEA44, 0xE128, 0xCFF8, 0xCFF8, 0xF880]`. It is not a table of RAM pointers: `0x8004FC44` reads each value as an SPU RAM address unit and shifts by the configured value `0x80063210 = 3`, i.e. converts the unit to bytes by multiplying by eight.
+- For indices 1–9, `0x8004FC44` sets SPU transfer start to `entry[index] * 8` and the available transfer span to `(0x10000 - entry[index]) * 8`; each computed end is `0x80000`, the 512 KiB SPU RAM boundary. The derived start addresses are: index 1 `0x7D940`; 2 `0x7E0C0`; 3 `0x7B7C0`; 4 `0x79020`; 5 `0x75220`; 6 `0x70940`; 7 `0x67FC0`; 8 `0x67FC0`; 9 `0x7C400`.
+- Index 0 is a special case and does not use the `0xFFFE` table entry as a normal start address. It sets start to `0x10 << 3 = 0x80` and span to `0xFFF0 << 3 = 0x7FF80`, again ending at `0x80000`.
+- `0x8004F1D4` validates the scaled start/range against the region descriptors rooted at `0x80063250`; it is not a raw pointer check. Its exact descriptor semantics remain open.
+- The physical gap between `0x80063258` and the table at `0x80063658` is exactly `0x400` bytes, consistent with the maximum DMA staging chunk. The DMA source use is confirmed; whether all `0x400` bytes are always populated before each transfer is not yet established.
+- This SPU DMA route is still not tied to the CD-XA sector path: no data-flow edge has been found from `0x80041370`/the `CdReady` sector ring to the source region `0x80063258`, and the contents of the staging buffer have not been identified as XA ADPCM. Treat the SPU region table as confirmed SPU-RAM transfer metadata, not proof of XA playback.
+
 ### Separate SPU IRQ / RAM-transfer path
 
 - `0x8004DA1C` opens class `0xF0000009`, spec `0x20`, mode `0x2000`, with no callback; the returned descriptor is stored at `0x80063170`. This is the SPU interrupt class.
