@@ -1070,6 +1070,20 @@ These FT4 findings do not resolve the primitive type or field meanings of the te
 **Inferred:** flags bit 0 selects a one-shot `CdlSeekL` stage; after state 2, the overlay acknowledges it by calling `0x800144E8`, which clears bit 0 and resumes at phase 7 / `CdlReadS` (or phase 5 for the alternate phase-25 route).
 
 **Open:** exact loader/runtime base for resources 0–3; resource-2/3 end/rearm paths; script/event mapping for dynamic selector indices; which events eventually reach terminal phase 24 and remove the callback.
+## 2026-12-09 checkpoint: resource 0–3 fixed-base overlay loading confirmed
+
+**Confirmed from EXE data, direct loader calls, and payload bytes:**
+
+- The fixed destination address stored at `0x80010000` is `0x8006BDB8`. The four-entry resource selector at `0x800100B8` is `[0,1,2,3]`.
+- `0x80014748(index,destination)` selects a resource ID from that table and forwards it to raw loader `0x8001479C`; it does not use the LZSS loader `0x800148FC`.
+- Overlay state dispatch `0x80015DE0` obtains a selector through `0x80013AD4(0x80010104)`, bounds it to 0–12, then indexes the 13-entry handler table at `0x800101D4`. Handler paths load resource IDs 1–3 into `0x8006BDB8` and call entry points within those images. Other callers load resource 0 and execute its mapped entries.
+- Verified loaded entry points: resource 0 → `0x800893EC` / `0x800811E0` / `0x8008D484` / `0x800869C0`; resource 1 → `0x800736A0`; resource 2 → `0x8006C6D0`; resource 3 → `0x80074B18`, `0x80070A24`, `0x800700B0`, `0x8007FC38`, `0x80074578`, `0x8007557C`, `0x800748DC`. Each maps to an in-bounds code offset in its matching raw payload and begins with a MIPS stack prologue.
+- Seven direct selector calls to `0x800212D0` map to runtime addresses: resource 1 `0x8006FC64`, `0x80084000`, `0x800840BC`, `0x80085994`, `0x80085AE0`; resource 3 `0x8007599C`, `0x8007AF64`.
+- Eight direct calls to `0x8001433C` map to runtime addresses: resource 0 `0x80077868`, `0x800889D0`; resource 1 `0x8006D0BC`, `0x8007B0C4`; resource 2 `0x8006E020`; resource 3 `0x80075900`, `0x80075970`, `0x800800CC`.
+
+**Inferred:** the four resources are code overlays sharing the fixed destination base. Loading another ID likely replaces the prior image, but ownership/lifetime still needs a caller-level trace.
+
+**Open:** state-2/terminal handling in resources 2–3; map dynamic selector indices to XA ranges and audible content; establish any SPUCNT bit-0 clear external to the known stop routines.
 ## Next research tasks
 
 1. Locate a caller or indirect/runtime entry to `0x800212D0` / `0x80014438`; trace the range index, filter channel, and flag values supplied by the game.
