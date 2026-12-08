@@ -985,7 +985,7 @@ These FT4 findings do not resolve the primitive type or field meanings of the te
 
 1. Identify the semantic name and cadence of platform event 4 registered by `0x80013088` through `0x800421C0`.
 2. Locate a caller or indirect/runtime entry to `0x800212D0` / `0x80014438` so the registered `0x800639E0` queue can receive an actual XA stream state machine.
-4. Determine whether external callback/CD completion logic clears `SPUCNT.bit0` on stop/error; the two code-side stop paths do not explicitly clear it. Find any non-direct caller of `0x8001433C`.
+3. Determine whether external callback/CD completion logic clears `SPUCNT.bit0` on stop/error; the two code-side stop paths do not explicitly clear it. Find any non-direct caller of `0x8001433C`.
 4. Establish the primitive type and packet layout used by the text callback's `0x80016448` path; do not infer it from the separate `0x80016708` initializer.
 5. Decode the text renderer's 44-byte draw records and trace their actual UV, CLUT, and TPage fields to their sources. The confirmed FT4 TPage/CLUT values belong to the separate 40-byte graphics path, not to the text renderer.
 6. Determine whether the separate FT4 packet initializer `0x80016708` participates in text rendering; its call relationship is currently unproven.
