@@ -995,12 +995,25 @@ These FT4 findings do not resolve the primitive type or field meanings of the te
 **Inferred:** the slot mechanism is an interrupt/event callback layer because handlers are gated by pending high-byte bits and their corresponding lower enable bits. The precise upstream event source and cadence remain unknown.
 
 **Open:** source of pending bit 28, trigger for slot 3, initialization of the two global pointers, and the still-unresolved game-facing caller/indirect entry for `0x800212D0`.
+## 2026-12-09 correction: XA callback queue is dispatched by DMA4/SPU IRQ
+
+**Confirmed:**
+
+- EXE data initializes `0x80062EA4 = 0x80062E84`, `0x80062EA8 = 0x1F801070` (`I_STAT`), `0x80062EAC = 0x1F801074` (`I_MASK`), `0x80062EB0 = 0x1F8010F0` (`DPCR`), and `0x80062EF4 = 0x1F8010F4` (`DICR`). This corrects the earlier claim that the pointer globals lacked an EXE initializer.
+- `0x80042160` calls the interface method at `+0x08` (`0x8004256C`), which updates CPU IRQ handlers at `0x80061E20 + 4*index` and `I_MASK`. `0x800421C0` calls the method at `+0x14` (`0x80042BAC`), which updates per-DMA handlers at `0x80062EF8 + 4*channel` and the DICR enable mask.
+- During interrupt subsystem initialization, `0x800429E0` clears the eight-entry DMA callback table and DICR, then registers `0x80042A2C` as the CPU IRQ3 (DMA-controller) handler by calling `0x80042160(3, 0x80042A2C)`. `0x80042A2C` tests DICR channel flags 24–30, acknowledges each pending flag, and invokes the matching per-channel callback.
+- Boot initialization `0x80013088` registers `0x80013AE4` for DMA channel 4 via `0x800421C0(4, 0x80013AE4)`. It enables DICR bit 20 (DMA4 mask) and bit 23 (master enable); DMA4 completion is flagged at bit 28. DMA channel 4 is the SPU channel.
+- `0x80013AE4` is the DMA4 completion callback and dispatches queue `0x800639E0`. `0x80014438` inserts the XA range state callback `0x80013F88` into that queue. Thus the range-state machine is advanced from the DMA4 completion callback path; this is distinct from the direct CD-ROM XA → SPU CD-input audio route controlled by `CdlReadS` and `SPUCNT.bit0`.
+- Hardware references: PS1 DICR bit map and channel assignments: https://psx-spx.consoledev.net/psx-spx.pdf#page=119 ; DMA4 = SPU: https://psx-spx.consoledev.net/dev/ps1/system/dmachannels/ .
+
+**Inferred:** DMA4 completion provides the callback dispatch point for the pending range-state work. The exact DMA4 transfer/game action that triggers each callback during normal play is not identified yet.
+
+**Open:** concrete DMA4 transfer producers and their relationship to the queued XA state machine; caller/indirect entry for `0x800212D0`; possible external SPUCNT bit-0 clear on stop/error; non-direct entry to `0x8001433C`.
 ## Next research tasks
 
-1. Identify the producer of pending bit 28 for local callback slot 4 and the trigger that invokes slot-3 dispatcher `0x80042A2C`.
-2. Trace initialization/ownership of global pointers `0x80062EA4` and `0x80062EF4`; determine how the local callback manager receives its upstream event source.
-3. Locate a caller or indirect/runtime entry to `0x800212D0` / `0x80014438` so the registered `0x800639E0` queue can receive an actual XA stream state machine.
-4. Determine whether external callback/CD completion logic clears `SPUCNT.bit0` on stop/error; the two code-side stop paths do not explicitly clear it. Find any non-direct caller of `0x8001433C`.
+1. Trace DMA4 transfer producers and identify the SPU DMA completions that invoke the queued XA range-state callback `0x80013F88`.
+2. Locate a caller or indirect/runtime entry to `0x800212D0` / `0x80014438`; the scheduler and DMA4 callback path are established, but the range-start producer is not.
+3. Determine whether external callback/CD completion logic clears `SPUCNT.bit0` on stop/error; the two code-side stop paths do not explicitly clear it. Find any non-direct caller of `0x8001433C`.
 5. Establish the primitive type and packet layout used by the text callback's `0x80016448` path; do not infer it from the separate `0x80016708` initializer.
 6. Decode the text renderer's 44-byte draw records and trace their actual UV, CLUT, and TPage fields to their sources. The confirmed FT4 TPage/CLUT values belong to the separate 40-byte graphics path, not to the text renderer.
 6. Determine whether the separate FT4 packet initializer `0x80016708` participates in text rendering; its call relationship is currently unproven.
