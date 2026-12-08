@@ -44,11 +44,11 @@ Expanded resource ID 6 header:
 - Descriptor `+4` allocates an 84-byte-per-glyph cache; `+6` allocates 64-byte runtime records; `+8` allocates 44-byte draw records.
 - The 64-byte records are a separate heap array initialized to `0xFF`; do not confuse them with raw font data.
 - `0x80017940` initializes persistent descriptor `state+0x142C`; `0x80019D2C` later passes it to `0x8001E880`.
-- `0x8001E880` builds 44-byte draw records from the runtime table and queues a callback. Final primitive consumption and texture-page/CLUT state remain to be traced.
+- `0x8001E880` builds 44-byte draw records and queues a callback through `0x80012F94).
 
 ## Confirmed glyph-atlas upload
 
-- `0x80020050` parses text via `0x8001F1CC`; when descriptor halfword `+0x22 == 1`, it calls `0x8001EBDC` to flush newly generated glyphs.
+- `0x80020050` parses text via `0x8001F1CC`; when descriptor halfword `+0x22 == 1), it calls `0x8001EBDC` to flush newly generated glyphs.
 - `0x8001EBDC` reads the pending glyph count at runtime-object offset `+0x14` and pending entries as two halfwords per item from `+0x18`.
 - Glyph slot index `g` maps to column `floor(g/18)` and row `g%18`.
 - Upload rectangle: x = descriptor `+10 + column*3`; y = descriptor `+12 + row*14`; width = 3; height = 14 × the contiguous run length (clamped to the remaining slots in the 18-entry column).
@@ -57,13 +57,23 @@ Expanded resource ID 6 header:
 - PSY-Q docs define LoadImage rectangle coordinates in 16-bit framebuffer pixels; for 4bpp, the rectangle width is divided by four. Width 3 therefore means 12 pixels. Height 14 per glyph matches 84 bytes at 4bpp.
 - Both observed initializers set upload base X=960, base Y=256. Actual wrapping and texture-page interpretation at the VRAM boundary remain open.
 
+## Confirmed ordering-table callback and submission
+
+- `0x8001E880` registers callback `0x8002EBDC` through `0x80012F94), passing the renderer descriptor as the callback argument.
+- The callback queue is at `0x80063A10): four entries, 12 bytes each, with callback pointer, argument, and state flags.
+- `0x80012D80` calls dispatcher `0x80012E94), which invokes active callback entries through their stored function pointer.
+- Callback `0x8002EBDC` processes eight 712-byte state records (stride `0x2C8`); records with a nonzero halfword at offset `+0x350` are passed to `0x80016448` to build drawing structures. Exact primitive types and all fields remain to be labelled.
+- `0x80035250` reads the display object's pointer at offset `+0x10) and calls `0x80031690`.
+- `0x80031690` logs the literal `DrawOTag(%08x)...` at executable VA `0x80011EBC`, then dispatches the ordering-table pointer to graphics-backend method `+24` through interface method pointer `+8`.
+- The observed order is: parse text → expand glyph → upload glyph atlas with `LoadImage` → build draw records → dispatch draw callback → build draw structures → submit ordering table with `DrawOTag`.
+
 ## Immediate next action
 
-Trace how the 44-byte draw records produced by `0x8001E880` are consumed and submitted as textured primitives. Identify texture page and CLUT values; validate the wrap behaviour of the atlas beginning at X=960. Then trace the ID-6 consumer.
+Label the structures built by `0x80016448`, including texture-page and CLUT fields, and validate the atlas coordinate wrap at base X=960. Then trace the independent ID-6 consumer.
 
 ## Still open
 
-1. Final textured-primitive submission and draw-record field meanings.
+1. Exact primitive types and draw-record field meanings in `0x80016448`.
 2. Glyph-atlas horizontal VRAM wrapping and texture-page mapping.
 3. Resource ID 6 / `W_FONT` consumer.
 4. `MFONT` and the secondary resource-5 section semantics.
