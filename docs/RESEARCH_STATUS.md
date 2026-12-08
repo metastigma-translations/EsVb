@@ -183,7 +183,11 @@ The first dwords of resource IDs 5 and 6 are `0xC1BB1802` and `0xC1BB1882`; both
 
 ### Rendering-path evidence
 
-Routine `0x8001E880` is called with an input-data pointer in `$a0` and a runtime object/descriptor in `$a1`. Its callers include `0x80019D2C`, `0x8002A224`, `0x8002A9D8`, `0x8002B538`, and `0x8002B5C4`. It walks the 64-byte runtime table and fills 44-byte draw records; exact text encoding and glyph lookup remain open.
+The persistent descriptor at `state + 0x142C` is initialized by `0x8001942C`. A confirmed caller at `0x80017940` passes `a0 = state + 0x142C`, `a1 = 0), and `a2 = 0` to that initializer.
+
+A later routine at `0x80019D2C` passes `a1 = state + 0x142C` to `0x8001E880`. Its first argument is derived from a separate input-data structure: it loads the pointer at `input+4` and passes `input+8` to the renderer. The same renderer is called from other UI paths, including `0x8002A224`, `0x8002A9D8`, `0x8002B538`, and `0x8002B5C4`.
+
+This links the initialized descriptor and its runtime arrays to a text/graphics rendering path. `0x8001E880` walks the 64-byte runtime table and fills 44-byte draw records; exact text encoding, character lookup, and the point where raw font bytes are converted into glyph/texture data remain open.
 
 ### Raw resource prefixes: observed, not decoded
 
