@@ -117,31 +117,73 @@ The resource table uses 8-byte little-endian records: 32-bit byte offset followe
 
 The two allocated buffers are larger than their corresponding payloads. Keep allocation sizes and resource sizes as separate values.
 
-### First downstream use found for `SCSFONT`
+### Runtime object created from the SCSFONT buffer
 
-The pointer stored at `0x80066590` is read at `0x800166B4` and `0x8001948C`. In both sites it is placed into the first field of a graphics/object descriptor before calling helper `0x8001E548`.
+The global at `0x80066590` is written with the resource-5 buffer at `0x80016EE4`. Two later setup paths load that global at `0x800166B4` and `0x8001948C`, place it at offset `+0` of a stack descriptor, and call `0x8001E548`.
 
-This confirms that the loaded `SCSFONT` buffer is passed into a graphics-object initialization path. It does not yet reveal whether the payload is a glyph atlas, a code-to-glyph map, or a more complex packed font object.
+The two callers initialize the descriptor with these confirmed values:
 
-A direct absolute load from `0x80066598` for the `W_FONT` pointer was not found in the current static cross-reference pass; its consumer remains unresolved. This is not proof that the resource is unused, because indirect references or pointer-table access remain possible.
+| Descriptor offset | Caller `0x80016654` | Caller `0x8001942C` |
+|---:|---:|---:|
+| `+0` | pointer to resource ID 5 buffer | pointer to resource ID 5 buffer |
+| `+4` | 128 | 160 |
+| `+6` | 32 | 32 |
+| `+8` | 288 | 288 |
+| `+10` | 960 | 960 |
+| `+12` | 256 | 256 |
+| `+16` | 511 | 511 |
+| `+18` | 320 | 320 |
+| `+20` | 240 | 240 |
 
-### Font-object initialization: additional cross-reference
+The meaning of the numeric fields is not yet fully established.
 
-The `SCSFONT` pointer stored at `0x80066590` is read by two sites, `0x800166B4` and `0x8001948C`. Both sites write it into offset `+0` of a graphics/object descriptor and call `0x8001E548`.
+### Helper `0x8001E548`: runtime object and array allocation
 
-Disassembly of `0x8001E548` shows it:
+The constructor allocates a `0xC4)-byte object and stores its pointer at descriptor offset `+0x30`. It also allocates three arrays based on the descriptor counts:
 
-- allocates a `0xC4`-byte object;
-- reads 16-bit descriptor fields at offsets `+4`, `+6`, and `+8`;
-- allocates additional arrays sized from those fields;
-- stores pointers to the allocations at descriptor offsets `+0x30`, `+0x34`, `+0x38`, and `+0x3C`;
-- calls `0x8001E644` for initialization.
+| Descriptor count | Formula from instructions | Stored pointer |
+|---|---:|---:|
+| `+4` | count × 84 bytes | descriptor `+0x3C` |
+| `+6` | count × 64 bytes | descriptor `+0x38` |
+| `+8` | count × 44 bytes | descriptor `+0x34` |
 
-Within `0x8001E644`, the code obtains the resource base from descriptor offset `+0` and tests the signed first 32-bit word of that resource. If the word is non-negative, it rebases the first five 32-bit entries at offsets `0, 4, 8, 12, 16` by adding the resource base. If the first word is negative, it skips this pointer-rebase step.
+For the first caller this gives 10,752 bytes, 2,048 bytes, and 12,672 bytes respectively. For the second caller, only the first allocation changes, to 13,440 bytes.
 
-The first dwords observed in both font payloads are `0xC1BB1802` and `0xC1BB1882`, respectively; both are negative as signed 32-bit values. Thus this conditional relocation path is skipped for both currently inspected resources. This does not yet identify the meaning of the first dword or the internal record format.
+It then calls `0x8001E644` with the original descriptor.
 
-The later code in `0x8001E644` and `0x8001E880` initializes and processes per-entry records using the object arrays. Their complete semantics and relationship to character codes have not yet been established.
+### Helper `0x8001E644`: initializes the allocated runtime object
+
+The 64-byte-stride array at descriptor `+0x38` is a heap allocation, not a byte range proven to be embedded in the font payload. The function initializes every byte of each of the `descriptor+6` records to `0xFF`. With the observed caller value 32, this is a 2,048-byte runtime array.
+
+The function also:
+- clears object state fields at offsets `+0`, `+0x10), and `+0x14);
+- clears a 64-entry short array beginning at object offset `+0x18);
+- stores pointers derived from the descriptor's `+0x34) and `+0x3C) arrays into the new object;
+- prepares two drawing/page descriptors through `0x80033D40) and `0x80033ED0`;
+- initializes the `descriptor+8`-count array of 44-byte draw records through `0x80033E90);
+- calls `0x80031E60` to initialize two rectangle/viewport-like structures.
+
+The 64-byte records are later indexed by `0x8001E880). That routine reads the signed halfword at record offset `+0x16`; value `-1` is treated as an unassigned/sentinel index. For a selected record it reads fields at offsets `+0x02`, `+0x04`, `+0x10), `+0x12), and `+0x14). If the dword at offset `+0x38` is nonzero, it calls it indirectly as a function pointer with the dword at `+0x3C` as its argument.
+
+This establishes the layout of several runtime fields, but not the complete semantic meaning of each record.
+
+### Resource-pointer relocation guard
+
+At the end of `0x8001E644`, the function reads the first signed dword from the resource pointer in descriptor offset `+0`. If it is non-negative, it adds the resource base to the first five 32-bit words at offsets `0, 4, 8, 12, 16`. If it is negative, it skips this pointer-relocation path.
+
+The first dwords of resource IDs 5 and 6 are `0xC1BB1802` and `0xC1BB1882`; both are negative as signed 32-bit values. Therefore, the relocation path is skipped for both resources. This guard does not identify their header format.
+
+### Relationship to the font payloads: what is and is not proven
+
+- Confirmed: resource ID 5 is stored globally, supplied as descriptor field `+0` to the runtime-object constructor, and examined by the relocation guard.
+- Confirmed: the constructor builds separate heap arrays, including a 32 × 64-byte runtime record table for the observed callers.
+- Not confirmed: the 64-byte runtime records are copies of, or have a one-to-one relationship with, 64-byte records in the raw font payload. The current disassembly instead shows that the runtime table is separately allocated and initialized to `0xFF`.
+- Open: the exact parser or upload path that consumes the actual bytes of resource ID 5.
+- Open: the consumer of the resource ID 6 buffer. A static absolute-address scan found its write at `0x80016F08`, but no direct load from global `0x80066598`.
+
+### Rendering-path evidence
+
+Routine `0x8001E880` is called with an input-data pointer in `$a0` and a runtime object/descriptor in `$a1`. Its callers include `0x80019D2C`, `0x8002A224`, `0x8002A9D8`, `0x8002B538`, and `0x8002B5C4`. It walks the 64-byte runtime table and fills 44-byte draw records; exact text encoding and glyph lookup remain open.
 
 ### Raw resource prefixes: observed, not decoded
 
