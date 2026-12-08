@@ -45,6 +45,26 @@ The XA sidecar is present in this archive; the earlier three-file inventory is s
 The system configuration selects the boot executable and declares TCB = 4, EVENT = 16, and STACK = 801fff00.
 ### Confirmed VAB header/body setup and sound-event dispatch (separate from CD-XA)
 
+### Dynamic DSE bank replacement and voice playback calls
+
+- `0x80020C50` switches the currently loaded dynamic sound bank. It compares its requested mode (`$a0`) with global `0x8006659E` and returns without reloading when they match.
+- If an old mode is active, it reads the current VAB ID from `0x8006659C` and calls `0x80013ED0`; that wrapper calls `0x8004D314`, whose implementation validates the ID, frees the matching VAB's sound-RAM allocation through `0x8004ECC4`, clears the bank slot and decrements the active VAB count. This is the `SsVabClose` path.
+- It allocates a temporary `0x5000`-byte body buffer, uses persistent header buffer `0x800665AC` (the `DSE_VH` allocation), and loads one of two resource pairs:
+  - requested mode 0: header resource ID 420 (`0x1A4`), body resource ID 421 (`0x1A5`);
+  - requested mode 1: header resource ID 13 (`0x0D`), body resource ID 14 (`0x0E`).
+- The function then calls `0x80013C58(DSE_VH, temporary_body, -1)`, saves the returned VAB ID at `0x8006659C`, saves the selected mode at `0x8006659E`, and frees the temporary body buffer. Thus resource IDs 13/14 and 420/421 are confirmed alternative dynamic VAB header/body pairs, not CD-XA extent IDs.
+- Complete-executable direct callers of `0x80020C50`: `0x8001759C` supplies mode 1; `0x8002790C` supplies mode 0. The mode value is therefore selected by real game call sites, although the full higher-level trigger semantics remain open.
+
+### Confirmed VAB voice-event dispatch through `SsUtKeyOn`
+
+- `0x80048974` matches PsyQ `SsUtKeyOn(vabId, prog, tone, note, fine, voll, volr)`: the function consumes the four register arguments and three stack arguments in the seven-argument order documented by the PsyQ Run-Time Library Reference.
+- `0x80020D38` is the game-facing wrapper. It reads the active DSE mode from `0x8006659E`, the VAB handle from `0x8006659C`, and the event index from `$a0`.
+- Mode 0 accepts indices 0–23. It reads a two-byte program/tone pair from `0x8006AA5C + index*2`, supplies note 60 and fine pitch 0, and forwards the two caller-supplied volume values.
+- Mode 1 accepts indices 0–33. Program/tone comes from `0x8006AA8C + index*2`; note comes from `0x8006AAF4 + index`; if either caller volume is `-1`, the corresponding default is read from `0x8006AAD0 + index`. Fine pitch is 0.
+- Direct callers of `0x80020D38` are `0x8001BE28` and `0x8001C140`. Both pass index from their current event state and volume arguments `-1, -1`, so mode-1 playback uses the default-volume table. The precise semantic name of each table index and its eventual replacement filename are not yet established.
+- The initial resource-11/12 VAB loaded by `0x80017028` is a separate bank: its returned ID is at `0x800665B0`. Do not merge that SSE bank with the switchable DSE bank at `0x8006659C`.
+
+PsyQ API references: [SsVabOpenHead](https://psx.arthus.net/sdk/Psy-Q/DOCS/LibRef47.pdf#page=971), [SsVabTransBody](https://psx.arthus.net/sdk/Psy-Q/DOCS/LibRef47.pdf#page=973), [SsVabTransCompleted](https://psx.arthus.net/sdk/Psy-Q/DOCS/LibRef47.pdf#page=975), [SsUtKeyOn](https://psx.arthus.net/sdk/Psy-Q/DOCS/LibRef47.pdf#page=953), [SsVabClose](https://psx.arthus.net/sdk/Psy-Q/DOCS/LibRef47.pdf#page=969).
 The native-port media requirement is to replace original audio/video payloads with modern external assets. Preserve the game's event selection, indexing, timing, looping and stop/pause behaviour; do not make decoding original PS1 media a port requirement.
 
 - Startup routine `0x80016E6C` allocates the buffers labelled by strings at `0x8001025C` (`SSE_VH`) and `0x80010264` (`DSE_VH`), saving their pointers at `0x800665A4` and `0x800665AC`. These labels identify the buffers but their header/body roles are established by the actual calls below.
