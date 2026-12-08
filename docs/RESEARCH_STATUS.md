@@ -866,6 +866,14 @@ These FT4 findings do not resolve the primitive type or field meanings of the te
 - The state machine sets `SPUCNT.bit0` immediately before `CdlReadS`; setup clears it. The examined terminal Mute/Pause path does not clear it. A different external or indirect cleanup route has not been ruled out.
 - Runtime reachability is still unresolved: `0x800212D0` and `0x8001433C` have no direct callers; `0x80014438` is called directly only by the selector. See the complete 57-row table and formulas in `HANDOFF.md`.
 
+### Confirmed STR/MDEC video plus interleaved XA audio in extents 3–5
+
+- All 29,260 sectors previously classified as XA submode `0x48` (Form 1 data) have a 32-byte user-data header beginning with status `0x0160` and type `0x8001`, the STR/MDEC animation-sector signature.
+- These sectors form three complete frame sequences in XA extent entries 3–5: entry 3 has 1,380 frames, entry 4 has 1,380 frames, and entry 5 has 584 frames. All are 304×208. Each frame's declared sector count matches the observed sector count and its offset list is complete; no incomplete frame was detected.
+- The corresponding extent ranges contain 1,725, 1,725, and 730 XA audio sectors, all file 1/channel 1/submode `0x64`, coding byte `0x01`. Their positions repeat every 8 sectors as seven MDEC sectors followed by one XA audio sector. The three media sequences are therefore multiplexed A/V, not independent generic data plus unrelated audio.
+- The frame counters reset independently at 1 for each extent. This supports (but does not by itself prove) three separate movie clips. Mapping them to actual scene/event IDs, determining frame rate/duration, and locating playback/skip/stop callers remain open.
+- Port target remains modern MP4 (H.264 + AAC): preserve game-facing playback and synchronization semantics, not MDEC or XA decoding.
+
 ## Next research tasks
 
 1. Establish the runtime caller/entry path for range setup APIs `0x8001433C` and `0x80014438`; identify the caller-supplied `$a2` Setfilter channel and the channel/extent selected for each CD-XA stream.
