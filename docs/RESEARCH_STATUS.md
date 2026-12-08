@@ -23,6 +23,16 @@ The user has specified the target for the eventual native port: audio and video 
 - Keep source-binary identifiers separate from replacement filenames. The future manifest should map original resource IDs / voice or sequence indices / call sites to replacement paths and retain any confirmed loop, gain, pan, channel, and stop/pause semantics.
 - Reverse-engineer the original format only far enough to identify those mappings and timing/control rules. Do not spend the port effort implementing an XA or VAB decoder unless a separate, explicit requirement appears.
 
+## Native-port media restoration requirements
+
+The user explicitly rejects carrying forward original PS1 media defects by merely wrapping/transcoding them into modern containers, and rejects one-click ESRGAN-style enlargement.
+
+- Final audio/video assets must use modern formats (minimum target: MP4 with H.264 video + AAC audio, and/or OGG audio; identify Vorbis vs Opus rather than assuming from `.ogg`). Original XA/MDEC/VAB/STR payloads are research evidence, not required runtime codecs.
+- Retain a lossless restoration master for each video/audio asset. Generate final runtime files from that master rather than from repeated lossy transcodes.
+- Video work is reconstruction/restoration, not direct upscale: inspect and restore frames individually where needed; repair blocking/compression defects, reconstruct degraded/missing detail and preserve cadence/transitions where supported by source evidence, then assemble the restored sequence. Do not use ESRGAN/one-button super-resolution as the final pipeline.
+- Prerendered textures/backgrounds should be rebuilt or reconstructed from the best source material and frame/render evidence, not indiscriminately enlarged. 3D models should be regenerated/rebuilt from source geometry, animations, and reference renders wherever possible, rather than approximated by enlarging screenshots or baked frames.
+- Keep separate mappings: original resource/XA range/voice/movie IDs → source sequence → restoration master → runtime asset path. Preserve game-facing event IDs, order, timing, loops, pauses, skips, audio mix/sync and transitions independently from replacement filenames.
+
 ## Scope and public naming
 
 This repository is a native PlayStation binary-analysis and static-recompilation workspace. Public documentation intentionally uses neutral technical terminology and does not identify the original commercial title, publisher, disc serial, or original media basename.
@@ -882,6 +892,14 @@ These FT4 findings do not resolve the primitive type or field meanings of the te
 - `0x80014F18` interprets queue descriptor type 1 as a raw resource load (`0x8001479C`), type 3 as compressed (`0x800148FC`), and type 4 as a generic range-stream request (`0x80014E14`). The queue descriptor is 8 bytes: destination pointer, u16 resource/range index, s16 type.
 - `0x80015148` constructs the queue; its only direct caller is `0x80017D10`, which supplies two type-2 descriptors, not type 4. A type-4 producer and runtime path remain open.
 - The reader could potentially supply MDEC data, but there is currently no verified link from the MDEC XA extents 3–5 to the reader's range descriptors or queue. Do not label this path a video player.
+
+### Working Designs release: why the English build may expose 11 movie clips
+
+- The English North American release is `Vanguard Bandits` (Working Designs; product ID `SLUS-01070`), corresponding to the Japanese release known as `Epica Stella`.
+- The Working Designs in-game unlock structure documents the normal opening plus nine alternate opening-movie bloopers. The nine bloopers unlock across story-route completions: Ruin unlocks normal and Bloopers 1–3; the Sadira Empire route unlocks Bloopers 4–8; the bad Kingdom ending unlocks Blooper 9. A contemporary-style fan guide describes the blooper variants as changing the opening-song lyrics; Blooper 9 changes the whole theme/song performance.
+- The walkthrough reward list also names a separate `Introduction movie` in the Ruin-branch unlock set. This gives a plausible logical accounting of 11 movie entries: normal opening + Bloopers 1–9 + Introduction movie.
+- **Important boundary:** this is a strong explanation of the 11 logical movie entries, not yet a byte-level proof that the US disc has exactly 11 independent MDEC streams. The current supplied archive is the Japanese `Epica Stella` set only; its confirmed XA payload has three MDEC sequences. To prove the US physical-file/sector layout, inspect the actual `SLUS-01070` disc image and compare its XA extents, MDEC frame headers, and movie-selection tables. Do not infer the physical layout from the unlock list alone.
+- References: [Vanguard Bandits walkthrough — route rewards and Bloopers 1–9](https://gamefaqs.gamespot.com/ps/199182-vanguard-bandits/faqs/9149); [RPGClassics Vanguard Bandits shrine — Opening Movie option and lyric changes](https://shrines.rpgclassics.com/psx/vanguard/starting.shtml); [GameFAQs release data — US Working Designs release / SLUS-01070](https://gamefaqs.gamespot.com/ps/199182-vanguard-bandits/data).
 
 ## Next research tasks
 
