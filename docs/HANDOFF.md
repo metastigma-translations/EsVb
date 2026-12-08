@@ -62,7 +62,10 @@ Expanded resource ID 6 header:
 - `0x8001E880` registers callback `0x8002EBDC` through `0x80012F94`, passing the renderer descriptor as the callback argument.
 - The callback queue is at `0x80063A10`:  four entries, 12 bytes each, with callback pointer, argument, and state flags.
 - `0x80012D80` calls dispatcher `0x80012E94`, which invokes active callback entries through their stored function pointer.
-- Callback `0x8002EBDC` processes eight 712-byte state records (stride `0x2C8`); records with a nonzero halfword at offset `+0x350` are passed to `0x80016448` to build drawing structures. Exact primitive types and all fields remain to be labelled.
+- Callback `0x8002EBDC` processes eight 712-byte state records (stride `0x2C8`); records with a nonzero halfword at offset `+0x350` are passed to `0x80016448`.
+- `0x80016448` allocates two banks of 40-byte packet entries and initializes them through `0x80033E30`: DMA tag length 9 words, GP0 command byte `0x2C`.
+- GP0 `0x2C` is `POLY_FT4`, a modulated textured quadrilateral. The routine fills its four XY vertex pairs and CLUT at packet offset `+0x14`; UV and TPage sources remain open.
+- Reference for the command layout: https://psx.wiki/hardware/gpu/gp0-drawing/
 - `0x80035250` reads the display object's pointer at offset `+0x10` and calls `0x80031690`.
 - `0x80031690` logs the literal `DrawOTag(%08x)...` at executable VA `0x80011EBC`, then dispatches the ordering-table pointer to graphics-backend method `+24` through interface method pointer `+8`.
 - The observed order is: parse text → expand glyph → upload glyph atlas with `LoadImage` → build draw records → dispatch draw callback → build draw structures → submit ordering table with `DrawOTag`.
