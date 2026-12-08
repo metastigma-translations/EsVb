@@ -1164,7 +1164,7 @@ Callback-slot follow-up commits: `docs/HANDOFF.md` — `6ce95d98d9214f17c3033226
 
 Continue with the semantic media map now that the stop lifecycle is established: (1) reconstruct the 57 selector rows and seven resource-4 extent ranges as one manifest, keeping selector index, channel, start/span, flags and caller sites distinct; (2) trace the dynamic selector indices in resources 1–3 back to their script/event records; (3) resolve the outstanding `SPUCNT.bit0` cleanup question and the resource-3 timed rearm path.
 
-Stop-path checkpoint commits: `docs/HANDOFF.md` — pending verification; `docs/RESEARCH_STATUS.md` — pending verification.## Still open
+Stop-path checkpoint commits: `docs/HANDOFF.md` — `8d941a5d6b95803f35cd302edb3e754c0a228026`; `docs/RESEARCH_STATUS.md` — `0af80b1ad0f0867d1dba92e98f9395cc76f0707f`.## Still open
 
 1. Exact primitive types and draw-record field meanings in `0x80016448`.
 2. Glyph-atlas horizontal VRAM wrapping and texture-page mapping.
