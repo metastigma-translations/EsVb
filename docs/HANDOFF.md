@@ -950,9 +950,30 @@ Checkpoint commits for the XA callback/state-machine work: `docs/HANDOFF.md` —
 - Resolve the game-facing caller or indirect entry to `0x800212D0`; the scheduler is now established, but no proven stream setup producer has yet been connected to it.
 - Check whether the event-4 callback or CD command completion causes any out-of-line SPUCNT cleanup not visible in the PS-X EXE. The code-side stop helpers themselves do not clear bit 0.
 - Establish whether alternate range setup `0x8001433C` is used by any non-direct path.
+## 2026-12-09 checkpoint: callback slot registry behind the XA scheduler
+
+### Confirmed
+
+- Corrected the interpretation of `0x800421C0`: it is not merely an unknown external event API. Constructor/setup code at `0x80042360` stores the address returned by `0x800429E0` (`0x80042BAC`) into interface object field `+0x14` at global object pointer `0x80062EA4`. Wrapper `0x800421C0` calls this internal method with `$a0=4` and `$a1=0x80013AE4`.
+- `0x80042BAC(index, callback)` is a callback-slot register/unregister function. It uses an eight-entry pointer table at `0x80062EF8 + index*4` and a status/control word reached through the pointer stored at global `0x80062EF4`. For nonzero callback it writes the function pointer into the selected slot and sets bit `(index+16)` plus global-enable bit `0x00800000` in the control word. For callback 0 it clears the selected pointer and clears that slot-enable bit. It returns the previous slot pointer.
+- Therefore the call from `0x80013088` registers `0x80013AE4` in local callback slot 4 (`0x80062EF8 + 0x10`), not a proven named BIOS event. Earlier wording 'platform event/type 4' is superseded by this more precise description: local callback slot 4 in the internal event/interrupt callback table.
+- `0x800429E0` initializes the eight-pointer table at `0x80062EF8` to zero, clears the pointed-to control word through `0x80062EF4`, and registers `0x80042A2C` in callback slot 3 via `0x80042160` (`$a0=3`, `$a1=0x80042A2C`). The `0x80042160` wrapper invokes interface method `+0x08`.
+- `0x80042A2C` is the internal pending-callback dispatcher. It reads the control word through `0x80062EF4`, extracts pending bits 24–30, and for each set bit `i` (0–6) clears that pending bit before calling the handler pointer at `0x80062EF8 + 4*i` through `jalr`. Slot 4's registered handler is `0x80013AE4`; it dispatches the XA queue `0x800639E0` and increments counter `0x8005354C`.
+- Callback registration is layered: boot init `0x80013088` → wrapper `0x800421C0` → local register method `0x80042BAC` stores `0x80013AE4` in slot 4; separately, `0x800429E0` → wrapper `0x80042160` installs dispatcher `0x80042A2C` in slot 3. The actual producer of the pending high-byte bit for slot 4 and the mechanism that invokes slot-3 dispatcher remain open.
+- Global pointers `0x80062EA4` (interface object) and `0x80062EF4` (control-word pointer) are read in this code path, but no direct store/initializer to either global has been found in the PS-X EXE. The method `+0x14` at runtime is nevertheless established by the internal setup store at `0x8004236C`.
+
+### Inferred
+
+- The slot registry is an interrupt/event callback layer: handler execution is gated by pending bits in the high byte of the control word, and slot enables are stored in the corresponding lower control bits. The exact upstream producer of those pending bits is not established by this executable-only trace.
+
+### Open
+
+- Identify which runtime source sets pending bit 28 for local slot 4, and how/when the slot-3 dispatcher `0x80042A2C` is invoked.
+- Trace initialization of the pointers at `0x80062EA4` and `0x80062EF4` beyond the code that consumes them; determine whether the host interface or interrupt service is supplied by another runtime component.
+- The game-facing incoming path to XA selector `0x800212D0` remains unresolved; registering the queue dispatcher does not itself populate that queue with an XA stream.
 ## Immediate next action
 
-Resolve the remaining XA runtime gaps: (1) identify the semantic name and cadence of platform event 4 registered by `0x80013088` through `0x800421C0`; (2) find a caller or indirect entry to `0x800212D0`, which should populate queue `0x800639E0` through range setup `0x80014438`; (3) determine whether external callback/CD completion logic clears SPUCNT bit 0 after the stop paths, and look for a non-direct caller of `0x8001433C`. The scheduler root for `0x80013AE4`, callback queue, flag writers and code-side SPUCNT set/clear points are now documented.
+Resolve the remaining XA runtime gaps: (1) identify the producer of pending bit 28 for local callback slot 4 and the trigger for slot-3 dispatcher `0x80042A2C`; (2) find a caller or indirect entry to `0x800212D0`, which should populate queue `0x800639E0` through range setup `0x80014438`; (3) determine whether external callback/CD completion logic clears SPUCNT bit 0 after the stop paths, and look for a non-direct caller of `0x8001433C`. The local callback-slot path and XA queue dispatcher are now documented; upstream pending-bit production and the game-facing XA selector entry remain unresolved.
 
 Initial evidence commits: `docs/HANDOFF.md` — `7a0fa2c08187dd9035d70539d7bd3cb8b90c2f5b`; `docs/RESEARCH_STATUS.md` — `172b2e5f5beaf3471679ab722ea7a8615963465d`. Follow-up corrections: `docs/HANDOFF.md` — `b6339f6f2839810a36880780d205b58a50abb648`; `docs/RESEARCH_STATUS.md` — `ee16b1b32668a26c897c04507b90877ab6522d01`.
 
