@@ -6,11 +6,11 @@ Continue from `docs/RESEARCH_STATUS.md`. The user-provided archive contains a PS
 
 ## Confirmed resource loading and decompression
 
-- Resource ID 5: on-disc offset `0x83800), compressed size `0x8D20), allocated output capacity `0xF000), expanded size `0xE6B4).
-- Resource ID 6: on-disc offset `0x8C800), compressed size `0x33D2), allocated output capacity `0x7800), expanded size `0x6FF4).
+- Resource ID 5: on-disc offset `0x83800`, compressed size `0x8D20`, allocated output capacity `0xF000`, expanded size `0xE6B4`.
+- Resource ID 6: on-disc offset `0x8C800`, compressed size `0x33D2`, allocated output capacity `0x7800`, expanded size `0x6FF4`.
 - `0x80013418` is the heap allocator.
-- `0x800148FC` reads an indexed CD resource and feeds it to `0x800153C8).
-- `0x80015388` initializes the 1 KiB dictionary at `0x1F800000), write cursor 958, output pointer, and decoder state.
+- `0x800148FC` reads an indexed CD resource and feeds it to `0x800153C8`.
+- `0x80015388` initializes the 1 KiB dictionary at `0x1F800000`, write cursor 958, output pointer, and decoder state.
 - `0x800153C8` is a streaming LZSS-style decoder: flag bit clear = literal; set = two-byte back-reference; source index = low byte | ((second & 0xC0) << 2); length = (second & 0x3F) + 3.
 - The offline decoder with a modulo 1 KiB read window produces expanded headers whose terminal offsets match the exact expanded lengths. Reconcile the game's read-index behaviour at the window boundary before using the offline decoder as production code.
 
@@ -22,13 +22,13 @@ Expanded resource ID 5 header:
 Expanded resource ID 6 header:
 `[0x18, 0x3818, 0x6FF4, 0x6FF4, 0x6FF4, 0x6FF4]`
 
-- Primary map begins at offset `0x18), 7,168 little-endian 16-bit entries.
-- Primary glyph data begins at `0x3818).
+- Primary map begins at offset `0x18`, 7,168 little-endian 16-bit entries.
+- Primary glyph data begins at `0x3818`.
 - Each source glyph is 26 bytes: 13 little-endian 16-bit rows, 12 one-bit pixels per row.
 - `0x8001EDF4` converts each 26-byte source glyph into 78 bytes (12×13, 4-bit pixel values), clears the 6-byte remainder, and advances by an 84-byte runtime glyph slot.
 - Resource 5 has 1,470 primary glyphs; resource 6 has 550.
-- Resource 5 also has a secondary map at `0xCE7C) and glyph data at `0xD27C): 512 map entries, 199 distinct glyph IDs. The 2 trailing bytes at the end of that section remain unexplained.
-- Both observed text-renderer descriptor initializers set descriptor `+0x20=0), so their primary map path is selected.
+- Resource 5 also has a secondary map at `0xCE7C` and glyph data at `0xD27C`:  512 map entries, 199 distinct glyph IDs. The 2 trailing bytes at the end of that section remain unexplained.
+- Both observed text-renderer descriptor initializers set descriptor `+0x20=0`, so their primary map path is selected.
 
 ## Text parser and mapping
 
@@ -39,9 +39,9 @@ Expanded resource ID 6 header:
 
 ## Runtime cache and draw records
 
-- Resource ID 5 pointer stored at `0x80066590); resource ID 6 at `0x80066598`.
+- Resource ID 5 pointer stored at `0x80066590`; resource ID 6 at `0x80066598`.
 - Descriptor field `+0` carries resource ID 5 into `0x8001E548`.
-- Descriptor `+4` allocates an 84-byte-per-glyph cache; `+6) allocates 64-byte runtime records; `+8) allocates 44-byte draw records.
+- Descriptor `+4` allocates an 84-byte-per-glyph cache; `+6` allocates 64-byte runtime records; `+8` allocates 44-byte draw records.
 - The 64-byte records are a separate heap array initialized to `0xFF`; do not confuse them with raw font data.
 - `0x80017940` initializes persistent descriptor `state+0x142C`; `0x80019D2C` later passes it to `0x8001E880`.
 
