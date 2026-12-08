@@ -191,7 +191,7 @@ The global at `0x80066590` is the expanded resource-5 buffer. Setup paths at `0x
 The meanings of the numeric geometry/count fields other than their allocation use are not fully established.
 
 `0x8001E548` allocates:
-- a `0xC4)-byte runtime object at descriptor `+0x30`;
+- a `0xC4`-byte runtime object at descriptor `+0x30`;
 - a glyph cache of count `descriptor+4` × 84 bytes at descriptor `+0x3C`;
 - a 64-byte-stride runtime record array of count `descriptor+6` at descriptor `+0x38`;
 - a draw-record array of count `descriptor+8` × 44 bytes at descriptor `+0x34`.
