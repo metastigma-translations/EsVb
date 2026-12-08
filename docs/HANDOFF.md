@@ -997,9 +997,33 @@ Callback-slot follow-up commits: `docs/HANDOFF.md` — `6ce95d98d9214f17c3033226
 - Locate the game-facing caller or indirect/runtime entry to XA selector `0x800212D0`; scheduler and DMA4 callback path are now established, but the code that actually starts a range is not.
 - Determine whether any external completion/error route clears `SPUCNT.bit0` after normal stop/cancel; the two examined code-side stop paths do not call the bit-clear helper.
 - Find a non-direct/runtime caller for alternate range setup `0x8001433C`, if one exists.
+## 2026-12-09 checkpoint: confirmed DMA4 producer in VAB body transfer
+
+### Confirmed
+
+- Complete-executable direct JAL xrefs show that `0x8004E2A8` has exactly one caller, `0x8004FFDC`; `0x8004FFB4` has exactly one caller, `0x8004D864`; `0x8004D7F4` is called by the VAB wrapper `0x80013C8C` inside `0x80013C58`.
+- The VAB body transfer path is therefore: `0x80013C58` → `0x8004D7F4` → `0x8004FFB4` → `0x8004E2A8` → `0x8004E028`.
+- At `0x8004D848`, the body-transfer routine calls `0x80050074(0)`. This stores zero in transfer-state global `0x80063204` (and zero in `0x80063178`). `0x8004E2A8` tests `0x80063204` at entry; when zero, it performs the hardware-transfer path. The alternate nonzero-state branch calls `0x8004DD04` and is not the path selected by this VAB body-transfer setup.
+- `0x8004FFB4` caps its `$a1` length to `0x7EFF0` if necessary, then calls `0x8004E2A8` with the body source pointer in `$a0` and the transfer size in `$a1`.
+- `0x8004E2A8` performs `0x8004E028` operations 2, 1, and 3. Operation 3 receives the source pointer and size; `0x8004E028` writes DMA4 MADR at `0x1F8010C0`, BCR at `0x1F8010C4` (ceil(bytes/64) blocks, with low halfword `0x10`), and starts CHCR at `0x1F8010C8` with control word `0x01000200` or `0x01000201` depending on global `0x80063238`. The DMA4 register base pointers are the statically initialized globals `0x800631EC`, `0x800631F0`, and `0x800631F4`.
+- `0x80013C58` calls `0x8004D8B4(1)` after `0x8004D7F4` returns the expected VAB ID. `0x8004D8B4` calls `0x800500A4(1)`, which polls the BIOS event handle stored at `0x80063170` using BIOS B(0x0B) (`TestEvent`). The handle is opened by `0x8004DA1C` with event class `0xF0000009`, spec `0x20`, mode `0x2000`. This is a separate completion/event wait from the DMA4 DICR/IRQ3 callback chain; do not conflate the two interrupt mechanisms.
+- Thus normal VAB header/body loading through `SsVabOpenHead`/`SsVabTransBody` contains a confirmed DMA4 start, which can generate the DMA4 completion handled by `0x80013AE4`. That handler dispatches the deferred callback queue `0x800639E0`, where `0x80014438` registers the XA range state machine `0x80013F88`. This gives a concrete DMA4 producer for the XA callback scheduler, even though the audio payload route remains the separate CD-ROM `CdlReadS` + `SPUCNT.bit0` path.
+- The separate optional uploader `0x8004FC44` is called only from `0x8004F264` at `0x8004F6C0`. `0x8004F264` reaches it only when input record field `+4` carries bit `0x100`. Known direct writers/callers of that field still do not establish this condition: `0x800492D4` has only two direct callers (`0x80013BE4` supplies +1; `0x800464F0` supplies an unsigned byte), so the optional upload branch remains unproven reachable.
+- `0x8004E32C` is a second helper that also emits operation-2/0/3 sequences through `0x8004E028`, but no direct JAL caller was found in the complete executable. Do not treat it as an active DMA4 producer without an indirect caller.
+
+### Inferred
+
+- The DMA4 completion callback queue is serviced during actual VAB body uploads. Any already-queued `0x80013F88` XA state callback can therefore be advanced when a VAB body transfer completes. The exact relationship between VAB uploads, CD command polling cadence, and the lifetime of an XA stream during normal gameplay remains to be mapped.
+
+### Open
+
+- Find the game-facing caller or indirect/runtime entry to `0x800212D0`; this still decides which XA range/channel is started and when.
+- Establish whether `0x80013F88` remains queued across several independent VAB body DMA4 completions and identify the point that eventually removes it.
+- Confirm whether any external SPU/CD completion route clears `SPUCNT.bit0` after normal stop/error; the two code-side stop paths do not call the bit-clear helper.
+- Find a non-direct/runtime caller for alternate range setup `0x8001433C`, if one exists.
 ## Immediate next action
 
-Resolve the remaining XA runtime gaps: (1) trace concrete DMA4 transfer producers and determine which SPU transfers trigger the queued XA state machine; (2) find a caller or indirect entry to `0x800212D0`, which should populate queue `0x800639E0` through range setup `0x80014438`; (3) determine whether external callback/CD completion logic clears SPUCNT bit 0 after the stop paths, and look for a non-direct caller of `0x8001433C`. The DMA4/SPU IRQ dispatch chain and its connection to the queued XA range state machine are documented; concrete DMA4 transfer producers and the game-facing XA selector entry remain unresolved.
+Resolve the remaining XA runtime gaps: (1) locate the game-facing caller/indirect entry to `0x800212D0` and establish which range/channel values it supplies; (2) find a caller or indirect entry to `0x800212D0`, which should populate queue `0x800639E0` through range setup `0x80014438`; (3) determine whether external callback/CD completion logic clears SPUCNT bit 0 after the stop paths, and look for a non-direct caller of `0x8001433C`. The DMA4/SPU IRQ dispatch chain and a concrete producer (VAB body DMA transfer) are documented; the game-facing XA selector entry remains unresolved.
 
 Initial evidence commits: `docs/HANDOFF.md` — `7a0fa2c08187dd9035d70539d7bd3cb8b90c2f5b`; `docs/RESEARCH_STATUS.md` — `172b2e5f5beaf3471679ab722ea7a8615963465d`. Follow-up corrections: `docs/HANDOFF.md` — `b6339f6f2839810a36880780d205b58a50abb648`; `docs/RESEARCH_STATUS.md` — `ee16b1b32668a26c897c04507b90877ab6522d01`.
 
