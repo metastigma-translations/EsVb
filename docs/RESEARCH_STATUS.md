@@ -206,7 +206,52 @@ The meanings of the numeric geometry/count fields other than their allocation us
 - `0x80019D2C` later calls `0x8001E880` with `a1 = state + 0x142C`. Its `a0` argument is derived from an input-data pointer stored at `input+4`, plus 8.
 - Other calls to `0x8001E880` include `0x8002A224`, `0x8002A9D8`, `0x8002B538`, and `0x8002B5C4`.
 
-This connects the text parser, glyph decoder, runtime cache, and draw-record path. The exact final GPU upload/render routine is still being traced.
+This connects the text parser, glyph decoder, runtime cache, and draw-record path.
+
+## Confirmed glyph-atlas upload to the graphics backend
+
+### Dirty-glyph trigger
+
+The text-layout helper `0x80020050` calls `0x8001F1CC` to parse a string and populate the runtime glyph cache. If descriptor halfword `+0x22` equals 1, it then calls `0x8001EBDC` with the descriptor. This is the cache-to-image update path.
+
+### Upload batching and rectangle construction
+
+`0x8001EBDC` reads the runtime object at descriptor `+0x30` and processes its pending-glyph count at object offset `+0x14`. Pending upload entries are stored as pairs of halfwords beginning at object offset `+0x18`. The first halfword supplies the starting glyph slot; the second supplies the remaining run length used by the batching loop.
+
+For each run, the routine groups adjacent glyph slots only until the end of the current group of 18. For glyph slot index `g`:
+
+- column = `floor(g / 18)`;
+- row = `g % 18`;
+- destination X = descriptor `+10` + column × 3;
+- destination Y = descriptor `+12` + row × 14;
+- rectangle width = 3;
+- rectangle height = 14 × number of glyphs in this run.
+
+The routine clamps each run to the remaining rows in the 18-slot column. It passes a source pointer into the 84-byte-per-glyph runtime cache and advances that pointer by 84 bytes for each glyph included in the run.
+
+For both observed initializers, descriptor `+10=960` and `+12=256`. Those are the actual base coordinates passed into the upload rectangle calculation. Horizontal coordinate wrapping at the VRAM boundary has not yet been validated from the runtime/backend path.
+
+### The upload call is explicitly named LoadImage
+
+`0x80031348` is the wrapper used by `0x8001EBDC`. Its instructions:
+1. pass the debug/API label pointer at `0x80011E68) to the graphics logging helper `0x80031104);
+2. load the graphics-backend interface pointer from global `0x8006C26C);
+3. load the backend method at interface offset `+8);
+4. call that method with the rectangle descriptor, operation value `8), and the glyph-cache source pointer.
+
+The string at virtual address `0x80011E68` is exactly `LoadImage`. The rectangle is four 16-bit fields (x, y, width, height), and the source pointer is advanced in 84-byte glyph slots. This identifies the game's glyph-cache flush as a LoadImage operation to the graphics backend, rather than only construction of abstract draw records.
+
+### Cross-check against the PSY-Q LoadImage coordinate convention
+
+The PSY-Q graphics documentation specifies that LoadImage rectangles use framebuffer coordinates measured in 16-bit pixels; for a 4-bit texture, rectangle width is the pixel width divided by four. Thus rectangle width `3` represents 12 texels at 4bpp. The rectangle height of 14 per glyph matches the runtime 84-byte slot: 12 × 14 pixels × 4 bits = 84 bytes.
+
+This independently confirms the earlier resource-level result: each source glyph is 12 × 13 pixels at 1bpp, expanded into a 12 × 14 tile at 4bpp with the fourteenth row cleared.
+
+References:
+- PSY-Q Run-Time Library Overview, LoadImage rectangle coordinates: https://psx.arthus.net/sdk/Psy-Q/DOCS/LibOver47.pdf#page=106
+- PlayStation VRAM and texture packing: https://psx.wiki/hardware/gpu/vram/
+
+
 
 ## Other font leads and unresolved items
 
@@ -218,12 +263,13 @@ This connects the text parser, glyph decoder, runtime cache, and draw-record pat
 
 ## Next research tasks
 
-1. Trace the full call chain after `0x8001E880` to the final graphics/VRAM upload and confirm the 4-bit bitmap interpretation against the destination texture format.
-2. Trace the independent consumer of resource ID 6 / `W_FONT`.
-3. Identify the role of `MFONT` and the optional secondary section in resource ID 5.
-4. Reconcile the LZSS decoder's read-index boundary behaviour at the 1 KiB window edge before treating the offline decoder as a drop-in replacement.
-5. Continue the BIOS B(51h) call-path search.
-6. Trace the XA open/read/playback path; keep the missing sidecar as an explicit external-input blocker.
+1. Trace how the 44-byte draw records produced by `0x8001E880` are consumed, including texture-page/CLUT state and final primitive submission.
+2. Validate horizontal VRAM address wrapping for the glyph atlas at base X 960, and confirm the actual displayed atlas coordinates.
+3. Trace the independent consumer of resource ID 6 / `W_FONT`.
+4. Identify the role of `MFONT` and the optional secondary section in resource ID 5.
+5. Reconcile the LZSS decoder's read-index boundary behaviour at the 1 KiB window edge before treating the offline decoder as a drop-in replacement.
+6. Continue the BIOS B(51h) call-path search.
+7. Trace the XA open/read/playback path; keep the missing sidecar as an explicit external-input blocker.
 
 ## Evidence discipline
 
