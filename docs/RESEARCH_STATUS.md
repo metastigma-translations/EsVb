@@ -1024,16 +1024,16 @@ These FT4 findings do not resolve the primitive type or field meanings of the te
 **Open:** caller/indirect entry for `0x800212D0`; persistence/removal timing of the queued XA callback across VAB transfers; out-of-line SPUCNT bit-0 cleanup; any non-direct caller of `0x8001433C`.
 ## Next research tasks
 
-1. Locate a caller or indirect/runtime entry to `0x800212D0` / `0x80014438`; VAB body DMA4 completions are now a confirmed producer of the callback queue, but the range-start producer and channel arguments remain unknown.
-2. Establish whether `0x80013F88` remains queued across multiple VAB body transfers and identify exactly when it is removed.
+1. Locate a caller or indirect/runtime entry to `0x800212D0` / `0x80014438`; trace the range index, filter channel, and flag values supplied by the game.
+2. Establish whether `0x80013F88` remains queued across multiple VAB body DMA4 completions, how often it is invoked, and exactly when it is removed.
 3. Determine whether external callback/CD completion logic clears `SPUCNT.bit0` on stop/error; the two code-side stop paths do not explicitly clear it. Find any non-direct caller of `0x8001433C`.
-5. Establish the primitive type and packet layout used by the text callback's `0x80016448` path; do not infer it from the separate `0x80016708` initializer.
-6. Decode the text renderer's 44-byte draw records and trace their actual UV, CLUT, and TPage fields to their sources. The confirmed FT4 TPage/CLUT values belong to the separate 40-byte graphics path, not to the text renderer.
+4. Establish the primitive type and packet layout used by the text callback's `0x80016448` path; do not infer it from the separate `0x80016708` initializer.
+5. Decode the text renderer's 44-byte draw records and trace their actual UV, CLUT, and TPage fields to their sources. The confirmed FT4 TPage/CLUT values belong to the separate 40-byte graphics path, not to the text renderer.
 6. Determine whether the separate FT4 packet initializer `0x80016708` participates in text rendering; its call relationship is currently unproven.
 7. Closed for static xrefs: resource ID 6 / `W_FONT` is loaded and stored at `0x80066598`, but no direct reads of that global exist in the executable. Reopen only if a concrete runtime alias or dynamic consumer is identified.
 8. Identify the role of `MFONT` and the optional secondary section in resource ID 5.
-9. Reconcile the LZSS decoder's read-index boundary behaviour at the 1 KiB window edge before treating the offline decoder as a drop-in replacement.
-10. Continue the BIOS B(51h) call-path search.
+9. Reconcile the LZSS decoder's read-index wrap/boundary semantics at the 1 KiB dictionary edge before treating the offline decoder as a drop-in replacement.
+10. Continue the BIOS B(51h) / `Krom2RawAdd` call-path search.
 11. Keep the `CdReady` Form-1 ring (`0x80040F14` → `0x80041370`) separate from the confirmed CD-ROM XA `CdlReadS`/SPUCNT.bit0 route. Determine whether any of the Form-1 extents have a distinct downstream consumer.
 
 ## Evidence discipline
