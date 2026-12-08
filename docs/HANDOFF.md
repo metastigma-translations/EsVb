@@ -102,7 +102,7 @@ References: PsyQ Run-Time Library Reference, `CdReady` and `CdReadyCallback` def
 
 - `0x800212D0` is the only direct caller currently found for `0x80014438`; the call is at `0x80021338`.
 - A full disassembly search found no direct `JAL`/`JALR` caller for `0x800212D0`, no branch target entering it, and no literal little-endian pointer value `0x800212D0` in the PS-X EXE. Therefore the function's runtime reachability is **not established**. It may be dormant library/helper code; do not treat it as an active XA playback entry point.
-- `0x800212D0` accepts an index in `$a0`, rejects indices `>=57`, and preserves `$a1` as `$a3` for the range-reader call. It calls `0x80015578(0)` to obtain the sidecar base sector address, reads two halfwords from a 57-entry table at `0x8006ABD0` (4-byte stride), and reads one byte from a parallel 57-byte table at `0x8006AB94`.
+- `0x800212D0` accepts an index in `$a0`, rejects indices `>=57`, and preserves `$a1` as `$a3` for the range-reader call. It calls `0x80015578(0)` to obtain the sidecar base sector address, reads two halfwords from a 57-entry table at `0x8005ABD0` (4-byte stride), and reads one byte from a parallel 57-byte table at `0x8005AB94`.
 - Its exact argument construction at `0x80021310–0x8002133C` is: `$a0 = base + ((u16(table[i].start)-1)*8)`; `$a1 = (u16(table[i].length)*8)-0x20`; `$a2 = table2[i]`; `$a3 = original second argument`. These are the observed arithmetic/data-flow operations only; the units and field meanings of the 57-entry tables remain open.
 - `0x80014438` stores `$a0` as the range start, `$a0+$a1` as the end, `$a2` at `0x80063AE8`, and `$a3` at `0x80063AF0`; it resets the range state, initializes the CD service, and registers `0x80013F88` if the service is not already active.
 - The only direct code call to `0x80014438` found is the `0x800212D0` call above. The table base addresses are only read in that helper in the current static disassembly; no initializer/writer for those table bases has yet been identified.
@@ -321,7 +321,7 @@ References: PsyQ Run-Time Library Reference, `CdReady` and `CdReadyCallback` def
 
 - `0x800212D0` is the only direct caller currently found for `0x80014438`; the call is at `0x80021338`.
 - A full disassembly search found no direct `JAL`/`JALR` caller for `0x800212D0`, no branch target entering it, and no literal little-endian pointer value `0x800212D0` in the PS-X EXE. Therefore the function's runtime reachability is **not established**. It may be dormant library/helper code; do not treat it as an active XA playback entry point.
-- `0x800212D0` accepts an index in `$a0`, rejects indices `>=57`, and preserves `$a1` as `$a3` for the range-reader call. It calls `0x80015578(0)` to obtain the sidecar base sector address, reads two halfwords from a 57-entry table at `0x8006ABD0` (4-byte stride), and reads one byte from a parallel 57-byte table at `0x8006AB94`.
+- `0x800212D0` accepts an index in `$a0`, rejects indices `>=57`, and preserves `$a1` as `$a3` for the range-reader call. It calls `0x80015578(0)` to obtain the sidecar base sector address, reads two halfwords from a 57-entry table at `0x8005ABD0` (4-byte stride), and reads one byte from a parallel 57-byte table at `0x8005AB94`.
 - Its exact argument construction at `0x80021310–0x8002133C` is: `$a0 = base + ((u16(table[i].start)-1)*8)`; `$a1 = (u16(table[i].length)*8)-0x20`; `$a2 = table2[i]`; `$a3 = original second argument`. These are the observed arithmetic/data-flow operations only; the units and field meanings of the 57-entry tables remain open.
 - `0x80014438` stores `$a0` as the range start, `$a0+$a1` as the end, `$a2` at `0x80063AE8`, and `$a3` at `0x80063AF0`; it resets the range state, initializes the CD service, and registers `0x80013F88` if the service is not already active.
 - The only direct code call to `0x80014438` found is the `0x800212D0` call above. The table base addresses are only read in that helper in the current static disassembly; no initializer/writer for those table bases has yet been identified.
@@ -674,8 +674,8 @@ Expanded resource ID 6 header:
 
 - `0x80048974` matches PsyQ `SsUtKeyOn(vabId, prog, tone, note, fine, voll, volr)`: the function consumes the four register arguments and three stack arguments in the seven-argument order documented by the PsyQ Run-Time Library Reference.
 - `0x80020D38` is the game-facing wrapper. It reads the active DSE mode from `0x8006659E`, the VAB handle from `0x8006659C`, and the event index from `$a0`.
-- Mode 0 accepts indices 0–23. It reads a two-byte program/tone pair from `0x8006AA5C + index*2`, supplies note 60 and fine pitch 0, and forwards the two caller-supplied volume values.
-- Mode 1 accepts indices 0–33. Program/tone comes from `0x8006AA8C + index*2`; note comes from `0x8006AAF4 + index`; if either caller volume is `-1`, the corresponding default is read from `0x8006AAD0 + index`. Fine pitch is 0.
+- Mode 0 accepts indices 0–23. It reads a two-byte program/tone pair from `0x8005AA5C + index*2`, supplies note 60 and fine pitch 0, and forwards the two caller-supplied volume values.
+- Mode 1 accepts indices 0–33. Program/tone comes from `0x8005AA8C + index*2`; note comes from `0x8005AAF4 + index`; if either caller volume is `-1`, the corresponding default is read from `0x8005AAD0 + index`. Fine pitch is 0.
 - Direct callers of `0x80020D38` are `0x8001BE28` and `0x8001C140`. Both pass index from their current event state and volume arguments `-1, -1`, so mode-1 playback uses the default-volume table. The precise semantic name of each table index and its eventual replacement filename are not yet established.
 - The initial resource-11/12 VAB loaded by `0x80017028` is a separate bank: its returned ID is at `0x800665B0`. Do not merge that SSE bank with the switchable DSE bank at `0x8006659C`.
 
@@ -687,10 +687,97 @@ This path is relevant to mapping original sound events to replacement audio file
 - Startup then loads resource ID 11 into the buffer at `0x800665A4` (the allocation labelled `SSE_VH`) and resource ID 12 into the `BOOT_LD` work buffer. At `0x80017028`, it calls `0x80013C58(a0=resource11_SSE_VH_header_buffer, a1=resource12_BOOT_LD_body_buffer, a2=-1)`. `0x80013C58` saves the incoming `$a1` as the body pointer, sets `$a1=-1` for `0x8004D394` (header open) while preserving `$a0` as the resource-11 header pointer, then passes the saved resource-12 body pointer and returned VAB ID to `0x8004D7F4` (body transfer). The actual argument order is recorded here because the allocator labels alone are misleading.
 - `0x80013C58` performs a three-stage PsyQ VAB operation: `0x8004D394(addr, -1)`, then on success `0x8004D7F4(body_addr, returned_vab_id)`, then `0x8004D8B4(1)` if the transfer call returns the same VAB ID. The internal header routine `0x8004D424` checks the VAB header signature before registering the bank. This matches the documented `SsVabOpenHead` → `SsVabTransBody` → `SsVabTransCompleted(SS_IMMEDIATE)` sequence. The output VAB ID is saved at `0x800665B0`.
 - Direct `JAL` callers of `0x80013C58` found by scanning the complete PS-X EXE: `0x80017028`, `0x800185F8`, `0x80020CF8`, `0x8002A490`, and `0x8002ABFC`. Only the startup caller at `0x80017028` has been argument-traced in this checkpoint; the other four caller contexts remain open.
-- `0x80020D38` is a bank-aware voice/event dispatcher. It reads bank-mode state at `0x8006659E`: mode 0 accepts indices 0–23 and selects its parameter pair from the table at `0x8006AA5C`; mode 1 accepts indices 0–33 and uses the tables at `0x8006AA8C`, `0x8006AAD0`, and `0x8006AAF4`. It passes the selected parameters, bank handle at `0x8006659C`, and caller values to `0x80048974`. Its two direct callers are `0x8001BE28` and `0x8001C140`. The semantic mapping of each table index to a replacement filename and the precise caller argument meanings are still open.
+- `0x80020D38` is a bank-aware voice/event dispatcher. It reads bank-mode state at `0x8006659E`: mode 0 accepts indices 0–23 and selects its parameter pair from the table at `0x8005AA5C`; mode 1 accepts indices 0–33 and uses the tables at `0x8005AA8C`, `0x8005AAD0`, and `0x8005AAF4`. It passes the selected parameters, bank handle at `0x8006659C`, and caller values to `0x80048974`. Its two direct callers are `0x8001BE28` and `0x8001C140`. The semantic mapping of each table index to a replacement filename and the precise caller argument meanings are still open.
 - This identifies a second, non-XA sound path: sound-bank/voice events are selected by game logic and routed through the PsyQ sound library. For the port, preserve the bank/index/event mapping and playback behaviour, then route each identified event to a modern audio asset; do not port the VAB-to-SPU transfer machinery as a media decoder.
 
 References for the PsyQ call identities and semantics: [Run-Time Library Reference, SsVabOpenHead](https://psx.arthus.net/sdk/Psy-Q/DOCS/LibRef47.pdf#page=971), [SsVabTransBody](https://psx.arthus.net/sdk/Psy-Q/DOCS/LibRef47.pdf#page=973), [SsVabTransCompleted](https://psx.arthus.net/sdk/Psy-Q/DOCS/LibRef47.pdf#page=975).
+
+### Confirmed 57-entry XA channel/range selector and loop-control flags
+
+- Corrected effective-address calculation: the relevant MIPS sequences use `LUI 0x8006` followed by `ADDIU ..., 0xAxxx`. Since `ADDIU` sign-extends its 16-bit immediate, these resolve to **`0x8005Axxx`**, not `0x8006Axxx`. Earlier table addresses in the VAB notes have been corrected accordingly.
+- `0x800212D0` bounds the selector index to `0..56`, calls `0x80015578(0)` to obtain the first XA extent's base LBA, then reads a pair of 16-bit values from `0x8005ABD0 + index*4` and one channel byte from `0x8005AB94 + index`.
+- The call to `0x80014438` is assembled as: `$a0 = baseLBA + (startUnit - 1)*8`; `$a1 = lengthUnit*8 - 0x20` (the subtraction is in the JAL delay slot); `$a2 = selected channel`; `$a3 = the selector's second caller argument`. `0x80014438` stores `$a3` at `0x80063AF0` for the state machine's flags.
+- Channel groups in the table are: indices 0–13 → channel 0; 14–23 → channel 1; 24–33 → channel 2; 34–43 → channel 3; 44–56 → channel 4. There are four `lengthUnit=1` rows (indices 6, 9, 10, 13); the computed span is `-24` sectors. Treat those four as non-positive/invalid entries until their runtime meaning is established, not as playable streams.
+- The other 53 rows have positive spans. They fit inside XA extent 0 (3,120 sectors): the maximum computed end offset is 3,088 sectors. Direct inspection of the supplied XA bytes in these windows confirms that the selected channel is present among the interleaved Form-2 audio sectors. The same windows also contain audio sectors for other channels; the `CdlSetfilter` channel is what selects the target channel from that interleaving. Across the positive windows, the selected audio-sector counts are channel 0=205, 1=239, 2=348, 3=350, 4=317.
+- The range arithmetic has a 32-sector tail gap: the next row's start is 32 sectors after the preceding row's calculated end when rows are consecutive in a channel group. Do not strip this padding when building a replacement manifest; preserve the exact start/span formulas.
+
+#### Raw 57-entry range table
+
+The sector offset and span columns are relative to the first extent's base LBA. Formula: `sectorOffset=(startUnit-1)*8`, `sectorSpan=lengthUnit*8-32`.
+
+| Index | Channel | Start unit | Length unit | Sector offset | Sector span |
+|---:|---:|---:|---:|---:|---:|
+| 0 | 0 | 1 | 13 | 0 | 72 |
+| 1 | 0 | 14 | 30 | 104 | 208 |
+| 2 | 0 | 44 | 28 | 344 | 192 |
+| 3 | 0 | 72 | 24 | 568 | 160 |
+| 4 | 0 | 96 | 23 | 760 | 152 |
+| 5 | 0 | 119 | 13 | 944 | 72 |
+| 6 | 0 | 132 | 1 | 1048 | -24 |
+| 7 | 0 | 133 | 40 | 1056 | 288 |
+| 8 | 0 | 173 | 42 | 1376 | 304 |
+| 9 | 0 | 215 | 1 | 1712 | -24 |
+| 10 | 0 | 216 | 1 | 1720 | -24 |
+| 11 | 0 | 217 | 18 | 1728 | 112 |
+| 12 | 0 | 235 | 14 | 1872 | 80 |
+| 13 | 0 | 249 | 1 | 1984 | -24 |
+| 14 | 1 | 1 | 21 | 0 | 136 |
+| 15 | 1 | 22 | 31 | 168 | 216 |
+| 16 | 1 | 53 | 36 | 416 | 256 |
+| 17 | 1 | 89 | 46 | 704 | 336 |
+| 18 | 1 | 135 | 12 | 1072 | 64 |
+| 19 | 1 | 147 | 34 | 1168 | 240 |
+| 20 | 1 | 181 | 27 | 1440 | 184 |
+| 21 | 1 | 208 | 12 | 1656 | 64 |
+| 22 | 1 | 220 | 29 | 1752 | 200 |
+| 23 | 1 | 249 | 31 | 1984 | 216 |
+| 24 | 2 | 1 | 31 | 0 | 216 |
+| 25 | 2 | 32 | 49 | 248 | 360 |
+| 26 | 2 | 81 | 44 | 640 | 320 |
+| 27 | 2 | 125 | 44 | 992 | 320 |
+| 28 | 2 | 169 | 44 | 1344 | 320 |
+| 29 | 2 | 213 | 40 | 1696 | 288 |
+| 30 | 2 | 253 | 44 | 2016 | 320 |
+| 31 | 2 | 297 | 44 | 2368 | 320 |
+| 32 | 2 | 341 | 17 | 2720 | 104 |
+| 33 | 2 | 358 | 31 | 2856 | 216 |
+| 34 | 3 | 1 | 40 | 0 | 288 |
+| 35 | 3 | 41 | 33 | 320 | 232 |
+| 36 | 3 | 74 | 53 | 584 | 392 |
+| 37 | 3 | 127 | 51 | 1008 | 376 |
+| 38 | 3 | 178 | 46 | 1416 | 336 |
+| 39 | 3 | 224 | 33 | 1784 | 232 |
+| 40 | 3 | 257 | 48 | 2048 | 352 |
+| 41 | 3 | 305 | 28 | 2432 | 192 |
+| 42 | 3 | 333 | 29 | 2656 | 200 |
+| 43 | 3 | 362 | 29 | 2888 | 200 |
+| 44 | 4 | 1 | 29 | 0 | 200 |
+| 45 | 4 | 30 | 44 | 232 | 320 |
+| 46 | 4 | 74 | 21 | 584 | 136 |
+| 47 | 4 | 95 | 44 | 752 | 320 |
+| 48 | 4 | 139 | 27 | 1104 | 184 |
+| 49 | 4 | 166 | 34 | 1320 | 240 |
+| 50 | 4 | 200 | 34 | 1592 | 240 |
+| 51 | 4 | 234 | 10 | 1864 | 48 |
+| 52 | 4 | 244 | 25 | 1944 | 168 |
+| 53 | 4 | 269 | 23 | 2144 | 152 |
+| 54 | 4 | 292 | 30 | 2328 | 208 |
+| 55 | 4 | 335 | 11 | 2672 | 56 |
+| 56 | 4 | 346 | 37 | 2760 | 264 |
+
+#### XA range-service stop, retry and loop behaviour
+
+- `0x80014438` and `0x8001433C` both clear `SPUCNT.bit0` through `0x80047384(0,0,0)` during setup. State 7 of `0x80013F88` later sets it through `0x80047384(0,0,1)` immediately before issuing `CdlReadS` (`0x1B`).
+- The flags word stored at `0x80063AF0` has at least two observed bits. **Bit `0x02` is loop control**: in state 11 (`0x800141B4`), when the reported current sector reaches/exceeds the configured end, bit 1 set increments `0x80063ADC` and returns to state 6 (`0x80014094`) to reissue `CdlSetloc` and restart the read. If bit 1 is clear, the state machine goes to state 21 and sends `CdlMute` (`0x0B`).
+- On the non-loop terminal path, state 21 sends `CdlMute`; state 22 waits for completion (retrying Mute on the observed error status); state 23 sends `CdlPause` (`0x09`); state 24 waits for Pause completion and removes the registered `0x80013F88` callback through `0x8001300C`, then clears the stream-active flag at `0x80063AE0`.
+- **Bit `0x01` selects a distinct seek path** after the initial `CdlSetloc`: state 7 branches to `CdlSeekL` (`0x15`) and states 25/26 instead of taking the normal `SPUCNT.bit0=1` → `CdlReadS` path. Its higher-level purpose is not yet identified; do not label it as ordinary playback or as a loop flag.
+- The normal Mute/Pause/callback-removal terminal path has no call that clears `SPUCNT.bit0`. In the complete direct-call scan, the only `0x80047384` invocations are the state-7 enable and the two setup-time clears. Thus the examined state machine stops the CD command stream with Mute/Pause but does not itself clear the SPU CD-input bit on that path; whether another external/indirect cleanup path clears it remains open.
+- Reachability remains a separate question: `0x800212D0` has no direct JAL caller in the PS-X EXE, and `0x8001433C` also has no direct caller. `0x80014438` is directly called only by `0x800212D0`. The table and behaviour are confirmed in the executable, but a runtime path from a game event into this selector is not yet established.
+
+#### Separate eight-entry SSE voice table
+
+- `0x80021270` reads eight program/tone pairs from `0x8005AB68` and eight note values from `0x8005AB7C`, then calls `0x80048974` with the initial SSE bank handle at `0x800665B0`. The decoded pairs are `(0,0), (0,1), (1,0), (2,0), (3,0), (3,0), (4,0), (4,1)`; notes are `65,60,60,60,60,58,60,60`.
+- No direct JAL caller for `0x80021270` was found. Its table contents and `SsUtKeyOn` call are confirmed, but its game-facing trigger remains open.
 
 ## Immediate next action
 
