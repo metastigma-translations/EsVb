@@ -491,6 +491,16 @@ Reference: PsyQ Run-Time Library Reference, `CdDataCallback`: https://psx.arthus
 - Combined with the separate range-service state machine (`Setmode 0xC8` → `Setfilter(file=1, selected channel)` → `Setloc` → `ReadS`), this confirms that both the SPU CD-audio sink is initialized and the EXE contains the intended XA hardware playback command sequence. The remaining unresolved point is runtime entry into `0x8001433C` / `0x80014438` and the selected channel value at `0x80063AE8`; do not overstate this as proof that a particular XA track is actually played.
 
 References: psx-spx, SPU control register bits and CD-input volume: https://psx-spx.consoledev.net/soundprocessingunitspu/ (SPUCNT, CD input volume); PSX Wiki, [SPU Registers](https://psx.wiki/hardware/spu/registers/) (register map).
+
+#### Boot-entry reachability of the SPU CD-audio initialization
+
+- PS-X EXE header entry PC is `0x80042D24` (also recorded in the boot-executable facts section). At the entry routine's `0x80042DC0` instruction, it directly calls `0x80012B14`.
+- `0x80012B14` is the primary initialization path after entry setup. It performs general subsystem setup, then calls `0x8001464C` at `0x80012B64`; following this, it initializes the 4×4 sound-record pool through `0x80013B58(2,4,4)` at `0x80012B84`.
+- `0x8001464C` calls `0x8003DC20` at `0x80014658`. `0x8003DC20` retries `0x8003DD6C(1)` up to four times. On success it installs CD-ROM event callbacks and invokes its CD callback setup helpers.
+- `0x8003DD6C(1)` performs `0x8003F608` (CD-ROM subsystem initialization); if that returns 0, it calls `0x8003F4CC` to prepare SPU CD audio input. The SPU initializer writes `0x3FFF` to CD input L/R volume at `0x1F801DB0/DB2`, writes `0xC001` to SPUCNT at `0x1F801DAA` (including `CD Audio Enable`, bit 0), and conditionally initializes main output volume if the current main-volume registers are both zero.
+- Direct boot path therefore is: PS-X entry `0x80042D24` → `0x80012B14` → `0x8001464C` → `0x8003DC20` → `0x8003DD6C(1)` → `0x8003F608` → `0x8003F4CC`. This proves that the CD-audio input/SPU sink setup is part of the actual executable startup, not merely a dormant function.
+- This startup proof is independent of the still-unresolved range-service entry. It establishes that the SPU CD-audio input is prepared during boot; it does not by itself prove which XA stream/channel is later selected or that any track is actually started.
+
 ### XA-ADPCM playback sequence identified in the CD range-service state machine
 
 - State 0 handler `0x80013FD8` builds a one-byte mode value `0xC8` at `sp+0x10` and issues `CdlSetmode` (`0x0E`) through `0x8003E018`.
