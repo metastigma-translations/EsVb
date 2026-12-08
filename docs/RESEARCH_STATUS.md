@@ -13,6 +13,16 @@
 
 **Operational rule: checkpoint first, continue second.** No long reverse-engineering run should proceed through multiple independent findings without an intervening Git commit.
 
+## Port media compatibility target
+
+The user has specified the target for the eventual native port: audio and video assets will not remain in PlayStation-specific media formats. The minimum target includes **MP4 with H.264 video and AAC audio**, plus **OGG audio assets**.
+
+- Treat the PS-X EXE as the source of game-facing media semantics: resource/event IDs, lookup-table indices, play/stop/pause calls, bank/voice selection, loop boundaries, channel selection, timing and transition behaviour.
+- The port must map those semantics to external modern media assets. It is not required to reproduce XA-ADPCM, VAB/VAG, STR/MDEC, or other PlayStation-specific decoding simply to play the replacement media.
+- Do not infer the codec from an `.ogg` extension: OGG is a container; record whether each target file is Vorbis or Opus when the asset manifest is defined.
+- Keep source-binary identifiers separate from replacement filenames. The future manifest should map original resource IDs / voice or sequence indices / call sites to replacement paths and retain any confirmed loop, gain, pan, channel, and stop/pause semantics.
+- Reverse-engineer the original format only far enough to identify those mappings and timing/control rules. Do not spend the port effort implementing an XA or VAB decoder unless a separate, explicit requirement appears.
+
 ## Scope and public naming
 
 This repository is a native PlayStation binary-analysis and static-recompilation workspace. Public documentation intentionally uses neutral technical terminology and does not identify the original commercial title, publisher, disc serial, or original media basename.
@@ -33,6 +43,18 @@ The complete user-provided archive found in the Library was inspected directly. 
 The XA sidecar is present in this archive; the earlier three-file inventory is superseded. The executable contains a path reference to the sidecar. Its RIFF/CDXA wrapper, sector count, subheaders, and audio coding byte are documented below. The exact playback consumer and stream scheduling remain open.
 
 The system configuration selects the boot executable and declares TCB = 4, EVENT = 16, and STACK = 801fff00.
+### Confirmed VAB header/body setup and sound-event dispatch (separate from CD-XA)
+
+The native-port media requirement is to replace original audio/video payloads with modern external assets. Preserve the game's event selection, indexing, timing, looping and stop/pause behaviour; do not make decoding original PS1 media a port requirement.
+
+- Startup routine `0x80016E6C` allocates the buffers labelled by strings at `0x8001025C` (`SSE_VH`) and `0x80010264` (`DSE_VH`), saving their pointers at `0x800665A4` and `0x800665AC`. These labels identify the buffers but their header/body roles are established by the actual calls below.
+- Startup loads resource IDs 7–10 into the `BOOT_LD` work buffer and passes each result to `0x80013560`. That helper calls `0x80035330` to parse an image descriptor and `0x80031348` to submit the image transfer; these are image/VRAM upload resources, not the sound-bank transfer.
+- Startup then loads resource ID 11 into `0x800665A4` (`SSE_VH`) and resource ID 12 into the `BOOT_LD` work buffer. At `0x80017028`, the actual registers are `$a0=ID11/SSE_VH`, `$a1=ID12/BOOT_LD`, `$a2=-1`.
+- `0x80013C58` saves `$a1) as the body pointer; it calls `0x8004D394($a0,-1)` to open/register the header, then calls `0x8004D7F4(saved_body, vab_id)` to transfer the body, and, when the returned ID matches, calls `0x8004D8B4(1)` to signal transfer completion. It stores the VAB ID at `0x800665B0`. The sequence matches PsyQ `SsVabOpenHead` → `SsVabTransBody` → `SsVabTransCompleted(SS_IMMEDIATE)`.
+- Complete-executable direct JAL xrefs to `0x80013C58`: `0x80017028`, `0x800185F8`, `0x80020CF8`, `0x8002A490`, `0x8002ABFC`. Only the startup call has been argument-traced in this checkpoint.
+- `0x80020D38) dispatches a selected sound event using bank state at `0x8006659E`. Mode 0 accepts indices 0–23 and reads a two-byte parameter pair from `0x8006AA5C); mode 1 accepts indices 0–33 and uses tables at `0x8006AA8C`, `0x8006AAD0`, and `0x8006AAF4`. It calls `0x80048974` with the selected parameters, bank handle at `0x8006659C), and caller-supplied values. Direct callers: `0x8001BE28` and `0x8001C140`. Table-index-to-asset meanings and detailed argument semantics remain open.
+- These VAB/voice operations are independent of the XA range reader and SPU CD-input path. For the port, the goal is a semantic event/index → modern-asset mapping, not a VAB/SPU decoder.
+
 ## CD-XA sidecar container and sector inventory
 
 The sidecar begins with a 44-byte RIFF/CDXA wrapper. The RIFF size field equals file size minus 8; the data chunk contains 189,338,352 bytes, exactly 80,501 sectors of 2,352 bytes each.
