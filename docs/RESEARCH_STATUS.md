@@ -936,6 +936,22 @@ These FT4 findings do not resolve the primitive type or field meanings of the te
 - This supersedes any inference that the 11 entries necessarily represent substantially different visual scenes. Do not spend further effort classifying the XA audio IDs or mapping each clip to a song until the user resumes that task.
 - Current practical priority is the vocal/audio differences, not reclassifying the visual footage.
 
+## 2026-12-09 checkpoint: VAB caller contexts and resource-group selector
+
+**Confirmed from the supplied archive and executable disassembly:**
+
+- VAB header magic `70 42 41 56` occurs at resource IDs 11 (`0x1420) bytes), 13 (`0x3A20)) and 420 (`0x3E20)); their paired body resources are 12 (`0x6340)), 14 (`0x53360)) and 421 (`0x51190)). Resource IDs 413–415 do not begin with this VAB signature.
+- `0x800210C8(index)` reads a 16-bit base ID from runtime table `0x8006AB28 + 2*index`, writes `{base, base+1, base+2}` at scratch global `0x80066678`, and returns the triplet pointer. Its direct callers: `0x800185B8` (index from `lhu 8($s3)`), `0x8002A450` (index 3), `0x8002ABBC` (index 0). Table contents are not in the loaded EXE text and remain open.
+- The object-owned VAB path `0x80017D3C` is reached by `0x80019B8C → 0x80017530 → 0x80017650`. It selects the triplet from `$s3+8`, loads triplet[0] compressed and triplet[1] raw, computes the header pointer as `buffer + 4*word[buffer+4]`, then calls `0x80013C58(header, body, -1)`. Returned handle stored at object `+0x13C6); `0x80013CC8` result stored at `+0x13C4`; resources 476 and 477 loaded afterward.
+- `0x8002A3C0` (caller `0x80029C08`) selects raw resource 414 for selector values 12–22 and 36–43, 415 for values >=46, otherwise 413. It also opens a triplet-selected VAB from `0x800210C8(3)` and stores its handle at object `+0x0C`.
+- `0x8002AB70` (called from `0x8002AA90` in `0x8002AA0C`, called by `0x8002A81C`) loads resource 417 and a VAB pair selected through `0x800210C8(0)`; handle stored at object `+0x12`. It is independent of the global DSE handle.
+- `0x80020D38` direct callers are `0x8001BE28` and `0x8001C140`; each passes a computed `$s7` event index and default-volume sentinels `-1,-1`. At `0x8001BE28`, the index originates from a per-event stack lookup (`0x8001BDE0–0x8001BDEC)), not a literal.
+- `0x80020C50` is called with mode 1 at `0x8001759C` and mode 0 at `0x8002790C`; the resource pairs are 13/14 and 420/421, respectively.
+
+**Inferred:** `0x800210C8` selects a group of consecutive resource IDs; `0x80020D38` selects a voice event inside the currently active DSE bank. They are separate ID domains.
+
+**Open:** runtime contents/initializer of `0x8006AB28); semantic mapping of triplets and event indexes to audio files; roles of resources 413–415, 417, 476 and 477. No audio filenames are assigned from resource IDs alone.
+
 ## Next research tasks
 
 1. Establish the runtime caller/entry path for range setup APIs `0x8001433C` and `0x80014438`; identify the caller-supplied `$a2` Setfilter channel and the channel/extent selected for each CD-XA stream.
