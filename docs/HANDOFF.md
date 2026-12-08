@@ -215,6 +215,15 @@ Expanded resource ID 6 header:
 - Resource 5 also has a secondary map at `0xCE7C` and glyph data at `0xD27C`: 512 map entries, 199 distinct glyph IDs. The 2 trailing bytes at the end of that section remain unexplained.
 - Both observed text-renderer descriptor initializers set descriptor `+0x20=0`, so their primary map path is selected.
 
+
+### Resource ID 6 / `W_FONT`: static consumer audit
+
+- Startup routine `0x80016E6C` allocates a `0x7800`-byte output buffer at `0x80016EE8`, calls the indexed-resource loader `0x800148FC` with resource ID 6, and stores the returned pointer at global `0x80066598` (`0x80016F08`). This confirms that ID 6 is actually loaded, not merely present in the main-container index.
+- A full disassembly xref search for global address `0x80066598` finds only the store at `0x80016F08`; there are no direct loads/reads of this pointer elsewhere in the PS-X EXE. No function is presently confirmed to consume the expanded ID-6 buffer.
+- The comparison is explicit: global `0x80066590` (resource ID 5) is read by `0x800166B4` and `0x8001948C`. These are the two observed renderer descriptor initializers; both copy ID-5's pointer into descriptor `+0` and call `0x8001E548`.
+- The ID-6 loader is followed by additional resource allocations/loads, but the ID-6 pointer is not passed into those calls: after storing it, the code proceeds to allocate/load subsequent resources.
+- Conclusion: the archive and executable confirm an allocated, expanded resource-6 buffer and a saved global pointer, but **no static runtime consumer is established**. It may be unused/dormant in this executable path or accessed through a runtime-generated alias not visible as a direct global reference; do not identify it as a battle font or secondary renderer without further evidence.
+
 ## Text parser and mapping
 
 - `0x8001F1CC` parses the input string and calls `0x8001EDF4` for two-byte glyphs.
