@@ -87,8 +87,8 @@ Expanded resource ID 6 header:
 - Routine 0x80016268 is a directly referenced FT4 packet initializer. Direct call sites: 0x800187E8, 0x8001884C, 0x80029D68, 0x8002AF80, 0x8002D7BC, and 0x8002E6B8.
 - All six observed call sites pass a1=0x3F4, a2=0x100, and a3=0x7FC4.
 - 0x80016268 initializes two banks of eight 40-byte entries. It calls 0x80033E30 for each entry; that helper writes DMA tag length 9 and GP0 command 0x2C, confirming POLY_FT4.
-- The initializer writes UV bytes into the four vertex records, writes the CLUT halfword at packet offset +0x0E, and writes the TPage halfword at +0x16.
-- The observed arguments produce TPage 0x001F: TBX=15, TBY=1, TPF=0 (4bpp). The CLUT halfword is 0x7FC4, which encodes CLUT coordinates X=64, Y=511.
+- The initializer writes UV bytes into the four vertex records, writes the CLUT halfword at packet offset +0x0E from its local stack slot `sp+0x30`, and writes the TPage halfword at +0x16.
+- The observed `a1=0x3F4` and `a2=0x100` produce TPage `0x001F`: TBX=15, TBY=1, TPF=0 (4bpp). Callers also load `a3=0x7FC4`, but routine `0x80016268` does not read `a3`; therefore `0x7FC4` is not a verified CLUT value. The source and meaning of the `sp+0x30` value remain open.
 - Routine 0x80016448 is a geometry updater for eight 40-byte quad records. It updates the four vertex XY pairs at packet offsets +0x08/+0x0A, +0x10/+0x12, +0x18/+0x1A, and +0x20/+0x22, and copies the source colour bytes to packet offsets +4..+6.
 - The updater selects one of two 0x140-byte banks using the result from 0x80034450 and uses eight 3-byte selector records beginning at 0x80053590.
 - The outer routine 0x8002EA70 conditionally calls 0x80016448 for each of eight 0x2C8-byte display-state records, then separately builds text draw records through 0x8001E880, dispatches the glyph-upload callback, and submits the ordering table. This establishes that the 0x16448 quad-update path is not the text renderer's 44-byte draw-record builder.
