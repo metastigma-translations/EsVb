@@ -104,6 +104,17 @@ References: PSX Wiki, CD-ROM disc format: https://psx.wiki/hardware/cd-rom/disc-
 
 References: PsyQ Run-Time Library Reference, `CdReady` and `CdReadyCallback` definitions: https://psx.arthus.net/sdk/Psy-Q/DOCS/LibRef47.pdf#page=705 and https://psx.arthus.net/sdk/Psy-Q/DOCS/LibRef47.pdf#page=706 ; PsyQ Run-Time Library Overview, sector-buffer status and `CdGetSector` timing: https://psx.arthus.net/sdk/Psy-Q/DOCS/LibOver47.pdf#page=185 ; PSX Wiki, [CD/Streaming Library](https://psx.wiki/sdk/psy-q/libcd/).
 
+
+### Static-reference status of the 57-entry range reader
+
+- `0x800212D0` is the only direct caller currently found for `0x80014438`; the call is at `0x80021338`.
+- A full disassembly search found no direct `JAL`/`JALR` caller for `0x800212D0`, no branch target entering it, and no literal little-endian pointer value `0x800212D0` in the PS-X EXE. Therefore the function's runtime reachability is **not established**. It may be dormant library/helper code; do not treat it as an active XA playback entry point.
+- `0x800212D0` accepts an index in `$a0`, rejects indices `>=57`, and preserves `$a1` as `$a3` for the range-reader call. It calls `0x80015578(0)` to obtain the sidecar base sector address, reads two halfwords from a 57-entry table at `0x8006ABD0` (4-byte stride), and reads one byte from a parallel 57-byte table at `0x8006AB94`.
+- Its exact argument construction at `0x80021310–0x8002133C` is: `$a0 = base + ((u16(table[i].start)-1)*8)`; `$a1 = (u16(table[i].length)*8)-0x20`; `$a2 = table2[i]`; `$a3 = original second argument`. These are the observed arithmetic/data-flow operations only; the units and field meanings of the 57-entry tables remain open.
+- `0x80014438` stores `$a0` as the range start, `$a0+$a1` as the end, `$a2` at `0x80063AE8`, and `$a3` at `0x80063AF0`; it resets the range state, initializes the CD service, and registers `0x80013F88` if the service is not already active.
+- The only direct code call to `0x80014438` found is the `0x800212D0` call above. The table base addresses are only read in that helper in the current static disassembly; no initializer/writer for those table bases has yet been identified.
+- Consequently, the 57-entry table is **not** proven to map the seven resource-ID-4 extents, and the 57-entry range helper is **not** proven to feed `StGetNext` or the XA Form-2 audio path. Those connections remain open.
+
 ### Identified PsyQ CD/Streaming ring-buffer API
 
 The functions around `0x80040F14` are a match for the PsyQ `libcd` streaming ring-buffer API, not an XA ADPCM decoder.
