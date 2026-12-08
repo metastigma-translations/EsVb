@@ -627,13 +627,13 @@ Expanded resource ID 6 header:
 
 ## Immediate next action
 
-Trace the producer of the SPU DMA staging source `0x80063258` and the origin of the ten SPU region requests; compare those sources against the active 4×4 grouped-record initialization at `0x80013B58`. Separately establish the Form-2 XA audio route from an active caller into XA callbacks, ADPCM decode, and SPU output. Keep the unreferenced PsyQ ring/range APIs out of the active path unless reachability is proven. Keep this distinct from the still-open 44-byte text draw-record decoding and the separate ID-6 font consumer.
+Resolve the runtime entry/caller for CD-XA range setup APIs `0x8001433C` and `0x80014438`; determine how the 57-entry selector at `0x800212D0` is reached and identify the caller-supplied `$a2` Setfilter channel. Then trace the CD-XA stream shutdown/error path (including when `SPUCNT.bit0` is cleared and when Mute/Pause/SeekL occur). Keep the Form-1 2,016-byte sector ring and conditional SPU RAM DMA path separate from this confirmed CD-ROM XA → SPU CD-input control sequence.
 
 ## Still open
 
 1. Exact primitive types and draw-record field meanings in `0x80016448`.
 2. Glyph-atlas horizontal VRAM wrapping and texture-page mapping.
-3. Resource ID 6 / `W_FONT` consumer.
+3. Closed for static xrefs: resource ID 6 / `W_FONT` is loaded and stored at `0x80066598`, but no direct reads of that global exist in the executable; reopen only if a concrete runtime alias or dynamic consumer is identified.
 4. `MFONT` and the secondary resource-5 section semantics.
 5. LZSS read-index wrap/boundary semantics at the 1 KiB dictionary edge.
 6. BIOS B(51h) / `Krom2RawAdd` call-path status.
