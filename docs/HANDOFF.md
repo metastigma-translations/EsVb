@@ -1187,6 +1187,8 @@ Callback-slot follow-up commits: `docs/HANDOFF.md` — `6ce95d98d9214f17c3033226
 - Map the separate `0x8001433C` extent-based overlay calls to their exact resource-ID-4 entries and to the MDEC/Form-1 plus XA audio content in extents 1–6.
 - Determine whether any external CD/SPU/IRQ completion route clears `SPUCNT.bit0` after the phase-20 stop sequence; the current code-side path shows Mute/Pause/removal but no bit clear.
 - Trace the resource-3 timed `0x800144E8` rearm to the initiating request and phase.
+Selector-manifest checkpoint commits: `docs/XA_SELECTOR_MANIFEST.md` — `166b9c066c763d0610ca6e869417c6d064d44dc6`; `docs/HANDOFF.md` — `8b55697cca11116723c248913896feeea96d495c`; `docs/RESEARCH_STATUS.md` — `5cd4086ef29e4a01b1a61096bc27af60a28dcebb`.
+
 ## Immediate next action
 
 Continue with the semantic media map now that the stop lifecycle is established: (1) reconstruct the 57 selector rows and seven resource-4 extent ranges as one manifest, keeping selector index, channel, start/span, flags and caller sites distinct; (2) trace the dynamic selector indices in resources 1–3 back to their script/event records; (3) resolve the outstanding `SPUCNT.bit0` cleanup question and the resource-3 timed rearm path.
