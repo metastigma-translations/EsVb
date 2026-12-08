@@ -44,11 +44,11 @@ Expanded resource ID 6 header:
 - Descriptor `+4` allocates an 84-byte-per-glyph cache; `+6` allocates 64-byte runtime records; `+8` allocates 44-byte draw records.
 - The 64-byte records are a separate heap array initialized to `0xFF`; do not confuse them with raw font data.
 - `0x80017940` initializes persistent descriptor `state+0x142C`; `0x80019D2C` later passes it to `0x8001E880`.
-- `0x8001E880` builds 44-byte draw records and queues a callback through `0x80012F94).
+- `0x8001E880` builds 44-byte draw records and queues a callback through `0x80012F94`.
 
 ## Confirmed glyph-atlas upload
 
-- `0x80020050` parses text via `0x8001F1CC`; when descriptor halfword `+0x22 == 1), it calls `0x8001EBDC` to flush newly generated glyphs.
+- `0x80020050` parses text via `0x8001F1CC`; when descriptor halfword `+0x22 == 1`, it calls `0x8001EBDC` to flush newly generated glyphs.
 - `0x8001EBDC` reads the pending glyph count at runtime-object offset `+0x14` and pending entries as two halfwords per item from `+0x18`.
 - Glyph slot index `g` maps to column `floor(g/18)` and row `g%18`.
 - Upload rectangle: x = descriptor `+10 + column*3`; y = descriptor `+12 + row*14`; width = 3; height = 14 × the contiguous run length (clamped to the remaining slots in the 18-entry column).
@@ -59,11 +59,11 @@ Expanded resource ID 6 header:
 
 ## Confirmed ordering-table callback and submission
 
-- `0x8001E880` registers callback `0x8002EBDC` through `0x80012F94), passing the renderer descriptor as the callback argument.
-- The callback queue is at `0x80063A10): four entries, 12 bytes each, with callback pointer, argument, and state flags.
-- `0x80012D80` calls dispatcher `0x80012E94), which invokes active callback entries through their stored function pointer.
+- `0x8001E880` registers callback `0x8002EBDC` through `0x80012F94`, passing the renderer descriptor as the callback argument.
+- The callback queue is at `0x80063A10`:  four entries, 12 bytes each, with callback pointer, argument, and state flags.
+- `0x80012D80` calls dispatcher `0x80012E94`, which invokes active callback entries through their stored function pointer.
 - Callback `0x8002EBDC` processes eight 712-byte state records (stride `0x2C8`); records with a nonzero halfword at offset `+0x350` are passed to `0x80016448` to build drawing structures. Exact primitive types and all fields remain to be labelled.
-- `0x80035250` reads the display object's pointer at offset `+0x10) and calls `0x80031690`.
+- `0x80035250` reads the display object's pointer at offset `+0x10` and calls `0x80031690`.
 - `0x80031690` logs the literal `DrawOTag(%08x)...` at executable VA `0x80011EBC`, then dispatches the ordering-table pointer to graphics-backend method `+24` through interface method pointer `+8`.
 - The observed order is: parse text → expand glyph → upload glyph atlas with `LoadImage` → build draw records → dispatch draw callback → build draw structures → submit ordering table with `DrawOTag`.
 
