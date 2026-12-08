@@ -37,6 +37,34 @@ Startup routine 0x8001464C resolves the main resource container and loads resour
 
 References: PSX Wiki, CD-ROM disc format: https://psx.wiki/hardware/cd-rom/disc-format/ ; psx-spx, CD-ROM format and XA ADPCM: https://psx-spx.consoledev.net/dev/ps1/cdr/cdromformat/ ; Microsoft CD-XA RIFF header definition: https://github.com/microsoft/Windows-driver-samples/blob/main/filesys/cdfs/cddata.c
 
+### Resource ID 4: XA extent index and stream setup
+
+- Resource ID 4 is the 0x920-byte payload at main-container offset 0x82800. Startup loads it to 0x80065B08 through 0x8001479C. Unlike the font resources, the 0x1479C path copies raw bytes into the destination; this table is not passed through the LZSS glyph-resource decoder.
+- The payload is 292 records of 8 bytes each. Records 0–6 contain nonzero lengths; record 7 is a terminal entry with start 0x13A76 and length 0; records 8–291 are all zero.
+- Each active record stores a relative sector start and sector length. The seven ranges are contiguous and partition the entire 80,501-sector CDXA data chunk. Helper 0x80015578 returns sidecar base LBA + relative start - 1; helper 0x800155E8 returns the record's length.
+
+| Entry | Relative start | Length (sectors) | Zero-based data-sector interval |
+|---:|---:|---:|---:|
+| 0 | 0x000001 | 3,120 (0xC30) | [0, 3,120) |
+| 1 | 0x000C31 | 1,904 (0x770) | [3,120, 5,024) |
+| 2 | 0x0013A1 | 27,672 (0x6C18) | [5,024, 32,696) |
+| 3 | 0x007FB9 | 13,800 (0x35E8) | [32,696, 46,496) |
+| 4 | 0x00B5A1 | 13,800 (0x35E8) | [46,496, 60,296) |
+| 5 | 0x00EB89 | 5,840 (0x16D0) | [60,296, 66,136) |
+| 6 | 0x010259 | 14,365 (0x381D) | [66,136, 80,501) |
+| 7 | 0x013A76 | 0 | terminal |
+
+- Per-range subheader distribution, counted directly from the XA bytes:
+  - Entry 0: 1,683 audio sectors (submode 0x64), 5 audio EOF sectors (0xE4), and 1,432 zero-submode sectors; audio channels 0–4.
+  - Entry 1: 401 audio sectors, 3 audio EOF sectors, and 1,500 zero-submode sectors; audio channels 0–2.
+  - Entry 2: 18,161 audio sectors, 8 audio EOF sectors, and 9,503 zero-submode sectors; audio channels 0–7.
+  - Entries 3 and 4: each 1,725 audio sectors and 12,075 Form 1 data sectors (submode 0x48).
+  - Entry 5: 730 audio sectors and 5,110 Form 1 data sectors.
+  - Entry 6: 14,364 zero-submode sectors and one non-audio EOF sector (submode 0x80).
+- 0x8001433C uses an entry index to compute a bounded sector interval from this table; 0x80014438 accepts an already-computed start and length. Both set the common stream globals, call 0x80047384 and 0x80014598(0x70), store two caller-provided metadata values, and register callback 0x80013F88 through 0x80012F1C if the stream callback is not already active.
+- 0x80013F88 polls the result of 0x8003DE74, dispatches a 0x1B-state machine using the current state at 0x80063AE4, and updates/validates the current sector position against the configured end. This establishes the asynchronous sector-range read/control path. It does not by itself identify the final audio decoder or prove which caller is responsible for audio output.
+- Direct-call search found 0x80014438 called at 0x80021338; 0x8001433C had no direct JAL call site in the executable. Do not infer its caller from proximity or from the callback table.
+
 ## Boot executable facts
 
 | Field | Value |
