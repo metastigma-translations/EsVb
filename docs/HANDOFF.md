@@ -22,6 +22,12 @@ Continue from `docs/RESEARCH_STATUS.md`. The user-provided archive was inspected
 - `0x8001E880` walks the runtime records. Offset `+0x16` is read as a signed sentinel/index; `-1` means unassigned. Offsets `+0x38` and `+0x3C` are used as callback pointer and callback argument when the pointer is nonzero.
 - The resource pointer's first signed dword controls a 5-pointer relocation path. IDs 5 and 6 both start with negative values, so this path is skipped.
 
+## Confirmed renderer call chain
+
+- `0x80017940` calls `0x8001942C` with `a0 = state + 0x142C`; that initializer installs the resource ID 5 pointer and allocates the renderer's runtime arrays.
+- `0x80019D2C` later calls `0x8001E880` with `a1 = state + 0x142C`. Its `a0` argument is derived from a separate input-data pointer stored at `input+4`, plus 8.
+- This confirms that the persistent descriptor and its arrays participate in the text/graphics rendering path. The exact character encoding and raw-resource parser remain unknown.
+
 ## Important boundary
 
 Do not claim that raw font data has 64-byte records. The 64-byte entries described above are generated runtime heap records. The raw payload's own structure is still unknown.
