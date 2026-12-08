@@ -125,3 +125,42 @@ All three direct fixed-ID calls are in resource 1 and pass flags `1`. Their valu
 - 53 selector rows have positive spans; four rows (6, 9, 10, 13) calculate to -24 sectors and are invalid/sentinel entries unless another caller-specific interpretation is proven.
 - The 53 positive ranges lie within extent 0 (3,120 sectors); the largest half-open end is sector 3,088. The 57 rows select a total of 1,459 audio sectors across their configured channels: channel 0 = 205, channel 1 = 239, channel 2 = 348, channel 3 = 350, channel 4 = 317.
 - The selected audio count is a count of physical XA sectors, not duration or decoded sample count. Do not equate these counts to milliseconds without accounting for the XA coding/block structure and playback rate.
+
+
+## Runtime caller-source trace checkpoint — 2026-12-09
+
+### Confirmed: two selector calls consume operand byte 27 of a 32-byte runtime command record
+
+- Resource 1 call at runtime VA 0x8006FC64 and resource 3 call at 0x8007AF64 are reached through separate 36-entry opcode dispatch tables. In each table, entry 3 (one-based) points to the local handler immediately before the selector call: resource 1 table at 0x8006BE7C maps opcode value 3 to 0x8006FC48; resource 3 table at 0x8006DBDC maps opcode value 3 to 0x8007AF60.
+- Both interpreters read the opcode from byte 26 of a 32-byte record. The selected handler then executes a signed byte load from record offset 27 and passes that value as selector index to 0x800212D0. Both calls pass flags 1. The record index is multiplied by 32 before the byte-26 dispatch; the actual runtime record contents and their higher-level event labels remain unresolved.
+- This confirms a common operand format for the two call sites; it does not identify a song, scene, or script label. Keep the operand values as runtime data until the corresponding record array is recovered.
+
+### Confirmed: resource-1 state lookup resolves to nine concrete selector IDs
+
+- Runtime VA 0x800840BC loads the selector as: index = little-endian halfword at global-object offset 0x13B4; selector = unsigned byte at 0x80097BAC + index; flags = 1. The global-object pointer is loaded from 0x80066628. This call is reached after a 72-count timer path in the containing routine at 0x80083CC4; the exact semantic name of the field and the allowed index range are not established.
+- The first nine bytes at 0x80097BAC are: 23, 23, 23, 29, 50, 54, 31, 49, 52. Joined to the verified selector manifest, they resolve as follows. Repeated entries are intentional observed bytes, not deduplicated.
+
+| Lookup index | Selector ID | Channel | Sidecar sectors | Selected-channel audio sectors |
+|---:|---:|---:|---:|---:|
+| 0 | 23 | 1 | [1984, 2200) | 27 |
+| 1 | 23 | 1 | [1984, 2200) | 27 |
+| 2 | 23 | 1 | [1984, 2200) | 27 |
+| 3 | 29 | 2 | [1696, 1984) | 36 |
+| 4 | 50 | 4 | [1592, 1832) | 30 |
+| 5 | 54 | 4 | [2328, 2536) | 26 |
+| 6 | 31 | 2 | [2368, 2688) | 40 |
+| 7 | 49 | 4 | [1320, 1560) | 30 |
+| 8 | 52 | 4 | [1944, 2112) | 21 |
+
+- The global-object field at offset 0x13B4 is written in the scanned boot EXE at 0x8001A9E8, 0x8001AACC and 0x8001B8E0 from helper return values; resource 1 also writes constant 4 at 0x80094D64 and 0x80094F98. The helper-return domain and complete ownership semantics are still open. No bounds check occurs at the 0x800840BC lookup itself.
+
+### Confirmed: resource-3 stack-derived selector is actually selector 0 on this path
+
+- The 0x8007599C call is inside the 312-byte stack frame established at 0x8007557C. The seven-entry dispatch table at 0x8006CF20 maps slot 2 to handler 0x80075980, which contains the stop/wait sequence followed by the selector call with flags 0.
+- The stack halfword read at 0x80075998 is [sp+0x94]. That field is explicitly zeroed at 0x8007569C. A scan of the same function frame from its prologue through the call found no other store to [sp+0x94]. Therefore the selector argument at this call site is 0, not an unresolved dynamic selector.
+- Selector 0 is channel 0, sidecar sectors [0,72), with 9 selected-channel audio sectors; the call passes flags 0.
+
+### Open
+
+- Recover the runtime 32-byte command-record arrays feeding resource-1/resource-3 opcode-3 handlers and map each operand byte to its record owner/event. Do not assign logical names from selector values alone.
+- Establish the allowed value range and semantic meaning of global-object field 0x13B4, then trace the helper return values from 0x8007DC90 and 0x8007EAE0 to their producers.
