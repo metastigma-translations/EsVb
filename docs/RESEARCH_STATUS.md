@@ -139,7 +139,7 @@ The meaning of the numeric fields is not yet fully established.
 
 ### Helper `0x8001E548`: runtime object and array allocation
 
-The constructor allocates a `0xC4)-byte object and stores its pointer at descriptor offset `+0x30`. It also allocates three arrays based on the descriptor counts:
+The constructor allocates a `0xC4`-byte object and stores its pointer at descriptor offset `+0x30`. It also allocates three arrays based on the descriptor counts:
 
 | Descriptor count | Formula from instructions | Stored pointer |
 |---|---:|---:|
@@ -156,14 +156,14 @@ It then calls `0x8001E644` with the original descriptor.
 The 64-byte-stride array at descriptor `+0x38` is a heap allocation, not a byte range proven to be embedded in the font payload. The function initializes every byte of each of the `descriptor+6` records to `0xFF`. With the observed caller value 32, this is a 2,048-byte runtime array.
 
 The function also:
-- clears object state fields at offsets `+0`, `+0x10), and `+0x14);
-- clears a 64-entry short array beginning at object offset `+0x18);
-- stores pointers derived from the descriptor's `+0x34) and `+0x3C) arrays into the new object;
-- prepares two drawing/page descriptors through `0x80033D40) and `0x80033ED0`;
-- initializes the `descriptor+8`-count array of 44-byte draw records through `0x80033E90);
+- clears object state fields at offsets `+0`, `+0x10`, and `+0x14`;
+- clears a 64-entry short array beginning at object offset `+0x18`;
+- stores pointers derived from the descriptor's `+0x34` and `+0x3C` arrays into the new object;
+- prepares two drawing/page descriptors through `0x80033D40` and `0x80033ED0`;
+- initializes the `descriptor+8`-count array of 44-byte draw records through `0x80033E90`;
 - calls `0x80031E60` to initialize two rectangle/viewport-like structures.
 
-The 64-byte records are later indexed by `0x8001E880). That routine reads the signed halfword at record offset `+0x16`; value `-1` is treated as an unassigned/sentinel index. For a selected record it reads fields at offsets `+0x02`, `+0x04`, `+0x10), `+0x12), and `+0x14). If the dword at offset `+0x38` is nonzero, it calls it indirectly as a function pointer with the dword at `+0x3C` as its argument.
+The 64-byte records are later indexed by `0x8001E880`. That routine reads the signed halfword at record offset `+0x16`; value `-1` is treated as an unassigned/sentinel index. For a selected record it reads fields at offsets `+0x02`, `+0x04`, `+0x10`, `+0x12`, and `+0x14`. If the dword at offset `+0x38` is nonzero, it calls it indirectly as a function pointer with the dword at `+0x3C` as its argument.
 
 This establishes the layout of several runtime fields, but not the complete semantic meaning of each record.
 
@@ -219,11 +219,11 @@ The XA open/read/playback path remains to be traced from the executable's string
 
 ## Next research tasks
 
-1. Trace all references and callers for `0x80013418` and `0x800148FC`; document input/output contracts.
-2. Determine the internal layout of resource IDs 5 and 6: glyph map, code-page mapping, dimensions, bit depth, and bitmap payload.
-3. Trace `MFONT` to its owning resource and runtime consumer.
-4. Search the complete executable for BIOS B(51h) dispatch patterns, including indirect calls and wrappers.
-5. Trace the XA path from the embedded filename through file open, stream setup, and playback.
+1. Trace the actual byte-consumer path for resource ID 5; do not assume the runtime 64-byte heap records mirror the raw payload.
+2. Decode the internal layout of resource ID 5 and determine its character/glyph mapping and bitmap representation.
+3. Find the consumer of resource ID 6 / `W_FONT`, including indirect references.
+4. Trace all paths that could invoke BIOS B(51h), including wrappers and indirect calls.
+5. Trace the XA open/read/playback path. Do not infer the codec from the file extension.
 6. Keep the missing XA sidecar as an explicit external-input blocker; do not generate or rename a substitute.
 
 ## Evidence discipline
