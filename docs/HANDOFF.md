@@ -50,6 +50,16 @@ References: PSX Wiki, CD-ROM disc format (subheader/submode/coding information):
 - Reference for the BIOS call number: PSX Wiki, BIOS B Functions: https://psx.wiki/system/bios/b-functions/ ; psx-spx, BIOS Function Summary (B(07h) = DeliverEvent): https://psx-spx.consoledev.net/ps1/kernelbios/.
 - Direct-call search found 0x80014438 called at 0x80021338; 0x8001433C had no direct JAL call site in the executable. Do not infer its caller from proximity or from the callback table.
 
+### BIOS ownership of the CD-ROM events and separate SPU IRQ path
+
+- `0x8003DCA4` and `0x8003DCCC` issue BIOS B(07) `DeliverEvent` for class `0xF0000003`, specs `0x20` and `0x40`. These are not missing game-side `OpenEvent` registrations: the PS1 BIOS internally opens five CD-ROM events for this class, including both specs.
+- The published BIOS event summary describes `0xF0000003/0x0010` as CD-ROM DMA completion and `0xF0000003/0x0080` as CD-ROM INT4/end-of-disc. It leaves `/0x0020` unknown and calls `/0x0040` a dead feature delivered only by unused functions. Therefore the exact semantic difference between the two callbacks in this executable remains open; do not rename them as audio-ready or audio-complete callbacks.
+- The application's `OpenEvent` calls elsewhere are separate device paths: `0x8004DA1C` opens class `0xF0000009`, spec `0x20`, mode `0x2000`, no callback; the returned descriptor is stored at `0x80063170`. BIOS class `0xF0000009` is the SPU interrupt class.
+- `0x8004FC44` uses that saved descriptor with BIOS B(0A) `WaitEvent` while transferring data in chunks no larger than `0x400` bytes. Its operation helper `0x8004E028` accesses the hardware register block through pointer `0x800631E8`, including halfword offsets `+0x1A6` and `+0x1AA`. These offsets correspond to SPU `TSA` (transfer start address, physical `0x1F801DA6`) and `ATTR`/SPU control (`0x1F801DAA`); the path is SPU RAM transfer synchronization, not the CD-ROM decoder event path.
+- The eight events opened by `0x80052BC0` are memory-card events: four `0xF4000001` specs (`0x0004`, `0x8000`, `0x0100`, `0x2000`) and four `0xF0000011` specs with the same values. Their handlers at `0x80052AE4`–`0x80052B70` set memory-card completion/error flags at `0x8007BD68`–`0x8007BD84`. They are unrelated to the CD-XA subheader callbacks.
+- Boundary: this proves a separate SPU RAM transfer/wait path exists, but does not yet prove that any of the seven XA extents are consumed by it or that it performs XA ADPCM decoding.
+
+References: PSX Wiki, [BIOS Events](https://psx.wiki/system/bios/events/) and psx-spx, [BIOS Event Summary](https://psx-spx.consoledev.net/ps1/kernelbios/event-summary/) (BIOS-owned `F0000003` events and documented specs); psx-spx, [SPU](https://psx-spx.consoledev.net/soundprocessingunitspu/) (TSA / SPUCNT register addresses).
 ## Confirmed resource loading and decompression
 
 - Resource ID 5: on-disc offset `0x83800`, compressed size `0x8D20`, allocated output capacity `0xF000`, expanded size `0xE6B4`.
