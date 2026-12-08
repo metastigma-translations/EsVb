@@ -966,7 +966,7 @@ These FT4 findings do not resolve the primitive type or field meanings of the te
 
 **Inferred:** persistent callback registration plus phase polling, `CdlReadS`, `CdlGetlocL`, and loop handling form the intended XA stream scheduler.
 
-**Open:** identify the scheduling root for `0x80013AE4`; resolve any indirect caller of `0x800212D0`; find all writers of XA flags and active-state globals; prove `SPUCNT.bit0` cleanup on normal stop, error and cancellation. The current disassembly of the terminal Mute/Pause branch does not itself show a `SPUCNT.bit0` clear.
+**Superseded by the next checkpoint:** the scheduling root for `0x80013AE4` is the event-4 callback registered by `0x80013088`. Remaining open: identify any indirect caller of `0x800212D0`, resolve external SPUCNT cleanup, and locate any non-direct path to `0x8001433C`.
 ## 2026-12-09 checkpoint: XA service callback registration and SPUCNT writes
 
 **Confirmed:**
@@ -985,15 +985,15 @@ These FT4 findings do not resolve the primitive type or field meanings of the te
 
 1. Identify the semantic name and cadence of platform event 4 registered by `0x80013088` through `0x800421C0`.
 2. Locate a caller or indirect/runtime entry to `0x800212D0` / `0x80014438` so the registered `0x800639E0` queue can receive an actual XA stream state machine.
-3. Determine whether external callback/CD completion logic clears `SPUCNT.bit0` on stop/error; the two code-side stop paths do not explicitly clear it. Find any non-direct caller of `0x8001433C`.
-3. Establish the primitive type and packet layout used by the text callback's `0x80016448` path; do not infer it from the separate `0x80016708` initializer.
-4. Decode the text renderer's 44-byte draw records and trace their actual UV, CLUT, and TPage fields to their sources. The confirmed FT4 TPage/CLUT values belong to the separate 40-byte graphics path, not to the text renderer.
-5. Determine whether the separate FT4 packet initializer `0x80016708` participates in text rendering; its call relationship is currently unproven.
-6. Closed for static xrefs: resource ID 6 / `W_FONT` is loaded and stored at `0x80066598`, but no direct reads of that global exist in the executable. Reopen only if a concrete runtime alias or dynamic consumer is identified.
-7. Identify the role of `MFONT` and the optional secondary section in resource ID 5.
-8. Reconcile the LZSS decoder's read-index boundary behaviour at the 1 KiB window edge before treating the offline decoder as a drop-in replacement.
-9. Continue the BIOS B(51h) call-path search.
-10. Keep the `CdReady` Form-1 ring (`0x80040F14` → `0x80041370`) separate from the confirmed CD-ROM XA `CdlReadS`/SPUCNT.bit0 route. Determine whether any of the Form-1 extents have a distinct downstream consumer.
+4. Determine whether external callback/CD completion logic clears `SPUCNT.bit0` on stop/error; the two code-side stop paths do not explicitly clear it. Find any non-direct caller of `0x8001433C`.
+4. Establish the primitive type and packet layout used by the text callback's `0x80016448` path; do not infer it from the separate `0x80016708` initializer.
+5. Decode the text renderer's 44-byte draw records and trace their actual UV, CLUT, and TPage fields to their sources. The confirmed FT4 TPage/CLUT values belong to the separate 40-byte graphics path, not to the text renderer.
+6. Determine whether the separate FT4 packet initializer `0x80016708` participates in text rendering; its call relationship is currently unproven.
+7. Closed for static xrefs: resource ID 6 / `W_FONT` is loaded and stored at `0x80066598`, but no direct reads of that global exist in the executable. Reopen only if a concrete runtime alias or dynamic consumer is identified.
+8. Identify the role of `MFONT` and the optional secondary section in resource ID 5.
+9. Reconcile the LZSS decoder's read-index boundary behaviour at the 1 KiB window edge before treating the offline decoder as a drop-in replacement.
+10. Continue the BIOS B(51h) call-path search.
+11. Keep the `CdReady` Form-1 ring (`0x80040F14` → `0x80041370`) separate from the confirmed CD-ROM XA `CdlReadS`/SPUCNT.bit0 route. Determine whether any of the Form-1 extents have a distinct downstream consumer.
 
 ## Evidence discipline
 
