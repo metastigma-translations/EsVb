@@ -1021,9 +1021,27 @@ Callback-slot follow-up commits: `docs/HANDOFF.md` — `6ce95d98d9214f17c3033226
 - Establish whether `0x80013F88` remains queued across several independent VAB body DMA4 completions and identify the point that eventually removes it.
 - Confirm whether any external SPU/CD completion route clears `SPUCNT.bit0` after normal stop/error; the two code-side stop paths do not call the bit-clear helper.
 - Find a non-direct/runtime caller for alternate range setup `0x8001433C`, if one exists.
+## 2026-12-09 checkpoint: inspected indirect dispatch candidates for XA selector
+
+### Confirmed
+
+- A complete scan of the loaded PS-X EXE found no direct `JAL`, `J`, or conditional-branch target to `0x800212D0`, and no literal aligned word containing the absolute function address.
+- The only dynamic dispatch site found in the nearby game audio/action code is `jalr` at `0x8001ACF4`. It resolves a two-level table: first a pointer from static table at VA `0x8005A7B4` using the halfword index at object `$s2+0x12`; then a function pointer from that selected subtable using signed halfword `$s1+0x2C2`.
+- The 10-entry pointer table at `0x8005A7B4` selects static subtables at `0x8005A724`, `0x8005A73C`, `0x8005A750`, `0x8005A760`, `0x8005A768`, `0x8005A770`, `0x8005A780`, `0x8005A78C`, `0x8005A79C`, and `0x8005A7A8`. The subtables contain pointers only to handlers in the `0x8001Axxx` / `0x8001Exxx` ranges (e.g. `0x8001E330`, `0x8001A734`, `0x8001E438`, `0x8001A874`, `0x8001A960`, `0x8001AA28`, `0x8001E46C`, `0x8001AAF0`); none points to `0x800212D0`.
+- The other inspected indirect call site at `0x8001EA90` loads a function pointer from a 64-byte runtime text/glyph record offset `+0x38` and its argument from `+0x3C`. This is the already-documented deferred text-render callback field, not evidence for the XA audio selector.
+- Therefore the two identified indirect call mechanisms examined in the nearby code do not provide a path to `0x800212D0`. The selector's caller remains open; this is a negative result about these specific candidate tables, not proof that no runtime/host path exists.
+
+### Inferred
+
+- The function `0x800212D0` may be a dormant or externally entered helper in this build. Its XA range table and live CD-ROM state machine are present, but static in-EXE call/branch references and the inspected local action dispatch table do not establish how the game invokes it.
+
+### Open
+
+- Search other state/event tables and runtime-provided callback registrations for a path to `0x800212D0`; keep the static absence result scoped to direct code references and the inspected `0x8005A7B4` dispatch table.
+- Continue tracing queue `0x800639E0` lifetime across VAB DMA4 completions and the SPUCNT bit-0 clear on stop/error.
 ## Immediate next action
 
-Resolve the remaining XA runtime gaps: (1) identify the game-facing caller or indirect entry to `0x800212D0` and trace the range index/channel/flags it supplies; (2) establish whether `0x80013F88` remains queued across successive VAB body DMA4 completions and exactly when it is removed; (3) determine whether external callback/CD completion logic clears SPUCNT bit 0 after stop/error, and whether `0x8001433C` has any non-direct caller.
+Resolve the remaining XA runtime gaps: (1) continue searching other state/event tables and runtime-provided callback registrations for `0x800212D0`; the nearby `0x8005A7B4` dispatch candidate was excluded; (2) establish whether `0x80013F88` remains queued across successive VAB body DMA4 completions and exactly when it is removed; (3) determine whether external callback/CD completion logic clears SPUCNT bit 0 after stop/error, and whether `0x8001433C` has any non-direct caller.
 
 VAB body-DMA evidence commits: `docs/HANDOFF.md` — `f3a43e6e3b54622fa940d5303016d267ccd84f87`; `docs/RESEARCH_STATUS.md` — `d814e56a83dd0038e8b419a94c39e55f90ff7422`.
 ## Still open
