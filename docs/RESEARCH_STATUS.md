@@ -1057,10 +1057,23 @@ These FT4 findings do not resolve the primitive type or field meanings of the te
 **Inferred:** resource IDs 0–3 contain overlay/code-bearing material that can call fixed-address base-EXE helpers. Exact loading/placement is not yet demonstrated.
 
 **Open:** identify the loader and runtime base for the code-bearing parts of resources 0–3; resolve dynamic selector-index sources; map ranges to audio events; trace the state-2 completion owner and callback teardown.
+## 2026-12-09 checkpoint: state-2 handling in code-bearing overlays is a rearm, not callback removal
+
+**Confirmed:**
+
+- `0x80014618` returns active-state global `0x80063AE0` unchanged.
+- Resource 1 polls this getter until state 2 after selector indices 36 (`+0x18248`), 56 (`+0x19BDC`) and 52 (`+0x19D28`), then calls `0x800144E8` at `+0x182AC`, `+0x19C10` and `+0x19D5C` respectively.
+- `0x800144E8` clears `0x80063AF0.bit0`, changes phase 26→7 or 25→5, and sets active state back to 1. It does not remove the persistent callback or alter `0x800639E0`.
+- Resource 0 and resource 1 also call this rearm helper after polling state 2 from alternate extent setup `0x8001433C`.
+- Callback removal is a separate operation: `0x8001300C(0x80013F88)` is called in terminal phase 24 or by stop helper `0x80014560`. No direct call to `0x80014560` was found in payload resources 0–3.
+
+**Inferred:** flags bit 0 selects a one-shot `CdlSeekL` stage; after state 2, the overlay acknowledges it by calling `0x800144E8`, which clears bit 0 and resumes at phase 7 / `CdlReadS` (or phase 5 for the alternate phase-25 route).
+
+**Open:** exact loader/runtime base for resources 0–3; resource-2/3 end/rearm paths; script/event mapping for dynamic selector indices; which events eventually reach terminal phase 24 and remove the callback.
 ## Next research tasks
 
 1. Locate a caller or indirect/runtime entry to `0x800212D0` / `0x80014438`; trace the range index, filter channel, and flag values supplied by the game.
-2. Find the runtime owner that observes active state `0x80063AE0==2` and removes the persistent XA callback through `0x8001300C` / `0x80014560`.
+2. Trace resource-2/3 state-2 handling and identify which overlay events reach terminal phase 24 versus calling `0x800144E8` to rearm.
 3. Determine whether external callback/CD completion logic clears `SPUCNT.bit0` on stop/error; the two code-side stop paths do not explicitly clear it. Find any non-direct caller of `0x8001433C`.
 4. Establish the primitive type and packet layout used by the text callback's `0x80016448` path; do not infer it from the separate `0x80016708` initializer.
 5. Decode the text renderer's 44-byte draw records and trace their actual UV, CLUT, and TPage fields to their sources. The confirmed FT4 TPage/CLUT values belong to the separate 40-byte graphics path, not to the text renderer.
