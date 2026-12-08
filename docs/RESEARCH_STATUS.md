@@ -200,18 +200,35 @@ The meanings of the numeric geometry/count fields other than their allocation us
 
 `0x8001E880` walks the runtime records and fills 44-byte draw records. It reads a signed halfword at runtime-record offset `+0x16`; `-1` is an unassigned sentinel. It also reads fields at `+0x02`, `+0x04`, `+0x10`, `+0x12` and `+0x14`. If the dword at `+0x38` is nonzero, it calls it indirectly with the dword at `+0x3C` as its argument.
 
-### Confirmed ordering-table callback and submission
+### Confirmed deferred atlas upload and ordering-table submission
 
-The glyph draw-record builder does not submit its records immediately. Its final instructions at `0x8001EB20–0x8001EB30` register callback `0x8002EBDC` through helper `0x80012F94`, passing the renderer descriptor as the callback argument and flags value 0.
+The final instructions at `0x8001EB20–0x8001EB30` in `0x8001E880` register callback `0x8001EBDC` through helper `0x80012F94`, passing the renderer descriptor as the callback argument and flags value 0.
 
-The callback queue is a four-entry array at `0x80063A10`, with 12 bytes per entry:
+The callback address is confirmed by the MIPS address calculation at the call site:
+- `lui a0, 0x8002` forms `0x80020000`;
+- `addiu a0, a0, -0x1424` produces `0x8001EBDC`.
+
+The callback queue is a four-entry array at `0x80063A10), with 12 bytes per entry:
 - +0: callback function pointer;
 - +4: callback argument;
 - +8: state/flags.
 
-`0x80012F94` finds the first unused entry, stores the three fields, and marks it active. The dispatcher `0x80012E94` walks all four entries and invokes the function pointer with the stored argument when the active flag is set. `0x80012D80` calls this dispatcher as part of the drawing/update path.
+`0x80012F94` finds the first unused entry, stores the callback, argument, and flags, and marks it active. Dispatcher `0x80012E94` walks all four entries and invokes the function pointer with the stored argument when the active flag is set. `0x80012D80` invokes this dispatcher as part of the drawing/update path.
 
-The callback target `0x8002EBDC` is an interior callback entry in the surrounding drawing routine. In the active draw context it iterates eight 712-byte state records (stride `0x2C8`). For records whose halfword at offset `+0x350` is nonzero, it calls `0x80016448` with that record and an output/draw-environment pointer derived from the current display object.
+The queued callback target `0x8001EBDC` is the glyph-atlas uploader documented above. It receives the renderer descriptor, batches pending glyphs into LoadImage rectangles, and calls wrapper `0x80031348`. Thus the callback is specifically the deferred atlas-upload operation; it is not the routine that iterates eight 712-byte display-state records.
+
+At the outer drawing call site in `0x8002EA70`, the sequence is:
+1. `0x8002EB24`: call `0x8001E880`, which builds text draw records and queues the `0x8001EBDC` upload callback;
+2. `0x8002EB2C`: call `0x80012D80`, which dispatches the pending callback queue, including the deferred LoadImage upload;
+3. `0x8002EB34`: call `0x80035250` with the display object.
+
+`0x80035250` loads the ordering-table pointer from display-object offset `+0x10` and passes it to `0x80031690`. The latter references the diagnostic string `DrawOTag(%08x)...` at executable VA `0x80011EBC` and dispatches the pointer to graphics-backend method `+24` through the method pointer at interface offset `+8`. This is the ordering-table submission point.
+
+The confirmed text/display sequence is:
+
+`0x8001F1CC` text parse → `0x8001EDF4` glyph expansion → `0x8001E880` text draw-record construction + deferred callback enqueue → `0x80012D80` / `0x80012E94` callback dispatch → `0x8001EBDC` glyph-atlas `LoadImage` → `0x80035250` → `0x80031690` `DrawOTag` backend submission.
+
+The exact primitive type and packet layout represented by the text renderer's 44-byte draw records remain open.
 
 ### Separate FT4 packet initializer; connection to text path remains open
 
@@ -225,17 +242,9 @@ The caller then sets the RGB bytes at `+4..+6` to 128 and copies a halfword from
 
 Reference: PSX Wiki, GP0 polygon command table: https://psx.wiki/hardware/gpu/gp0-drawing/
 
-Important boundary: the current static call trace does **not** establish that routine `0x80016708` is called by the text callback. The text callback at `0x8002EBDC` calls `0x80016448`, and that routine does not call `0x80033E30`; it modifies geometry/state structures and links them with `0x80033DA0`. Therefore, FT4 packets are confirmed in a separate graphics path, but the exact primitive type used for the glyph draw records remains open.
+Important boundary: the current static call trace does **not** establish that routine `0x80016708` is called by the text path. The text path's deferred callback is `0x8001EBDC`, while the text draw-record builder is `0x8001E880`. The separate FT4 initializer remains a distinct graphics path until a concrete call edge or shared data flow is demonstrated.
 
-The outer drawing routine then calls `0x80035250` with the current display object. That wrapper:
-1. loads the pointer at object offset `+0x10`;
-2. passes it to `0x80031690`.
-
-The wrapper at `0x80031690` references the literal diagnostic string `DrawOTag(%08x)...` at executable VA `0x80011EBC`. It dispatches the pointer to graphics-backend method `+24` through the method pointer at backend interface offset `+8`. This is the game's ordering-table submission point.
-
-The observed path is therefore:
-
-`0x8001F1CC` text parse → `0x8001EDF4` glyph expansion → `0x8001EBDC` glyph-atlas `LoadImage` → `0x8001E880` draw-record construction → `0x80012F94` callback enqueue → `0x80012E94` callback dispatch → `0x80016448` draw-structure generation → `0x80031690` `DrawOTag` backend submission.
+The outer drawing routine `0x8002EA70` also processes eight 712-byte display-state records and calls `0x80016448` for records whose halfword at offset `+0x350` is nonzero. That geometry/state helper does not call `0x80033E30`; its relationship to text primitive construction remains open.
 
 ## Other font leads and unresolved items
 
