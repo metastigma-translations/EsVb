@@ -1135,15 +1135,36 @@ Callback-slot follow-up commits: `docs/HANDOFF.md` — `6ce95d98d9214f17c3033226
 - Trace resource-2 and resource-3 caller paths that poll active state 2; determine which XA requests are rearmed with `0x800144E8` and which progress to terminal phase 24 / callback removal.
 - Resolve the runtime/event data producing dynamic selector indices in resource 1 and resource 3; map each index/channel/flag combination to actual XA range content.
 - Determine whether any external CD/SPU completion or error path clears `SPUCNT.bit0` after XA stop; the two code-side stop paths do not call the bit-clear helper.
+## 2026-12-09 checkpoint: overlay stop requests drive XA phase 20 through terminal callback removal
+
+### Confirmed
+
+- `0x80014550` is a stop-request helper, not the routine that immediately removes the callback. It only stores phase `20` at global `0x80063AE4`. Overlay callers then poll `0x80014618()` (the getter for `0x80063AE0`) until the active state becomes zero.
+- In `0x80013F88`, phase 20 waits for the current CD command response: after `0x8003DE74`, the handler advances to phase 21 when the response status is 2 (`Complete`) or 5 (`DiskError`); other statuses leave the machine in phase 20. This prevents issuing the stop commands while a command is still pending.
+- Phase 21 issues `CdlMute` (command 11) and advances to phase 22; phase 22 waits for command completion; phase 23 issues `CdlPause` (command 9) and advances to phase 24; phase 24 waits for completion, calls `0x8001300C(0x80013F88)` to remove the persistent callback, then clears active state `0x80063AE0=0`. Thus `0x80014550` plus the phase machine performs orderly queue removal.
+- Direct `JAL 0x80014550` requests in the four fixed-base overlay payloads are exhaustive at these sites: resource 0 `+0x0B834` / runtime `0x800775EC` and `+0x1D804` / `0x800895BC`; resource 1 `+0x00EDC` / `0x8006CC94`; resource 2 `+0x02100` / `0x8006DEB8`, `+0x02238` / `0x8006DFF0`, `+0x024FC` / `0x8006E2B4`; resource 3 `+0x09748` / `0x80075500`, `+0x09B08` / `0x800758C0`, `+0x09B68` / `0x80075920`, `+0x09BC8` / `0x80075980`, and `+0x143A8` / `0x80080160`. Each inspected site immediately polls `0x80014618` until zero before proceeding.
+- The resource-2 path at `+0x02238` first calls `0x8002124C` with a signed event index from object `+0x98` and volume sentinel `-1`, then requests XA stop and waits for state zero; afterward it loads a range value from table `0x80070764 + 4*index` and starts alternate extent-based setup with `0x8001433C(index, range, index, 0)`. `0x8002124C` is a separate eight-entry voice dispatcher using SSE bank handle `0x800665B0`; it is not the XA range selector `0x800212D0`.
+- Resource 3 `+0x09B08` stops the previous XA stream, waits for state zero, then starts extent setup with `$a0=2`, `$a1=*(0x800857A8 + 4*index)`, `$a2=index`, `$a3=0` through `0x8001433C`. Resource 3 `+0x09B68` similarly stops first, reads start/length/channel values from tables at `0x800857B8`, `0x800857D4`, and `0x800857E4`, then calls `0x8001433C` at `+0x09BB8`.
+- Resource 3 `+0x09BC8` stops the previous stream and waits for active state zero, then reads selector index from stack halfword `+0x94` and calls `0x800212D0(index, flags=0)` at runtime `0x8007599C`; it then invokes `0x80014598` with the caller's saved parameter. This proves an explicit stop-before-new-XA-selector sequence in the resource-3 overlay.
+- Resource 3 `+0x09748` stops XA before a sequence of object-owned sound-bank/VAB operations (`0x80020F7C`, `0x80013D64`, `0x80013E28`, `0x80013ED0`). Resource 3 `+0x143A8` also stops XA, waits for active zero, then removes a separate overlay callback at `0x80075E64` through `0x8001300C`.
+- The known `0x80014550` stop path does not call `0x80047384(0,0,0)` and does not explicitly clear `SPUCNT.bit0`. It guarantees Mute/Pause, persistent-callback removal, and active-state clear; it does not prove that the SPU CD-input enable bit is cleared.
+- The separate helper `0x80014560` still has no direct caller in the examined EXE/overlay code. It directly removes `0x80013F88`, sends Pause, and clears active state, but it is not needed by the confirmed overlay stop-request sequences.
+
+### Inferred
+
+- Overlay code uses phase 20 to cancel/replace an existing XA stream before starting another extent or selector range. The repeated stop → wait-for-zero → setup sequence supports serializing XA range ownership across these overlay actions.
+- Resource 3's timer/update function at runtime `0x8007B94C` calls `0x800144E8` when its local countdown field at object `+0x14AC` reaches zero; that is a timed rearm/update path, distinct from the explicit phase-20 stop-and-remove sequence.
+
+### Open
+
+- Map the static selector indices, resource-4 extent indices and caller-supplied channels to actual XA sidecar segments and named logical events; resolve dynamic index sources in resources 1–3.
+- Establish whether hardware/CD-ROM or external interrupt cleanup clears `SPUCNT.bit0` after the overlay stop sequence; no code-side clear is present in the confirmed stop path.
+- Determine how the resource-3 overlay's timed `0x800144E8` rearm interacts with its earlier selector/extent request and which paths eventually enter terminal phase 24.
 ## Immediate next action
 
-Resolve the remaining XA runtime gaps: (1) trace resource-2 and resource-3 state-2 paths, distinguishing explicit rearm from terminal phase-24 callback removal; (2) trace the resource-2/3 state-2 paths and identify which overlay events reach terminal phase 24 rather than the `0x800144E8` rearm path; (3) determine whether external callback/CD completion logic clears SPUCNT bit 0 after stop/error, and whether `0x8001433C` has any non-direct caller.
+Continue with the semantic media map now that the stop lifecycle is established: (1) reconstruct the 57 selector rows and seven resource-4 extent ranges as one manifest, keeping selector index, channel, start/span, flags and caller sites distinct; (2) trace the dynamic selector indices in resources 1–3 back to their script/event records; (3) resolve the outstanding `SPUCNT.bit0` cleanup question and the resource-3 timed rearm path.
 
-Resource overlay loader checkpoint commits: `docs/HANDOFF.md` — `acd78b316c3a18c1a47a5192e3742776a852d30f`; `docs/RESEARCH_STATUS.md` — `4c8860f045b9a327143b03968177f9ec58cabc8c`.
-State-2 rearm checkpoint commits: `docs/HANDOFF.md` — `b98b8d8ee01b55c50051022f41eda2f9e5a85591`; `docs/RESEARCH_STATUS.md` — `e76c19ba7b06d5a7ca228a8da678b7877f3b69f0`.
-VAB body-DMA evidence commits: `docs/HANDOFF.md` — `f3a43e6e3b54622fa940d5303016d267ccd84f87`; `docs/RESEARCH_STATUS.md` — `d814e56a83dd0038e8b419a94c39e55f90ff7422`.
-Indirect-dispatch candidate checkpoint commits: `docs/HANDOFF.md` — `d9e39aa3a1b64e1e57f05ec353165361890ea3f1`; `docs/RESEARCH_STATUS.md` — `62bef34d0687cbb82e42b461970f6ed587528bbe`.
-## Still open
+Stop-path checkpoint commits: `docs/HANDOFF.md` — pending verification; `docs/RESEARCH_STATUS.md` — pending verification.## Still open
 
 1. Exact primitive types and draw-record field meanings in `0x80016448`.
 2. Glyph-atlas horizontal VRAM wrapping and texture-page mapping.
