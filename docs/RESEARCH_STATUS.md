@@ -941,7 +941,7 @@ These FT4 findings do not resolve the primitive type or field meanings of the te
 **Confirmed from the supplied archive and executable disassembly:**
 
 - VAB header magic `70 42 41 56` occurs at resource IDs 11 (`0x1420) bytes), 13 (`0x3A20)) and 420 (`0x3E20)); their paired body resources are 12 (`0x6340)), 14 (`0x53360)) and 421 (`0x51190)). Resource IDs 413–415 do not begin with this VAB signature.
-- `0x800210C8(index)` reads a 16-bit base ID from runtime table `0x8006AB28 + 2*index`, writes `{base, base+1, base+2}` at scratch global `0x80066678`, and returns the triplet pointer. Its direct callers: `0x800185B8` (index from `lhu 8($s3)`), `0x8002A450` (index 3), `0x8002ABBC` (index 0). Table contents are not in the loaded EXE text and remain open.
+- `0x800210C8(index)` reads a 16-bit base ID from runtime table `0x8005AB28 + 2*index`, writes `{base, base+1, base+2}` at scratch global `0x80066678`, and returns the triplet pointer. Its direct callers: `0x800185B8` (index from `lhu 8($s3)`), `0x8002A450` (index 3), `0x8002ABBC` (index 0). The source table is static executable data at VA `0x8005AB28` (file offset `0x4B328`); its 32 halfwords are [422, 424, 426, 428, 422, 422, 422, 430, 432, 434, 436, 438, 440, 442, 444, 446, 448, 450, 452, 454, 456, 458, 460, 462, 464, 466, 468, 470, 472, 474, 476, 477]. The output triplet is written to runtime scratch `0x80066678`.
 - The object-owned VAB path `0x80017D3C` is reached by `0x80019B8C → 0x80017530 → 0x80017650`. It selects the triplet from `$s3+8`, loads triplet[0] compressed and triplet[1] raw, computes the header pointer as `buffer + 4*word[buffer+4]`, then calls `0x80013C58(header, body, -1)`. Returned handle stored at object `+0x13C6); `0x80013CC8` result stored at `+0x13C4`; resources 476 and 477 loaded afterward.
 - `0x8002A3C0` (caller `0x80029C08`) selects raw resource 414 for selector values 12–22 and 36–43, 415 for values >=46, otherwise 413. It also opens a triplet-selected VAB from `0x800210C8(3)` and stores its handle at object `+0x0C`.
 - `0x8002AB70` (called from `0x8002AA90` in `0x8002AA0C`, called by `0x8002A81C`) loads resource 417 and a VAB pair selected through `0x800210C8(0)`; handle stored at object `+0x12`. It is independent of the global DSE handle.
@@ -950,7 +950,7 @@ These FT4 findings do not resolve the primitive type or field meanings of the te
 
 **Inferred:** `0x800210C8` selects a group of consecutive resource IDs; `0x80020D38` selects a voice event inside the currently active DSE bank. They are separate ID domains.
 
-**Open:** runtime contents/initializer of `0x8006AB28); semantic mapping of triplets and event indexes to audio files; roles of resources 413–415, 417, 476 and 477. No audio filenames are assigned from resource IDs alone.
+**Open:** runtime contents/initializer of `0x8005AB28); semantic mapping of triplets and event indexes to audio files; roles of resources 413–415, 417, 476 and 477. No audio filenames are assigned from resource IDs alone.
 
 ## Next research tasks
 
