@@ -917,10 +917,16 @@ These FT4 findings do not resolve the primitive type or field meanings of the te
 - Two major vocal tracks have distinct English performances and lyrics, not merely dubbed dialogue: `Believe My Heart` (Yuko Nagashima / Kōji Niikura in Japanese; Jennifer Stigile / Victor Ireland in English) and `Together` (Ai Maeda / Chiyomaru Shikura in Japanese; Shiya Almeda / Victor Ireland in English). Their compositions remain by Kōji Niikura and Chiyomaru Shikura respectively.
 - `Tomorrow to Start` remains credited to Yukiko Mannaka with Chiyomaru Shikura lyrics and Masafumi Takada composition; no separate English vocal/lyric credits were found. Treat retention of the Japanese vocal as probable, pending direct audio comparison.
 - The Japanese 34-track OST includes the vocal/short versions and the same main instrumental score. A 36-file game-rip list includes both Japanese and English versions of `Believe My Heart` and `Together`. No evidence found for a wholesale re-composition of the background score.
-- The fan-maintained XA list for the North American release identifies: `Believe My Heart (Blooper version)`, `The Final Battle` (`Together` plus Faulkner/Bastion dialogue), `2nd Title Screen Theme`, `Promotional Video Song`, `Tomorrow`, and `Bells`. Exact mapping to BIN XA audio IDs 5–17 is open.
+- The fan-maintained XA list for the North American release identifies: `Believe My Heart (Blooper version)`, `The Final Battle`, `2nd Title Screen Theme`, `Promotional Video Song`, `Tomorrow`, and `Bells`. These are unverified labels for separate audio items. The earlier parenthetical claim that `The Final Battle` is `Together` with Faulkner/Bastion dialogue is withdrawn; the user confirms that none of the 11 video entries contains spoken commentary/dialogue. Exact mapping to BIN XA audio IDs 5–17 remains open.
 - The user screenshot shows 13 XA audio objects `[5]–[17]` and 11 video objects `[18]–[28]`. Their displayed durations are recorded in HANDOFF; ID-to-track mapping remains open.
 - English guide unlocks: Cecilia Empire → Believe/Together/The Battle/Tomorrow; good Kingdom ending → Ballad/Fanfare/Bells; Ruin → normal opening + Bloopers 1–3 + Introduction Movie; Sadira Empire → Bloopers 4–8; bad Kingdom → Blooper 9.
 - A contemporaneous mini-FAQ says the Japanese version's advertisement-style second opening was omitted in the English release. The US 11-video count is consistent with normal opening + Bloopers 1–9 + Introduction Movie, but individual XA video IDs still require frame-level matching.
+
+### Correction: no character speech/commentary in the 11 videos
+
+- Withdraw the earlier description of `The Final Battle` as the `Together` theme with Faulkner/Bastion dialogue; it was not verified and was incorrectly attached to the video content.
+- User has watched all 11 North American BIN video entries and confirms there is no spoken commentary or character dialogue in any of them.
+- `The Final Battle` remains only an unverified fan-list label for an XA audio item. Do not describe it as speech or map it to one of the videos without separate evidence.
 
 ### User-verified US video comparison: visuals largely unchanged, vocals differ
 
