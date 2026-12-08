@@ -218,6 +218,30 @@ References: PsyQ Run-Time Library Reference, `StFreeRing` (10-47), `StGetNext` (
 - `0x8003F608` is part of CD initialization: it invokes `0x8003EF64` with commands `0x01` (Nop), `0x0A` (Init), and `0x0C` (Demute). `0x8003F7E8` is called only by thin wrapper `0x8003E324` in the static call graph; no direct caller of that wrapper was found. Do not treat this as an active XA path without a concrete caller.
 - Conclusion: `CdlSetfilter` and `CdlReadS` are present in the command-name table, but their execution in the title's runtime path is not yet demonstrated. No claim is made that XA filtering or reading is absent: the command may be reached through an unproven dynamic entry, or sector selection may occur in another layer.
 
+
+### `0x8003E4C0` is the CD-ROM hardware IRQ dispatcher, not an XA subheader parser
+
+- The four global register pointers are literal initialized data in the executable: `0x80061C24 = 0x1F801800`, `0x80061C28 = 0x1F801801`, `0x80061C2C = 0x1F801802`, and `0x80061C30 = 0x1F801803`. These are the four byte-wide CD-ROM I/O registers, selected through the PS1 CD-ROM register bank.
+- `0x8003E4C0` reads the interrupt cause from register `0x1F801803` and masks its low three bits. It waits until the cause value is stable across repeated reads before dispatching. Therefore the switch key at stack `sp+0x10` is the CD-ROM hardware interrupt cause, not the XA submode byte.
+- When the controller status byte at `0x1F801800` has bit `0x20` set, the routine reads up to eight response bytes from the CD-ROM response FIFO at `0x1F801801` into the stack record at `sp+0x18`; it zero-fills any unread remainder. These bytes are command/interrupt response data, not the 4-byte duplicated XA sector subheader.
+- It acknowledges/clears the interrupt by writing to the CD-ROM index/status registers (observed stores of `1` to `0x1F801800` and `7` to `0x1F801803` / `0x1F801802`) before dispatching the event.
+- The five-entry jump table at VA `0x80012480` contains exact little-endian targets `[0x8003E868, 0x8003E81C, 0x8003E71C, 0x8003E8E8, 0x8003E968]`. The selection is `cause - 1`, accepting causes 1 through 5.
+
+| CD-ROM cause | Handler target | PsyQ / hardware status |
+|---:|---:|---|
+| 1 | `0x8003E868` | `CdlDataReady` |
+| 2 | `0x8003E81C` | `CdlComplete` |
+| 3 | `0x8003E71C` | `CdlAcknowledge` |
+| 4 | `0x8003E8E8` | `CdlDataEnd` |
+| 5 | `0x8003E968` | `CdlDiskError` |
+
+- This mapping matches the PsyQ normal subsystem status values and the PS1 CD-ROM interrupt-cause table: 1=DataReady, 2=Complete, 3=Acknowledge, 4=DataEnd, 5=DiskError. The binary independently confirms the switch order and branch code.
+- The handlers update internal status bytes at `0x80061C3C` / `0x80061C3D`, copy the 8-byte response record to the appropriate internal response buffers (`0x800784B0`, `0x800784B8`, or `0x800784C0`), and return an internal dispatch code to the callers.
+- The function is called from `0x8003EB84` (inside `CdSync`), `0x8003EE04` (inside `CdReady`), `0x8003F260` (CD command/control path), and `0x8003FB7C` (another CD status path). This is a shared CD-ROM interrupt/status parser used across command synchronization and sector readiness.
+- The previous interpretation of `0x8003E4C0` as a candidate XA subheader parser is superseded. It parses the CD-ROM hardware IRQ cause and response FIFO only. Do not use it as evidence that XA Form-2 sector submodes, file numbers, or audio channels are routed to callbacks.
+- The exact active code path that reads the 4-byte XA subheader from each 2,352-byte sector and routes Form-2 audio sectors remains open. The next search must focus on sector-buffer consumers and their actual payload pointers, not this IRQ cause parser.
+
+References: PsyQ Run-Time Library Overview, normal subsystem status codes (`CdlDataReady=1`, `CdlComplete=2`, `CdlAcknowledge=3`, `CdlDataEnd=4`, `CdlDiskError=5`): https://psx.arthus.net/sdk/Psy-Q/DOCS/LibOver47.pdf#page=199 ; PSX Wiki, [CD-ROM Registers](https://psx.wiki/hardware/cd-rom/registers/) (INT0–INT5 cause mapping).
 ## Boot executable facts
 
 | Field | Value |
