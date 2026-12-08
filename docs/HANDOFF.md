@@ -874,6 +874,28 @@ The sector offset and span columns are relative to the first extent's base LBA. 
 - Treat this direct viewing as the current comparison result. Do not describe the 11 entries as 11 newly created visual sequences, and do not infer substantial picture-content changes from the blooper/unlock labels alone.
 - For future restoration, prioritize identifying and restoring the distinct vocal/audio versions while preserving the matching visual sequence. This note does not yet assign individual XA audio IDs to song names; the user explicitly paused that mapping.
 
+## 2026-12-09 checkpoint: object-bound VAB loading and dynamic voice events
+
+### Confirmed
+
+- Re-opened the supplied archive and disassembled the PS-X EXE call sites. Resource-pair byte checks in `EPICA.BIN` confirm VAB header magic `70 42 41 56` (little-endian `VABp`) at resource IDs 11 (size `0x1420`), 13 (`0x3A20`) and 420 (`0x3E20`). Their paired body resources are IDs 12 (`0x6340`), 14 (`0x53360`) and 421 (`0x51190`). Resources 413–415 begin with a different six-entry descriptor-like prefix; do not identify them as VAB headers.
+- `0x800210C8(index)` reads a 16-bit base resource ID from runtime table `0x8006AB28 + index*2`, stores the base at `0x80066678`, writes the consecutive triplet `{base, base+1, base+2}` at `0x80066678..+4`, and returns that pointer. Direct callers are `0x800185B8` (index from `lhu 8($s3)`), `0x8002A450` (literal index 3), and `0x8002ABBC` (literal index 0). The table is runtime-resident outside the loaded EXE text; its values and semantic labels are not yet established.
+- The VAB load inside `0x80017D3C` is part of a caller-confirmed initialization chain: `0x80019B8C` → `0x80017530` → `0x80017650` → `0x80017D3C`. In `0x80017D3C`, the selector is read from `lhu 8($s3)`; its triplet is obtained through `0x800210C8`; triplet[0] is loaded through compressed resource loader `0x800148FC`, triplet[1] through raw loader `0x8001479C). The VAB header pointer is computed as `buffer + 4 * word[buffer+4]`, then passed with the body pointer and `-1` to `0x80013C58`. The returned VAB ID is stored at object offset `+0x13C6`. A separate call to `0x80013CC8` stores its return at `+0x13C4`; resources 476 and 477 are subsequently loaded through `0x800148FC`. Do not assign these resource IDs to named sounds without the runtime table and asset mapping.
+- `0x8002A3C0` is called from `0x80029C08` (inside `0x80029BD8`). It chooses raw resource ID 414 when the input record's halfword at `+8` is in `[12,23)` or `[36,44)`; chooses 415 when it is `>=46`; otherwise chooses 413. It loads the chosen resource at object `0x800666F0 + 0x98`, then calls `0x800210C8(3)`, loads triplet[0] compressed and triplet[1] raw, and opens a VAB through `0x80013C58`; the returned VAB ID is stored at object offset `+0x0C`. This branch also calls `0x80013CC8` and `0x80015298`. The meaning of resources 413–415 and of triplet index 3 remains open.
+- `0x8002AB70` is called at `0x8002AA90` from initializer `0x8002AA0C`, itself called at `0x8002A81C`. It loads resource 417 raw at object offset `+0x36E8`, calls `0x800210C8(0)`, loads triplet[0] compressed and triplet[1] raw, opens a VAB through `0x80013C58`, and stores the VAB ID at object offset `+0x12`. It also calls `0x80013CC8` and `0x80015298`. This is a separate object-owned VAB instance, not the switchable DSE handle at `0x8006659C`.
+- The two direct callers of voice dispatcher `0x80020D38` remain `0x8001BE28` and `0x8001C140`. Both pass index `$s7` and volume arguments `-1,-1`. The index is not a hard-coded immediate: the first site receives it from a per-event lookup, where the signed displacement read at `0x8001BDE0` selects a stack-local record and `0x8001BDEC` loads its byte at offset `+0x28`. The second site dispatches the same saved index from a later state branch. The mode-dependent index-to-program/tone/default-volume tables are documented above; mapping those indices to external asset filenames remains open.
+- The mode switch call sites for `0x80020C50` are `0x8001759C` (mode 1) and `0x8002790C` (mode 0). Mode 1 loads VAB resources 13/14; mode 0 loads 420/421. This confirms two real caller-selected DSE configurations, separate from the object-owned VAB setups above.
+
+### Inferred
+
+- `0x800210C8` is a resource-group selector, not the voice-event selector: its callers provide triplet indices 0, 3, or a record-derived index, while `0x80020D38` accepts the final voice-event index. Keep these ID domains distinct in the future manifest.
+
+### Open
+
+- Recover the runtime contents/initializer for `0x8006AB28`; map each triplet and each event index to actual resource/audio payloads.
+- Establish the semantic role of resources 413–415, 417, 476 and 477, and the higher-level object/state names for the `0x17D3C`, `0x2A3C0`, and `0x2AB70` paths.
+- Do not infer named audio tracks or filenames from resource numbers alone.
+
 ## Immediate next action
 
 Continue from the real game-facing callers, not the decoder internals: (1) resolve runtime reachability of XA range setup `0x8001433C`/`0x80014438`, the selector at `0x800212D0`, the Setfilter channel, and XA stop/error behaviour; (2) trace the five callers of VAB wrapper `0x80013C58` and the two callers of voice dispatcher `0x80020D38` to build an event/index-to-asset manifest; (3) find any movie/video trigger and stop/synchronization calls. Target playback assets are modern MP4/H.264/AAC and OGG, so keep decoder implementation out of scope.
