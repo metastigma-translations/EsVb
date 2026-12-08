@@ -164,6 +164,15 @@ References: PsyQ Run-Time Library Reference, `StFreeRing` (10-47), `StGetNext` (
 - Boundary: the SPU transfer path is active and has direct code callers, but no direct caller/data-flow edge has yet connected `0x8004FC44`, `0x80063658`, or `0x8004E028` to the CD-XA `CdReady`/sector-ring path or to any of the seven resource-ID-4 ranges. It is not yet established as XA ADPCM playback.
 
 
+
+#### SPU range-descriptor pool behind `0x80063250`
+
+- `0x80063250` is a pointer global, not the SPU sample staging buffer. Initialization is performed by `0x8004A694`, which calls `0x8004E694` with `$a0=0x20` (32 descriptor slots) and `$a1=0x80077620` (descriptor-array base).
+- `0x8004E694` stores the descriptor-array pointer at `0x80063250`, the descriptor capacity 32 at `0x80063248`, and clears the active-count field at `0x8006324C`. It initializes the first 8-byte descriptor at `0x80077620`: word `+0 = 0x40001010`, word `+4 = (0x10000 << shift) - 0x1010`, with shift loaded from `0x80063210` (=3). The second word is therefore `0x7EFF0`, and the end address calculated from the low 28-bit base is `0x1010 + 0x7EFF0 = 0x80000`.
+- The descriptor array is 32 entries × 8 bytes, as shown by the capacity parameter and the 8-byte iteration stride in the range manager. `0x8004F1D4` receives an SPU destination start in the allocator's 8-byte units, shifts it by the same factor 3, then scans descriptors from the pointer at `0x80063250`. It checks descriptor flag bits, masks the low 28-bit base, and tests whether the requested start and length fit within a descriptor interval.
+- The initial descriptor word has bit `0x40000000` set. `0x8004F1D4` treats descriptor flags specially before comparing addresses; therefore the interval arithmetic is confirmed but its initial eligibility/reservation state must not be simplified to 'free range'. The range manager also has explicit flag/ordering operations in `0x8004EA94–0x8004ECBC`; exact meanings of the `0x40000000` and `0x80000000` states remain open.
+- This distinguishes three independent objects: (1) `0x80063250` points to the 32-entry SPU range-descriptor pool; (2) `0x80063658` is the 10-entry SPU destination-unit table consumed by `0x8004FC44`; (3) `0x80063258` is the 0x400-byte fixed source/staging region used by SPU DMA channel 4. No producer for object (3) is identified yet.
+
 #### SPU DMA channel 4, staging source, and ten destination regions
 
 - The four hardware base pointers are initialized as literal values in the PS-X EXE data: `0x800631E8 = 0x1F801C00` (SPU register block), `0x800631EC = 0x1F8010C0` (DMA channel 4 MADR), `0x800631F0 = 0x1F8010C4` (DMA channel 4 BCR), and `0x800631F4 = 0x1F8010C8` (DMA channel 4 CHCR). This establishes that operation 3 in `0x8004E028` programs SPU DMA channel 4.
