@@ -1135,3 +1135,27 @@ Use three labels:
 - **Open** — not established.
 
 No gameplay-completeness percentage is assigned at this stage. This is binary/resource research progress, not a playable-build percentage.
+
+
+## 2026-12-09 checkpoint: dynamic XA selector sources partially resolved
+
+**Confirmed:**
+
+- Resource-1 VA 0x8006FC64 and resource-3 VA 0x8007AF64 are the opcode-3 handlers in their respective 36-entry command dispatch tables. The command records have a 32-byte stride; byte 26 is the opcode and signed byte 27 is passed to 0x800212D0. Both calls pass flags 1. The runtime command arrays and their event owners are not yet identified.
+- Resource-1 VA 0x800840BC selects through the first nine bytes at 0x80097BAC using the halfword field at global-object offset 0x13B4 (global pointer at 0x80066628). Observed lookup bytes are [23,23,23,29,50,54,31,49,52]; these join to manifest channels/ranges in docs/XA_SELECTOR_MANIFEST.md. The lookup site has no local bounds check; field meaning and valid domain remain open.
+- The 0x80013B4 field is written by boot-EXE sites 0x8001A9E8, 0x8001AACC and 0x8001B8E0 from helper return values, and by resource-1 sites 0x80094D64 and 0x80094F98 with constant 4. Helper return producers and full field semantics remain open.
+- Resource-3 VA 0x8007599C is not dynamic on the traced path. Its containing 312-byte frame starts at 0x8007557C; [sp+0x94] is zeroed at 0x8007569C and has no other store in that function before the call. Its argument is therefore selector 0, with flags 0. The dispatch table at 0x8006CF20 routes slot 2 to the handler at 0x80075980 that issues the call.
+- Selector 0 maps to channel 0, sidecar sectors [0,72), and 9 selected-channel audio sectors. The lookup selector values and their sidecar windows are recorded in the manifest.
+
+**Inferred:**
+
+- The two opcode-3 call sites are instances of the same runtime command-record format in separate overlays. Their operand values are likely event/action parameters, but their names and originating script records must not be inferred until the command arrays are recovered.
+
+**Open:**
+
+1. Locate the runtime 32-byte command-record arrays feeding resource-1/resource-3 opcode-3 handlers; map operand bytes to concrete records and event owners.
+2. Establish the valid range and semantic meaning of global-object field 0x13B4; trace results of 0x8007DC90 and 0x8007EAE0 to their producers.
+3. Map the eight overlay callers of 0x8001433C to resource-ID-4 extent entries and inspect extents 1–6.
+4. Determine whether external CD/SPU/IRQ cleanup clears SPUCNT.bit0 after the phase-20 stop path, and trace the resource-3 timed rearm.
+
+Manifest update commit: 029113e1a554203f7e6a844d7259a3268a03847c.
