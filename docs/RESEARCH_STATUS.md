@@ -2,13 +2,13 @@
 
 ## Scope and public naming
 
-This repository is a native PlayStation binary-analysis and static-recompilation workspace. Public documentation intentionally uses neutral technical terminology and does not identify the original commercial title, publisher, or disc serial.
+This repository is a native PlayStation binary-analysis and static-recompilation workspace. Public documentation intentionally uses neutral technical terminology and does not identify the original commercial title, publisher, disc serial, or original media basename.
 
-Original disc/firmware assets are supplied by the user and remain outside Git. No copyrighted game payload is committed here.
+Original disc and firmware inputs are supplied separately and are not stored in Git. No copyrighted game payload is committed here.
 
-## Supplied input archive: verified inventory
+## Supplied input archive
 
-The user-provided archive was inspected directly. It contains exactly three members:
+The user-provided archive was inspected directly. It contains exactly three files:
 
 | Role | Size |
 |---|---:|
@@ -16,13 +16,11 @@ The user-provided archive was inspected directly. It contains exactly three memb
 | Main resource container | 46,120,960 bytes |
 | System configuration | 68 bytes |
 
-A separate XA media sidecar is referenced by a path string embedded in the executable but is not present in the supplied archive. This is a confirmed missing input, not an assumed audio format. Its original filename is deliberately omitted from public documentation.
+A separate XA media sidecar is referenced by a path string embedded in the executable but is absent from the archive. This is a confirmed missing input. No codec or playback format is inferred from the extension.
 
 The system configuration selects the boot executable and declares `TCB = 4`, `EVENT = 16`, and `STACK = 801fff00`.
 
 ## Boot executable facts
-
-The executable is recognized as a Sony PlayStation PS-X EXE.
 
 | Field | Value |
 |---|---:|
@@ -31,101 +29,155 @@ The executable is recognized as a Sony PlayStation PS-X EXE.
 | Text size | `0x00054000` |
 | PS-X EXE stack field | `0x801FFFF0` |
 
-The stack value in the PS-X EXE header differs from the `STACK` setting in the system configuration. Keep these as separate facts; do not silently normalize one to the other.
+The PS-X EXE stack field differs from the `STACK` setting in the system configuration. Keep them as separate values.
 
 ## Main resource-container index
 
-The container begins with little-endian resource records. Each record is 8 bytes:
+The container begins with little-endian resource records. Each record is 8 bytes: 32-bit data offset followed by 32-bit compressed size. The first payload begins at offset `0x1800`.
 
-- +0: 32-bit resource data offset
-- +4: 32-bit resource size
-
-The first payload begins at offset `0x1800`. The table entries relevant to font initialization are:
-
-| Zero-based resource ID | Data offset | Size (hex) | Size (decimal) |
-|---:|---:|---:|---:|
-| 5 | `0x83800` | `0x8D20` | 36,128 |
-| 6 | `0x8C800` | `0x33D2` | 13,266 |
-
-These values were read directly from the container index.
-
-## Font-resource initialization and loader disassembly
-
-The executable contains the labels `SCSFONT` and `W_FONT` at file offsets `0xA4C` and `0xA54`, respectively. Under the PS-X EXE load mapping, these correspond to addresses `0x8001024C` and `0x80010254`.
-
-### Call site at `0x80016EC4`
-
-The call-site sequence is directly confirmed by MIPS disassembly:
-
-| Instruction address | Operation |
-|---|---|
-| `0x80016EC4` | `$a0 = 0xF000` |
-| `0x80016EC8–0x80016ED0` | `$a1 = 0x8001024C`; call `0x80013418` |
-| `0x80016ED4` | `$a0 = 5` |
-| `0x80016ED8` | `$a1 = $v0` (allocated destination) |
-| `0x80016EE0` | call `0x800148FC`; store destination pointer at `0x80066590` |
-| `0x80016EE8` | `$a0 = 0x7800` |
-| `0x80016EEC–0x80016EF4` | `$a1 = 0x80010254`; call `0x80013418` |
-| `0x80016EF8` | `$a0 = 6` |
-| `0x80016EFC` | `$a1 = $v0` (allocated destination) |
-| `0x80016F04` | call `0x800148FC`; store destination pointer at `0x80066598` |
-
-### Helper `0x80013418`: heap allocation
-
-This helper is an allocator, not a resource reader.
-
-Confirmed from its instructions:
-
-- Input `$a0` is the requested byte count.
-- The count is rounded up to a 4-byte boundary.
-- The allocator adds `0x18` bytes of block metadata/overhead.
-- It operates on the heap descriptor rooted at global `0x80063A40`, checks the current block and follows the free-block link when necessary.
-- It calls `0x80030280` while setting up the selected block.
-- The returned `$v0` points to the usable allocation at the block address plus `0x18`.
-- The call site passes the label address in `$a1`, but this function body does not read `$a1`; do not treat that label as a proven allocator feature.
-
-Thus `0xF000` and `0x7800` are allocation sizes, not the sizes of the font payloads.
-
-### Helper `0x800148FC`: resource read by index
-
-The helper accepts:
-
-- `$a0`: zero-based resource ID.
-- `$a1`: destination buffer.
-
-Its disassembly shows the following path:
-
-1. Saves the ID and destination pointer.
-2. Calls `0x80015388` with the destination pointer. That helper clears the 0x400-byte scratchpad region at `0x1F800000` and initializes the shared CD-transfer state, including the destination pointer stored at `0x80066450`.
-3. Computes the resource record address as `0x80063AF8 + resource_id * 8`.
-4. Reads the record's first word as the byte offset and its second word as the resource size.
-5. Reads the base disc LBA from `0x80065AF8`.
-6. Computes the resource's starting LBA as `base_LBA + (resource_offset >> 11)`; the shift is consistent with the 0x800-byte PS1 CD data-sector size.
-7. Converts the LBA to the three-byte CD position format through helper `0x8003E33C`.
-8. Issues CD-ROM Setloc (`0x02`) and ReadN (`0x06`) commands, waits for completion, and transfers the data into the supplied buffer. The routine also handles a final non-full-sector remainder.
-
-The table data used by this helper matches the offset/size records at the start of the supplied resource container. The loader therefore reads indexed payloads from the container's disc sectors; it does not decompress or interpret font glyphs in this routine.
-
-### Resource records and loaded buffers
-
-The resource table uses 8-byte little-endian records: 32-bit byte offset followed by 32-bit payload size.
-
-| Resource ID | Container offset | Payload size |
+| Zero-based resource ID | Container offset | Compressed size |
 |---:|---:|---:|
 | 5 | `0x83800` | `0x8D20` (36,128 bytes) |
 | 6 | `0x8C800` | `0x33D2` (13,266 bytes) |
 
-The two allocated buffers are larger than their corresponding payloads. Keep allocation sizes and resource sizes as separate values.
+These are on-disc compressed payload sizes, not the sizes of the expanded resources.
 
-### Runtime object created from the SCSFONT buffer
+## Resource loading and decompression
 
-The global at `0x80066590` is written with the resource-5 buffer at `0x80016EE4`. Two later setup paths load that global at `0x800166B4` and `0x8001948C`, place it at offset `+0` of a stack descriptor, and call `0x8001E548`.
+### Call site and allocation
 
-The two callers initialize the descriptor with these confirmed values:
+The executable contains labels `SCSFONT` and `W_FONT` at file offsets `0xA4C` and `0xA54`, corresponding to VAs `0x8001024C` and `0x80010254`.
 
-| Descriptor offset | Caller `0x80016654` | Caller `0x8001942C` |
+At `0x80016EC4`, the code:
+1. Requests a `0xF000)-byte heap buffer through `0x80013418), passing the `SCSFONT` label in `$a1`.
+2. Calls `0x800148FC` with resource ID 5 and the allocated destination.
+3. Stores the destination pointer at `0x80066590`.
+
+At `0x80016EE8`, the code similarly:
+1. Requests a `0x7800)-byte buffer through `0x80013418), passing the `W_FONT` label in `$a1`.
+2. Calls `0x800148FC` with resource ID 6.
+3. Stores the destination pointer at `0x80066598`.
+
+### Helper `0x80013418`: heap allocation
+
+Confirmed from the instructions:
+- `$a0` is the requested size.
+- The size is rounded to a 4-byte boundary.
+- The allocator adds `0x18) bytes of block overhead and returns the usable pointer at block+0x18.
+- It operates on the heap descriptor rooted at `0x80063A40).
+- The call-site `$a1` label is not read by this helper.
+
+Therefore `0xF000` and `0x7800` are expanded-buffer capacities, not the compressed sizes in the resource index.
+
+### Helper `0x800148FC`: indexed CD resource loader
+
+Arguments:
+- `$a0`: zero-based resource ID.
+- `$a1`: destination buffer.
+
+Confirmed flow:
+1. Calls `0x80015388` to initialize the transfer/decompression state and destination pointer.
+2. Looks up the resource record at `0x80063AF8 + resource_id * 8`.
+3. Reads the compressed byte offset and compressed byte size.
+4. Uses base disc LBA `0x80065AF8` and computes the starting LBA using `base_LBA + (resource_offset >> 11)`.
+5. Converts LBA to CD position via `0x8003E33C`, then issues CD-ROM Setloc (`0x02`) and ReadN (`0x06`) operations.
+6. Feeds the returned data through `0x800153C8`; this is not a plain copy. It expands the compressed stream into the supplied destination buffer, preserving decoder state across input chunks.
+
+### Helper `0x80015388` / `0x800153C8`: LZSS-style streaming decoder
+
+The instructions at `0x80015388` clear the 0x400-byte scratchpad window at `0x1F800000`, set the initial dictionary write cursor to `958` (`0x3BE)), store the output pointer at `0x80066450), and reset the decoder state.
+
+The streaming routine at `0x800153C8` maintains:
+- a 1 KiB dictionary window;
+- a dictionary write cursor masked to 10 bits;
+- a control-bit register;
+- a resumable state for literal and two-byte back-reference tokens.
+
+The decoded token structure from the instruction flow is:
+- control bit clear: copy one literal byte;
+- control bit set: read a two-byte match token;
+- match source index: `low_byte | ((second_byte & 0xC0) << 2)`;
+- match length: `(second_byte & 0x3F) + 3` (3–66 bytes).
+
+The source index is masked to 10 bits when the match begins. The write cursor wraps at 1 KiB. The disassembly increments the read index during a match without an evident per-byte wrap; the emulator used for the structural cross-check wraps the read index as a 1 KiB dictionary index. This read-boundary detail remains to be reconciled against hardware behaviour before using the emulator as a definitive replacement for the game's decoder.
+
+### Expanded resource validation
+
+A byte-accurate offline decoder using the 1 KiB dictionary model reconstructs these resource layouts:
+
+| Resource ID | Compressed input | Expanded output | Allocated capacity |
+|---:|---:|---:|---:|
+| 5 | 36,128 bytes | 59,060 bytes (`0xE6B4`) | 61,440 bytes (`0xF000`) |
+| 6 | 13,266 bytes | 28,660 bytes (`0x6FF4`) | 30,720 bytes (`0x7800`) |
+
+The expanded sizes equal the terminal offsets stored in the decoded resource headers. This is a strong cross-check of the decompressed layout.
+
+The first 16 bytes on disc are compressed-stream bytes, not the runtime font header:
+- ID 5: `02 18 BB C1 38 00 00 64 CD 00 08 00 7C CE C8 C0`
+- ID 6: `82 18 BB C1 38 00 00 F4 6F C4 CB 80 00 00 01 00`
+
+After expansion, the first six 32-bit header words are:
+
+| Resource ID | Header words (offsets are relative to expanded buffer) |
+|---:|---|
+| 5 | `0x18, 0x3818, 0xCD64, 0xCE7C, 0xD27C, 0xE6B4` |
+| 6 | `0x18, 0x3818, 0x6FF4, 0x6FF4, 0x6FF4, 0x6FF4` |
+
+The first word is positive (`0x18`) after expansion, so the relocation path in `0x8001E644` **does execute**: it adds the expanded resource base to the first five 32-bit offsets. The earlier conclusion based on the compressed on-disc prefix was incorrect and is superseded by this expanded-data check.
+
+## Font table and bitmap layout
+
+### Primary table and glyph data
+
+For both expanded resources:
+- the primary 16-bit lookup table begins at offset `0x18);
+- the primary bitmap data begins at offset `0x3818);
+- the primary table occupies `0x3800` bytes = 7,168 little-endian 16-bit entries.
+
+Resource ID 5:
+- primary bitmap region: `0x3818–0xCD64);
+- length: 38,220 bytes = 1,470 × 26 bytes;
+- primary lookup table maps to 1,470 distinct glyph IDs, from 0 through 1,469.
+
+Resource ID 6:
+- primary bitmap region: `0x3818–0x6FF4);
+- length: 14,300 bytes = 550 × 26 bytes;
+- primary lookup table maps to 550 distinct glyph IDs, from 0 through 549.
+
+### Optional secondary section in resource ID 5
+
+The decoded resource-5 header also provides:
+- secondary lookup-table offset `0xCE7C);
+- secondary bitmap-base offset `0xD27C);
+- terminal offset `0xE6B4).
+
+The secondary lookup table occupies `0x400` bytes (512 halfword entries). It maps to 199 distinct glyph IDs, from 0 through 198. The secondary bitmap region contains 5,176 bytes: 199 × 26 bytes plus 2 trailing bytes whose role is not yet established.
+
+In `0x8001EDF4), the secondary table is selected only when descriptor field `+0x20` is nonzero and the computed character index is below 462. Both currently observed setup callers initialize descriptor field `+0x20` to zero, so their normal path uses the primary table. The other selector states remain possible in other callers.
+
+### Glyph index calculation and bitmap expansion
+
+`0x8001F1CC` parses the input text stream. It handles ASCII bytes, two-byte high-bit sequences, a special `0x8140` case, and a single-byte mapping lookup at `0x8006A8C9).
+
+The parser calls `0x8001EDF4` for two-byte glyphs. That routine:
+1. Converts the two input bytes to a row/column index using 188 positions per lead-byte row and a trail-byte adjustment around `0x7F`. For extended lead-byte ranges it applies an additional row offset of 594.
+2. Reads a 16-bit glyph ID from the selected resource lookup table.
+3. Locates the source glyph at `bitmap_base + glyph_id * 26`.
+4. Reads 13 little-endian 16-bit source rows (26 bytes total).
+5. Extracts 12 one-bit pixels per row and expands them to 6 bytes per row, with the two source bits stored as low/high 4-bit pixel values.
+6. Writes 78 bytes of expanded bitmap data, clears the following 6 bytes, and advances the destination cursor by an 84-byte glyph slot.
+
+Thus the source glyph representation is 12 × 13 pixels, 1 bit per pixel; the runtime cache representation is 12 × 13 pixels expanded to 4-bit pixel values in 84-byte slots (78 bitmap bytes plus 6 cleared bytes).
+
+A concrete cross-check: input pair `0x82A0` calculates lookup index 283; resource ID 5 maps that entry to glyph ID 112. Decoding the 26-byte source at `0x3818 + 112*26` produces the expected bitmap shape for that known Japanese character. This supports the Shift-JIS-like interpretation of the character mapping. The complete encoding contract still needs tests across the full supported ranges.
+
+## Runtime glyph cache and draw records
+
+The global at `0x80066590` is the expanded resource-5 buffer. Setup paths at `0x80016654` and `0x8001942C` load it, place it at descriptor offset `+0), and call `0x8001E548`.
+
+| Descriptor field | Caller `0x80016654` | Caller `0x8001942C` |
 |---:|---:|---:|
-| `+0` | pointer to resource ID 5 buffer | pointer to resource ID 5 buffer |
+| `+0` | resource ID 5 buffer | resource ID 5 buffer |
 | `+4` | 128 | 160 |
 | `+6` | 32 | 32 |
 | `+8` | 288 | 288 |
@@ -134,107 +186,50 @@ The two callers initialize the descriptor with these confirmed values:
 | `+16` | 511 | 511 |
 | `+18` | 320 | 320 |
 | `+20` | 240 | 240 |
+| `+0x20` | 0 | 0 |
 
-The meaning of the numeric fields is not yet fully established.
+The meanings of the numeric geometry/count fields other than their allocation use are not fully established.
 
-### Helper `0x8001E548`: runtime object and array allocation
+`0x8001E548` allocates:
+- a `0xC4)-byte runtime object at descriptor `+0x30);
+- a glyph cache of count `descriptor+4` × 84 bytes at descriptor `+0x3C);
+- a 64-byte-stride runtime record array of count `descriptor+6` at descriptor `+0x38);
+- a draw-record array of count `descriptor+8` × 44 bytes at descriptor `+0x34).
 
-The constructor allocates a `0xC4`-byte object and stores its pointer at descriptor offset `+0x30`. It also allocates three arrays based on the descriptor counts:
+`0x8001E644` initializes the 64-byte-stride runtime record array to `0xFF`, sets up the draw structures, and relocates the first five resource-header offsets after expansion. These 64-byte runtime records are separate heap objects; they are not the raw glyph payload records.
 
-| Descriptor count | Formula from instructions | Stored pointer |
-|---|---:|---:|
-| `+4` | count × 84 bytes | descriptor `+0x3C` |
-| `+6` | count × 64 bytes | descriptor `+0x38` |
-| `+8` | count × 44 bytes | descriptor `+0x34` |
+`0x8001E880` walks the runtime records and fills 44-byte draw records. It reads a signed halfword at runtime-record offset `+0x16`; `-1` is an unassigned sentinel. It also reads fields at `+0x02`, `+0x04`, `+0x10`, `+0x12), and `+0x14). If the dword at `+0x38` is nonzero, it calls it indirectly with the dword at `+0x3C` as its argument.
 
-For the first caller this gives 10,752 bytes, 2,048 bytes, and 12,672 bytes respectively. For the second caller, only the first allocation changes, to 13,440 bytes.
+### Confirmed renderer call chain
 
-It then calls `0x8001E644` with the original descriptor.
+- `0x80017940` calls `0x8001942C` with `a0 = state + 0x142C).
+- `0x80019D2C` later calls `0x8001E880` with `a1 = state + 0x142C). Its `a0` argument is derived from an input-data pointer stored at `input+4), plus 8.
+- Other calls to `0x8001E880` include `0x8002A224`, `0x8002A9D8`, `0x8002B538), and `0x8002B5C4).
 
-### Helper `0x8001E644`: initializes the allocated runtime object
+This connects the text parser, glyph decoder, runtime cache, and draw-record path. The exact final GPU upload/render routine is still being traced.
 
-The 64-byte-stride array at descriptor `+0x38` is a heap allocation, not a byte range proven to be embedded in the font payload. The function initializes every byte of each of the `descriptor+6` records to `0xFF`. With the observed caller value 32, this is a 2,048-byte runtime array.
+## Other font leads and unresolved items
 
-The function also:
-- clears object state fields at offsets `+0`, `+0x10`, and `+0x14`;
-- clears a 64-entry short array beginning at object offset `+0x18`;
-- stores pointers derived from the descriptor's `+0x34` and `+0x3C` arrays into the new object;
-- prepares two drawing/page descriptors through `0x80033D40` and `0x80033ED0`;
-- initializes the `descriptor+8`-count array of 44-byte draw records through `0x80033E90`;
-- calls `0x80031E60` to initialize two rectangle/viewport-like structures.
-
-The 64-byte records are later indexed by `0x8001E880`. That routine reads the signed halfword at record offset `+0x16`; value `-1` is treated as an unassigned/sentinel index. For a selected record it reads fields at offsets `+0x02`, `+0x04`, `+0x10`, `+0x12`, and `+0x14`. If the dword at offset `+0x38` is nonzero, it calls it indirectly as a function pointer with the dword at `+0x3C` as its argument.
-
-This establishes the layout of several runtime fields, but not the complete semantic meaning of each record.
-
-### Resource-pointer relocation guard
-
-At the end of `0x8001E644`, the function reads the first signed dword from the resource pointer in descriptor offset `+0`. If it is non-negative, it adds the resource base to the first five 32-bit words at offsets `0, 4, 8, 12, 16`. If it is negative, it skips this pointer-relocation path.
-
-The first dwords of resource IDs 5 and 6 are `0xC1BB1802` and `0xC1BB1882`; both are negative as signed 32-bit values. Therefore, the relocation path is skipped for both resources. This guard does not identify their header format.
-
-### Relationship to the font payloads: what is and is not proven
-
-- Confirmed: resource ID 5 is stored globally, supplied as descriptor field `+0` to the runtime-object constructor, and examined by the relocation guard.
-- Confirmed: the constructor builds separate heap arrays, including a 32 × 64-byte runtime record table for the observed callers.
-- Not confirmed: the 64-byte runtime records are copies of, or have a one-to-one relationship with, 64-byte records in the raw font payload. The current disassembly instead shows that the runtime table is separately allocated and initialized to `0xFF`.
-- Open: the exact parser or upload path that consumes the actual bytes of resource ID 5.
-- Open: the consumer of the resource ID 6 buffer. A static absolute-address scan found its write at `0x80016F08`, but no direct load from global `0x80066598`.
-
-### Rendering-path evidence
-
-The persistent descriptor at `state + 0x142C` is initialized by `0x8001942C`. A confirmed caller at `0x80017940` passes `a0 = state + 0x142C`, `a1 = 0), and `a2 = 0` to that initializer.
-
-A later routine at `0x80019D2C` passes `a1 = state + 0x142C` to `0x8001E880`. Its first argument is derived from a separate input-data structure: it loads the pointer at `input+4` and passes `input+8` to the renderer. The same renderer is called from other UI paths, including `0x8002A224`, `0x8002A9D8`, `0x8002B538`, and `0x8002B5C4`.
-
-This links the initialized descriptor and its runtime arrays to a text/graphics rendering path. `0x8001E880` walks the 64-byte runtime table and fills 44-byte draw records; exact text encoding, character lookup, and the point where raw font bytes are converted into glyph/texture data remain open.
-
-### Raw resource prefixes: observed, not decoded
-
-The first 16 bytes of the extracted payloads are:
-
-- ID 5: `02 18 BB C1 38 00 00 64 CD 00 08 00 7C CE C8 C0`
-- ID 6: `82 18 BB C1 38 00 00 F4 6F C4 CB 80 00 00 01 00`
-
-The common byte sequence is a useful format-identification lead, but no header fields, compression scheme, glyph dimensions, or character-map layout have been established from it yet.
-
-## Additional font lead
-
-The string `MFONT` occurs at offset `0x1E64` in the main resource container. Nearby strings include `SPSB`, `SPDB_0`, `SPDB_1`, and `LOADBUF`.
-
-Its role has not yet been established. Do not equate `MFONT` with either indexed font resource until its references and containing resource are traced.
-
-## BIOS-font hypothesis
-
-The possibility of BIOS-assisted glyph retrieval remains open. The current static pass has not established that the game calls BIOS function B(51h) / `Krom2RawAdd`, directly or through a wrapper.
-
-The presence of the two game-managed font resources is confirmed; it does not by itself prove that every Japanese glyph comes exclusively from those resources. The next pass must distinguish:
-- game-resident glyph data and lookup tables;
-- BIOS-provided glyphs, if any;
-- rendering/upload code that converts glyph bitmaps into GPU textures or primitives.
-
-Do not mark BIOS font usage as confirmed until an actual call path or equivalent function-pointer dispatch is demonstrated.
-
-## XA dependency
-
-The executable contains an embedded CD-ROM path to a separate XA media file. The corresponding sidecar is absent from the user-provided archive. No codec or playback format has been inferred from the extension alone.
-
-The XA open/read/playback path remains to be traced from the executable's string references and file-I/O callers. Do not substitute OGG, WAV, or another format by assumption.
+- The string `MFONT` occurs at main-container offset `0x1E64`. Nearby strings include `SPSB`, `SPDB_0`, `SPDB_1`, and `LOADBUF`. Its role is open.
+- Resource ID 6 is loaded into global `0x80066598`. Its expanded structure matches the same 7,168-entry map / 26-byte glyph format, with 550 glyphs. Its independent runtime consumer is not yet identified.
+- This confirms an in-game Japanese glyph source for the traced two-byte text path. It does not prove that no separate text path uses BIOS functions.
+- BIOS function B(51h) / `Krom2RawAdd` has not been confirmed in the executable's call paths. Continue checking direct, indirect, and wrapper dispatches rather than claiming it is absent.
+- The separate XA media sidecar remains absent from the supplied archive. Do not infer the codec from the extension or substitute another format.
 
 ## Next research tasks
 
-1. Trace the actual byte-consumer path for resource ID 5; do not assume the runtime 64-byte heap records mirror the raw payload.
-2. Decode the internal layout of resource ID 5 and determine its character/glyph mapping and bitmap representation.
-3. Find the consumer of resource ID 6 / `W_FONT`, including indirect references.
-4. Trace all paths that could invoke BIOS B(51h), including wrappers and indirect calls.
-5. Trace the XA open/read/playback path. Do not infer the codec from the file extension.
-6. Keep the missing XA sidecar as an explicit external-input blocker; do not generate or rename a substitute.
+1. Trace the full call chain after `0x8001E880` to the final graphics/VRAM upload and confirm the 4-bit bitmap interpretation against the destination texture format.
+2. Trace the independent consumer of resource ID 6 / `W_FONT`.
+3. Identify the role of `MFONT` and the optional secondary section in resource ID 5.
+4. Reconcile the LZSS decoder's read-index boundary behaviour at the 1 KiB window edge before treating the offline decoder as a drop-in replacement.
+5. Continue the BIOS B(51h) call-path search.
+6. Trace the XA open/read/playback path; keep the missing sidecar as an explicit external-input blocker.
 
 ## Evidence discipline
 
-Use three labels in future updates:
+Use three labels:
 - **Confirmed** — directly read from archive bytes or supported by executable instructions.
-- **Inferred** — supported by control/data flow but not yet fully named or validated.
+- **Inferred** — supported by control/data flow but not fully validated.
 - **Open** — not established.
 
 No gameplay-completeness percentage is assigned at this stage. This is binary/resource research progress, not a playable-build percentage.
