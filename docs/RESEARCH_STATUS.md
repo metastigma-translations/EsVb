@@ -8,17 +8,34 @@ Original disc and firmware inputs are supplied separately and are not stored in 
 
 ## Supplied input archive
 
-The user-provided archive was inspected directly. It contains exactly three files:
+The complete user-provided archive found in the Library was inspected directly. It contains four files:
 
 | Role | Size |
 |---|---:|
 | Boot executable (PS-X EXE) | 346,112 bytes |
 | Main resource container | 46,120,960 bytes |
 | System configuration | 68 bytes |
+| CD-XA media sidecar | 189,338,396 bytes |
 
-A separate XA media sidecar is referenced by a path string embedded in the executable but is absent from the archive. This is a confirmed missing input. No codec or playback format is inferred from the extension.
+The XA sidecar is present in this archive; the earlier three-file inventory is superseded. The executable contains a path reference to the sidecar. Its RIFF/CDXA wrapper, sector count, subheaders, and audio coding byte are documented below. The exact playback consumer and stream scheduling remain open.
 
-The system configuration selects the boot executable and declares `TCB = 4`, `EVENT = 16`, and `STACK = 801fff00`.
+The system configuration selects the boot executable and declares TCB = 4, EVENT = 16, and STACK = 801fff00.
+## CD-XA sidecar container and sector inventory
+
+The sidecar begins with a 44-byte RIFF/CDXA wrapper. The RIFF size field equals file size minus 8; the data chunk contains 189,338,352 bytes, exactly 80,501 sectors of 2,352 bytes each.
+
+Direct byte checks over all 80,501 sectors confirm:
+
+- Every sector has Mode 2 in the header, the expected 12-byte sync sequence, and identical copies of the 4-byte subheader.
+- 24,425 regular XA audio sectors use submode 0x64 (real-time, Form 2, audio), coding byte 0x01. The coding byte means stereo, 37.8 kHz, 4-bit XA ADPCM.
+- 16 additional audio sectors use submode 0xE4, i.e. the same audio flags with EOF set.
+- Audio file number is 1; channel numbers 0–7 are present. Regular-sector counts are 2,085; 6,287; 4,082; 3,774; 3,541; 3,339; 603; and 714 for channels 0 through 7 respectively.
+- 29,260 sectors use submode 0x48 (real-time Form 1 data) on file 1/channel 1.
+- 26,799 sectors have zero submode and coding bytes; their role is open. One sector carries EOF submode 0x80.
+
+Startup routine 0x8001464C resolves the main resource container and loads resource ID 4 into 0x80065B08, then resolves the XA sidecar and stores its base sector address at 0x80066428. Helpers 0x80015578 and 0x800155A4 combine offsets from 0x80065B08 with that base address. The exact runtime consumer, read scheduling, and meaning of the Form 1 and zero-submode sectors remain open.
+
+References: PSX Wiki, CD-ROM disc format: https://psx.wiki/hardware/cd-rom/disc-format/ ; psx-spx, CD-ROM format and XA ADPCM: https://psx-spx.consoledev.net/dev/ps1/cdr/cdromformat/ ; Microsoft CD-XA RIFF header definition: https://github.com/microsoft/Windows-driver-samples/blob/main/filesys/cdfs/cddata.c
 
 ## Boot executable facts
 
@@ -230,21 +247,21 @@ The confirmed text/display sequence is:
 
 The exact primitive type and packet layout represented by the text renderer's 44-byte draw records remain open.
 
-### Separate FT4 packet initializer; connection to text path remains open
+### Confirmed 40-byte FT4 packet setup and geometry update
 
-A separate routine at `0x80016708` allocates two packet banks. Each bank contains `40 × item_count` bytes, where the item count is the product of the two tile-grid dimensions calculated into object fields `+0x18` and `+0x19`.
+Routine 0x80016268 is directly called at 0x800187E8, 0x8001884C, 0x80029D68, 0x8002AF80, 0x8002D7BC, and 0x8002E6B8. All six observed call sites pass a1=0x3F4, a2=0x100, and a3=0x7FC4.
 
-For each 40-byte entry it calls `0x80033E30`, which writes:
-- byte `+3 = 9` — DMA tag word count;
-- byte `+7 = 0x2C` — GP0 polygon command.
+0x80016268 initializes two banks of eight 40-byte packet entries. It calls 0x80033E30, which writes DMA tag length 9 and GP0 command 0x2C (POLY_FT4). The initializer writes UV bytes into the four vertex records, CLUT at packet offset +0x0E, and TPage at +0x16. The supplied arguments yield TPage 0x001F (TBX=15, TBY=1, TPF=0/4bpp) and CLUT 0x7FC4 (X=64, Y=511).
 
-The caller then sets the RGB bytes at `+4..+6` to 128 and copies a halfword from the source descriptor at `+8` into packet offset `+14`. The field layout and command agree with a 40-byte `POLY_FT4` packet (a four-vertex textured quadrilateral); the PSX GP0 command table identifies `0x2C` as `POLY_FT4` with nine data words.
+0x80016448 updates eight 40-byte quad records. It writes the four vertex XY pairs at offsets +0x08/+0x0A, +0x10/+0x12, +0x18/+0x1A, and +0x20/+0x22, and copies RGB bytes to +4..+6. It selects one of two 0x140-byte banks using the result of 0x80034450 and reads eight 3-byte selector records from 0x80053590.
 
-Reference: PSX Wiki, GP0 polygon command table: https://psx.wiki/hardware/gpu/gp0-drawing/
+The outer routine 0x8002EA70 conditionally calls 0x80016448 for each of eight 0x2C8-byte display-state records, then separately calls 0x8001E880 to build text draw records, dispatches the glyph-upload callback, and submits the ordering table. This establishes that the 0x16448 quad path is separate from the text renderer's 44-byte record builder.
 
-Important boundary: the current static call trace does **not** establish that routine `0x80016708` is called by the text path. The text path's deferred callback is `0x8001EBDC`, while the text draw-record builder is `0x8001E880`. The separate FT4 initializer remains a distinct graphics path until a concrete call edge or shared data flow is demonstrated.
+0x80033DA0 exchanges the high tag-length byte between two leading DMA words while preserving the low 24-bit link fields.
 
-The outer drawing routine `0x8002EA70` also processes eight 712-byte display-state records and calls `0x80016448` for records whose halfword at offset `+0x350` is nonzero. That geometry/state helper does not call `0x80033E30`; its relationship to text primitive construction remains open.
+The previously noted routine 0x80016708 also initializes 40-byte FT4 entries, but no direct JAL reference to it was found. Its relationship to the directly referenced 0x80016268 path is not established.
+
+These FT4 findings do not resolve the primitive type or field meanings of the text renderer's 44-byte draw records.
 
 ## Other font leads and unresolved items
 
@@ -252,18 +269,18 @@ The outer drawing routine `0x8002EA70` also processes eight 712-byte display-sta
 - Resource ID 6 is loaded into global `0x80066598`. Its expanded structure matches the same 7,168-entry map / 26-byte glyph format, with 550 glyphs. Its independent runtime consumer is not yet identified.
 - This confirms an in-game Japanese glyph source for the traced two-byte text path. It does not prove that no separate text path uses BIOS functions.
 - BIOS function B(51h) / `Krom2RawAdd` has not been confirmed in the executable's call paths. Continue checking direct, indirect, and wrapper dispatches rather than claiming it is absent.
-- The separate XA media sidecar remains absent from the supplied archive. Do not infer the codec from the extension or substitute another format.
+- The CD-XA sidecar is present in the complete Library archive. Its header and sector coding byte have been inspected directly; the runtime playback consumer and scheduling remain open. Do not infer any additional format details from the filename or extension.
 
 ## Next research tasks
 
 1. Establish the primitive type and packet layout used by the text callback's `0x80016448` path; do not infer it from the separate `0x80016708` initializer.
-2. Locate the UV, CLUT, and TPage source for the glyph draw records and validate atlas sampling at base X 960.
+2. Decode the text renderer's 44-byte draw records and trace their actual UV, CLUT, and TPage fields to their sources. The confirmed FT4 TPage/CLUT values belong to the separate 40-byte graphics path, not to the text renderer.
 3. Determine whether the separate FT4 packet initializer `0x80016708` participates in text rendering; its call relationship is currently unproven.
 4. Trace the independent consumer of resource ID 6 / `W_FONT`.
 5. Identify the role of `MFONT` and the optional secondary section in resource ID 5.
 6. Reconcile the LZSS decoder's read-index boundary behaviour at the 1 KiB window edge before treating the offline decoder as a drop-in replacement.
 7. Continue the BIOS B(51h) call-path search.
-8. Trace the XA open/read/playback path; keep the missing sidecar as an explicit external-input blocker.
+8. Trace the XA open/read/playback path, sector scheduling, and the role of the interleaved Form 1 data and zero-submode sectors. The sidecar itself is now available.
 
 ## Evidence discipline
 
