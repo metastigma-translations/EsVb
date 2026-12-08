@@ -971,6 +971,8 @@ Checkpoint commits for the XA callback/state-machine work: `docs/HANDOFF.md` —
 - Identify which runtime source sets pending bit 28 for local slot 4, and how/when the slot-3 dispatcher `0x80042A2C` is invoked.
 - Trace initialization of the pointers at `0x80062EA4` and `0x80062EF4` beyond the code that consumes them; determine whether the host interface or interrupt service is supplied by another runtime component.
 - The game-facing incoming path to XA selector `0x800212D0` remains unresolved; registering the queue dispatcher does not itself populate that queue with an XA stream.
+Callback-slot follow-up commits: `docs/HANDOFF.md` — `6ce95d98d9214f17c303322649e9f7448f79437f`; `docs/RESEARCH_STATUS.md` — `3f02a373e96b3436c8a588d66b12d8b6ddf2dad5`.
+
 ## Immediate next action
 
 Resolve the remaining XA runtime gaps: (1) identify the producer of pending bit 28 for local callback slot 4 and the trigger for slot-3 dispatcher `0x80042A2C`; (2) find a caller or indirect entry to `0x800212D0`, which should populate queue `0x800639E0` through range setup `0x80014438`; (3) determine whether external callback/CD completion logic clears SPUCNT bit 0 after the stop paths, and look for a non-direct caller of `0x8001433C`. The local callback-slot path and XA queue dispatcher are now documented; upstream pending-bit production and the game-facing XA selector entry remain unresolved.
