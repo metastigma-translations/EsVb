@@ -204,7 +204,7 @@ The meanings of the numeric geometry/count fields other than their allocation us
 
 The glyph draw-record builder does not submit its records immediately. Its final instructions at `0x8001EB20–0x8001EB30` register callback `0x8002EBDC` through helper `0x80012F94`, passing the renderer descriptor as the callback argument and flags value 0.
 
-The callback queue is a four-entry array at `0x80063A10), with 12 bytes per entry:
+The callback queue is a four-entry array at `0x80063A10`, with 12 bytes per entry:
 - +0: callback function pointer;
 - +4: callback argument;
 - +8: state/flags.
