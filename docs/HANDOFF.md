@@ -214,6 +214,233 @@ References: PsyQ Run-Time Library Reference, `StFreeRing` (10-47), `StGetNext` (
 
 References: PsyQ Run-Time Library Overview, normal subsystem status codes (`CdlDataReady=1`, `CdlComplete=2`, `CdlAcknowledge=3`, `CdlDataEnd=4`, `CdlDiskError=5`): https://psx.arthus.net/sdk/Psy-Q/DOCS/LibOver47.pdf#page=199 ; PSX Wiki, [CD-ROM Registers](https://psx.wiki/hardware/cd-rom/registers/) (INT0–INT5 cause mapping).
 
+
+### INTR interface gate behind the channel-3 data-callback registration
+
+- Global `0x80062EA4` is initialized to point at data object `0x80062E84`. The object's first word is the diagnostic version string at `0x800127A0`: `$Id: intr.c, v 1.76 1997/02/12 12:45:05 makoto Exp # Research handoff — 2026-12-08
+
+## Mandatory research checkpoint policy
+
+**Never defer saving confirmed research until the end of a session.** Git is the durable working memory for this project; chat context is not.
+
+1. Before starting a substantial new analysis block, read the current `HANDOFF.md` and `RESEARCH_STATUS.md`, verify the current `main` HEAD, and resume from the recorded next action. Do not repeat completed work.
+2. As soon as one function, call chain, data structure, resource layout, or other coherent unit is confirmed, immediately update `docs/HANDOFF.md` with the exact evidence and update `docs/RESEARCH_STATUS.md` with the corresponding status/task changes. Commit both files before starting the next substantial analysis block.
+3. Do not accumulate several findings in chat or private notes with the intention of writing them later. A result is not considered saved until GitHub confirms the commit SHA and the updated `main` HEAD is verified.
+4. Each checkpoint must distinguish **Confirmed**, **Inferred**, and **Open**; include exact function addresses, caller/callee relationships, relevant arguments/structure offsets, evidence source, and unresolved boundaries. Never promote a guess into a confirmed fact.
+5. After every commit, record its SHA and the next concrete action in the handoff. If interrupted, resume from the latest committed checkpoint, not from memory or from the beginning.
+6. If a tool or connection fails, stop expanding the analysis, preserve whatever is already verified in a small checkpoint as soon as Git access returns, and report precisely what was and was not committed.
+
+**Operational rule: checkpoint first, continue second.** No long reverse-engineering run should proceed through multiple independent findings without an intervening Git commit.
+
+## Current baseline
+
+Continue from `docs/RESEARCH_STATUS.md`. The complete Library archive contains a PS-X EXE, a main resource container, system configuration, and the CD-XA sidecar. The sidecar is present and its container/sector inventory is documented below. Public documentation must remain neutral: do not identify the original title, publisher, disc serial, or media basename. Original disc/firmware assets remain outside Git.
+
+## CD-XA sidecar: container and sector evidence
+
+- The complete archive found in the Library contains a fourth file: a CD-XA media sidecar of 189,338,396 bytes. It is not missing from this archive.
+- The sidecar is a 44-byte RIFF/CDXA wrapper followed by a data chunk of 189,338,352 bytes, exactly 80,501 × 2,352-byte sectors.
+- All 80,501 sectors have Mode 2 headers, the expected 12-byte sync pattern, and matching duplicated 4-byte subheaders.
+- Audio sectors use submode 0x64 (real-time, Form 2, audio) and coding byte 0x01. The coding bits identify stereo, 37.8 kHz, 4-bit XA ADPCM. Sixteen terminal sectors use submode 0xE4 (the same audio flags plus EOF).
+- Audio subheaders use file number 1 and channel numbers 0–7. Regular audio-sector counts by channel: 0=2,085; 1=6,287; 2=4,082; 3=3,774; 4=3,541; 5=3,339; 6=603; 7=714.
+- A separate set of 29,260 sectors uses submode 0x48 (real-time Form 1 data) on file 1/channel 1. Another 26,799 sectors have zero submode/coding bytes; their role is not yet established. One final sector has EOF submode 0x80.
+- Startup routine 0x8001464C resolves the main resource container, loads resource ID 4 into the table at 0x80065B08, then resolves the XA sidecar and stores its base sector address at 0x80066428.
+- Helpers 0x80015578 and 0x800155A4 combine entries from the 0x80065B08 table with base 0x80066428; one returns the calculated sector address and the other converts it to a CD position. This ties the table to the sidecar's sector address space.
+- The sector inventory and coding byte are confirmed from the supplied bytes. The exact runtime consumer, audio-sector scheduling, treatment of the data sectors, and full playback path remain open.
+
+References: PSX Wiki, CD-ROM disc format (subheader/submode/coding information): https://psx.wiki/hardware/cd-rom/disc-format/ ; psx-spx, CD-ROM format and XA ADPCM layout: https://psx-spx.consoledev.net/dev/ps1/cdr/cdromformat/ ; Microsoft CD-ROM XA RIFF header definition: https://github.com/microsoft/Windows-driver-samples/blob/main/filesys/cdfs/cddata.c
+### Resource ID 4: XA extent index and stream setup
+
+- Resource ID 4 is the 0x920-byte payload at main-container offset 0x82800. Startup loads it to 0x80065B08 through 0x8001479C. Unlike the font resources, the 0x1479C path copies raw bytes into the destination; this table is not passed through the LZSS glyph-resource decoder.
+- The payload is 292 records of 8 bytes each. Records 0–6 contain nonzero lengths; record 7 is a terminal entry with start 0x13A76 and length 0; records 8–291 are all zero.
+- Each active record stores a relative sector start and sector length. The seven ranges are contiguous and partition the entire 80,501-sector CDXA data chunk. Helper 0x80015578 returns sidecar base LBA + relative start - 1; helper 0x800155E8 returns the record's length.
+
+| Entry | Relative start | Length (sectors) | Zero-based data-sector interval |
+|---:|---:|---:|---:|
+| 0 | 0x000001 | 3,120 (0xC30) | [0, 3,120) |
+| 1 | 0x000C31 | 1,904 (0x770) | [3,120, 5,024) |
+| 2 | 0x0013A1 | 27,672 (0x6C18) | [5,024, 32,696) |
+| 3 | 0x007FB9 | 13,800 (0x35E8) | [32,696, 46,496) |
+| 4 | 0x00B5A1 | 13,800 (0x35E8) | [46,496, 60,296) |
+| 5 | 0x00EB89 | 5,840 (0x16D0) | [60,296, 66,136) |
+| 6 | 0x010259 | 14,365 (0x381D) | [66,136, 80,501) |
+| 7 | 0x013A76 | 0 | terminal |
+
+- Per-range subheader distribution, counted directly from the XA bytes:
+  - Entry 0: 1,683 audio sectors (submode 0x64), 5 audio EOF sectors (0xE4), and 1,432 zero-submode sectors; audio channels 0–4.
+  - Entry 1: 401 audio sectors, 3 audio EOF sectors, and 1,500 zero-submode sectors; audio channels 0–2.
+  - Entry 2: 18,161 audio sectors, 8 audio EOF sectors, and 9,503 zero-submode sectors; audio channels 0–7.
+  - Entries 3 and 4: each 1,725 audio sectors and 12,075 Form 1 data sectors (submode 0x48).
+  - Entry 5: 730 audio sectors and 5,110 Form 1 data sectors.
+  - Entry 6: 14,364 zero-submode sectors and one non-audio EOF sector (submode 0x80).
+- 0x8001433C uses an entry index to compute a bounded sector interval from this table; 0x80014438 accepts an already-computed start and length. Both set the common stream globals, call 0x80047384 and 0x80014598(0x70), store two caller-provided metadata values, and register callback 0x80013F88 through 0x80012F1C if the stream callback is not already active.
+- 0x80013F88 polls the result of 0x8003DE74, dispatches a 0x1B-state machine using the current state at 0x80063AE4, and updates/validates the current sector position against the configured end. This establishes the asynchronous sector-range read/control path. It does not by itself identify the final audio decoder or prove which caller is responsible for audio output.
+- The XA service dispatches two registered per-stream callbacks from 0x8003EA1C/0x8003EC9C through global function-pointer slots 0x8006195C and 0x80061960. Startup routine 0x8003DC20 installs callback 0x8003DCA4 into the first slot and 0x8003DCCC into the second via setters 0x8003DEB4 and 0x8003DEC8.
+- These callbacks are BIOS event-delivery wrappers, not audio decoders: 0x8003DCA4 invokes BIOS vector 0xB0 with function number 0x07 (B(07), DeliverEvent), class 0xF0000003 and spec 0x20; 0x8003DCCC invokes the same function/class with spec 0x40. The third wrapper at 0x8003DCF4 also delivers spec 0x40 through a separate registration path.
+- 0x8003EA1C obtains the current sector/subheader state through 0x8003E4C0 and calls the registered event wrappers according to the returned status bits, passing the current file/channel byte and the corresponding XA buffer address. The wrappers ignore those payload arguments and deliver the two BIOS events.
+- This proves that the XA sector service raises separate kernel events for two classes of sector-ready condition. It does not yet identify the event waiters or prove that either event performs XA ADPCM decoding/playback.
+- Reference for the BIOS call number: PSX Wiki, BIOS B Functions: https://psx.wiki/system/bios/b-functions/ ; psx-spx, BIOS Function Summary (B(07h) = DeliverEvent): https://psx-spx.consoledev.net/ps1/kernelbios/.
+- Direct-call search found 0x80014438 called at 0x80021338; 0x8001433C had no direct JAL call site in the executable. Do not infer its caller from proximity or from the callback table.
+
+### Confirmed `CdSync` / `CdReady` API identity and sector-ready consumer
+
+- `0x8003DE74` is a thin wrapper around `0x8003EA1C`; `0x8003DE94` is a thin wrapper around `0x8003EC9C`.
+- The functions identify themselves through diagnostic labels: `0x8003EA1C` sets the current operation name to `CD_sync` (string VA `0x80012494`); `0x8003EC9C` sets it to `CD_ready` (string VA `0x8001249C`). Their argument and return handling matches PsyQ `CdSync(mode, result)` and `CdReady(mode, result)` respectively.
+- `0x8003DCA4` and `0x8003DCCC` are the low-level BIOS event-delivery callbacks used by the CD subsystem: they call BIOS B(07) `DeliverEvent` for class `0xF0000003`, specs `0x20` and `0x40`. The corresponding callback slots are at `0x8006195C` and `0x80061960`; setters/getters are `0x8003DEB4` and `0x8003DEC8`. The callback slots are not audio decoder functions.
+- PsyQ's Run-Time Library Reference defines `CdReady(mode, result)` as a sector-buffer readiness query following `CdRead2` / `CdControl(CdlReadS or CdlReadN)`: mode 0 blocks until the sector buffer becomes ready or errors; mode 1 returns the current status immediately. The optional result pointer addresses an 8-byte status/result buffer. `CdSync` similarly waits for or polls command completion. The manual explicitly says ready data must be copied out with `CdGetSector()` before the one-sector buffer is overwritten.
+
+#### Call-site evidence
+
+- `0x80013F88` calls `CdSync(1, sp+0x18)`, then dispatches the returned status through its 27-entry state table. This is a nonblocking CD-command status poll inside the sector-range service state machine, not a sector decoder.
+- `0x80014BBC` and `0x80014C34` also call `CdSync(1, sp+0x10)`. They branch on returned statuses and update the service state at `0x800664DC` (including states 6, 8, and 1); the exact higher-level meanings of those states remain open.
+- `0x80014854` and `0x800149B4` call `CdReady(0, NULL)` and test for return value 1. On the ready path, the caller transfers three words from the CD sector buffer into a small staging area through `0x8003E2B8` (which invokes the hardware transfer routine `0x8003F950`), then `0x8003E440` converts the three packed-BCD minute/second/frame bytes to a sector-position value. The first call site is the raw indexed-resource loader; the second is in the compressed-resource path.
+- `0x80040E90` installs callback `0x80040F14` into the `CdReady` callback slot `0x80061960` through setter `0x8003DEC8`. The registered wrapper at `0x80040F14` calls `0x80041370`.
+- `0x80041370` performs `CdReady(1, sp+0x30)`, reads the returned status/result bytes, and then updates a sector-ring/buffer structure. Its ready-path copies are routed through `0x80041C8C` (a word-copy helper) or `0x80041CB8` (a second hardware/buffer transfer routine). This is the first confirmed application callback that runs on the `CdReady` path and consumes per-sector state.
+- Inside `0x80041370`, the transfer branch calls `0x80041CB8` with `$a0=3`. The helper forms the DMA register block from `0x1F801080 + channel*0x10`, reads/writes that channel's CHCR, and waits for the busy bit to clear. With channel 3, this is the CD-ROM DMA register block at `0x1F8010B0` (MADR/BCR/CHCR): the per-sector callback therefore has a confirmed CD-ROM-to-RAM DMA branch.
+- Within `0x80041370`, the CD DMA helper `0x80041CB8` is invoked with channel `$a0=3` and a user-data block count `$a3=0x1F8` (504 32-bit words = 2,016 bytes). The callback therefore transfers the 2,016-byte sector payload into the stream data ring with CD-ROM DMA channel 3.
+- The same callback keeps a separate header-record ring: it computes the header slot as `header_base + (slot_index << 5)` (32-byte stride), and the word-copy helper `0x80041C8C` copies eight words (32 bytes) into that header record. Other CD DMA calls in the function use `$a3=8` for an eight-word/32-byte block.
+- This instruction-level split explains the `StGetNext` API outputs: a 32-byte header record and a 2,016-byte data block. It is the generic Form-1 sector stream path, not evidence that 2,016 bytes of XA Form-2 audio are being passed to the ADPCM decoder.
+- `0x80041C8C` is a separate word-copy helper; it copies `$a2` words from `$a1` to `$a0`. Do not describe this helper as the DMA transfer itself.
+- Hardware reference: psx-spx, [DMA Channels](https://psx-spx.consoledev.net/dev/ps1/system/dmachannels/) identifies DMA channel 3 / `0x1F8010Bxh` as CD-ROM-to-RAM and channel 4 / `0x1F8010Cxh` as SPU.
+- The exact ring-buffer record format, channel/subheader routing, the mapping from the seven resource-ID-4 extents to this callback, and any subsequent XA ADPCM decode/SPU submission are still open. Do not equate `CdReady` or `0x80041370` with the XA decoder.
+
+References: PsyQ Run-Time Library Reference, `CdReady` and `CdReadyCallback` definitions: https://psx.arthus.net/sdk/Psy-Q/DOCS/LibRef47.pdf#page=705 and https://psx.arthus.net/sdk/Psy-Q/DOCS/LibRef47.pdf#page=706 ; PsyQ Run-Time Library Overview, sector-buffer status and `CdGetSector` timing: https://psx.arthus.net/sdk/Psy-Q/DOCS/LibOver47.pdf#page=185 ; PSX Wiki, [CD/Streaming Library](https://psx.wiki/sdk/psy-q/libcd/).
+
+
+### Static-reference status of the 57-entry range reader
+
+- `0x800212D0` is the only direct caller currently found for `0x80014438`; the call is at `0x80021338`.
+- A full disassembly search found no direct `JAL`/`JALR` caller for `0x800212D0`, no branch target entering it, and no literal little-endian pointer value `0x800212D0` in the PS-X EXE. Therefore the function's runtime reachability is **not established**. It may be dormant library/helper code; do not treat it as an active XA playback entry point.
+- `0x800212D0` accepts an index in `$a0`, rejects indices `>=57`, and preserves `$a1` as `$a3` for the range-reader call. It calls `0x80015578(0)` to obtain the sidecar base sector address, reads two halfwords from a 57-entry table at `0x8006ABD0` (4-byte stride), and reads one byte from a parallel 57-byte table at `0x8006AB94`.
+- Its exact argument construction at `0x80021310–0x8002133C` is: `$a0 = base + ((u16(table[i].start)-1)*8)`; `$a1 = (u16(table[i].length)*8)-0x20`; `$a2 = table2[i]`; `$a3 = original second argument`. These are the observed arithmetic/data-flow operations only; the units and field meanings of the 57-entry tables remain open.
+- `0x80014438` stores `$a0` as the range start, `$a0+$a1` as the end, `$a2` at `0x80063AE8`, and `$a3` at `0x80063AF0`; it resets the range state, initializes the CD service, and registers `0x80013F88` if the service is not already active.
+- The only direct code call to `0x80014438` found is the `0x800212D0` call above. The table base addresses are only read in that helper in the current static disassembly; no initializer/writer for those table bases has yet been identified.
+- Consequently, the 57-entry table is **not** proven to map the seven resource-ID-4 extents, and the 57-entry range helper is **not** proven to feed `StGetNext` or the XA Form-2 audio path. Those connections remain open.
+
+### Identified PsyQ CD/Streaming ring-buffer API
+
+The functions around `0x80040F14` are a match for the PsyQ `libcd` streaming ring-buffer API, not an XA ADPCM decoder.
+
+- `0x8003DBF0` is the `StSetRing`-shaped entry: it stores `$a0` as the ring base at `0x800684A8`, `$a1` as the ring size in sectors at `0x800684AC`, then calls the ring reset routine `0x80040F40`.
+- `0x80040F40` resets the ring indices/counters and clears the per-sector header state words via `0x80041250`.
+- `0x80041110` matches `StSetStream(mode, start_frame, end_frame, func1, func2)`: it forwards the first three arguments to `0x80041350`, stores `func1` at `0x8006A8F8`, stores `func2` at `0x8006A8FC`, and resets stream/frame counters.
+- `0x80041290` matches `StGetNext(addr, header)`: it tests the next header slot, changes the slot state from ready (`2`) to locked (`4`), writes the user-data pointer to the first output and the 32-byte sector-header pointer to the second output, and returns `0` on success / `1` when no frame is ready.
+- `0x800411A0` matches `StFreeRing(base)`: it derives the released data-sector index from the supplied user-data pointer using the 2016-byte user-data stride, verifies that the corresponding header is locked, and releases the associated header slots. The return convention is `0` for successful release and `1` for an invalid/unlocked region.
+- The ring has two logically separate circular regions: one 32-byte header record per sector and one 2016-byte user-data block per sector. The header records have 32-byte stride (`index << 5`); the user-data ring uses stride `0x7E0` (2016 bytes). `0x80041290` outputs both pointers, and `0x800411A0` reconstructs the slot index from the data pointer.
+- `0x80040F14` is the registered `CdReadyCallback` wrapper and calls `0x80041370`. `0x80041370` is the streaming CD-ready/interrupt handler: it polls `CdReady(1, result)`, maintains the sector-header records, and transfers the sector user-data region through DMA channel 3. Its body is consistent with the role of PsyQ's internal `StCdInterrupt`, but that private function-name identity is a high-confidence behavioral match rather than a symbol directly present in this executable.
+- `0x80041020` is the per-frame notification path used by the `func1` callback slot; `0x80041888` is a separate completion callback path associated with `func2`. Their callback payload semantics still need to be traced before assigning exact source-level prototypes.
+
+#### Why this is not yet the XA audio decoder
+
+- PsyQ's Run-Time Library Reference defines `StSetRing` as a ring for Form-1 CD-ROM sectors and describes 2048 bytes per sector. The corresponding documented ring layout is 8 words (32 bytes) of sector header plus 504 words (2016 bytes) of user data.
+- The reference defines `StGetNext` as returning the user-data start and sector-header start for a complete frame; the returned region remains locked until `StFreeRing` is called. The executable's two output pointers, state transition `2 → 4`, 32-byte header stride, 2016-byte data stride, and release-by-user-data-pointer all match that documented contract.
+- Therefore the newly identified ring is the generic PsyQ Form-1 streaming path (commonly used for sector/frame streaming). It must not be presented as the XA ADPCM audio path. The XA sidecar has audio Form-2 sectors as well as Form-1 data sectors; which of the seven extents are actually fed to this ring remains unproven.
+- The exact caller(s) of the ring setup APIs and the downstream consumer of the returned user-data/header pointers are still to be identified. No XA decoder or SPU transfer has yet been connected to these returned pointers.
+
+References: PsyQ Run-Time Library Reference, `StFreeRing` (10-47), `StGetNext` (10-49), `StSetRing` (10-56), `StSetStream` (10-57): https://psx.arthus.net/sdk/Psy-Q/DOCS/LibRef47.pdf#page=715 ; https://psx.arthus.net/sdk/Psy-Q/DOCS/LibRef47.pdf#page=717 ; https://psx.arthus.net/sdk/Psy-Q/DOCS/LibRef47.pdf#page=724 ; https://psx.arthus.net/sdk/Psy-Q/DOCS/LibRef47.pdf#page=725 . Run-Time Library Overview, ring layout and Form-1-only limitation: https://psx.arthus.net/sdk/Psy-Q/DOCS/Devrefs/Libovr.pdf#page=195 and #page=196.
+
+
+### Active audio-subsystem initialization: 4×4 record grid
+
+- `0x80013B58` has two direct callers in the executable: `0x80012B84` and `0x80012D18`. Both call it with `$a0=2`, `$a1=4`, `$a2=4` (the third argument is supplied in the JAL delay slot). These are active startup/reinitialization paths, not merely an unreferenced library helper.
+- `0x80013B58` first calls `0x800449F4` with `$a0=$a2` (4 in these two callers), then sign-extends `$a1/$a2` and computes allocation size as `$a1 * ($a2 * 0xB0)`. With the observed parameters this is `4 * (4 * 176) = 2,816` bytes. It allocates this block through `0x80013418`, saves the returned base at `0x80063AC8`, and calls `0x80047C04(base, 4, 4)`.
+- `0x80047C04` stores the group count/stride at `0x8006B248` and `0x8006B24A`, builds a pointer table at `0x8007A9C8`, and writes one group pointer per outer index. The group pointer formula is `base + outer_index * stride * 0xB0`; with stride 4, the four pointers reference blocks at offsets `0x000`, `0x2C0`, `0x580`, and `0x840`.
+- For each group pointer, `0x80047C04` iterates `stride` records at 0xB0-byte intervals. The observed calls therefore initialize 16 records total (4 groups × 4 records). Each record receives initialization writes to fields including `+0x98`, `+0x9C`, `+0xA0`, `+0xA4`, `+0xA8`, `+0xAC`, byte fields `+0x22/+0x23`, halfwords `+0x48/+0x4A/+0x4C/+0x4E`, and defaults `0x7F` at `+0x58/+0x5A/+0x5C/+0x5E`.
+- The same initializer constructs a bit mask in global `0x8007A9C0` for the configured group count and later reads the group pointers from `0x8007A9C8`. This is a fixed grouped-record pool managed by the sound/SPU subsystem; the exact public meaning of the two dimensions (count vs. stride/group width) is not inferred beyond the observed values.
+- After `0x80047C04`, `0x80013B58` calls `0x80047E24(5)`, `0x80047F74(0x80013B18)`, `0x80047444(0x7F)`, `0x800492D4(1)`, and `0x800493E4()`. The first three configure supporting sound state; `0x800492D4(1)` enters the SPU transfer-control routine `0x8004F264` through its direct wrapper. The exact relationship between these 16 records and the ten SPU RAM destination regions in `0x80063658` is still open.
+- A separate routine `0x8004F744` consumes a pointer to a record and writes halfwords from offsets `+0x04..+0x3E` into the SPU hardware register block beginning at `0x1F801DC0` (SPU voice register region). `0x8004F264` calls it with a stack-built record before its optional upload path. This confirms that the transfer controller also applies SPU voice-register state, but it does not identify the source of the `0x80063258` DMA staging bytes.
+- Boundary: the grouped audio/SPU initialization is active and calls the voice/transfer control layer. No direct data-flow edge from the XA `CdReady` Form-1 ring, resource ID 4, or `STELLA.XA` Form-2 sectors to the 176-byte records or to staging source `0x80063258` has been established.
+
+### SPU data-transfer caller chain (separate from CD-XA sector streaming)
+
+- `0x8004F264` is a directly referenced SPU transfer/setup routine. Direct callers include `0x80049228`, `0x800492B8`, `0x8004934C`, and `0x800493A8`; these entry points are themselves called by multiple higher-level paths (`0x80013BE4`, `0x80013D30`, `0x80013D80`, `0x8002117C`, `0x80021234`, `0x80045598`, `0x800464F0`, `0x80046524`, `0x80046550`, `0x80046580`, and `0x800465B0`).
+- `0x8004F264` allocates `100 * count` bytes for its transfer records (`count * 25 * 4`, confirmed from its shift/add sequence); the exact semantic name of this count and record layout is still open.
+- At `0x8004F6C0`, `0x8004F264` conditionally calls `0x8004FC44` with the current transfer index loaded from global `0x8006318C`.
+- `0x8004FC44` accepts an index, requires it to be less than 10, loads a buffer pointer from `0x80063658 + index*4`, validates the address/length against the allocator region via `0x8004F1D4`, and transfers the block in chunks of at most `0x400` bytes. Each chunk uses operation codes 2, 1, and 3 through `0x8004E028`; the source pointer advances by `0x400` between full chunks.
+- `0x8004E028` is an SPU register/transfer helper. It accesses the hardware register block through pointer `0x800631E8`; halfword offsets `+0x1A6` and `+0x1AA` map to SPU transfer address `TSA` at physical `0x1F801DA6` and SPU control `SPUCNT` at `0x1F801DAA`. This confirms that `0x8004FC44` is an SPU RAM/data-transfer path.
+- The saved event descriptor at `0x80063170` is opened inline in `0x8004D9EC` with BIOS `OpenEvent` class `0xF0000009`, spec `0x20`, mode `0x2000`, callback null. The observed caller chain is `0x80013B58` → `0x800449F4` → `0x80044A04` → `0x8004D8E4` → `0x8004D904` → `0x8004D944` → `0x8004D9EC`. The direct callers of `0x80013B58` have not yet been exhaustively resolved.
+- The per-chunk stub at `0x8004FDE4` sets BIOS B-function number `0x0A` in the `jr $t2` delay slot; this is `WaitEvent`, not `CloseEvent`. `0x8004FC44` calls it with the descriptor at `0x80063170` on the chunk path, so the transfer loop waits on the previously opened SPU interrupt event.
+- Boundary: the SPU transfer path is active and has direct code callers, but no direct caller/data-flow edge has yet connected `0x8004FC44`, `0x80063658`, or `0x8004E028` to the CD-XA `CdReady`/sector-ring path or to any of the seven resource-ID-4 ranges. It is not yet established as XA ADPCM playback.
+
+
+
+
+
+#### Secondary indirect-command dispatcher checked; no proven route to the upload flag
+
+- `0x80046684` is a command-byte dispatcher. It branches on command byte `$a2` and, for selected command IDs, loads a handler pointer from mutable global slots in `0x8007A940–0x8007A968`, then invokes it with `jalr` at `0x8004685C` or `0x8004687C`.
+- The observed command-to-slot mapping is: `0x07 → 0x8007A940`, `0x0A → 0x8007A944`, `0x0B → 0x8007A948`, `0x40 → 0x8007A950`, `0x5B → 0x8007A964`, `0x62 → 0x8007A954`, `0x63 → 0x8007A958`, `0x64 → 0x8007A95C`, `0x65 → 0x8007A960`, `0x79 → 0x8007A968`.
+- A full static-reference scan found no direct `JAL` caller of `0x80046684`, no literal function-pointer value for `0x80046684`/`0x800464E4`/`0x800492D4` in the PS-X EXE, and no store/initializer referencing the ten handler slots at their absolute addresses in the disassembly. Runtime registration through a computed pointer or external data is not ruled out, but no concrete registration has been found.
+- Therefore this command dispatcher is only a possible dynamic dispatch mechanism; there is no evidence that any of its handler slots contain `0x800464E4` or that it can reach `0x800492D4` with a negative argument. Do not use it to overturn the direct-call reachability audit without identifying the slot writer and actual stored target.
+
+#### Reachability audit for the optional SPU upload branch (`0x100` flag)
+
+- `0x8004F264` only calls `0x8004FC44` when stack flag `sp+0x58` is nonzero at `0x8004F6B0–0x8004F6C0`. At entry, that stack flag is set to 1 only when input record halfword/dword field `+4` has bit `0x100` set; the routine then clears that bit from the copied index. This is the guard for the optional SPU RAM upload branch.
+- The only observed code writer of the shared control record's field `+4` is `0x800492D4` at `0x8004932C`. It tests the sign of its `$a0`; for a negative input it sets an auxiliary flag, negates the index, and stores `(index | 0x100)` at `record+4`. For a nonnegative input it stores only the index.
+- Exhaustive direct-call search of the PS-X EXE found exactly two `JAL 0x800492D4` sites: `0x80013BE4`, whose delay slot supplies `$a0=+1`; and `0x800464F0`, whose preceding instruction loads `$a0` with `lbu 0x48($sp)` (therefore zero-extended, 0–255). Both observed direct call paths supply nonnegative values and cannot set bit `0x100` through the sign-test branch.
+- `0x800464F0` itself has no direct `JAL` caller in the executable. Its possible indirect reachability is not established. Static search did not identify a confirmed indirect registration pointing to it or to `0x800492D4`.
+- Other direct wrappers `0x80049204`, `0x80049244`, and `0x80049384` call `0x8004F264` using the shared object at `0x8007B960`, but do not write field `+4`; they can preserve an existing value but do not set the upload flag themselves.
+- Therefore the optional `0x8004FC44`/SPU-DMA upload path is **not demonstrated reachable from any currently confirmed direct caller**. This does not prove that the branch is dead: an indirect caller, an external callback, or a prior writer outside the statically identified paths has not been ruled out. In particular, do not claim that `0x80063258` is populated by the active startup path, and do not infer XA playback from the existence of the upload routine.
+
+#### SPU range-descriptor pool behind `0x80063250`
+
+- `0x80063250` is a pointer global, not the SPU sample staging buffer. Initialization is performed by `0x8004A694`, which calls `0x8004E694` with `$a0=0x20` (32 descriptor slots) and `$a1=0x80077620` (descriptor-array base).
+- `0x8004E694` stores the descriptor-array pointer at `0x80063250`, the descriptor capacity 32 at `0x80063248`, and clears the active-count field at `0x8006324C`. It initializes the first 8-byte descriptor at `0x80077620`: word `+0 = 0x40001010`, word `+4 = (0x10000 << shift) - 0x1010`, with shift loaded from `0x80063210` (=3). The second word is therefore `0x7EFF0`, and the end address calculated from the low 28-bit base is `0x1010 + 0x7EFF0 = 0x80000`.
+- The descriptor array is 32 entries × 8 bytes, as shown by the capacity parameter and the 8-byte iteration stride in the range manager. `0x8004F1D4` receives an SPU destination start in the allocator's 8-byte units, shifts it by the same factor 3, then scans descriptors from the pointer at `0x80063250`. It checks descriptor flag bits, masks the low 28-bit base, and tests whether the requested start and length fit within a descriptor interval.
+- The initial descriptor word has bit `0x40000000` set. `0x8004F1D4` treats descriptor flags specially before comparing addresses; therefore the interval arithmetic is confirmed but its initial eligibility/reservation state must not be simplified to 'free range'. The range manager also has explicit flag/ordering operations in `0x8004EA94–0x8004ECBC`; exact meanings of the `0x40000000` and `0x80000000` states remain open.
+- This distinguishes three independent objects: (1) `0x80063250` points to the 32-entry SPU range-descriptor pool; (2) `0x80063658` is the 10-entry SPU destination-unit table consumed by `0x8004FC44`; (3) `0x80063258` is the 0x400-byte fixed source/staging region used by SPU DMA channel 4. No producer for object (3) is identified yet.
+
+#### SPU DMA channel 4, staging source, and ten destination regions
+
+- The four hardware base pointers are initialized as literal values in the PS-X EXE data: `0x800631E8 = 0x1F801C00` (SPU register block), `0x800631EC = 0x1F8010C0` (DMA channel 4 MADR), `0x800631F0 = 0x1F8010C4` (DMA channel 4 BCR), and `0x800631F4 = 0x1F8010C8` (DMA channel 4 CHCR). This establishes that operation 3 in `0x8004E028` programs SPU DMA channel 4.
+- Operation 3 receives the source pointer `0x80063258` from `0x8004FC44` and a chunk size no larger than `0x400`; the helper calculates the transfer block count in 64-byte units (rounding up), writes the source pointer to channel-4 MADR, writes the block count to BCR, and starts the transfer through CHCR. Thus `0x80063258` is the source/staging region used for the SPU DMA upload. Its producer/fill routine has not yet been identified.
+- The static table at `0x80063658` contains ten 32-bit entries: `[0xFFFE, 0xFB28, 0xFC18, 0xF6F8, 0xF204, 0xEA44, 0xE128, 0xCFF8, 0xCFF8, 0xF880]`. It is not a table of RAM pointers: `0x8004FC44` reads each value as an SPU RAM address unit and shifts by the configured value `0x80063210 = 3`, i.e. converts the unit to bytes by multiplying by eight.
+- For indices 1–9, `0x8004FC44` sets SPU transfer start to `entry[index] * 8` and the available transfer span to `(0x10000 - entry[index]) * 8`; each computed end is `0x80000`, the 512 KiB SPU RAM boundary. The derived start addresses are: index 1 `0x7D940`; 2 `0x7E0C0`; 3 `0x7B7C0`; 4 `0x79020`; 5 `0x75220`; 6 `0x70940`; 7 `0x67FC0`; 8 `0x67FC0`; 9 `0x7C400`.
+- Index 0 is a special case and does not use the `0xFFFE` table entry as a normal start address. It sets start to `0x10 << 3 = 0x80` and span to `0xFFF0 << 3 = 0x7FF80`, again ending at `0x80000`.
+- `0x8004F1D4` validates the scaled start/range against the region descriptors rooted at `0x80063250`; it is not a raw pointer check. Its exact descriptor semantics remain open.
+- The physical gap between `0x80063258` and the table at `0x80063658` is exactly `0x400` bytes, consistent with the maximum DMA staging chunk. The DMA source use is confirmed; whether all `0x400` bytes are always populated before each transfer is not yet established.
+- This SPU DMA route is still not tied to the CD-XA sector path: no data-flow edge has been found from `0x80041370`/the `CdReady` sector ring to the source region `0x80063258`, and the contents of the staging buffer have not been identified as XA ADPCM. Treat the SPU region table as confirmed SPU-RAM transfer metadata, not proof of XA playback.
+
+### Separate SPU IRQ / RAM-transfer path
+
+- `0x8004DA1C` opens class `0xF0000009`, spec `0x20`, mode `0x2000`, with no callback; the returned descriptor is stored at `0x80063170`. This is the SPU interrupt class.
+- `0x8004FC44` uses the saved descriptor with BIOS B(0Ah) `WaitEvent` while transferring data in chunks no larger than `0x400` bytes. The call goes through stub `0x8004FDE4`: `addiu $t2,$zero,0xB0; jr $t2; addiu $t1,$zero,0x0A` (the delay-slot instruction supplies BIOS function number `0x0A`).
+- The eight events opened by `0x80052BC0` are memory-card events: four `0xF4000001` specs (`0x0004`, `0x8000`, `0x0100`, `0x2000`) and four `0xF0000011` specs with the same values. Their handlers at `0x80052AE4`–`0x80052B70` set memory-card completion/error flags at `0x8007BD68`–`0x8007BD84`. They are unrelated to CD-XA sector-ready processing.
+- Boundary: the SPU IRQ/RAM-transfer code is a separate path. No instruction-level link has yet connected it to the XA extent-ring consumer or established XA ADPCM decode output.
+
+
+### `0x8003E4C0` is the CD-ROM hardware IRQ dispatcher, not an XA subheader parser
+
+- The four global register pointers are literal initialized data in the executable: `0x80061C24 = 0x1F801800`, `0x80061C28 = 0x1F801801`, `0x80061C2C = 0x1F801802`, and `0x80061C30 = 0x1F801803`. These are the four byte-wide CD-ROM I/O registers, selected through the PS1 CD-ROM register bank.
+- `0x8003E4C0` reads the interrupt cause from register `0x1F801803` and masks its low three bits. It waits until the cause value is stable across repeated reads before dispatching. Therefore the switch key at stack `sp+0x10` is the CD-ROM hardware interrupt cause, not the XA submode byte.
+- When the controller status byte at `0x1F801800` has bit `0x20` set, the routine reads up to eight response bytes from the CD-ROM response FIFO at `0x1F801801` into the stack record at `sp+0x18`; it zero-fills any unread remainder. These bytes are command/interrupt response data, not the 4-byte duplicated XA sector subheader.
+- It acknowledges/clears the interrupt by writing to the CD-ROM index/status registers (observed stores of `1` to `0x1F801800` and `7` to `0x1F801803` / `0x1F801802`) before dispatching the event.
+- The five-entry jump table at VA `0x80012480` contains exact little-endian targets `[0x8003E868, 0x8003E81C, 0x8003E71C, 0x8003E8E8, 0x8003E968]`. The selection is `cause - 1`, accepting causes 1 through 5.
+
+| CD-ROM cause | Handler target | PsyQ / hardware status |
+|---:|---:|---|
+| 1 | `0x8003E868` | `CdlDataReady` |
+| 2 | `0x8003E81C` | `CdlComplete` |
+| 3 | `0x8003E71C` | `CdlAcknowledge` |
+| 4 | `0x8003E8E8` | `CdlDataEnd` |
+| 5 | `0x8003E968` | `CdlDiskError` |
+
+- This mapping matches the PsyQ normal subsystem status values and the PS1 CD-ROM interrupt-cause table: 1=DataReady, 2=Complete, 3=Acknowledge, 4=DataEnd, 5=DiskError. The binary independently confirms the switch order and branch code.
+- The handlers update internal status bytes at `0x80061C3C` / `0x80061C3D`, copy the 8-byte response record to the appropriate internal response buffers (`0x800784B0`, `0x800784B8`, or `0x800784C0`), and return an internal dispatch code to the callers.
+- The function is called from `0x8003EB84` (inside `CdSync`), `0x8003EE04` (inside `CdReady`), `0x8003F260` (CD command/control path), and `0x8003FB7C` (another CD status path). This is a shared CD-ROM interrupt/status parser used across command synchronization and sector readiness.
+- The previous interpretation of `0x8003E4C0` as a candidate XA subheader parser is superseded. It parses the CD-ROM hardware IRQ cause and response FIFO only. Do not use it as evidence that XA Form-2 sector submodes, file numbers, or audio channels are routed to callbacks.
+- The exact active code path that reads the 4-byte XA subheader from each 2,352-byte sector and routes Form-2 audio sectors remains open. The next search must focus on sector-buffer consumers and their actual payload pointers, not this IRQ cause parser.
+
+References: PsyQ Run-Time Library Overview, normal subsystem status codes (`CdlDataReady=1`, `CdlComplete=2`, `CdlAcknowledge=3`, `CdlDataEnd=4`, `CdlDiskError=5`): https://psx.arthus.net/sdk/Psy-Q/DOCS/LibOver47.pdf#page=199 ; PSX Wiki, [CD-ROM Registers](https://psx.wiki/hardware/cd-rom/registers/) (INT0–INT5 cause mapping).
+. This directly identifies the associated PsyQ interrupt module record.
+- Static object fields read from the supplied PS-X EXE are: `+0x00 = 0x800127A0` (version string), `+0x04 = 0`, `+0x08 = 0x8004256C`, `+0x0C = 0x800422C4`, `+0x10 = 0x800426B4`, `+0x14 = 0`, `+0x18 = 0x80042754`, `+0x1C = 0x80061E1C`, `+0x20 = 0x80062E84` (self/base pointer), `+0x24 = 0x1F801070` (I_STAT), `+0x28 = 0x1F801074` (I_MASK), `+0x2C = 0x1F8010F0` (DMA DPCR).
+- Wrapper `0x80042190` obtains the object pointer from global `0x80062EA4`, loads the dword at object offset `+4`, and executes `jalr` through it without a null check. In the static data image, that slot is zero. No direct store to `0x80062EA4` or to object field `0x80062E88` was found in the complete disassembly; dynamic patching or an external initializer is not ruled out.
+- `0x8003E2F8` is a thin wrapper that calls `0x80042190` with channel `$a0=3` and callback `$a1` unchanged. The `0x80040E90` stream setup passes callback `0x80041020` to this wrapper. Thus, in the unmodified static interface image, this channel-3 callback-registration route would indirect-call a null slot.
+- This is a concrete implementation barrier for the `0x80040E90` path: it contains `CdlSetmode` and `CdlReadS`, but its required channel-3 callback registration is not backed by a non-null static INTR method slot. Together with the absence of a direct caller or literal function pointer for `0x80040E90`, this means the stream setup is **not demonstrated operational in the supplied executable image**. It does not prove that the function is unreachable under every runtime/external initialization scenario.
+- The method identities at object offsets `+0x08`, `+0x0C`, `+0x10`, and `+0x18` have not yet been named from this executable. Do not assign their names based solely on neighboring PsyQ symbols.
+- PsyQ's Run-Time Library Reference defines `CdDataCallback(func)` as the routine executed after a data transfer initiated by `CdGetSector()` or `CdGetSector2()` completes; it returns the previous callback. The `0x8003E2F8` signature and the channel-3 callback argument are consistent with that role, but the object method at offset `+4` remains null in the static image, so the operational API path is not yet confirmed.
+
+Reference: PsyQ Run-Time Library Reference, `CdDataCallback`: https://psx.arthus.net/sdk/Psy-Q/DOCS/LibRef47.pdf#page=681 .
 ### `0x80040E90` contains the `CdlReadS` streaming setup sequence
 
 - Routine `0x80040E90` accepts a mode/flags value in `$a0` (`$s0`). It first calls the generic CD command wrapper `0x8003DEDC` with command `$a0=0x0E` (`CdlSetmode`) and a pointer to a one-byte mode parameter at `sp+0x10`, whose value is the low byte of the input flags.
