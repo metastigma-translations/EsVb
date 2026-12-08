@@ -26,8 +26,9 @@ Expanded resource ID 6 header:
 - Primary glyph data begins at `0x3818`.
 - Each source glyph is 26 bytes: 13 little-endian 16-bit rows, 12 one-bit pixels per row.
 - `0x8001EDF4` converts each 26-byte source glyph into 78 bytes (12×13, 4-bit pixel values), clears the 6-byte remainder, and advances by an 84-byte runtime glyph slot.
+- The cache slot therefore represents a 12×14 4bpp tile: 12×13 glyph pixels plus one cleared row.
 - Resource 5 has 1,470 primary glyphs; resource 6 has 550.
-- Resource 5 also has a secondary map at `0xCE7C` and glyph data at `0xD27C`:  512 map entries, 199 distinct glyph IDs. The 2 trailing bytes at the end of that section remain unexplained.
+- Resource 5 also has a secondary map at `0xCE7C` and glyph data at `0xD27C`: 512 map entries, 199 distinct glyph IDs. The 2 trailing bytes at the end of that section remain unexplained.
 - Both observed text-renderer descriptor initializers set descriptor `+0x20=0`, so their primary map path is selected.
 
 ## Text parser and mapping
@@ -35,27 +36,40 @@ Expanded resource ID 6 header:
 - `0x8001F1CC` parses the input string and calls `0x8001EDF4` for two-byte glyphs.
 - `0x8001EDF4` uses 188 positions per lead-byte row plus trail-byte normalization, consistent with a Shift-JIS-like mapping.
 - Cross-check: pair `0x82A0` maps to lookup index 283, resource-5 glyph ID 112, and produces the expected known Japanese bitmap shape.
-- The final GPU/VRAM upload path remains to be traced.
 
 ## Runtime cache and draw records
 
 - Resource ID 5 pointer stored at `0x80066590`; resource ID 6 at `0x80066598`.
 - Descriptor field `+0` carries resource ID 5 into `0x8001E548`.
 - Descriptor `+4` allocates an 84-byte-per-glyph cache; `+6` allocates 64-byte runtime records; `+8` allocates 44-byte draw records.
-- The 64-byte records are a separate heap array initialized to `0xFF`; do not confuse them with raw font data.
+- The 64-byte records are a separate heap array initialized to `0xFF); do not confuse them with raw font data.
 - `0x80017940` initializes persistent descriptor `state+0x142C`; `0x80019D2C` later passes it to `0x8001E880`.
+- `0x8001E880` builds 44-byte draw records from the runtime table and queues a callback. Final primitive consumption and texture-page/CLUT state remain to be traced.
+
+## Confirmed glyph-atlas upload
+
+- `0x80020050` parses text via `0x8001F1CC`; when descriptor halfword `+0x22 == 1`, it calls `0x8001EBDC` to flush newly generated glyphs.
+- `0x8001EBDC` reads the pending glyph count at runtime-object offset `+0x14` and pending entries as two halfwords per item from `+0x18).
+- Glyph slot index `g) maps to column `floor(g/18)` and row `g%18`.
+- Upload rectangle: x = descriptor `+10 + column*3`; y = descriptor `+12 + row*14`; width = 3; height = 14 × the contiguous run length (clamped to the remaining slots in the 18-entry column).
+- The source pointer addresses the 84-byte-per-glyph cache and advances by 84 bytes per glyph in a run.
+- `0x80031348` is the wrapper used for the upload. It logs the exact string `LoadImage` (at executable VA `0x80011E68`), then dispatches to graphics-backend method at interface offset `+8` with the rectangle, operation argument `8`, and source pointer.
+- PSY-Q docs define LoadImage rectangle coordinates in 16-bit framebuffer pixels; for 4bpp, the rectangle width is divided by four. Width 3 therefore means 12 pixels. Height 14 per glyph matches 84 bytes at 4bpp.
+- Both observed initializers set upload base X=960, base Y=256. Actual wrapping and texture-page interpretation at the VRAM boundary remain open.
 
 ## Immediate next action
 
-Trace `0x8001E880` through the draw-record consumer to the final GPU texture/VRAM upload. Confirm the 4-bit nibble interpretation against that destination format. Then identify the independent resource-ID-6 consumer and the role of `MFONT`.
+Trace how the 44-byte draw records produced by `0x8001E880` are consumed and submitted as textured primitives. Identify texture page and CLUT values; validate the wrap behaviour of the atlas beginning at X=960. Then trace the ID-6 consumer.
 
 ## Still open
 
-1. LZSS read-index wrap/boundary semantics at the 1 KiB dictionary edge.
-2. Resource ID 6 / `W_FONT` consumer.
-3. `MFONT` and secondary resource-5 section semantics.
-4. BIOS B(51h) / `Krom2RawAdd` call-path status.
-5. XA sidecar read/playback chain and its actual audio format.
+1. Final textured-primitive submission and draw-record field meanings.
+2. Glyph-atlas horizontal VRAM wrapping and texture-page mapping.
+3. Resource ID 6 / `W_FONT` consumer.
+4. `MFONT` and the secondary resource-5 section semantics.
+5. LZSS read-index wrap/boundary semantics at the 1 KiB dictionary edge.
+6. BIOS B(51h) / `Krom2RawAdd` call-path status.
+7. XA sidecar read/playback chain and its actual audio format.
 
 ## Public-repository wording
 
