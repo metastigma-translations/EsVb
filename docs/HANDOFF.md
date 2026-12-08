@@ -954,7 +954,7 @@ Checkpoint commits for the XA callback/state-machine work: `docs/HANDOFF.md` —
 
 Resolve the remaining XA runtime gaps: (1) identify the semantic name and cadence of platform event 4 registered by `0x80013088` through `0x800421C0`; (2) find a caller or indirect entry to `0x800212D0`, which should populate queue `0x800639E0` through range setup `0x80014438`; (3) determine whether external callback/CD completion logic clears SPUCNT bit 0 after the stop paths, and look for a non-direct caller of `0x8001433C`. The scheduler root for `0x80013AE4`, callback queue, flag writers and code-side SPUCNT set/clear points are now documented.
 
-Checkpoint commits for this pass: `docs/HANDOFF.md` — `7a0fa2c08187dd9035d70539d7bd3cb8b90c2f5b`; `docs/RESEARCH_STATUS.md` — `172b2e5f5beaf3471679ab722ea7a8615963465d`.
+Initial evidence commits: `docs/HANDOFF.md` — `7a0fa2c08187dd9035d70539d7bd3cb8b90c2f5b`; `docs/RESEARCH_STATUS.md` — `172b2e5f5beaf3471679ab722ea7a8615963465d`. Follow-up corrections: `docs/HANDOFF.md` — `b6339f6f2839810a36880780d205b58a50abb648`; `docs/RESEARCH_STATUS.md` — `ee16b1b32668a26c897c04507b90877ab6522d01`.
 
 ## Still open
 
