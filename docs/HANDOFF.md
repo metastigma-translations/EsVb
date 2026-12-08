@@ -17,6 +17,17 @@
 
 Continue from `docs/RESEARCH_STATUS.md`. The complete Library archive contains a PS-X EXE, a main resource container, system configuration, and the CD-XA sidecar. The sidecar is present and its container/sector inventory is documented below. Public documentation must remain neutral: do not identify the original title, publisher, disc serial, or media basename. Original disc/firmware assets remain outside Git.
 
+## Optional consolidated audio-container fallback
+
+The user suggested a fallback in which the extracted audio assets may be packaged into one media file and selected by switching audio tracks.
+
+- Acceptable as an optional packaging strategy: one MP4 container with multiple AAC audio tracks, selected by a game-facing logical audio ID.
+- The manifest must map each original XA/VAB/game audio event to `{container path, audio track ID, start/end time, loop flag, gain/pan, concurrency group}`. Keep the event IDs and control semantics independent from the container's track numbering.
+- This is suitable when the audio items are mutually exclusive alternatives (for example, different vocal versions or alternate title/bonus tracks).
+- Do not assume one selected-track API can play several tracks simultaneously. When BGM, voice, and SFX must overlap or be independently stopped/looped/mixed, use separate decoders/files or an explicit multi-stem mixer. A single container can still be used only if the chosen playback backend can open and mix the required tracks independently.
+- OGG should not be assumed to provide equally portable alternate-track selection across all target backends. Prefer MP4/AAC for a tested multitrack fallback; retain standalone OGG files where appropriate.
+- This is a fallback packaging option, not a requirement to combine every sound. Keep a separate-file/stem layout as the more flexible default until event concurrency and target decoder API are confirmed.
+
 ## Native-port media restoration requirements
 
 The user explicitly rejects carrying forward original PS1 media defects by merely wrapping/transcoding them into modern containers, and rejects one-click ESRGAN-style enlargement.
