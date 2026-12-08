@@ -467,8 +467,8 @@ Reference: PsyQ Run-Time Library Reference, `CdDataCallback`: https://psx.arthus
 | 3 | `0x80014040` | polls `CdSync` response | conditional state transition |
 | 4 | `0x80014060` | `CdlPause` (`0x0C`) | sets state 5 |
 | 5 | `0x80014074` | polls command response | conditional state transition |
-| 6 | `0x80014094` | obtains current sector position via `0x8003E33C` | sets state 7 |
-| 7 | `0x800140C8` | computes next sector location; calls `Setloc` (`0x02`) and has a `CdlReadS` (`0x1B`) issue path at `0x8001412C` | moves into read/wait state depending on flags |
+| 6 | `0x80014094` | converts range LBA to `CdlLOC`, issues `Setloc` (`0x02`) at `0x800140B4` | sets state 7 |
+| 7 | `0x800140C8` | processes read flags; one branch issues `CdlReadS` (`0x1B`) at `0x8001412C` | moves into read/wait state depending on flags |
 | 8 | `0x80014140` | polls read/ready status | conditional state transition |
 | 9 | `0x8001416C` | checks response status bits | conditional transition |
 | 10 | `0x800141A0` | command `0x10` (name not assigned here) | sets state 11 |
@@ -485,6 +485,20 @@ Reference: PsyQ Run-Time Library Reference, `CdDataCallback`: https://psx.arthus
 - This table establishes that `CdlSetfilter` is state 2 and that the filter command is part of the same 27-state sector-range control machine that later issues `CdlReadS`. The exact PsyQ names for command IDs `0x10`, `0x15`, `0x0B`, and `0x09` are deliberately left unassigned here.
 - The state-machine entry still has no direct static caller. It is registered by `0x8001433C` / `0x80014438` via `0x80012F1C`; those two range-setup APIs also have no demonstrated active callers in the current static xref pass (`0x80014438` is called only by `0x800212D0`). Raw little-endian pointer scans of the PS-X EXE and main resource container found no literal pointers to `0x8001433C`, `0x80014438`, `0x80013F88`, `0x800212D0`, or `0x80040E90`. This narrows the search but does not rule out computed pointers, interpreted resource commands, or runtime-generated registration.
 
+
+### XA-ADPCM playback sequence identified in the CD range-service state machine
+
+- State 0 handler `0x80013FD8` builds a one-byte mode value `0xC8` at `sp+0x10` and issues `CdlSetmode` (`0x0E`) through `0x8003E018`.
+- `0xC8` decomposes into the documented PS1 mode bits: `0x80` = double-speed CD transfer; `0x40` = enable XA-ADPCM forwarding to the SPU CD-audio input; `0x08` = enable the XA file/channel subheader filter. Bits `0x20`, `0x10`, `0x04`, `0x02`, and `0x01` are clear. Thus this is specifically an XA-ADPCM + XA-filter + double-speed mode, not merely a generic data-stream mode.
+- State 2 handler `0x80014014` issues `CdlSetfilter` (`0x0D`) with exactly two parameter bytes: `file=1`, `channel=(u8)global[0x80063AE8]`. **Register clarification:** the instruction at `0x8001401C` loads `$s1=3` as the next state; it does not set `$a2` or pass a third argument to `CdlSetfilter`. The command wrapper receives `$a0=0x0D` and `$a1=sp+0x28`; the channel byte is written at `0x80014034` in the `jal` delay slot.
+- State 6 handler `0x80014094` converts the current range LBA to a `CdlLOC` using `0x8003E33C`, then issues `CdlSetloc` (`0x02`) at `0x800140B4`; it advances the state to 7.
+- State 7 handler `0x800140C8` processes the range/read flags and, on the read-start branch, calls `0x80047384` and then issues `CdlReadS` (`0x1B`) at `0x8001412C`. This is the expected XA-sector read command after mode, filter, and starting location have been configured.
+- This command order matches the documented PS1 XA playback procedure: enable XA-ADPCM via Setmode, optionally enable Setfilter for the selected file/channel, set the start sector with Setloc, then issue a read (typically ReadS). With XA mode and filter active, sectors whose subheader is file 1 / the selected channel and whose submode marks real-time audio are sent by the CD-ROM controller's XA decoder to the SPU CD-audio input; they are not returned to the CPU as ordinary 2,016-byte Form-1 sector payloads. Non-XA data sectors continue through the CPU/interrupt path.
+- The supplied XA sidecar matches the configured filter domain: all identified XA audio sectors use file number 1, channels 0–7, submode `0x64` (real-time Form-2 audio), and coding byte `0x01` (stereo, 37.8 kHz, 4-bit XA ADPCM). The Setfilter file byte therefore matches the sidecar. Which of channels 0–7 is selected remains dependent on the caller-supplied low byte of `0x80063AE8`.
+- This identifies the **intended hardware XA-ADPCM playback route in code**. It does not yet prove that the route executes during normal runtime: `0x8001433C` has no direct static caller; `0x80014438` is called only by `0x800212D0`, which itself has no established caller or literal pointer. The channel argument's source and actual selected channel are still open.
+- The separate `0x80041370` / `CdReady` / DMA-channel-3 ring is for non-XA/Form-1 sector payload and 32-byte headers. The separate manual SPU RAM DMA-channel-4 path (`0x8004FC44` → `0x8004E028`) is not the XA-ADPCM route described here. XA sectors are decoded by the CD-ROM controller and delivered to the SPU's CD-audio input.
+
+References: PSX Wiki, [XA Audio](https://psx.wiki/hardware/cd-rom/xa-audio/) (filtering and sector delivery); psx-spx, [CD-ROM Control Commands](https://psx-spx.consoledev.net/psx-spx.pdf#page=140), including Setfilter, Setmode bits, and XA playback procedure (Setmode → Setloc → Read). PsyQ Run-Time Library Overview, CdlSetfilter / CdlSetmode bit definitions: https://psx.arthus.net/sdk/Psy-Q/DOCS/LibOver47.pdf#page=180 .
 ### Confirmed `CdlSetfilter` and `CdlReadS` commands inside the CD range-service state machine
 
 - `0x80013F88` contains a real `CdlSetfilter` command branch. At `0x80014014` it sets `$a0=0x0D` and `$a1=sp+0x28`; it sets the next state register `$s1=3` at `0x8001401C` (this is **not** `$a2=3`). It writes file number `1` to byte `[sp+0x28]`, and in the `jal` delay slot at `0x80014034` writes the selected channel byte to `[sp+0x29]` from `lbu 0x80063AE8`. Thus the actual `CdlSetfilter` parameter pair is `{file=1, channel=(u8)global[0x80063AE8]}`.
