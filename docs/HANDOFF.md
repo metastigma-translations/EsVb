@@ -1060,9 +1060,37 @@ Callback-slot follow-up commits: `docs/HANDOFF.md` — `6ce95d98d9214f17c3033226
 - Find the game-facing caller/indirect entry to selector `0x800212D0`, and identify when it fills the persistent queue with a particular range/channel.
 - Find the caller or runtime owner that reacts to `0x80063AE0==2` and invokes `0x8001300C` / `0x80014560`; establish how the XA callback is stopped after completion.
 - Determine whether a distinct external SPU/CD completion path clears `SPUCNT.bit0` after normal stop/error; the two code-side stop paths do not call the bit-clear helper.
+## 2026-12-09 checkpoint: XA selector callers recovered in code-bearing container resources
+
+### Confirmed
+
+- Expanded the static xref search from the base PS-X EXE to all 292 resource records in `EPICA.BIN`. The base EXE itself still has no direct `JAL` to `0x800212D0`, but the raw payloads of resource IDs 1 and 3 contain seven aligned, coherent MIPS call sites to that exact function. These sites are present in the supplied archive bytes, not inferred from the EXE alone.
+- Resource 1 has five direct `JAL 0x800212D0` sites:
+  - payload offset `+0x03EAC` (file `0x296AC`): `$a0 = lb(-1($s2))` (signed byte from the current event/script pointer), `$a1 = 1`.
+  - payload offset `+0x18248` (file `0x3DA48`): `$a0 = 0x24` (36), `$a1 = 1`.
+  - payload offset `+0x18304` (file `0x3DB04`): `$a0 = lbu(0x8007DBDC + 4*index)` where the preceding selector path uses an event/state byte; `$a1 = 1`.
+  - payload offset `+0x19BDC` (file `0x3F3DC`): `$a0 = 0x38` (56), `$a1 = 1`.
+  - payload offset `+0x19D28` (file `0x3F528`): `$a0 = 0x34` (52), `$a1 = 1`.
+- Resource 3 has two direct `JAL 0x800212D0` sites:
+  - payload offset `+0x09BE4` (file `0x71BE4`): `$a0 = lh(0x94($sp))`, `$a1 = 0`.
+  - payload offset `+0x0F1AC` (file `0x771AC`): `$a0 = lb(-1($s2))` (signed byte from the current event/script pointer), `$a1 = 1`.
+- The selector rejects indices `>=57`; its table at `0x8005ABD0` and channel table `0x8005AB94` were already recovered. The overlay calls now prove that the selector is referenced by two separate code-bearing resource payloads, with both flag modes (`1` and `0`) and both literal and runtime-derived indices. This closes the previous claim that no game-side call site had been found.
+- The alternate extent-based setup function `0x8001433C` also has eight aligned MIPS `JAL` sites in container resources: two in resource 0 (`+0x0BAB0`, `+0x1CC18`), two in resource 1 (`+0x013A4`, `+0x0F30C`), one in resource 2 (`+0x02268`), and three in resource 3 (`+0x09B48`, `+0x09BB8`, `+0x14314`). These calls supply range/extent arguments directly; the payload-specific argument tuples are recorded in the associated disassembly session. Thus `0x8001433C` is not unreferenced globally; it is called from container-resident code.
+- The call-site contexts contain coherent surrounding MIPS instructions and additional calls into known EXE functions (`0x80014618`, `0x800144E8`, `0x80014550`, `0x80014598`, and `0x80020D38`), confirming that these are code-bearing resource payload sections rather than isolated byte-pattern coincidences.
+
+### Inferred
+
+- Resource IDs 0–3 contain executable code or code-bearing overlay sections with fixed-address calls into the base EXE. Their exact load/relocation routine and runtime base addresses have not yet been established. Do not assign each resource a scene or module name until the loader path is traced.
+- The resource-1 and resource-3 call sites likely correspond to in-game XA range starts. Resource-1/3 values 36, 52 and 56 are direct selector indices; runtime-derived indices are drawn from event/state data. The actual sound/sequence label for each index remains open.
+
+### Open
+
+- Trace the loader that reads resource IDs 0–3 and determine their runtime code/data placement; identify which resource is resident when each selector call is executed.
+- Trace the state values and payload fields feeding dynamic selector indices at resource 1 `+0x03EAC`, `+0x18304` and resource 3 `+0x09BE4` / `+0x0F1AC`.
+- Map selector index/channel/flags to the corresponding XA audio sequence and determine the caller that observes `0x80063AE0==2` and removes the persistent callback.
 ## Immediate next action
 
-Resolve the remaining XA runtime gaps: (1) continue searching other state/event tables and runtime-provided callback registrations for `0x800212D0`; the nearby `0x8005A7B4` dispatch candidate was excluded; (2) find the runtime owner that reacts to `0x80063AE0==2` and invokes callback removal after XA completion; (3) determine whether external callback/CD completion logic clears SPUCNT bit 0 after stop/error, and whether `0x8001433C` has any non-direct caller.
+Resolve the remaining XA runtime gaps: (1) trace the loader/runtime placement for code-bearing resource IDs 0–3 and identify which resource context executes the recovered `0x800212D0` call sites; (2) find the runtime owner that reacts to `0x80063AE0==2` and invokes callback removal after XA completion; (3) determine whether external callback/CD completion logic clears SPUCNT bit 0 after stop/error, and whether `0x8001433C` has any non-direct caller.
 
 VAB body-DMA evidence commits: `docs/HANDOFF.md` — `f3a43e6e3b54622fa940d5303016d267ccd84f87`; `docs/RESEARCH_STATUS.md` — `d814e56a83dd0038e8b419a94c39e55f90ff7422`.
 Indirect-dispatch candidate checkpoint commits: `docs/HANDOFF.md` — `d9e39aa3a1b64e1e57f05ec353165361890ea3f1`; `docs/RESEARCH_STATUS.md` — `62bef34d0687cbb82e42b461970f6ed587528bbe`.
