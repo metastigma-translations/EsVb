@@ -213,19 +213,19 @@ The callback queue is a four-entry array at `0x80063A10`, with 12 bytes per entr
 
 The callback target `0x8002EBDC` is an interior callback entry in the surrounding drawing routine. In the active draw context it iterates eight 712-byte state records (stride `0x2C8`). For records whose halfword at offset `+0x350` is nonzero, it calls `0x80016448` with that record and an output/draw-environment pointer derived from the current display object.
 
-### Text callback emits POLY_FT4 packets
+### Separate FT4 packet initializer; connection to text path remains open
 
-The routine `0x80016448` allocates two packet banks sized as `40 × item_count`, selects a bank using the display-buffer index returned by `0x80034450`, and initializes each packet through helper `0x80033E30`.
+A separate routine at `0x80016708` allocates two packet banks. Each bank contains `40 × item_count` bytes, where the item count is the product of the two tile-grid dimensions calculated into object fields `+0x18` and `+0x19`.
 
-The helper writes:
+For each 40-byte entry it calls `0x80033E30`, which writes:
 - byte `+3 = 9` — DMA tag word count;
 - byte `+7 = 0x2C` — GP0 polygon command.
 
-The caller then fills the packet's colour bytes and vertex coordinates. It writes the four XY pairs at offsets `+8/+10`, `+16/+18`, `+24/+26`, and `+32/+34`, and stores a CLUT value at offset `+14`. UV pairs and the TPage halfword at `+22` are carried through the packet template/descriptor path; their exact source and per-glyph calculation remain open.
+The caller then sets the RGB bytes at `+4..+6) to 128 and copies a halfword from the source descriptor at `+8) into packet offset `+14). The field layout and command agree with a 40-byte `POLY_FT4` packet (a four-vertex textured quadrilateral); the PSX GP0 command table identifies `0x2C` as `POLY_FT4` with nine data words.
 
-GP0 command `0x2C` is the PlayStation flat-shaded, modulated-texture quadrilateral command, named `POLY_FT4` in libgpu. The nine GP0 data words plus the four-byte DMA tag give the 40-byte packet bank stride observed in the executable. This identifies the callback's output as textured-quad packets, not only abstract rectangles.
+Reference: PSX Wiki, GP0 polygon command table: https://psx.wiki/hardware/gpu/gp0-drawing/
 
-Reference: PSX Wiki, GP0 polygon command table (command `0x2C`, nine words, `POLY_FT4`): https://psx.wiki/hardware/gpu/gp0-drawing/
+Important boundary: the current static call trace does **not** establish that routine `0x80016708` is called by the text callback. The text callback at `0x8002EBDC` calls `0x80016448`, and that routine does not call `0x80033E30`; it modifies geometry/state structures and links them with `0x80033DA0`. Therefore, FT4 packets are confirmed in a separate graphics path, but the exact primitive type used for the glyph draw records remains open.
 
 The outer drawing routine then calls `0x80035250` with the current display object. That wrapper:
 1. loads the pointer at object offset `+0x10`;
@@ -247,13 +247,14 @@ The observed path is therefore:
 
 ## Next research tasks
 
-1. Trace where each FT4 packet's UV coordinates and TPage value are assigned, and how the selected CLUT/TPage reference the glyph atlas.
-2. Validate horizontal VRAM address wrapping for the glyph atlas at base X 960 and confirm its actual sampled texture coordinates.
-3. Trace the independent consumer of resource ID 6 / `W_FONT`.
-4. Identify the role of `MFONT` and the optional secondary section in resource ID 5.
-5. Reconcile the LZSS decoder's read-index boundary behaviour at the 1 KiB window edge before treating the offline decoder as a drop-in replacement.
-6. Continue the BIOS B(51h) call-path search.
-7. Trace the XA open/read/playback path; keep the missing sidecar as an explicit external-input blocker.
+1. Establish the primitive type and packet layout used by the text callback's `0x80016448` path; do not infer it from the separate `0x80016708` initializer.
+2. Locate the UV, CLUT, and TPage source for the glyph draw records and validate atlas sampling at base X 960.
+3. Determine whether the separate FT4 packet initializer `0x80016708` participates in text rendering; its call relationship is currently unproven.
+4. Trace the independent consumer of resource ID 6 / `W_FONT`.
+5. Identify the role of `MFONT` and the optional secondary section in resource ID 5.
+6. Reconcile the LZSS decoder's read-index boundary behaviour at the 1 KiB window edge before treating the offline decoder as a drop-in replacement.
+7. Continue the BIOS B(51h) call-path search.
+8. Trace the XA open/read/playback path; keep the missing sidecar as an explicit external-input blocker.
 
 ## Evidence discipline
 
