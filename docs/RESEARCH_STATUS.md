@@ -1084,19 +1084,34 @@ These FT4 findings do not resolve the primitive type or field meanings of the te
 **Inferred:** the four resources are code overlays sharing the fixed destination base. Loading another ID likely replaces the prior image, but ownership/lifetime still needs a caller-level trace.
 
 **Open:** state-2/terminal handling in resources 2–3; map dynamic selector indices to XA ranges and audible content; establish any SPUCNT bit-0 clear external to the known stop routines.
+## 2026-12-09 checkpoint: overlay XA stop path reaches terminal phase 24 and removes callback
+
+**Confirmed from the phase machine and resources 0–3:**
+
+- `0x80014550` only sets phase 20. The XA callback then waits for CD status `Complete` (2) or `DiskError` (5), enters phase 21 (`CdlMute`, command 11), waits, enters phase 23 (`CdlPause`, command 9), waits through phase 24, removes itself with `0x8001300C`, and clears `0x80063AE0` to zero.
+- Eleven overlay call sites to `0x80014550` were inspected: two in resource 0, one in resource 1, three in resource 2, and five in resource 3. Every site polls `0x80014618` until active state zero before continuing.
+- Resource 2 +`0x02238` does a voice event via `0x8002124C`, then stops XA and waits for zero before starting an extent via `0x8001433C` using index/range data from `0x80070764`.
+- Resource 3 +`0x09B08` and +`0x09B68` stop the prior range before calling `0x8001433C` with table-derived extent data. Resource 3 +`0x09BC8` stops the prior range and then calls `0x800212D0(stack_index, 0)` at runtime VA `0x8007599C`.
+- Resource 3 +`0x09748` stops XA before object-owned VAB operations; +`0x143A8` stops XA and then removes a separate overlay callback at `0x80075E64`.
+- The phase-20 stop sequence does not call the SPUCNT bit-0 clear helper. It confirms Mute/Pause + callback removal, not SPUCNT disable.
+
+**Inferred:** resource overlays serialize range ownership by stopping and draining the active XA state machine before switching to another range/extent.
+
+**Open:** map the selector/extent indexes and filter channels to XA sidecar data and logical audio events; establish SPUCNT bit-0 cleanup outside the confirmed stop path; trace the resource-3 timed `0x800144E8` rearm to its initiating request.
 ## Next research tasks
 
-1. Locate a caller or indirect/runtime entry to `0x800212D0` / `0x80014438`; trace the range index, filter channel, and flag values supplied by the game.
-2. Trace resource-2/3 state-2 handling and identify which overlay events reach terminal phase 24 versus calling `0x800144E8` to rearm.
-3. Determine whether external callback/CD completion logic clears `SPUCNT.bit0` on stop/error; the two code-side stop paths do not explicitly clear it. Find any non-direct caller of `0x8001433C`.
-4. Establish the primitive type and packet layout used by the text callback's `0x80016448` path; do not infer it from the separate `0x80016708` initializer.
-5. Decode the text renderer's 44-byte draw records and trace their actual UV, CLUT, and TPage fields to their sources. The confirmed FT4 TPage/CLUT values belong to the separate 40-byte graphics path, not to the text renderer.
-6. Determine whether the separate FT4 packet initializer `0x80016708` participates in text rendering; its call relationship is currently unproven.
-7. Closed for static xrefs: resource ID 6 / `W_FONT` is loaded and stored at `0x80066598`, but no direct reads of that global exist in the executable. Reopen only if a concrete runtime alias or dynamic consumer is identified.
-8. Identify the role of `MFONT` and the optional secondary section in resource ID 5.
-9. Reconcile the LZSS decoder's read-index wrap/boundary semantics at the 1 KiB dictionary edge before treating the offline decoder as a drop-in replacement.
-10. Continue the BIOS B(51h) / `Krom2RawAdd` call-path search.
-11. Keep the `CdReady` Form-1 ring (`0x80040F14` → `0x80041370`) separate from the confirmed CD-ROM XA `CdlReadS`/SPUCNT.bit0 route. Determine whether any of the Form-1 extents have a distinct downstream consumer.
+1. Build a single evidence-backed media manifest joining the 57 XA selector rows, seven resource-4 extent ranges, caller sites, channel filters, flags, and sidecar sector ranges.
+2. Trace dynamic selector indices in resources 1–3 back to their script/event records; preserve unknown names rather than guessing.
+3. Determine whether any external CD/SPU/IRQ completion route clears `SPUCNT.bit0` after the phase-20 stop sequence; current code path shows Mute/Pause/removal but no bit clear.
+4. Trace the resource-3 timer/update call to `0x800144E8` and establish which XA request/phase it rearms.
+5. Establish the primitive type and packet layout used by the text callback's `0x80016448` path; do not infer it from the separate `0x80016708` initializer.
+6. Decode the text renderer's 44-byte draw records and trace their actual UV, CLUT, and TPage fields to their sources. The confirmed FT4 TPage/CLUT values belong to the separate 40-byte graphics path, not to the text renderer.
+7. Determine whether the separate FT4 packet initializer `0x80016708` participates in text rendering; its call relationship is currently unproven.
+8. Closed for static xrefs: resource ID 6 / `W_FONT` is loaded and stored at `0x80066598`, but no direct reads of that global exist in the executable. Reopen only if a concrete runtime alias or dynamic consumer is identified.
+9. Identify the role of `MFONT` and the optional secondary section in resource ID 5.
+10. Reconcile the LZSS decoder's read-index wrap/boundary semantics at the 1 KiB dictionary edge before treating the offline decoder as a drop-in replacement.
+11. Continue the BIOS B(51h) / `Krom2RawAdd` call-path search.
+12. Keep the `CdReady` Form-1 ring (`0x80040F14` → `0x80041370`) separate from the confirmed CD-ROM XA `CdlReadS`/SPUCNT.bit0 route. Determine whether any of the Form-1 extents have a distinct downstream consumer.
 
 ## Evidence discipline
 
