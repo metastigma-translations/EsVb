@@ -166,6 +166,14 @@ References: PsyQ Run-Time Library Reference, `StFreeRing` (10-47), `StGetNext` (
 
 
 
+
+#### Secondary indirect-command dispatcher checked; no proven route to the upload flag
+
+- `0x80046684` is a command-byte dispatcher. It branches on command byte `$a2` and, for selected command IDs, loads a handler pointer from mutable global slots in `0x8007A940–0x8007A968`, then invokes it with `jalr` at `0x8004685C` or `0x8004687C`.
+- The observed command-to-slot mapping is: `0x07 → 0x8007A940`, `0x0A → 0x8007A944`, `0x0B → 0x8007A948`, `0x40 → 0x8007A950`, `0x5B → 0x8007A964`, `0x62 → 0x8007A954`, `0x63 → 0x8007A958`, `0x64 → 0x8007A95C`, `0x65 → 0x8007A960`, `0x79 → 0x8007A968`.
+- A full static-reference scan found no direct `JAL` caller of `0x80046684`, no literal function-pointer value for `0x80046684`/`0x800464E4`/`0x800492D4` in the PS-X EXE, and no store/initializer referencing the ten handler slots at their absolute addresses in the disassembly. Runtime registration through a computed pointer or external data is not ruled out, but no concrete registration has been found.
+- Therefore this command dispatcher is only a possible dynamic dispatch mechanism; there is no evidence that any of its handler slots contain `0x800464E4` or that it can reach `0x800492D4` with a negative argument. Do not use it to overturn the direct-call reachability audit without identifying the slot writer and actual stored target.
+
 #### Reachability audit for the optional SPU upload branch (`0x100` flag)
 
 - `0x8004F264` only calls `0x8004FC44` when stack flag `sp+0x58` is nonzero at `0x8004F6B0–0x8004F6C0`. At entry, that stack flag is set to 1 only when input record halfword/dword field `+4` has bit `0x100` set; the routine then clears that bit from the copied index. This is the guard for the optional SPU RAM upload branch.
