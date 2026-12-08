@@ -849,6 +849,12 @@ The sector offset and span columns are relative to the first extent's base LBA. 
 - Branch unlocks and video/music rewards: https://gamefaqs.gamespot.com/ps/199182-vanguard-bandits/faqs/8384 ; https://gamefaqs.gamespot.com/ps/199182-vanguard-bandits/faqs/9149
 - Reported removal of the Japanese promotional second opening: https://gamefaqs.gamespot.com/ps/199182-vanguard-bandits/faqs/4486
 
+### User-verified comparison of the 11 North American video entries
+
+- The user has personally watched all 11 video entries in the North American BIN and confirms that the visual footage is essentially unchanged; the principal difference is the vocal performance/audio, not a materially different set of visual scenes.
+- Treat this direct viewing as the current comparison result. Do not describe the 11 entries as 11 newly created visual sequences, and do not infer substantial picture-content changes from the blooper/unlock labels alone.
+- For future restoration, prioritize identifying and restoring the distinct vocal/audio versions while preserving the matching visual sequence. This note does not yet assign individual XA audio IDs to song names; the user explicitly paused that mapping.
+
 ## Immediate next action
 
 Continue from the real game-facing callers, not the decoder internals: (1) resolve runtime reachability of XA range setup `0x8001433C`/`0x80014438`, the selector at `0x800212D0`, the Setfilter channel, and XA stop/error behaviour; (2) trace the five callers of VAB wrapper `0x80013C58` and the two callers of voice dispatcher `0x80020D38` to build an event/index-to-asset manifest; (3) find any movie/video trigger and stop/synchronization calls. Target playback assets are modern MP4/H.264/AAC and OGG, so keep decoder implementation out of scope.
