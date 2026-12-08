@@ -917,7 +917,7 @@ The sector offset and span columns are relative to the first extent's base LBA. 
 
 ### Open
 
-- Find how `0x80013AE4` is scheduled or invoked, and trace the indirect/callback path that could reach `0x800212D0`.
+- `0x80013AE4` scheduling is resolved by the event-4 callback registration documented in the next checkpoint. The remaining open item is the game-facing caller or indirect entry to `0x800212D0`.
 - Trace every write to `0x80063AF0` and `0x80063AE0`, including the source of flags bits 0 and 1.
 - Confirm the `SPUCNT.bit0` set/clear lifecycle across successful completion, error, cancellation and callback removal; the examined terminal branch sends `CdlMute`/`CdlPause` and removes the callback but does not itself show the bit being cleared.
 - Establish whether `0x8001433C` is an unused alternate setup path or reached through a non-direct mechanism.
@@ -952,7 +952,9 @@ Checkpoint commits for the XA callback/state-machine work: `docs/HANDOFF.md` —
 - Establish whether alternate range setup `0x8001433C` is used by any non-direct path.
 ## Immediate next action
 
-Resolve the last XA runtime gaps before returning to media mapping: (1) locate the scheduler/indirect caller for `0x80013AE4` and the incoming path to `0x800212D0`; (2) audit writes to `0x80063AF0`/`0x80063AE0` and verify `SPUCNT.bit0` teardown/error handling; (3) establish whether `0x8001433C` is reachable through a non-direct mechanism. The XA stream's queue, command phases, filter arguments and normal terminal branch are now documented. After that, resume the sound-event/resource mapping and movie trigger/synchronization search.
+Resolve the remaining XA runtime gaps: (1) identify the semantic name and cadence of platform event 4 registered by `0x80013088` through `0x800421C0`; (2) find a caller or indirect entry to `0x800212D0`, which should populate queue `0x800639E0` through range setup `0x80014438`; (3) determine whether external callback/CD completion logic clears SPUCNT bit 0 after the stop paths, and look for a non-direct caller of `0x8001433C`. The scheduler root for `0x80013AE4`, callback queue, flag writers and code-side SPUCNT set/clear points are now documented.
+
+Checkpoint commits for this pass: `docs/HANDOFF.md` — `7a0fa2c08187dd9035d70539d7bd3cb8b90c2f5b`; `docs/RESEARCH_STATUS.md` — `172b2e5f5beaf3471679ab722ea7a8615963465d`.
 
 ## Still open
 
