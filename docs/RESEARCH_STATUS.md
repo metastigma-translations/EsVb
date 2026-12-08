@@ -1045,6 +1045,18 @@ These FT4 findings do not resolve the primitive type or field meanings of the te
 **Inferred:** XA state advances in DMA4-completion context rather than a free-running frame loop. The exact frequency depends on DMA4 completion traffic.
 
 **Open:** identify the runtime owner that observes active state 2 and stops/removes the XA callback; locate the caller of `0x800212D0`; determine SPUCNT bit-0 teardown outside the two known stop helpers.
+## 2026-12-09 checkpoint: direct XA selector calls found in container resources
+
+**Confirmed from raw `EPICA.BIN` payload instructions:**
+
+- Extended the xref scan beyond the base EXE to the 292-entry resource index. Seven direct `JAL 0x800212D0` sites exist in code-bearing payloads: five in resource 1 (`+0x03EAC`, `+0x18248`, `+0x18304`, `+0x19BDC`, `+0x19D28`) and two in resource 3 (`+0x09BE4`, `+0x0F1AC`).
+- Argument values include resource-1 literal selector indices 36, 52, and 56, runtime event/state-derived byte indices, and one resource-3 stack-derived halfword index. `$a1` flags are 1 at six observed sites and 0 at the resource-3 stack-index site.
+- Eight direct `JAL 0x8001433C` sites also occur in payload resources 0–3: two in resource 0, two in resource 1, one in resource 2, and three in resource 3. This supersedes the earlier base-EXE-only statement that the alternate extent setup had no caller.
+- Adjacent instructions call known base-EXE routines such as `0x80014618`, `0x800144E8`, `0x80014550`, `0x80014598` and the DSE voice dispatcher `0x80020D38`, supporting the MIPS-code interpretation of these resource regions.
+
+**Inferred:** resource IDs 0–3 contain overlay/code-bearing material that can call fixed-address base-EXE helpers. Exact loading/placement is not yet demonstrated.
+
+**Open:** identify the loader and runtime base for the code-bearing parts of resources 0–3; resolve dynamic selector-index sources; map ranges to audio events; trace the state-2 completion owner and callback teardown.
 ## Next research tasks
 
 1. Locate a caller or indirect/runtime entry to `0x800212D0` / `0x80014438`; trace the range index, filter channel, and flag values supplied by the game.
