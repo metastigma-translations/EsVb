@@ -221,9 +221,9 @@ The helper writes:
 - byte `+3 = 9` — DMA tag word count;
 - byte `+7 = 0x2C` — GP0 polygon command.
 
-The caller then fills the packet's colour bytes and vertex coordinates. It writes the four XY pairs at offsets `+8/+10`, `+16/+18`, `+24/+26), and `+32/+34`, and stores a CLUT value at offset `+14`. UV pairs and the TPage halfword at `+22` are carried through the packet template/descriptor path; their exact source and per-glyph calculation remain open.
+The caller then fills the packet's colour bytes and vertex coordinates. It writes the four XY pairs at offsets `+8/+10`, `+16/+18`, `+24/+26`, and `+32/+34`, and stores a CLUT value at offset `+14`. UV pairs and the TPage halfword at `+22` are carried through the packet template/descriptor path; their exact source and per-glyph calculation remain open.
 
-GP0 command `0x2C) is the PlayStation flat-shaded, modulated-texture quadrilateral command, named `POLY_FT4` in libgpu. The nine GP0 data words plus the four-byte DMA tag give the 40-byte packet bank stride observed in the executable. This identifies the callback's output as textured-quad packets, not only abstract rectangles.
+GP0 command `0x2C` is the PlayStation flat-shaded, modulated-texture quadrilateral command, named `POLY_FT4` in libgpu. The nine GP0 data words plus the four-byte DMA tag give the 40-byte packet bank stride observed in the executable. This identifies the callback's output as textured-quad packets, not only abstract rectangles.
 
 Reference: PSX Wiki, GP0 polygon command table (command `0x2C`, nine words, `POLY_FT4`): https://psx.wiki/hardware/gpu/gp0-drawing/
 
