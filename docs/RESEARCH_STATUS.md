@@ -1009,10 +1009,23 @@ These FT4 findings do not resolve the primitive type or field meanings of the te
 **Inferred:** DMA4 completion provides the callback dispatch point for the pending range-state work. The exact DMA4 transfer/game action that triggers each callback during normal play is not identified yet.
 
 **Open:** concrete DMA4 transfer producers and their relationship to the queued XA state machine; caller/indirect entry for `0x800212D0`; possible external SPUCNT bit-0 clear on stop/error; non-direct entry to `0x8001433C`.
+## 2026-12-09 checkpoint: VAB body upload is a confirmed DMA4 producer
+
+**Confirmed from direct call sites and disassembly:**
+
+- `0x80013C58` calls `0x8004D7F4` for VAB body transfer. `0x8004D7F4` calls `0x80050074(0)` to clear transfer-state global `0x80063204`, then calls `0x8004FFB4`; `0x8004FFB4` has its only direct caller at `0x8004D864` and its only direct transfer-helper call at `0x8004FFDC` to `0x8004E2A8`.
+- `0x8004E2A8` checks `0x80063204`; with the VAB path's cleared value, it invokes `0x8004E028` operations 2, 1, 3. Operation 3 programs DMA4 MADR/BCR/CHCR through `0x800631EC`/`0x800631F0`/`0x800631F4`, with source body pointer and size. This is a normal VAB body-transfer path, not only the optional `0x8004FC44` upload branch.
+- After the body transfer, `0x80013C58` calls `0x8004D8B4(1)`; `0x8004D8B4` calls `0x800500A4(1)`, which polls BIOS B(0x0B) `TestEvent` using handle `0x80063170`. That event was opened as class `0xF0000009`, spec `0x20`, mode `0x2000`. This BIOS SPU event wait is separate from the DMA controller's channel-4 completion callback.
+- The DMA4 completion path dispatches `0x80013AE4` → queue `0x800639E0`; the XA state-machine callback `0x80013F88` is inserted in that queue by `0x80014438`. VAB body transfers therefore provide a confirmed DMA4 completion source for advancing already-queued XA state work.
+- Optional `0x8004FC44` remains separate: it is only called by `0x8004F264` and is guarded by input record `+4` bit `0x100`; current known direct callers do not prove that bit is supplied. `0x8004E32C` also contains operation-3 code but has no direct caller.
+
+**Inferred:** VAB bank loads can drive the DMA4 callback queue and thereby advance the CD-XA range state machine when it has been queued. The game-side schedule and selector that starts an XA range are still not identified.
+
+**Open:** caller/indirect entry for `0x800212D0`; persistence/removal timing of the queued XA callback across VAB transfers; out-of-line SPUCNT bit-0 cleanup; any non-direct caller of `0x8001433C`.
 ## Next research tasks
 
-1. Trace DMA4 transfer producers and identify the SPU DMA completions that invoke the queued XA range-state callback `0x80013F88`.
-2. Locate a caller or indirect/runtime entry to `0x800212D0` / `0x80014438`; the scheduler and DMA4 callback path are established, but the range-start producer is not.
+1. Locate a caller or indirect/runtime entry to `0x800212D0` / `0x80014438`; VAB body DMA4 completions are now a confirmed producer of the callback queue, but the range-start producer and channel arguments remain unknown.
+2. Establish whether `0x80013F88` remains queued across multiple VAB body transfers and identify exactly when it is removed.
 3. Determine whether external callback/CD completion logic clears `SPUCNT.bit0` on stop/error; the two code-side stop paths do not explicitly clear it. Find any non-direct caller of `0x8001433C`.
 5. Establish the primitive type and packet layout used by the text callback's `0x80016448` path; do not infer it from the separate `0x80016708` initializer.
 6. Decode the text renderer's 44-byte draw records and trace their actual UV, CLUT, and TPage fields to their sources. The confirmed FT4 TPage/CLUT values belong to the separate 40-byte graphics path, not to the text renderer.
