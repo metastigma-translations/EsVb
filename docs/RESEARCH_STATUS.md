@@ -502,6 +502,19 @@ References: PSX Wiki, [XA Audio](https://psx.wiki/hardware/cd-rom/xa-audio/) (fi
 - This state-machine `CdlReadS` branch is separate from the `CdlReadS` setup sequence inside `0x80040E90`. That other function also has no confirmed caller and its channel-3 callback registration is gated by the statically zero INTR method slot at `0x80062E88`. Do not merge the two paths into one active audio pipeline without a demonstrated caller.
 - `CdlSetfilter` is compatible with the XA sidecar's file-number convention (the sidecar sectors use file number 1); however, because the state machine's runtime reachability and caller-selected channel are unresolved, this does not yet prove that any specific XA audio channel (0–7) is selected during playback.
 
+
+### CD-ROM XA audio is routed through SPU CD input (SPUCNT bit 0)
+
+- This is a distinct, instruction-level link between the range-service state machine and the SPU audio path. At `0x8001411C–0x80014128`, state 7 calls `0x80047384` with `$a0=0`, `$a1=0`, `$a2=1`; immediately afterward, at `0x8001412C`, it issues CD command `0x1B` (`CdlReadS`) through `0x8003E018`.
+- `0x80047384` builds an SPU-control operation record and forwards it to `0x800501A4`. For arguments `(0,0,1)`, it sets operation flag `0x200` and writes value `1` into record offset `+0x18` (the third argument).
+- In `0x800501A4`, flag `0x200` selects the operation that reads the current halfword at hardware-register block pointer `0x800631E8 + 0x1AA`, changes bit 0 according to record field `+0x18`, and writes the result back. The register pointer is initialized to `0x1F801C00`; therefore this is physical register `0x1F801DAA`, the PS1 SPU Control register (`SPUCNT`). With `(0,0,1)`, the code sets `SPUCNT.bit0`; with `(0,0,0)`, it clears it.
+- Both range setup functions `0x8001433C` and `0x80014438` call `0x80047384(0,0,0)` during setup, clearing CD audio input before preparing the stream. Later the state machine's state-7 path calls `(0,0,1)` immediately before `CdlReadS`, enabling CD audio for the read phase.
+- Combining the instruction-level sequence: state 0 sends `CdlSetmode` (`0x0E`, mode byte `0xC8`); state 2 sends `CdlSetfilter` (`0x0D`) with file byte `1` and channel byte `(u8)0x80063AE8`; state 4 sends `CdlDemute` (`0x0C`); state 6 prepares/sends `CdlSetloc` (`0x02`); state 7 enables `SPUCNT.bit0` and issues `CdlReadS` (`0x1B`). Later states query location/status and contain Mute/Pause/SeekL handling. The code therefore implements a CD-ROM filtered audio-read path routed to the SPU's CD-audio input.
+- The XA sidecar independently confirms audio sectors with file number `1`, submode `0x64`, and coding byte `0x01` (stereo, 37.8 kHz, 4-bit XA ADPCM). The Setfilter file byte therefore matches the actual sidecar file number. The selected channel still comes from the caller-supplied `$a2` and is not yet resolved to a specific one of XA channels 0–7.
+- This path does **not** require the game's conditional SPU RAM DMA branch at `0x8004FC44` / staging source `0x80063258`: SPUCNT bit 0 enables the CD audio input for CD-DA and XA-ADPCM, i.e. the decoded CD audio stream enters the SPU through its dedicated CD input. Keep this separate from the optional sound-RAM DMA/upload mechanism and from the generic Form-1 2,016-byte sector ring.
+- **Runtime reachability boundary:** the audio-read sequence is confirmed within `0x80013F88`, and setup functions `0x8001433C`/`0x80014438` register that state machine. However, static direct-call analysis still finds no caller for `0x8001433C`; `0x80014438` is called by `0x800212D0`, whose own runtime entry is unresolved. The executable therefore contains the CD-XA-to-SPU control path, but actual invocation by the supplied game's runtime remains unproven until a setup caller is found.
+
+Hardware reference: PSX-SPX documents `SPUCNT` at `1F801DAA`, bit 0 as “CD Audio Enable” and explicitly lists CD-DA and XA-ADPCM: https://psx-spx.consoledev.net/psx-spx.pdf#page=100 . Its CD-ROM command reference describes `CdlMute`/`CdlDemute` effects on both CD-DA and XA-ADPCM: https://github.com/psx-spx/psx-spx.github.io/blob/master/docs/cdromdrive.md .
 ### CD-ROM command API table and current `Setfilter` / `ReadS` call-site audit
 
 - Global table `0x80061984` contains 28 command-name pointers indexed by CD command ID. Directly decoded entries include index `0x0D` = CdlSetfilter, index `0x0E` = CdlSetmode, index `0x06` = CdlReadN, and index `0x1B` = CdlReadS. This is a diagnostic command-name table, not by itself evidence that a command is issued.
@@ -780,14 +793,16 @@ These FT4 findings do not resolve the primitive type or field meanings of the te
 
 ## Next research tasks
 
-1. Establish the primitive type and packet layout used by the text callback's `0x80016448` path; do not infer it from the separate `0x80016708` initializer.
-2. Decode the text renderer's 44-byte draw records and trace their actual UV, CLUT, and TPage fields to their sources. The confirmed FT4 TPage/CLUT values belong to the separate 40-byte graphics path, not to the text renderer.
-3. Determine whether the separate FT4 packet initializer `0x80016708` participates in text rendering; its call relationship is currently unproven.
-4. Trace the independent consumer of resource ID 6 / `W_FONT`.
-5. Identify the role of `MFONT` and the optional secondary section in resource ID 5.
-6. Reconcile the LZSS decoder's read-index boundary behaviour at the 1 KiB window edge before treating the offline decoder as a drop-in replacement.
-7. Continue the BIOS B(51h) call-path search.
-8. Trace the registered `CdReady` callback `0x80040F14` → `0x80041370`, recover the sector-ring record format and channel/subheader routing, then establish which resource-ID-4 extents feed it and whether any sectors proceed to XA ADPCM decoding and SPU transfer. The sidecar itself is available.
+1. Establish the runtime caller/entry path for range setup APIs `0x8001433C` and `0x80014438`; identify the caller-supplied `$a2` Setfilter channel and the channel/extent selected for each CD-XA stream.
+2. Trace the shutdown/error path that clears `SPUCNT.bit0` or stops the filtered `CdlReadS` stream; confirm the ordering against the Mute/Pause/SeekL states.
+3. Establish the primitive type and packet layout used by the text callback's `0x80016448` path; do not infer it from the separate `0x80016708` initializer.
+4. Decode the text renderer's 44-byte draw records and trace their actual UV, CLUT, and TPage fields to their sources. The confirmed FT4 TPage/CLUT values belong to the separate 40-byte graphics path, not to the text renderer.
+5. Determine whether the separate FT4 packet initializer `0x80016708` participates in text rendering; its call relationship is currently unproven.
+6. Closed for static xrefs: resource ID 6 / `W_FONT` is loaded and stored at `0x80066598`, but no direct reads of that global exist in the executable. Reopen only if a concrete runtime alias or dynamic consumer is identified.
+7. Identify the role of `MFONT` and the optional secondary section in resource ID 5.
+8. Reconcile the LZSS decoder's read-index boundary behaviour at the 1 KiB window edge before treating the offline decoder as a drop-in replacement.
+9. Continue the BIOS B(51h) call-path search.
+10. Keep the `CdReady` Form-1 ring (`0x80040F14` → `0x80041370`) separate from the confirmed CD-ROM XA `CdlReadS`/SPUCNT.bit0 route. Determine whether any of the Form-1 extents have a distinct downstream consumer.
 
 ## Evidence discipline
 
