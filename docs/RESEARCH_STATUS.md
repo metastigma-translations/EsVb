@@ -70,16 +70,30 @@ References: PSX Wiki, CD-ROM disc format: https://psx.wiki/hardware/cd-rom/disc-
 - Reference for the BIOS call number: PSX Wiki, BIOS B Functions: https://psx.wiki/system/bios/b-functions/ ; psx-spx, BIOS Function Summary (B(07h) = DeliverEvent): https://psx-spx.consoledev.net/ps1/kernelbios/.
 - Direct-call search found 0x80014438 called at 0x80021338; 0x8001433C had no direct JAL call site in the executable. Do not infer its caller from proximity or from the callback table.
 
-### BIOS ownership of the CD-ROM events and separate SPU IRQ path
+### Confirmed `CdSync` / `CdReady` API identity and sector-ready consumer
 
-- `0x8003DCA4` and `0x8003DCCC` issue BIOS B(07) `DeliverEvent` for class `0xF0000003`, specs `0x20` and `0x40`. These are not missing game-side `OpenEvent` registrations: the PS1 BIOS internally opens five CD-ROM events for this class, including both specs.
-- The published BIOS event summary describes `0xF0000003/0x0010` as CD-ROM DMA completion and `0xF0000003/0x0080` as CD-ROM INT4/end-of-disc. It leaves `/0x0020` unknown and calls `/0x0040` a dead feature delivered only by unused functions. Therefore the exact semantic difference between the two callbacks in this executable remains open; do not rename them as audio-ready or audio-complete callbacks.
-- The application's `OpenEvent` calls elsewhere are separate device paths: `0x8004DA1C` opens class `0xF0000009`, spec `0x20`, mode `0x2000`, no callback; the returned descriptor is stored at `0x80063170`. BIOS class `0xF0000009` is the SPU interrupt class.
-- `0x8004FC44` uses that saved descriptor with BIOS B(0A) `WaitEvent` while transferring data in chunks no larger than `0x400` bytes. Its operation helper `0x8004E028` accesses the hardware register block through pointer `0x800631E8`, including halfword offsets `+0x1A6` and `+0x1AA`. These offsets correspond to SPU `TSA` (transfer start address, physical `0x1F801DA6`) and `ATTR`/SPU control (`0x1F801DAA`); the path is SPU RAM transfer synchronization, not the CD-ROM decoder event path.
-- The eight events opened by `0x80052BC0` are memory-card events: four `0xF4000001` specs (`0x0004`, `0x8000`, `0x0100`, `0x2000`) and four `0xF0000011` specs with the same values. Their handlers at `0x80052AE4`–`0x80052B70` set memory-card completion/error flags at `0x8007BD68`–`0x8007BD84`. They are unrelated to the CD-XA subheader callbacks.
-- Boundary: this proves a separate SPU RAM transfer/wait path exists, but does not yet prove that any of the seven XA extents are consumed by it or that it performs XA ADPCM decoding.
+- `0x8003DE74` is a thin wrapper around `0x8003EA1C`; `0x8003DE94` is a thin wrapper around `0x8003EC9C`.
+- The functions identify themselves through diagnostic labels: `0x8003EA1C` sets the current operation name to `CD_sync` (string VA `0x80012494`); `0x8003EC9C` sets it to `CD_ready` (string VA `0x8001249C`). Their argument and return handling matches PsyQ `CdSync(mode, result)` and `CdReady(mode, result)` respectively.
+- `0x8003DCA4` and `0x8003DCCC` are the low-level BIOS event-delivery callbacks used by the CD subsystem: they call BIOS B(07) `DeliverEvent` for class `0xF0000003`, specs `0x20` and `0x40`. The corresponding callback slots are at `0x8006195C` and `0x80061960`; setters/getters are `0x8003DEB4` and `0x8003DEC8`. The callback slots are not audio decoder functions.
+- PsyQ's Run-Time Library Reference defines `CdReady(mode, result)` as a sector-buffer readiness query following `CdRead2` / `CdControl(CdlReadS or CdlReadN)`: mode 0 blocks until the sector buffer becomes ready or errors; mode 1 returns the current status immediately. The optional result pointer addresses an 8-byte status/result buffer. `CdSync` similarly waits for or polls command completion. The manual explicitly says ready data must be copied out with `CdGetSector()` before the one-sector buffer is overwritten.
 
-References: PSX Wiki, [BIOS Events](https://psx.wiki/system/bios/events/) and psx-spx, [BIOS Event Summary](https://psx-spx.consoledev.net/ps1/kernelbios/event-summary/) (BIOS-owned `F0000003` events and documented specs); psx-spx, [SPU](https://psx-spx.consoledev.net/soundprocessingunitspu/) (TSA / SPUCNT register addresses).
+#### Call-site evidence
+
+- `0x80013F88` calls `CdSync(1, sp+0x18)`, then dispatches the returned status through its 27-entry state table. This is a nonblocking CD-command status poll inside the sector-range service state machine, not a sector decoder.
+- `0x80014BBC` and `0x80014C34` also call `CdSync(1, sp+0x10)`. They branch on returned statuses and update the service state at `0x800664DC` (including states 6, 8, and 1); the exact higher-level meanings of those states remain open.
+- `0x80014854` and `0x800149B4` call `CdReady(0, NULL)` and test for return value 1. On the ready path, the caller transfers three words from the CD sector buffer into a small staging area through `0x8003E2B8` (which invokes the hardware transfer routine `0x8003F950`), then `0x8003E440` converts the three packed-BCD minute/second/frame bytes to a sector-position value. The first call site is the raw indexed-resource loader; the second is in the compressed-resource path.
+- `0x80040E90` installs callback `0x80040F14` into the `CdReady` callback slot `0x80061960` through setter `0x8003DEC8`. The registered wrapper at `0x80040F14` calls `0x80041370`.
+- `0x80041370` performs `CdReady(1, sp+0x30)`, reads the returned status/result bytes, and then updates a sector-ring/buffer structure. Its ready-path copies are routed through `0x80041C8C` (a word-copy helper) or `0x80041CB8` (a second hardware/buffer transfer routine). This is the first confirmed application callback that runs on the `CdReady` path and consumes per-sector state.
+- The exact ring-buffer record format, channel/subheader routing, the mapping from the seven resource-ID-4 extents to this callback, and any subsequent XA ADPCM decode/SPU submission are still open. Do not equate `CdReady` or `0x80041370` with the XA decoder.
+
+References: PsyQ Run-Time Library Reference, `CdReady` and `CdReadyCallback` definitions: https://psx.arthus.net/sdk/Psy-Q/DOCS/LibRef47.pdf#page=705 and https://psx.arthus.net/sdk/Psy-Q/DOCS/LibRef47.pdf#page=706 ; PsyQ Run-Time Library Overview, sector-buffer status and `CdGetSector` timing: https://psx.arthus.net/sdk/Psy-Q/DOCS/LibOver47.pdf#page=185 ; PSX Wiki, [CD/Streaming Library](https://psx.wiki/sdk/psy-q/libcd/).
+
+### Separate SPU IRQ / RAM-transfer path
+
+- `0x8004DA1C` opens class `0xF0000009`, spec `0x20`, mode `0x2000`, with no callback; the returned descriptor is stored at `0x80063170`. This is the SPU interrupt class.
+- `0x8004FC44` uses that saved descriptor with BIOS B(0A) `WaitEvent` while transferring data in chunks no larger than `0x400` bytes. Its operation helper `0x8004E028` accesses the hardware register block through pointer `0x800631E8`, including halfword offsets `+0x1A6` and `+0x1AA` (SPU transfer address/control registers).
+- The eight events opened by `0x80052BC0` are memory-card events: four `0xF4000001` specs (`0x0004`, `0x8000`, `0x0100`, `0x2000`) and four `0xF0000011` specs with the same values. Their handlers at `0x80052AE4`–`0x80052B70` set memory-card completion/error flags at `0x8007BD68`–`0x8007BD84`. They are unrelated to CD-XA sector-ready processing.
+- Boundary: the SPU IRQ/RAM-transfer code is a separate path. No instruction-level link has yet connected it to the XA extent-ring consumer or established XA ADPCM decode output.
 ## Boot executable facts
 
 | Field | Value |
@@ -323,7 +337,7 @@ These FT4 findings do not resolve the primitive type or field meanings of the te
 5. Identify the role of `MFONT` and the optional secondary section in resource ID 5.
 6. Reconcile the LZSS decoder's read-index boundary behaviour at the 1 KiB window edge before treating the offline decoder as a drop-in replacement.
 7. Continue the BIOS B(51h) call-path search.
-8. Trace the XA open/read/playback path, sector scheduling, and the role of the interleaved Form 1 data and zero-submode sectors. The sidecar itself is now available.
+8. Trace the registered `CdReady` callback `0x80040F14` → `0x80041370`, recover the sector-ring record format and channel/subheader routing, then establish which resource-ID-4 extents feed it and whether any sectors proceed to XA ADPCM decoding and SPU transfer. The sidecar itself is available.
 
 ## Evidence discipline
 
