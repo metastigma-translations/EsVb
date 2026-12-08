@@ -1039,9 +1039,30 @@ Callback-slot follow-up commits: `docs/HANDOFF.md` — `6ce95d98d9214f17c3033226
 
 - Search other state/event tables and runtime-provided callback registrations for a path to `0x800212D0`; keep the static absence result scoped to direct code references and the inspected `0x8005A7B4` dispatch table.
 - Continue tracing queue `0x800639E0` lifetime across VAB DMA4 completions and the SPUCNT bit-0 clear on stop/error.
+## 2026-12-09 checkpoint: persistent lifetime of XA range callback across DMA4 IRQs
+
+### Confirmed
+
+- `0x80012F1C` registers `0x80013F88` into `0x800639E0` as a 12-byte record `{function,arg,flags}`. When called with `$a2=1`, it stores flags value `3` at record offset `+8` (active bit 0 + persistent bit 1). The callback argument is zero.
+- `0x80012E94(queue)` tests flag bit 0 before invoking the record's function pointer with its saved argument. After the call it reloads the flags and tests bit 1; when bit 1 is set, it does not clear the record. Only nonpersistent records have their `+8` flags word zeroed automatically.
+- Therefore the XA state-machine callback remains registered across successive DMA4 completion dispatches. Each invocation of DMA4 handler `0x80013AE4` calls `0x80012E94(0x800639E0)`, so every DMA4 interrupt while the XA callback is queued gives `0x80013F88` another state-machine step.
+- The XA callback is explicitly removed by `0x8001300C(0x80013F88)`, which scans the four entries in `0x800639E0` and clears the matching entry's flags at `+8`. Proven code paths include terminal state-machine phase 24 (`0x800142D0`) and the stop helper `0x80014560` (`0x8001456C`).
+- Setup functions `0x8001433C` and `0x80014438` only call `0x80012F1C` when active-state global `0x80063AE0` is zero. They then set it to 1. This prevents a second registration while the XA state machine is active.
+- The completion phase 26 sets active-state global `0x80063AE0=2` at `0x80014318`; that store alone does not remove the persistent callback. Removal is a separate explicit action through `0x8001300C`. The precise game-side code that handles active state 2 and requests stop remains open.
+- With VAB body transfer confirmed as a DMA4 producer, the callback chain is now fully described through the repeated-poll boundary: VAB/SPU body transfer starts DMA4 → DICR channel-4 completion → CPU IRQ3 dispatcher `0x80042A2C` → per-channel callback `0x80013AE4` → persistent deferred queue `0x800639E0` → XA state-machine callback `0x80013F88`.
+
+### Inferred
+
+- The XA command state machine advances in DMA4-completion service context, rather than from an independent frame timer. The number of XA state steps per wall-clock interval therefore depends on DMA4 completion activity. The game-facing stream-start and stop orchestration is not yet identified.
+
+### Open
+
+- Find the game-facing caller/indirect entry to selector `0x800212D0`, and identify when it fills the persistent queue with a particular range/channel.
+- Find the caller or runtime owner that reacts to `0x80063AE0==2` and invokes `0x8001300C` / `0x80014560`; establish how the XA callback is stopped after completion.
+- Determine whether a distinct external SPU/CD completion path clears `SPUCNT.bit0` after normal stop/error; the two code-side stop paths do not call the bit-clear helper.
 ## Immediate next action
 
-Resolve the remaining XA runtime gaps: (1) continue searching other state/event tables and runtime-provided callback registrations for `0x800212D0`; the nearby `0x8005A7B4` dispatch candidate was excluded; (2) establish whether `0x80013F88` remains queued across successive VAB body DMA4 completions and exactly when it is removed; (3) determine whether external callback/CD completion logic clears SPUCNT bit 0 after stop/error, and whether `0x8001433C` has any non-direct caller.
+Resolve the remaining XA runtime gaps: (1) continue searching other state/event tables and runtime-provided callback registrations for `0x800212D0`; the nearby `0x8005A7B4` dispatch candidate was excluded; (2) find the runtime owner that reacts to `0x80063AE0==2` and invokes callback removal after XA completion; (3) determine whether external callback/CD completion logic clears SPUCNT bit 0 after stop/error, and whether `0x8001433C` has any non-direct caller.
 
 VAB body-DMA evidence commits: `docs/HANDOFF.md` — `f3a43e6e3b54622fa940d5303016d267ccd84f87`; `docs/RESEARCH_STATUS.md` — `d814e56a83dd0038e8b419a94c39e55f90ff7422`.
 Indirect-dispatch candidate checkpoint commits: `docs/HANDOFF.md` — `d9e39aa3a1b64e1e57f05ec353165361890ea3f1`; `docs/RESEARCH_STATUS.md` — `62bef34d0687cbb82e42b461970f6ed587528bbe`.
