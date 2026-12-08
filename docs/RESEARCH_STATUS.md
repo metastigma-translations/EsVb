@@ -235,9 +235,9 @@ For both observed initializers, descriptor `+10=960` and `+12=256`. Those are th
 
 `0x80031348` is the wrapper used by `0x8001EBDC`. Its instructions:
 1. pass the debug/API label pointer at `0x80011E68) to the graphics logging helper `0x80031104);
-2. load the graphics-backend interface pointer from global `0x8006C26C);
-3. load the backend method at interface offset `+8);
-4. call that method with the rectangle descriptor, operation value `8), and the glyph-cache source pointer.
+2. load the graphics-backend interface pointer from global `0x8006C26C`;
+3. load the backend method at interface offset `+8`;
+4. call that method with the rectangle descriptor, operation value `8`, and the glyph-cache source pointer.
 
 The string at virtual address `0x80011E68` is exactly `LoadImage`. The rectangle is four 16-bit fields (x, y, width, height), and the source pointer is advanced in 84-byte glyph slots. This identifies the game's glyph-cache flush as a LoadImage operation to the graphics backend, rather than only construction of abstract draw records.
 
