@@ -921,6 +921,8 @@ The sector offset and span columns are relative to the first extent's base LBA. 
 - Trace every write to `0x80063AF0` and `0x80063AE0`, including the source of flags bits 0 and 1.
 - Confirm the `SPUCNT.bit0` set/clear lifecycle across successful completion, error, cancellation and callback removal; the examined terminal branch sends `CdlMute`/`CdlPause` and removes the callback but does not itself show the bit being cleared.
 - Establish whether `0x8001433C` is an unused alternate setup path or reached through a non-direct mechanism.
+Checkpoint commits for the XA callback/state-machine work: `docs/HANDOFF.md` — `a481d0f8fe59d001c41d5ff0f54538da42769506`; `docs/RESEARCH_STATUS.md` — `8dd2a5aa7dc071e337046d7e5f21a8af16b5aaa2`. The next concrete target is to locate the scheduling root for `0x80013AE4` and any indirect/runtime caller of `0x800212D0`, then trace writers of `0x80063AF0`/`0x80063AE0` and `SPUCNT.bit0` cleanup.
+
 ## Immediate next action
 
 Resolve the last XA runtime gaps before returning to media mapping: (1) locate the scheduler/indirect caller for `0x80013AE4` and the incoming path to `0x800212D0`; (2) audit writes to `0x80063AF0`/`0x80063AE0` and verify `SPUCNT.bit0` teardown/error handling; (3) establish whether `0x8001433C` is reachable through a non-direct mechanism. The XA stream's queue, command phases, filter arguments and normal terminal branch are now documented. After that, resume the sound-event/resource mapping and movie trigger/synchronization search.
