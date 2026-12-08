@@ -967,10 +967,25 @@ These FT4 findings do not resolve the primitive type or field meanings of the te
 **Inferred:** persistent callback registration plus phase polling, `CdlReadS`, `CdlGetlocL`, and loop handling form the intended XA stream scheduler.
 
 **Open:** identify the scheduling root for `0x80013AE4`; resolve any indirect caller of `0x800212D0`; find all writers of XA flags and active-state globals; prove `SPUCNT.bit0` cleanup on normal stop, error and cancellation. The current disassembly of the terminal Mute/Pause branch does not itself show a `SPUCNT.bit0` clear.
+## 2026-12-09 checkpoint: XA service callback registration and SPUCNT writes
+
+**Confirmed:**
+
+- Boot entry `0x80042D24` calls initialization routine `0x80012B14`; that routine calls `0x80013088` at `0x80012B54`. A second initialization path calls the same routine at `0x80012CE8`.
+- `0x80013088` clears all four callback flags in both `0x80063A10` and `0x800639E0`, then passes callback pointer `0x80013AE4` to `0x800421C0`. Wrapper `0x800421C0` invokes the platform interface method at object offset `+0x14` with arguments `{event/type=4, callback=0x80013AE4}`. The label/cadence of event 4 remains unknown.
+- `0x80013AE4` dispatches queue `0x800639E0` by calling `0x80012E94` and increments `0x8006354C`. Ordinary frame/update code `0x80012D80` separately dispatches queue `0x80063A10`. This resolves the service scheduler root previously marked open, but does not establish a producer for range setup `0x800212D0`.
+- Flag writes: `0x80063AF0` receives caller flags at `0x800143F4` or `0x800144B0`; `0x800144E8` clears bit 0 at `0x80014508`. Bit 1 is read at `0x80014224` for looping. Active flag `0x80063AE0` is set at `0x80014410` / `0x800144CC`, set to 2 at `0x80014318`, and cleared at `0x800142E0` / `0x8001458C`. Phase `0x80063AE4` is set by the state machine at `0x80014320`, reset by setup at `0x800143E8` / `0x800144A4`, and adjusted by helper `0x800144E8` (phases 26→7 and 25→5); `0x80014550` sets phase 20.
+- `0x80047384` generates a `0x200` operation for `(a0=0,a1=0)` and calls `0x800501A4`, which performs read-modify-write on SPUCNT at `*(u32*)0x800631E8 + 0x1AA = 0x1F801DAA`: `a2=1` sets bit 0; `a2=0` clears it. Its only direct call sites are `0x80014124` (set immediately before `CdlReadS`), `0x800143C4` and `0x80014480` (both setup clears).
+- Normal state-machine termination (`CdlMute` → `CdlPause` → callback removal → active clear) and stop helper `0x80014560` (callback removal → `CdlPause` → active clear) do not call the SPUCNT clear helper. No code-side bit-0 clear is present in those paths.
+
+**Inferred:** event 4 is the periodic/service trigger for the `0x800639E0` callback queue, but its exact timing is not proven. Because the start path explicitly sets SPUCNT bit 0 and the examined stop paths do not clear it, do not assume it is disabled by Mute/Pause alone.
+
+**Open:** identify event 4; find runtime/indirect entry to `0x800212D0`; determine whether external service or hardware cleanup clears SPUCNT after a stopped/failed stream; find any non-direct caller of `0x8001433C`.
 ## Next research tasks
 
-1. Locate the scheduling root for `0x80013AE4` and the indirect/runtime caller of `0x800212D0`; confirm whether the `0x800639E0` callback queue is reached during a normal session.
-2. Trace all writers of `0x80063AF0` and `0x80063AE0`; prove `SPUCNT.bit0` cleanup on normal stop, error and cancellation, and establish the source of the SeekL/loop flags.
+1. Identify the semantic name and cadence of platform event 4 registered by `0x80013088` through `0x800421C0`.
+2. Locate a caller or indirect/runtime entry to `0x800212D0` / `0x80014438` so the registered `0x800639E0` queue can receive an actual XA stream state machine.
+3. Determine whether external callback/CD completion logic clears `SPUCNT.bit0` on stop/error; the two code-side stop paths do not explicitly clear it. Find any non-direct caller of `0x8001433C`.
 3. Establish the primitive type and packet layout used by the text callback's `0x80016448` path; do not infer it from the separate `0x80016708` initializer.
 4. Decode the text renderer's 44-byte draw records and trace their actual UV, CLUT, and TPage fields to their sources. The confirmed FT4 TPage/CLUT values belong to the separate 40-byte graphics path, not to the text renderer.
 5. Determine whether the separate FT4 packet initializer `0x80016708` participates in text rendering; its call relationship is currently unproven.
