@@ -973,9 +973,33 @@ Checkpoint commits for the XA callback/state-machine work: `docs/HANDOFF.md` —
 - The game-facing incoming path to XA selector `0x800212D0` remains unresolved; registering the queue dispatcher does not itself populate that queue with an XA stream.
 Callback-slot follow-up commits: `docs/HANDOFF.md` — `6ce95d98d9214f17c303322649e9f7448f79437f`; `docs/RESEARCH_STATUS.md` — `3f02a373e96b3436c8a588d66b12d8b6ddf2dad5`.
 
+## 2026-12-09 correction: the callback slot is DMA4/SPU, not a generic event
+
+### Confirmed from PS-X EXE data and MIPS code
+
+- Static data at `0x80062EA4` contains pointer `0x80062E84`, the local interrupt-interface method table. The adjacent hardware pointers are initialized in the EXE: `0x80062EA8 = 0x1F801070` (`I_STAT`), `0x80062EAC = 0x1F801074` (`I_MASK`), `0x80062EB0 = 0x1F8010F0` (`DPCR`), and `0x80062EF4 = 0x1F8010F4` (`DICR`). This supersedes the earlier statement that these pointer globals had no EXE initializer.
+- The method at interface offset `+0x08` is `0x8004256C`; it registers/unregisters handlers in the CPU IRQ callback array at `0x80061E20 + irq_index*4` and updates the CPU `I_MASK` through `0x80062EAC`. The wrapper is `0x80042160`.
+- The method at interface offset `+0x14` is `0x80042BAC`, installed by `0x800422C4` at `0x8004236C`; it registers/unregisters per-DMA-channel callbacks in the eight-slot table at `0x80062EF8 + dma_channel*4` and updates DICR at the address pointed to by `0x80062EF4`. The wrapper is `0x800421C0`.
+- `0x800429E0` initializes the DMA callback table (`0x80062EF8`, eight 32-bit slots), clears DICR, then registers `0x80042A2C` for CPU IRQ index 3 by calling `0x80042160(3, 0x80042A2C)`. CPU IRQ index 3 is the DMA-controller IRQ. The IRQ callback dispatcher is thus installed from the actual interrupt-subsystem initialization path, not guessed from a `JAL` to `0x80042A2C`.
+- `0x80042A2C` reads DICR through `0x80062EF4`, tests bits 24–30, acknowledges each pending channel flag by writing its bit back (write-one-to-clear), and dispatches the corresponding per-channel handler through the slot table at `0x80062EF8 + index*4`.
+- `0x80013088` calls `0x800421C0(4, 0x80013AE4)`. Since this is the `0x80042BAC` DMA callback method, this registers `0x80013AE4` specifically for DMA channel 4. The method sets DICR channel-4 mask bit 20 and master-enable bit 23. The corresponding completion flag is DICR bit 28.
+- `0x80013AE4` is therefore the DMA4 completion callback. It dispatches the four-entry deferred callback queue at `0x800639E0` and increments `0x8005354C`. The queue is not a generic periodic/platform event queue: callbacks in it execute when the DMA4 handler dispatches them after a channel-4 interrupt.
+- `0x80014438` registers `0x80013F88` into `0x800639E0` through `0x80012F1C`. Consequently the XA range state machine is queued to run from the DMA4 completion callback path. Keep this scheduling relationship separate from the audio data route itself: the state machine's `CdlReadS` + `SPUCNT.bit0` sequence routes decoded XA audio directly from the CD-ROM to the SPU CD input; it is not the SPU RAM DMA4 payload transfer.
+- The hardware register interpretation is cross-checked against the PS1 DMA map: `0x1F8010F4` is DICR; bits 16–22 are channel IRQ masks, bit 23 is master enable, bits 24–30 are per-channel interrupt flags; DMA channel 4 is SPU. References: https://psx-spx.consoledev.net/psx-spx.pdf#page=119 and https://psx-spx.consoledev.net/dev/ps1/system/dmachannels/ .
+
+### Inferred
+
+- The code deliberately uses DMA4 completion as the dispatch point for deferred work in `0x800639E0`; this is the execution context in which the registered XA range-state callback `0x80013F88` will be advanced. The specific SPU DMA transfer or game event that provides that trigger in an actual session is not yet identified.
+
+### Open
+
+- Trace the concrete DMA4 transfer producers/callers and determine which transfers trigger `0x80013AE4` while the range-state callback is queued.
+- Locate the game-facing caller or indirect/runtime entry to XA selector `0x800212D0`; scheduler and DMA4 callback path are now established, but the code that actually starts a range is not.
+- Determine whether any external completion/error route clears `SPUCNT.bit0` after normal stop/cancel; the two examined code-side stop paths do not call the bit-clear helper.
+- Find a non-direct/runtime caller for alternate range setup `0x8001433C`, if one exists.
 ## Immediate next action
 
-Resolve the remaining XA runtime gaps: (1) identify the producer of pending bit 28 for local callback slot 4 and the trigger for slot-3 dispatcher `0x80042A2C`; (2) find a caller or indirect entry to `0x800212D0`, which should populate queue `0x800639E0` through range setup `0x80014438`; (3) determine whether external callback/CD completion logic clears SPUCNT bit 0 after the stop paths, and look for a non-direct caller of `0x8001433C`. The local callback-slot path and XA queue dispatcher are now documented; upstream pending-bit production and the game-facing XA selector entry remain unresolved.
+Resolve the remaining XA runtime gaps: (1) trace concrete DMA4 transfer producers and determine which SPU transfers trigger the queued XA state machine; (2) find a caller or indirect entry to `0x800212D0`, which should populate queue `0x800639E0` through range setup `0x80014438`; (3) determine whether external callback/CD completion logic clears SPUCNT bit 0 after the stop paths, and look for a non-direct caller of `0x8001433C`. The DMA4/SPU IRQ dispatch chain and its connection to the queued XA range state machine are documented; concrete DMA4 transfer producers and the game-facing XA selector entry remain unresolved.
 
 Initial evidence commits: `docs/HANDOFF.md` — `7a0fa2c08187dd9035d70539d7bd3cb8b90c2f5b`; `docs/RESEARCH_STATUS.md` — `172b2e5f5beaf3471679ab722ea7a8615963465d`. Follow-up corrections: `docs/HANDOFF.md` — `b6339f6f2839810a36880780d205b58a50abb648`; `docs/RESEARCH_STATUS.md` — `ee16b1b32668a26c897c04507b90877ab6522d01`.
 
