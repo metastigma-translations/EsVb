@@ -1023,10 +1023,9 @@ Callback-slot follow-up commits: `docs/HANDOFF.md` — `6ce95d98d9214f17c3033226
 - Find a non-direct/runtime caller for alternate range setup `0x8001433C`, if one exists.
 ## Immediate next action
 
-Resolve the remaining XA runtime gaps: (1) locate the game-facing caller/indirect entry to `0x800212D0` and establish which range/channel values it supplies; (2) find a caller or indirect entry to `0x800212D0`, which should populate queue `0x800639E0` through range setup `0x80014438`; (3) determine whether external callback/CD completion logic clears SPUCNT bit 0 after the stop paths, and look for a non-direct caller of `0x8001433C`. The DMA4/SPU IRQ dispatch chain and a concrete producer (VAB body DMA transfer) are documented; the game-facing XA selector entry remains unresolved.
+Resolve the remaining XA runtime gaps: (1) identify the game-facing caller or indirect entry to `0x800212D0` and trace the range index/channel/flags it supplies; (2) establish whether `0x80013F88` remains queued across successive VAB body DMA4 completions and exactly when it is removed; (3) determine whether external callback/CD completion logic clears SPUCNT bit 0 after stop/error, and whether `0x8001433C` has any non-direct caller.
 
-Initial evidence commits: `docs/HANDOFF.md` — `7a0fa2c08187dd9035d70539d7bd3cb8b90c2f5b`; `docs/RESEARCH_STATUS.md` — `172b2e5f5beaf3471679ab722ea7a8615963465d`. Follow-up corrections: `docs/HANDOFF.md` — `b6339f6f2839810a36880780d205b58a50abb648`; `docs/RESEARCH_STATUS.md` — `ee16b1b32668a26c897c04507b90877ab6522d01`.
-
+VAB body-DMA evidence commits: `docs/HANDOFF.md` — `f3a43e6e3b54622fa940d5303016d267ccd84f87`; `docs/RESEARCH_STATUS.md` — `d814e56a83dd0038e8b419a94c39e55f90ff7422`.
 ## Still open
 
 1. Exact primitive types and draw-record field meanings in `0x80016448`.
