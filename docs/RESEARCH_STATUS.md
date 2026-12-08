@@ -874,6 +874,15 @@ These FT4 findings do not resolve the primitive type or field meanings of the te
 - The frame counters reset independently at 1 for each extent. This supports (but does not by itself prove) three separate movie clips. Mapping them to actual scene/event IDs, determining frame rate/duration, and locating playback/skip/stop callers remain open.
 - Port target remains modern MP4 (H.264 + AAC): preserve game-facing playback and synchronization semantics, not MDEC or XA decoding.
 
+### Confirmed generic asynchronous CD data reader; video linkage open
+
+- `0x80014E14(index, destination)` selects an 8-byte descriptor from `0x80063AF8 + index*8`, computes an LBA from `descriptor[0] >> 11` plus base `0x80065AF8`, stores `descriptor[1]` as remaining transfer length, installs `0x80014D18` as the `CdReady` callback, and enters state 6.
+- `0x80014D18` handles `CdReady` status 1 and copies data from the CD sector buffer to destination RAM using `0x8003E2B8` in 0x800-byte chunks. It updates destination/remaining-length globals and ends with `CdlNop` when only the final tail remains.
+- `0x80014B48` is a distinct generic CD data state machine. Its setup issues `CdlSetmode(0x0E, mode 0xA0)`, `CdlSetloc`, and `CdlReadN(0x06)`, using `CdSync` polling. Its cleanup removes the callback and sends `CdlPause`. This is not the CD-XA audio `CdlReadS` + `SPUCNT.bit0` route.
+- `0x80014F18` interprets queue descriptor type 1 as a raw resource load (`0x8001479C`), type 3 as compressed (`0x800148FC`), and type 4 as a generic range-stream request (`0x80014E14`). The queue descriptor is 8 bytes: destination pointer, u16 resource/range index, s16 type.
+- `0x80015148` constructs the queue; its only direct caller is `0x80017D10`, which supplies two type-2 descriptors, not type 4. A type-4 producer and runtime path remain open.
+- The reader could potentially supply MDEC data, but there is currently no verified link from the MDEC XA extents 3–5 to the reader's range descriptors or queue. Do not label this path a video player.
+
 ## Next research tasks
 
 1. Establish the runtime caller/entry path for range setup APIs `0x8001433C` and `0x80014438`; identify the caller-supplied `$a2` Setfilter channel and the channel/extent selected for each CD-XA stream.
