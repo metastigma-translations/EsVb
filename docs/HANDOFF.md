@@ -1206,3 +1206,30 @@ Stop-path checkpoint commits: `docs/HANDOFF.md` — `8d941a5d6b95803f35cd302edb3
 ## Public-repository wording
 
 Keep README, commit messages, issue titles, and research notes generic. Do not add the original product name, publisher, disc serial, cover art, copyrighted media, or the original media basename.
+
+
+## 2026-12-09 checkpoint: dynamic XA selector call arguments traced
+
+### Confirmed
+
+- Resource 1 runtime VA 0x8006FC64 and resource 3 runtime VA 0x8007AF64 are both opcode-3 handlers in their 36-entry dispatch tables. Their common record shape is 32-byte stride, opcode at byte 26, signed selector operand at byte 27. The handlers load record[27] and call 0x800212D0 with flags 1. The runtime record arrays and owning events have not yet been recovered.
+- Resource 1 runtime VA 0x800840BC uses a separate lookup: index = halfword at global-object offset 0x13B4; selector = byte at 0x80097BAC + index; flags = 1. Global-object pointer is loaded from 0x80066628. The first nine table bytes are [23,23,23,29,50,54,31,49,52]. Their channels and sidecar ranges are recorded in docs/XA_SELECTOR_MANIFEST.md. The lookup site itself has no bounds check.
+- In the scanned boot EXE and resource-1 payload, offset 0x13B4 is written at boot-EXE VAs 0x8001A9E8, 0x8001AACC and 0x8001B8E0 from helper return values, and at resource-1 VAs 0x80094D64 and 0x80094F98 with constant 4. The helper return domain and field's semantic name remain unknown.
+- Resource 3 runtime VA 0x8007599C is resolved to selector 0, not a dynamic value. Its parent frame starts at 0x8007557C (312-byte allocation); [sp+0x94] is zeroed at 0x8007569C and has no other store in that function before the call. The seven-entry dispatch table at 0x8006CF20 maps slot 2 to handler 0x80075980. That handler stops/waits, then calls selector 0 with flags 0. Selector 0 is channel 0, sidecar sectors [0,72), and contains 9 selected-channel audio sectors.
+
+### Inferred
+
+- The two opcode-3 handlers consume per-object runtime command records; their operand bytes are likely command/event parameters. This does not yet identify a script filename, event label, or song name.
+- The 0x13B4 lookup appears to be a small state-to-selector mapping, but neither the field meaning nor the legal index domain is proven by the current call-site evidence.
+
+### Open
+
+- Recover the 32-byte command-record arrays for resource-1/resource-3 opcode-3 handlers; map each record's byte-27 value to its owner/event.
+- Trace the 0x13B4 field's legal values and the helper return paths from 0x8007DC90 / 0x8007EAE0.
+- Continue with the eight 0x8001433C extent callers and resource-ID-4 extents 1–6; retain the separate SPUCNT.bit0 and timed-rearm questions.
+
+### Durable checkpoint references
+
+- XA selector manifest with runtime-source additions: 029113e1a554203f7e6a844d7259a3268a03847c.
+- Research status checkpoint: 130e755e29a12920696f84ce6f1b7a4896d698e1.
+- This handoff update is committed next; after recording its SHA, the next concrete task is to recover the runtime command-record arrays rather than repeat the selector/sidecar work.
