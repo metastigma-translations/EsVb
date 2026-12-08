@@ -42,15 +42,15 @@ Expanded resource ID 6 header:
 - Resource ID 5 pointer stored at `0x80066590`; resource ID 6 at `0x80066598`.
 - Descriptor field `+0` carries resource ID 5 into `0x8001E548`.
 - Descriptor `+4` allocates an 84-byte-per-glyph cache; `+6` allocates 64-byte runtime records; `+8` allocates 44-byte draw records.
-- The 64-byte records are a separate heap array initialized to `0xFF); do not confuse them with raw font data.
+- The 64-byte records are a separate heap array initialized to `0xFF`; do not confuse them with raw font data.
 - `0x80017940` initializes persistent descriptor `state+0x142C`; `0x80019D2C` later passes it to `0x8001E880`.
 - `0x8001E880` builds 44-byte draw records from the runtime table and queues a callback. Final primitive consumption and texture-page/CLUT state remain to be traced.
 
 ## Confirmed glyph-atlas upload
 
 - `0x80020050` parses text via `0x8001F1CC`; when descriptor halfword `+0x22 == 1`, it calls `0x8001EBDC` to flush newly generated glyphs.
-- `0x8001EBDC` reads the pending glyph count at runtime-object offset `+0x14` and pending entries as two halfwords per item from `+0x18).
-- Glyph slot index `g) maps to column `floor(g/18)` and row `g%18`.
+- `0x8001EBDC` reads the pending glyph count at runtime-object offset `+0x14` and pending entries as two halfwords per item from `+0x18`.
+- Glyph slot index `g` maps to column `floor(g/18)` and row `g%18`.
 - Upload rectangle: x = descriptor `+10 + column*3`; y = descriptor `+12 + row*14`; width = 3; height = 14 × the contiguous run length (clamped to the remaining slots in the 18-entry column).
 - The source pointer addresses the 84-byte-per-glyph cache and advances by 84 bytes per glyph in a run.
 - `0x80031348` is the wrapper used for the upload. It logs the exact string `LoadImage` (at executable VA `0x80011E68`), then dispatches to graphics-backend method at interface offset `+8` with the rectangle, operation argument `8`, and source pointer.
