@@ -1233,3 +1233,6 @@ Keep README, commit messages, issue titles, and research notes generic. Do not a
 - XA selector manifest with runtime-source additions: 029113e1a554203f7e6a844d7259a3268a03847c.
 - Research status checkpoint: 130e755e29a12920696f84ce6f1b7a4896d698e1.
 - This handoff update is committed next; after recording its SHA, the next concrete task is to recover the runtime command-record arrays rather than repeat the selector/sidecar work.
+
+- Preceding handoff checkpoint commit: 55a9a349bc47cbecc75059c4d35a99549d5f4206.
+- Verified base before this bookkeeping commit: main HEAD 55a9a349bc47cbecc75059c4d35a99549d5f4206.
