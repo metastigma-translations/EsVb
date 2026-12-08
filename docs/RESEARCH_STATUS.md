@@ -208,7 +208,7 @@ The callback address is confirmed by the MIPS address calculation at the call si
 - `lui a0, 0x8002` forms `0x80020000`;
 - `addiu a0, a0, -0x1424` produces `0x8001EBDC`.
 
-The callback queue is a four-entry array at `0x80063A10), with 12 bytes per entry:
+The callback queue is a four-entry array at `0x80063A10`, with 12 bytes per entry:
 - +0: callback function pointer;
 - +4: callback argument;
 - +8: state/flags.
