@@ -221,7 +221,7 @@ For each 40-byte entry it calls `0x80033E30`, which writes:
 - byte `+3 = 9` — DMA tag word count;
 - byte `+7 = 0x2C` — GP0 polygon command.
 
-The caller then sets the RGB bytes at `+4..+6) to 128 and copies a halfword from the source descriptor at `+8) into packet offset `+14). The field layout and command agree with a 40-byte `POLY_FT4` packet (a four-vertex textured quadrilateral); the PSX GP0 command table identifies `0x2C` as `POLY_FT4` with nine data words.
+The caller then sets the RGB bytes at `+4..+6` to 128 and copies a halfword from the source descriptor at `+8` into packet offset `+14`. The field layout and command agree with a 40-byte `POLY_FT4` packet (a four-vertex textured quadrilateral); the PSX GP0 command table identifies `0x2C` as `POLY_FT4` with nine data words.
 
 Reference: PSX Wiki, GP0 polygon command table: https://psx.wiki/hardware/gpu/gp0-drawing/
 
