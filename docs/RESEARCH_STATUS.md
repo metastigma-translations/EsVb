@@ -102,7 +102,7 @@ Its disassembly shows the following path:
 5. Reads the base disc LBA from `0x80065AF8`.
 6. Computes the resource's starting LBA as `base_LBA + (resource_offset >> 11)`; the shift is consistent with the 0x800-byte PS1 CD data-sector size.
 7. Converts the LBA to the three-byte CD position format through helper `0x8003E33C`.
-8. Issues CD-ROM Setloc (`0x02`) and ReadN (`0x06)) commands, waits for completion, and transfers the data into the supplied buffer. The routine also handles a final non-full-sector remainder.
+8. Issues CD-ROM Setloc (`0x02`) and ReadN (`0x06`) commands, waits for completion, and transfers the data into the supplied buffer. The routine also handles a final non-full-sector remainder.
 
 The table data used by this helper matches the offset/size records at the start of the supplied resource container. The loader therefore reads indexed payloads from the container's disc sectors; it does not decompress or interpret font glyphs in this routine.
 
@@ -131,10 +131,10 @@ The `SCSFONT` pointer stored at `0x80066590` is read by two sites, `0x800166B4` 
 
 Disassembly of `0x8001E548` shows it:
 
-- allocates a `0xC4)-byte object;
-- reads 16-bit descriptor fields at offsets `+4`, `+6), and `+8);
+- allocates a `0xC4`-byte object;
+- reads 16-bit descriptor fields at offsets `+4`, `+6`, and `+8`;
 - allocates additional arrays sized from those fields;
-- stores pointers to the allocations at descriptor offsets `+0x30`, `+0x34`, `+0x38), and `+0x3C);
+- stores pointers to the allocations at descriptor offsets `+0x30`, `+0x34`, `+0x38`, and `+0x3C`;
 - calls `0x8001E644` for initialization.
 
 Within `0x8001E644`, the code obtains the resource base from descriptor offset `+0` and tests the signed first 32-bit word of that resource. If the word is non-negative, it rebases the first five 32-bit entries at offsets `0, 4, 8, 12, 16` by adding the resource base. If the first word is negative, it skips this pointer-rebase step.
