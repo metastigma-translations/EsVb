@@ -478,6 +478,19 @@ Reference: PsyQ Run-Time Library Reference, `CdDataCallback`: https://psx.arthus
 - The state-machine entry still has no direct static caller. It is registered by `0x8001433C` / `0x80014438` via `0x80012F1C`; those two range-setup APIs also have no demonstrated active callers in the current static xref pass (`0x80014438` is called only by `0x800212D0`). Raw little-endian pointer scans of the PS-X EXE and main resource container found no literal pointers to `0x8001433C`, `0x80014438`, `0x80013F88`, `0x800212D0`, or `0x80040E90`. This narrows the search but does not rule out computed pointers, interpreted resource commands, or runtime-generated registration.
 
 
+
+### Active CD-audio input / SPU initialization during subsystem startup
+
+- `0x8001464C` has two direct callers in the executable: `0x80012B64` and `0x80012CF8`. Both call it as part of subsystem startup/reinitialization. `0x8001464C` directly calls `0x8003DC20` at `0x80014658`.
+- `0x8003DC20` retries `0x8003DD6C(1)` up to four times. Once `0x8003DD6C` returns 1, `0x8003DC20` installs the CD-ROM event callbacks at `0x8006195C` / `0x80061960`, invokes the callback setup routines at `0x80040E58` and `0x80040E6C`, and returns success. The direct caller and retry/registration logic establish that this is an actual startup path, not an isolated helper.
+- `0x8003DD6C(1)` first calls `0x8003F608`; if that CD-ROM initialization succeeds (returns 0), it calls `0x8003F4CC`. `0x8003F4CC` returns 0 after its register writes, causing `0x8003DD6C` to return 1 (success). In mode 2, `0x8003DD6C` instead calls `0x8003F5BC` and skips `0x8003F4CC`; the observed startup caller explicitly passes mode 1.
+- `0x8003F4CC` gets the SPU I/O base from global `0x80061C38`, whose initialized value is `0x1F801C00`. It writes `0x3FFF` to offsets `+0x1B0` / `+0x1B2`, i.e. physical `0x1F801DB0` / `0x1F801DB2` (SPU CD-audio input left/right volume). This is maximum positive input gain in the documented signed-16-bit register range.
+- Before that, it reads `0x1F801DB8` / `0x1F801DBA` (current main-volume left/right). Only when both read as zero does it write `0x3FFF` to `0x1F801D80` / `0x1F801D82` (main output volume left/right); existing nonzero main-volume settings are preserved.
+- It then writes `0xC001` to SPUCNT at `0x1F801DAA`. Bit 0 (`CD Audio Enable`) is set; bits 15/14 (`SPU Enable` / `Mute SPU`) are also set (SPU enabled and unmuted). The hardware specification says bits 15/14 are don't-care for CD audio itself, while bit 0 is the actual CD-audio enable; CD-input reverb bit 2 is left clear.
+- Thus the executable actively prepares the SPU CD-audio input and output path during subsystem startup: CD input L/R at `0x3FFF`, SPU CD-audio enable bit on, and main output volumes set to `0x3FFF` only if their current-volume registers show zero. This hardware route is shared by normal CD-DA and compressed XA-ADPCM; the register writes themselves do not distinguish them.
+- Combined with the separate range-service state machine (`Setmode 0xC8` → `Setfilter(file=1, selected channel)` → `Setloc` → `ReadS`), this confirms that both the SPU CD-audio sink is initialized and the EXE contains the intended XA hardware playback command sequence. The remaining unresolved point is runtime entry into `0x8001433C` / `0x80014438` and the selected channel value at `0x80063AE8`; do not overstate this as proof that a particular XA track is actually played.
+
+References: psx-spx, SPU control register bits and CD-input volume: https://psx-spx.consoledev.net/soundprocessingunitspu/ (SPUCNT, CD input volume); PSX Wiki, [SPU Registers](https://psx.wiki/hardware/spu/registers/) (register map).
 ### XA-ADPCM playback sequence identified in the CD range-service state machine
 
 - State 0 handler `0x80013FD8` builds a one-byte mode value `0xC8` at `sp+0x10` and issues `CdlSetmode` (`0x0E`) through `0x8003E018`.
