@@ -389,3 +389,64 @@ This section supersedes two incorrect inferences in the preceding checkpoint: (1
 
 - The table has 92 static halfwords, but `0x80017C64` contains no local bounds check for the object's code byte. The legal runtime code-byte domain still needs to be established from object construction/data, rather than assuming every byte value 0–91 occurs.
 - Extract actual selected resource-pair command blocks and map their opcode-3 byte-27 operands to XA selectors; event labels remain unassigned until the records prove them.
+
+
+## Static object-list code-byte cross-reference — 2026-12-09
+
+### Confirmed: actual producer of the main object's code byte
+
+- Boot routine `0x80017D3C` selects a 28-byte descriptor row from fixed-data base `0x80057DAC`, using the index loaded from the first word of the current pointer at global-state offset `+0x1380`. The row's object count is the halfword at `row+0x0C`; its main object-descriptor array pointer is the dword at `row+0x10`.
+- For each main descriptor, the array stride is 12 bytes (confirmed by the loop's `addiu a0,a0,12` at `0x800184C4` and corresponding 12-byte stepping in the earlier descriptor-collection loop). The first dword of each 12-byte descriptor is a pointer `P`.
+- At `0x80018418`, the loader writes `P` to the current 132-byte global object slot's field `+0x1B8`; destination slots advance by `0x84` bytes in the loop. This is the writer used by the later slot-based lookup.
+- Selector lookup `0x80017C64` loads `P=*(object+0x1B8)`, then `Q=*(P+0x10)`, then reads `code_byte=*(uint8_t*)Q` at `0x80017CD0–0x80017CE0`. That byte indexes the 92-halfword resource-pair map at `0x80053868).
+- Independent enumeration of the 56 fixed-data descriptor rows beginning at `0x80057DAC) and each row's main 12-byte descriptors recovered 34 distinct code-byte values. All entries were readable pointers within the loaded EXE; none of these 34 code bytes is a zero sentinel or outside the 92-entry map. Their map values and counts across the enumerated main descriptor arrays are:
+
+| Code byte | Resource pair (n / n+1) | Occurrences |
+|---:|---:|---:|
+| 0x01 | 0x010B / 0x010C | 8 |
+| 0x04 | 0x0111 / 0x0112 | 5 |
+| 0x05 | 0x0113 / 0x0114 | 31 |
+| 0x06 | 0x0115 / 0x0116 | 48 |
+| 0x07 | 0x0117 / 0x0118 | 8 |
+| 0x08 | 0x0119 / 0x011A | 7 |
+| 0x09 | 0x011B / 0x011C | 11 |
+| 0x0A | 0x011D / 0x011E | 12 |
+| 0x0B | 0x011F / 0x0120 | 22 |
+| 0x0C | 0x0121 / 0x0122 | 8 |
+| 0x0D | 0x0123 / 0x0124 | 51 |
+| 0x0F | 0x0127 / 0x0128 | 105 |
+| 0x10 | 0x0129 / 0x012A | 4 |
+| 0x11 | 0x012B / 0x012C | 4 |
+| 0x12 | 0x012D / 0x012E | 5 |
+| 0x13 | 0x012F / 0x0130 | 15 |
+| 0x14 | 0x0131 / 0x0132 | 6 |
+| 0x16 | 0x0135 / 0x0136 | 37 |
+| 0x17 | 0x0137 / 0x0138 | 4 |
+| 0x19 | 0x013B / 0x013C | 3 |
+| 0x1A | 0x013D / 0x013E | 3 |
+| 0x1B | 0x013F / 0x0140 | 6 |
+| 0x1C | 0x0141 / 0x0142 | 4 |
+| 0x1D | 0x0143 / 0x0144 | 51 |
+| 0x1E | 0x0145 / 0x0146 | 8 |
+| 0x1F | 0x0147 / 0x0148 | 26 |
+| 0x20 | 0x0149 / 0x014A | 14 |
+| 0x21 | 0x014B / 0x014C | 27 |
+| 0x22 | 0x014D / 0x014E | 1 |
+| 0x25 | 0x0153 / 0x0154 | 3 |
+| 0x26 | 0x0155 / 0x0156 | 16 |
+| 0x2B | 0x015F / 0x0160 | 5 |
+| 0x2C | 0x0161 / 0x0162 | 62 |
+| 0x2D | 0x0163 / 0x0164 | 7 |
+
+- Across these 56 descriptor rows, the enumerated main arrays contain 706 pointer records in total; the 34 distinct code bytes above account for all 706. The pair IDs resolve to nonzero/populated EPICA directory entries.
+
+### Important boundary: this is not yet the complete runtime code-byte domain
+
+- The same initializer has a second/additional-object path. It reads a separate pointer list from the current runtime descriptor (saved at stack `sp+0x11C)); optional objects receive their `object+0x1B8` pointer at `0x80018510`. Their extra attributes come from a separate table at `row+0x18`.
+- Those optional pointers are not part of the 706-entry static main-array enumeration above. Their data source and complete code-byte set are still open. Therefore 34 values are confirmed for the main static arrays, not a proof that no other code-byte value can ever reach `0x80017C64`.
+- The selector-map lookup itself still has no local bounds check. Do not promote the 34-value subset to a global validity guarantee until the optional-object source and runtime descriptor domain are established.
+
+### Next
+
+1. Trace the optional-object pointer list at `sp+0x11C` back to its producer and enumerate its possible `P → *(P+0x10) → code_byte` values.
+2. Select one proven pair from the main arrays (for example code byte `0x0F` → resources `0x0127/0x0128`) and inspect its actual decompressed command blocks. Keep resource IDs separate from XA selector IDs.
