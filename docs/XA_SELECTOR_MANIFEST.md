@@ -334,3 +334,35 @@ All three direct fixed-ID calls are in resource 1 and pass flags `1`. Their valu
 - Find the writer/source that populates the first descriptor root at `*(0x80066628)+0x53FB4`; do not trace the ignored incoming `$a1` at `0x8001B5DC`.
 - Decode the runtime 128-byte table at `0x80063AF8` and tie its 16 potential entries to actual disc locations without assuming that callback selector 4 is an LBA.
 - Recover concrete command-block bytes from both per-stream roots and map byte-27 operands to XA selectors; event labels remain unassigned until the records prove them.
+
+
+## Correction and resolved first-root population — 2026-12-09
+
+This section supersedes two incorrect inferences in the preceding checkpoint: (1) the incoming `$a1` at `0x8001B5DC` is not the first-root source; (2) `a2=0x80` at the `0x800146CC → 0x80040C90` call is **not evidence of a 128-byte transfer**, and therefore does not establish a 16-entry limit for `0x80063AF8`.
+
+### Actual producer of `state+0x53FB4`
+
+- EXE routine `0x80017C64` is called from `0x80019BE4`; the caller passes the current state slot from `lhu a0,372(s0)`. The callee stores that slot in `$s1`.
+- At `0x80017C84–0x80017CA8`, if `state+0x138C` has not been allocated, it allocates `0x8400) bytes and stores the result there.
+- At `0x80017CAC–0x80017D14`, it builds two contiguous 8-byte descriptors on its stack:
+  1. `{ destination = *(state+0x138C), resource_index = n, type = 2 }`
+  2. `{ destination = state+0x53FB4, resource_index = n+1, type = 2 }`
+- The current object's code byte is loaded from the object instance addressed by `state + slot*132 + 0x1B8`, through the pointer at that field plus `0x10`; the byte is read at `0x80017CE0`. It indexes the halfword mapping table at `0x80053868 + 2*code`; `0x80017CF0` loads `n), and `0x80017D0C` makes the second descriptor's index `n+1`.
+- The two descriptor type halfwords are set to 2 at `0x80017CF8` and `0x80017D00`; a zero type at the next record terminates the descriptor array. `0x80017D10` calls `0x80015148` with the two-entry array and registration flag zero.
+- `0x80015148` copies the destination/index/type records into the global pending list rooted at `0x80066458`, incrementing its count at `0x800664D8). It enqueues; it does not synchronously populate either destination.
+- The scheduler reaches the queue through `0x80019D34 → 0x80014A98 → 0x800150DC → 0x80014F18`. The type-2 branch in `0x80014F18` dispatches the selected record to `0x800148FC(index,destination)`.
+- `0x800148FC` installs the destination via `0x80015388` (global output pointer `0x80066450`), resolves the 8-byte resource record at `0x80063AF8 + 8*index`, obtains CD data through `0x8003E2B8/0x8003F950`, and expands it through `0x800153C8`. The decompressor writes output bytes through the pointer in `$t2`, including `sb $a2,0($t2)` at `0x800154B4). Therefore the second queued descriptor loads resource `n+1` into `state+0x53FB4`.
+- This independently explains why `0x80017098` derives the same pointer and passes it to resource-1 setup: it is the destination buffer for the decoded resource, not a pointer supplied by the caller's incoming `$a1`. The later resource-1 routine at `0x80072AD0` parses/relocates the loaded structure; it is not its producer.
+
+### Correction: the size/mode passed to `0x80040C90`
+
+- At EXE `0x800146CC`, the call is `0x80040C90(4, 0x80063AF8, 0x80)`. The same `a2=0x80` pattern also occurs at `0x800405B8).
+- Inside `0x80040C90`, `a2` is stored in the CD control structure at offset `+12` (`0x80040CA8`) and its bits `0x30` are tested to choose a configuration (`0x80040CB4–0x80040CF0`). The destination pointer is separately stored at `+4), and the operation selector is separately stored at `+0). Thus `0x80` is a mode/flags value, not a demonstrated transfer-byte count.
+- Consequently, the earlier statement that `0x80063AF8` is exactly 128 bytes / 16 records is withdrawn. The table is indexed with 8-byte entries by `0x800148FC`; its true extent and the read length/source that populates it remain unconfirmed.
+- The EXE halfword map at `0x80053868` includes early resource-index values through `0x0163` (for example the sequence `0x0109, 0x010B, …, 0x0163`) and subsequent values in another range. This is evidence against an assumed 16-entry resource table, but it does not by itself establish the full valid index domain or exact table length because not every byte value's runtime use has yet been proven.
+
+### Current open items
+
+1. Establish the exact source/read contract and full extent of the runtime resource-index table at `0x80063AF8`; do not interpret `a2=0x80` as a byte count.
+2. Bound the valid code-byte domain that indexes `0x80053868`, and map all reachable resource indices to actual records.
+3. For each loaded resource, recover the actual command blocks and join opcode-3 byte-27 operands to XA selector IDs/channels/ranges. Do not assign event labels without record evidence.
