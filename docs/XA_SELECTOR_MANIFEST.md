@@ -2140,3 +2140,22 @@ State-7 stack:
 **Scope boundary:** this excludes the nested resource-5–8 reloader only for these three specific caller paths. Other `0x80012D80` call sites may enter with `0x80063AA4==1` and remain to be classified.
 
 **Next:** classify the remaining boot and resource-1 calls to `0x80012D80`, prioritizing the main caller at `0x80019BEC` and the overlay call at `0x800737D4`; determine whether either can enter the conditional resource-5–8 path before state 7.
+
+## 2026-12-09 checkpoint: resource-3 internal absolute-call graph strongly identifies the shared overlay base
+
+**Strongly inferred — not yet confirmed from the loader destination field:**
+
+- Resource ID 3 raw offset `0x5CAC` contains `JAL 0x80070DBC` at raw `0x5CD8`. If this overlay uses the established resource-1 overlay base `0x8006BDB8`, the target VA `0x80070DBC` is exactly resource-3 raw offset `0x5004`.
+- Resource-3 raw `0x5004` begins with a normal function prologue (`addiu sp,-0x10`). Its fixed-address calls target `0x80071A64`, `0x80071B50`, and `0x80071F90`; subtracting base `0x8006BDB8` gives resource-3 raw offsets `0x5CAC`, `0x5D98`, and `0x61D8`, each of which begins another valid function prologue in this same payload. The `0x5CAC` function also calls back to `0x80070DBC`.
+- This closed internal call graph is strong evidence that the resource-3 payload is intended to execute at the same `0x8006BDB8` overlay base as resource 1. At that base, its raw `0x5CAC` mask wrapper is runtime VA `0x80071A64`, and its raw `0x5004` state/update helper is runtime VA `0x80070DBC`.
+- The same VA `0x80070DBC` maps to resource-1 raw `0x5004`, which is a zero instruction followed by a function epilogue, not the resource-3 function body. This is consistent with resource 1 and resource 3 being alternative overlays occupying the same runtime window.
+
+**Confirmed behavior inside the strongly mapped resource-3 code:**
+
+- The candidate function at raw `0x5004` reads global halfword `0x80063AB6`; bit `0x0100` controls writes to fields `+0x908`, `+0x91E`, and `+0xBBA` of the object pointer loaded from `0x80085EF8`; bit `0x0800` toggles object field `+0x924`.
+- It also reads global `0x80063AA8` and tests bits `0x0004`, `0x0008`, `0x0001`, and `0x0002` while updating object fields beginning at `+0x90A`/`+0x90C` and associated counters. It does not directly store to either global flag halfword in the inspected function.
+- The mask wrapper at raw `0x5CAC` temporarily strips the upper nibble of `0x80063AA8` around this function and restores the original value. The boot gate's `0x010F` mask and the separate `0x80063AB6 & 0x0800` test are not changed by that operation.
+
+**Remaining proof gap:** recover the resource-3 loader invocation/destination to verify the exact base, rather than relying solely on the payload's mutually consistent absolute JAL graph. Keep the 0x8006BDB8 mapping marked inferred until that loader path is read.
+
+**Next:** trace the loader call that places resource ID 3 into the overlay window; then find indirect producers for `0x80063AA8`/`0x80063AB6` flags consumed by the mapped update routine.

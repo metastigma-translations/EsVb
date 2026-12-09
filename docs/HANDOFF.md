@@ -2041,3 +2041,10 @@ Next: trace any write/copy to +0x0E/+0x16 of the two state-7 FT4 banks, and prov
 - Audited two more boot-side loops. `0x8002D3E0` clears `0x80063AA4` at `0x8002D414`, calls `0x80012D80` at `0x8002D41C`, and restores `AA4=1` at `0x8002D4C0`. The loop around `0x8002E0D4` clears at `0x8002E0D4`, calls the checker at `0x8002E0D8`, and restores `AA4=1` at `0x8002E184`.
 - Together with `0x8002A808`, three distinct boot update loops force the `AA4==1` gate false while invoking `0x80012D80`; they cannot trigger its conditional resource-5–8 reloader at those call sites.
 - Next: classify the other `0x80012D80` callers, especially main boot caller `0x80019BEC` and overlay caller `0x800737D4`, and establish whether the conditional re-entry can occur before state 7.
+
+## Latest automatic-continuation checkpoint — 2026-12-09
+
+- Mapped resource-3's internal absolute-call graph against the known overlay base `0x8006BDB8`. Raw `+0x5CAC` calls VA `0x80070DBC`, which maps to raw `+0x5004`; that block calls VAs `0x80071A64`, `0x80071B50`, `0x80071F90`, which map back to raw `+0x5CAC`, `+0x5D98`, and `+0x61D8`, each a function prologue. This strongly infers the shared overlay base but is not yet a substitute for reading the loader's destination field.
+- Under that mapping, the mask wrapper is VA `0x80071A64` and its target/update function is VA `0x80070DBC`. The latter reads global `0x80063AB6` bits `0x0100/0x0800` and `0x80063AA8` movement/control bits while updating the object at `0x80085EF8`; it does not directly write either global halfword.
+- Resource 1 has different bytes at the same VA `0x80070DBC` (zero + epilogue), consistent with alternative overlays sharing the address window.
+- Next: find the exact loader invocation and destination for resource ID 3; then trace indirect producers for the global gate bits. Preserve the shared-base mapping as strongly inferred until the loader confirms it.
