@@ -2771,8 +2771,8 @@ State 44 reuses the same primary/optional descriptor arrays as state 11 (0x80056
 - The output length exactly equals `4 * dword[+0x08]` for every tested selector. The calculated VAB header pointer is therefore not a guess: it lands on the required `pBAV` signature in the actual decoded resource.
 - `0x80017D3C` uses these exact offsets:
   - `0x80013C58(header = decoded + 4*dword[+4], body = triplet[1], id = -1)`;
-  - `0x80013CC8(sequence = decoded + 4*dword[+0], body = triplet[1], arg = 1)`.
-- The VAB path is independently confirmed by the callee: `0x80013C58 → 0x8004D394 → 0x8004D424`; `0x8004D424` loads the first header dword, checks `(word >> 8) == 0x00564142` and low byte `0x70`, i.e. exact little-endian bytes `pBAV`. On successful validation, `0x80013C58` calls the VAB body-transfer path `0x8004D7F4`. The sequence call separately receives the `pQES` header at decoded +0x0C and the same raw companion body pointer.
+  - `0x80013CC8(sequence = decoded + 4*dword[+0], VAB handle returned by 0x80013C58, arg = 1)`.
+- The VAB path is independently confirmed by the callee: `0x80013C58 → 0x8004D394 → 0x8004D424`; `0x8004D424` loads the first header dword, checks `(word >> 8) == 0x00564142` and low byte `0x70`, i.e. exact little-endian bytes `pBAV`. On successful validation, `0x80013C58` calls the VAB body-transfer path `0x8004D7F4`. The sequence call separately receives the `pQES` header at decoded +0x0C, the signed VAB handle returned by `0x80013C58`, and literal argument 1; it does not receive the raw companion body pointer.
 - This resolves the apparent failure reported in the earlier scratch inspection: it had examined stale decode files, not the current output of the verified decoder. The actual current outputs contain both embedded signatures at the exact pointers constructed by the executable.
 
 ### Exact decoded VAB/SEQ container values
@@ -3502,3 +3502,33 @@ This confirms that record +0x1A is a one-byte value embedded immediately after t
 - **Closed:** exact source byte for record +0x1A; parser cursor advance; sole confirmed producer store; both dynamic consumers; exact pointer arithmetic; absence of local 0–19 range validation.
 - **Open:** actual byte values following selector `b` in the nine loaded SEQ payloads; whether index 11 occurs in valid content; behavior of out-of-range values; semantic meaning of the 20 second-bank callbacks.
 - **Next:** extract/decode the nine SEQ payloads referenced by selectors 0x08–0x10 and scan the actual command stream to collect every `b` argument value. Use that corpus to establish the valid index set and determine the runtime reachability of slot 28 before labeling the anomaly as live or dormant.
+
+
+## 2026-12-09 correction: 0x80013CC8 receives the opened VAB handle, not the raw companion body pointer
+
+The previous VAB/SEQ checkpoint described the second argument to `0x80013CC8` as the raw companion-body pointer. This is disproved by all three complete call-site sequences in the original executable.
+
+### Exact arguments at all three sequence-open call sites
+
+- `0x80017D3C` call at `0x80018618):
+  - `a0`: decoded compressed resource + `4*dword[+0]` (the `pQES` header; `dword[+0]=3), therefore decoded +0x0C;
+  - `a1`: signed 16-bit VAB handle returned by the immediately preceding `0x80013C58` call, saved in the main object at +0x13C6;
+  - `a2`: literal 1.
+  - The return from `0x80013CC8` is saved separately at main-object +0x13C4.
+- `0x8002A450` call at `0x8002A4B0`: same pattern; `a1) is the VAB handle returned by `0x80013C58`, `a2=1).
+- `0x8002ABBC` call at `0x8002AC1C`: same pattern; `a1) is the VAB handle returned by `0x80013C58`, `a2=1).
+
+The wrapper `0x80013CC8` sign-extends a1 and a2 to 16 bits before calling `0x80044A24`. This is consistent with the VAB slot handle and literal mode/parameter 1, not a 32-bit pointer.
+
+### Correct division of the resource triplet
+
+- triplet[0] is the compressed container with both `pQES` and `pBAV) structures.
+- triplet[1] is the raw companion VAB body resource. It is passed to `0x80013C58` for VAB body transfer, not to the sequence parser.
+- `0x80013C58` returns the VAB handle. That handle, together with the `pQES` pointer and argument 1, is passed to `0x80013CC8`.
+- triplet[2] remains written by the lookup but has no direct consumer found in the three lookup callers.
+
+This correction supersedes the earlier sentence claiming that the SEQ call receives “the same raw companion body pointer”. The sequence parser is linked to the already-open VAB through its returned handle; the raw companion body belongs to the VAB-loading step.
+
+### Consequence for the pending SEQ scan
+
+For selectors 0x08–0x10, the actual SEQ command stream to scan is the expanded triplet[0] resource beginning at its `pQES` offset +0x0C. The raw triplet[1] resource is a VAB body and must not be scanned as if it were the SEQ command stream. The opened VAB handle is runtime state, not an input buffer pointer.
