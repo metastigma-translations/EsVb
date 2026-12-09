@@ -1272,3 +1272,32 @@ The inspected resource-1 candidates now include:
 - independent allocator-backed descriptor constructor at raw 0x1A100.
 
 No P0/O+0 or P2/O+8 consumer is confirmed by these paths. The current negative result is scoped to the inspected resource-1 functions; continue with boot initialization/callback routing and other overlay images. Do not reopen these three ruled-out candidates without new alias evidence.
+
+
+## P0 auxiliary subtable: first concrete runtime consumer found in resource 1 — 2026-12-09
+
+### Function and exact slot alias
+
+- Resource-1 raw offset `0xA628` is a function entry; runtime VA is `0x800763E0` using the fixed overlay base `0x8006BDB8`.
+- At raw `0xA634` it loads `G=*(0x80066628)` into `$s1`.
+- In its per-object loop, raw `0xA7C8` sets `$s16=G), and raw `0xA7F8` forms `$a1 = $s16+0x1A8). The loop advances `$s16` by `0x84` at raw `0xA8F8`; therefore for iteration i, `O=G+0x1A8+0x84*i).
+- At raw `0xA854` the instruction `lw $a0,0x1A8($s16)` reads exactly `P0=*(O+0)`. This is a confirmed pointer dereference of the boot object slot's P0 field, not a local descriptor or unrelated offset-0 load.
+
+### Four-way P0 directory selection and consumed bytes
+
+- Raw `0xA804` loads a global halfword from `G+0x5C`; sign-normalization/shift at `0xA810–0xA820` yields a 2-bit phase value. It is combined with object byte `O+0x42` at `0xA804), then masked to `0..3` at `0xA828`.
+- Raw `0xA854–0xA860` uses that 0..3 index to load the corresponding halfword offset from the four-entry directory at P0: `offset=P0[phase]`; raw `0xA870` forms `record=P0+offset`.
+- The selected subregion is parsed bytewise:
+  - `record[0]` is copied to `O+0x44` at `0xA874–0xA884`;
+  - if its continuation/count field `O+0x45` is zero, code reads `record[3]`, increments it by 3, then reads `record[that_index]` and extracts its upper bits into `O+0x45` at `0xA898–0xA8C0`;
+  - `record[2]` is copied to `O+0x48` at `0xA8C4–0xA8D4`;
+  - another byte at `record + O[0x46] + O[0x45]` is read into `O+0x47` at `0xA8D8–0xA8F0`.
+- The object loop continues for 32 slots; if the object byte at `O+0x1C6` is below 0x10, this P0 path is skipped. When the path runs, the selected 2-bit phase explicitly chooses one of four P0 subregions.
+- A per-object follow-up helper is called from raw `0xA8F0` (`jal 0x73F74`; absolute runtime target `0x80073F74`). Its internal semantic role remains to be traced.
+
+### What this closes and what remains open
+
+- Closed: P0/O+0 is read by resource-1 runtime code; the four relative offsets in the P0 root are directly used as a 0..3 indexed directory, not just a structural coincidence.
+- Still open: exact meaning of the phase sources, the record fields O+0x44..O+0x48, and the per-object helper at `0x80073F74`. Do not label these as animation frames/material records until their consumers are proven.
+- P2/O+8 remains unconfirmed at this checkpoint; do not infer it from adjacent P0/P1 use.
+
