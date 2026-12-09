@@ -2128,3 +2128,15 @@ State-7 stack:
 **Interpretation boundary:** `0x80063AA4` behaves as a gate/phase latch for the conditional secondary-resource path; the code proves its set/reset order, not a higher-level source name. Its value alone does not establish that the `0x3AA8/0x3AB6` halfword conditions are set.
 
 **Open:** identify the producers of the `0x010F` pattern in `0x80063AA8` and the `0x0800` bit in `0x80063AB6`; audit the other `0x80012D80` callers to distinguish those which can enter the resource-5–8 reloader from those which explicitly force `0x80063AA4=0` first.
+
+## 2026-12-09 checkpoint: three boot-side update loops force the secondary-loader gate off during their checker call
+
+**Confirmed:**
+
+- In addition to the loop at `0x8002A808`, boot function `0x8002D3E0` clears global word `0x80063AA4` in the delay slot of `jal 0x80052014` at `0x8002D414`, calls `0x80012D80` at `0x8002D41C`, and later restores `0x80063AA4=1` at `0x8002D4C0` before returning.
+- The separate boot-side loop containing `0x8002E0D4` uses the same order: clear `0x80063AA4` at `0x8002E0D4`, call `0x80012D80` at `0x8002E0D8`, then restore `0x80063AA4=1` at `0x8002E184` before returning.
+- Since `0x80012D80` tests `lw(0x80063AA4)==1` before checking `0x80063AA8`/`0x80063AB6`, the secondary-loader branch is guaranteed not to run on these three call sites (`0x8002A854`, `0x8002D41C`, `0x8002E0D8`).
+
+**Scope boundary:** this excludes the nested resource-5–8 reloader only for these three specific caller paths. Other `0x80012D80` call sites may enter with `0x80063AA4==1` and remain to be classified.
+
+**Next:** classify the remaining boot and resource-1 calls to `0x80012D80`, prioritizing the main caller at `0x80019BEC` and the overlay call at `0x800737D4`; determine whether either can enter the conditional resource-5–8 path before state 7.

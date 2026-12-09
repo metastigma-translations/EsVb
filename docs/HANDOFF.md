@@ -2035,3 +2035,9 @@ Next: trace any write/copy to +0x0E/+0x16 of the two state-7 FT4 banks, and prov
 - `0x80012BE4` clears global halfwords `0x80063AA8` and `0x80063AB6` before calling `0x80017070 → 0x80016E6C`, so this path re-arms `AA4` after clearing both flags.
 - The separate caller `0x8002A808` sets `AA4=0` immediately before its `0x80012D80` call (`0x8002A854`), guaranteeing that the `AA4==1` branch cannot be taken for that call; it restores `AA4=1` later at `0x8002A910`.
 - Next: find writers to the `AA8/AB6` flag bits, and classify the other `0x80012D80` call sites by whether their surrounding state allows the nested resource-5–8 loader. Do not equate inferred state names with proven semantics.
+
+## Latest automatic-continuation checkpoint — 2026-12-09
+
+- Audited two more boot-side loops. `0x8002D3E0` clears `0x80063AA4` at `0x8002D414`, calls `0x80012D80` at `0x8002D41C`, and restores `AA4=1` at `0x8002D4C0`. The loop around `0x8002E0D4` clears at `0x8002E0D4`, calls the checker at `0x8002E0D8`, and restores `AA4=1` at `0x8002E184`.
+- Together with `0x8002A808`, three distinct boot update loops force the `AA4==1` gate false while invoking `0x80012D80`; they cannot trigger its conditional resource-5–8 reloader at those call sites.
+- Next: classify the other `0x80012D80` callers, especially main boot caller `0x80019BEC` and overlay caller `0x800737D4`, and establish whether the conditional re-entry can occur before state 7.
