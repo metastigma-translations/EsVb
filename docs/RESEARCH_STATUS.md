@@ -1647,3 +1647,14 @@ A direct resource-1 overlay callsite was found at runtime VA 0x80078DF4 (raw ima
 - Resource-1 object-slot paths inspected so far confirm P1/O+4 use in 0x800780A4.
 - The apparent triple load at resource-1 raw offset 0x18E94 (lw offsets 0/4/8) is a false lead: base register is assigned static address 0x80097924 at 0x18E90; the code copies a static 16-byte table into a temporary buffer. It does not read the boot object slot's O+0/O+4/O+8 fields.
 - No P0/O+0 or P2/O+8 consumer is confirmed in the inspected resource-1 paths. This does not establish global absence; next inspect the other overlays and boot/runtime indirect helper paths.
+
+
+## 2026-12-09 checkpoint: P0's four relative subregion offsets validated
+
+Across all 39 decoded secondary resources, the first four P0 halfwords are strictly increasing byte offsets relative to P0 and partition the P0 region into four bounded contiguous subregions. Observed layouts:
+- 35 resources: P0 length 0x60, offsets (0x08,0x1B,0x2E,0x47);
+- 0xC5: length 0x44, offsets (0x08,0x18,0x28,0x35);
+- 0xC8: length 0x6C, offsets (0x08,0x1B,0x2E,0x4D);
+- 0xCB: length 0x5C, offsets (0x08,0x1B,0x2E,0x44).
+Example B0 P0=[0x08,0x68), offsets (8,27,46,71), yielding subregions [8,27), [27,46), [46,71), [71,96). This is a structural directory only; the four sections' semantics and consumers remain unknown.
+
