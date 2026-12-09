@@ -3298,3 +3298,38 @@ A and B remain raw packed fields; no semantic names are assigned.
 | 24 | `0x80045F44` | A bits 0–3 | Preserve |
 
 **Next:** trace slot 25 / `0x80045FF4`, which writes a replacement value into B bits 6–12 and clears B bit 15; compare with slot 26, which appears to set that flag.
+
+
+## 2026-12-09 checkpoint: second-bank slots 25 and 26 replace B bits 6–12 with opposite bit-15 modes
+
+### Slot 25 / handler 0x80045FF4
+
+- Reads the selected VAB subrecord into local `sp+0x4C` through `0x80048734`.
+- Decomposes caller halfwords A/B from incoming stack locations `sp+0x5C` and `sp+0x5E` with `0x80045CD4`.
+- Stores the low seven bits of the extra caller byte from `sp+0x70) into intermediate field `+0x06`, which is `(B >> 6) & 0x7F`.
+- Explicitly clears intermediate field `+0x0C` (the extracted B bit-15 flag), so reconstructed B has bit 15 clear.
+- The other packed fields/flags are reconstructed unchanged by `0x80045D30`; both packed halfwords are written back to the caller's stack argument pair.
+- The selected VAB backing entry is round-tripped unchanged through `0x80049404`. No SPU hardware side effect is observed.
+
+### Slot 26 / handler 0x800460A4
+
+- Uses the same VAB record read and packed A/B decomposition.
+- Replaces the same intermediate field `+0x06) with the low seven bits of the extra caller byte (B bits 6–12).
+- Unlike slot 25, it sets intermediate field `+0x0C` to 1 before calling `0x80045D30`, forcing B bit 15 set.
+- Reconstructs B and writes the packed A/B pair back to caller-stack locations `sp+0x5C`/`sp+0x5E`; the VAB backing entry is written back unchanged.
+- No SPU hardware side effect is observed.
+
+### Updated packed-field callback matrix
+
+| Slot | Handler | Replaced field | Forced flag |
+|---:|---:|---|---|
+| 21 | `0x80045C24` | A bits 8–14 | A bit 15 = 1 |
+| 22 | `0x80045DD4` | A bits 8–14 | Preserve |
+| 23 | `0x80045E94` | A bits 4–7 | Preserve |
+| 24 | `0x80045F44` | A bits 0–3 | Preserve |
+| 25 | `0x80045FF4` | B bits 6–12 | B bit 15 = 0 |
+| 26 | `0x800460A4` | B bits 6–12 | B bit 15 = 1 |
+
+All six handlers preserve the selected 0x20-stride backing VAB entry; their verified data effect is to transform the caller's packed A/B halfword pair. Do not assign semantic names to A, B or the subfields without evidence from the calling code.
+
+**Next:** trace slot 27 / `0x80046164`, which replaces B's low five-bit field and clears B bit 5; compare with slot 28 / `0x80046214`, which sets that flag.
