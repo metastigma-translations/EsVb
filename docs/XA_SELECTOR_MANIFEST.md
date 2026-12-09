@@ -1301,3 +1301,28 @@ No P0/O+0 or P2/O+8 consumer is confirmed by these paths. The current negative r
 - Still open: exact meaning of the phase sources, the record fields O+0x44..O+0x48, and the per-object helper at `0x80073F74`. Do not label these as animation frames/material records until their consumers are proven.
 - P2/O+8 remains unconfirmed at this checkpoint; do not infer it from adjacent P0/P1 use.
 
+
+
+## P2 auxiliary subtable: first confirmed consumer found in P0 follow-up helper — 2026-12-09
+
+### Exact object-slot dereference and conditional index path
+
+- Resource-1 helper entry is raw offset 0x81BC, runtime VA 0x80073F74 (overlay base 0x8006BDB8 + raw offset). The P0 reader calls this helper with the current boot object-slot pointer O in a0; its prologue saves it in register $s4 ($20).
+- At raw 0x81F4 it establishes $s4=O. It also reads P1=*(O+4) at raw 0x8200 (the P1 tuple source used by the same helper).
+- It positions a pointer to a 4-byte P1 tuple at raw 0x8620 and reads its fourth signed byte at raw 0x8740 into $a2/$6.
+- If tuple byte 3 is less than 0x10, branch at raw 0x8748 skips the P2 lookup. If it is at least 0x10, raw 0x8778 executes lw $3,0x8($20), directly loading P2=*(O+8). Runtime VA of this instruction is 0x80074530.
+- It computes the P2 halfword address as P2 + 2*tuple_byte3 - 0x20, then loads the u16 relative offset at raw 0x8784. Since this branch requires tuple_byte3 >= 16, the effective P2 directory index is tuple_byte3-16.
+- At raw 0x8788–0x8790 it forms record_ptr = P2 + loaded_u16_offset and passes this pointer in a0, together with a destination/scratch pointer in a1, to helper raw 0x15604 (call instruction raw 0x878C). The downstream record format is not yet established.
+- This is the first confirmed runtime consumer of O+8/P2. It shows P2 is selected by P1 tuple byte 3 for variant values >=16 and yields a pointer to a further record/subrecord.
+
+### Relationship to the earlier P0/P1 stages
+
+- P0 reader raw 0xA628 / runtime 0x800763E0 selects one of four P0 subregions and decodes fields into O+0x44..O+0x48.
+- It calls helper runtime 0x80073F74 (raw 0x81BC), which reads the P1 tuple directory at O+4 and, for P1 tuple byte-3 values >=16, additionally reads P2 at O+8.
+- Therefore the three auxiliary pointers are used as a linked object-description chain in this path: P0 phase selection → P1 geometry tuple processing → conditional P2 subrecord lookup. This is a data-flow relation, not yet a full semantic naming of the contained records.
+
+### Open
+
+1. Inspect helper raw 0x15604 and its callers/callee chain to determine how the P2-selected record is copied or interpreted.
+2. Enumerate P1 tuple byte-3 values across all 39 resources and map which values take the P2 branch; bound the actual P2 indices reached.
+3. Do not assign semantics such as animation frame, material, or model variant until raw 0x15604 proves its use.
