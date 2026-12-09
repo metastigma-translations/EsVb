@@ -1488,3 +1488,24 @@ Consequences:
 1. Locate the producers for the four halfword arrays at main-state offsets `0x14EE–0x152D`.
 2. Bound the list index range and map conditions/selected block IDs; do not conflate block IDs with XA selector IDs.
 3. Continue optional-object code-byte enumeration and command opcode coverage.
+
+
+## 2026-12-09 checkpoint: first-entry writer of resource-1 transition arrays located
+
+**Confirmed:**
+
+- Resource-1 updater path `0x80071180–0x80071244` checks update/active flags, then branches on halfword `lh(*(O+0)+0x3A)`.
+- On the nonzero branch it calls `0x8006F338(0,1,1)` and `0x8006F338(1,1,1)`, then writes the first elements through the four transition-table pointers:
+  - slot 0 A pointer `*(O+0x1760)`: `sh -1` at `0x8007121C`;
+  - slot 1 A pointer `*(O+0x3B40)`: `sh -1` at `0x80071228`;
+  - slot 0 B pointer `*(O+0x1764)`: `sh 1` at `0x80071234`;
+  - slot 1 B pointer `*(O+0x3B44)`: `sh 1` at `0x80071240`.
+- On the zero branch it reads `A[idx]` as signed and `B[idx]` as unsigned at `0x800711A0–0x800711B8), calls `0x8006F338(0,A[idx],B[idx])), and increments `O+0x148C` only when the call returns success (`0x800711CC–0x800711D8`).
+- This proves the four arrays are runtime transition lists; their first-entry reset is `A[0]=-1` (no-next-block sentinel), `B[0]=1` (initial parameter), for both streams.
+- Keep the field `lh(*(O+0)+0x3A)` semantically unnamed for now. It controls the reset-vs-consume branch, but its meaning isn't established.
+
+**Open:**
+
+1. Find any writer to list entries above index 0 (the table allocation/pointer span is 8 halfwords per list).
+2. Determine how parent header halfword `+0x3A` is set and under what runtime conditions it becomes nonzero.
+3. Continue optional-object code-byte set and exact block-index conditions.
