@@ -1454,3 +1454,20 @@ Consequences:
 2. Recover the remaining command semantics and the raw resource-127 companion role.
 3. Enumerate the optional-object code-byte values and extend beyond the 34 observed static main descriptors.
 4. Continue remaining extent 1–6/Form-1, SPUCNT cleanup and timed XA-rearm work.
+
+
+## 2026-12-09 checkpoint: all 34 static raw companion command tables scanned
+
+**Confirmed:**
+
+- All 34 distinct code bytes in the static main descriptor lists map to 34 unique populated companion resources `n+1`. In each resource, root dword[2] at +8 resolves a common 64-entry command-block offset table. Every table offset is increasing; each block header and its 32-byte records fit within the raw resource.
+- Across those 34 resources: 16,777 command records total; 272 records have opcode byte 26 equal to 3. Their signed byte-27 operands yield 11 distinct valid XA selector IDs: `0,3,14,15,30,32,33,41,44,48,50`.
+- Selector occurrence counts across all records: `0=3, 3=1, 14=53, 15=78, 30=25, 32=1, 33=1, 41=54, 44=31, 48=24, 50=1`. Two code-byte pairs (`0x0C`, `0x2C`) contain no opcode-3 record in their static 64 blocks.
+- The full code-byte → resource pair → raw size → record count → opcode-3 count → selector list table, plus channel/sidecar windows, is in `docs/XA_SELECTOR_MANIFEST.md`.
+- Runtime block index selection is separate: `0x8006F338` writes its `a1` argument to object `+0x148A` at `0x8006F438); interpreter `0x8006F53C` reads that field. State/command paths select among the 64 blocks; exact per-object reachability remains open.
+
+**Open:**
+
+1. Trace the runtime block-index pointer/table at object `+0x14D8/+0x14DC), and map which block IDs are selected under each state.
+2. Enumerate optional-object code bytes from the `0x80029050` descriptor list.
+3. Continue other command opcodes and raw companion resource analysis without assigning unsupported event names.
