@@ -215,3 +215,28 @@ All three direct fixed-ID calls are in resource 1 and pass flags `1`. Their valu
 - This confirms that the seven direct selector `JAL` sites and the 8/11 direct alternate-setup/stop `JAL` inventories are exhaustive across the 703 populated resource payloads at aligned instruction-word locations.
 - It does not rule out an indirect `jalr` path whose function address is assembled or loaded dynamically, nor does it replace a complete indirect call-graph analysis. Treat the direct-call census as exhaustive; keep indirect dispatch as a separate question.
 - This resolves the earlier count ambiguity: the 292 count is the number of 8-byte records inside resource ID 4, while the top-level `EPICA.BIN` directory has 768 slots.
+
+
+## Resource-3 command-stream population path — 2026-12-09
+
+### Confirmed: command-pool selector and destination pointer
+
+- Resource-3 routine `0x8007C23C` loads the heap pointer from global `0x80086148` into `$s3`.
+- It writes the selected command-pool base into pointer slot `heap+0x2226C`: default is `heap+0x26C`; when halfword `heap+0x1D6 == 1`, it instead writes `heap+0x1126C`. This exactly matches the two command-area bases used by interpreter `0x8007A8F4`.
+- The long routine entered at `0x8007C23C` remains active through the data-load/copy code at `0x8007E494–0x8007E6A8`; no `jr ra` exit occurs in the interval. The interpreter and loader therefore use the same heap base and selected-pool pointer, rather than similarly named unrelated allocations.
+
+### Confirmed: path-based staging read and 64-block copy
+
+- The path selector is signed halfword `heap+0x222C4`. Resource-3 runtime VA `0x800858AC` contains 36 consecutive pointers into the resource-3 image; each points to a NUL-terminated string. String contents are intentionally not duplicated in this generic research note. The next word is not a pointer into the image, so the validated pointer table has 36 entries.
+- The selected pointer is loaded from `0x800858AC + 4*index`. The staging destination is:
+  `staging = heap + 0x222D8 + index*0x6000`.
+- At `0x8007E608`, the code calls `0x80015D40(path_pointer, staging, 0, 0x6000)`. The wrapper at `0x80015D40` forwards path, destination, flags, and the 0x6000 size to internal helper `0x800519B8`, then obtains operation status through `0x80052028`. Nonzero status takes the error branch; success is followed by `0x80015BC4`. This proves a path-based data-acquisition operation and its destination/size, without assigning a public filename or an unsupported media-layer label.
+- The source block-offset directory begins at `staging+0x180). The loader loops over exactly 64 32-bit entries. For each entry, it computes `source_block = (staging+0x180) + 4*offset[i]`, reads the signed halfword count at the block start, and copies `0x40 + 0x20*count` bytes to the selected command pool.
+- Before copying, `0x800300F0(pool, 0x11000, 0)` zero-fills the full pool. The loop advances destination by `0x440` for each of the 64 blocks. `0x80030120` is confirmed byte-copy (`memcpy`) with destination `$a0`, source `$a1`, length `$a2`.
+- Consequently the pool geometry is exact: `64 * 0x440 = 0x11000`. Each copied block has a `0x40`-byte header followed by `count` command records of 32 bytes. The arithmetic capacity of each slot is 32 command records; no explicit count-versus-slot-size guard is visible in the copy loop.
+
+### Confirmed / inferred boundary
+
+- Confirmed: the resource-3 command records interpreted by `0x8007A8F4` are populated from the 64-block staging data through this path; the selected pool pointer is exactly one of the two command areas already mapped by the interpreter.
+- Inferred only: the 36 path pointers identify alternative command-data sources. The semantic names of those paths, which source is chosen in a particular run, and the logical event labels of individual byte-27 XA operands remain open.
+- Still open: exact producer of resource-1 object field `+0x11B0`; actual command-block contents for the selected path index; and any indirect selector path beyond the exhaustive direct-JAL census.
