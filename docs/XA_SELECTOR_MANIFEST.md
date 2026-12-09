@@ -2184,3 +2184,15 @@ State-7 stack:
 - The only two direct callers of `0x80013190` remain the slot-0 and slot-1 mapper calls inside `0x80012D80`. Its current-state/edge-state writes are indirect through descriptor table `0x80053558` / `0x80053574`.
 
 **Next:** trace who fills `0x80063990` and `0x800639B2`, starting from input/SIO-related initialization and callback registration; identify the role of helper `0x80013340` via indirect xrefs. Avoid naming a controller model or protocol until its producer is identified.
+
+## 2026-12-09 checkpoint: the known 0x80063A10 callback registrations are one-shot data-transfer callbacks, not raw-input acquisition
+
+**Confirmed:**
+
+- Boot caller at VA `0x8001EB2C` registers callback `0x8001EBDC`, argument pointer `sp+0x45C`, and `a2=0` through `0x80012F94`. Since `0x80012F94` stores state 1 when `a2 != 1`, this is a one-shot registration, not a persistent callback.
+- The callback `0x8001EBDC` iterates a list/count at `*(arg+0x30)` and, for each populated entry, builds a small transfer descriptor on its stack and calls `0x80031348`. That helper calls `0x80031104` for setup and then calls a method at `(*(0x8006C26C)+0x08)` with the saved backend/context pointer and transfer descriptor. This is a queued backend transfer operation; the examined body does not reference or write the raw input buffers `0x80063990` / `0x800639B2`.
+- Resource-1 caller VA `0x80086350` registers callback `0x8008638C` with `a1=sp+0x454`, `a2=0`. This is also a one-shot entry. Its examined loop similarly invokes `0x80031348` for repeated transfer descriptors; it does not reference the two raw input buffers.
+- A direct-call search across the inspected boot EXE and extracted overlay payloads 0–3 finds these as the two visible direct registration sites for `0x80012F94`. This does not exclude calls in unexamined payload IDs or computed callback registration.
+- Therefore the two currently known registrations in the `0x80063A10` callback table do not explain who fills `0x80063990` / `0x800639B2`. The callback dispatcher runs before the AA8/AB6 gate test, but its known registered callbacks are not the raw-input producer.
+
+**Next:** inspect SIO/device initialization around `0x80030D20`, the BIOS call wrapper `0x80033D30` (`t2=0xA0,t1=0x49`), and the backend object/vtable stored at `0x80062EA4`; trace whether initialization configures a serial/PAD transfer DMA/IRQ path to the two 34-byte buffers. Do not assign a device label based solely on packet size.

@@ -2061,3 +2061,9 @@ Next: trace any write/copy to +0x0E/+0x16 of the two state-7 FT4 banks, and prov
 - Inspected boot helper `0x80013340`. Argument `a0=0` selects raw input buffer `0x80063990`; nonzero selects `0x800639B2` (+34 bytes). It validates byte 0 == 0 and `(byte1 >> 4) == 1`, then reads bytes +4/+5 into two halfwords at output `a1`; invalid records produce two zero halfwords.
 - This confirms two 34-byte structured raw-input slots and a second consumer/accessor, but no device/protocol label is assigned yet. No direct JAL to `0x80013340` appears in the current aligned call sweep; an indirect caller remains possible.
 - Next: find the producer of these raw input buffers through initialization, SIO/DMA setup, callback registrations, or indirect references. Also resolve indirect use of `0x80013340`.
+
+## Latest automatic-continuation checkpoint — 2026-12-09
+
+- Inspected both direct registration sites for frame callback table `0x80063A10`. Boot `0x8001EB2C` registers `0x8001EBDC` with `a2=0` (state 1, one-shot); resource1 `0x80086350` registers `0x8008638C` likewise.
+- Both callbacks iterate transfer entries and call `0x80031348`; that helper forwards a descriptor through a method at backend object vtable offset `+8` (`*(0x8006C26C)+8`). Neither callback reads/writes `0x80063990` or `0x800639B2` in its inspected body. Thus these known callback registrations are not the raw input producer.
+- Next: trace device/SIO initialization at `0x80030D20`, BIOS wrapper `0x80033D30` (`A0/0x49`), and backend object `0x80062EA4`; locate the hardware/IRQ producer for the two 34-byte input buffers. Callback-queue timing alone is insufficient to identify the source.
