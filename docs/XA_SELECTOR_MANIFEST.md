@@ -1845,3 +1845,32 @@ Each uploaded root tile is 6 VRAM halfwords wide by 24 rows. At 4bpp, each 16-bi
 
 1. Trace packet memory at the helper's a3 destination and determine who initializes packet+0x0E (CBA) and packet+0x16 (TPAGE) for tuples with byte3 >= 16.
 2. Follow the P2 upload atlas and draw packet together to determine P2's TPF, CLUT and texture-page base independently from the root path.
+
+
+## P2 FT4 output buffer selection is a two-bank toggle — CBA/TPAGE producer still unresolved — 2026-12-09
+
+### Confirmed buffer selector
+
+- Resource-1 initializer function beginning at raw 0xC7D4 (overlay base 0x8006BDB8) calls boot-EXE helper 0x80034450 at raw 0xCA7C. This helper is a getter: it returns signed halfword at boot RAM VA 0x8006819C.
+- Boot setup routine at VA 0x80033F00 (raw 0x23F00) explicitly resets 0x8006819C to zero at instruction 0x80033F44.
+- Boot toggle path at VA 0x80034600–0x80034678 reads the current value at 0x8006819C and stores `current < 1` back at 0x80034678. This toggles the selector between 0 and 1; it is not an unbounded allocation index.
+- Caller at resource-1 raw 0xCFFC–0xD020 computes:
+  `packet_bank_base = sp + 0xD38 + 0x140*selector`.
+  Since selector is 0/1, the two packet-bank bases are:
+  - bank 0: `sp+0xD38`;
+  - bank 1: `sp+0xE78`.
+- The P1/FT4 helper call is at resource-1 raw 0xD034 (runtime VA 0x80078DEC); it receives the selected bank pointer in `a3`. Inside helper raw 0xC2E4, each emitted combined packet advances by 0x28 bytes at raw 0xC590. One bank is therefore 0x140 = 5*0x40? Correction: the packet stride is 0x28 (40 bytes), so 0x140 holds exactly eight 0x28-byte packets.
+- The per-bank pointer is selected by a 0/1 toggle. This is consistent with a double-buffered packet staging area. Do not label it a frame number or a resource ordinal.
+
+### CBA/TPAGE state on the P2 tuple branch
+
+- Combined packet command initialization at base helper 0x80033E30 sets only byte +3 to 0x09 and byte +7 to 0x2C. It does not initialize the CBA halfword at combined-packet +0x0E or TPAGE at +0x16.
+- In the P1 helper raw 0xC2E4, tuple byte3 < 16 writes root CBA at raw 0xC4C4 and root TPAGE at raw 0xC47C. Tuple byte3 >= 16 branches to raw 0xC500 and bypasses both stores.
+- The caller's bank-base arithmetic contains no store to packet-relative +0x0E or +0x16 before the helper call. The P2 branch therefore leaves those fields untouched by both this caller and the common command-header initializer.
+- Because two banks are alternated and stack memory is reused, an earlier use may leave bytes in those positions. Static evidence here does **not** show whether the P2 branch relies on retained packet contents, a separate writer not yet found, or another runtime initialization path. Do not call the fields zero/uninitialized or assign P2's TPF yet.
+
+### Next proof target
+
+1. Trace the full lifetime of the two packet banks and determine whether any prior writer populates +0x0E/+0x16 for the same packet slots before the P2 branch.
+2. Follow the toggle/reset call path around 0x80034600 and the overlay's invocation cadence; keep the label "two-bank selector" until its lifecycle is established.
+3. Once the actual P2 TPAGE/CBA source is found, compute TPF and VRAM page/CLUT independently from the root 4bpp path.
