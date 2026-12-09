@@ -1767,3 +1767,18 @@ Recomputed 156 initial P0 subregion starts across all 39 resources:
 - Their selected P1 groups contain 649 tuples. 11 have byte3>=16 and select P2 indices: 1, 5, 10 (2x), 11 (2x), 12, 14 (2x), 15 (2x).
 - This covers initial P0 records only; later O+0x44/O+0x45 progression is still open.
 
+
+
+## 2026-12-09 checkpoint: full P0 counted-triplet streams mapped to P1/P2
+
+The complete P0 data was parsed for all 39 secondary resources, all four subregions each:
+
+- P0 grammar confirmed by resource-1 raw 0xA874–0xA8F0: leading u8 count, followed by count × 3-byte records. In each record byte 0 goes directly to O+0x47 and selects the P1 directory group; byte 1 is shifted right one and drives O+0x45 countdown; byte 2 is copied to O+0x48.
+- Object O+0x44 is the count of remaining records and decrements when the next triplet is selected. Cursor O+0x46 advances by 3. Thus this is a sequential counted record stream, not one static first record per phase.
+- All 156 subregions validate. 154 end exactly after declared triplets. Two have two trailing zero bytes: resource 0xC5 phase 3 (count 4) and 0xCB phase 3 (count 7). No truncated records or nonzero tails.
+- Total records: 1,084. P1-group selection frequencies are recorded in XA_SELECTOR_MANIFEST.md; all group IDs 0–24 are used and each per-resource reference is in bounds.
+- Triplet byte1 values: 0x02=34, 0x04=432, 0x06=516, 0x08=18, 0x0A=84. Triplet byte2 is zero in all 1,084 records. Do not yet label their semantics.
+- Expanding every P0-selected P1 group with multiplicity yields 4,510 P1 tuples; 1,318 enter the P2 branch (P1 byte3 >=16). All P2 indices 0–23 are referenced; indices 24–27 are not referenced in this static corpus.
+- The earlier “initial P0 record only” census remains a subset and is superseded as a whole-corpus reachability estimate by this complete sequence scan.
+
+**Open:** identify the semantic meaning of P0 triplet byte1 and byte2 / O+0x45 and O+0x48; decode the distinct 0x80015604 bitstream to exact 6×24 image payload lengths and pixel format; map runtime object/state selection of the four P0 phases.
