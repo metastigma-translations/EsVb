@@ -1123,7 +1123,7 @@ These FT4 findings do not resolve the primitive type or field meanings of the te
 7. Determine whether the separate FT4 packet initializer `0x80016708` participates in text rendering; its call relationship is currently unproven.
 8. Closed for static xrefs: resource ID 6 / `W_FONT` is loaded and stored at `0x80066598`, but no direct reads of that global exist in the executable. Reopen only if a concrete runtime alias or dynamic consumer is identified.
 9. Identify the role of `MFONT` and the optional secondary section in resource ID 5.
-10. Reconcile the LZSS decoder's read-index wrap/boundary semantics at the 1 KiB dictionary edge before treating the offline decoder as a drop-in replacement.
+10. [CLOSED 2026-12-09] LZSS source and destination indices wrap modulo 1 KiB per copied byte; exact instruction and output-length validation are recorded in the later checkpoint.
 11. Continue the BIOS B(51h) / `Krom2RawAdd` call-path search.
 12. Keep the `CdReady` Form-1 ring (`0x80040F14` → `0x80041370`) separate from the confirmed CD-ROM XA `CdlReadS`/SPUCNT.bit0 route. Determine whether any of the Form-1 extents have a distinct downstream consumer.
 
@@ -1374,3 +1374,24 @@ The external PSXRecomp method comparison is recorded in `docs/PSXRECOMP_REFERENC
 - The `0x80017C64` lookup has no local bounds check. The 34-value main-list subset is not a full runtime-domain proof.
 
 **Next:** trace the producer of the optional-object pointer list and enumerate those code bytes; then recover actual data from a selected resource pair and decode its command blocks. Resource IDs must not be confused with XA selector IDs.
+
+
+## 2026-12-09 checkpoint: LZSS ring wrap verified; selected resource pair decoded
+
+**Confirmed:**
+
+- `0x80015388` zeroes the 1 KiB dictionary at `0x1F800000`, sets write cursor 958 and clears decoder state.
+- Reference source cursor is masked with `andi $t1,$t1,0x3FF` at `0x80015500), inside the per-byte copy loop. The cursor increments at `0x80015508` and the loop branches back to the mask. Read wrap is therefore per byte, modulo 1024.
+- Destination cursor wraps per byte through `andi $t0,$t0,0x3FF` at `0x80015514`; literal writes use the same ring at `0x800154B0–0x800154C0`.
+- Flags are LSB-first; 0 = literal, 1 = two-byte back-reference. The marker bit `0x100` triggers the next flag-byte load at `0x80015480–0x80015488).
+- State/cursors are preserved in globals `0x80066440–0x80066450`, so sequential resource input chunks continue one decoder stream; do not reset the dictionary between chunks.
+- Exact decoder validation: resource 6 compressed `0x33D2` → `0x6FF4` expanded, with its header +8 field equal to `0x6FF4`; resource 13 compressed `0x3A20` → `0xC3B1`, beginning with `VABp`. This validates the ring decoder against existing binary-derived checks.
+- Selected object-code pair `0x0F → 0x127/0x128` now decodes to `0x39C6E` and `0x6E86A) bytes respectively. Their semantic asset/event roles are not yet assigned.
+
+**Open:**
+
+1. Map the structure inside decoded resources `0x127/0x128` and confirm which blocks/records are consumed by the object initializer.
+2. Trace the optional-object pointer-list source passed through `0x80019B80 → 0x80017530`; static main-array coverage is not the full runtime domain.
+3. Map command-record byte-27 XA operands to selector IDs/channels/ranges and keep event labels unassigned until the records prove them.
+
+The old 1 KiB wrap-boundary concern is closed; the earlier note is superseded by `docs/XA_SELECTOR_MANIFEST.md`.
