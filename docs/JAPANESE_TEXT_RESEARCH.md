@@ -4,7 +4,7 @@
 **Checkpoint:** 2026-12-09  
 **Scope:** original `SLPS_014.65`, `EPICA.BIN`, and `STELLA.XA`.
 
-This is the persistent checkpoint for the Japanese text search and translation-tool work. Editable Python sources, usage notes, tests, and a binary fixture are stored in [`tools/EsVb_JP_Research_Tools.zip`](../tools/EsVb_JP_Research_Tools.zip).
+This is the persistent checkpoint for the Japanese text search and translation-tool work. The EPICA.BIN unpacker source and Russian usage notes are stored in the verified [EPICA unpacker package](../tools/EPICA_Unpacker.zip).
 
 ## Original binary inventory
 
@@ -86,13 +86,15 @@ The inserter updates all BE16 pointers when translated text changes length. It p
 
 ## Tools and tested workflow
 
-Sources in the ZIP:
+### EPICA.BIN unpacker (committed)
 
-- `tools/epica/epica_tool.py`: EPICA.BIN extractor/repacker (Python 3.9+, standard library).
-- `tools/japanese/jp_text_tool.py`: CP932 scanner and BE16 dumper/inserter.
-- Russian usage notes, three unit tests, and fixture `id0357.bin`.
+The repository package `tools/EPICA_Unpacker.zip` contains the editable source `tools/epica/epica_tool.py` and its Russian usage guide. It uses Python 3.9+ and the standard library only.
 
-Typical workflow after extracting the ZIP at the repository root:
+### Japanese text scanner and BE16 dumper/inserter
+
+`jp_text_tool.py` version 0.3.0 was prepared and tested as a separate working artifact. It is not included in the EPICA unpacker archive: keep its source/readme/tests together when preparing the dedicated Japanese-text tool commit.
+
+Typical EPICA workflow after extracting `tools/EPICA_Unpacker.zip` at the repository root:
 
 ```bat
 python tools\epica\epica_tool.py selftest EPICA.BIN
@@ -121,4 +123,4 @@ python tools\epica\epica_tool.py pack EPICA_translated -o EPICA_TRANSLATED.BIN -
 3. Next: map the EXE string-pool references; reverse the event grammar for IDs120–175; parse the LE32/command format in IDs488/542; map ID0–3 pointer/index tables.
 4. Keep `STELLA.XA` out of the translation path until its XA sector/channel structure is parsed and text-bearing data is proven.
 
-**Durable checkpoint:** this Markdown plus the source ZIP and its tests are the saved research/tool baseline. Add new findings here; do not rely on chat-only summaries or temporary workspace files.
+**Durable checkpoint:** this Markdown and `tools/EPICA_Unpacker.zip` are committed in Git. The EPICA unpacker is editable source, not a compiled-only binary. Add new findings here; do not rely on chat-only summaries or temporary workspace files.
