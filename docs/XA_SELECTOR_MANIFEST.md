@@ -164,3 +164,38 @@ All three direct fixed-ID calls are in resource 1 and pass flags `1`. Their valu
 
 - Recover the runtime 32-byte command-record arrays feeding resource-1/resource-3 opcode-3 handlers and map each operand byte to its record owner/event. Do not assign logical names from selector values alone.
 - Establish the allowed value range and semantic meaning of global-object field 0x13B4, then trace the helper return values from 0x8007DC90 and 0x8007EAE0 to their producers.
+
+
+## Runtime command-record buffer trace — 2026-12-09
+
+### Confirmed: resource-1 interpreter resolves records through an object-owned pointer table
+
+- Interpreter entry: resource-1 runtime VA `0x8006F53C`. Its argument `a0` is the stream slot (callers pass 0 or 1). The global block pointer is `*(0x80098398)`; per-slot object base is `global_block + 0x288 + slot*0x23E0`.
+- At the object, the handler reads the 32-bit pointer at `object+0x11B0` and the signed halfword selector at `object+0x148A`. It loads a 32-bit element from `table + 4*lh(object+0x148A)`, multiplies that element by 4, and adds it to `table`. The resulting command block begins at that computed address plus `0x40`.
+- Current record index is `lh(object+0x1486)`; each record is 32 bytes. Therefore:
+  `record = table + 4*table[lh(object+0x148A)] + 0x40 + 32*lh(object+0x1486)`.
+  Byte 26 is the one-based opcode (validated against the 36-entry dispatch table); signed byte 27 is passed to `0x800212D0` by opcode-3 handler at `0x8006FC64`. The separate pointer-normalization call `0x80071FD4(object, object+8)` occurs after the table base is saved and before the record scan.
+- Setup function `0x8006C9E8` allocates a zeroed `0x8814`-byte block through `0x80015FCC`, stores its pointer in global `0x80098398`, and clears it with `0x800300F0`. The command interpreter's per-slot objects are addressed inside this block. The pointer stored at each object's `+0x11B0` is read by the interpreter; a direct store to that field has not yet been located.
+- Resource-1 update caller at `0x80071248` calls the interpreter unconditionally for slot 0, then slot 1 (`0x80071250`). It can call slot 0 again when bit 0 of object field `+0x1706` is set (`0x8007126C`), and slot 1 again when bit 0 of `+0x3AE6` is set (`0x80071288`). This confirms two separately advanced command streams; it does not identify their event or media names.
+
+### Confirmed: resource-3 interpreter resolves records from two partitioned command areas in a zeroed heap block
+
+- Interpreter entry: resource-3 runtime VA `0x8007A8F4`. Its `a0` argument is slot 0 or 1; the global heap pointer is `*(0x80086148)`.
+- The per-slot object base is `heap + 0x40D48 + slot*0x5C00`. The command-area base is `heap+0x26C` for slot 0, or `heap+0x1126C` for slot 1, plus `0x440*lh(object+0x1482)`.
+- Current record index is `lh(object+0x147E)`; record stride is 32 bytes. Thus:
+  `record = heap + (slot==0 ? 0x26C : 0x1126C) + 0x440*lh(object+0x1482) + 0x40 + 32*lh(object+0x147E)`.
+  Byte 26 is the one-based opcode; signed byte 27 is the operand read by opcode-3 handler `0x8007AF60` before `JAL 0x800212D0` at `0x8007AF64`. That call passes flags 1.
+- Resource-3 setup at `0x8007FC38` allocates `0x5CEF8` bytes via `0x80015FCC`, stores the pointer in global `0x80086148`, then zero-fills the full region with `0x800300F0`. The interpreter's command areas are addressed inside this allocation.
+- Resource-3 update caller at `0x8007FFEC` invokes slot 0 then slot 1 unconditionally. It invokes slot 0 again when bit 0 at caller-object offset `0x21BE` is set (`0x80080010)), and slot 1 again when bit 0 at offset `0x7DBE` is set (`0x8008002C`). These are two distinct streams in the same interpreter routine.
+
+### Open: command-record content producers
+
+- The address formulas identify where the runtime records are read, but the record bytes themselves are not yet mapped to a static resource range or a specific file-read/copy routine.
+- For resource 1, locate the writer/populator of `object+0x11B0` and trace the descriptors/blocks it points to. The zero-filled 0x8814-byte state allocation is not itself proof that the eventual command data comes from a particular resource ID.
+- For resource 3, trace the producers that populate command areas at heap offsets `0x26C` and `0x1126C`; do not equate nearby loaded resources with these areas until an actual copy/parse path is demonstrated.
+
+## Container directory count correction — 2026-12-09
+
+- The `EPICA.BIN` directory begins at file offset `0x0000`; each entry is an 8-byte little-endian `(offset,size)` pair. The first resource payload begins at `0x1800`, so the directory contains `0x1800/8 = 768` slots (IDs 0–767).
+- Direct parsing confirms 703 entries have nonzero offset/size pairs and all remaining 65 slots (IDs 703–767) are zero. Every nonempty payload is 0x800-aligned and lies within the container file.
+- Resource ID 4 is a separate payload at offset `0x82800`, size `0x920`; `0x920/8 = 292` records. The phrase “292 records” belongs to the internal extent table stored in resource ID 4; it is not the total number of `EPICA.BIN` directory entries. Earlier status wording that called this a 292-entry resource index is corrected by this note.
