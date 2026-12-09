@@ -1881,3 +1881,14 @@ Open: resolve the callback pointer initialization/target and its X packing; cont
 - Because the two banks alternate and stack storage is reused, prior contents may persist. Current static evidence does not establish who first writes P2 packet CBA/TPAGE or whether the renderer intentionally reuses old values. Do not infer zero, 16bpp, or a particular P2 page yet.
 
 **Open:** trace all writes/lifetimes for the two 8-packet banks and find the initial/alternate writer of CBA/TPAGE for P2 records. Full instruction addresses are in XA_SELECTOR_MANIFEST.md.
+
+
+## 2026-12-09 checkpoint: boot dispatcher entry to the resource-1 object initializer identified
+
+- Boot EXE raw 0xC480 dispatches on state halfword G+0x16C through function table 0x800111F4.
+- State entry 7 is at table VA 0x80011210 and targets resource-1 VA 0x8007858C. The direct boot JAL is raw 0xC514; a0 remains *(G+0x1384), loaded at raw 0xC498.
+- Resource-1 VA 0x8007858C is overlay raw offset 0xC7D4. It allocates a 0x1000-byte stack frame; it later calls P1/FT4 helper at raw 0xD034/VA 0x80078DEC with output pointer inside that frame.
+- The packet output bank pointer is built as sp+0xD38+0x140*selector. Each packet stride is 0x28, so each 0x140 bank holds exactly 8 packets. Corrected the manifest's editorial typo to this exact ratio.
+- The 0/1 selector is a shared boot-global value returned by 0x80034450 and toggled by 0x800345F0. Five direct JAL sites to the toggle helper exist at boot raw offsets 0x2DE0, 0x3B34, 0x6208, 0x7A08 and 0x7C28; their local conditions/context are recorded in the manifest.
+
+**Open:** invocation cadence of dispatcher state 7 relative to toggle calls; any producer of P2 packet CBA/TPAGE at +0x0E/+0x16. The boot dispatcher itself neither passes nor initializes the packet-bank memory.
