@@ -1481,3 +1481,18 @@ Validated local output:
 - selected pair `0x127/0x128`: `0x39C6E` / `0x6E86A` expanded bytes. Their internal structure and event meaning remain open.
 
 Next: inspect the decoded `0x127/0x128` block schema and trace the separate optional-object pointer list passed to `0x80019B80 → 0x80017530`. Do not repeat the dictionary-boundary analysis.
+
+
+## 2026-12-09 handoff correction: type-2 resources are raw sector copies
+
+Before continuing, use this corrected queue dispatch (MIPS delay slots included): type 1 → `0x8001479C`, type 3 → `0x800148FC` (LZSS), type 2 → `0x80014FDC` / callback `0x80014D18` (raw CD sectors), type 4 → `0x8001507C` range path.
+
+Type 2 reads directory dword[0] >> 11 plus EPICA base LBA, then copies raw sectors of 0x800 bytes into its destination; tail bytes are transferred in words. It does not initialize or invoke the LZSS decoder. Dispatcher proof: `bne` at `0x80014F88` has delay-slot constant 3 at `0x80014F8C`; comparison at `0x80014FA4` has delay-slot constant 2 at `0x80014FA8`; comparison at `0x80014FD4` has delay-slot constant 4 at `0x80014FD8`.
+
+Therefore the two descriptors built at `0x80017C64` (resources n/n+1) and the extra buffer descriptor built by `0x8006CCF8` are raw resource inputs. For code byte `0x0F`, `0x127/0x128` raw sizes are `0x6320/0x1B630`, fitting their `0x8400/0x1D000) destinations. The LZSS sizes earlier calculated for this pair are invalid and must not be used.
+
+Consumer confirmation: resource-1 `0x80079B84` calls `0x80072AD0` with `a1=state+0x53FB4`. `0x80072AD0` reads first two dword word-offsets and stores derived pointers at object `+0x11A8/+0x11AC`; `+0x11B0` is separately generated from the third table root by `0x8006D010`.
+
+The LZSS per-byte wrap finding remains correct for type-3 resources (e.g. startup resource 6) only.
+
+Next: inspect raw pair `0x127/0x128` internal structure and enumerate optional-object pointer entries from `sp+0x11C`; then join interpreter command byte 27 to XA selectors.
