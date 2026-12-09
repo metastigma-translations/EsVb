@@ -1586,3 +1586,14 @@ Confirmed across all 39 populated secondary resources:
 - At p2, all 39 resources contain 29 increasing nonzero 16-bit offsets then zero. The last value equals the p2-subregion byte length; preceding 28 intervals partition the data after the offset directory. This is structurally an offset directory, but its item semantics remain unknown.
 
 Open: consumers of O+0/O+4/O+8; visual identity of the 16×1 and 16×24 image blocks; exact skip/default behavior of seven zero secondary-map entries; mapping auxiliary records to raw command-table state. Do not assign animation-frame meaning to p2 offsets until a consumer proves it.
+
+## 2026-12-09 checkpoint: post-load object normalizer 0x8001965C partly decoded
+
+- Boot initializer loops object slots at O=G+0x1A8+0x84*i and calls 0x8001965C(O,0) at 0x80018674 after secondary image and auxiliary data setup.
+- Function reads O+0x10 to obtain original descriptor P, then Q=*(P+0x10). It does not read O+0/O+4/O+8; the three auxiliary pointers are not consumed by this pass.
+- It calculates six derived byte parameters O+0x28..O+0x2D using P[4], P[8..13], Q[3..5] and indexed tables at 0x80068D58, 0x80068FB8, 0x80069148, 0x80069348; clamps them to 32; sums into O+0x26.
+- It builds two -1 terminated candidate lists at O+0x64 and O+0x70 using class tables, helper 0x800194E0, and fixed candidate IDs; builds an attribute mask at O+0x7C from Q[0] and 0x8006996C.
+- Exact instruction-level logic and table addresses are in XA_SELECTOR_MANIFEST.md.
+- This identifies a post-load object normalization stage, not the consumer of the auxiliary subtable pointers.
+
+Open: later routines that read O+0/O+4/O+8; consumers of O+0x64/O+0x70/O+0x7C; separate zero-secondary-map behavior.
