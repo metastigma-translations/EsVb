@@ -2015,3 +2015,9 @@ Next: trace any write/copy to +0x0E/+0x16 of the two state-7 FT4 banks, and prov
 - Found a conditional post-loader re-entry path to `0x800148FC` for resource IDs 5–8. Its nested stack-frame arithmetic places its own packet banks over part of the earlier P1 packet-bank range; the previous bank-1 CBA/TPAGE addresses coincide with fields in nested bank-0 packet 2.
 - This is a proven stack-address alias, not yet proof that the nested code writes these specific fields or executes before state 7. Preserve that distinction.
 - Next: evaluate the `0x80012D80` branch conditions and temporal ordering; follow the nested `0x800148FC` path to the exact packet writes. Continue without waiting for approval.
+
+## Latest automatic-continuation checkpoint — 2026-12-09
+
+- Inspected resource-3 `0x80075CAC → 0x80070DBC`.
+- Confirmed `0x80075CAC) temporarily writes `0x80063AA8 & 0x0FFF` at `0x80075CCC`, calls `0x80070DBC), and restores the original halfword at `0x80075CE0). The `0x010F) bits tested by `0x80012D80) survive this temporary mask.
+- Next: trace `0x80070DBC) and search all code-bearing payloads for actual writers to `0x80063AA8)/`0x80063AB6`; check the `0x80012BE4) re-entry branch's timing relative to state 7. The nested resource-5–8 `0x800148FC) stack alias remains a possible overwrite, not a proven store.

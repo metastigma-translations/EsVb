@@ -2084,3 +2084,14 @@ State-7 stack:
 - The earlier CD helper result remains valid: the `0x800148FC → 0x8003E14C → 0x8003EF64` command path reads the stack parameter blocks and does not itself write the old CBA/TPAGE aliases. The newly identified repeated `0x800148FC` path is a separate possible writer and must be audited.
 
 **Next:** establish the runtime conditions/order for the `0x80012D80` branch, then trace nested `0x80016E6C` calls through `0x800148FC` to determine whether nested packet 2 writes FT4 fields at `C−0x1B2/C−0x1AA`.
+
+## 2026-12-09 checkpoint: resource-3 temporarily masks only the high nibble of global 0x80063AA8
+
+**Confirmed:**
+
+- Resource-3 function `0x80075CAC` allocates a 0x20-byte frame and sets `$s2=0x80060000`. It loads the halfword at `$s2+0x3AA8` (`0x80063AA8`) into `$s0).
+- At `0x80075CCC`, it writes `$s0 & 0x0FFF` back to `0x80063AA8), calls `0x80070DBC) at `0x80075CD8`, then restores the original `$s0) to `0x80063AA8` at `0x80075CE0`.
+- The conditional entry test in `0x80012D80` checks `(0x80063AA8 & 0x010F) == 0x010F`. The temporary `& 0x0FFF` preserves all of those tested bits; this wrapper neither sets nor clears the tested low-bit pattern.
+- This is a scoped temporary mask around `0x80070DBC`, not evidence that the branch flags are initialized or permanently updated here.
+
+**Open:** identify the actual writer/provisioning path for `0x80063AA8 & 0x010F` and `0x80063AB6 & 0x0800`; determine whether any callback invoked inside `0x80070DBC` can re-enter `0x80012D80` while the temporary mask is active.
