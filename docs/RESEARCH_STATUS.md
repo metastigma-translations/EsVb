@@ -1186,3 +1186,31 @@ Manifest update commit: 029113e1a554203f7e6a844d7259a3268a03847c.
 4. Continue separately with resource-ID-4 extents 1–6, XA stop/SPUCNT cleanup, and the timed resource-3 rearm.
 
 Command-buffer trace and container-count correction added to the selector manifest in commit `da85b254dc8d5b8786d6e49085b3c9ff43dbc7a5`.
+
+
+## 2026-12-09 checkpoint: command-record buffer address formulas and exhaustive direct-call census
+
+**Confirmed:**
+
+- Resource-1 interpreter `0x8006F53C` receives slot 0 or 1. Its outer block is `*(0x80098398)`, and its per-slot object base is `block + 0x288 + slot*0x23E0`. It loads a command-table pointer from `object+0x11B0`, then indexes that table by signed halfword `object+0x148A`. With `table=*(object+0x11B0)`, the command-record base is `table + 4*table[lh(object+0x148A)] + 0x40`. Current record index is `lh(object+0x1486)`; stride is 32 bytes; byte 26 is the one-based opcode; signed byte 27 is the operand for opcode 3.
+- Resource-1 setup `0x8006C9E8` allocates `0x8814` bytes via `0x80015FCC`, saves the pointer in `0x80098398`, and zero-fills it with `0x800300F0`. The table pointer read at `object+0x11B0` is not yet linked to a confirmed writer or source payload.
+- Resource-1 caller `0x80071248` runs slot 0 and `0x80071250` runs slot 1 on every update. It can repeat slot 0 when bit 0 of object field `+0x1706` is set (`0x8007126C`), and repeat slot 1 when bit 0 of `+0x3AE6` is set (`0x80071288`).
+- Resource-3 interpreter `0x8007A8F4` receives slot 0 or 1; its heap pointer is `*(0x80086148)`. Per-slot object base is `heap + 0x40D48 + slot*0x5C00`. Command-area base is `heap+0x26C` for slot 0 or `heap+0x1126C` for slot 1, plus `0x440*lh(object+0x1482)`. Current record index is `lh(object+0x147E)`; stride is 32 bytes; byte 26 is the one-based opcode; signed byte 27 is the operand for opcode 3.
+- Resource-3 setup `0x8007FC38` allocates `0x5CEF8` bytes via `0x80015FCC`, saves the pointer in `0x80086148`, and zero-fills that full block via `0x800300F0`.
+- Resource-3 update caller `0x8007FFEC` runs slot 0 and `0x8007FFF4` runs slot 1 on every update. It can repeat slot 0 when bit 0 of caller-object offset `0x21BE` is set (`0x80080010`), and repeat slot 1 when bit 0 of offset `0x7DBE` is set (`0x8008002C`).
+- Reparsed `EPICA.BIN` directory: 768 8-byte entries (0x1800 bytes), 703 populated IDs 0–702 and 65 empty IDs 703–767. Resource ID 4 is a separate 0x920-byte payload containing 292 8-byte extent records.
+- Scanned every 4-byte-aligned instruction word in all 703 populated payloads. Found exactly seven `JAL 0x800212D0`, eight `JAL 0x8001433C`, and eleven `JAL 0x80014550` occurrences, matching the existing resource 0–3 lists. No direct `J 0x800212D0` instruction or aligned literal pointer to `0x800212D0` was found. This confirms the direct-call census across the whole populated container; it does not exclude computed/indirect `jalr` paths.
+
+**Inferred:**
+
+- Resource 1 and resource 3 each update two distinct command streams per invocation; the optional extra advances are controlled by separate per-stream bit flags. These stream slots are not XA filter-channel numbers.
+- The command streams are populated or linked through runtime descriptors/buffers. Their source resource IDs, record bytes and higher-level event labels remain unestablished.
+
+**Open:**
+
+1. Locate the writer/populator of resource-1 object field `+0x11B0` and trace the referenced block's source.
+2. Locate the producers for resource-3 command areas at heap offsets `0x26C` and `0x1126C`; verify whether the data is copied from indexed resources or synthesized.
+3. Recover actual byte-27 values and join them to selector IDs/channels/sidecar windows without assigning unverified event names.
+4. Continue separately with resource-ID-4 extents 1–6, SPUCNT.bit0 cleanup, and the timed resource-3 rearm.
+
+The command-buffer address formulas and full-container direct-call sweep are in manifest commit `0db0848afeb6d77eddae5152bb30b9e5be849f35`.
