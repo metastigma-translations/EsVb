@@ -1597,3 +1597,15 @@ Open: consumers of O+0/O+4/O+8; visual identity of the 16×1 and 16×24 image bl
 - This identifies a post-load object normalization stage, not the consumer of the auxiliary subtable pointers.
 
 Open: later routines that read O+0/O+4/O+8; consumers of O+0x64/O+0x70/O+0x7C; separate zero-secondary-map behavior.
+
+## 2026-12-09 checkpoint: P1 auxiliary subtable has a confirmed geometry-packet consumer
+
+- In resource-1 function 0x800780A4, the first argument is an object index. The routine computes O=G+0x1A8+0x84*index, then loads P1=*(O+4) at 0x800780EC.
+- It reads P1[0] as an offset in 16-bit halfwords and P1[1] as a record count. It sets its tuple pointer to P1+2*P1[0] and reads P1[1] consecutive 4-byte tuples.
+- Tuple bytes 0 and 1 are sign-extended coordinate offsets; bytes 2 and 3 are used with per-object flags/selection branches. The function applies caller x/y inputs and flip bits 0x40/0x80 from O+0x48, then assembles four XY pairs and per-corner fields in a 0x28-byte packet.
+- The object unique-resource ordinal at O+0x14 participates in atlas/VRAM placement calculations. Packet helpers called are 0x80033E30 and 0x80033DA0; the former sets packet header fields +3=0x09 and +7=0x2C.
+- Across all 39 secondary graphics resources, P1 consists of 4-byte directory entries {u16 offset_in_halfwords,u16 tuple_count}; tuple data begins at P1+2*offset. The first directory entry is what this routine consumes.
+- Validation: 38 resources have 18 P1 directory entries; resource 0xC8 has 25. First tuple counts are 4 (35 resources), 6 (0xBC/0xC9/0xD5), or 5 (0xC8). All 709 directory groups and referenced tuple spans remain bounded before P2.
+- Example 0xB0 first entry {0x24,4} points to four signed-offset tuples: FC E6 00 03, F6 DE 00 00, F6 F0 00 04, EF E2 00 02.
+
+**Open:** P1 caller/dispatch path and selection of non-first groups; P0 and P2 consumers; exact mapping from geometry groups to 16×24 image blocks remains unproven. Do not call these groups animation frames without evidence.
