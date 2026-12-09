@@ -1847,3 +1847,22 @@ Do not confuse P2 directory index with the global atlas slot:
 This gives a 6-column ×4-row atlas, 21 occupied slots, origin (0x1C0,0x100), extent 36×96. P2 content index and global atlas slot are independent.
 
 Next: compare this P2 atlas against the separate root image-section upload path (16×1 +16×6×24); don't assume same tile content from matching dimensions.
+
+
+## 2026-12-09 handoff: root image atlas and P2 atlas are separate; byte-level comparison complete
+
+Root image upload path:
+- helper resource-1 raw 0x8068 = runtime 0x80073E20; boot caller 0x8001834C passes unique secondary-resource ordinal N in a1.
+- N starts at zero and increments only for each new secondary ID at boot 0x800183CC; the per-pass object list is bounded to 32 records.
+- One 16×1 transfer uses x=0x2C0+16*(N mod12), y=0xF0+floor(N/12).
+- Sixteen 6×24 transfers use, for k=0..15: q=floor(N/6), r=N mod6, z=16*r+k, x=0x2C0+64*q+6*(z mod10), y=24*floor(z/10). Source offsets 0x20+0x120*k. Keep the 16×1 strip unnamed; no proof it is a CLUT.
+
+P2 atlas is independently assigned by G+0x13D8: x=0x1C0+6*(counter mod6), y=0x100+24*floor(counter/6), 6×24, maximum 21 uploads. Nominal y regions are separate (root 0..0xF3, P2 0x100..0x15F).
+
+Across the decoded corpus:
+- root: 624 6×24 blocks, 512 unique payloads;
+- P2: 1,092 6×24 blocks, 716 unique payloads;
+- exactly one shared unique 288-byte payload: root resource 0xC8 tile13 equals P2 resource 0xC8 indices21/23/26/27.
+This closes the “same dimensions imply same atlas” question; the paths are separate collections with one duplicated payload. Full byte-address/formula notes are in XA_SELECTOR_MANIFEST.md.
+
+Next: inspect LoadImage/GPU command packing for root ordinals 30–31 whose raw RECT X reaches 0x400; identify the 16×1 strip's real consumer; continue semantic tracing of P0 triplet byte1/2 without naming fields prematurely.
