@@ -1994,3 +1994,61 @@ The two functions reached during the state-7 resource-1 handler were decoded fro
 ### Transfer-size correction
 
 LoadImage RECT width is measured in 16-bit VRAM words, not texture texels. The P2 transfer width 6 and height 24 therefore describe 6 halfwords per row ×24 rows = 0x120 bytes. This byte count does not prove 16bpp texture pixels. The root path's TPF=0 proves 4bpp only for the root branch; P2 TPF/texel depth remains unresolved.
+
+
+## 2026-12-09 checkpoint: auxiliary rectangle classifier 0x80081938 and corrected P1-bank stack overlay
+
+### 0x80081938 is a rectangle-classification helper, not a P2 packet-field writer
+
+- Overlay raw entry 0x15B80 (runtime VA 0x80081938) is a leaf routine: it allocates no stack frame and makes no calls.
+- It reads signed geometry bytes at object+0x2E (Y-like extent) and object+0x2F (X-like extent). It computes:
+  - `qx = (signed(object[0x2F]) + 8) >> 4`;
+  - `qy = (signed(object[0x2E]) + 8) >> 4`;
+  - output[0] = qy + 9 - qx;
+  - output[1] = 9 - qy - qx;
+  - output[2] = qy + 9 + qx;
+  - output[3] = qx - qy + 9.
+- It returns a small class value 0..3 from the thresholds output[0] < 15, output[1] < 15 and output[2] < 15. It writes the four calculated bytes to the supplied output pointer.
+- Nine direct callers in resource-1: raw 0xC164, 0xD498, 0x102C0, 0x10DD8, 0x10E00, 0x14978, 0x14A24, 0x14D74 and 0x14EFC. These sites are geometry/state classification; they do not pass the P1 output-bank pointer as a packet template.
+- Keep this helper separate from 0x80081904 (script/state call) and 0x800819C0 (separate GT4 packet builder).
+
+### Stack-depth correction: exact P1 bank addresses relative to the state-7 caller
+
+This section supersedes the earlier speculative statement that a saved return address landed on a P2 CBA halfword. The prior calculation omitted the 0x18-byte state dispatcher frame.
+
+Define **C** as the value of SP immediately before the direct JAL at boot VA 0x80019050 (caller of 0x80019B7C).
+
+Confirmed frame sizes and call path before state dispatch:
+- 0x80019B7C: 0x20-byte frame;
+- 0x80017530, called by 0x80019B7C: 0x28-byte frame;
+- 0x80017D3C, called from 0x80017530 at VA 0x80017650: 0x150-byte frame;
+- 0x800148FC, called repeatedly by 0x80017D3C: 0x848-byte frame.
+
+The 0x800148FC SP during its deepest nested execution is therefore `C - 0x9E0`. It is called from 0x80017D3C at boot raw offsets 0x7DB4, 0x7DD4, 0x7DEC, 0x7E30, 0x7E74, 0x7EB8, 0x8338, 0x85D4, 0x8630 and 0x8644. The final direct call in this function is raw 0x8644; MIPS JAL sets RA=0x8001864C.
+
+State-7 stack:
+- After 0x80017530 returns, 0x80019B7C calls dispatcher 0x8001C480.
+- Dispatcher prologue at boot raw 0xC480 subtracts 0x18 bytes. It then calls resource-1 state-7 handler VA 0x8007858C.
+- Handler prologue at overlay raw 0xC7D4 subtracts 0x1000 bytes.
+- Therefore handler SP is `C - 0x1038`, not `C - 0x1020`.
+- Its two P1 output-bank bases are:
+  - bank 0: `handler_sp + 0xD38 = C - 0x300`;
+  - bank 1: `handler_sp + 0xE78 = C - 0x1C0`.
+- First FT4 packet CBA/TPAGE addresses:
+  - bank 0: CBA `C-0x2F2`, TPAGE `C-0x2EA`;
+  - bank 1: CBA `C-0x1B2`, TPAGE `C-0x1AA`.
+
+### Proven stack alias; exact CBA/TPAGE writer remains open
+
+- During the final 0x800148FC invocation at callsite 0x80018644, its saved-RA store is `SP+0x844 = C-0x19C`.
+- Relative to bank 1 this is `bank1+0x24`, i.e. the last four bytes of the first 0x28-byte FT4 packet. The stored word is the JAL return address `0x8001864C`.
+- This corrects the earlier claim: the saved RA does **not** land on CBA or TPAGE. It aliases packet byte range +0x24..+0x27. It is not evidence that the CBA/TPAGE halfwords themselves are written to 0x8001.
+- Both banks lie in stack memory used by the earlier 0x800148FC 0x848-byte frame. Relative to that function's SP, bank 0 begins at +0x6E0 and bank 1 at +0x820. Accordingly, bank 1's first-packet CBA and TPAGE locations are exactly +0x82E and +0x836, inside the local area beginning at 0x800148FC SP+0x828 that the loader passes to helper 0x8003E14C. This is a concrete stack-address alias, but the exact helper write footprint at +0x82E/+0x836 has not yet been established.
+- The later preparation calls after 0x80017D3C returns (0x800190D0, 0x80018748, 0x80021100, 0x800137B4), followed by 0x80012D80, 0x80019C74, 0x80019D6C and 0x8001E094 before dispatcher state 7, have not yet been fully audited for writes to these exact addresses.
+- Therefore the packet banks reuse stack address ranges from prior loader work, and the saved return word aliases packet 0 byte +0x24, but final P2 CBA/TPAGE values at render time remain unresolved. Do not equate any previous stack contents with intentional texture state.
+
+### Remaining proof targets
+
+1. Inspect the write footprint of helper 0x8003E14C and the post-loader preparation calls against bank 0 offsets +0x6EE/+0x6F6 and bank 1 offsets +0x82E/+0x836.
+2. Trace the P1 helper's packet writes after it receives each selected bank, including whether the P2 path intentionally leaves those halfwords unchanged.
+3. Establish final P2 TPAGE/TPF and CBA by a concrete write/copy or runtime packet capture; do not infer them from adjacent GT4 values.

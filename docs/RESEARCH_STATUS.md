@@ -1925,3 +1925,33 @@ Open: resolve the callback pointer initialization/target and its X packing; cont
 - Therefore the exact CBA/TPAGE producer for P2 FT4 packets is still **open**. Do not assign 0x7C80/0x001E to P2 based on this adjacent GT4 call.
 
 **Transfer-size correction:** P2's 6×24 LoadImage rectangle counts 16-bit VRAM words, not texels. The 0x120-byte payload proves a 6-word ×24-row transfer only; it does not prove 16bpp texture depth. Root TPF=0 is a separate, root-only result.
+
+
+## 2026-12-09 checkpoint: corrected state-7 stack layout and P2 field status
+
+- Added 0x80081938 rectangle classifier: it reads signed object bytes +0x2E/+0x2F, quantizes them in 16-unit steps, writes four bounds and returns class 0..3. Nine direct callers; no direct association with the P1 packet banks.
+- Corrected the state-7 stack arithmetic. Let C=SP at boot callsite 0x80019050. The dispatcher has a 0x18-byte frame; state-7 handler SP=C−0x1038. P1 bank bases are C−0x300 and C−0x1C0.
+- Earlier preparation chain: 0x80019B7C frame 0x20 → 0x80017530 frame 0x28 → 0x80017D3C frame 0x150 → 0x800148FC frame 0x848. The deepest loader SP is C−0x9E0.
+- The final 0x800148FC call in 0x80017D3C is at raw 0x8644; RA=0x8001864C is saved at C−0x19C, which aliases bank 1 packet 0 offset +0x24..+0x27. The previous claim that this store hit CBA is withdrawn.
+- Bank 1 first-packet CBA/TPAGE addresses map to 0x800148FC frame offsets +0x82E/+0x836. These lie within the local area passed at SP+0x828 to helper 0x8003E14C. This proves address overlap only; the precise bytes written by that helper are unverified. Bank 0's first CBA/TPAGE map to offsets +0x6EE/+0x6F6 in the same frame.
+- Post-loader setup calls have not yet been audited for writes to these exact addresses. Final P2 CBA/TPAGE remains open; no inferred value has been assigned.
+
+### Progress measurement — 2026-12-09
+
+**Overall technical documentation: 76%.** This is an equal-weight average of ten explicitly tracked research areas, not a build/playability percentage:
+
+| Research area | Completion |
+|---|---:|
+| PS-X EXE, resource container and load structure | 100% |
+| XA selector table → physical sidecar-sector mapping | 100% |
+| P0 counted-record grammar and full 39-resource corpus | 100% |
+| P1 directory, tuple grammar and static coverage | 100% |
+| P2 offset directory, LZW decoder and upload atlas | 100% |
+| Root FT4 texture path, 4bpp TPAGE and 16-entry CLUT | 100% |
+| P2 FT4 CBA/TPAGE/TPF provenance | 55% |
+| Runtime state dispatch and packet-bank lifetime | 65% |
+| Visual identity of atlas entries / object-to-image semantics | 20% |
+| Logical XA track/event names and content attribution | 20% |
+| **Mean** | **76%** |
+
+The active P2 CBA/TPAGE subtask is **55%**: P2 selection, packet layout, both bank addresses, nearby GT4 initialization and prior-stack aliases are mapped; the actual final writer/value at the P2 FT4 CBA/TPAGE offsets is still missing.

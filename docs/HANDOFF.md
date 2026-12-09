@@ -1979,3 +1979,24 @@ Next: check callers and function-pointer references of 0x80018F2C/0x80019B7C; in
 **Correction:** LoadImage RECT width counts 16-bit VRAM words. P2's 6×24 rectangle and 0x120-byte output mean six transfer halfwords per row for 24 rows; no P2 16bpp texel-depth conclusion follows. Root TPF=0 establishes 4bpp only for the root branch.
 
 Next: trace any write/copy to +0x0E/+0x16 of the two state-7 FT4 banks, and prove whether those values are initialized or retained across bank reuse before assigning P2 TPF/CBA.
+
+
+## 2026-12-09 handoff: stack aliases corrected; research status 76%
+
+### New confirmed facts
+
+- 0x80081938 is a leaf rectangle-classification routine, not a texture-packet initializer. It derives four bounds from signed object bytes +0x2E/+0x2F, quantized in 16-unit steps, returns class 0..3, and has nine direct resource-1 callers.
+- The direct state-7 caller chain has exact frames: 0x80019B7C=0x20; 0x80017530=0x28; 0x80017D3C=0x150; nested loader 0x800148FC=0x848. The state dispatcher separately allocates 0x18 bytes before calling the 0x1000-byte resource-1 handler.
+- With C=SP at boot callsite 0x80019050, state-7 P1 banks are C−0x300 and C−0x1C0. First packet CBA/TPAGE addresses are C−0x2F2/C−0x2EA and C−0x1B2/C−0x1AA.
+- The final 0x800148FC call from 0x80017D3C is at raw 0x8644 and saves RA=0x8001864C at C−0x19C. This equals bank 1 packet 0 offset +0x24, **not** its CBA field. Withdraw the earlier assertion that the saved RA overwrites CBA.
+- Bank 1 CBA/TPAGE addresses coincide with offsets +0x82E/+0x836 in the 0x800148FC frame, inside the local area based at SP+0x828 passed to 0x8003E14C. Address overlap is proven; actual writes to those exact bytes are not yet proven. The post-loader setup path is also not yet checked for later overwrites.
+
+### Current progress
+
+**Overall documentation: 76%** across ten equally weighted technical research areas (not game implementation or playability). P2 FT4 CBA/TPAGE provenance: **55%**. The detailed table and denominator are in RESEARCH_STATUS.md.
+
+### Next actions
+
+1. Inspect 0x8003E14C's exact writes and all post-loader setup functions against bank 0 offsets +0x6EE/+0x6F6 and bank 1 offsets +0x82E/+0x836.
+2. Determine whether the subsequent setup sequence writes or preserves these two halfwords before state 7.
+3. Then inspect P1 helper packet emission and establish final P2 TPF/TPAGE/CBA; do not infer them from the separate GT4 packet's 0x7C80/0x001E.
