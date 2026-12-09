@@ -2930,7 +2930,7 @@ This refines the previous static-reference boundary. Slots 17–36 are not merel
 
 ### Dynamic consumer in 0x80044DB4
 
-- The function resolves the selected `0xB0)-byte record from the slot-base pointer array `0x8006A9C8), then reads `record+0x1A`.
+- The function resolves the selected `0xB0`-byte record from the slot-base pointer array `0x8006A9C8), then reads `record+0x1A`.
 - It constructs the second-bank base as `0x8006A96C), which is exactly table slot 17 (the entry at `0x8006A928 + 17*4)).
 - The computed address is `0x8006A96C + 4 * record[0x1A]`; the function loads the pointer and calls it indirectly at `0x800450C8) in the repeated path or `0x80045194) in the single-dispatch path.
 - If `record+0x1B == 0x10` and the parsed count at local `sp+0x38` is nonzero, the handler repeats this indirect call for the parsed count, incrementing the loop index at `sp+0x30`. Otherwise it follows the other branch and dispatches once.
@@ -3030,6 +3030,60 @@ This helper explains how the slot-17/slot-18 callbacks reach the backing buffer:
 
 ### Updated bounded status and next action
 
-- **Closed:** VAB slot-state reset/reserve/header/body-ready/close transitions; the 0–15 slot range; validation performed by `0x8004D234); source of current-context pointers and byte at `0x8006BA5F); link from VAB subrecords (0xB0 stride) to the second-bank callback backing region (0x20 stride).
-- **Open:** semantic labels for the three per-slot pointer arrays; intended meaning of the byte at `0x8006BA5F); semantics of the 0x20-stride records; whether slot 18's post-transfer mode switch is a general VAB/voice setting or a narrower callback action.
+- **Closed:** VAB slot-state reset/reserve/header/body-ready/close transitions; the 0–15 slot range; validation performed by `0x8004D234); source of current-context pointers and byte at `0x8006BA5F`; link from VAB subrecords (0xB0 stride) to the second-bank callback backing region (0x20 stride).
+- **Open:** semantic labels for the three per-slot pointer arrays; intended meaning of the byte at `0x8006BA5F`; semantics of the 0x20-stride records; whether slot 18's post-transfer mode switch is a general VAB/voice setting or a narrower callback action.
 - **Next:** finish comparing slot 18 (`0x80045A44`) with slot 17, then trace writers/readers of the pointer arrays `0x8006B9B8`, `0x8006B978`, and `0x8006BA00` to identify their initialization and storage ownership.
+
+
+## 2026-12-09 checkpoint: slot 18 performs guarded SPU-enable control; VAB per-slot pointer arrays have concrete sources
+
+### Slot 18 callback 0x80045A44 compared with slot 17
+
+Both callbacks use the same read → modify local record → write sequence through `0x80048734` and `0x80049404), but change different bytes:
+
+- Slot 17 (`0x800459B4`) replaces local record byte `+0) with the low byte of its caller stack argument.
+- Slot 18 (`0x80045A44`) replaces local record byte `+1) with the low byte of its caller stack argument.
+- After writing the updated record, slot 18 masks that value to 8 bits:
+  - value `0` calls `0x800493C4`, which calls `0x8004F084(0));
+  - value `4` calls `0x800493E4`, which calls `0x8004F084(1));
+  - all other values return without calling either wrapper.
+
+### Exact effect of 0x8004F084
+
+The hardware pointer at `*(0x800631E8)` is the SPU register base `0x1F801C00). Offset `+0x1AA) is the SPU control register `SPUCNT` at `0x1F801DAA).
+
+- Argument 0:
+  - writes zero to software state global `0x8006317C);
+  - reads SPUCNT and clears bit 7 (`AND 0xFF7F));
+  - writes the modified halfword back to SPUCNT.
+- Argument 1:
+  - if global `0x80063180` already equals 1, it takes the direct enable path;
+  - otherwise it calls `0x8004F1D4(0x80063184)` as a range guard;
+  - if the guard returns 0, it writes 1 to `0x8006317C) and sets SPUCNT bit 7;
+  - if the guard returns 1, it writes 0 to `0x8006317C) and leaves SPUCNT bit 7 cleared.
+
+The guard `0x8004F1D4` scans 8-byte address/length entries rooted at pointer global `0x80063250`, with iteration/shift configuration from `0x80063210`. It returns 1 when the queried address lies inside one of the checked ranges (after excluding entries with the observed `0x80000000` or `0x40000000` high-bit classes), otherwise 0. Initialization at `0x8004D95C–0x8004D988` sets `0x80063184 = *(0x80063658)`, and clears `0x8006317C` and `0x80063180`.
+
+**Confirmed effect:** slot 18's second record byte selects a guarded SPU-control operation: 0 disables SPU control bit 7; 4 requests enabling it, subject to the range guard. The higher-level meaning of the encoded byte values in the SEQ stream remains unassigned.
+
+### Producer of the three per-slot pointer arrays
+
+Inside VAB header setup `0x8004D424), after a slot is chosen and the `pBAV` header is accepted, the function writes these three slot-indexed pointer arrays:
+
+| Global array entry | Stored value | Evidence |
+|---|---|---|
+| `0x8006B9B8 + slot*4` | Original `pBAV` header pointer (`a0` at entry) | store at `0x8004D544` |
+| `0x8006B978 + slot*4` | Header pointer + `0x20` | store at `0x8004D5D4` |
+| `0x8006BA00 + slot*4` | Header pointer + `0x20` + `capacity*0x10` + `header_u16[0x12]*0x200` | store at `0x8004D634` |
+
+The capacity stored at `0x8006BA42` is 0x40 when the header version field at +4 is below 5, otherwise 0x80. Setup rejects a header whose halfword at +0x12 exceeds this capacity. These are exact pointer derivations and bounds checks; semantic names for the regions after header+0x20 remain open.
+
+VAB setup also stores an allocated working-buffer pointer in the separate per-slot array `0x8006BAD8 + slot*4` (store at `0x8004D724`). This allocation size is calculated from 256 halfword entries read from the table following the per-slot header regions; the format meaning of the entries is not assigned here.
+
+The context binder `0x8004D234` later loads the three arrays above and binds them to `0x8006BA4C`, `0x8006BA44`, and `0x8006BA50`, respectively. This confirms the producer → current-context consumer relationship for all three arrays.
+
+### Updated bounded status and next action
+
+- **Closed:** slot-18 byte offset and value dispatch; SPUCNT bit-7 effect; memory-range guard behavior and its configured pointer; exact producer expressions for the three per-slot pointer arrays; relationship between those arrays and current context globals.
+- **Open:** semantic labels for the SEQ byte values 0 and 4; meaning of the two regions addressed by the derived pointers; format meaning of the 256 halfword table and the allocated buffer; initialization/ownership of the range list at `0x80063250`; remaining second-bank handlers.
+- **Next:** trace the lifecycle and writers/readers of the range-list globals `0x80063210` / `0x80063250`, then compare slot 19 (`0x80045B04`) to determine whether it uses another SPU control bit or a different record side effect.
