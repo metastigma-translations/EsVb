@@ -418,27 +418,18 @@ The inserter still uses CP932. Cyrillic output is not supported until the game's
 
 The full CP932 Cyrillic path and ID5 resource-extension layout are recorded in `docs/RUSSIAN_FONT_SUPPORT.md`. This supersedes the earlier incorrect statement that CP932 cannot encode Russian: the existing text encoder already supports all 66 letters. The original ID5 lookup table currently maps those 66 code positions to glyph 0. The proposed extension adds 66 12×13 1bpp glyphs with IDs 1470–1535 and fits in the existing 0xF000 font buffer. Runtime rendering remains untested until actual glyph artwork is inserted.
 
-## 13. Photoshop extraction and CP932 Russian insertion plan
+## 13. Corrected Photoshop source extraction and CP932 Russian insertion
 
-The user-supplied English and pirate-Russian images are each 168×256. Pixel geometry is:
+The first supplied image is the pirate Russian chart; the second is the English original. Both are 168×256. The earlier 224-cell 7-wide + 7-narrow grid was wrong: it included margin/separator strips and used the wrong vertical pitch for the wide region.
 
-- left zone: 7×16 cells at 16×16 pixels (112 wide source cells);
-- right zone: 7×16 cells at 8×16 pixels (112 narrow source cells).
+Correct geometry:
+- Wide: six columns, 16×15 cells, x=16+16*c, y=15*r; 96 total.
+- Narrow: six columns, 8×16 cells, x=120+8*c, y=16*r; 96 total.
+- x=0..15 and x=112..119 are not glyph columns.
 
-A per-cell comparison using absolute grayscale difference >48 found 53 changed wide cells and 43 changed narrow cells (96 total; 3,279 pixels above threshold). This replaces the earlier incorrect 14-column uniform-cell interpretation and the old 173/224 changed-cell count.
+A grayscale absolute-difference threshold >48 finds 45 changed wide + 42 changed narrow = 87 changed cells among 192, with 3,192 pixels above threshold. The fixed archive contains these 192 aligned crops, English reference pairs, 66-letter CP932 target mapping, blank 176×120 BMP and post-Photoshop importer. Old crops and their 224-cell contact sheets are superseded.
 
-The original ID5 active font has been decoded into a 1,470-glyph atlas and individual 12×13 glyph PNGs. The 66 CP932 Cyrillic lookup cells (564–596 and 612–644) are empty and can be assigned new glyph IDs 1470–1535. The Photoshop pack contains the source crops, target CSV/map guide and blank 176×120 24-bit BMP editing sheet. Each target cell has a 12×13 drawing area. The source crop coordinates are not codepoint labels; no CP1251/CP932 assignment is inferred from the screenshot.
+The original ID5 primary font has 1,470 12×13 1bpp glyphs. The 66 CP932 Cyrillic entries (lookup 564–596 and 612–644) remain blank and are assigned new glyph IDs 1470–1535 by the post-Photoshop tool. The importer passed a synthetic-glyph repack/re-unpack test; the real hand-edited glyph art and runtime display remain untested.
 
-After manual Photoshop editing, apply_ru_glyphs.py adds the 66 glyphs to ID5, shifts the secondary data, updates the header and repacks EPICA. Its structural path has passed with synthetic nonblank glyphs and a byte-for-byte re-unpack check; actual Russian artwork and runtime display remain untested.
-
-Detailed instructions, resource offsets and tool locations are in docs/RUSSIAN_FONT_SUPPORT.md and tools/font/README_RU.md.
-
-
-## 14. Corrected source attribution for the Photoshop pack
-
-The screenshot order was previously reversed in the Photoshop pack. Correct attribution, as confirmed by the user:
-
-- First uploaded image `HEBh5Ur00LdM6oFlftGuihz0y9WZ3nLgr6yX.webp` = pirate Russian source.
-- Second uploaded image `HEBh4TpFOf1f6olVnh6VGjoar6S3nLA5U07.webp` = English original.
-
-The corrected archive is `CP932_Russian_Font_Photoshop_Pack_CORRECTED.zip`. `W_*/N_*` now come from the Russian first image; `ENG_W_*/ENG_N_*` come from the English second image. All 224 source crop pairs were pixel-verified against the corresponding image. Difference statistics at threshold >48: 96 cells (53 wide, 43 narrow), 3,279 pixels. Corrected ZIP SHA-256: `531f6e43e9f454d769dfc1b346f5b6036e3c0325f91535904339e6e5a2f42cdb`. Do not use the prior wrongly labelled archive.
+Fixed archive: CP932_Russian_Font_Photoshop_Pack_FIXED.zip. SHA-256: 65afbe4538a5c2867a547da2c6a43a4a9981d9345b2b86525d89f948a8c4bb1f.
+Detailed coordinates and procedure are in docs/RUSSIAN_FONT_SUPPORT.md, sections 8 and 12, and tools/font/README_RU.md.

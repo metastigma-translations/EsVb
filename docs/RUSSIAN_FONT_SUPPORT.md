@@ -150,17 +150,27 @@ The exact choice depends on the port's current text-rendering code, which is not
 
 The earlier documentation sentence claiming that Cyrillic is not representable in CP932 was incorrect. The text tool uses Python's \`cp932\` codec and can already encode all 66 Russian letters. The unpatched ID5 lookup table is what currently prevents the original game from displaying them. A committed regression test at `tools/japanese/tests/test_cyrillic_cp932.py` verifies the exact 66-character mapping.
 
-## 8. English-original vs pirate-Russian source chart
+## 8. User-supplied English and pirate-Russian font charts
 
-The two user-supplied screenshots are both **168×256 pixels**. Their actual pixel geometry is a pair of different-width zones, not a uniform 14×16 grid:
+The first supplied 168×256 image is the pirate Russian chart; the second is the English original. The corrected archive preserves that order.
 
-- **Wide zone:** 7 columns × 16 rows, each cell 16×16, at x = 0, 16, 32, 48, 64, 80, 96; y = 0, 16, ..., 240. Total: 112 wide cells.
-- **Narrow zone:** 7 columns × 16 rows, each cell 8×16, at x = 112, 120, 128, 136, 144, 152, 160; the same 16-pixel row pitch. Total: 112 narrow cells.
-- Total source crops: **224** (112 wide + 112 narrow).
+The actual chart geometry is **not** a 7+7 uniform grid. The two 16×16 / 8×16 assumptions used in the earlier crop were wrong: they treated two separator/margin strips as glyph columns and gave the wide region the wrong row pitch.
 
-The original English chart and pirate-Russian chart were compared cell by cell. With absolute grayscale difference threshold **greater than 48**, the pirate image has **53 changed wide cells + 43 changed narrow cells = 96 changed cells**, containing 3,279 differing pixels above that threshold. This identifies the visibly modified source cells; it does not, by itself, label each crop with a Russian character or code point.
+Correct source cells:
 
-The screenshots are rendered references, not original 1bpp glyph data. The pack therefore keeps every source cell identified by geometry (W_rXX_cYY / N_rXX_cYY) and provides the English-original crop next to it. Do not assign CP1251/CP932 characters to source coordinates without the pirate binary or a reliable legend.
+| Region | Origin | Columns | Rows | Cell | Total |
+|---|---|---:|---:|---:|---:|
+| Wide | x=16, y=0 | 6 | 16 | 16×15 | 96 |
+| Narrow | x=120, y=0 | 6 | 16 | 8×16 | 96 |
+
+Coordinate formulae:
+- Wide cell (row r, column c): x = 16 + 16*c; y = 15*r; size 16×15.
+- Narrow cell (row r, column c): x = 120 + 8*c; y = 16*r; size 8×16.
+- x=0..15 and x=112..119 are margin/separator strips, not glyph columns. They are retained separately only as visual references.
+
+Comparing the pirate image (first) against the English image (second), per-cell absolute grayscale difference >48 gives **45 changed wide cells + 42 changed narrow cells = 87 changed cells**, across the 192 actual glyph cells, with 3,192 pixels above the threshold.
+
+The screenshots are antialiased visual references, not original 1bpp font records. The positional crop names W_rXX_cYY and N_rXX_cYY do not identify Unicode, CP1251 or CP932 values. Do not infer a letter assignment from the coordinate alone. The older 224-crop extraction and its contact sheets were invalid and are superseded by the fixed archive.
 
 ## 9. Original executable's single-byte and double-byte input paths
 
@@ -222,51 +232,42 @@ The screenshots provide the visible 224 crop positions but not the pirate binary
 - the one-byte mapping table's initializer and runtime address;
 - actual glyph records corresponding to the changed source cells.
 
-## 12. Photoshop assembly pack and exact insertion map
+## 12. Photoshop assembly pack and exact CP932 insertion map
 
-The Photoshop pack is built from the researched original ID5 and the two user-provided screenshots. It contains:
+The fixed Photoshop pack is CP932_Russian_Font_Photoshop_Pack_FIXED.zip. It contains:
 
-- decoded ID5 primary atlas (all 1,470 glyphs) and each glyph as a separate exact 12×13 PNG;
-- decoded ID5 secondary glyphs and ID6 reference glyphs, with the usage caveats above;
-- all 224 pirate source cells cropped separately, both original and pirate versions, wide and narrow contact sheets, transparent variants, and a cell manifest;
-- a target map for all 66 Russian letters showing character, CP932 bytes, lookup index, new glyph ID and sheet coordinates;
-- a 176×120 BMP template for Photoshop and an enlarged target-map guide;
-- apply_ru_glyphs.py and APPLY_RU_FONT.bat for packaging the edited sheet back into ID5 and EPICA.BIN.
+- decoded ID5 primary atlas (all 1,470 glyphs) and each exact 12×13 PNG;
+- decoded ID5 secondary glyphs and ID6 reference glyphs;
+- corrected pirate source crops: 96 wide cells (16×15) and 96 narrow cells (8×16), with English comparison crops;
+- a corrected 192-cell manifest, contact sheets and overlay showing the real cell boundaries;
+- the 66-letter CP932 target map, BMP template and target guide;
+- apply_ru_glyphs.py and APPLY_RU_FONT.bat for post-Photoshop insertion.
+
+The correct source folders are:
+- Pirate_RU_Source/wide_16x15 — Russian W_rXX_cYY crops.
+- Pirate_RU_Source/narrow_8x16 — Russian N_rXX_cYY crops.
+- Pirate_RU_Source/english_reference/wide_16x15 — matching English crops.
+- Pirate_RU_Source/english_reference/narrow_8x16 — matching English crops.
 
 ### Manual Photoshop workflow
 
-1. Open Photoshop_Templates/RU_66_GLYPHS_BLANK_1X.bmp (176×120, 24-bit RGB) as the **editable sheet**. PNG templates are previews/reference only.
-2. Keep RU_66_INSERT_MAP_GUIDE.png and RU_CP932_66_insert_map.csv open as the placement reference. The target order is row-major, left to right, top to bottom: А…Я, then а…я.
-3. Choose matching letter shapes from Pirate_RU_Source/wide_16x16/ and narrow_8x16/. Source filenames are coordinate IDs only; the images do not expose a dependable codepoint legend.
-4. Fit each chosen source glyph into its target's **12×13-pixel** drawing area. A 16×16 wide source can be reduced to the target cell; an 8×16 narrow source can keep its narrow width and be centered. Use nearest-neighbor and correct pixels manually; do not anti-alias.
-5. The importer treats white/light pixels with an RGB component ≥128 as ink and black/dark pixels as background. Gray guide borders are below the threshold.
-6. Save the finished image as Photoshop_Templates/RU_66_GLYPHS_EDITED.bmp, exactly 176×120, uncompressed 24-bit RGB (BI_RGB). Do not resize or change canvas geometry.
+1. Open Photoshop_Templates/RU_66_GLYPHS_BLANK_1X.bmp (176×120, 24-bit RGB) as the editable target sheet.
+2. Keep RU_66_INSERT_MAP_GUIDE.png and RU_CP932_66_insert_map.csv open. Target order is row-major: А…Я, then а…я.
+3. Pick glyph shapes only from the corrected Russian W_/N_ folders. The source crops are now geometrically aligned, but their coordinate names are not character-code labels. Use visual shape recognition; do not infer CP1251/CP932 from a filename.
+4. Fit the selected shape into the target's 12×13 pixel drawing area. Use nearest-neighbor and avoid antialiasing.
+5. Save as Photoshop_Templates/RU_66_GLYPHS_EDITED.bmp, exactly 176×120, uncompressed 24-bit RGB.
 
 ### Post-Photoshop import
 
-The importer validates the source EPICA SHA-256, the original ID5 SHA/header and all 66 target map cells (they must still point to glyph 0). It adds new glyph records 1470–1535, updates the resource header, shifts the secondary ID5 data intact, repacks EPICA with the existing LZSS packer and unpacks the result again to verify ID5 byte-for-byte.
+The importer validates the source EPICA SHA-256, original ID5 SHA/header and all 66 target lookup cells. It appends glyph IDs 1470–1535, shifts the secondary ID5 data intact, updates the header, repacks EPICA and unpacks it again to verify ID5 byte-for-byte.
 
-The structural layout after insertion is:
+The structural layout after insertion remains:
 - new ID5 primary bitmap end: 0xD418;
 - secondary map: 0xD530;
 - secondary bitmap: 0xD930;
 - expanded resource end: 0xED68, below the existing 0xF000 allocation.
 
-The pipeline was tested using 66 **synthetic nonblank glyphs**: the repacked EPICA unpacked successfully, ID5 matched the patched resource byte-for-byte and all 66 lookup entries pointed to IDs 1470–1535. This is a pipeline test only. The actual Russian artwork still needs manual Photoshop work; the finished art has **not** been tested in-game.
+The pipeline was tested using 66 synthetic nonblank glyphs. Repack and re-unpack passed, ID5 matched byte-for-byte, and all 66 lookup entries pointed to IDs 1470–1535. The real Russian artwork still needs manual Photoshop work and has not been tested in-game.
 
-**Photoshop ZIP SHA-256:** 32c0e07fe7f8e1683743d58073417d640dff1972a52c9c8cd26e3bee4ce40aef. The ZIP was checked with testzip(); all 3,187 entries passed.
-
-
-## 13. Source-order correction — 2026-12-10
-
-The user corrected the screenshot attribution. **The first uploaded image, `HEBh5Ur00LdM6oFlftGuihz0y9WZ3nLgr6yX.webp`, is the PIRATE RUSSIAN chart. The second uploaded image, `HEBh4TpFOf1f6olVnh6VGjoar6S3nLA5U07.webp`, is the ENGLISH ORIGINAL.** The previous Photoshop archive had those two roles reversed: its `W_*/N_*` crops were accidentally from the English image and its `ENG_*` crops were from the pirate Russian image.
-
-The corrected archive is `CP932_Russian_Font_Photoshop_Pack_CORRECTED.zip`. In this archive:
-- `Pirate_RU_Source/wide_16x16/W_*.png` and `narrow_8x16/N_*.png` are now cut from the first, Russian image.
-- `ENG_W_*.png` and `ENG_N_*.png` are now cut from the second, English image.
-- Contact sheets labelled `pirate_*` show the first image; `english_*` sheets show the second.
-- `SOURCE_ORDER_CORRECTION.txt` records this explicitly.
-
-All **224 pairs** were verified against their assigned original image by exact pixel comparison after grayscale conversion. At absolute grayscale difference >48 there are **96 changed cells** (53 wide + 43 narrow) and **3,279 differing pixels**. The corrected ZIP contains 3,512 entries, passes ZIP CRC validation, and has SHA-256 `531f6e43e9f454d769dfc1b346f5b6036e3c0325f91535904339e6e5a2f42cdb`. Discard the previous wrongly labelled archive; use only the corrected filename above.
-
-The 66 target CP932 positions in the blank Photoshop assembly sheet remain unchanged. The source-cell coordinates still do not identify letter/codepoint labels by themselves; select the correct Russian shapes from the corrected `W_*/N_*` source crops.
+**Fixed Photoshop ZIP SHA-256:** 65afbe4538a5c2867a547da2c6a43a4a9981d9345b2b86525d89f948a8c4bb1f.
+The fixed ZIP contains 2,886 entries and passes ZIP CRC validation. This replaces the earlier wrongly gridded archive; do not use the 224-cell crops.

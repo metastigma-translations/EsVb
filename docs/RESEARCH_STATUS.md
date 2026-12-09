@@ -3481,45 +3481,30 @@ For selectors 0x08–0x10, the actual SEQ command stream to scan is the expanded
 
 Detailed layout, formulas and both port strategies: `docs/RUSSIAN_FONT_SUPPORT.md`.
 
-## 2026-12-10 checkpoint — Photoshop CP932 font extraction and Russian insertion pack
+## 2026-12-10 correction — font-chart crop geometry fixed
 
-### Confirmed source geometry and extraction
+### Source attribution
+- First supplied image HEBh5... = pirate Russian.
+- Second supplied image HEBh4... = English original.
 
-- The supplied screenshots are 168×256 pixels.
-- The left area is 7 columns × 16 rows of 16×16 cells (112 wide cells); the right is 7 columns × 16 rows of 8×16 cells (112 narrow cells). The previous uniform 14×16 interpretation is withdrawn.
-- Per-cell grayscale comparison at absolute difference >48 finds 53 changed wide cells + 43 changed narrow cells = **96 changed source cells**, with 3,279 pixels above that threshold.
-- All 224 source cells have been cut into individual coordinate-named PNGs, with English comparison crops, alpha variants, contact sheets and manifest. Source coordinates do not identify codepoints; no CP1251/CP932 label is guessed.
+### Correct geometry
+- The previous 224-cell extraction was invalid: it treated the left margin and center separator as glyph columns and used the wrong vertical pitch for the wide block.
+- Wide: x=16+16*c, y=15*r, six columns × 16 rows, cell 16×15 = 96 cells.
+- Narrow: x=120+8*c, y=16*r, six columns × 16 rows, cell 8×16 = 96 cells.
+- x=0..15 and x=112..119 are excluded gutter/separator strips.
+- Total actual cells: 192.
+- At absolute grayscale difference >48: 45 changed wide + 42 changed narrow = 87 cells; 3,192 changed pixels.
 
-### Confirmed CP932 target map
-
-- ID5 is decoded into a 1,470-glyph 12×13 1bpp atlas plus individual PNGs.
-- All 66 Russian CP932 entries still point to glyph 0 in the original ID5:
-  - А–Я: bytes 8440–8460, indices 564–596, new IDs 1470–1502.
-  - а–н: bytes 8470–847E, indices 612–626, new IDs 1503–1517.
-  - о–я: bytes 8480–8491, indices 627–644, new IDs 1518–1535.
-- The Photoshop sheet is 176×120 BMP24, 11×6 target cells, pitch 16×20, with each 12×13 glyph area at offset +2,+2. The CSV and visual guide give each letter, CP932 bytes, lookup index, new ID and sheet coordinates.
-
-### Tooling and validation
-
-- The pack includes the original decoded glyph atlas, all 224 source screenshot crops, the 66-letter target map, BMP template and post-Photoshop importer.
-- The importer adds IDs 1470–1535, shifts the secondary ID5 section intact, updates header values to 0xD418 / 0xD530 / 0xD930 / 0xED68 and remains within the 0xF000 allocation.
-- A pipeline test with 66 synthetic nonblank glyphs repacked EPICA, unpacked it again and confirmed ID5 byte-for-byte plus all 66 lookup targets. This does not test final artwork or in-game rendering.
-- Pack SHA-256: 32c0e07fe7f8e1683743d58073417d640dff1972a52c9c8cd26e3bee4ce40aef.
+### Corrected artifact
+- Fixed Photoshop pack: CP932_Russian_Font_Photoshop_Pack_FIXED.zip.
+- The archive contains RU crops under wide_16x15 and narrow_8x16, matching English reference crops, 192-entry cell_manifest.csv, corrected contact sheets and corrected_cell_grid_overlay_4x.png.
+- All source crops use first image for Russian and second image for English. The visual contact sheets were inspected after extraction; the old cells cut across strokes due to the wrong grid and must not be used.
+- SHA-256: 65afbe4538a5c2867a547da2c6a43a4a9981d9345b2b86525d89f948a8c4bb1f. ZIP CRC validation passed; 2,886 entries.
+- CP932 target map, 66-letter BMP target sheet and post-Photoshop importer are unchanged.
 
 ### Next
+1. Select the intended Russian letter shapes from the corrected W_/N_ crops; coordinates still are not byte/codepoint labels.
+2. Place them in the CP932 target sheet (12×13 per glyph) and save exact 176×120 BMP24.
+3. Run importer and test the resulting EPICA in an emulator. Actual artwork/runtime have not yet been tested.
 
-1. In Photoshop, choose the Russian glyph shapes from the labelled source crop folders and place them in the matching target cells.
-2. Save RU_66_GLYPHS_EDITED.bmp with exact 176×120, 24-bit RGB settings.
-3. Run the post-Photoshop importer and test the resulting EPICA in an emulator.
-4. For exact pirate reconstruction, obtain the pirate SLPS_014.65 and EPICA.BIN; the screenshot crops alone do not provide a byte/codepoint legend.
-
-See docs/RUSSIAN_FONT_SUPPORT.md section 12 and tools/font/README_RU.md.
-
-
-## 2026-12-10 correction — swapped English/Russian Photoshop source labels
-
-The user identified that the two uploaded screenshot roles had been reversed in the Photoshop archive. The corrected attribution is:
-- First uploaded image `HEBh5Ur00LdM6oFlftGuihz0y9WZ3nLgr6yX.webp` = pirate Russian.
-- Second uploaded image `HEBh4TpFOf1f6olVnh6VGjoar6S3nLA5U07.webp` = English original.
-
-The previous archive incorrectly labelled second-image crops as Russian and first-image crops as English. A corrected ZIP was rebuilt. Its `W_*/N_*` source crops are now verified against the first image; `ENG_W_*/ENG_N_*` are verified against the second. All 224 crop pairs passed exact pixel comparison. At absolute grayscale difference >48 there are 96 changed cells (53 wide + 43 narrow) and 3,279 differing pixels. Corrected ZIP SHA-256: `531f6e43e9f454d769dfc1b346f5b6036e3c0325f91535904339e6e5a2f42cdb`; 3,512 ZIP entries passed CRC validation. Previous wrong archive is superseded.
+See docs/RUSSIAN_FONT_SUPPORT.md sections 8 and 12.

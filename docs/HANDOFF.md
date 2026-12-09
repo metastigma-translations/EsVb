@@ -3453,39 +3453,29 @@ For selectors 0x08–0x10, the actual SEQ command stream to scan is the expanded
 
 See `docs/RUSSIAN_FONT_SUPPORT.md` for the formulas, exact offsets and integration plan.
 
-## 2026-12-10 handoff — Photoshop CP932 glyph assembly
+## 2026-12-10 handoff — corrected Photoshop font crop geometry
 
-### Source extraction
-- Both screenshots are 168×256. Left zone = 7×16 16×16 cells (112 wide); right zone = 7×16 8×16 cells (112 narrow).
-- Difference threshold >48: 53 wide + 43 narrow cells changed (96 total; 3,279 pixels). Old 14×16 uniform-cell / 173-change note is superseded.
-- All 224 source cells are individually exported with coordinate IDs, original/pirate variants and transparent versions. Coordinates alone do not identify byte values or letters.
+### Source roles
+- First uploaded image HEBh5... = pirate Russian.
+- Second uploaded image HEBh4... = English original.
 
-### Target mapping
-- Original ID5 is decoded into 1,470 glyphs, each 12×13 1bpp.
-- The 66 Russian CP932 positions are empty in original ID5 and mapped to new IDs:
-  - А–Я: CP932 8440–8460, lookup 564–596, IDs 1470–1502.
-  - а–н: CP932 8470–847E, lookup 612–626, IDs 1503–1517.
-  - о–я: CP932 8480–8491, lookup 627–644, IDs 1518–1535.
-- Editable target file: 176×120 BMP24; 11×6 grid, pitch 16×20, active 12×13 areas at +2,+2. Use CSV and RU_66_INSERT_MAP_GUIDE.png to place each character.
+### Geometry correction
+The former 224-cell extraction was invalid. It cut the left margin and center separator as glyph columns and used a 16px row pitch in the wide block, slicing through strokes.
 
-### Post-Photoshop importer
-- The pack includes apply_ru_glyphs.py and APPLY_RU_FONT.bat. It validates source SHA, ID5 structure and empty target lookups; inserts the 66 records; updates header; preserves the secondary ID5 section; repacks and unpacks EPICA for verification.
-- Synthetic 66-glyph pipeline test passed, including byte-for-byte ID5 verification. Actual artwork and emulator display are not yet tested.
-- Photoshop ZIP SHA-256: 32c0e07fe7f8e1683743d58073417d640dff1972a52c9c8cd26e3bee4ce40aef.
+Correct cells:
+- Wide: x=16+16*c; y=15*r; six columns × 16 rows; 16×15 cells; 96 total.
+- Narrow: x=120+8*c; y=16*r; six columns × 16 rows; 8×16 cells; 96 total.
+- Gutter/separator strips x=0..15 and x=112..119 are excluded.
+- Total 192 cells.
+- Difference threshold >48: 45 wide + 42 narrow changed cells, 3,192 pixels.
 
-### Next actions
-1. Fill the 66 target glyphs in Photoshop using the pirate source crops as visual references.
-2. Save RU_66_GLYPHS_EDITED.bmp, exact 176×120, 24-bit RGB, uncompressed.
-3. Run the post-Photoshop importer; test EPICA_RU.BIN in an emulator.
-4. Obtain pirate SLPS_014.65 + EPICA.BIN if exact source-cell-to-byte assignments and pirate text encoding are needed.
+### Fixed pack and validation
+- Use CP932_Russian_Font_Photoshop_Pack_FIXED.zip.
+- Russian crops: Pirate_RU_Source/wide_16x15 and narrow_8x16.
+- English references: Pirate_RU_Source/english_reference/wide_16x15 and narrow_8x16.
+- Grid overlay: corrected_cell_grid_overlay_4x.png. CSV: cell_manifest.csv.
+- SHA-256: 65afbe4538a5c2867a547da2c6a43a4a9981d9345b2b86525d89f948a8c4bb1f; ZIP CRC passed, 2,886 entries.
+- The 66 CP932 targets and post-Photoshop importer are unchanged. Pipeline test remains synthetic; real glyph art and emulator display are open.
 
-See docs/RUSSIAN_FONT_SUPPORT.md section 12.
-
-
-## 2026-12-10 handoff correction — Photoshop screenshot order
-
-**Correct source roles:**
-- First uploaded image `HEBh5Ur00LdM6oFlftGuihz0y9WZ3nLgr6yX.webp` = PIRATE RUSSIAN.
-- Second uploaded image `HEBh4TpFOf1f6olVnh6VGjoar6S3nLA5U07.webp` = ENGLISH ORIGINAL.
-
-The previous archive had these reversed. In the corrected archive `CP932_Russian_Font_Photoshop_Pack_CORRECTED.zip`, `W_*/N_*` are pirate Russian and `ENG_W_*/ENG_N_*` are English. All 224 crop pairs were checked against their correct source images by exact pixels. Changed cells at diff threshold >48: 96 (53 wide + 43 narrow), 3,279 differing pixels. ZIP SHA-256: `531f6e43e9f454d769dfc1b346f5b6036e3c0325f91535904339e6e5a2f42cdb`. Ignore the earlier wrong archive.
+Next: manually transfer glyph shapes from these corrected crops into the 176×120 BMP target sheet, then run the importer.
+See docs/RUSSIAN_FONT_SUPPORT.md sections 8 and 12.
