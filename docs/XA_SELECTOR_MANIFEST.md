@@ -993,3 +993,68 @@ Still open: determine the downstream consumer and meaning of the secondary-map r
 1. Parse the shared internal descriptor format consumed by 0x80073E20, including its 16 repeated image-transfer records, source offsets, dimensions and VRAM destinations.
 2. Determine how secondary-map zero sentinels are handled before the 0x8001828C load path.
 3. Correlate each secondary graphics resource ID with the primary raw pair/object family that references it; don't infer visible asset names from IDs alone.
+
+## Secondary graphics payload format and per-object auxiliary pointers resolved — 2026-12-09
+
+### Six-halfword root header, all 39 resources
+
+Every decoded secondary-map resource has a 12-byte root header. Across IDs 0xB0–0xD6, all 39 satisfy:
+
+| Halfword | Meaning proven by caller | Example ID 0xB0 |
+|---:|---|---:|
+| +0x00 | image-section start, in 32-bit words | 0x0003 |
+| +0x02 | image-section length, in 32-bit words | 0x0488 |
+| +0x04 | auxiliary-section start, in 32-bit words | 0x048B |
+| +0x06 | auxiliary-section length, in 32-bit words | 0x03CE |
+| +0x08 | total expanded resource length, in 32-bit words | 0x0859 |
+| +0x0A | reserved/zero | 0 |
+
+Arithmetic and callsite proof:
+- image section begins at byte offset 3*4 = 0x0C and has length 0x488*4 = 0x1220 bytes;
+- auxiliary section begins at 0x48B*4 = 0x122C and has length 0x3CE*4 = 0x0F38;
+- 0x48B + 0x3CE = 0x859, and 0x859*4 exactly equals expanded size 0x2164.
+- The code at boot EXE 0x80018340–0x80018370 passes the first section to the VRAM uploader and the second section to byte-copy helper 0x80030120. Helper 0x80030120 is a byte-for-byte copy loop, not another decoder.
+
+### Image-section layout consumed by 0x80073E20
+
+- Caller 0x80018340–0x80018350 computes image_ptr = expanded_buffer + 4*header[0], and passes the per-resource ordinal in a1.
+- 0x80073E20 submits its first rectangle as width 16, height 1, with source pointer at image-section start. The call is 0x80031348(rect,data), the established LoadImage wrapper.
+- It then advances the source pointer by 0x20 bytes and submits 16 further rectangles, each width 6 and height 24, advancing the source pointer by 0x120 bytes per iteration. Thus the image section is exactly:
+  0x20 + 16*0x120 = 0x1220 bytes.
+- The first transfer is a 16×1 strip (possibly a palette/lookup strip; semantic identification is not proven). The remaining data are 16 fixed 6×24 image blocks. No texture/sprite names are assigned.
+- The destination RECT coordinates are computed from the unique-resource ordinal passed in a1; do not confuse this ordinal with the secondary resource ID or a raw resource-map index.
+
+### Auxiliary section: three relative subtable roots
+
+- After VRAM upload, EXE 0x80018354–0x80018370 calls 0x80030120 with:
+  - destination G + 0x863C + unique_ordinal*0x125C;
+  - source expanded_buffer + 4*header[2];
+  - byte count 4*header[3].
+  Here G=*(0x80066628). The ordinal is incremented once for each new secondary resource ID; duplicate object references reuse the already-copied block.
+- Maximum auxiliary-section length among all 39 resources is 0x1250 bytes (resource 0xBA). The destination slot stride is 0x125C, leaving 12 bytes of padding.
+- The first three halfwords of each copied auxiliary section are relative offsets (p0,p1,p2). EXE 0x800183A4–0x800183D4 adds each to the copied section's base and writes the resulting pointers into the 132-byte object slot:
+  O = G + 0x1A8 + 0x84*object_index.
+  Stores are at O+0, O+4, and O+8; O+0x14 stores the unique-resource ordinal. This is the exact relation between the auxiliary block and the per-object structure.
+- Five root-layout variants occur across the 39 resources:
+
+| Resource IDs | Relative pointer roots (p0,p1,p2) |
+|---|---|
+| 0xB0–0xBB, 0xBD–0xBF, 0xC0–0xC4, 0xC6–0xC7, 0xCA, 0xCC–0xD4, 0xD6 (33 IDs) | (0x08, 0x68, 0x1D0) |
+| 0xBC, 0xC9, 0xD5 | (0x08, 0x68, 0x260) |
+| 0xC5 | (0x08, 0x4C, 0x1B4) |
+| 0xC8 | (0x08, 0x74, 0x240) |
+| 0xCB | (0x08, 0x64, 0x1CC) |
+
+### Third subtable has a common offset-directory shape
+
+- At relative offset p2, all 39 resources contain exactly 29 nonzero, strictly increasing 16-bit values followed by a zero terminator.
+- The first value is 0x3C in every resource. The 29th nonzero value equals the byte length of the p2 subregion (end-of-region sentinel). The 28 preceding intervals therefore partition the data after the offset directory.
+- This is consistent with a 28-entry relative byte-offset directory. Until the consumers of O+8 are traced, do not assign semantic names to these entries or assume they are animation frames.
+- Subtables at p0 and p1 have variable boundaries/contents across the five root layouts; their semantic field names remain open. The p1 region often begins with a sequence of (offset,length)-shaped halfword pairs, but their use is not yet demonstrated.
+
+### Remaining
+
+1. Trace consumers of the three per-object pointers O+0/O+4/O+8 and establish which subtable records are used by rendering/animation/state logic.
+2. Determine how the 16×1 strip and 16 6×24 image blocks map to actual VRAM rectangles and visual assets; keep "palette" as an unconfirmed possibility.
+3. Trace the seven zero secondary-map sentinels through the initializer's default/skip path.
+4. Correlate auxiliary subtable records back to the primary raw command-table families without inventing asset names.
