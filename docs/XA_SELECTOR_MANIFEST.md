@@ -1177,3 +1177,12 @@ This is a hard project rule, not a preference:
 6. If a GitHub write fails or the branch moves, do not claim the result was saved. Retry against the current HEAD or report the blocker before doing more analysis.
 
 The next research task must never take priority over recording the result just established.
+
+
+### Direct caller of P1 geometry helper found — correction to the former open item
+
+- Direct JAL callsite is in resource-1 code at raw image offset 0xD034, runtime VA 0x80078DF4: `jal 0x800780A4`.
+- The target prologue is at raw offset 0xC2E4, runtime VA 0x800780A4. This is the same function that reads P1=*(O+4) at runtime VA 0x800780EC.
+- The caller obtains the object index from a local descriptor at stack sp+0xC90 (raw offset 0xD01C), places it in a0, and calls the helper. The helper independently computes O=G+0x1A8+0x84*object_index.
+- This supersedes the earlier statement that direct JAL callers to 0x800780A4 were not found. At least one direct callsite is confirmed; this does not claim it is the only indirect or dynamic entry.
+
