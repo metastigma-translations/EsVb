@@ -1786,3 +1786,19 @@ All P1 groups in all 39 secondary resources have now been parsed: 2,934 four-byt
 Important: the first P1 group in each resource contains only values 0–9 (163 tuples total), so it never selects P2. The helper chooses P1 group using O+0x47. P0 parsing sets O+0x47, so the P0-selected record determines which P1 group is processed.
 
 The full byte-3 frequency table is in XA_SELECTOR_MANIFEST.md. Next map P0 records/phases to O+0x47 and inspect the P2 compressed payloads; don't use first-group-only counts as a proxy for all groups.
+
+
+## 2026-12-09 handoff: initial P0 state now joined to P1 groups
+
+The initial P0 parse (O+0x44=O+0x45=0) computes P1 group index O+0x47 = record[1 + (record[1] >> 1)]. Across the four P0 subregion starts in all 39 secondary resources, 156 records resolve to valid P1 groups:
+- group 0: 109;
+- group 2: 4;
+- group 4: 3;
+- group 6: 1;
+- group 8: 2;
+- group 10: 33;
+- group 15: 4.
+
+Those selected P1 groups contain 648 tuples, including 109 byte-3 values >=16 that select P2 indices 1,3,5,6,7,9,10,11,13,14,15,16,17,19,21,23. This census covers initial records only, not subsequent P0 cursor states.
+
+Next trace the P0 nonzero/cursor branch to get further groups, then decode actual P2 compressed payloads.
