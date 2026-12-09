@@ -2306,3 +2306,20 @@ Overall technical documentation remains **76%** under the existing ten-track equ
 **Next:** classify the resource-699 container format and locate its loader/consumer. Determine whether raw +0x1260C is copied into a runtime callback table or parsed as a scalar/operand. Search for references to resource ID 699 through the generic raw/compressed resource queues and trace any code that performs jalr through the resulting record. Do not mark this as another active PAD caller until those steps prove it.
 
 **Progress:** overall documentation remains 76%. This is a new cross-resource xref lead, not a closed PAD/runtime-reachability track.
+
+
+## 2026-12-09 statistical correction: the resource-699 0x80013340 word is not evidence of a pointer table
+
+**Supersedes the preceding description of the resource-699 literal as a “strong candidate” stored callback/function address.**
+
+- Resource 699 is 142,515 bytes long (0x22CB3), or 35,628 aligned 32-bit words.
+- It contains 21 aligned words whose values fall in the broad KSEG-like numerical interval 0x80010000–0x8008FFFF. Of these, nine are 4-byte-aligned values.
+- Using the observed byte frequencies within this payload as an independent-byte baseline, the expected count of aligned words in that broad interval is approximately 21.53. The observed count is 21. Thus the payload is not enriched for pointer-shaped values relative to this simple baseline; these values can arise naturally in its high-entropy/packed data.
+- The exact word 0x80013340 at raw +0x1260C remains a confirmed byte sequence, and 0x80013340 remains a valid PAD/mouse helper address in the boot EXE. However, the word's presence alone does not establish a stored pointer, callback, relocation, or code reference. Under the observed global byte frequencies, an independent-byte model predicts roughly 0.215 occurrences of this exact four-byte sequence among all aligned words in the supplied 46 MB container; a single match is therefore not statistically decisive.
+- Resource 699 still has no direct aligned JAL to 0x80013340. No code has yet been shown to read raw +0x1260C as an address or call through it.
+
+**Interpretation boundary:** reclassify this item as an **unclassified exact literal / likely chance match until a reader proves otherwise**. It is not an xref, not a second mouse callback, and not a proven function pointer. Do not spend further effort tracing it as a callback unless the resource format or consuming code shows that the field is interpreted as an address.
+
+**Next:** prioritize a positive code/data-flow route from the resource-699 loader and its parsed record consumer. If no such route can be tied to +0x1260C, keep the literal out of the PAD caller graph and resume the documented reachability investigation for 0x80015DE0 / resource-3 entrypoints.
+
+**Progress:** overall documentation remains 76%.
