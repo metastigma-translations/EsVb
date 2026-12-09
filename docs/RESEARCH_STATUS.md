@@ -2946,3 +2946,36 @@ Unmatched selectors take the local fallback path through `0x80044144`, which adv
 - **Closed:** table construction and all 37 slot values (37/37); primary high-nibble dispatch mapping (5 routes); secondary selector dispatch mapping (11 routes); direct parser call chain `0x80043B04 → 0x80043D94` and table callback chain `slot 4 → 0x80046684`.
 - **Open:** behavior and data layout inside the 16 handlers reached by the observed routes; any consumers of slots 5 and 17–36; payload meanings and playback/update/stop semantics.
 - **Next executable step:** trace one routed leaf at a time, starting with the 0xB0 → slot 4 → secondary selector path, and record each handler's exact input reads, record writes, return value, and cursor advancement before assigning semantic names.
+
+
+## 2026-12-09 checkpoint: secondary SEQ dispatch bank is dynamically indexed by record+0x1A
+
+This refines the previous static-reference boundary. Slots 17–36 are not merely “without direct references”: the parser uses them through a computed base-plus-index access in handler `0x80044DB4`.
+
+### Producer of the dynamic selector
+
+- The secondary selector dispatcher `0x80046684` routes selector byte `0x62` (`b`) through table slot 11 to function `0x800455D4`.
+- `0x800455D4` resolves the same record using the passed slot and subrecord indices. Under the branch where the existing `record+0x1B` value is not `0x1E`, `0x14`, or `0x28`, it copies the incoming `$a2) byte into `record+0x1A` at `0x80045690), clears `record+0x1C`, and increments `record+0x1F`.
+- This proves that the value later used as an indirect-dispatch index is populated by the parsed `b` selector path; it is not an index invented by the disassembler or inferred from table adjacency.
+
+### Dynamic consumer in 0x80044DB4
+
+- The function resolves the selected `0xB0)-byte record from the slot-base pointer array `0x8006A9C8), then reads `record+0x1A`.
+- It constructs the second-bank base as `0x8006A96C), which is exactly table slot 17 (the entry at `0x8006A928 + 17*4)).
+- The computed address is `0x8006A96C + 4 * record[0x1A]`; the function loads the pointer and calls it indirectly at `0x800450C8) in the repeated path or `0x80045194) in the single-dispatch path.
+- If `record+0x1B == 0x10` and the parsed count at local `sp+0x38` is nonzero, the handler repeats this indirect call for the parsed count, incrementing the loop index at `sp+0x30`. Otherwise it follows the other branch and dispatches once.
+- Thus the 20-entry region in table slots 17–36 is a real second-level callback bank selected by the one-byte field at `record+0x1A). The exact allowed range of that byte is **not yet proven**: no range clamp was seen on the two indirect paths traced here, so do not assume every possible byte value is safe or valid.
+
+### Resulting route and updated reference boundary
+
+The verified route is:
+
+`0x80043D94` high-nibble `0xB0` → table slot 4 → `0x80046684` → selector `b` / slot 11 → `0x800455D4` writes `record+0x1A` → slot-6 handler `0x80044DB4` indexes table slots 17–36 and calls the selected second-level callback.
+
+- **Closed:** dynamic use of the slots 17–36 bank; producer of its index through the `b` selector path; single-call versus repeated-call branch predicate `record+0x1B == 0x10` plus the parsed count.
+- **Open:** validated range/meaning of `record+0x1A`; field/payload semantics of the 20 second-level callbacks; how/when the same record reaches `0x80044DB4` in the complete parse/update lifecycle.
+- **Corrected boundary:** the previous checkpoint's “no direct absolute-load reference” note applied only to fixed absolute-load patterns. The computed `0x8006A96C + 4*record+0x1A` access proves dynamic use of slots 17–36. Slot 5 remains without a consumer identified in the paths inspected so far; it is not declared globally unused.
+
+### Next executable step
+
+Trace the first second-bank callback, table slot 17 → `0x800459B4`, including its callees `0x80048734` and `0x80049404`. Resolve its exact input fields, output bytes, cursor changes and return behavior; then compare against the other indices only after the index source and valid range are established.
