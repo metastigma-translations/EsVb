@@ -305,3 +305,32 @@ All three direct fixed-ID calls are in resource 1 and pass flags `1`. Their valu
 - Trace the producer of incoming `$a1` at the sole direct caller of `0x80017098` (boot EXE VA `0x8001B5DC`); resolve the data/table addressed by descriptor+0.
 - Inspect how `0x8006CCF8` fills or initializes its `0x1D000)-byte descriptor+4 allocation; resolve the second command stream's data contents.
 - Read concrete command blocks from both resulting table pointers and map byte-27 values to XA selector rows; do not assign event labels without source evidence.
+
+
+## Resource-1 descriptor roots and second command-area population — 2026-12-09
+
+### Corrected: the caller's incoming $a1 is not descriptor+0
+
+- The direct caller at boot-EXE VA `0x8001B5DC` does call `0x80017098`, but its incoming `$a1` is not the source of the first descriptor root.
+- Inside `0x80017098`, `$s1` is loaded from `*(0x80066628)`. Instructions `0x80017198–0x800171CC` construct `$a1 = $s1 + 0x53FB4`; `0x800171F4` stores this pointer in the local setup descriptor at `[sp+0x10]`. Descriptor+4 is initialized to zero at `0x800171F8`; descriptor+8 receives `*(state+0x138C)` at `0x800171FC`.
+- The wrapper call is `0x8001745C → 0x8006C7C0`, with `a0=sp+0x10` in the delay slot. Therefore the source address of descriptor+0 is confirmed as `*(0x80066628)+0x53FB4`; the incoming register value at `0x8001B5DC` should not be chased. The writer/populator of the bytes at that state-relative address remains open.
+
+### Confirmed: second descriptor allocation is populated by the generic indexed CD/decompression path
+
+- Resource-1 setup `0x8006CCF8` allocates the second `0x1D000)-byte destination and stores its pointer at descriptor+4 (`0x8006CD70`). It also prepares a type-2 registration record whose resource index is the descriptor halfword at `+0x2E`, plus one.
+- `0x80015148` registers the pointer/index/type record in the global descriptor list rooted at `0x80066458`; the registered-entry count is at `0x800664D8`. The type-2 entry is later dispatched by `0x80014F18` to `0x800148FC(index,destination)`.
+- `0x800148FC` first calls `0x80015388(destination)`, which initializes the decoder and sets global output pointer `0x80066450) to the supplied destination. It then reads the 8-byte entry at `0x80063AF8 + 8*index`: dword[0] is converted to a sector-relative offset by `>> 11` and added to base LBA `*(0x80065AF8)`; dword[1] is the compressed byte length.
+- The CD input is transferred in sector-sized chunks through `0x8003E2B8` / low-level routine `0x8003F950` into a temporary input buffer. The decompressor `0x800153C8` expands those bytes into the destination set by `0x80015388`. Its literal-output path writes each byte with `sb $a2,0($t2)` at `0x800154B4` and advances the destination pointer. Thus the `0x1D000) allocation is an actual decompressed resource buffer, not an uninitialized scratch region.
+
+### Confirmed: the 8-byte index table is runtime-loaded
+
+- Boot-EXE routine `0x8001464C` prepares CD mode/position, obtains and stores the base position in `0x80065AF8` (`0x80014698–0x800146A4`), then configures the next read position (`0x800146A8–0x800146B8`).
+- At `0x800146C0–0x800146D0`, it calls `0x80040C90` with destination `0x80063AF8` and byte count `0x80`. This is the runtime fill of the 128-byte table. Since each lookup consumes an 8-byte pair, the table has capacity for 16 entries.
+- In `0x80040C90`, the first argument (4) is saved as the CD wrapper's operation/callback selector via `0x8003DEB4`; it is not shown to be the absolute disc LBA. The absolute position is prepared separately by the preceding CD command sequence. Do not label argument 4 as a sector number.
+- The 128-byte read is polled through `0x80040A0C`. The table's physical source position is not yet assigned to a named file/track; keep that separate from the proven runtime destination and layout.
+
+### Open
+
+- Find the writer/source that populates the first descriptor root at `*(0x80066628)+0x53FB4`; do not trace the ignored incoming `$a1` at `0x8001B5DC`.
+- Decode the runtime 128-byte table at `0x80063AF8` and tie its 16 potential entries to actual disc locations without assuming that callback selector 4 is an LBA.
+- Recover concrete command-block bytes from both per-stream roots and map byte-27 operands to XA selectors; event labels remain unassigned until the records prove them.
