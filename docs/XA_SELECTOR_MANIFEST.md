@@ -359,12 +359,12 @@ This section supersedes two incorrect inferences in the preceding checkpoint: (1
 - At EXE `0x800146CC`, the call is `0x80040C90(4, 0x80063AF8, 0x80)`. The same `a2=0x80` pattern also occurs at `0x800405B8).
 - Inside `0x80040C90`, `a2` is stored in the CD control structure at offset `+12` (`0x80040CA8`) and its bits `0x30` are tested to choose a configuration (`0x80040CB4–0x80040CF0`). The destination pointer is separately stored at `+4), and the operation selector is separately stored at `+0). Thus `0x80` is a mode/flags value, not a demonstrated transfer-byte count.
 - Consequently, the earlier statement that `0x80063AF8` is exactly 128 bytes / 16 records is withdrawn. The table is indexed with 8-byte entries by `0x800148FC`; its true extent and the read length/source that populates it remain unconfirmed.
-- The EXE halfword map at `0x80053868` includes early resource-index values through `0x0163` (for example the sequence `0x0109, 0x010B, …, 0x0163`) and subsequent values in another range. This is evidence against an assumed 16-entry resource table, but it does not by itself establish the full valid index domain or exact table length because not every byte value's runtime use has yet been proven.
+- The EXE halfword map at `0x80053868` includes early the 46 primary entries are exactly `0x0109, 0x010B, …, 0x0163`. The adjacent 46-entry secondary map starts at `0x800538C4` and has seven zero sentinels. The maps are indexed by two different bytes (Q[0] and Q[1]) and must not be merged.
 
 ### Current open items
 
 1. Establish the exact source/read contract and full extent of the runtime resource-index table at `0x80063AF8`; do not interpret `a2=0x80` as a byte count.
-2. Bound the valid code-byte domain that indexes `0x80053868`, and map all reachable resource indices to actual records.
+2. Bound the reachable byte domains for both `0x80053868` and `0x800538C4`, then map their resource IDs to actual records.
 3. For each loaded resource, recover the actual command blocks and join opcode-3 byte-27 operands to XA selector IDs/channels/ranges. Do not assign event labels without record evidence.
 
 
@@ -379,7 +379,7 @@ This section supersedes two incorrect inferences in the preceding checkpoint: (1
 - The destination interval `[0x80063AF8,0x80065AF8)` is exactly `0x2000) bytes; `0x80065AF8` holds the separately computed EPICA.BIN base LBA.
 - The logical `EPICA.BIN` directory is 768 eight-byte entries = `0x1800) bytes. The four-sector read covers the entire directory plus the next `0x800) bytes. Archive-byte parsing confirms IDs 0–702 populated and IDs 703–767 zero; the first resource payload begins at file offset `0x1800). This supersedes the earlier open question about the directory's read extent. The `0x80` argument is not a byte count.
 
-### Confirmed: 92-entry code-to-resource pair map
+### Correction: two adjacent 46-entry lookup maps, not one 92-entry map
 
 - The EXE halfword map begins at `0x80053868) and occupies 92 entries / `0xB8) bytes, ending at `0x80053920). It is indexed by the unsigned code byte read in `0x80017CC0–0x80017CE0`; `0x80017CF0` loads the mapped resource ID `n`.
 - Seven entries are zero sentinels (indices `0x3C, 0x43, 0x46, 0x51, 0x52, 0x56, 0x57`). The 85 nonzero entries map to populated directory records. Values fall in `0x00B0–0x00D6` and `0x0109–0x0163`; all observed nonzero `n` and `n+1` records exist in the 768-slot directory.
@@ -398,8 +398,8 @@ This section supersedes two incorrect inferences in the preceding checkpoint: (1
 - Boot routine `0x80017D3C` selects a 28-byte descriptor row from fixed-data base `0x80057DAC`, using the index loaded from the first word of the current pointer at global-state offset `+0x1380`. The row's object count is the halfword at `row+0x0C`; its main object-descriptor array pointer is the dword at `row+0x10`.
 - For each main descriptor, the array stride is 12 bytes (confirmed by the loop's `addiu a0,a0,12` at `0x800184C4` and corresponding 12-byte stepping in the earlier descriptor-collection loop). The first dword of each 12-byte descriptor is a pointer `P`.
 - At `0x80018418`, the loader writes `P` to the current 132-byte global object slot's field `+0x1B8`; destination slots advance by `0x84` bytes in the loop. This is the writer used by the later slot-based lookup.
-- Selector lookup `0x80017C64` loads `P=*(object+0x1B8)`, then `Q=*(P+0x10)`, then reads `code_byte=*(uint8_t*)Q` at `0x80017CD0–0x80017CE0`. That byte indexes the 92-halfword resource-pair map at `0x80053868).
-- Independent enumeration of the 56 fixed-data descriptor rows beginning at `0x80057DAC) and each row's main 12-byte descriptors recovered 34 distinct code-byte values. All entries were readable pointers within the loaded EXE; none of these 34 code bytes is a zero sentinel or outside the 92-entry map. Their map values and counts across the enumerated main descriptor arrays are:
+- Selector lookup `0x80017C64` loads `P=*(object+0x1B8)`, then `Q=*(P+0x10)`, then reads `code_byte=*(uint8_t*)Q` at `0x80017CD0–0x80017CE0`. That byte indexes the 46-halfword primary resource map at `0x80053868`.
+- Independent enumeration of the 56 fixed-data descriptor rows beginning at `0x80057DAC) and each row's main 12-byte descriptors recovered 34 distinct code-byte values. All entries were readable pointers within the loaded EXE; none of these 34 primary code bytes is outside the 46-entry primary map. Their map values and counts across the enumerated main descriptor arrays are:
 
 | Code byte | Resource pair (n / n+1) | Occurrences |
 |---:|---:|---:|
@@ -549,7 +549,7 @@ The previous type-2 → LZSS claims and the prior calculated LZSS output sizes f
 
 ### Open
 
-1. Read the actual code-byte values from optional pointers emitted by the `0x80029050` path and join them to the 92-entry map; the source record can vary with the runtime object.
+1. Read the actual code-byte values from optional pointers emitted by the `0x80029050` path and join them to the separate 46-entry primary and secondary maps; the source record can vary with the runtime object.
 2. Follow the remaining fields in raw resource `0x128` through `0x80072AD0` / its helper calls, and determine which sub-blocks consume raw companion `0x127`.
 3. Recover actual 32-byte command blocks for selected roots and map opcode-3 byte-27 values to XA selector IDs; event labels remain unassigned until the records prove them.
 
@@ -746,3 +746,42 @@ The full 64-block scan found exactly 10 records with byte-26 opcode `3`. Each si
 1. Determine whether any code path writes entries beyond index 0 in the four 8-halfword lists at `state+0x14EE–0x152D`, or whether other table sources are copied through generic helpers.
 2. Establish what parent header halfword `*(O+0)+0x3A` represents and which runtime conditions drive the sentinel-reset branch. Keep the field unnamed until proven.
 3. Continue optional-object code-byte and command-state selection work; do not treat the first-entry reset as a complete description of the list.
+
+## Correction: the two adjacent 46-entry maps and executable-resident optional templates — 2026-12-09
+
+### Exact map boundaries from the original PS-X EXE bytes
+
+The supplied SLPS_014.65 was extracted from the user-provided Epica Stella (Japan).zip. Address conversion uses load address 0x80010000 and the 0x800-byte PS-X EXE header.
+
+| Map | Runtime VA | EXE file offsets | Entries | Contents |
+|---|---:|---:|---:|---|
+| Primary resource map | 0x80053868 | 0x44068–0x440C3 | 46 halfwords | all 46 nonzero: 0x0109, 0x010B, …, 0x0163 |
+| Secondary resource map | 0x800538C4 | 0x440C4–0x4411F | 46 halfwords | 39 nonzero values 0x00B0–0x00D6; 7 zero sentinels |
+
+- The primary map ends immediately before the secondary map begins. The combined byte span is 0xB8, but it is not one 92-entry map.
+- Secondary zero indexes (zero-based): 0x0E, 0x15, 0x18, 0x23, 0x24, 0x28, 0x29. The primary map has no zero entries.
+- Primary index is byte Q[0], where Q=*(P+0x10); runtime read is at 0x80017CD8–0x80017CF0.
+- Secondary index is byte Q[1]; lookup through 0x800538C4 is visible at 0x80017F8C–0x80017FA4 and for the optional pointer-array path at 0x80018028–0x80018048.
+- Earlier notes that called 0x80053868 a 92-halfword table and assigned seven zero sentinels at indexes 0x3C, 0x43, 0x46, 0x51, 0x52, 0x56, 0x57 were incorrect. Those sentinels are actually in the secondary map at 0x800538C4; the former 92-entry description accidentally concatenated two independent arrays.
+
+### Separate optional-record helpers and their real template addresses
+
+Effective addresses have been recomputed from MIPS lui 0x8006 + signed addiu instruction pairs. Negative low immediates move the address back into 0x8005xxxx; these template bytes are in the boot EXE, not in resource 1.
+
+- 0x80029180 is called directly 29 times in the boot EXE. It searches 24 marker bytes at object+0x62+i for the first zero, marks the selected slot, copies a six-byte template into the selected record at object+0x31C+6*i, and invokes helper 0x80029530 using template bytes 3 and 4.
+- One confirmed caller at 0x80027D34 sets template pointer to 0x8005BEB0; the next call at 0x80027D5C uses 0x8005BEB6 (base + 6). Actual EXE bytes:
+  - 0x8005BEB0: 03 03 03 10 12 03
+  - 0x8005BEB6: 20 20 20 10 00 20
+- Another confirmed template address used by this helper is 0x8005BEEC, bytes 00 00 00 00 1B 00 (caller around 0x80028F8C).
+- 0x80029080 is called directly 21 times. It independently searches 12 marker bytes at object+0x56+i, marks the selected slot, and copies a 20-byte/five-dword template into the selected record at object+56*i+0x7C; it can then call 0x80029530 using template byte 4.
+- At caller 0x80027D50, template pointer is 0x8005BD0C; at 0x80027D70, it is 0x8005BD20. Both are boot-EXE data, not resource-1 addresses. Their first 20 bytes:
+  - 0x8005BD0C: 00 03 F4 01 00 00 18 00 04 04 04 04 04 04 00 00 00 00 00 00
+  - 0x8005BD20: 09 0A F4 01 00 09 2D 00 08 0A 06 06 08 07 00 00 00 00 00 00
+- These helpers manipulate different object lists: do not merge the 24 six-byte records (+0x62 marker / +0x31C data) with the 12 wider records (+0x56 marker / +0x7C data). They are distinct from the main 56-row descriptor-array path at 0x80057DAC.
+
+### Still open
+
+1. Enumerate all 29 0x80029180 callsites and the exact six-byte template address/value used at each site.
+2. Enumerate all 21 0x80029080 callsites and the exact 20-byte template address/value used at each site.
+3. Trace the two template record types into the optional descriptor list consumed by 0x80017D3C, and determine which pointer byte is used for the primary map versus which Q[1] value is used for the secondary map.
+4. Keep primary and secondary map IDs separate when analysing optional objects; do not extend the main primary-map domain with secondary-map byte values.
