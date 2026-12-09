@@ -366,3 +366,26 @@ This section supersedes two incorrect inferences in the preceding checkpoint: (1
 1. Establish the exact source/read contract and full extent of the runtime resource-index table at `0x80063AF8`; do not interpret `a2=0x80` as a byte count.
 2. Bound the valid code-byte domain that indexes `0x80053868`, and map all reachable resource indices to actual records.
 3. For each loaded resource, recover the actual command blocks and join opcode-3 byte-27 operands to XA selector IDs/channels/ranges. Do not assign event labels without record evidence.
+
+
+## Boot executable EPICA.BIN directory preload — exact sector count confirmed — 2026-12-09
+
+### Confirmed: complete directory read and geometry
+
+- Boot routine `0x8001464C` searches for path `\\EPICA.BIN;1` through wrapper `0x8003FC80`. It converts the returned three-byte MSF position with `0x8003E440` and stores the file's base LBA at `0x80065AF8`.
+- It sets the CD read position with command 2, then calls `0x80040C90(4, 0x80063AF8, 0x80)` at `0x800146C0–0x800146D0`, waits through `0x80040D90(0,0)`, and retries on failure.
+- The first argument is a sector count, not a callback label: generic wrapper `0x8004057C(count, start_lba, destination)` saves the count, converts/sets the start LBA, then calls `0x80040C90(count,destination,0x80)` and `0x80040D90`. Other callers pass count 1. Thus the direct boot call requests exactly four sectors.
+- For mode `0x80`, `0x80040C90` chooses transfer size 512 32-bit words. Its sector callback checks that value and copies 512 words per sector, advancing the destination by `0x800` bytes. Four sectors therefore fill `0x2000) bytes at `0x80063AF8`.
+- The destination interval `[0x80063AF8,0x80065AF8)` is exactly `0x2000) bytes; `0x80065AF8` holds the separately computed EPICA.BIN base LBA.
+- The logical `EPICA.BIN` directory is 768 eight-byte entries = `0x1800) bytes. The four-sector read covers the entire directory plus the next `0x800) bytes. Archive-byte parsing confirms IDs 0–702 populated and IDs 703–767 zero; the first resource payload begins at file offset `0x1800). This supersedes the earlier open question about the directory's read extent. The `0x80` argument is not a byte count.
+
+### Confirmed: 92-entry code-to-resource pair map
+
+- The EXE halfword map begins at `0x80053868) and occupies 92 entries / `0xB8) bytes, ending at `0x80053920). It is indexed by the unsigned code byte read in `0x80017CC0–0x80017CE0`; `0x80017CF0` loads the mapped resource ID `n`.
+- Seven entries are zero sentinels (indices `0x3C, 0x43, 0x46, 0x51, 0x52, 0x56, 0x57`). The 85 nonzero entries map to populated directory records. Values fall in `0x00B0–0x00D6` and `0x0109–0x0163`; all observed nonzero `n` and `n+1` records exist in the 768-slot directory.
+- `0x80017C64` registers two type-2 loads: resource `n` to `*(state+0x138C)`, and resource `n+1` to `state+0x53FB4`. Scheduler dispatch and decompression path for the second descriptor are recorded above.
+
+### Open
+
+- The table has 92 static halfwords, but `0x80017C64` contains no local bounds check for the object's code byte. The legal runtime code-byte domain still needs to be established from object construction/data, rather than assuming every byte value 0–91 occurs.
+- Extract actual selected resource-pair command blocks and map their opcode-3 byte-27 operands to XA selectors; event labels remain unassigned until the records prove them.
