@@ -255,3 +255,18 @@ The structural layout after insertion is:
 The pipeline was tested using 66 **synthetic nonblank glyphs**: the repacked EPICA unpacked successfully, ID5 matched the patched resource byte-for-byte and all 66 lookup entries pointed to IDs 1470–1535. This is a pipeline test only. The actual Russian artwork still needs manual Photoshop work; the finished art has **not** been tested in-game.
 
 **Photoshop ZIP SHA-256:** 32c0e07fe7f8e1683743d58073417d640dff1972a52c9c8cd26e3bee4ce40aef. The ZIP was checked with testzip(); all 3,187 entries passed.
+
+
+## 13. Source-order correction — 2026-12-10
+
+The user corrected the screenshot attribution. **The first uploaded image, `HEBh5Ur00LdM6oFlftGuihz0y9WZ3nLgr6yX.webp`, is the PIRATE RUSSIAN chart. The second uploaded image, `HEBh4TpFOf1f6olVnh6VGjoar6S3nLA5U07.webp`, is the ENGLISH ORIGINAL.** The previous Photoshop archive had those two roles reversed: its `W_*/N_*` crops were accidentally from the English image and its `ENG_*` crops were from the pirate Russian image.
+
+The corrected archive is `CP932_Russian_Font_Photoshop_Pack_CORRECTED.zip`. In this archive:
+- `Pirate_RU_Source/wide_16x16/W_*.png` and `narrow_8x16/N_*.png` are now cut from the first, Russian image.
+- `ENG_W_*.png` and `ENG_N_*.png` are now cut from the second, English image.
+- Contact sheets labelled `pirate_*` show the first image; `english_*` sheets show the second.
+- `SOURCE_ORDER_CORRECTION.txt` records this explicitly.
+
+All **224 pairs** were verified against their assigned original image by exact pixel comparison after grayscale conversion. At absolute grayscale difference >48 there are **96 changed cells** (53 wide + 43 narrow) and **3,279 differing pixels**. The corrected ZIP contains 3,512 entries, passes ZIP CRC validation, and has SHA-256 `531f6e43e9f454d769dfc1b346f5b6036e3c0325f91535904339e6e5a2f42cdb`. Discard the previous wrongly labelled archive; use only the corrected filename above.
+
+The 66 target CP932 positions in the blank Photoshop assembly sheet remain unchanged. The source-cell coordinates still do not identify letter/codepoint labels by themselves; select the correct Russian shapes from the corrected `W_*/N_*` source crops.

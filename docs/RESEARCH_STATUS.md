@@ -3514,3 +3514,12 @@ Detailed layout, formulas and both port strategies: `docs/RUSSIAN_FONT_SUPPORT.m
 4. For exact pirate reconstruction, obtain the pirate SLPS_014.65 and EPICA.BIN; the screenshot crops alone do not provide a byte/codepoint legend.
 
 See docs/RUSSIAN_FONT_SUPPORT.md section 12 and tools/font/README_RU.md.
+
+
+## 2026-12-10 correction — swapped English/Russian Photoshop source labels
+
+The user identified that the two uploaded screenshot roles had been reversed in the Photoshop archive. The corrected attribution is:
+- First uploaded image `HEBh5Ur00LdM6oFlftGuihz0y9WZ3nLgr6yX.webp` = pirate Russian.
+- Second uploaded image `HEBh4TpFOf1f6olVnh6VGjoar6S3nLA5U07.webp` = English original.
+
+The previous archive incorrectly labelled second-image crops as Russian and first-image crops as English. A corrected ZIP was rebuilt. Its `W_*/N_*` source crops are now verified against the first image; `ENG_W_*/ENG_N_*` are verified against the second. All 224 crop pairs passed exact pixel comparison. At absolute grayscale difference >48 there are 96 changed cells (53 wide + 43 narrow) and 3,279 differing pixels. Corrected ZIP SHA-256: `531f6e43e9f454d769dfc1b346f5b6036e3c0325f91535904339e6e5a2f42cdb`; 3,512 ZIP entries passed CRC validation. Previous wrong archive is superseded.

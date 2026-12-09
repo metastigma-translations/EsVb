@@ -432,3 +432,13 @@ The original ID5 active font has been decoded into a 1,470-glyph atlas and indiv
 After manual Photoshop editing, apply_ru_glyphs.py adds the 66 glyphs to ID5, shifts the secondary data, updates the header and repacks EPICA. Its structural path has passed with synthetic nonblank glyphs and a byte-for-byte re-unpack check; actual Russian artwork and runtime display remain untested.
 
 Detailed instructions, resource offsets and tool locations are in docs/RUSSIAN_FONT_SUPPORT.md and tools/font/README_RU.md.
+
+
+## 14. Corrected source attribution for the Photoshop pack
+
+The screenshot order was previously reversed in the Photoshop pack. Correct attribution, as confirmed by the user:
+
+- First uploaded image `HEBh5Ur00LdM6oFlftGuihz0y9WZ3nLgr6yX.webp` = pirate Russian source.
+- Second uploaded image `HEBh4TpFOf1f6olVnh6VGjoar6S3nLA5U07.webp` = English original.
+
+The corrected archive is `CP932_Russian_Font_Photoshop_Pack_CORRECTED.zip`. `W_*/N_*` now come from the Russian first image; `ENG_W_*/ENG_N_*` come from the English second image. All 224 source crop pairs were pixel-verified against the corresponding image. Difference statistics at threshold >48: 96 cells (53 wide, 43 narrow), 3,279 pixels. Corrected ZIP SHA-256: `531f6e43e9f454d769dfc1b346f5b6036e3c0325f91535904339e6e5a2f42cdb`. Do not use the prior wrongly labelled archive.

@@ -3480,3 +3480,12 @@ See `docs/RUSSIAN_FONT_SUPPORT.md` for the formulas, exact offsets and integrati
 4. Obtain pirate SLPS_014.65 + EPICA.BIN if exact source-cell-to-byte assignments and pirate text encoding are needed.
 
 See docs/RUSSIAN_FONT_SUPPORT.md section 12.
+
+
+## 2026-12-10 handoff correction — Photoshop screenshot order
+
+**Correct source roles:**
+- First uploaded image `HEBh5Ur00LdM6oFlftGuihz0y9WZ3nLgr6yX.webp` = PIRATE RUSSIAN.
+- Second uploaded image `HEBh4TpFOf1f6olVnh6VGjoar6S3nLA5U07.webp` = ENGLISH ORIGINAL.
+
+The previous archive had these reversed. In the corrected archive `CP932_Russian_Font_Photoshop_Pack_CORRECTED.zip`, `W_*/N_*` are pirate Russian and `ENG_W_*/ENG_N_*` are English. All 224 crop pairs were checked against their correct source images by exact pixels. Changed cells at diff threshold >48: 96 (53 wide + 43 narrow), 3,279 differing pixels. ZIP SHA-256: `531f6e43e9f454d769dfc1b346f5b6036e3c0325f91535904339e6e5a2f42cdb`. Ignore the earlier wrong archive.
