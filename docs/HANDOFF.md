@@ -159,9 +159,9 @@ References: PsyQ Run-Time Library Reference, `StFreeRing` (10-47), `StGetNext` (
 
 - `0x80013B58` has two direct callers in the executable: `0x80012B84` and `0x80012D18`. Both call it with `$a0=2`, `$a1=4`, `$a2=4` (the third argument is supplied in the JAL delay slot). These are active startup/reinitialization paths, not merely an unreferenced library helper.
 - `0x80013B58` first calls `0x800449F4` with `$a0=$a2` (4 in these two callers), then sign-extends `$a1/$a2` and computes allocation size as `$a1 * ($a2 * 0xB0)`. With the observed parameters this is `4 * (4 * 176) = 2,816` bytes. It allocates this block through `0x80013418`, saves the returned base at `0x80063AC8`, and calls `0x80047C04(base, 4, 4)`.
-- `0x80047C04` stores the group count/stride at `0x8006B248` and `0x8006B24A`, builds a pointer table at `0x8007A9C8`, and writes one group pointer per outer index. The group pointer formula is `base + outer_index * stride * 0xB0`; with stride 4, the four pointers reference blocks at offsets `0x000`, `0x2C0`, `0x580`, and `0x840`.
+- `0x80047C04` stores the group count/stride at `0x8006B248` and `0x8006B24A`, builds a pointer table at `0x8006A9C8`, and writes one group pointer per outer index. The group pointer formula is `base + outer_index * stride * 0xB0`; with stride 4, the four pointers reference blocks at offsets `0x000`, `0x2C0`, `0x580`, and `0x840`.
 - For each group pointer, `0x80047C04` iterates `stride` records at 0xB0-byte intervals. The observed calls therefore initialize 16 records total (4 groups × 4 records). Each record receives initialization writes to fields including `+0x98`, `+0x9C`, `+0xA0`, `+0xA4`, `+0xA8`, `+0xAC`, byte fields `+0x22/+0x23`, halfwords `+0x48/+0x4A/+0x4C/+0x4E`, and defaults `0x7F` at `+0x58/+0x5A/+0x5C/+0x5E`.
-- The same initializer constructs a bit mask in global `0x8007A9C0` for the configured group count and later reads the group pointers from `0x8007A9C8`. This is a fixed grouped-record pool managed by the sound/SPU subsystem; the exact public meaning of the two dimensions (count vs. stride/group width) is not inferred beyond the observed values.
+- The same initializer constructs a bit mask in global `0x8006A9C0` for the configured group count and later reads the group pointers from `0x8006A9C8`. This is a fixed grouped-record pool managed by the sound/SPU subsystem; the exact public meaning of the two dimensions (count vs. stride/group width) is not inferred beyond the observed values.
 - After `0x80047C04`, `0x80013B58` calls `0x80047E24(5)`, `0x80047F74(0x80013B18)`, `0x80047444(0x7F)`, `0x800492D4(1)`, and `0x800493E4()`. The first three configure supporting sound state; `0x800492D4(1)` enters the SPU transfer-control routine `0x8004F264` through its direct wrapper. The exact relationship between these 16 records and the ten SPU RAM destination regions in `0x80063658` is still open.
 - A separate routine `0x8004F744` consumes a pointer to a record and writes halfwords from offsets `+0x04..+0x3E` into the SPU hardware register block beginning at `0x1F801DC0` (SPU voice register region). `0x8004F264` calls it with a stack-built record before its optional upload path. This confirms that the transfer controller also applies SPU voice-register state, but it does not identify the source of the `0x80063258` DMA staging bytes.
 - Boundary: the grouped audio/SPU initialization is active and calls the voice/transfer control layer. No direct data-flow edge from the XA `CdReady` Form-1 ring, resource ID 4, or `STELLA.XA` Form-2 sectors to the 176-byte records or to staging source `0x80063258` has been established.
@@ -378,9 +378,9 @@ References: PsyQ Run-Time Library Reference, `StFreeRing` (10-47), `StGetNext` (
 
 - `0x80013B58` has two direct callers in the executable: `0x80012B84` and `0x80012D18`. Both call it with `$a0=2`, `$a1=4`, `$a2=4` (the third argument is supplied in the JAL delay slot). These are active startup/reinitialization paths, not merely an unreferenced library helper.
 - `0x80013B58` first calls `0x800449F4` with `$a0=$a2` (4 in these two callers), then sign-extends `$a1/$a2` and computes allocation size as `$a1 * ($a2 * 0xB0)`. With the observed parameters this is `4 * (4 * 176) = 2,816` bytes. It allocates this block through `0x80013418`, saves the returned base at `0x80063AC8`, and calls `0x80047C04(base, 4, 4)`.
-- `0x80047C04` stores the group count/stride at `0x8006B248` and `0x8006B24A`, builds a pointer table at `0x8007A9C8`, and writes one group pointer per outer index. The group pointer formula is `base + outer_index * stride * 0xB0`; with stride 4, the four pointers reference blocks at offsets `0x000`, `0x2C0`, `0x580`, and `0x840`.
+- `0x80047C04` stores the group count/stride at `0x8006B248` and `0x8006B24A`, builds a pointer table at `0x8006A9C8`, and writes one group pointer per outer index. The group pointer formula is `base + outer_index * stride * 0xB0`; with stride 4, the four pointers reference blocks at offsets `0x000`, `0x2C0`, `0x580`, and `0x840`.
 - For each group pointer, `0x80047C04` iterates `stride` records at 0xB0-byte intervals. The observed calls therefore initialize 16 records total (4 groups × 4 records). Each record receives initialization writes to fields including `+0x98`, `+0x9C`, `+0xA0`, `+0xA4`, `+0xA8`, `+0xAC`, byte fields `+0x22/+0x23`, halfwords `+0x48/+0x4A/+0x4C/+0x4E`, and defaults `0x7F` at `+0x58/+0x5A/+0x5C/+0x5E`.
-- The same initializer constructs a bit mask in global `0x8007A9C0` for the configured group count and later reads the group pointers from `0x8007A9C8`. This is a fixed grouped-record pool managed by the sound/SPU subsystem; the exact public meaning of the two dimensions (count vs. stride/group width) is not inferred beyond the observed values.
+- The same initializer constructs a bit mask in global `0x8006A9C0` for the configured group count and later reads the group pointers from `0x8006A9C8`. This is a fixed grouped-record pool managed by the sound/SPU subsystem; the exact public meaning of the two dimensions (count vs. stride/group width) is not inferred beyond the observed values.
 - After `0x80047C04`, `0x80013B58` calls `0x80047E24(5)`, `0x80047F74(0x80013B18)`, `0x80047444(0x7F)`, `0x800492D4(1)`, and `0x800493E4()`. The first three configure supporting sound state; `0x800492D4(1)` enters the SPU transfer-control routine `0x8004F264` through its direct wrapper. The exact relationship between these 16 records and the ten SPU RAM destination regions in `0x80063658` is still open.
 - A separate routine `0x8004F744` consumes a pointer to a record and writes halfwords from offsets `+0x04..+0x3E` into the SPU hardware register block beginning at `0x1F801DC0` (SPU voice register region). `0x8004F264` calls it with a stack-built record before its optional upload path. This confirms that the transfer controller also applies SPU voice-register state, but it does not identify the source of the `0x80063258` DMA staging bytes.
 - Boundary: the grouped audio/SPU initialization is active and calls the voice/transfer control layer. No direct data-flow edge from the XA `CdReady` Form-1 ring, resource ID 4, or `STELLA.XA` Form-2 sectors to the 176-byte records or to staging source `0x80063258` has been established.
@@ -2700,9 +2700,7 @@ State 44 reuses the same primary/optional descriptor arrays as state 11 (0x80056
   2. row +0x08 selector → triplet[0] compressed VAB/SEQ header container + triplet[1] raw audio body;
   3. row +0x0A = a separate raw indexed data resource.
 
-**Next:** trace the role of triplet[2] and the sequence-open caller `0x80044A24`; inspect the auxiliary sections copied from the four state-specific graphics resources; then tie the VAB/SEQ object fields at +0x13C4/+0x13C6 to the state handler's use/stop paths. Keep the 55×7 state helper selector column meanings as a separate task.
-
-**Progress:** overall documentation remains **76%**. The VAB/SEQ container format and selector-to-resource mapping are now directly established for all selector values 0x08–0x10; the third triplet element, auxiliary graphics-table semantics, and same-object state-40/state-41 path remain open.
+**Next:** trace the remaining open SEQ payload grammar and the consumer(s) of the separate 37-entry table; inspect the auxiliary sections copied from the four state-specific graphics resources; then tie the VAB/SEQ object fields at +0x13C4/+0x13C6 to the state handler's use/stop paths. Keep the 55×7 state helper selector columns as a separate task. The third triplet element is now narrowed to “written, no direct consumer found in the three direct lookup callers”; indirect use and intended meaning remain open. The same-object 40→0→41 completion path is closed.
 
 
 ## 2026-12-09 checkpoint: static callers of audio triplet lookup consume only slots +0 and +2
@@ -2733,17 +2731,56 @@ A potentially confusing load in the `0x8002A450` path was checked: `lhu 0x4($s18
 ### Sequence-open call path checked against the third slot
 
 - `0x80013CC8` is a wrapper that forwards its sequence pointer and two signed 16-bit arguments to `0x80044A24`; the wrapper's only direct call to that function is at `0x80013CDC`.
-- `0x80044A24` reads the handler-selection mask at `0x8007A9C0`, walks its 32 bits, and calls the selected handler through `0x80046BD4`. Its sequence-data cursor begins at the pointer supplied in `a0`; the byte count returned by each handler is added to that cursor. A return value of `-1` takes the error path.
-- The arguments at the `0x80044CC C` call site (call instruction `0x80044CCC`) are the selected handler index, the per-handler iteration index, the forwarded count/parameter, and the current sequence-data cursor. The accumulated cursor is based on bytes consumed from the SEQ data pointer, not on the third resource ID returned by `0x800210C8`.
-- The handler table is populated in the function at global base `0x8006A928`; the pointer-array base read by `0x80046BD4` is `0x8006A9C8`. The exact names/format semantics of the 32 handler records and their per-handler data remain open.
+- `0x80044A24` reads the 32-slot busy/unavailable bitmap at `0x8006A9C0`, chooses the first clear slot, marks it busy, and calls `0x80046BD4` to initialize each subrecord in that slot. `0x80046BD4` reads setup bytes from the SEQ cursor; its returned byte count advances the cursor. A return value of `-1` takes the error path.
+- At `0x80044CCC`, the arguments are the allocated slot index, the subrecord index within that slot, the forwarded subrecord count/parameter, and the current sequence-data cursor. The accumulated cursor advances by the byte count returned from `0x80046BD4`; it is not derived from triplet output slot `+4`.
+- `0x8006A928` is a separate 37-entry code-pointer table written by `0x80044A24`; `0x80046BD4` instead resolves the per-slot base pointer through the independent array at `0x8006A9C8`. The direct consumer of the 37-entry table remains open.
 
 ### Corrected open/closed ledger
 
 - **Closed:** all three direct callers of `0x800210C8` have been enumerated; their use of result slots `+0` and `+2` is confirmed.
-- **Open:** intended meaning and any indirect use of result slot `+4`; semantic names for the 32 sequence handler bits and the byte grammar consumed by `0x80046BD4`; lifecycle/producer of mask `0x8007A9C0`.
+- **Open:** intended meaning and any indirect use of result slot `+4`; direct consumers of the 37-entry code-pointer table at `0x8006A928`; SEQ subrecord byte grammar and meanings of the per-record flag bits at `record+0x98`.
 - **Closed earlier, stale in older summary text:** the same-object wait loop advances state `40 → 0 → 41` and sets its completion latch. The proof is recorded in the earlier section titled “resolution: the wait loop itself advances object state 40 → 0 → 41”. Do not list the same-object transition itself as open again.
 - **Still open in that state-machine area:** upstream producer/meaning of `*(object+0x1380)` and the detailed timing/input semantics of `0x8001383C`.
 
-**Next executable analysis step:** trace the bit-mask producer/consumer lifecycle for `0x8007A9C0`, then classify the 32 handlers registered by `0x80044A24` and their reads from the sequential data cursor. Keep this VAB/SEQ lookup separate from the independent XA selector-to-sector manifest.
+**Next executable analysis step:** trace direct/indirect consumers of the 37-entry pointer table at `0x8006A928`, then classify the SEQ subrecord bytes consumed by `0x80046BD4` and the update routines selected by `record+0x98`. Keep this VAB/SEQ work separate from the independent XA selector-to-sector manifest.
 
 **Progress accounting:** the direct-caller audit of `0x800210C8` is **100% complete (3/3 direct JAL callers)**. Overall technical-documentation progress remains **76%** under the existing ten-area equal-weight formula; none of those ten area scores has been changed without a defined sub-area denominator. This is not a port/build/playability percentage.
+
+
+## 2026-12-09 correction and checkpoint: SEQ mask is a 32-slot allocation bitmap, not a command-type mask
+
+The prior checkpoint incorrectly described `0x8006A9C0` as a handler-selection mask and `0x80046BD4` as a selected command handler. The original executable disproves that interpretation. The mask is a **32-slot busy/unavailable bitmap** for SEQ stream instances; `0x80046BD4` initializes one record inside an allocated slot.
+
+### Confirmed pool configuration
+
+- `0x80047C04` stores the configured slot count at `0x8006B248` and the number of subrecords per slot at `0x8006B24A`.
+- It fills the 32-entry slot-base pointer array beginning at `0x8006A9C8`. For group index `g), the base pointer is the supplied pool base plus `g * subrecord_count * 0xB0`. The `0xB0)-byte stride is confirmed by the per-record loops in both the initializer and update routine.
+- Slots with indices from the configured slot count through 31 are marked unavailable in bitmap `0x8006A9C0`. The configured slots begin as free. This is why a set bit means “not allocatable”; for in-range slots it denotes an allocated/busy stream, while out-of-range bits are permanently set to exclude nonexistent slots.
+
+### Confirmed allocate → update → release lifecycle
+
+- `0x800449D0` clears the bitmap at `0x8006A9C0` during subsystem reset.
+- `0x80044A24` scans bits 0–31 and selects the first clear bit. It sets that bit in `0x8006A9C0`, then calls `0x80046BD4` for each requested sequence subrecord. The call at `0x80044CCC` passes:
+  - `a0`: allocated slot index;
+  - `a1`: subrecord index within the slot;
+  - `a2`: requested subrecord count/parameter forwarded from the wrapper;
+  - `a3`: current SEQ-data cursor.
+- `0x80046BD4` resolves the slot base through `0x8006A9C8 + slot_index*4`, adds `subrecord_index*0xB0`, initializes that record, and reads its setup bytes from the supplied SEQ cursor. Its returned byte count is added to the cursor before the next record is parsed. The data grammar and semantics of the record fields are still open.
+- `0x800430C8` is the stream update pass. It iterates the configured slot count, skips slots whose bitmap bit is clear, and for each allocated slot walks the configured subrecords at `0xB0)-byte intervals. It tests per-record flags at `record+0x98` and dispatches update routines. Confirmed branches include bit masks `0x01`, `0x02`, `0x04`, `0x08`, `0x10`, `0x20`, `0x40`, and `0x80`; the associated update addresses are `0x80043A24`, `0x80043984`, `0x80047914`, `0x800442F4`, `0x800432D4`, `0x800435E4`, and `0x80048164` (the last is used for both `0x40` and `0x80`). The `0x04) branch clears the record flags after its handler.
+- `0x80044360` is the slot release/teardown path: it performs lower-level per-slot shutdown calls, clears the corresponding bitmap bit, and resets the configured subrecord fields for that slot. It therefore makes an in-range slot allocatable again.
+- The bitmap's direct lifecycle is now closed: reset → free-slot search/mark → per-frame active-slot update → slot release/clear. The precise semantic names of the per-record flags and the SEQ byte grammar remain open.
+
+### Separate table at 0x8006A928
+
+Function `0x80044A24` also writes 37 code pointers into a separate table spanning `0x8006A928` through `0x8006A9B8`. This table is distinct from the bitmap at `0x8006A9C0) and the slot-base pointer array at `0x8006A9C8). Do not describe the 37-entry code-pointer table as the bitmap or as the slot pointer array. Its direct consumers have not yet been traced.
+
+### Corrected open/closed ledger and next action
+
+- **Closed:** selector lookup table and all nine previously documented selector/resource pairs; direct caller census for `0x800210C8` (3/3); VAB/SEQ container signatures and VAB/SEQ loader hand-off; 32-slot SEQ allocation, update gating, and release lifecycle.
+- **Open:** meaning/indirect use, if any, of triplet output slot `+4`; the direct consumer(s) of the 37-entry table at `0x8006A928); SEQ subrecord byte grammar and semantic meaning of the eight observed per-record flag bits; the state of the resource-specific graphics auxiliary tables and the 55×7 state dispatch columns.
+- **State-machine correction:** the same-object wait loop's `40 → 0 → 41` transition and completion latch are already proved in the earlier “wait loop itself advances object state 40 → 0 → 41” section. They are **not open**. The upstream producer/meaning of `*(object+0x1380)` and the detailed timing/input semantics of `0x8001383C` remain open.
+- **Next executable analysis step:** trace direct/indirect consumers of the 37-entry pointer table at `0x8006A928`, then classify the SEQ record data consumed by `0x80046BD4` and the update routines selected by `record+0x98`. Keep that work separate from the independent XA selector-to-sector mapping.
+
+### Progress checkpoint
+
+The SEQ stream-slot lifecycle subtask is **100% complete for the bounded lifecycle question** (configuration, allocation, update gating, and release all have instruction-level evidence). The broader SEQ payload interpretation is still open. The repository's aggregate **76%** remains the historical ten-area equal-weight score; this stream-lifecycle subtask was not a separately weighted row in that formula, so the aggregate cannot honestly be claimed to have increased from this finding alone. This is a documentation/reverse-engineering score, not a port or playability score.
