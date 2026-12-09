@@ -211,3 +211,161 @@ The combined three supported families contain **7,920 editable CP932 records** (
 5. Keep `STELLA.XA` outside the translation path until its XA sectors and any non-audio data channels are explicitly identified.
 
 **Durable checkpoint:** this Markdown, the EPICA unpacker package and the Japanese v0.4.0 package are the saved baseline. Add new findings here; do not rely on chat-only summaries or temporary workspace files.
+
+
+---
+
+# Checkpoint 2026-12-10 — статические таблицы ID0–3 и адресация SLPS_014.65
+
+Этот раздел добавлен после сверки текущих утверждений с локально извлечёнными оригиналами. Он сохраняет конкретные диапазоны, значения указателей и исправления предыдущих интерпретаций. Все смещения ресурсов ниже — **file offset внутри отдельного извлечённого EPICA resource**, если явно не указано иное.
+
+## Проверенные входные данные
+
+Исходный PS-X EXE:
+- File: `SLPS_014.65`
+- Size: `346,112 = 0x54800`
+- SHA-256: `c36a188db515e05cbd86a70b61e787276edfdbcc234e5783dffb7795ba24782a`
+
+Извлечённые ресурсы:
+- ID0: size `0x23F88`, SHA-256 `d75fcaa72eba7ebed44565663aa4dc2a41d7d35ea65f911b080a81330a3a0424`.
+- ID1: size `0x2C648`, SHA-256 `75e138f35a9a7ba83654eb0fda7cec96b009fc9e3f1c5545878e01e6a45c20d2`.
+- ID2: size `0x15C74`, SHA-256 `e6d10cd04cfa54ae4d960a9f81539991b39601ef4dcd88602aee8a333ce9b618`.
+- ID3: size `0x1A438`, SHA-256 `ee7a8a03d5e09b1f3aad94a4379e11b41b391d872e915ced7ce85f3bf13dee5a`.
+
+## 1. ID0 — 95 LE32 absolute RAM pointers
+
+**Confirmed table field range:** `0xBD4–0xD4C`, inclusive; 95 LE32 fields (end-exclusive `0xD50`).
+
+Observed first field:
+- Field at resource offset `0xBD4`: value `0x80081B38`.
+- Its target string starts at resource offset `0x2DC`.
+- Difference `0x80081B38 - 0x2DC = 0x8008185C`.
+
+Thus the candidate/observed address base for this table is `0x8008185C`, with resource offset = pointer − base. All 95 fields fall into **13 distinct pointer values / 13 distinct target offsets**.
+
+Target offsets and basic content check:
+- `0x2DC`: CP932 `火の封石レベル２`.
+- `0x328`, `0x378`, `0x38C`: target begins with NUL/empty data in the inspected byte range; not confirmed translatable strings.
+- `0x3B8`: CP932 `【騎士道が】身につく`.
+- `0x3D0`: CP932 `【弾き返し】が身につく`.
+- `0x3E8`: CP932 `【受け流し】が身につく`.
+- `0x400`: CP932 `【後方威圧】が身につく`.
+- `0x418`: CP932 `【前方威圧】が身につく`.
+- `0x434`: begins at a suffix, `方位威圧】が身につく`; it is not the start of the full bracketed phrase.
+- `0x494`: begins with a space; not yet classed as a standalone string.
+- `0x4B4`: CP932 `ように素早くなる `.
+- `0x4C8`: CP932 `周りがゆっくり見えてくる `.
+
+Pointer frequency: target offset `0x4C8` is used by 83 of 95 fields; each of the other 12 targets is referenced once. These repeated entries are likely an index/dispatch table, not a flat list of unique translatable strings. Do not treat all 95 fields as independent string slots.
+
+## 2. ID1 — two pointer arrays, mixed targets
+
+### Array A
+
+**Field range:** `0x2B8E8–0x2B954`, inclusive; 28 LE32 fields (end-exclusive `0x2B958`).
+
+Observed:
+- 22 fields point to addresses in `0x8006C14C–0x8006C1FC`. Interpreting this local address group with base `0x8006C000` maps them to resource offsets `0x14C–0x1FC`, where the inspected bytes contain debug/format strings such as `GRD_VTX`, `BLSB`, `BLDB_1`, `%03d/%03d`, `JCB=%d`, `JXB=%d`, `JSB=%d`, `JTB=%d`, `%3d`, and `%1d`.
+- Six fields point to `0x800976B8`, `0x800976C4`, `0x800976D0`, `0x800976DC`, `0x800976E4`, `0x800976F0`. These do not resolve under the local `0x8006C000` resource base; classify them as external/other-region references until the target memory region is identified.
+- The 28 fields contain 26 unique pointer values; `0x8006C1B8` and `0x8006C1B4` each occur twice.
+
+This array is **mixed diagnostic/format metadata**, not a proven Japanese string table.
+
+### Array B
+
+**Field range:** `0x2BFC0–0x2C080`, inclusive; 49 LE32 fields (end-exclusive `0x2C084`).
+
+Observed:
+- 17 unique pointer values among the 49 fields.
+- The value `0x8006C79C` occurs 33 times.
+- Under local base `0x8006C000`, that target is resource offset `0x79C`. The bytes at that position start with the ASCII substring `R! NOT SALLY UNIT`, i.e. a pointer into the English diagnostic `ERROR! NOT SALLY UNIT`, not a standalone Japanese sentence.
+
+**Correction to previous chat note:** the 33 references at `0x8006C79C` do **not** point to `ランディを助ける`. That earlier identification was wrong and must not be used by a dumper or translation map. This array is presently classified as a repeated reference/diagnostic table; its exact runtime purpose remains open.
+
+## 3. ID2 — five segment starts and six pointers into MIPS code
+
+### Initial LE32 table
+
+**Field range:** `0x34–0x44`, five LE32 values.
+
+All five resolve using RAM base `0x8006D000`:
+- `0x8006D000` → resource offset `0x0000`.
+- `0x8006D0D8` → `0x00D8`.
+- `0x8006D1B0` → `0x01B0`.
+- `0x8006D1E8` → `0x01E8`.
+- `0x8006D228` → `0x0228`.
+
+These are internal segment/section starts. Their semantic names and exact lengths still need to be tied to the consumers.
+
+### Code-target table
+
+**Field range:** `0x17C–0x190`, six LE32 values:
+- `0x8006E044` → offset `0x1044`.
+- `0x8006E048` → `0x1048`.
+- `0x8006DFC4` → `0x0FC4`.
+- `0x8006DFD0` → `0x0FD0`.
+- `0x8006E030` → `0x1030`.
+- `0x8006E044` → `0x1044` again.
+
+These targets are aligned MIPS instruction addresses, not text-string starts. Byte/word checks:
+- ID2+`0x0FC4`: bytes `03 00 40 10`, little-endian word `0x10400003` (MIPS `beq` form).
+- ID2+`0x0FD0`: `ff ff 05 24`, word `0x2405FFFF` (`addiu a1,zero,-1`).
+- ID2+`0x1030`: `b2 00 12 24`, word `0x241200B2` (`addiu s2,zero,0xB2`).
+- ID2+`0x1044`: `3f 00 02 24`, word `0x2402003F` (`addiu v0,zero,0x3F`).
+- ID2+`0x1048`: `10 00 02 a6`, word `0xA6020010` (`sh v0,0x10(s0)`).
+
+**Implication:** ID2 combines pointer-bearing data with executable overlay code. It is unsafe to assume all pointers in ID0–3 target strings. Any ID2 size-changing translation would need a format-aware relocation pass for both data pointers and instruction-embedded addresses, after the consumer/loader has been traced.
+
+## 4. ID3 — pointer-array aggregate, exact map still pending
+
+The previous scan identified **596 valid pointer fields across the arrays mapped in ID3**, resolving to 16 distinct target addresses classified as strings or string fragments. The first directly rechecked array fragment is at `0x1CC–0x1E0`:
+- `0x1CC`: `0x8006EE4C`
+- `0x1D0`: `0x8006EE6C`
+- `0x1D4`, `0x1D8`, `0x1DC`: `0x8006EF74`
+- `0x1E0`: `0x8006EF58`
+
+The common RAM base and the complete list of array ranges/target offsets have not been transcribed into this checkpoint yet. Therefore 596/16 is retained as a previous scan result, not a final relocation map. ID3 remains read-only in the translation tool until that exact map is restored and revalidated.
+
+## 5. SLPS_014.65 — correct file-offset / RAM / JAL mapping
+
+The PS-X EXE header was parsed directly:
+- Signature: `PS-X EXE`.
+- Header `text_addr` at file `0x10`: `0x80042D24`.
+- Header `text_size` at `0x14`: `0`.
+- Header `data_addr` at `0x18`: `0x80010000`.
+- Header `data_size` at `0x1C`: `0x54000`.
+- Executable file length: `0x54800`.
+
+The loaded body is the file range `0x800–0x547FF`. The correct conversion is:
+
+```text
+RAM address = 0x80010000 + (file_offset - 0x800)
+file_offset = 0x800 + (RAM address - 0x80010000)
+```
+
+Example: virtual address `0x8001ED68` maps to EXE file offset `0xF568`, **not** file offset `0x1ED68` and not `0xED68`.
+
+### MIPS J/JAL address rule
+
+For a MIPS J/JAL instruction at PC:
+```text
+target = ((PC + 4) & 0xF0000000) | ((instruction & 0x03FFFFFF) << 2)
+```
+
+The encoded 26-bit field is not itself a file offset. Convert the fully reconstructed runtime target back through the PS-X EXE formula above. If a disassembler omits the `0x80000000` segment prefix, restore it using the actual PC+4 high nibble before calculating an EXE file location.
+
+### Disassembler limitation recorded
+
+The installed LLVM 17 build lists a MIPS target, but `llvm-objdump -D` does not accept the raw PS-X EXE or arbitrary extracted `.bin` resources as object files; the system GNU `objdump` build has no MIPS backend. Therefore the exact EXE code xrefs from/to the ID0–3 tables are **not yet closed**. The J/JAL formula and file/RAM conversion are documented; do not mark a particular function as owner until instructions are decoded from a correctly wrapped/loaded body and the references are verified.
+
+## 6. Consequences for translation tool / current read-only boundary
+
+- **Writable and tested:** IDs357–408 (BE16 bank), IDs120–175 (event block bank), and the 26 nested LE32/LE16 resources listed in section 6 of this document.
+- **Not writable yet:** ID0–3 and SLPS_014.65 pools. They contain absolute RAM pointers, mixed string/data/code targets, repeated pointers and possible substring targets. A generic dumper/inserter that merely moves the text bytes would corrupt these structures.
+- For ID0, the 95-field table is a repeated string/index dispatch table; do not emit 95 independent editable records.
+- For ID1, keep its two arrays separate and do not classify the 33 references to `0x8006C79C` as Japanese text.
+- For ID2, mark code targets at offsets `0xFC4`, `0xFD0`, `0x1030`, `0x1044`, `0x1048`; a relocator is required if any segment moves.
+- For ID3, restore the 596 field locations and base before implementation.
+- No changes to original resources or EXE have been written; this checkpoint is documentation/analysis only.
+
+**Next exact actions:** (1) reconstruct a MIPS-capable disassembly of the PS-X EXE body using `data_addr=0x80010000`; (2) map every code xref to the ID0/1/2/3 table addresses; (3) trace the resource loader and overlay base/relocation rules; (4) only then design an EXE/resource inserter with pointer and instruction fixups.
