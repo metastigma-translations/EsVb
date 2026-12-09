@@ -1908,3 +1908,26 @@ The toggle routine itself at raw 0x245F0 stores (old_selector < 1) to 0x8006819C
 1. Inspect the callers/outer state loop feeding boot dispatcher state 7 and establish how often it is invoked relative to selector toggles.
 2. Trace the two stack-bank memory regions across the dispatcher/overlay call and find any writes to packet offsets +0x0E/+0x16 before the P2 branch.
 3. Keep P2 CBA/TPAGE unresolved until a concrete writer or inherited packet state is demonstrated.
+
+
+## Caller/cadence boundary for state-7 resource-1 dispatch — 2026-12-09
+
+### Confirmed caller
+
+- Boot function entry is raw offset 0x9B7C (runtime 0x80019B7C). It creates a 0x20-byte stack frame, saves s0/s1/ra, preserves its input descriptor in s0, and first calls 0x80017530.
+- Within the nonzero descriptor-flag path, it calls 0x80083B88, 0x800951E0, and 0x8001A654; obtains the state slot from halfword s0+0x174 and calls 0x80017C64; then calls 0x80012D80, 0x80019C74, 0x80019D6C, and 0x8001E094.
+- It then calls the boot state dispatcher 0x8001C480 at raw offset 0x9C0C. The dispatcher itself reloads a0=*(G+0x1384) and reads state selector G+0x16C; it does not depend on the caller's current a0 value.
+- After the dispatcher returns, the caller invokes 0x80076AFC, 0x80019DAC and 0x800763E0, then checks halfword s0+0x19E and branches to subsequent setup/continuation paths before returning at raw 0x9C6C.
+- In the same function, descriptor flag at s0+0x38 chooses a short alternate branch that skips the longer preparation/dispatch sequence. The callsite at 0x9C0C belongs to the nonzero-flag sequence.
+
+### What this does and does not prove about timing
+
+- This establishes a concrete preparation → state-dispatch → post-dispatch sequence for the resource-1 state-7 handler.
+- The inspected body contains one static call to 0x8001C480 and no local loop that repeats this dispatch call every frame. Therefore do not describe this callsite as a per-frame update loop.
+- The surrounding caller(s) of 0x80019B7C may invoke it again under other lifecycle conditions; this pass does not establish a global invocation count or whether the dispatcher is re-entered by another path.
+- Consequently, the two packet regions at handler sp+0xD38 and sp+0xE78 are local to the 0x1000-byte handler frame. Their existence as two addresses plus a shared 0/1 selector is confirmed, but cross-invocation retention or P2 CBA/TPAGE inheritance is not proven.
+
+### Next
+
+1. Find callers of 0x80019B7C and identify the lifecycle events that can invoke the state-7 dispatch sequence again.
+2. Continue tracing packet writers for CBA/TPAGE on the byte3>=16 P2 branch. Do not infer persistence between handler invocations from the selector toggle alone.
