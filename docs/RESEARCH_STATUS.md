@@ -2129,3 +2129,22 @@ The active P2 CBA/TPAGE subtask is **55%**: P2 selection, packet layout, both ba
 - Therefore `runtime_VA = 0x8006BDB8 + raw_offset` is **confirmed for resource 3**, not just inferred from internal JAL consistency. Raw `+0x5004` is runtime `0x80070DBC`; raw `+0x5CAC` is runtime `0x80071A64`.
 
 **This supersedes** the earlier proof-gap notes that asked to recover resource 3's loader base. Keep raw payload offsets and runtime VAs distinct; do not apply this overlay formula to boot EXE offsets or resources loaded through other loaders.
+
+
+## 2026-12-09 checkpoint: BIOS PAD registration is the producer path for both raw input slots
+
+The previously open producer question is resolved at the executable/API boundary.
+
+- At `0x80013158–0x8001316C`, `0x80013150` sets `a0=0x80063990`, `a1=0x22`, `a2=0x800639B2`, and `a3=0x22`, then calls `0x8002FCBC`.
+- `0x8002FCBC` forwards those preserved four arguments to BIOS `B0:12` through wrapper `0x8002FF10`. The PSXDev kernel-call table names this API `InitPad(pad1,size1,pad2,size2)`.
+- `0x80013150` next calls `0x8002FD4C`, which invokes BIOS `B0:13` through `0x8002FF20` (`StartPad()`).
+- The setup routine is called by boot initialization at `0x80012B5C` and the reinitialization path at `0x80012CF0`. Both configure the same pair of buffers and start PAD polling.
+- Therefore `0x80063990` and `0x800639B2` are the two BIOS PAD buffers, each exactly 34 bytes. This conclusion comes from the explicit `InitPad` call arguments, not just from their spacing or apparent record structure.
+- The application then parses the registered records through `0x80012D80 → 0x80013190`; `0x80013340` is a second accessor. Accepted type nibbles 1 and 4 remain to be mapped to the precise PAD response/record cases. BIOS ROM internals are not included in the executable, so the BIOS's own SIO0 write routine is not claimed as disassembled.
+- The separate `B0:4A/4B/4C` calls around `0x80053264–0x8005328C` are the Memory Card API path, not the PAD initializer. Likewise, `0x80030D20 → 0x80033D30 → A0:49` remains GPU command output, not the producer.
+
+**References:** PSXDev kernel-call table (`B0:12 InitPad`, `B0:13 StartPad`) https://psxdev.narod.ru/docs/syscall.html ; PSX-SPX I/O map (SIO0 and I_MASK register addresses) https://psx-spx.consoledev.net/dev/ps1/system/iomap/
+
+**Next:** determine what the PAD record type nibbles 1 and 4 mean in this program, map the exact bytes consumed by each branch, and trace the status/disconnect/reset paths. Keep BIOS ROM implementation separate from EXE-proven behavior.
+
+Overall documentation remains **76%**; only the producer-identification proof gap is closed at this checkpoint.
