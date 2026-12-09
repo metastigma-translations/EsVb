@@ -2979,3 +2979,47 @@ The verified route is:
 ### Next executable step
 
 Trace the first second-bank callback, table slot 17 → `0x800459B4`, including its callees `0x80048734` and `0x80049404`. Resolve its exact input fields, output bytes, cursor changes and return behavior; then compare against the other indices only after the index source and valid range are established.
+
+
+## 2026-12-09 checkpoint: second-bank slot 17 is a guarded 24-byte record read/modify/write callback
+
+### Route and callback body
+
+The dynamic second-bank index established in the previous checkpoint can select table slot 17, whose pointer is `0x800459B4`. Its body is now traced through both callees.
+
+- `0x800459B4` receives the slot index, subrecord index, third index/selector argument, and a caller-provided pointer. It makes a 0x28-byte local stack frame and reserves a 24-byte working record beginning at local `sp+0x34).
+- It calls `0x80048734(slot, subrecord, third_argument, local_buffer)` to read the selected global record into the local buffer.
+- It then writes the low byte of a caller-stack value read at this function's `sp+0x58) into `local_buffer[0]`.
+- It calls `0x80049404(slot, subrecord, third_argument, local_buffer)` to write the local record back.
+- The second helper returns zero; `0x800459B4` restores its registers and returns that result.
+
+### Guard and backing-buffer address
+
+Both `0x80048734` and `0x80049404` perform the same guard:
+
+- They read byte global `0x8006BA78`.
+- Only value 1 enters the buffer-transfer path. Otherwise the helper returns `-1` without doing the record transfer.
+- On the active path, both call `0x8004D234` with the slot and subrecord indices.
+- The backing base pointer is loaded from `0x8006BA50`; the byte offset is calculated from the third argument plus the byte global `0x8006BA5F), scaled by 32 (`<< 5`). No higher-level name for this buffer or either global has been assigned.
+
+### Exact transferred fields
+
+The two helpers transfer the following record layout between the global backing buffer and the local working record:
+
+| Record offsets | Transfer |
+|---|---|
+| `0x00–0x05` | Six bytes, same offsets |
+| `0x06–0x07` | Two bytes exchanged by the helper's local ordering: global +7 is read into local +6 and global +6 into local +7; the write helper performs the inverse mapping |
+| `0x08–0x0D` | Six bytes, same offsets |
+| `0x0E–0x0F` | Not transferred by these helpers |
+| `0x10, 0x12, 0x14, 0x16` | Four 16-bit values, same offsets |
+
+The local representation therefore contains 24 bytes at offsets 0x00–0x0D and 0x10–0x17, with the two bytes at 0x0E–0x0F omitted. The backing buffer uses a 0x20-byte record stride.
+
+Because `0x800459B4` changes only `local_buffer[0]` between the read and write calls, its verified effect is: **read the selected 24-byte record, replace byte 0 with the caller-stack low byte, then write the record back**. The two helper routines preserve the remaining transferred fields, including the inverse 6/7 byte mapping. The intended semantic name of this record remains open.
+
+### Current bounded callback progress
+
+- **Closed:** slot 17 callback route; guard global; backing base and 0x20 stride; 24-byte field map; slot-17 read/modify/write effect; helper return behavior.
+- **Open:** semantic identity of the backing pool and its records; interpretation of the caller-stack replacement byte; remaining second-bank callback slots 18–36 and their field maps.
+- **Next:** trace the producer and lifecycle of `0x8006BA78`, `0x8006BA50), and `0x8006BA5F`; then compare slot 18 (`0x80045A44`) to determine whether it uses the same backing record layout or a different operation.
