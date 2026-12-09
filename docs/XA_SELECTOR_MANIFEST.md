@@ -1484,3 +1484,78 @@ Using the correct P0record[1] value for all four P0 subregion starts in all 39 s
 - This is not a full dynamic reachability census: nonzero O+0x44/O+0x45 state and later P0-record advancement remain to be traced.
 
 The earlier distribution (groups 0,2,4,6,8,10,15 and 109 P2-branch tuples) is withdrawn in full.
+
+
+## Full P0 subregion record stream decoded across all 39 resources — 2026-12-09
+
+This expands and supersedes the earlier census of only the first P0 record from each subregion. All 156 P0 subregions were parsed using their leading count byte and the resource-1 reader's sequential cursor logic.
+
+### Confirmed record grammar from the consumer
+
+For each of the four P0 subregions:
+
+`[record_count:u8][record_count × {p1_group:u8, packed_hold:u8, flags:u8}][optional zero padding]`
+
+- Raw resource-1 reader at 0xA874–0xA884 loads the first P0 subregion byte into object O+0x44 as the number of records remaining.
+- The triplet cursor starts at byte offset 1 (the code initializes O+0x46 to 0xFE, then increments by 3 before reading).
+- When O+0x45 reaches zero, the next triplet is selected:
+  - triplet byte 0 is copied directly to O+0x47 at raw 0xA8E4–0xA8F0; this is the P1 group index;
+  - triplet byte 1 is shifted right by one and stored in O+0x45, then decremented once; all observed values are even, so the low bit is zero in this corpus;
+  - triplet byte 2 is copied to O+0x48 at raw 0xA8C8–0xA8D4.
+- O+0x44 is decremented when a new triplet is entered. This matches the leading record_count: the reader consumes the declared number of three-byte entries and does not parse the trailing pad.
+- The P1 group key is therefore exactly triplet[0]. The earlier incorrect expression involving triplet[1] was withdrawn in the immediately preceding correction and remains invalid.
+
+### Exact whole-corpus validation
+
+- All 39 resources × 4 P0 subregions = 156 subregions checked.
+- Every subregion's leading count agrees exactly with its number of complete three-byte records.
+- 154 subregions end immediately after the final triplet. Two have exactly two trailing zero bytes:
+  - resource 0xC5, subregion 3: count 4, four triplets, two zero pad bytes;
+  - resource 0xCB, subregion 3: count 7, seven triplets, two zero pad bytes.
+- No truncated triplet, nonzero trailing data, invalid P0 boundary, or P1 group index outside that resource's P1 directory was found.
+- Total across all 156 subregions: **1,084 three-byte P0 records**.
+
+### Complete P1 group-key distribution from the P0 record stream
+
+| P1 group index | P0 records selecting it |
+|---:|---:|
+| 0 | 105 |
+| 1 | 77 |
+| 2 | 79 |
+| 3 | 41 |
+| 4 | 5 |
+| 5 | 74 |
+| 6 | 41 |
+| 7 | 70 |
+| 8 | 40 |
+| 9 | 73 |
+| 10 | 39 |
+| 11 | 75 |
+| 12 | 39 |
+| 13 | 75 |
+| 14 | 76 |
+| 15 | 73 |
+| 16 | 44 |
+| 17 | 38 |
+| 18 | 4 |
+| 19 | 2 |
+| 20 | 4 |
+| 21 | 2 |
+| 22 | 2 |
+| 23 | 2 |
+| 24 | 4 |
+
+- All P1 group indices 0–24 occur in the corpus. Index 24 is used only by resources whose P1 directory has at least 25 entries; every individual resource reference is in bounds.
+- Triplet byte-1 values across the 1,084 records are 0x02 (34), 0x04 (432), 0x06 (516), 0x08 (18), and 0x0A (84). Triplet byte 2 is zero in all 1,084 records. These observations are recorded as byte facts; semantic labels such as frame delay or render flag are not assigned yet.
+
+### Full P0→P1→P2 selection coverage
+
+- Expanding each selected P1 group for every P0 triplet occurrence (retaining repeated references) yields **4,510 P1 geometry tuples**.
+- Of those, **1,318 tuples** have P1 tuple byte 3 >= 16 and therefore enter the P2 compressed-image lookup.
+- P2 directory indices selected by these tuples cover **all 24 indices 0–23**. No tuple in this fully selected corpus references P2 indices 24–27.
+- P2 index occurrence counts, retaining repeated group selections: 0=74, 1=38, 2=75, 3=38, 4=74, 5=38, 6=72, 7=36, 8=78, 9=47, 10=77, 11=40, 12=77, 13=44, 14=76, 15=43, 16=69, 17=35, 18=68, 19=36, 20=60, 21=30, 22=62, 23=31.
+- This is static corpus coverage with multiplicity; it is not a runtime frequency/timing profile. Actual execution depends on object state and the P0 phase selected at runtime.
+
+### Interpretation boundary
+
+P0 is now proven to be a four-way directory of counted sequences of three-byte records. Each record selects a P1 group and carries two additional per-object bytes. The exact high-level meaning of those bytes and the visual semantics of the P2 images remain open. The two trailing zero bytes are padding/unused tail after the declared count; do not treat them as extra P0 records.
