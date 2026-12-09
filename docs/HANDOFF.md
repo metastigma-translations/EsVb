@@ -1765,3 +1765,15 @@ This closes P2/O+8 consumer existence and proves the linked P0→P1→conditiona
 ## 2026-12-09 handoff correction: follow P2 into base EXE, not overlay offset
 
 At resource-1 raw 0x878C the call word is 0x0C005581. MIPS J-format resolves this to absolute boot-EXE VA 0x80015604. Do **not** decode resource1.bin raw offset 0x15604 as the callee; its matching offset is coincidental. Call arguments: a0 = P2 + selected u16 offset, a1 = scratch/destination pointer $s16. Next inspect boot.dis at VA 0x80015604; the P2 directory lookup itself (P2+2*(tuple_byte3-16)) remains confirmed.
+
+
+## 2026-12-09 handoff: P2 records are compressed 6×24 image uploads
+
+Follow P1 tuple byte 3 into P2:
+- value <16: no P2 image branch;
+- value >=16: load P2=O+8, lookup u16 at P2+2*(byte3-16), form source pointer P2+offset;
+- call base-EXE decoder 0x80015604 (code file offset 0x5604; MIPS JAL target is absolute 0x80015604), with a0=source and a1=output buffer.
+- The resource-1 caller allocates staging output at G+0x6E9C+0x120*counter, counter range 0..20. After decode it submits LoadImage 0x80031348 with RECT width=6, height=24. Thus P2 is a directory of compressed image pieces, uploaded as 6×24 VRAM rectangles.
+- This is not the resource-directory LZSS codec 0x800153C8. Keep decoder grammar/color depth unnamed until proven.
+
+Next: disassemble the exact bitstream format in boot decoder 0x80015604 and enumerate the P1 byte-3 values/P2 indices reached across all 39 resources.
