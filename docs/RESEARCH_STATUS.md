@@ -1600,7 +1600,7 @@ Open: later routines that read O+0/O+4/O+8; consumers of O+0x64/O+0x70/O+0x7C; s
 
 ## 2026-12-09 checkpoint: P1 auxiliary subtable has a confirmed geometry-packet consumer
 
-- In resource-1 function 0x800780A4, the first argument is an object index. The routine computes O=G+0x1A8+0x84*index, then loads P1=*(O+4) at 0x800780EC.
+- In resource-1 function 0x8007809C, the first argument is an object index. The routine computes O=G+0x1A8+0x84*index, then loads P1=*(O+4) at 0x800780E4.
 - It reads P1[0] as an offset in 16-bit halfwords and P1[1] as a record count. It sets its tuple pointer to P1+2*P1[0] and reads P1[1] consecutive 4-byte tuples.
 - Tuple bytes 0 and 1 are sign-extended coordinate offsets; bytes 2 and 3 are used with per-object flags/selection branches. The function applies caller x/y inputs and flip bits 0x40/0x80 from O+0x48, then assembles four XY pairs and per-corner fields in a 0x28-byte packet.
 - The object unique-resource ordinal at O+0x14 participates in atlas/VRAM placement calculations. Packet helpers called are 0x80033E30 and 0x80033DA0; the former sets packet header fields +3=0x09 and +7=0x2C.
@@ -1638,13 +1638,13 @@ The next research task must never take priority over recording the result just e
 
 ## 2026-12-09 correction: direct caller of P1 helper resolved
 
-A direct resource-1 overlay callsite was found at runtime VA 0x80078DF4 (raw image offset 0xD034): JAL 0x800780A4. The call's a0 comes from the object index in local descriptor sp+0xC90; the target computes O=G+0x1A8+0x84*object_index and reads P1=*(O+4). This closes the former open statement that no direct JAL callsite had been found. Do not assume it is the only dynamic entry.
+A direct resource-1 overlay callsite was found at runtime VA 0x80078DEC (raw image offset 0xD034): JAL 0x8007809C. The call's a0 comes from the object index in local descriptor sp+0xC90; the target computes O=G+0x1A8+0x84*object_index and reads P1=*(O+4). This closes the former open statement that no direct JAL callsite had been found. Do not assume it is the only dynamic entry.
 
 
 
 ## 2026-12-09 checkpoint: resource-1 P0/P2 scan has no confirmed consumer yet
 
-- Resource-1 object-slot paths inspected so far confirm P1/O+4 use in 0x800780A4.
+- Resource-1 object-slot paths inspected so far confirm P1/O+4 use in 0x8007809C.
 - The apparent triple load at resource-1 raw offset 0x18E94 (lw offsets 0/4/8) is a false lead: base register is assigned static address 0x80097924 at 0x18E90; the code copies a static 16-byte table into a temporary buffer. It does not read the boot object slot's O+0/O+4/O+8 fields.
 - No P0/O+0 or P2/O+8 consumer is confirmed in the inspected resource-1 paths. This does not establish global absence; next inspect the other overlays and boot/runtime indirect helper paths.
 
@@ -1658,3 +1658,22 @@ Across all 39 decoded secondary resources, the first four P0 halfwords are stric
 - 0xCB: length 0x5C, offsets (0x08,0x1B,0x2E,0x44).
 Example B0 P0=[0x08,0x68), offsets (8,27,46,71), yielding subregions [8,27), [27,46), [46,71), [71,96). This is a structural directory only; the four sections' semantics and consumers remain unknown.
 
+
+## Overlay address correction: remove the erroneous +8 bias from resource-1 runtime VAs — 2026-12-09
+
+This correction supersedes the earlier resource-1 VA labels for the P1 geometry helper and its caller. The disassembly's offsets are relative to the beginning of `resource1.bin`, and the overlay is loaded at `0x8006BDB8`; no extra 8-byte header bias is applied to instruction addresses.
+
+Direct proof:
+- Resource-1 raw offset `0xD034` contains the MIPS instruction `jal 0x7809C`; its absolute runtime target is `0x8007809C).
+- Resource-1 raw offset `0xC2E4` is exactly `0xC2E4-0xD034) bytes away from that call's target mapping, and `0x8006BDB8 + 0xC2E4 = 0x8007809C). Raw offset `0xC2E4` begins the P1 geometry helper's stack-frame prologue.
+- Within that helper, the `lw P1,4(O)` instruction at raw offset `0xC32C` maps to runtime `0x800780E4), not `0x800780EC).
+- The direct caller at raw offset `0xD034` maps to runtime `0x80078DEC), not `0x80078DF4`.
+
+Corrected values:
+| Meaning | Earlier incorrect VA | Correct VA |
+|---|---:|---:|
+| P1 helper entry (raw 0xC2E4) | 0x800780A4 | 0x8007809C |
+| P1 pointer load O+4 (raw 0xC32C) | 0x800780EC | 0x800780E4 |
+| direct JAL callsite (raw 0xD034) | 0x80078DF4 | 0x80078DEC |
+
+The raw offsets and data-flow conclusions remain unchanged: the helper computes `O=G+0x1A8+0x84*object_index`, loads P1 from `O+4), and parses the first P1 directory entry into 4-byte geometry tuples. Only the absolute runtime VA labels are shifted back by 8 bytes. Future overlay VAs must use `runtime_VA = 0x8006BDB8 + raw_offset` for this image.
