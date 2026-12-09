@@ -1892,3 +1892,14 @@ Open: resolve the callback pointer initialization/target and its X packing; cont
 - The 0/1 selector is a shared boot-global value returned by 0x80034450 and toggled by 0x800345F0. Five direct JAL sites to the toggle helper exist at boot raw offsets 0x2DE0, 0x3B34, 0x6208, 0x7A08 and 0x7C28; their local conditions/context are recorded in the manifest.
 
 **Open:** invocation cadence of dispatcher state 7 relative to toggle calls; any producer of P2 packet CBA/TPAGE at +0x0E/+0x16. The boot dispatcher itself neither passes nor initializes the packet-bank memory.
+
+
+## 2026-12-09 checkpoint: state-7 dispatcher cadence bounded to its direct caller
+
+- Boot function 0x80019B7C (raw 0x9B7C) prepares the descriptor/object state, calls 0x80017C64 for the slot at descriptor+0x174, then runs setup helpers 0x80012D80, 0x80019C74, 0x80019D6C and 0x8001E094.
+- It calls dispatcher 0x8001C480 once at raw 0x9C0C. The dispatcher independently loads a0=*(G+0x1384) and selects the handler by G+0x16C. For state 7, table entry 7 targets resource-1 VA 0x8007858C.
+- After the dispatcher returns, 0x80019B7C calls 0x80076AFC, 0x80019DAC and 0x800763E0, then branches based on s0+0x19E. The function contains no local loop repeating the dispatcher call each frame.
+- This proves one dispatch in this preparation path, not a per-frame event loop. Other callers of 0x80019B7C may re-enter it; global cadence remains open.
+- Therefore the two 0x140-byte packet banks inside the state-7 handler's 0x1000-byte stack frame cannot be assumed to persist across handler invocations or to inherit P2 CBA/TPAGE from a previous invocation.
+
+**Open:** enumerate callers of 0x80019B7C and establish lifecycle/re-entry conditions; locate the true P2 packet-field initialization or reuse path.
