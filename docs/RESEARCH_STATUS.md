@@ -1294,3 +1294,27 @@ Manifest evidence added in commit `28afc96dcc953d214c133dcd14853d830d3acb3f`.
 4. Keep resource-ID-4 extents 1–6, SPUCNT.bit0 stop cleanup, and the resource-3 timed rearm as independent tasks.
 
 Manifest pointer-alias resolution committed as `0b02fe0a9c3e9ae6b67114c0f0c82f833b090e62`.
+
+
+## 2026-12-09 checkpoint: resource-1 descriptor source corrected; second buffer writer confirmed
+
+**Confirmed:**
+
+- The direct caller at EXE VA `0x8001B5DC` does not provide the source of descriptor+0 through incoming `$a1). Inside `0x80017098`, `$s1=*(0x80066628)`; `0x80017198–0x800171CC` compute `$a1=$s1+0x53FB4`, and `0x800171F4` stores it as local descriptor+0. Descriptor+4 is zeroed before resource-1 setup. The first-root address is known; its data writer remains open.
+- `0x8006CCF8` allocates `0x1D000`, writes its pointer to descriptor+4, and registers a type-2 resource descriptor with index `descriptor[0x2E]+1`.
+- `0x80015148` adds the pointer/index/type record to the global descriptor list at `0x80066458`. Dispatcher `0x80014F18` routes type 2 to `0x800148FC(index,destination)`.
+- `0x800148FC` reads an 8-byte index entry at `0x80063AF8+8*index`: start offset dword[0] shifted right 11, plus base LBA `*(0x80065AF8)`; compressed length is dword[1]. It reads CD data into a temporary input buffer via `0x8003E2B8/0x8003F950` and expands it through `0x800153C8` into the destination pointer installed in `0x80066450` by `0x80015388`. Confirmed output byte store: `0x800154B4`.
+- Boot routine `0x8001464C` performs the CD setup/position sequence and invokes `0x80040C90(4,0x80063AF8,0x80)` at `0x800146C0–0x800146D0`; the table is therefore populated at runtime and occupies 128 bytes (16 slots of 8 bytes). The first argument 4 is passed through the CD wrapper's operation/callback state; it is not established as an absolute LBA.
+
+**Inferred:**
+
+- The second stream's `0x1D000` buffer contains decompressed contents of the indexed CD resource selected by `descriptor[0x2E]+1`. Its internal table root and later command-block interpretation are separate from the first stream's state-relative root.
+
+**Open:**
+
+1. Find the source/writer of the first root at `*(0x80066628)+0x53FB4`.
+2. Decode the runtime 16-entry table at `0x80063AF8` and identify its actual disc extent source. Do not interpret callback selector 4 as a sector number.
+3. Recover actual command blocks and join opcode-3 byte-27 operands to XA selector IDs/channels/ranges; do not infer event names.
+4. Continue separately with resource-ID-4 extents 1–6, stop/SPUCNT cleanup, and the timed resource-3 rearm.
+
+The detailed address-level evidence is appended to `docs/XA_SELECTOR_MANIFEST.md`.
