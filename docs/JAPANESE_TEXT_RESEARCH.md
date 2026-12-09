@@ -395,7 +395,7 @@ The tool's default codec is CP932. It does not encode Cyrillic; Russian insertio
 
 ## 12. Windows BAT workflow — 2026-12-10
 
-Ready-to-run Windows scripts and Russian instructions are committed under `tools/windows/`:
+Ready-to-run Windows scripts and Russian instructions are committed under `tools/windows/`. From a Git clone, run `PREPARE_TOOLS.bat` first to extract the two committed tool archives into their working source folders:
 
 - `00_CHECK_PYTHON.bat` — verify Python 3.9+.
 - `01_TEST_ORIGINAL_EPICA.bat` — test the original container's known LZSS resources.
