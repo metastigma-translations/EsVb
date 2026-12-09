@@ -2443,3 +2443,19 @@ Overall technical documentation remains **76%** under the existing ten-track equ
 **Next:** trace state-0 handler 0x8001AF04 and the other 0–41 handlers for a proven state-0/state-1 progression of the same object during 0x80019B7C, or identify a separate event/indirect caller that reaches 0x8001B4B8 during the wait. Keep the completion latch's actual exit path open until this link is proved.
 
 **Progress:** overall documentation remains 76%. PAD mapping, repeat-call sites, and the independent state-handler operations are documented; the wait-loop completion cause is not closed.
+
+
+## 2026-12-09 checkpoint: resource-0 stores at +0x19E are coordinate/record fields, not the wait-loop completion latch
+
+**The two resource-0 stores previously listed as possible +0x19E writers have now been traced to a separate data context.**
+
+- Both stores are inside the resource-0 routine beginning at runtime VA 0x80071EB8 (resource-0 raw offset 0x6100), which allocates a 280-byte stack frame and loads a manager/context pointer from global address 0x8008FC5C.
+- At 0x80071EEC–0x80071F08, the routine loads *(0x8008FC5C+4) and *(0x8008FC5C+0) into local stack slots sp+0xB8 and sp+0xBC.
+- The store at 0x800733E4 uses the pointer from sp+0xB8 as its base and writes a computed value to structure offset +0x19E. The value is formed from the halfword at manager-context offset +0x1F4, shifted left four bits, then increased by 0x49: value = (u16(index) << 4) + 0x49.
+- The second store at 0x80073A10 also uses the sp+0xB8 pointer and writes another computed value to the same structure offset +0x19E; its source is again the manager-context halfword at +0x1F4, scaled by 16 and combined with a coordinate/bounds constant.
+- These stores operate on a structure pointer obtained from the separate global manager context 0x8008FC5C. They do not use the active object pointer loaded from 0x80066628 by the wait-loop state handlers. Their stored values are computed coordinate/record data, not boolean value 1.
+- Therefore 0x800733E4 and 0x80073A10 are **not producers of the wait-loop completion latch** at object+0x19E. This resolves the earlier audit note that explicitly listed these two stack-derived writes as needing separation; exclude them from the latch writer graph.
+
+**Next:** continue tracing how the wait-loop object moves from state 0 after handler 40 clears +0x16C toward state 41, and identify the actual state-41/latch producer path for the same object. Treat the state-1 caller path through 0x8001B4B8 → 0x8001DE98 as a candidate only after same-object progression is proved.
+
+**Progress:** overall documentation remains 76%.
