@@ -1471,3 +1471,20 @@ Consequences:
 1. Trace the runtime block-index pointer/table at object `+0x14D8/+0x14DC), and map which block IDs are selected under each state.
 2. Enumerate optional-object code bytes from the `0x80029050` descriptor list.
 3. Continue other command opcodes and raw companion resource analysis without assigning unsupported event names.
+
+
+## 2026-12-09 checkpoint: resource-1 transition-table pointers resolved to four main-state arrays
+
+**Confirmed:**
+
+- Resource-1 setup `0x8006C9E8` writes object transition-table pointers from descriptor+0x44 into global-block-relative fields at `0x8006CAA8`, `0x8006CAB8`, `0x8006CAC8`, and `0x8006CAD8`.
+- With object aliases `O0=G+0x288`, `O1=G+0x2668`, the four pointers are `O0+14D8 → state+14EE`, `O0+14DC → state+14FE`, `O1+14D8 → state+150E`, `O1+14DC → state+151E`.
+- The source pointer is built by EXE `0x80017098`: `D+0x44 = state+0x14EE` at `0x80017378`; descriptor D begins at `sp+0x10) and is passed to `0x8006C7C0` at `0x8001745C`.
+- Resource-1 readers use signed/unsigned halfwords from these arrays, indexed by `2*lh(object+0x148C)`: `0x8006F730/0x8006F75C`, duplicate handlers `0x80070208/0x80070224), and update path `0x800711A0/0x800711A4`. Signed table-A value `-1` is a no-next-block sentinel. Successful selection calls `0x8006F338` and advances the current list index.
+- Resource 3 writes at its own offsets `+0x14D8/+0x14DC` (`0x80081AB8/0x80081AE4`) are halfword geometry fields in the other overlay's object layout, not resource-1 pointers.
+
+**Open:**
+
+1. Locate the producers for the four halfword arrays at main-state offsets `0x14EE–0x152D`.
+2. Bound the list index range and map conditions/selected block IDs; do not conflate block IDs with XA selector IDs.
+3. Continue optional-object code-byte enumeration and command opcode coverage.
