@@ -1755,3 +1755,30 @@ Resource-1 P0 reader raw offsets 0xA888–0xA8F0:
 
 1. Disassemble base-EXE handler 0x80032940 and its helpers; track RECT x/y/w/h down to the GPU command/DMA parameter stores.
 2. Determine how command packing handles X values 0x400 and above for root upload ordinals 30–31; do not infer wrap from the 10-bit GPU field alone.
+
+
+## Final LoadImage handler confirms hardware X wrap for root ordinals 30–31 — 2026-12-09
+
+### Base handler and direct GPU-port writes
+
+- The final handler is boot-EXE VA 0x80032940 (code offset 0x22940), reached through the dispatch structure 0x8005C22C+0x20. It receives a0=RECT* and a1=image-data pointer from scheduler 0x80032F10.
+- It reads RECT.w at +4 and RECT.h at +6 (raw 0x2296C and 0x229A8), compares them to runtime maxima at global halfwords 0x8005C278 and 0x8005C27A, and may clamp/write back only those size fields (stores at raw 0x229B4 and 0x229F4). The x/y coordinate word at RECT+0 is not clamped in this path.
+- It emits the CPU→VRAM transfer command, then at boot raw 0x22ABC loads the original 32-bit word RECT[0] (packed x/y) and stores it directly to the GPU data port obtained from global pointer slot 0x8005C378. It next reads RECT+4 (possibly clamped w/h) and writes that word directly to the same port at raw 0x22AD8. There is no software ANDI/mask of the x field between RECT input and GP0 write.
+- Therefore the complete game-side chain now resolves: resource-1 formula writes X into RECT; wrapper 0x80031348 forwards the RECT; queue handler 0x80032F10 forwards it unchanged; final handler 0x80032940 writes RECT.x/y unchanged into the GP0 CPU-to-VRAM transfer stream.
+
+### Hardware field width determines the result
+
+- PS1 GP0 CPU→VRAM blit uses a packed destination coordinate word. X is masked to 10 bits (Xpos AND 0x3FF), Y is masked independently to 9 bits (Ypos AND 0x1FF); X overflow does not carry into Y. This is specified in the PSX GPU memory-transfer command documentation (PSX-SPX).
+- Thus raw X values 0x400–0x43C produced by root ordinals 30–31 are interpreted by the GPU as X=0x000–0x03C. The Y halfword remains the separately computed RECT.y; there is no X→Y carry.
+- Root ordinal 30: 16 images start at X values 0x400, 0x406, …, 0x436; hardware interprets these as 0x000, 0x006, …, 0x036. Their Y rows remain 0 and 24.
+- Root ordinal 31: the 16 raw X values range from 0x400 through 0x436 in the order dictated by z=16*r+k; hardware maps them to 0x000–0x036 while keeping the helper's independently calculated Y rows (24, 48, 72). These two ordinals therefore upload into the leftmost 60-pixel VRAM band, not into a new X band beyond the 1024-pixel boundary.
+- This confirms hardware wrap for these coordinates, not a software clamp. Whether the resulting left-edge uploads are intended, unused, or overwritten later is a separate content/lifecycle question.
+
+### Superseded open items
+
+- Supersede the preceding statement that the final callback's X handling was unknown. The callback chain and final GP0 write are now located.
+- The narrower question “does the game mask X in software?” is answered: no, not in 0x80032940. The GPU's fixed 10-bit X field supplies the wrap.
+
+### Sources
+
+- PSX-SPX, “GPU Memory Transfer Commands”: https://psx-spx.consoledev.net/dev/ps1/gpu/memory-transfer-commands/ (GP0 CPU-to-VRAM coordinate layout, 10-bit X/9-bit Y masking, and no carry between axes).
