@@ -1287,3 +1287,40 @@ Keep README, commit messages, issue titles, and research notes generic. Do not a
 
 - Pre-bookkeeping handoff checkpoint commit: f362ff444f31d3fa24ec1d5d42ec62d130720f94.
 - The preceding manifest and status commits are `0db0848afeb6d77eddae5152bb30b9e5be849f35` and `9eac60c157e44bca45017430ed3cdadc137478de`.
+
+
+## 2026-12-09 checkpoint: resource-3 command-stream population path confirmed
+
+### Confirmed — pool selection and storage
+
+- Resource-3 routine `0x8007C23C` loads heap pointer `*(0x80086148)` into `$s3`.
+- It writes the active command-pool pointer at `heap+0x2226C`: default pointer is `heap+0x26C); when `lh(heap+0x1D6)==1`, it points instead to `heap+0x1126C`. This exactly matches the two base regions consumed by interpreter `0x8007A8F4`.
+- The long routine entered at `0x8007C23C) reaches the staging/copy code at `0x8007E494–0x8007E6A8) with the same preserved `$s3` heap pointer; no `jr ra` exit occurs in the interval.
+- The active source index is `lh(heap+0x222C4)`. Resource-3 VA `0x800858AC) is a 36-entry pointer table; each entry points to a NUL-terminated string inside the loaded resource-3 payload. The contents are not copied into these generic notes.
+
+### Confirmed — staging read and command-block expansion
+
+- The path pointer is loaded as `*(0x800858AC + 4*index)`. Staging destination is `heap + 0x222D8 + index*0x6000`.
+- At runtime VA `0x8007E608), the loader calls `0x80015D40(path_pointer, staging, 0, 0x6000)`. The wrapper rearranges the arguments into internal helper `0x800519B8) and calls `0x80052028) to obtain the operation status; successful completion is followed by `0x80015BC4). Confirmed conclusion is path-based acquisition to the specified staging buffer/size; the exact file-system/device implementation and path labels remain unassigned.
+- A 64-entry source-offset directory begins at `staging+0x180). Each 32-bit entry is multiplied by four and added to that directory base to locate one source block.
+- The block begins with a signed halfword count. Copy length is computed as `0x40 + count*0x20`, then copied by `0x80030120) (verified byte-copy implementation) to the current destination block.
+- Before copying, `0x800300F0(pool,0x11000,0)` zeroes the selected pool. The copy loop runs exactly 64 iterations, advances destination by `0x440) each time, and uses the selected pool pointer stored at `heap+0x2226C`.
+- Exact pool geometry: `64*0x440=0x11000). Each slot is `0x440) bytes: `0x40) block header + capacity for 32 records of 32 bytes. The interpreter `0x8007A8F4` uses that same 32-byte record stride and reads opcode at byte 26 / signed operand at byte 27. The copy loop does not show a separate count guard against exceeding the slot capacity.
+- The copied blocks therefore supply the runtime command records used by resource-3 opcode-3 handler `0x8007AF60` and selector call at `0x8007AF64).
+
+### Inferred
+
+- The 36 static pointers represent alternative path/data sources for the resource-3 command streams. The particular index used for a particular runtime state and semantic names of records are not yet established.
+- The block's halfword count is the number of command records, supported by the exact copy arithmetic and the interpreter's 32-byte stepping; no human-readable command schema beyond the observed field offsets is asserted.
+
+### Open
+
+- Resolve the resource-1 interpreter's command table pointer at per-object offset `+0x11B0), its writer, and its source block.
+- Read/map the selected resource-3 staging data for a concrete runtime index and decode actual record byte-27 values to selector rows; retain unknown event labels.
+- Continue the independent resource-ID-4 extents 1–6, SPUCNT.bit0 cleanup, and timed-rearm questions.
+
+### Durable references and next action
+
+- Manifest staging/copy trace: `37df96fd2f0f00acc6f35b9e2d086ea8111fc3bd`.
+- Research-status checkpoint: `390b14678161f5ba1d2e6a8fb2ab47d544ccc277`.
+- Next: find the resource-1 writer for `object+0x11B0`; resource-3 producer/copy path is now documented and should not be re-analysed.
