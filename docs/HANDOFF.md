@@ -1496,3 +1496,18 @@ Consumer confirmation: resource-1 `0x80079B84` calls `0x80072AD0` with `a1=state
 The LZSS per-byte wrap finding remains correct for type-3 resources (e.g. startup resource 6) only.
 
 Next: inspect raw pair `0x127/0x128` internal structure and enumerate optional-object pointer entries from `sp+0x11C`; then join interpreter command byte 27 to XA selectors.
+
+
+## 2026-12-09 handoff: optional-list producer established; raw pair schema sample
+
+The optional-object pointer list is constructed at EXE `0x80029050`, not loaded from an unlocated global table:
+- descriptor dword 0 = saved `$s2` row index;
+- 12 candidate records, each `0x38) bytes;
+- active test: byte `record+0x56 == 1`;
+- stored pointer: `record+0x7C`;
+- active pointers are packed from descriptor+4, with remaining zero slots terminating the list.
+The caller is `0x80029050 → 0x80019B7C → 0x80017530 → 0x80017D3C`. The initializer assigns each optional pointer to a runtime object slot's `+0x1B8` at `0x80018510). The optional code-byte values remain unresolved; the static 34-value list is not the global domain.
+
+Raw companion structure example: resource `0x128` (for map code byte `0x0F`) begins with dwords `4, 0x1EDE, 0x593C, 0x6D8C`. Parser `0x80072AD0` uses first two dwords to derive relative pointers `+0x10) and `+0x7B78), then table lookup at `+0x7E0C` yields 30 entries and sets object `+0x58)=30. Its caller `0x80079B84` passes the raw buffer at `state+0x53FB4`. Semantics of those records and the role of raw resource `0x127` are open.
+
+Next: enumerate optional-pointer code bytes and map the 30 record descriptors/sub-blocks to their actual consumers. Keep type-2 raw copy separate from type-3 LZSS.
