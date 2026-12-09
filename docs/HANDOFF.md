@@ -1511,3 +1511,15 @@ The caller is `0x80029050 → 0x80019B7C → 0x80017530 → 0x80017D3C`. The ini
 Raw companion structure example: resource `0x128` (for map code byte `0x0F`) begins with dwords `4, 0x1EDE, 0x593C, 0x6D8C`. Parser `0x80072AD0` uses first two dwords to derive relative pointers `+0x10) and `+0x7B78), then table lookup at `+0x7E0C` yields 30 entries and sets object `+0x58)=30. Its caller `0x80079B84` passes the raw buffer at `state+0x53FB4`. Semantics of those records and the role of raw resource `0x127` are open.
 
 Next: enumerate optional-pointer code bytes and map the 30 record descriptors/sub-blocks to their actual consumers. Keep type-2 raw copy separate from type-3 LZSS.
+
+
+## 2026-12-09 handoff: first concrete command-record → XA selector mapping
+
+Use resource `0x128` from the raw code-byte pair `0x0F → 0x127/0x128`:
+
+- Third root offset `0x593C) yields `T=raw+0x164F0`, the command-block offset table.
+- 64 dword offsets; block header `T+4*offset[j]`; record area `header+0x40`; header halfword 0 = record count. All 64 blocks fit, total 514 records, 32-byte stride; byte 26 opcode and byte 27 signed operand.
+- `0x8006F338(a0=slot,a1=block_index)` stores `a1) to object `+0x148A` at `0x8006F438`; interpreter reads that field.
+- Ten concrete opcode-3 entries now map selectors to sector ranges: blocks 2, 20, 21, 50, 53, 57, 58, 59, 60 and 61. Operand selectors: 41, 14, 15, 44, 3, 14, 15, 15, 30 and 41. The detailed table including record index, raw offset, channel and physical XA sector window is in `XA_SELECTOR_MANIFEST.md`.
+
+Next: trace which command handlers choose those table block indices and map the remaining opcode types. Keep semantic event labels unknown; this proves selector/range use, not track names.
