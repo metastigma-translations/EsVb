@@ -1532,3 +1532,20 @@ The scan now covers all 34 distinct raw companion resources `n+1` selected by th
 See `docs/XA_SELECTOR_MANIFEST.md` for the full 34-row cross-reference, selector frequency counts, channels and sidecar-sector intervals.
 
 Block selection is runtime: `0x8006F338(a0=slot,a1=block_id)` stores `a1` into object `+0x148A` at `0x8006F438`; `0x8006F53C` later reads that selector. Next trace the per-object block-index table pointers `+0x14D8/+0x14DC`, then enumerate optional-object code bytes. Do not equate the block ID with the XA selector ID.
+
+
+## 2026-12-09 handoff: resource-1 transition-table pointer source is now known
+
+Do not continue searching for direct stores to resource-1 object `+0x14D8/+0x14DC`: setup writes them through global aliases in `0x8006C9E8`.
+
+Descriptor `D) comes from boot EXE `0x80017098`; it stores `D+0x44 = state+0x14EE` at `0x80017378`. Resource-1 setup then writes:
+- slot0 `+0x14D8 → state+0x14EE`;
+- slot0 `+0x14DC → state+0x14FE`;
+- slot1 `+0x14D8 → state+0x150E`;
+- slot1 `+0x14DC → state+0x151E`.
+
+Exact instructions are `0x8006CAA8/0x8006CAB8/0x8006CAC8/0x8006CAD8`. Readers index these tables by the per-object halfword `+0x148C) and pass values into `0x8006F338`; table A uses signed `lh` and `-1` terminates the list, table B uses unsigned `lhu`. Readers: `0x8006F730/0x8006F75C`, `0x80070208/0x80070224`, `0x800711A0/0x800711A4`.
+
+Do not confuse resource-3 stores at same offsets (`0x80081AB8/0x80081AE4`): those write halfword geometry values into a different object layout, not pointers.
+
+Next: find who populates the four main-state arrays at `0x14EE–0x152D), then trace the state conditions and block IDs. Separately, optional object setup has many more `0x80029180` callers than the two previously inspected; its active templates and code-byte domain need their own pass.
