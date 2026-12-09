@@ -1574,3 +1574,15 @@ The 46-entry map at 0x800538C4 is now traced to its runtime consumer:
 - These are therefore compressed graphics/image-set resources. Individual texture names and VRAM destinations still require parsing the descriptor format. Full resource offsets/compressed/expanded sizes are in XA_SELECTOR_MANIFEST.md.
 
 **Open:** decode 0x80073E20's descriptor fields and image rectangles; establish handling of seven zero secondary-map entries; join each secondary graphics resource back to its primary raw command-table family.
+
+## 2026-12-09 checkpoint: secondary graphics header and auxiliary pointer layout parsed
+
+Confirmed across all 39 populated secondary resources:
+- Six-halfword/12-byte header: [3, 0x488, 0x48B, variable_aux_words, total_words, 0]. Image section starts at +0x0C, is exactly 0x1220 bytes; auxiliary section starts at +0x122C; length is header[3]*4. header[4]*4 equals full expanded size, and 0x48B + header[3] == header[4].
+- 0x80073E20 uploads one 16×1 strip then 16 rectangles of 6×24 pixels through 0x80031348. Source sizes exactly consume the 0x1220-byte image section (0x20 + 16*0x120). The first strip may be a palette/lookup strip, but that semantic label remains unconfirmed.
+- 0x80018354–0x80018370 copies the auxiliary section via 0x80030120 to G+0x863C+unique_index*0x125C; it is a byte copy. Maximum aux length is 0x1250 (resource 0xBA), leaving 12 bytes of slot padding.
+- First three auxiliary halfwords are relative pointers. 0x800183A4–0x800183D4 adds them to the copied block base and stores pointers into object slot O=G+0x1A8+0x84*object_index at O+0/+4/+8; O+0x14 stores the unique-resource ordinal.
+- Five pointer-root variants exist; complete resource IDs and (p0,p1,p2) values are in XA_SELECTOR_MANIFEST.md.
+- At p2, all 39 resources contain 29 increasing nonzero 16-bit offsets then zero. The last value equals the p2-subregion byte length; preceding 28 intervals partition the data after the offset directory. This is structurally an offset directory, but its item semantics remain unknown.
+
+Open: consumers of O+0/O+4/O+8; visual identity of the 16×1 and 16×24 image blocks; exact skip/default behavior of seven zero secondary-map entries; mapping auxiliary records to raw command-table state. Do not assign animation-frame meaning to p2 offsets until a consumer proves it.
