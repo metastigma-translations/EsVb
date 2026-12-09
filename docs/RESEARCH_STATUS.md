@@ -1418,3 +1418,21 @@ Consequences:
 - LZSS wrap findings remain valid for actual type-3 calls, including startup resource 6. Do not apply that decoder to the code-byte resource pair.
 
 **Open:** parse the raw `0x127/0x128` structures and trace the separate optional-object code-pointer list; continue mapping command byte-27 values to XA selectors.
+
+
+## 2026-12-09 checkpoint: optional pointer-list producer and raw companion structure partially mapped
+
+**Confirmed:**
+
+- Boot routine `0x80029050` constructs the descriptor consumed by `0x80019B7C`. It stores the row index in descriptor dword 0, initializes eleven subsequent pointer slots to zero, then scans 12 records with stride `0x38`.
+- For each `R_i=s0+i*0x38`, byte `R_i+0x56 == 1` enables an optional pointer `R_i+0x7C`, written sequentially from descriptor+4. The zero-filled remainder terminates the list.
+- `0x80019B7C → 0x80017530 → 0x80017650 → 0x80017D3C` stores/consumes this descriptor. The main row is selected by descriptor word 0; optional pointers are scanned from descriptor+4 until null and are written to object slot `+0x1B8` at `0x80018510`. The optional code-byte values have not yet been enumerated.
+- For main code byte `0x0F`, resource `0x128` raw header begins `[4,0x1EDE,0x593C,0x6D8C,...]`; parser `0x80072AD0` derives pointer offsets `+0x10)/`+0x7B78` and stores them at object `+0x11A8/+0x11AC`. At `+0x7B78), halfword 0 is `0x14A`; table lookup at `+0x7E0C` returns `0x1E`, which is stored at object `+0x58`. The parser's next loop handles 30 entries.
+- `0x80079B84` is the resource-1 caller of `0x80072AD0`, passing `a1=state+0x53FB4`; that buffer receives raw companion resource `n+1` through the corrected type-2 queue path.
+
+**Open:**
+
+1. Enumerate code bytes reached through optional pointers and determine whether they add map entries beyond the 34 observed static main-list values.
+2. Trace the referenced blocks/records inside raw pair `0x127/0x128`; do not assign semantic model/animation names yet.
+3. Recover command blocks and map opcode-3 operands to XA selector IDs/channels/ranges.
+
