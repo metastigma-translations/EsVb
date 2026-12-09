@@ -525,3 +525,30 @@ This section supersedes the earlier statements in this manifest that type-2 queu
 3. Continue the independent XA selector-command record mapping and extent 1–6/Form-1 path.
 
 The previous type-2 → LZSS claims and the prior calculated LZSS output sizes for `0x127/0x128` are withdrawn. The LZSS ring-wrap result remains confirmed for actual type-3 resources such as startup resource 6.
+
+
+## Raw pair structure and optional-object descriptor producer — 2026-12-09
+
+### Confirmed: optional-object pointer list is built by EXE code, not an unknown external table
+
+- Direct caller at boot-EXE VA `0x80029050` passes a stack descriptor at `sp+0x10` to `0x80019B7C`. In its delay slot it stores the first descriptor dword from its saved `$s2` at `[sp+0x10]`; this is the row index consumed later by `0x80017D3C`.
+- `0x80029050` initializes eleven following dwords to zero, then scans 12 records with 0x38-byte stride. For record `R_i = s0 + i*0x38`, it tests byte `R_i+0x56`. Only value 1 adds an optional-object pointer:
+  `optional_ptr = R_i + 0x7C`.
+  It writes that pointer sequentially at `descriptor+4+4*k`; the remaining zero word terminates the list.
+- `0x80019B7C` saves this descriptor pointer as the setup argument and calls `0x80017530`. Setup stores it in global-state `+0x1380`; `0x80017650` then invokes `0x80017D3C`.
+- In `0x80017D3C`, the first descriptor dword selects one of the static rows at `0x80057DAC`; the separate pointer list begins at descriptor+4 and is scanned until a null pointer. For each optional pointer the initializer writes it into the next object slot's `+0x1B8` field at `0x80018510`, and copies optional attributes from the selected static row's `+0x18` table.
+- Therefore the previously open optional-list **producer and record layout** are now established: 12 candidate records, stride `0x38`, active marker at `+0x56`, pointer target at `+0x7C`, packed as a null-terminated pointer list. The code-byte values stored in the optional records themselves have not yet been enumerated; this does not close the overall map domain.
+
+### Confirmed raw structure example: code byte 0x0F → resource 0x127 / 0x128
+
+- EPICA directory records are raw byte extents for the type-2 path: ID `0x127` starts at file offset `0x756800`, length `0x6320`; ID `0x128` starts at `0x75D000`, length `0x1B630`.
+- Resource `0x128` begins with dwords `[4, 0x1EDE, 0x593C, 0x6D8C, ...]`. When passed as `a1` to parser `0x80072AD0`, the first two dwords produce internal pointers at relative offsets `+0x10` and `+0x7B78`; these are stored to object fields `+0x11A8` and `+0x11AC` respectively (`0x80072B00–0x80072B34`).
+- At relative offset `+0x7B78`, the first halfword is `0x014A` (330). Parser code `0x80072B3C–0x80072B54` uses that as a halfword-table index and reads `0x001E` (30) from `+0x7E0C), storing the result as object halfword `+0x58`. The next parser loop at `0x80072B6C–0x80072BB4` consequently handles 30 entries from the first internal table.
+- The parser at `0x80072AD0) is reached from resource-1 runtime VA `0x80079B84`, with `a1=state+0x53FB4`; the latter is the raw companion resource `n+1`. Its third internal root pointer (object `+0x11B0`) remains independently normalized by `0x8006D010` as already documented. Do not equate any of these raw offsets with XA selector IDs.
+- This is a structure-layout proof only. The semantic names of the 30 records, their referenced blocks, and the role of companion raw resource `0x127` remain open.
+
+### Open
+
+1. Read the actual code-byte values from optional pointers emitted by the `0x80029050` path and join them to the 92-entry map; the source record can vary with the runtime object.
+2. Follow the remaining fields in raw resource `0x128` through `0x80072AD0` / its helper calls, and determine which sub-blocks consume raw companion `0x127`.
+3. Recover actual 32-byte command blocks for selected roots and map opcode-3 byte-27 values to XA selector IDs; event labels remain unassigned until the records prove them.
