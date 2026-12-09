@@ -1064,7 +1064,7 @@ Callback-slot follow-up commits: `docs/HANDOFF.md` — `6ce95d98d9214f17c3033226
 
 ### Confirmed
 
-- Expanded the static xref search from the base PS-X EXE to all 292 resource records in `EPICA.BIN`. The base EXE itself still has no direct `JAL` to `0x800212D0`, but the raw payloads of resource IDs 1 and 3 contain seven aligned, coherent MIPS call sites to that exact function. These sites are present in the supplied archive bytes, not inferred from the EXE alone.
+- Expanded the static xref search from the base PS-X EXE to the populated entries in `EPICA.BIN`. Its top-level directory has 768 8-byte slots (IDs 0–767), of which 703 are populated. A full aligned-word scan of all 703 populated payloads finds exactly seven direct `JAL 0x800212D0` sites: five in resource 1 and two in resource 3. Resource ID 4 itself contains a separate 292-record extent table; that internal record count is not the container-directory count.
 - Resource 1 has five direct `JAL 0x800212D0` sites:
   - payload offset `+0x03EAC` (file `0x296AC`): `$a0 = lb(-1($s2))` (signed byte from the current event/script pointer), `$a1 = 1`.
   - payload offset `+0x18248` (file `0x3DA48`): `$a0 = 0x24` (36), `$a1 = 1`.
@@ -1236,3 +1236,51 @@ Keep README, commit messages, issue titles, and research notes generic. Do not a
 
 - Preceding handoff checkpoint commit: 55a9a349bc47cbecc75059c4d35a99549d5f4206.
 - Verified base before this bookkeeping commit: main HEAD 55a9a349bc47cbecc75059c4d35a99549d5f4206.
+
+
+## 2026-12-09 checkpoint: command-record buffer address formulas recovered
+
+### Confirmed — resource 1
+
+- Interpreter entry is runtime VA `0x8006F53C`. Its argument is stream slot 0 or 1. It reads global block pointer `*(0x80098398)` and computes per-slot object base `global_block + 0x288 + slot*0x23E0`.
+- At that object it reads the command-table pointer at `+0x11B0` and signed halfword table selector at `+0x148A`. With `table=*(object+0x11B0)`, it loads `table[lh(object+0x148A)]` as a 32-bit value and computes the record region:
+  `record_region = table + 4*table[lh(object+0x148A)] + 0x40`.
+- Current command record is selected by `lh(object+0x1486)`, with 32-byte stride:
+  `record = record_region + 32*lh(object+0x1486)`.
+  Byte 26 is the one-based opcode; signed byte 27 is the operand for opcode 3, which dispatches to selector helper `0x800212D0`.
+- Setup function `0x8006C9E8` allocates `0x8814` bytes via `0x80015FCC`, stores the pointer in global `0x80098398`, and zero-fills the region via `0x800300F0`. The interpreter reads the pointer at per-object offset `+0x11B0`, but a writer for that field/source block has not yet been identified.
+- Direct update caller `0x80071248` invokes slot 0 and `0x80071250` invokes slot 1 every update. It repeats slot 0 if bit 0 of object field `+0x1706` is set (`0x8007126C`), and repeats slot 1 if bit 0 of field `+0x3AE6` is set (`0x80071288`).
+
+### Confirmed — resource 3
+
+- Interpreter entry is runtime VA `0x8007A8F4`; argument is slot 0 or 1; global heap pointer is `*(0x80086148)`.
+- Per-slot object base is `heap + 0x40D48 + slot*0x5C00`. Command-area base is selected by slot: `heap+0x26C` for slot 0 or `heap+0x1126C` for slot 1. It then adds `0x440*lh(object+0x1482)`.
+- Current record is selected by `lh(object+0x147E)`, 32-byte stride:
+  `record = heap + (slot==0 ? 0x26C : 0x1126C) + 0x440*lh(object+0x1482) + 0x40 + 32*lh(object+0x147E)`.
+  Byte 26 is the one-based opcode; signed byte 27 is the opcode-3 operand sent to `0x800212D0` at `0x8007AF64`.
+- Setup `0x8007FC38` allocates `0x5CEF8` bytes via `0x80015FCC`, stores the pointer in global `0x80086148`, then zero-fills the entire block via `0x800300F0`.
+- Direct update caller `0x8007FFEC` invokes slot 0 and `0x8007FFF4` invokes slot 1 every update. It repeats slot 0 if bit 0 at caller-object offset `0x21BE` is set (`0x80080010)), and slot 1 if bit 0 at offset `0x7DBE` is set (`0x8008002C`).
+
+### Confirmed — direct-call census across all populated container payloads
+
+- `EPICA.BIN` directory at file offset `0` contains 768 entries of 8 bytes each (`0x1800` bytes). IDs 0–702 contain 703 populated payloads; IDs 703–767 are zero entries. All populated payload offsets are 0x800-aligned and lie within the file.
+- Resource ID 4 is at offset `0x82800`, size `0x920`; this payload contains 292 8-byte extent records. This is the source of the earlier mistaken “292-entry resource index” wording; the top-level directory count is 768.
+- Scanned each populated payload at every 4-byte-aligned word. Exactly seven `JAL 0x800212D0` words occur (the seven resource-1/3 sites already listed); exactly eight `JAL 0x8001433C` and eleven `JAL 0x80014550` words occur (the existing resource-0–3 lists). No direct `J 0x800212D0` word or aligned literal pointer to `0x800212D0` was found.
+- The direct-call site inventories are therefore exhaustive across all 703 populated payloads for these aligned instructions. Indirect `jalr` or computed function-address paths remain a separate unresolved boundary.
+
+### Inferred
+
+- Resource 1 and resource 3 each update two independent command streams on every update. Separate bit flags can trigger an additional interpreter pass for either stream. These two stream slots are unrelated to XA channel IDs.
+
+### Open
+
+- Identify the writer/populator of resource-1 per-object field `+0x11B0` and determine which resource/data block it references.
+- Trace the producer/copy path for resource-3 command regions at heap offsets `0x26C` and `0x1126C`; do not infer their source from nearby resource loads alone.
+- Recover actual records and map their byte-27 values to logical command/event owners; retain unknown labels until proved.
+- Keep resource-ID-4 extents 1–6, SPUCNT.bit0 cleanup, and the timed resource-3 rearm as separate research tasks.
+
+### Durable references and next action
+
+- Command-buffer trace + full-container xref manifest: `0db0848afeb6d77eddae5152bb30b9e5be849f35`.
+- Research-status checkpoint: `9eac60c157e44bca45017430ed3cdadc137478de`.
+- Next: find the resource-1 writer for `object+0x11B0` and resource-3 writers for the two command-area ranges, starting from their initializers and any copies into the heap; do not repeat already verified selector/sidecar work.
