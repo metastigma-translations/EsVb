@@ -1326,3 +1326,16 @@ No P0/O+0 or P2/O+8 consumer is confirmed by these paths. The current negative r
 1. Inspect helper raw 0x15604 and its callers/callee chain to determine how the P2-selected record is copied or interpreted.
 2. Enumerate P1 tuple byte-3 values across all 39 resources and map which values take the P2 branch; bound the actual P2 indices reached.
 3. Do not assign semantics such as animation frame, material, or model variant until raw 0x15604 proves its use.
+
+
+## Correction: P2-selected pointer calls base-EXE helper 0x80015604, not resource1+0x15604
+
+This corrects the target-address interpretation in the preceding P2 checkpoint; the P2 dereference and offset lookup remain valid.
+
+- Resource-1 raw instruction at offset 0x878C is encoded as bytes 81 55 00 0C, i.e. MIPS JAL word 0x0C005581.
+- MIPS J-format target uses the high address bits of the calling PC and the 26-bit instruction field shifted left two. Since this overlay executes in the 0x8xxxxxxx address region, the absolute target is base-EXE VA 0x80015604.
+- It is **not** a call to resource1 raw offset 0x15604. The bytes located at offset 0x15604 in resource1.bin are a coincidental overlay-local address and must not be used to interpret this call.
+- Arguments at the call: a0 is the P2 subrecord pointer formed as P2 + selected_u16_relative_offset; a1 is the destination/scratch pointer held in $s16.
+- Therefore the confirmed facts are: tuple byte 3 >= 16 selects P2 directory halfword index byte3-16, the selected u16 is added to P2, and the resulting pointer is passed to the base EXE helper 0x80015604. The helper's actual semantics must be decoded from boot.dis at VA 0x80015604.
+
+The earlier phrase “helper raw 0x15604” is withdrawn and superseded by this correction.
