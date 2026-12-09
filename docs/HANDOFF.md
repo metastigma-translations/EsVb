@@ -1682,3 +1682,10 @@ This is a hard project rule, not a preference:
 6. If a GitHub write fails or the branch moves, do not claim the result was saved. Retry against the current HEAD or report the blocker before doing more analysis.
 
 The next research task must never take priority over recording the result just established.
+
+
+## 2026-12-09 handoff correction: P1 helper has a direct caller
+
+Direct resource-1 JAL callsite: 0x80078DF4 → 0x800780A4. Caller takes object index from the local descriptor at stack+0xC90; callee builds O=G+0x1A8+0x84*index and consumes P1 at O+4. The former "direct callers not found" note is superseded.
+
+Next continue tracing consumers of P0/O+0 and P2/O+8; P1's first consumer and one direct caller are now confirmed.
