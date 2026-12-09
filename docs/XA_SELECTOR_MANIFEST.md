@@ -1559,3 +1559,38 @@ For each of the four P0 subregions:
 ### Interpretation boundary
 
 P0 is now proven to be a four-way directory of counted sequences of three-byte records. Each record selects a P1 group and carries two additional per-object bytes. The exact high-level meaning of those bytes and the visual semantics of the P2 images remain open. The two trailing zero bytes are padding/unused tail after the declared count; do not treat them as extra P0 records.
+
+
+## Base-EXE P2 image codec reconstructed and validated against all 1,092 subrecords — 2026-12-09
+
+### Bitstream and dictionary format from boot function 0x80015604
+
+- Base-EXE function entry VA 0x80015604 (PS-X EXE load base 0x80010000; code offset 0x5604) receives compressed source in a0 and output destination in a1.
+- The function reads input as little-endian 32-bit words, tests bits from mask 0x80000000 downward, and shifts the bit mask right. Therefore each 32-bit word is consumed most-significant bit first; source words are loaded by aligned MIPS `lw` operations.
+- Initial code width is 9 bits. The initial next-dictionary code is 0x103 (259); codes 0x000–0x0FF are literal byte values.
+- Control codes:
+  - 0x100: end of stream;
+  - 0x101: increase code width by one bit (the width mask is shifted left);
+  - 0x102: reset dictionary and restore 9-bit width / next code 0x103.
+- Ordinary codes index an LZW-style prefix/suffix dictionary. The decoded phrase is emitted to a reverse scratch area, then copied in forward order to the caller's output buffer. New entries are formed from the previous phrase plus the first byte of the current phrase. A code equal to the next free dictionary index uses the standard previous-phrase-plus-first-byte special case.
+- The function reserves 0x6000 bytes of stack working space and uses scratchpad RAM beginning at 0x1F800000 for its compact phrase/working state. It is distinct from the resource-directory LZSS decoder at 0x800153C8.
+- The P2 stream family does not use a reset or width-increase command in any of the 1,092 tested records; all observed codes in this family are 9 bits. The general decoder still has both control paths.
+
+### Exact end-to-end output validation
+
+- All 39 secondary resources contain a P2 directory with 28 valid data intervals. (The following halfword is the terminal P2-region size; a final zero terminates the offset directory.)
+- Each interval is passed to 0x80015604 when referenced by a P1 tuple whose byte 3 is at least 16.
+- Full offline decode of all 39 × 28 = **1,092** P2 intervals produced exactly **0x120 (288) bytes per interval**. There were zero malformed codewords, zero premature input exhaustion, and zero output-size mismatches.
+- The compressed interval sizes across this complete set range from 0x20 (32) to 0xD4 (212) bytes. All 1,092 output lengths are exactly 0x120.
+- This matches the caller's staging allocation and VRAM upload precisely:
+  - destination = G + 0x6E9C + 0x120*counter;
+  - counter must be < 0x15 (21);
+  - LoadImage RECT is width 6, height 24;
+  - 6 × 24 × 2 bytes/pixel = 288 = 0x120 bytes.
+- Therefore the P2 payload is a compressed 6×24 image made of 16-bit pixel words, not just an arbitrary record passed through a generic decoder. This ties P1 tuple byte 3 → P2 offset entry → LZW decode → exact 6×24, 16-bit LoadImage payload.
+- Example: resource 0xB0, P2 index 0, compressed bytes 188, expands to 288 bytes; all 28 P2 records in that resource and all 28 in each of the other 38 resources pass the same exact-size check.
+
+### Interpretation boundary
+
+- The evidence establishes 16-bit pixel-word data accepted by LoadImage; it does not yet assign individual image names, object identities, CLUTs, or palette relationships.
+- The earlier 16×1 strip plus 16 6×24 uploads in the common graphics section are a separate upload path. Do not equate the P2 images with the 16 6×24 blocks until the VRAM coordinate formulas/ordinals prove their placement relationship.
