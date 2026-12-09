@@ -1638,3 +1638,11 @@ The auxiliary block is copied byte-for-byte by 0x80030120 to G+0x863C+unique_ind
 The p2 subregion at the third relative pointer has 29 increasing u16 offsets and a zero terminator; the last offset equals its subregion length, giving 28 intervals. Pointer-root variants and IDs are in XA_SELECTOR_MANIFEST.md. Semantics of P0/P1/P2 still need static or dynamic consumers.
 
 Next: follow references to object O+0/O+4/O+8 in overlays and runtime code; then interpret the three subtables and trace which fields are used by render/update paths.
+
+## 2026-12-09 handoff: post-load object normalization pass identified
+
+After graphics/auxiliary loading, boot code loops O=G+0x1A8+0x84*i and calls 0x8001965C(O,0) at 0x80018674. This helper reads O+0x10 (original descriptor P) and Q=*(P+0x10), derives/clamps six size/class bytes at O+0x28..O+0x2D, stores their sum at O+0x26, constructs -1-terminated candidate lists at O+0x64/O+0x70 and builds mask O+0x7C.
+
+Important: 0x8001965C does NOT read auxiliary pointers O+0/O+4/O+8. It is an intermediate normalization stage, not the renderer/subtable consumer.
+
+Next trace later object-slot readers for fields O+0/O+4/O+8 and the new candidate arrays/mask. Full address-level logic is in XA_SELECTOR_MANIFEST.md.
