@@ -1869,3 +1869,15 @@ Open: resolve the callback pointer initialization/target and its X packing; cont
 - The root-only fall-through writes TPAGE at raw 0xC47C (packet+0x16) and CBA at raw 0xC4C4 (packet+0x0E). The P2 branch jumps over both stores.
 - Thus root 4bpp/CLUT proof applies only to byte3<16. P2's CBA/TPAGE must come from another packet setup/default source or other path; current evidence does not tell whether fields are zero, inherited, or set elsewhere.
 - This is a confirmed negative result within 0x8007809C. Next locate the P2 packet-buffer initialization and final drawing state before assigning P2 color depth.
+
+
+## 2026-12-09 checkpoint: P1 helper packet output uses two alternating 0x140-byte banks
+
+- Resource-1 initializer calls boot getter 0x80034450 at raw 0xCA7C. It returns halfword 0x8006819C.
+- Boot setup 0x80033F00 clears that halfword at raw 0x23F44. Boot routine 0x80034600–0x80034678 toggles it by storing `old_value < 1` at raw 0x24678; observed state is therefore 0/1.
+- Resource-1 caller computes output pointer `sp+0xD38+0x140*selector` at raw 0xCFFC–0xD020 and passes it in a3 to P1 helper at raw 0xD034.
+- P1 helper emits packets with 0x28-byte stride (raw 0xC590); the bank size 0x140 is exactly eight packets. The two bases are sp+0xD38 and sp+0xE78. This establishes two alternating packet-staging banks, not an ordinal or an unbounded counter.
+- Base packet header helper 0x80033E30 sets only combined-packet bytes +3=0x09 and +7=0x2C. Root tuple path writes CBA +0x0E and TPAGE +0x16; P2 tuple path bypasses both stores. Caller computes the bank pointer but has no store to those fields before helper execution.
+- Because the two banks alternate and stack storage is reused, prior contents may persist. Current static evidence does not establish who first writes P2 packet CBA/TPAGE or whether the renderer intentionally reuses old values. Do not infer zero, 16bpp, or a particular P2 page yet.
+
+**Open:** trace all writes/lifetimes for the two 8-packet banks and find the initial/alternate writer of CBA/TPAGE for P2 records. Full instruction addresses are in XA_SELECTOR_MANIFEST.md.
