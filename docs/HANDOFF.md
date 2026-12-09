@@ -1834,3 +1834,16 @@ Use base-EXE VA 0x80015604 (not an overlay-relative function). It reads MSB-firs
 All 39 resources have 28 P2 intervals, for 1,092 total. Every interval decompresses without error to exactly 0x120 bytes; compressed size range 0x20–0xD4. That equals staging stride 0x120 and the 6×24 LoadImage rectangle at two bytes per pixel. P2 therefore stores compressed 16-bit 6×24 images. Exact image identity and VRAM coordinate mapping remain open.
 
 Next: map P2 index/ordinal to VRAM rectangle coordinates and correlate the P2 pieces with the P1 tuple selection. Do not assume these are the separate 16 image blocks in the root image section.
+
+
+## 2026-12-09 handoff: P2 VRAM atlas coordinates closed
+
+Do not confuse P2 directory index with the global atlas slot:
+- P2 index = P1 tuple byte3 − 16; it selects the compressed source interval.
+- Global upload ordinal = G+0x13D8; guard <21.
+- Output staging = G+0x6E9C+0x120*ordinal.
+- LoadImage RECT: x=0x1C0+6*(ordinal mod6), y=0x100+24*floor(ordinal/6), w=6, h=24.
+- Coordinates formed raw 0x8794–0x87E8; LoadImage at 0x87EC; ordinal increment/write at 0x87F4–0x87FC.
+This gives a 6-column ×4-row atlas, 21 occupied slots, origin (0x1C0,0x100), extent 36×96. P2 content index and global atlas slot are independent.
+
+Next: compare this P2 atlas against the separate root image-section upload path (16×1 +16×6×24); don't assume same tile content from matching dimensions.
