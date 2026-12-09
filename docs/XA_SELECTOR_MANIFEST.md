@@ -1446,3 +1446,41 @@ The earlier phrase “helper raw 0x15604” is withdrawn and superseded by this 
 1. Trace the nonzero O+0x44 / O+0x45 branch and sequential P0 record advancement to enumerate all P1 groups reachable over subsequent updates.
 2. Decode P2-selected compressed payloads and compare output size/content against the 6×24 LoadImage rectangle (staging slot size 0x120).
 3. Identify the semantic meaning of the P0 phase and P1/P2 tuple bytes only after downstream consumers establish it.
+
+
+## Correction: P0 initial P1 group index is record[1], not record[1+(record[1]>>1)] — 2026-12-09
+
+The preceding “P0 initial records mapped to P1 groups” section used an incorrect byte-index formula. Its group histogram and derived P2 subset are withdrawn and superseded here.
+
+### Instruction-level correction
+
+- In the zero-initialized P0 branch, raw 0xA898–0xA8C0 computes O+0x45 from P0 record byte 2: it reads record[2] at raw 0xA8B4, shifts right one, and stores the result. It also reads record[3] into O+0x48 at raw 0xA8C8.
+- Raw 0xA8D8–0xA8E4 then loads O+0x46 (=1 on the initial path), adds it to the P0 record base, and reads byte 0 at that adjusted pointer. That is exactly P0 record byte 1.
+- Raw 0xA8E8 decrements O+0x45; raw 0xA8F0 stores the already-read P0 record byte 1 into O+0x47.
+- Therefore the initial P1 directory group index is simply `O+0x47 = P0record[1]`. O+0x45 is a separate countdown/state field derived from P0record[2]>>1; it is not part of the P1 group-index address.
+- Supersede the previously recorded formula `P0record[1 + (P0record[1] >> 1)]`. The latter was a mistaken interpretation of the use of O+0x45.
+
+### Recomputed initial P0→P1 census
+
+Using the correct P0record[1] value for all four P0 subregion starts in all 39 secondary resources:
+
+| P1 group index | Initial P0 subregion starts |
+|---:|---:|
+| 0 | 72 |
+| 2 | 1 |
+| 4 | 3 |
+| 5 | 1 |
+| 8 | 3 |
+| 9 | 2 |
+| 13 | 36 |
+| 14 | 2 |
+| 15 | 1 |
+| 17 | 33 |
+| 21 | 2 |
+
+- All 156 initial group indexes are within the P1 directory bounds of their respective resources.
+- These selected P1 groups contain 649 four-byte tuples. Only 11 have byte 3 >= 16, and thus enter the P2 branch in helper 0x80073F74.
+- Correct P2 index distribution for this initial-record-only subset: index 1 (1 occurrence), 5 (1), 10 (2), 11 (2), 12 (1), 14 (2), 15 (2).
+- This is not a full dynamic reachability census: nonzero O+0x44/O+0x45 state and later P0-record advancement remain to be traced.
+
+The earlier distribution (groups 0,2,4,6,8,10,15 and 109 P2-branch tuples) is withdrawn in full.
