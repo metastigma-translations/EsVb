@@ -3282,3 +3282,26 @@ The function at `0x80045DD4` follows the same packed-parameter path as slot 21:
 A and B remain raw packed fields; no semantic names are assigned.
 
 **Next:** trace slot 23 / `0x80045E94`, which writes the incoming byte into intermediate field +0x02 instead of +0x00, then compare the affected A bit range and any flag writes.
+
+
+## 2026-12-09 checkpoint: second-bank slot 23 replaces A's 4-bit field at bits 4–7
+
+### Slot 23 / handler 0x80045E94
+
+- Reads the selected VAB subrecord into local buffer `sp+0x4C` through `0x80048734`.
+- Loads caller halfwords A/B from incoming stack locations `sp+0x5C` and `sp+0x5E`, then calls `0x80045CD4` to decompose their packed fields into the intermediate structure at `sp+0x10`.
+- Loads the extra caller byte from `sp+0x70) into intermediate offset `+0x02` in the delay slot of `0x80045D30`.
+- The intermediate offset +0x02 is the extracted `(A >> 4) & 0x0F` field. The repacker therefore replaces A bits 4–7 with the low four bits of the extra caller byte.
+- It does not write intermediate flag +0x0A; A bit 15 is preserved from the original A value.
+- All other decomposed fields are reconstructed unchanged, and the two halfwords are written back to caller-stack locations `sp+0x5C` and `sp+0x5E).
+- The local VAB record buffer is not modified between `0x80048734` and `0x80049404); the backing entry is written back unchanged. No SPU-register side effect is observed.
+
+### Current packed-field callback matrix
+
+| Slot | Handler | Replaced packed field | Flag behavior |
+|---:|---:|---|---|
+| 21 | `0x80045C24` | A bits 8–14 | Force A bit 15 = 1 |
+| 22 | `0x80045DD4` | A bits 8–14 | Preserve A bit 15 |
+| 23 | `0x80045E94` | A bits 4–7 | Preserve A bit 15 |
+
+**Next:** trace slot 24 / `0x80045F44`, which writes the incoming byte into intermediate +0x04 (A bits 0–3), then continue with the B-side field handlers.
