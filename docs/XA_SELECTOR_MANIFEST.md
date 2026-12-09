@@ -785,3 +785,77 @@ Effective addresses have been recomputed from MIPS lui 0x8006 + signed addiu ins
 2. Enumerate all 21 0x80029080 callsites and the exact 20-byte template address/value used at each site.
 3. Trace the two template record types into the optional descriptor list consumed by 0x80017D3C, and determine which pointer byte is used for the primary map versus which Q[1] value is used for the secondary map.
 4. Keep primary and secondary map IDs separate when analysing optional objects; do not extend the main primary-map domain with secondary-map byte values.
+
+
+## Complete static callsite/template census for the two optional-record helpers — 2026-12-09
+
+The complete boot EXE was scanned for direct JAL targets. These counts are from the supplied SLPS_014.65 bytes, not estimates.
+
+- 29 JAL callsites target 0x80029180. Each template is six bytes. Some callsites intentionally reuse the same address.
+- 21 JAL callsites target 0x80029080. Each template is 20 bytes. Some callsites intentionally reuse the same address.
+- Template effective addresses include signed low immediates and register offsets. All entries below are normalized runtime VAs in the boot EXE.
+
+
+### 0x80029180 — 29 six-byte template arguments
+
+| JAL callsite | Template VA | Template bytes |
+|---:|---:|---|
+| 0x80027BDC | 0x8005BF04 | 11 11 11 16 09 11 |
+| 0x80027D3C | 0x8005BEB0 | 03 03 03 10 12 03 |
+| 0x80027D5C | 0x8005BEB6 | 20 20 20 10 00 20 |
+| 0x80027E8C | 0x8005BEBC | 20 20 20 10 00 20 |
+| 0x80027EAC | 0x8005BEC2 | 22 22 22 14 06 22 |
+| 0x80027F58 | 0x8005BEC8 | 13 13 13 10 0C 13 |
+| 0x80027F78 | 0x8005BECE | 13 13 13 10 06 13 |
+| 0x80028264 | 0x8005BED4 | 17 17 17 09 17 17 |
+| 0x80028284 | 0x8005BEDA | 04 04 04 10 0D 04 |
+| 0x800282E0 | 0x8005BEE0 | 1B 1B 1B 1D 14 1B |
+| 0x80028478 | 0x8005BEE0 | 1B 1B 1B 1D 14 1B |
+| 0x80028498 | 0x8005BEE6 | 1A 1A 1A 1D 07 1A |
+| 0x8002862C | 0x8005BEF2 | 1C 1C 1C 0B 05 1C |
+| 0x800287C0 | 0x8005BEF8 | 07 07 07 03 15 07 |
+| 0x800287E8 | 0x8005BEFE | 10 10 10 07 0A 10 |
+| 0x80028818 | 0x8005BF0A | 19 19 19 0A 10 19 |
+| 0x8002884C | 0x8005BF10 | 0A 0A 0A 05 16 0A |
+| 0x80028870 | 0x8005BF16 | 0B 0B 0B 10 13 0B |
+| 0x80028890 | 0x8005BF16 | 0B 0B 0B 10 13 0B |
+| 0x800288B0 | 0x8005BF1C | 2A 2A 0F 10 12 0F |
+| 0x800288E0 | 0x8005BF22 | 2D 2D 0D 12 0E 0D |
+| 0x80028914 | 0x8005BF28 | 1A 1A 1A 1D 08 1A |
+| 0x80028920 | 0x8005BEE0 | 1B 1B 1B 1D 14 1B |
+| 0x800289BC | 0x8005BF2E | 02 02 02 01 0B 02 |
+| 0x800289DC | 0x8005BEFE | 10 10 10 07 0A 10 |
+| 0x80028AF4 | 0x8005BF10 | 0A 0A 0A 05 16 0A |
+| 0x80028F64 | 0x8005BEEC | 00 00 00 00 1B 00 |
+| 0x80028F8C | 0x8005BEEC | 00 00 00 00 1B 00 |
+| 0x80028FB8 | 0x8005BEEC | 00 00 00 00 1B 00 |
+
+
+### 0x80029080 — 21 twenty-byte template arguments
+
+| JAL callsite | Template VA | Template bytes |
+|---:|---:|---|
+| 0x80027BF0 | 0x8005BDFC | 1C 0C F4 01 06 1C 33 00 0B 08 0A 09 09 04 00 00 00 00 00 00 |
+| 0x80027D50 | 0x8005BD0C | 00 03 F4 01 00 00 18 00 04 04 04 04 04 04 00 00 00 00 00 00 |
+| 0x80027D70 | 0x8005BD20 | 09 0A F4 01 00 09 2D 00 08 0A 06 06 08 07 00 00 00 00 00 00 |
+| 0x80027EA0 | 0x8005BD34 | 14 05 F4 01 00 14 1E 00 06 06 06 04 05 03 00 00 00 00 00 00 |
+| 0x80027EC0 | 0x8005BD48 | 0C 04 F4 01 00 0C 1B 00 05 06 04 05 03 04 00 00 00 00 00 00 |
+| 0x80027F6C | 0x8005BD5C | 0D 05 F4 01 00 0D 1E 00 05 07 04 04 06 04 00 00 00 00 00 00 |
+| 0x80027F8C | 0x8005BD70 | 0E 04 F4 01 00 0E 1B 00 05 05 04 04 06 03 00 00 00 00 00 00 |
+| 0x80028278 | 0x8005BD84 | 06 09 F4 01 00 06 2A 00 09 0A 07 04 07 05 00 00 00 00 00 00 |
+| 0x80028298 | 0x8005BDAC | 0A 0A F4 01 00 0A 2D 00 0E 09 05 05 07 05 00 00 00 00 00 00 |
+| 0x800282F4 | 0x8005BDC0 | 16 0C F4 01 04 16 33 00 08 0A 08 0E 06 05 00 00 00 00 00 00 |
+| 0x8002848C | 0x8005BDC0 | 16 0C F4 01 04 16 33 00 08 0A 08 0E 06 05 00 00 00 00 00 00 |
+| 0x80028640 | 0x8005BDD4 | 21 06 F4 01 02 21 21 00 04 06 06 08 05 04 00 00 00 00 00 00 |
+| 0x800287FC | 0x8005BDE8 | 08 14 F4 01 09 08 4B 00 0B 0D 11 0E 0D 07 00 00 00 00 00 00 |
+| 0x8002882C | 0x8005BE10 | 07 19 F4 01 00 07 5A 00 10 13 10 0F 0F 09 00 00 00 00 00 00 |
+| 0x80028860 | 0x8005BE24 | 03 06 F4 01 00 03 21 00 07 05 07 05 05 04 00 00 00 00 00 00 |
+| 0x80028884 | 0x8005BE38 | 1E 09 F4 01 00 1E 2A 00 09 09 07 07 05 05 00 00 00 00 00 00 |
+| 0x800288A4 | 0x8005BE4C | 10 0A F4 01 00 10 2D 00 09 0A 08 07 06 05 00 00 00 00 00 00 |
+| 0x800288C4 | 0x8005BE60 | 1B 07 F4 01 0A 1B 24 00 06 08 06 07 05 04 00 00 00 00 00 00 |
+| 0x800288F4 | 0x8005BE74 | 12 0D F4 01 02 12 36 00 08 0E 0A 09 08 05 00 00 00 00 00 00 |
+| 0x800289F0 | 0x8005BE88 | 1C 13 F4 01 09 1C 48 00 0F 0C 0E 0D 0C 06 00 00 00 00 00 00 |
+| 0x80028B08 | 0x8005BE9C | 03 0D F4 01 09 03 36 00 0B 08 0B 09 0B 04 00 00 00 00 00 00 |
+
+
+No semantic labels are assigned to individual template bytes. The table is a byte-accurate index for tracing each callsite's optional-record construction into the state/object lists. Next, determine how the created records reach the two map lookups at Q[0]/Q[1] and the object initialization paths; do not identify their purpose from byte patterns alone.
