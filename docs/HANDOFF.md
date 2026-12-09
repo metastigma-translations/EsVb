@@ -2028,3 +2028,10 @@ Next: trace any write/copy to +0x0E/+0x16 of the two state-7 FT4 banks, and prov
 - Confirmed boot `0x80012BE4` clears both halfwords (`0x80012C9C` and `0x80012CA8`) before calling `0x80017070`; the only overlay direct stores to `0x80063AA8` are resource-3 raw `+0x5CCC` and `+0x5CE0`, a temporary mask and restore. No direct store to global `0x80063AB6` was found in payloads 0–3.
 - Scope is limited to direct, aligned displacement-form stores in the inspected images; indirect stores/copies and any unexamined runtime code are not excluded. Resource-3 runtime mapping remains unresolved.
 - Next: trace writers to global word `0x80063AA4` and map the boot state/object path that supplies the `0x3AA8/0x3AB6` gate values after reset. Continue immediately.
+
+## Latest automatic-continuation checkpoint — 2026-12-09
+
+- Traced boot `0x80016E6C`: it loads/prepares resource IDs 5–12 and sets global word `0x80063AA4=1` only at `0x80017054`, after `0x80013C58` and the resource calls.
+- `0x80012BE4` clears global halfwords `0x80063AA8` and `0x80063AB6` before calling `0x80017070 → 0x80016E6C`, so this path re-arms `AA4` after clearing both flags.
+- The separate caller `0x8002A808` sets `AA4=0` immediately before its `0x80012D80` call (`0x8002A854`), guaranteeing that the `AA4==1` branch cannot be taken for that call; it restores `AA4=1` later at `0x8002A910`.
+- Next: find writers to the `AA8/AB6` flag bits, and classify the other `0x80012D80` call sites by whether their surrounding state allows the nested resource-5–8 loader. Do not equate inferred state names with proven semantics.

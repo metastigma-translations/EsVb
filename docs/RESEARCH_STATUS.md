@@ -2019,3 +2019,16 @@ The active P2 CBA/TPAGE subtask is **55%**: P2 selection, packet layout, both ba
 **Implication:** the boot routine `0x80012BE4` resets both gate fields together. The overlay's observed resource-3 path only temporarily masks/restores `0x80063AA8`; it does not set the tested `0x010F` pattern or the `0x0800` bit in `0x80063AB6`. The producer of the gate values therefore remains open.
 
 **Next:** inspect callers/state around the writes to global word `0x80063AA4`, and trace the boot-side object/state path that can populate `0x80063AA8` and `0x80063AB6` between the reset and the later `0x80012D80` test.
+
+## 2026-12-09 checkpoint: global 0x80063AA4 is re-armed only after resource-5–12 setup; one caller explicitly gates out the nested reload
+
+**Confirmed:**
+
+- Boot function `0x80016E6C` builds/loads the secondary resource set: IDs 5 and 6 through `0x800148FC` at `0x80016EE0` and `0x80016F04`; IDs 7 and 8 through `0x800148FC` at `0x80016F9C` and `0x80016FB8`; IDs 9 and 10 through `0x8001479C` at `0x80016FD4` and `0x80016FF0`; and IDs 11 and 12 through `0x8001479C` at `0x8001700C` and `0x80017018`.
+- After loading/preparing these resources, the function calls `0x80013C58` at `0x80017028`, writes the returned handle into global `0x800665B0`, prepares additional global fields, and stores the literal value 1 into global word `0x80063AA4` at `0x80017054` (the delay slot of `jal 0x800134F8`).
+- Boot wrapper `0x80017070` calls `0x80016E6C` at `0x80017078`, then calls `0x80029898`, and returns. Boot initializer `0x80012BE4` clears `0x80063AB6` and `0x80063AA8` at `0x80012C9C/0x80012CA8` before calling `0x80017070` at `0x80012D40`. Therefore that initialization path clears both gate halfwords, reloads resources 5–12, and only then re-arms `0x80063AA4` to 1.
+- A separate boot function beginning at `0x8002A808` explicitly clears global word `0x80063AA4` at `0x8002A850`, then calls the gate checker `0x80012D80` at `0x8002A854`. The checker reads the word and requires it to equal 1 at `0x8002DFFC/0x8002E004`; for this call site the check is guaranteed false. The caller later restores the global word to 1 at `0x8002A910`, after its intermediate update path.
+
+**Interpretation boundary:** `0x80063AA4` behaves as a gate/phase latch for the conditional secondary-resource path; the code proves its set/reset order, not a higher-level source name. Its value alone does not establish that the `0x3AA8/0x3AB6` halfword conditions are set.
+
+**Open:** identify the producers of the `0x010F` pattern in `0x80063AA8` and the `0x0800` bit in `0x80063AB6`; audit the other `0x80012D80` callers to distinguish those which can enter the resource-5–8 reloader from those which explicitly force `0x80063AA4=0` first.
