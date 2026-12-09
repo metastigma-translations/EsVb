@@ -2196,3 +2196,19 @@ State-7 stack:
 - Therefore the two currently known registrations in the `0x80063A10` callback table do not explain who fills `0x80063990` / `0x800639B2`. The callback dispatcher runs before the AA8/AB6 gate test, but its known registered callbacks are not the raw-input producer.
 
 **Next:** inspect SIO/device initialization around `0x80030D20`, the BIOS call wrapper `0x80033D30` (`t2=0xA0,t1=0x49`), and the backend object/vtable stored at `0x80062EA4`; trace whether initialization configures a serial/PAD transfer DMA/IRQ path to the two 34-byte buffers. Do not assign a device label based solely on packet size.
+
+## 2026-12-09 checkpoint: A0(0x49) in 0x80030D20 is GPU GP0 command output, not controller initialization
+
+**Confirmed from the binary and external BIOS call reference:**
+
+- Boot `0x80030D20` loads the object pointer from global `0x8006C26C`, masks it with `0x00FFFFFF`, and passes it as `$a0` to helper `0x80033D30`.
+- `0x80033D30` loads `$t2=0xA0`, jumps to BIOS vector `0xA0`, and places `$t1=0x49` in the delay slot. Thus it invokes BIOS A-function `A0(0x49)` with the masked object value as the argument.
+- The PSX-SPX BIOS GPU-function reference identifies `A(49h)` as `GPU_cw(gp0cmd)`, which writes the command word to GP0 register `0x1F801810` after GPU synchronization. The PSXDev kernel-call table independently lists `A0:49` as `GPU_cw`.
+- Therefore the `0x80030D20 → 0x80033D30 → BIOS A0(0x49)` sequence is an explicit GPU-command path, not evidence for pad/SIO controller setup. Do not pursue it as the producer of `0x80063990` / `0x800639B2` unless a separate data-flow edge is found.
+
+**External references:**
+
+- PSX-SPX, BIOS GPU functions, A(49h) GPU_cw: https://psx-spx.consoledev.net/ps1/kernelbios/gpu-functions/
+- PSXDev, Playstation Kernel Calls, A0:49 GPU_cw: https://psxdev.narod.ru/docs/syscall.html
+
+**Next:** continue from the unresolved 34-byte raw input buffers, and locate the independent producer through direct/indirect references to the serial I/O registers, event handlers, or input-driver state. Do not confuse the GPU callback transfer table with input acquisition.

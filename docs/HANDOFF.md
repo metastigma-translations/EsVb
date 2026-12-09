@@ -2067,3 +2067,9 @@ Next: trace any write/copy to +0x0E/+0x16 of the two state-7 FT4 banks, and prov
 - Inspected both direct registration sites for frame callback table `0x80063A10`. Boot `0x8001EB2C` registers `0x8001EBDC` with `a2=0` (state 1, one-shot); resource1 `0x80086350` registers `0x8008638C` likewise.
 - Both callbacks iterate transfer entries and call `0x80031348`; that helper forwards a descriptor through a method at backend object vtable offset `+8` (`*(0x8006C26C)+8`). Neither callback reads/writes `0x80063990` or `0x800639B2` in its inspected body. Thus these known callback registrations are not the raw input producer.
 - Next: trace device/SIO initialization at `0x80030D20`, BIOS wrapper `0x80033D30` (`A0/0x49`), and backend object `0x80062EA4`; locate the hardware/IRQ producer for the two 34-byte input buffers. Callback-queue timing alone is insufficient to identify the source.
+
+## Latest automatic-continuation checkpoint — 2026-12-09
+
+- Corrected the `0x80030D20` device-init lead: its call to `0x80033D30` passes the masked object value to BIOS vector `0xA0` with function `0x49`, which is `GPU_cw` (GP0 command-word write to `0x1F801810`), per PSX-SPX and PSXDev BIOS references.
+- This route is GPU command output, not proof of PAD/SIO setup; removed it from the candidate input-producer path. The known callback queue also carries GPU/backend transfers, not the raw input records.
+- Next: find the producer of `0x80063990`/`0x800639B2` directly from serial/SIO hardware accesses, event callbacks, or input-driver state. Do not continue treating GPU transfer setup as controller initialization.
