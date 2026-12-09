@@ -1920,3 +1920,17 @@ In resource-1 FT4 builder raw 0xC2E4 / runtime 0x8007809C:
 - root-only path byte3<16 writes TPAGE packet+0x16 at raw 0xC47C and CBA packet+0x0E at raw 0xC4C4.
 
 The P2 branch bypasses both stores. Do not infer its CBA/TPAGE as zero: a caller/template may initialize the packet fields. Next inspect the output packet buffer passed in a3 (in the current caller it is a stack buffer under sp+0xD38) and find who sets +0x0E/+0x16 for P2 records. Determine P2 TPF/CLUT/page separately; root 4bpp proof does not automatically transfer.
+
+
+## 2026-12-09 handoff: P2 FT4 packets are staged in two alternating stack banks
+
+Boot helper 0x80034450 returns halfword 0x8006819C. Setup clears it at 0x80033F44; the toggle routine stores `old<1` back at 0x80034678, so the selector alternates 0/1. Resource-1 caller raw 0xCFFC computes `sp+0xD38+0x140*selector` and passes it as a3 to P1 helper at raw 0xD034. Packet stride is 0x28, exactly eight combined packets per 0x140-byte bank; bases are sp+0xD38 and sp+0xE78.
+
+CBA/TPAGE boundary remains open:
+- command helper 0x80033E30 initializes only packet bytes +3=9 and +7=0x2C;
+- root branch byte3<16 writes CBA +0x0E and TPAGE +0x16;
+- P2 branch byte3>=16 skips both stores;
+- caller's bank-pointer arithmetic does not initialize those fields.
+Because banks alternate and stack is reused, bytes could persist from a previous use; no claim that they are zero/uninitialized is justified.
+
+Next: trace both banks' reuse and all writers to packet+0x0E/+0x16, then determine P2 TPF/CLUT/page separately.
