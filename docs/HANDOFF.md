@@ -1777,3 +1777,12 @@ Follow P1 tuple byte 3 into P2:
 - This is not the resource-directory LZSS codec 0x800153C8. Keep decoder grammar/color depth unnamed until proven.
 
 Next: disassemble the exact bitstream format in boot decoder 0x80015604 and enumerate the P1 byte-3 values/P2 indices reached across all 39 resources.
+
+
+## 2026-12-09 handoff: P2 index reachability from the full P1 tuple corpus
+
+All P1 groups in all 39 secondary resources have now been parsed: 2,934 four-byte tuples. Tuple byte 3 spans 0–39; 881 records have values 16–39 and select P2 indices 0–23 (index = byte3-16). No tuple references P2 indices 24–27. These four table entries are unused by the parsed static data corpus, but dynamic reachability has not been ruled out.
+
+Important: the first P1 group in each resource contains only values 0–9 (163 tuples total), so it never selects P2. The helper chooses P1 group using O+0x47. P0 parsing sets O+0x47, so the P0-selected record determines which P1 group is processed.
+
+The full byte-3 frequency table is in XA_SELECTOR_MANIFEST.md. Next map P0 records/phases to O+0x47 and inspect the P2 compressed payloads; don't use first-group-only counts as a proxy for all groups.
