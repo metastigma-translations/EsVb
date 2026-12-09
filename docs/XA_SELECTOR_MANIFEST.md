@@ -450,3 +450,35 @@ This section supersedes two incorrect inferences in the preceding checkpoint: (1
 
 1. Trace the optional-object pointer list at `sp+0x11C` back to its producer and enumerate its possible `P → *(P+0x10) → code_byte` values.
 2. Select one proven pair from the main arrays (for example code byte `0x0F` → resources `0x0127/0x0128`) and inspect its actual decompressed command blocks. Keep resource IDs separate from XA selector IDs.
+
+
+## LZSS 1 KiB dictionary wrap semantics resolved — 2026-12-09
+
+### Confirmed directly from the decoder instructions
+
+- Decoder initialization at `0x80015388` zeroes 256 words beginning at `0x1F800000` (the 1 KiB dictionary), sets the output pointer at `0x80066450`, initializes the dictionary write cursor `0x80066444=958`, clears decoder state `0x80066440`, and clears the read cursor `0x80066448`.
+- Back-reference source index is assembled at `0x800154E4–0x800154F4`: low byte plus `((second_byte & 0xC0) << 2)`; length is `(second_byte & 0x3F)+3` at `0x800154F8–0x800154FC`.
+- Crucially, `0x80015500` executes `andi $t1,$t1,0x3FF` **inside the per-byte copy loop**, immediately before forming the dictionary source address at `0x80015504). The source cursor increments at `0x80015508`; each loop returns to `0x80015500`. Thus the read cursor wraps modulo 1024 on every copied byte, not merely once at the beginning of each back-reference.
+- The write cursor also wraps per byte: `andi $t0,$t0,0x3FF` at `0x80015514` is inside the loop, then the current byte is copied to dictionary memory at `0x8001552C`. The literal path does the equivalent at `0x800154B0–0x800154C0`.
+- Flag handling is LSB-first: `0x80015464` shifts the saved flag word right one; bit 0 is tested at `0x80015470`; 0 selects the literal path and 1 selects the two-byte back-reference path. When the marker bit `0x100` expires, the next flag byte is loaded and ORed with `0xFF00` at `0x80015488`.
+- Decoder state and cursors persist across calls through globals `0x80066440–0x80066450`. The resource reader feeds consecutive compressed chunks without reinitializing the dictionary for each chunk. Treat the resource as one continuous LZSS stream.
+
+### Independent output validation
+
+A local decoder implementing the per-byte mask now matches already documented expanded sizes and recognizable structure:
+
+| Resource ID | Compressed bytes | Expanded bytes | Independent check |
+|---:|---:|---:|---|
+| 6 | `0x33D2` | `0x6FF4` | header length field at +8 is exactly `0x6FF4` |
+| 13 | `0x3A20` | `0xC3B1` | starts with `VABp` signature |
+| 14 | `0x53360` | `0x304E1A` | decoded body structure |
+| `0x127` | `0x6320` | `0x39C6E` | decoded image/descriptor block; content mapping still open |
+| `0x128` | `0x1B630` | `0x6E86A` | companion decoded data block; content mapping still open |
+
+- Resource 6's decoded header reports `0x6FF4` at offset +8, an exact length match.
+- Resource 13's decoded payload begins with bytes `42 41 56 07` (`VABp` signature + version byte). This independently validates the literal/reference order and ring-buffer handling against a structured resource.
+- The earlier concern that `0x80015500` did not mask the read cursor inside the loop was a missed instruction; the boundary anomaly is closed. Do not retain the old non-wrapping decoder variant.
+
+### Open
+
+- The meaning and event ownership of the code-byte-selected resource pairs remain open. The sample pair `0x127/0x128` is now decoded to exact output lengths, but must be structurally mapped before assigning it a semantic category or linking it to XA.
