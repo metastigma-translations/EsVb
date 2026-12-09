@@ -2587,3 +2587,77 @@ These are exact observed branch predicates. Higher-level names for status codes 
 **Next:** decode the 28-byte per-state descriptor rows at `0x80057DAC + index*28` for the event-state indices used by the 55-row table; trace the producer of the primary/optional source-pointer arrays (+0x10/+0x18), then inspect helpers `0x800811E0`, `0x8008D484`, and `0x800869C0` without assigning semantic names from table values alone. Separately keep the state-40-clears-to-0 / state-41-sets-latch path join open until a same-object transition is proved.
 
 **Progress:** overall documentation remains **76%**. The state-index source, boot call path, +0x1380 context layout, and +0x1C6/+0x1C8 resource producer are now established; state-table column semantics and state-40/41 progression remain open.
+
+
+## 2026-12-09 checkpoint: 28-byte per-state descriptor format and resource/subrecord loading are recovered
+
+### Confirmed layout of the 55-entry descriptor table at 0x80057DAC
+
+Each descriptor is exactly 28 bytes (14 little-endian halfwords), indexed by the same state ID used by the 55×7 selector table at 0x8005BB84.
+
+| Offset | Observed use |
+|---:|---|
+| +0x00 | Compressed resource ID; loaded by 0x800148FC |
+| +0x02 | Compressed resource ID; loaded by 0x800148FC |
+| +0x04 | Compressed resource ID; loaded by 0x800148FC |
+| +0x06 | Compressed resource ID; loaded by 0x800148FC |
+| +0x08 | Audio/VAB selector passed to 0x800210C8 |
+| +0x0A | Raw indexed resource ID; loaded by 0x8001479C |
+| +0x0C | Primary subrecord count |
+| +0x0E | Zero in the inspected rows; no semantic use assigned |
+| +0x10 | Pointer to primary descriptor array |
+| +0x14 | Optional/additional subrecord count |
+| +0x16 | Zero in inspected rows; no semantic use assigned |
+| +0x18 | Pointer to optional/additional descriptor array |
+| +0x1C | Zero in inspected rows; no semantic use assigned |
+
+The disassembly of 0x80017D3C establishes each use: it computes row = 0x80057DAC + state_id*28; loads the four compressed resource IDs; loads the raw resource at +0x0A; reads counts and pointers at +0x0C/+0x10/+0x14/+0x18; and resolves the +0x08 value through 0x800210C8. That lookup returns a triplet: triplet[0] is loaded through 0x800148FC, triplet[1] through 0x8001479C, and the resulting header/body pair is passed to 0x80013C58. The returned VAB ID is saved at main-object +0x13C6. A second call 0x80013CC8 stores its result at +0x13C4. The loader then loads fixed compressed resources 476 and 477 into object-relative regions +0x8C3B4 and +0x913B4.
+
+### Selected rows used by the state-40/state-41 event checks
+
+The following values were read directly from the loaded EXE, not inferred from neighboring records:
+
+| State index | Compressed IDs (+0/+2/+4/+6) | VAB selector (+8) | Raw ID (+A) | Primary count | Optional count |
+|---:|---|---:|---:|---:|---:|
+| 5 | 0x1A, 0x45, 0x58, 0x67 | 0x0B | 0x7D | 10 | 6 |
+| 6 | 0x1C, 0x46, 0x56, 0x68 | 0x0D | 0x7E | 9 | 6 |
+| 7 | 0x1E, 0x47, 0x57, 0x69 | 0x0E | 0x7F | 7 | 6 |
+| 11 | 0x22, 0x49, 0x5C, 0x6B | 0x0C | 0x83 | 19 | 7 |
+| 27 | 0x16, 0x43, 0x56, 0x65 | 0x0E | 0x93 | 12 | 5 |
+| 29 | 0x32, 0x51, 0x5F, 0x73 | 0x0A | 0x95 | 5 | 5 |
+| 34 | 0x1A, 0x45, 0x58, 0x67 | 0x0B | 0x9A | 10 | 6 |
+| 44 | 0x22, 0x49, 0x5C, 0x6B | 0x0C | 0xA4 | 19 | 7 |
+
+State 44 reuses the same primary/optional descriptor arrays as state 11 (0x800563F0 and 0x8005798C) and the same four compressed resource IDs / VAB selector, but has a different raw resource ID (0xA4 versus 0x83).
+
+### Primary and optional subrecord array format
+
+- The primary array at row +0x10 uses a 12-byte stride. The first dword of each entry is a pointer to a source record. The selected rows contain 5–19 such entries; a fixed 32-entry stack workspace is used during population/sorting.
+- The optional array at row +0x18 uses a 4-byte stride. During population, its entries are followed through a secondary pointer to their source data; the count is limited by the row's +0x14 value.
+- Both arrays feed the main object's 0x84-byte subrecords. The main object base is global 0x80066628. The loader clears/initializes the scratch workspaces, prepares and sorts 32-entry index/key arrays, populates primary entries, then appends optional entries.
+- For each primary source record pointed to by a +0x10 array entry, the loader writes:
+  - source-record pointer → subrecord +0x1B8;
+  - byte +4 → +0x1D8; byte +5 → +0x1D9;
+  - byte +7 → +0x1C6;
+  - high nibble of byte +6 → +0x1C8; low nibble of byte +6 → +0x1DB;
+  - byte +8/+9 → +0x20A/+0x20B;
+  - sets +0x1C9 = 1.
+- For each optional source record reached through a +0x18 descriptor, the loader writes its referenced pointer → +0x1B8; source bytes +0/+1 → +0x1D8/+0x1D9; sets +0x1C8 = 0; source byte +3 → +0x1C6; low nibble of source byte +2 → +0x1DB; high nibble of source byte +2 → +0x1C9.
+- This validates the producer of the +0x1C6/+0x1C8 fields used by 0x8001DE98. These values come from event/state-specific resource descriptor records, not from either BIOS PAD buffer.
+
+### Per-state helper dispatch in 0x800275A4
+
+- Before dispatching, 0x800275A4 loads overlay selector index 0 through 0x80014748; this is resource 0, not resource 1. Its runtime contents therefore must be decoded from resource-0 payload.
+- It uses bytes 0, 1, 2, 5, and 6 of the companion seven-byte table at 0x8005BB84 as helper selectors:
+  - byte +0 → resource-0 helper 0x800811E0;
+  - byte +1 → resource-0 helper 0x8008D484;
+  - byte +2 → 0x800811E0, with the observed 39→40 conditional remap;
+  - byte +5/+6 → 0x800811E0 with the state/flag-specific substitutions already listed in the selector-table checkpoint.
+- Other branches call 0x800869C0, 0x80029BD8, or state-specific handlers. Those call targets are kept separate from the 28-byte descriptor loader until their input/output semantics are independently traced.
+- Resource-0 helpers 0x800811E0, 0x8008D484 and 0x800869C0 each allocate/initialize their own working objects and call 0x80012D80 internally (0x800811E0 at 0x80081330 and conditionally 0x80081404; 0x8008D484 at 0x8008D598 and additional branch sites; 0x800869C0 at 0x80086B10). This confirms that the per-state helper stages themselves contribute PAD-mapper invocations; it does not define a frame cadence.
+
+**Interpretation boundary:** the resource IDs, lookup, array counts/strides, field copies, and direct helper calls are confirmed. High-level names for the four compressed resources, the raw resource, the VAB selector values, the 7-byte table columns, and the byte meanings in source subrecords remain unassigned.
+
+**Next:** inspect the loaded content/headers for the four compressed resources and raw resource for selected state IDs 11/34/5–7/27/29/44; trace 0x800210C8's returned triplets and identify whether the VAB mapping reuses the same audio assets; then resolve helper consumers of per-record +0x1C6/+0x1C8. Preserve raw resource IDs as IDs until actual file contents are identified.
+
+**Progress:** overall documentation remains **76%**. The descriptor-table schema and the resource-driven subrecord source are now established; resource semantics and state-40/state-41 same-object completion path remain open.
