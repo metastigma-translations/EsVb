@@ -1,19 +1,20 @@
 # Binary research status — 2026-12-08
 
-## Mandatory research checkpoint policy
+## Mandatory research workflow — immediate save, automatic continuation
 
-**Never defer saving confirmed research until the end of a session.** Git is the durable working memory for this project; chat context is not.
+**This is the project's operating rule. Do not wait for the end of an analysis block or session to save a discovery. Git is the durable working memory; chat context is not.**
 
-1. Before starting a substantial new analysis block, read the current `HANDOFF.md` and `RESEARCH_STATUS.md`, verify the current `main` HEAD, and resume from the recorded next action. Do not repeat completed work.
-2. As soon as one function, call chain, data structure, resource layout, or other coherent unit is confirmed, immediately update `docs/HANDOFF.md` with the exact evidence and update `docs/RESEARCH_STATUS.md` with the corresponding status/task changes. Commit both files before starting the next substantial analysis block.
-3. Do not accumulate several findings in chat or private notes with the intention of writing them later. A result is not considered saved until GitHub confirms the commit SHA and the updated `main` HEAD is verified.
-4. Each checkpoint must distinguish **Confirmed**, **Inferred**, and **Open**; include exact function addresses, caller/callee relationships, relevant arguments/structure offsets, evidence source, and unresolved boundaries. Never promote a guess into a confirmed fact.
-5. After every commit, record its SHA and the next concrete action in the handoff. If interrupted, resume from the latest committed checkpoint, not from memory or from the beginning.
-6. If a tool or connection fails, stop expanding the analysis, preserve whatever is already verified in a small checkpoint as soon as Git access returns, and report precisely what was and was not committed.
-7. **Progress reports must be factual checkpoint logs, not narration or promises.** Use concise entries in the form “inspected/disassembled X; confirmed/falsified Y; updated documents A/B; commit SHA; next concrete target.” Name the actual function addresses, callers, table/resource IDs or source files examined. Do not write generic progress filler (“I am now going to…”, “continuing…”) in place of a result, and never say a result was documented/committed until GitHub returns the commit SHA and a fresh fetch confirms the updated `main` HEAD. When several useful actions have occurred, report them as separate factual log lines, matching the user's checkpoint style.
-8. **Separate work from its narration.** Perform the binary/source inspection first; write the confirmed evidence immediately into `HANDOFF.md` and the corresponding concise progress/open items into `RESEARCH_STATUS.md` (and roadmap only if one exists and the task changes it); commit; verify; then report. A message that describes intended work is not evidence that the work was done.
+1. **Resume from Git first.** Before analysis, read `docs/HANDOFF.md` and `docs/RESEARCH_STATUS.md`, inspect the relevant manifest/source document, verify the current `main` HEAD, and continue from the recorded next action. Do not repeat completed work.
+2. **Save the first confirmed fact immediately.** As soon as the analysis establishes the first independently verifiable fact — an address, caller/callee edge, data format, field meaning, table entry, branch condition, write, or a disproved hypothesis — stop expanding the investigation temporarily and write that evidence to the relevant canonical technical document. Update `docs/RESEARCH_STATUS.md` and `docs/HANDOFF.md` with the checkpoint, status, remaining uncertainty, and next concrete action. Do not wait to assemble a larger “coherent unit”; do not accumulate multiple findings in chat, scratch notes, or memory.
+3. **Commit and verify every checkpoint.** Commit the documentation as soon as it is written. A finding is not saved until GitHub returns the commit SHA and a fresh read confirms that `main` points to that commit. Record the SHA and next action in the handoff.
+4. **A commit is not a stopping point. Continue automatically.** Immediately after verifying the commit, resume analysis at the next concrete unresolved step. Do not pause for approval, ask “shall I continue?”, wait for the user to say “ok”, or treat a successful commit as the end of the task. Repeat the loop: analyze → first confirmed fact → document → commit → verify → continue.
+5. **Stop only for a real reason:** a specific question that requires the user's decision or missing information; a genuine technical blocker such as unavailable input, access, or tooling; or the user's explicit instruction to stop/pause. Record all already-confirmed facts before asking. State the exact blocker and ask only the one necessary question. Do not manufacture a question or stop merely because a commit completed.
+6. **Keep evidence levels explicit.** Distinguish **Confirmed**, **Inferred**, and **Open**. For confirmed results, include exact addresses, caller/callee relationships, arguments, offsets, bytes, source locations, and the evidence path. Never promote a guess into a confirmed fact; preserve negative results and corrected/retracted claims.
+7. **Maintain a durable handoff.** Every checkpoint records what was inspected, what was proved or falsified, what remains open, the verified commit SHA, and the next executable analysis action. On interruption, resume from that checkpoint rather than restarting.
+8. **Report work, not intentions.** Progress messages must state concrete findings and the documentation/commit that contains them. Avoid generic “continuing” narration or claims that work is saved before GitHub verification.
+9. **Track progress honestly.** Keep the documented completion percentage and its denominator/method current. Do not confuse reverse-engineering/documentation progress with implementation or playability.
 
-**Operational rule: checkpoint first, continue second.** No long reverse-engineering run should proceed through multiple independent findings without an intervening Git commit.
+**Required loop: analyze → save the first confirmed fact → commit → verify `main` → continue analysis immediately. Stop only for a real user decision/blocker or an explicit stop instruction.**
 
 ## Port media compatibility target
 
