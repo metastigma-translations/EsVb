@@ -2661,3 +2661,72 @@ State 44 reuses the same primary/optional descriptor arrays as state 11 (0x80056
 **Next:** inspect the loaded content/headers for the four compressed resources and raw resource for selected state IDs 11/34/5–7/27/29/44; trace 0x800210C8's returned triplets and identify whether the VAB mapping reuses the same audio assets; then resolve helper consumers of per-record +0x1C6/+0x1C8. Preserve raw resource IDs as IDs until actual file contents are identified.
 
 **Progress:** overall documentation remains **76%**. The descriptor-table schema and the resource-driven subrecord source are now established; resource semantics and state-40/state-41 same-object completion path remain open.
+
+
+## 2026-12-09 checkpoint: audio selector table resolves to paired VAB + SEQ containers; compressed resource outputs validated
+
+### Audio selector lookup and resource triplets
+
+- The lookup used by `0x800210C8` is the halfword table at `0x8005AB28`. The function computes `table + selector*2`, reads the base resource ID, and returns three halfwords `[base, base+1, base+2]` in temporary structure `0x80066678`.
+- The selector mappings actually present in the 55-row state descriptor table are:
+
+| Selector | Returned triplet |
+|---:|---|
+| 0x08 | 0x1B0, 0x1B1, 0x1B2 |
+| 0x09 | 0x1B2, 0x1B3, 0x1B4 |
+| 0x0A | 0x1B4, 0x1B5, 0x1B6 |
+| 0x0B | 0x1B6, 0x1B7, 0x1B8 |
+| 0x0C | 0x1B8, 0x1B9, 0x1BA |
+| 0x0D | 0x1BA, 0x1BB, 0x1BC |
+| 0x0E | 0x1BC, 0x1BD, 0x1BE |
+| 0x0F | 0x1BE, 0x1BF, 0x1C0 |
+| 0x10 | 0x1C0, 0x1C1, 0x1C2 |
+
+- In this specific caller, `0x80017D3C` consumes triplet[0] and triplet[1]. It loads triplet[0] through compressed-resource loader `0x800148FC` into object buffer `G+0x843B4`; triplet[1] through raw-resource loader `0x8001479C` into temporary buffer `s4`. Triplet[2] is returned by the lookup but is not read by this call sequence; its role remains unassigned.
+
+### Embedded VAB and sequence headers in the compressed triplet[0] output
+
+- The compressed triplet[0] resources were regenerated with the same LZSS implementation whose per-byte dictionary wrap was verified against resource 6's exact expanded length. The earlier scratch `/tmp/rid1b*.dec` files were stale intermediate outputs and are not used for this result.
+- All nine selector resources have the same decoded container prefix:
+  - dword `+0x00 = 3`;
+  - dword `+0x04 = VAB header offset in 32-bit words`;
+  - dword `+0x08 = total expanded length in 32-bit words`;
+  - byte offset `+0x0C` begins with `pQES` (bytes `70 51 45 53`);
+  - byte offset `4 * dword[+0x04]` begins with `pBAV` (bytes `70 42 41 56`) followed by version byte `0x07`.
+- The output length exactly equals `4 * dword[+0x08]` for every tested selector. The calculated VAB header pointer is therefore not a guess: it lands on the required `pBAV` signature in the actual decoded resource.
+- `0x80017D3C` uses these exact offsets:
+  - `0x80013C58(header = decoded + 4*dword[+4], body = triplet[1], id = -1)`;
+  - `0x80013CC8(sequence = decoded + 4*dword[+0], body = triplet[1], arg = 1)`.
+- The VAB path is independently confirmed by the callee: `0x80013C58 → 0x8004D394 → 0x8004D424`; `0x8004D424` loads the first header dword, checks `(word >> 8) == 0x00564142` and low byte `0x70`, i.e. exact little-endian bytes `pBAV`. On successful validation, `0x80013C58` calls the VAB body-transfer path `0x8004D7F4`. The sequence call separately receives the `pQES` header at decoded +0x0C and the same raw companion body pointer.
+- This resolves the apparent failure reported in the earlier scratch inspection: it had examined stale decode files, not the current output of the verified decoder. The actual current outputs contain both embedded signatures at the exact pointers constructed by the executable.
+
+### Exact decoded VAB/SEQ container values
+
+| Selector | Triplet[0] | Expanded bytes | VAB offset (words) | VAB header VA-relative offset | Sequence header offset |
+|---:|---:|---:|---:|---:|---:|
+| 0x08 | 0x1B0 | 0x50E8 | 0x0F32 | 0x3CC8 | 0x0C |
+| 0x09 | 0x1B2 | 0x7CA8 | 0x1922 | 0x6488 | 0x0C |
+| 0x0A | 0x1B4 | 0x6230 | 0x1304 | 0x4C10 | 0x0C |
+| 0x0B | 0x1B6 | 0x6C48 | 0x150A | 0x5428 | 0x0C |
+| 0x0C | 0x1B8 | 0x475C | 0x0BCF | 0x2F3C | 0x0C |
+| 0x0D | 0x1BA | 0x5AD8 | 0x10AE | 0x42B8 | 0x0C |
+| 0x0E | 0x1BC | 0x5054 | 0x0E8D | 0x3A34 | 0x0C |
+| 0x0F | 0x1BE | 0x47E4 | 0x0B71 | 0x2DC4 | 0x0C |
+| 0x10 | 0x1C0 | 0x30F0 | 0x0634 | 0x18D0 | 0x0C |
+
+- Raw companion body IDs are respectively 0x1B1, 0x1B3, 0x1B5, 0x1B7, 0x1B9, 0x1BB, 0x1BD, 0x1BF, and 0x1C1. They are loaded by `0x8001479C`, not passed through the LZSS decoder.
+- For the state rows already listed above, this gives direct mappings: state 5→selector 0x0B→VAB resource 0x1B6/body 0x1B7; state 6→0x0D→0x1BA/0x1BB; state 7 and 27→0x0E→0x1BC/0x1BD; state 11 and 44→0x0C→0x1B8/0x1B9; state 29→0x0A→0x1B4/0x1B5; state 34→0x0B→0x1B6/0x1B7.
+
+### Distinction from the four state-specific compressed graphics/resource blocks
+
+- The four row fields at offsets +0/+2/+4/+6 are separate compressed resources, not the VAB/SEQ triplet above. In `0x80017D3C`, each is loaded through `0x800148FC`; its decoded buffer is then passed to `0x80013560` at the descriptor section addressed by `buffer + 4*word[buffer+0]`.
+- `0x80013560` calls `0x80035330` to build one or two VRAM rectangle descriptors, then submits them through `0x80031348` (the established `LoadImage` wrapper). This establishes an image/VRAM-upload role for these four resources; no specific sprite, UI, or texture names are assigned yet.
+- After the image submission, `0x80017D3C` separately copies the resource's header-selected auxiliary section into state-specific object regions via byte-copy helper `0x80030120`. The actual semantic names for these auxiliary tables remain open.
+- Therefore keep the data families distinct:
+  1. row +0/+2/+4/+6 = compressed image/descriptor resources (LZSS + LoadImage);
+  2. row +0x08 selector → triplet[0] compressed VAB/SEQ header container + triplet[1] raw audio body;
+  3. row +0x0A = a separate raw indexed data resource.
+
+**Next:** trace the role of triplet[2] and the sequence-open caller `0x80044A24`; inspect the auxiliary sections copied from the four state-specific graphics resources; then tie the VAB/SEQ object fields at +0x13C4/+0x13C6 to the state handler's use/stop paths. Keep the 55×7 state helper selector column meanings as a separate task.
+
+**Progress:** overall documentation remains **76%**. The VAB/SEQ container format and selector-to-resource mapping are now directly established for all selector values 0x08–0x10; the third triplet element, auxiliary graphics-table semantics, and same-object state-40/state-41 path remain open.
