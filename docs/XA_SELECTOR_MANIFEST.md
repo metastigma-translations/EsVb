@@ -1623,3 +1623,85 @@ P0 is now proven to be a four-way directory of counted sequences of three-byte r
 
 - Closed: P2 compressed stream grammar, output size (0x120), 6×24 16-bit pixel payload, staging slot stride, VRAM atlas origin, row/column formula, and the 21-upload guard.
 - Still open: exact mapping between this P2 atlas and the separate root image section's 16×1 + 16×6×24 uploads, and the visual identity/semantics of individual images. Do not equate the two paths by rectangle size alone.
+
+
+## Root 16x1 + 16-tile image upload atlas compared against the separate P2 atlas — 2026-12-09
+
+### Root image uploader and ordinal provenance
+
+- The root image-section uploader is resource-1 raw offset `0x8068`, runtime VA `0x80073E20` (overlay load base `0x8006BDB8`). The caller is boot EXE VA `0x8001834C`.
+- Boot initializer starts the unique-secondary-resource ordinal `$s5=0` at boot raw offset `0x81C0` / VA `0x800181C0`. It passes `$s5` as argument `a1` to `0x80073E20` at `0x80018344). It increments the ordinal only when a new secondary resource ID is loaded, at boot raw `0x83CC` / VA `0x800183CC`; duplicate object references reuse the existing ordinal. The initializer's local object list is bounded to 32 entries (`sltiu ...,0x20` at boot raw `0x83DC`).
+- Root image section is `expanded_buffer+0x0C). Its first `0x20) bytes are uploaded as one `16x1` rectangle; the following `16*0x120=0x1200) bytes are uploaded as 16 consecutive `6x24` blocks. Each block is 288 bytes, matching 6×24 16-bit transfer words.
+- The 16×1 rectangle is not labelled as a palette here. It contains 16 16-bit words, but no consumer evidence proves it is a CLUT or palette.
+
+### Exact root-image RECT formulas from the MIPS arithmetic
+
+Let `N` be the unique-resource ordinal passed in `a1`.
+
+**Initial 16×1 strip** (overlay raw `0x80A8–0x80F0`, LoadImage call at `0x80F0` / runtime `0x80073EA8`):
+
+```text
+q12 = floor(N / 12)
+RECT = {
+  x = 0x2C0 + 16*(N - 12*q12),
+  y = 0x0F0 + q12,
+  w = 16,
+  h = 1
+}
+```
+
+This lays 12 strips per row, at `y=0xF0+row`. For the 39 possible secondary IDs in the static corpus, rows are `0xF0–0xF3`.
+
+**Sixteen 6×24 blocks** (overlay raw `0x8100–0x8190`, repeated LoadImage call at `0x817C` / runtime `0x80073F34`):
+
+```text
+q6 = floor(N / 6)
+r6 = N - 6*q6
+for k in 0..15:
+    z = 16*r6 + k
+    column = z % 10
+    row = floor(z / 10)
+    RECT.x = 0x2C0 + 64*q6 + 6*column
+    RECT.y = 24*row
+    RECT.w = 6
+    RECT.h = 24
+    source = image_section + 0x20 + 0x120*k
+```
+
+- The quotient/remainder operations are directly visible in the multiply-high sequences: `0x2AAAAAAB` for the divide-by-12/divide-by-6 quotient, then `0x66666667` for the divide-by-10 row/column decomposition.
+- Each six-ordinal band (`q6`) spans 10 columns of 6 pixels (60 used pixels, 4 pixels gap before the next 64-pixel band) and up to 10 rows of 24 pixels. The 16 tiles for one ordinal occupy 16 consecutive cells in that 10-column band.
+- The boot initializer can process at most 32 object-list entries in one pass, so an individual pass has at most 32 unique ordinals (0–31); the 39 IDs are the static corpus across possible objects, not a claim that all 39 are loaded in one pass.
+- For ordinals 30–31, the raw computed X starts enter the `0x400) band. The RECT is passed to the PSYQ/graphics `LoadImage` wrapper without masking in this overlay helper. Exact hardware/library handling of X bits beyond `0x3FF` is not inferred here; retain that as an open command-packing detail.
+
+### Comparison with the P2 image atlas
+
+P2 upload placement remains driven by its independent global counter `G+0x13D8` (guarded to 0–20), not the root-resource ordinal:
+
+```text
+P2 RECT = {
+  x = 0x1C0 + 6*(counter % 6),
+  y = 0x100 + 24*floor(counter / 6),
+  w = 6,
+  h = 24
+}
+```
+
+- P2 atlas bound: `x=[0x1C0,0x1E4)`, `y=[0x100,0x160)` (21 occupied cells in a 6-column layout).
+- Root 16×24 image blocks use `y=[0,0xF0)`; the root 16×1 strips use `y=[0xF0,0xF4)`. Thus the nominal programmed rectangles of the two upload paths do not overlap vertically; their X regions are also distinct for the in-range bands.
+- Both paths upload 288-byte 6×24 payloads, but they are different source collections, use different selection indices, counters and RECT formulas. Same dimensions alone did not establish equivalence.
+
+### Byte-for-byte source comparison across the full corpus
+
+- Decoded all 39 root image sections: `39*16=624` raw 6×24 blocks, each `0x120) bytes. These contain 512 unique byte sequences.
+- Independently decoded all 1,092 P2 intervals: each output is `0x120) bytes; these contain 716 unique byte sequences.
+- Exact byte equality across the two collections produced **one shared unique payload**:
+  - root image section: resource `0xC8`, tile index 13;
+  - P2 data: resource `0xC8`, P2 indices 21, 23, 26 and 27 (four occurrences of that same payload).
+- SHA-256 of that shared 288-byte payload: `0ec9d0b0be6020eb2eb68df77a895341ee89e72d3f9ff89812aaf4f37b9385cb`.
+- This exact comparison supports the conclusion that the root section and P2 are separate upload/data families with one reused image payload in the static corpus. It does not assign visual asset names or semantic roles to either image set.
+
+### Closed / open
+
+Closed: root image RECT arithmetic, ordinal source/increment behavior, P2-vs-root nominal atlas separation, and full byte-level comparison.
+
+Open: inspect how the graphics library packs RECT X values for ordinals 30–31; identify the role of the 16×1 strip from an actual consumer; identify visual object names only after matching rendered assets/geometry.
