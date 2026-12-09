@@ -1318,3 +1318,21 @@ Manifest pointer-alias resolution committed as `0b02fe0a9c3e9ae6b67114c0f0c82f83
 4. Continue separately with resource-ID-4 extents 1–6, stop/SPUCNT cleanup, and the timed resource-3 rearm.
 
 The detailed address-level evidence is appended to `docs/XA_SELECTOR_MANIFEST.md`.
+
+
+## 2026-12-09 correction: first command root producer resolved; table-size inference withdrawn
+
+**Confirmed first-root population path:**
+
+- `0x80019BE4` calls `0x80017C64` with current state slot `lhu a0,372(s0)`.
+- `0x80017C64` builds two type-2, 8-byte pending descriptors at `sp+0x10` and `sp+0x18):
+  - first: destination `*(state+0x138C)`, resource index `n);
+  - second: destination `state+0x53FB4`, resource index `n+1).
+- `n) is loaded from `0x80053868 + 2*code_byte`, where the code byte comes from the current object's instance data (field path at `0x80017CC0–0x80017CF0`).
+- `0x80015148` queues both records at `0x80066458`; the scheduler `0x80019D34 → 0x80014A98 → 0x800150DC → 0x80014F18` dispatches type 2 to `0x800148FC(index,destination)`.
+- `0x800148FC` sets the output destination via `0x80015388` and uses `0x800153C8` to decompress the indexed CD payload into it. Confirmed output store: `0x800154B4`. Therefore the second descriptor loads resource `n+1` into `state+0x53FB4`.
+- The later `0x80072AD0` routine consumes and relocates that loaded structure; it is a parser, not its producer. Incoming `$a1` at `0x8001B5DC` is not the root's origin.
+
+**Correction to preceding note:** `a2=0x80` passed by `0x800146CC` to `0x80040C90` is stored as a control/mode field and inspected through bits `0x30`; it is not evidence that exactly 128 bytes were read. Withdraw the inferred 16-entry limit for `0x80063AF8`. The table's actual size and source-read contract are still open. The static lookup at `0x80053868` contains early resource-index values up to `0x163`, so the 16-record assumption was untenable, but this alone does not establish the full valid index range.
+
+**Remaining:** establish the exact runtime table extent/source, bound actual valid code-byte values for `0x80053868`, then recover records and map command XA operands to selectors/channels/ranges.
