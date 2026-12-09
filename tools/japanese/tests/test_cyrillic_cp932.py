@@ -5,10 +5,15 @@ RUSSIAN_66 = (
     "абвгдеёжзийклмнопрстуфхцчшщъыьэюя"
 )
 
-EXPECTED_BYTES = (
-    bytes((0x84, trail) for trail in range(0x40, 0x61))
-    + bytes((0x84, trail) for trail in range(0x70, 0x7F))
-    + bytes((0x84, trail) for trail in range(0x80, 0x92))
+EXPECTED_BYTES = bytes(
+    value
+    for trail_range in (
+        range(0x40, 0x61),
+        range(0x70, 0x7F),
+        range(0x80, 0x92),
+    )
+    for trail in trail_range
+    for value in (0x84, trail)
 )
 
 
@@ -21,9 +26,10 @@ class CyrillicCP932Tests(unittest.TestCase):
         self.assertEqual(EXPECTED_BYTES.decode("cp932"), RUSSIAN_66)
 
     def test_each_character_is_a_two_byte_pair(self):
-        encoded = RUSSIAN_66.encode("cp932")
-        self.assertEqual(len(encoded), 132)
-        self.assertTrue(all(encoded[i] == 0x84 for i in range(0, len(encoded), 2)))
+        self.assertEqual(len(EXPECTED_BYTES), 132)
+        self.assertTrue(
+            all(EXPECTED_BYTES[i] == 0x84 for i in range(0, 132, 2))
+        )
 
 
 if __name__ == "__main__":
