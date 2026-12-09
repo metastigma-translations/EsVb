@@ -596,3 +596,84 @@ The full 64-block scan found exactly 10 records with byte-26 opcode `3`. Each si
 1. Trace which runtime object/state paths select each of the ten blocks; block index is stored at object `+0x148A` by `0x8006F338`.
 2. Continue parsing the other opcode records in these blocks and the remaining resource pairs; do not attach song/scene names without evidence.
 3. Enumerate optional-object code bytes through the pointer list built by `0x80029050`; 34 main-list code values are not the complete runtime domain.
+
+
+## All 34 static main code-byte pairs: common 64-block layout and XA operand census — 2026-12-09
+
+### Confirmed common schema across the full static main-descriptor set
+
+- The 34 distinct code bytes in the 706 main descriptor records map through `0x80053868` to 34 unique raw companion resources `n+1`. Every one was parsed from the supplied EPICA directory; none is a zero/missing record.
+- For every companion resource, dword[2] at raw offset +8 resolves the third root pointer `T=raw+4*dword[2]` used as object `+0x11B0`. At all 34 roots, 64 sorted word offsets are present and each points to a block header inside that resource.
+- The common format is: header at `T+4*offset[j]`, count in its first halfword, 0x40-byte header, then count × 32-byte command records. Every block fits before the next block header or resource end. All 34 resources expose 64 table entries.
+- Across those 34 resources are 16,777 command records. A byte-26 scan finds 272 opcode-3 records. All their signed byte-27 operands are valid selector IDs from the 57-entry selector map. Across the 34 pairs there are 11 distinct selector IDs: `0,3,14,15,30,32,33,41,44,48,50`.
+- Two pairs (code bytes `0x0C` and `0x2C`) have no opcode-3 records in their 64 static blocks. This is a confirmed absence in those blocks, not proof that those objects never use XA through another path.
+
+### Code byte → raw pair → command/XA census
+
+| Code byte | Resource pair (n/n+1) | Raw bytes in n+1 | Records across 64 blocks | Opcode-3 records | Selector IDs observed |
+|---:|---:|---:|---:|---:|---|
+| 0x01 | 0x10B/0x10C | 0x19E68 | 487 | 6 | 0,14,15,41,44,50 |
+| 0x04 | 0x111/0x112 | 0x1AF48 | 525 | 10 | 14,15,30,41,44,48 |
+| 0x05 | 0x113/0x114 | 0x1C408 | 525 | 10 | 14,15,30,41,44,48 |
+| 0x06 | 0x115/0x116 | 0x1B6D0 | 525 | 10 | 14,15,30,41,44,48 |
+| 0x07 | 0x117/0x118 | 0x1AADC | 525 | 10 | 14,15,30,41,44,48 |
+| 0x08 | 0x119/0x11A | 0x1BEA4 | 525 | 10 | 14,15,30,41,44,48 |
+| 0x09 | 0x11B/0x11C | 0x18040 | 453 | 4 | 0,44,48 |
+| 0x0A | 0x11D/0x11E | 0x1CDB8 | 465 | 5 | 0,30,33,41,44 |
+| 0x0B | 0x11F/0x120 | 0x1B998 | 525 | 10 | 14,15,30,41,44,48 |
+| 0x0C | 0x121/0x122 | 0x142E4 | 321 | 0 | — |
+| 0x0D | 0x123/0x124 | 0x1BA88 | 525 | 10 | 14,15,30,41,44,48 |
+| 0x0F | 0x127/0x128 | 0x1B630 | 514 | 10 | 3,14,15,30,41,44 |
+| 0x10 | 0x129/0x12A | 0x1B3BC | 464 | 4 | 14,15,41,44 |
+| 0x11 | 0x12B/0x12C | 0x1B320 | 527 | 10 | 14,15,30,41,44,48 |
+| 0x12 | 0x12D/0x12E | 0x1BA10 | 525 | 10 | 14,15,30,41,44,48 |
+| 0x13 | 0x12F/0x130 | 0x1B39C | 525 | 10 | 14,15,30,41,44,48 |
+| 0x14 | 0x131/0x132 | 0x19EF4 | 463 | 7 | 14,15,41,44 |
+| 0x16 | 0x135/0x136 | 0x19A88 | 526 | 10 | 14,15,30,41,44,48 |
+| 0x17 | 0x137/0x138 | 0x198F8 | 360 | 3 | 30,41 |
+| 0x19 | 0x13B/0x13C | 0x1A9D8 | 465 | 7 | 14,15,41,44 |
+| 0x1A | 0x13D/0x13E | 0x1A5D4 | 525 | 10 | 14,15,30,41,44,48 |
+| 0x1B | 0x13F/0x140 | 0x18CF0 | 620 | 10 | 14,15,30,41,44,48 |
+| 0x1C | 0x141/0x142 | 0x1A2DC | 466 | 5 | 14,15,41,44,48 |
+| 0x1D | 0x143/0x144 | 0x18DD8 | 526 | 10 | 14,15,30,41,44,48 |
+| 0x1E | 0x145/0x146 | 0x14760 | 344 | 1 | 32 |
+| 0x1F | 0x147/0x148 | 0x1A310 | 525 | 10 | 14,15,30,41,44,48 |
+| 0x20 | 0x149/0x14A | 0x1A4C8 | 525 | 10 | 14,15,30,41,44,48 |
+| 0x21 | 0x14B/0x14C | 0x19A18 | 526 | 10 | 14,15,30,41,44,48 |
+| 0x22 | 0x14D/0x14E | 0x19244 | 528 | 10 | 14,15,30,41,44,48 |
+| 0x25 | 0x153/0x154 | 0x19A18 | 526 | 10 | 14,15,30,41,44,48 |
+| 0x26 | 0x155/0x156 | 0x1A4C8 | 525 | 10 | 14,15,30,41,44,48 |
+| 0x2B | 0x15F/0x160 | 0x1BA88 | 525 | 10 | 14,15,30,41,44,48 |
+| 0x2C | 0x161/0x162 | 0x142E4 | 321 | 0 | — |
+| 0x2D | 0x163/0x164 | 0x1BA88 | 525 | 10 | 14,15,30,41,44,48 |
+
+### Selector IDs observed across all 34 pairs
+
+| Selector | XA channel | Sidecar sectors | Selected-channel audio sectors |
+|---:|---:|---:|---:|
+| 0 | 0 | [0, 72) | 9 |
+| 3 | 0 | [568, 728) | 20 |
+| 14 | 1 | [0, 136) | 17 |
+| 15 | 1 | [168, 384) | 27 |
+| 30 | 2 | [2016, 2336) | 40 |
+| 32 | 2 | [2720, 2824) | 13 |
+| 33 | 2 | [2856, 3072) | 27 |
+| 41 | 3 | [2432, 2624) | 24 |
+| 44 | 4 | [0, 200) | 25 |
+| 48 | 4 | [1104, 1288) | 23 |
+| 50 | 4 | [1592, 1832) | 30 |
+
+- Selector occurrence counts across the 272 records, retaining repeats across different resource pairs: `0=3, 3=1, 14=53, 15=78, 30=25, 32=1, 33=1, 41=54, 44=31, 48=24, 50=1`.
+- These are selector invocations encoded in data, not named songs or scene events. The resource-pair rows preserve which code-byte family contains each selector; the earlier table preserves exact block/record/raw offsets for code byte `0x0F`.
+
+### Runtime block selection boundary
+
+- `0x8006F338` stores its `a1` argument into per-slot object field `+0x148A` at `0x8006F438`; the interpreter reads it at `0x8006F598`. Therefore the command table is indexed by a runtime-selected block ID.
+- Within the interpreter, header byte +2 is examined at `0x8006F688`. Values 1 or 2 route through state-driven block selections (indices 5/6, optionally +36 for an additional slot); zero follows a separate block-41/42 fallback check. The ten XA-bearing block indices identified for code byte `0x0F` are data records, but their exact game-state selection conditions remain a separate task.
+- Other `0x8006F338` callers include handler addresses `0x8006FE3C/0x8006FE54` (fixed block indices 3/4), `0x8006FF80` (index from the current command record's signed byte 27), and `0x80070234` (index obtained from a per-object halfword table). The object-specific inputs must be followed before assigning high-level names.
+
+### Open
+
+1. Trace the data producers for the per-object index list at `+0x14D8/+0x14DC` used by the block-selection logic and determine which of the 64 blocks are reachable for each object state.
+2. Enumerate optional-object code bytes through the pointer list built by `0x80029050`; the 34 main-list codes remain a subset of runtime objects.
+3. Continue mapping other command opcodes and raw companion resource blocks; do not infer song/scene names from selectors or table offsets.
