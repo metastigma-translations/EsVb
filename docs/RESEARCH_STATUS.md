@@ -1833,3 +1833,12 @@ The complete P0 data was parsed for all 39 secondary resources, all four subregi
 - Root ordinals 30–31 therefore have raw calculated X values >=0x400 and reach an unresolved runtime callback path. Do not infer success, masking, wrapping or rejection until the callback is identified.
 
 Open: resolve the callback pointer initialization/target and its X packing; continue high-level meaning of P0 repeat/XOR bytes without overnaming them.
+
+
+## 2026-12-09 checkpoint: LoadImage dispatch callback is EXE-resident, not external
+
+- Global 0x8005C26C points to static structure 0x8005C22C (verified from PS-X EXE file offset 0x4CA6C).
+- Structure +8 = 0x80032F10; structure +0x20 = 0x80032940 (EXE file offsets 0x4CA34 and 0x4CA4C).
+- Base wrapper 0x80031348 calls 0x80032F10 with a0=0x80032940, a1=original RECT*, a2=8, a3=image data pointer.
+- 0x80032F10 prepares/queues the request, waits for queue availability, then calls the saved 0x80032940 handler indirectly with original RECT* and image data. No RECT coordinate rewrite or 0x3FF mask occurs in 0x80032F10.
+- This closes the claim that the callback target was not statically identifiable. Final GPU-command packing is still open; next inspect 0x80032940 and its downstream helpers for X handling at 0x400+.
