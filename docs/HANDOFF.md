@@ -2055,3 +2055,9 @@ Next: trace any write/copy to +0x0E/+0x16 of the two state-7 FT4 banks, and prov
 - Slot-0 table `0x80053558` points `+0` to current state `0x80063AA8` and `+4` to edge state `0x80063AB6`. For type nibble 4, `0x80013190` writes the active-low 16-bit sample `~((record[2]<<8)|record[3])` to AA8, then writes `new & (old ^ new)` to AB6 (newly-active edges). Type nibble 1 uses the restricted mask `~record[3] & 0x000C` and updates additional byte destinations.
 - This resolves why an immediate-address store scan missed the writers: the stores are indirect through descriptor pointers. Prior scan scope remains valid only for direct stores.
 - Next: trace the producers of both input-record buffers (`0x80063990`, `0x800639B2`) and identify the input packet type values 1/4; establish whether `0x80012D80` evaluates AA8/AB6 before or after a fresh sample in its callback cadence. Continue automatically.
+
+## Latest automatic-continuation checkpoint — 2026-12-09
+
+- Inspected boot helper `0x80013340`. Argument `a0=0` selects raw input buffer `0x80063990`; nonzero selects `0x800639B2` (+34 bytes). It validates byte 0 == 0 and `(byte1 >> 4) == 1`, then reads bytes +4/+5 into two halfwords at output `a1`; invalid records produce two zero halfwords.
+- This confirms two 34-byte structured raw-input slots and a second consumer/accessor, but no device/protocol label is assigned yet. No direct JAL to `0x80013340` appears in the current aligned call sweep; an indirect caller remains possible.
+- Next: find the producer of these raw input buffers through initialization, SIO/DMA setup, callback registrations, or indirect references. Also resolve indirect use of `0x80013340`.

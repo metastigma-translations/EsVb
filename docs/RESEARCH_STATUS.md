@@ -2076,3 +2076,15 @@ The active P2 CBA/TPAGE subtask is **55%**: P2 selection, packet layout, both ba
 - Thus the earlier direct-store sweep was incomplete for these globals because it only counted direct absolute-address stores: `0x80013190` writes via a runtime pointer loaded from the descriptor table. This is the confirmed writer path for slot-0 `0x80063AA8` current state and `0x80063AB6` newly-active edge bits.
 
 **Still open:** identify where the two input records at `0x80063990` and `0x800639B2` are filled/refreshed, what hardware/API input type nibble 1 vs 4 represents, and whether the gate check at `0x80012D80` observes the previous or just-refreshed input sample in the full dispatcher cadence.
+
+## 2026-12-09 checkpoint: second input accessor confirms two 34-byte raw slots and extracts fields 4–5
+
+**Confirmed:**
+
+- Boot helper `0x80013340` chooses the raw input slot from argument `a0`: slot 0 base is `0x80063990`; any nonzero slot selects `0x800639B2` (`base + 0x22`, i.e. 34 bytes).
+- It checks raw record byte `+0` for zero, then checks the upper nibble of byte `+1` for the value 1. Only when both conditions pass does it copy raw bytes `+4` and `+5` into two consecutive 16-bit words at caller output pointer `a1`; otherwise both output halfwords are zeroed.
+- This independently confirms the 34-byte slot spacing and that both buffers hold structured raw input records whose first two bytes are status/type fields. It does not by itself identify the external device/protocol or which runtime callback writes the records.
+- A full aligned direct-call scan of the current boot disassembly and overlay payload disassemblies found no `JAL 0x80013340`; the helper may be reached indirectly or from an image/path not covered by this direct-call list.
+- The only two direct callers of `0x80013190` remain the slot-0 and slot-1 mapper calls inside `0x80012D80`. Its current-state/edge-state writes are indirect through descriptor table `0x80053558` / `0x80053574`.
+
+**Next:** trace who fills `0x80063990` and `0x800639B2`, starting from input/SIO-related initialization and callback registration; identify the role of helper `0x80013340` via indirect xrefs. Avoid naming a controller model or protocol until its producer is identified.
