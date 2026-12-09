@@ -1677,3 +1677,14 @@ Corrected values:
 | direct JAL callsite (raw 0xD034) | 0x80078DF4 | 0x80078DEC |
 
 The raw offsets and data-flow conclusions remain unchanged: the helper computes `O=G+0x1A8+0x84*object_index`, loads P1 from `O+4), and parses the first P1 directory entry into 4-byte geometry tuples. Only the absolute runtime VA labels are shifted back by 8 bytes. Future overlay VAs must use `runtime_VA = 0x8006BDB8 + raw_offset` for this image.
+
+
+## 2026-12-09 checkpoint: resource-1 P0/P2 candidate triage expanded
+
+Two additional apparent candidates were checked and ruled out:
+
+- Resource-1 raw 0x15B80 (runtime 0x80081938) has nine direct callers. It reads signed bytes at descriptor +0x2E/+0x2F, calculates a 4-byte rectangle, and writes it through a2. It does not calculate the boot slot O=G+0x1A8+0x84*i or dereference O+0/O+4/O+8.
+- Resource-1 raw 0x1A100 (runtime 0x80085EB8) has one direct caller at raw 0x02094. Caller raw 0x0200C–0x02098 initializes a separate descriptor, including +4=0x39, +6=4, +8=0x39, then calls the constructor. The constructor allocates four heap buffers through 0x80013418 and stores them at +0x30/+0x34/+0x38/+0x3C; destructor raw 0x1A1A0 releases them. This is not a boot object-slot P0/P2 path.
+- Earlier false lead raw 0x18E94 remains a static 16-byte-table copy from base 0x80097924, not an O pointer dereference.
+
+**Result:** no P0/O+0 or P2/O+8 consumer has been confirmed in the inspected resource-1 paths. This is a scoped negative result, not a proof of global absence. Continue with boot/callback paths and other overlays.
