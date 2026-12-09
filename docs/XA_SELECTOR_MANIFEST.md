@@ -859,3 +859,55 @@ The complete boot EXE was scanned for direct JAL targets. These counts are from 
 
 
 No semantic labels are assigned to individual template bytes. The table is a byte-accurate index for tracing each callsite's optional-record construction into the state/object lists. Next, determine how the created records reach the two map lookups at Q[0]/Q[1] and the object initialization paths; do not identify their purpose from byte patterns alone.
+
+
+## Optional-record bridge is now closed: 6-byte records feed both 46-entry maps — 2026-12-09
+
+### Confirmed producer/consumer chain
+
+- 0x80029180 selects one of 24 six-byte record slots. It searches marker bytes at object+0x62+i, marks the selected slot, writes the six-byte template at object+0x31C+6*i, and returns the selected index (or -1 when no slot is free).
+- 0x80029080 selects one of 12 wider optional-object slots. It searches marker bytes at object+0x56+i, copies its 20-byte template to R+0x7C…R+0x8C for R=object+56*i, and stores the incoming a2 value (the selected 0x80029180 index) as a halfword at R+0x90 (instruction 0x8002912C).
+- The caller's construction loop at 0x80028FF0–0x80029040 joins the two structures. For each active wider slot R:
+  - it loads idx=lh(R+0x90);
+  - calculates Q=object+0x31C+6*idx;
+  - stores Q at R+0x8C (instruction 0x80029024);
+  - appends P=R+0x7C to the stack optional-pointer array (instruction 0x80029028).
+- It then calls 0x80019B7C with the descriptor containing the row index and this null-terminated pointer array. The setup path 0x80019B7C → 0x80017530 → 0x80017650 → 0x80017D3C consumes it.
+- In the resource-1 initializer, optional pointer P is installed into object+0x1B8. The lookup structure pointer is Q=*(P+0x10); since P=R+0x7C and 0x28FF0 wrote Q at R+0x8C, this is exactly the selected six-byte record.
+- Q[0] indexes primary map 0x80053868; Q[1] indexes secondary map 0x800538C4. The 24-slot records are therefore the actual two-byte map-key records used by optional objects. The 12-slot records are wrappers that bind one of those six-byte records to the optional-object list.
+- This is the proven relationship between the two helpers; the earlier uncertainty about whether their layouts were linked is closed.
+
+### Optional-template map census
+
+- Across all 29 direct callsites of 0x80029180, there are 19 distinct six-byte template values. In every observed template, byte 0 equals byte 1; therefore Q[0]=Q[1] for this template set.
+- These 19 code indexes resolve through both maps to 19 primary resource IDs n, companion IDs n+1, and secondary-map values. Every n/n+1 record is populated in EPICA.BIN; raw directory lengths are included below.
+- Four optional code indexes (0x00, 0x02, 0x03, 0x2A) are not in the 34-value main static descriptor set. The combined observed primary-map index set therefore grows from 34 to 38 distinct values. This is a static construction-site census; runtime branch execution frequencies are not claimed.
+- Secondary results are recorded as secondary-map values, not given an asset/audio meaning without a demonstrated consumer.
+
+| Code index Q[0]=Q[1] | Primary resource pair n/n+1 | Secondary map result | Raw sizes n / n+1 |
+|---:|---:|---:|---:|
+| 0x00 | 0x109 / 0x10A | 0x0B0 | 0x078A0 / 0x1BB54 |
+| 0x02 | 0x10D / 0x10E | 0x0B2 | 0x07620 / 0x198F0 |
+| 0x03 | 0x10F / 0x110 | 0x0B3 | 0x04FA0 / 0x1B428 |
+| 0x04 | 0x111 / 0x112 | 0x0B4 | 0x065A0 / 0x1AF48 |
+| 0x07 | 0x117 / 0x118 | 0x0B7 | 0x07220 / 0x1AADC |
+| 0x0A | 0x11D / 0x11E | 0x0BA | 0x07E20 / 0x1CDB8 |
+| 0x0B | 0x11F / 0x120 | 0x0BB | 0x075A0 / 0x1B998 |
+| 0x10 | 0x129 / 0x12A | 0x0BF | 0x07EA0 / 0x1B3BC |
+| 0x11 | 0x12B / 0x12C | 0x0C0 | 0x06B20 / 0x1B320 |
+| 0x13 | 0x12F / 0x130 | 0x0C2 | 0x06D02 / 0x1B39C |
+| 0x17 | 0x137 / 0x138 | 0x0C5 | 0x08220 / 0x198F8 |
+| 0x19 | 0x13B / 0x13C | 0x0C6 | 0x07620 / 0x1A9D8 |
+| 0x1A | 0x13D / 0x13E | 0x0C7 | 0x05F20 / 0x1A5D4 |
+| 0x1B | 0x13F / 0x140 | 0x0C8 | 0x05CA0 / 0x18CF0 |
+| 0x1C | 0x141 / 0x142 | 0x0C9 | 0x07C60 / 0x1A2DC |
+| 0x20 | 0x149 / 0x14A | 0x0CD | 0x05BC8 / 0x1A4C8 |
+| 0x22 | 0x14D / 0x14E | 0x0CF | 0x069A0 / 0x19244 |
+| 0x2A | 0x15D / 0x15E | 0x0D3 | 0x06320 / 0x1B630 |
+| 0x2D | 0x163 / 0x164 | 0x0D6 | 0x066A0 / 0x1BA88 |
+
+### Closed / still open
+
+Closed: source of the optional pointer list, the 12-slot-to-24-slot association, both map keys, and all 29/21 direct helper callsite template arguments.
+
+Still open: determine the downstream consumer and meaning of the secondary-map result, and trace the gameplay/state branches that select each optional template. Do not assign semantic names to either map from the numeric values alone.
