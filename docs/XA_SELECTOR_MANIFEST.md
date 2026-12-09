@@ -1594,3 +1594,32 @@ P0 is now proven to be a four-way directory of counted sequences of three-byte r
 
 - The evidence establishes 16-bit pixel-word data accepted by LoadImage; it does not yet assign individual image names, object identities, CLUTs, or palette relationships.
 - The earlier 16×1 strip plus 16 6×24 uploads in the common graphics section are a separate upload path. Do not equate the P2 images with the 16 6×24 blocks until the VRAM coordinate formulas/ordinals prove their placement relationship.
+
+
+## P2 decoded-image VRAM atlas coordinates recovered — 2026-12-09
+
+### Per-upload ordinal is distinct from the P2 directory index
+
+- At resource-1 raw 0x8754, helper 0x80073F74 reads the global P2 upload counter from G+0x13D8 into s1.
+- The P2 upload path is allowed only while counter < 0x15 (21); raw 0x875C–0x8760 branches around decompression/LoadImage when the counter is >=21.
+- Output staging address is computed at raw 0x8764–0x8774:
+  `G + 0x6E9C + 0x120*counter`.
+  The arithmetic is `(counter*9)<<5 = counter*0x120`.
+- The selected P2 subrecord index remains `P1_tuple_byte3-16`; it chooses a compressed stream inside this object's P2 directory. It does **not** determine the VRAM coordinate directly. The independent global counter assigns the next upload slot/atlas ordinal.
+- After 0x80015604 returns, raw 0x8794–0x87E8 calculates destination coordinates from the counter:
+  - quotient `row = floor(counter/6)` via the 0x66666667 multiply-high sequence;
+  - remainder `column = counter - 6*row`;
+  - RECT.x = `0x1C0 + 6*column` (raw 0x87B8–0x87D8);
+  - RECT.y = `0x100 + 24*row` (raw 0x87DC–0x87E8).
+- RECT width=6 and height=24 were set earlier at raw 0x8228–0x8230. The call at raw 0x87EC submits this RECT and the decoded 0x120-byte buffer to base-EXE LoadImage wrapper 0x80031348.
+- Counter increments after the upload at raw 0x87F4–0x87FC and is written back to G+0x13D8.
+- Thus the slots tile a 6-column grid:
+  - X starts: 0x1C0, 0x1C6, 0x1CC, 0x1D2, 0x1D8, 0x1DE;
+  - Y starts: 0x100, 0x118, 0x130, 0x148 for rows 0–3;
+  - allocated capacity: 21 images (three complete rows plus three cells of row four), covering a 36×96 VRAM rectangle beginning at (0x1C0,0x100).
+- The ordinal is global to the current initialization pass and can differ from both the resource-local P2 index (0–27) and object-slot index. The P2 directory selects image content; G+0x13D8 controls its VRAM atlas cell.
+
+### What is now closed
+
+- Closed: P2 compressed stream grammar, output size (0x120), 6×24 16-bit pixel payload, staging slot stride, VRAM atlas origin, row/column formula, and the 21-upload guard.
+- Still open: exact mapping between this P2 atlas and the separate root image section's 16×1 + 16×6×24 uploads, and the visual identity/semantics of individual images. Do not equate the two paths by rectangle size alone.
