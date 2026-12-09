@@ -1866,3 +1866,18 @@ Across the decoded corpus:
 This closes the “same dimensions imply same atlas” question; the paths are separate collections with one duplicated payload. Full byte-address/formula notes are in XA_SELECTOR_MANIFEST.md.
 
 Next: inspect LoadImage/GPU command packing for root ordinals 30–31 whose raw RECT X reaches 0x400; identify the 16×1 strip's real consumer; continue semantic tracing of P0 triplet byte1/2 without naming fields prematurely.
+
+
+## 2026-12-09 handoff: P0 triplet counters and LoadImage X>=0x400 boundary
+
+P0 triplet interpretation now supported at byte level:
+- byte0 = P1 group index;
+- byte1 / 2 = repeat count for the P1 helper. Parser stores byte1>>1 to O+0x45, decrements it, and calls the helper immediately; while the countdown remains nonzero, subsequent updates call the same helper without consuming another triplet. Observed repeat counts 1–5.
+- byte2 = XOR modifier stored at O+0x48; P1/P2 helper XORs it with O+0x49. All 1,084 static triplets use byte2=0.
+
+Root atlas boundary:
+- 0x80031348 is base-EXE LoadImage wrapper, boot offset 0x21348. It keeps RECT* and image-data pointer, calls 0x80031104 for runtime bounds/mode validation, then sends original RECT* and image data to callback loaded indirectly from 0x8005C26C+8 (context at +0x20).
+- No 0x3FF mask appears in the wrapper; 0x31104 may reject based on runtime bounds but does not mutate RECT in the inspected instructions.
+- Root ordinals 30–31 compute X>=0x400. Actual callback behavior is unknown until pointer initialization/target is resolved. Do not claim wrap/success/rejection.
+
+Next: resolve global callback initializer/target for 0x8005C26C+8; then resume the still-open P0 semantic mapping and the 16×1 strip consumer.
