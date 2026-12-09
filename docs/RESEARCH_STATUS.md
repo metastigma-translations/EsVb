@@ -2439,3 +2439,34 @@ Overall documentation remains **76%**; only the producer-identification proof ga
 **Next:** trace the top-level caller/scheduler of 0x8001B4B8 / 0x8001B600, and identify the writer/producer of status word *(object+0x1380) and the relevant per-record +0x1C8/+0x1C6 fields. Also audit the two resource-0 stores to offset +0x19E (0x800733E4, 0x80073A10) as separate stack-derived record writes; do not merge them with the current object's completion latch until their pointer bases are proven identical.
 
 **Progress:** overall documentation remains 76%. The retry exit predicate is now linked to the object state machine, but status-code semantics and the input/event update scheduler remain open.
+
+
+## 2026-12-09 correction: state 40 is cleared to state 0; a direct 40-to-41 completion link is not yet proven
+
+**This supersedes the preceding shorthand that described 0x8001DE98 as the direct state-40-to-state-41 transition responsible for the 0x80019B7C wait-loop latch.**
+
+### Confirmed state-40 handler behavior
+
+- State index 40 in the dispatch table at 0x800111F4 selects handler 0x8001C620.
+- Handler 0x8001C620 calls 0x8001383C with *(object+0x1384)+4. If the result is nonzero, it returns without changing the state.
+- If the result is zero, it writes halfword zero to object+0x16C at 0x8001C638. Only after clearing the state does it read the status word through *(object+0x1380) and test its field +0x38. If +0x38 is zero it calls 0x80086C80; otherwise it returns.
+- Thus successful execution of the state-40 handler clears state 40 to state 0 before its subsequent status/action branch. It does not directly set state 41.
+
+### Confirmed state-41 latch behavior
+
+- State index 41 selects handler 0x8001C65C. This handler calls the same 0x8001383C gate; when that helper returns zero, it writes 1 to object+0x19E at 0x8001C670.
+- The wait loop in 0x80019B7C tests object+0x19E at 0x80019C2C. If the latch is not 1, it calls 0x80019CE8, which invokes PAD mapper 0x80012D80 at 0x80019D3C, then repeats the state-processing loop. This latch/test/retry mechanism is confirmed.
+
+### What 0x8001DE98 proves — and does not prove
+
+- The direct base-EXE call to 0x8001DE98 is at 0x8001B600, inside 0x8001B4B8.
+- The two code-context callers found for 0x8001B4B8 are base callsite 0x8001B960 and resource-1 runtime callsite 0x80082D60 (resource-1 raw +0x16FA8). The latter is reached from resource-1 routine 0x80082718, itself called at 0x8001B744 from handler 0x8001B6E0.
+- Dispatcher table entry 1 at 0x800111F8 selects 0x8001C5F0, which calls 0x8001B6E0. Thus the directly mapped base and resource-1 caller paths for 0x8001B4B8 are within state-1 handler processing.
+- 0x8001DE98 can write state value 41 at several status-dependent branches (including 0x8001DF98, 0x8001E064, 0x8001E138, 0x8001E18C, and 0x8001E1DC). That write behavior is confirmed.
+- However, these caller contexts do not yet establish that 0x8001DE98 is invoked as the continuation of the state-40 wait loop. The state-40 handler first clears the state to 0; any subsequent route through state 0 / state 1, or any asynchronous/computed path that invokes 0x8001B4B8 while the same wait-loop object remains active, has not yet been proved.
+- Therefore, the earlier statement that 0x8001DE98 directly explains the state-40 wait loop's transition to state 41 is too strong. Keep the following facts separate: (1) state 40 clears to 0 in handler 1C620; (2) state 41 sets latch +0x19E in handler 1C65C; (3) function 1DE98 can produce state 41 from its state-1 processing caller path. The path joining these three facts remains **Open**.
+- 0x80086C80 calls 0x800926C8 under its status-dependent branches. 0x800926C8 temporarily writes state 50 into object+0x16C and restores the saved state at 0x8009278C; it is not itself a confirmed state-41 producer.
+
+**Next:** trace state-0 handler 0x8001AF04 and the other 0–41 handlers for a proven state-0/state-1 progression of the same object during 0x80019B7C, or identify a separate event/indirect caller that reaches 0x8001B4B8 during the wait. Keep the completion latch's actual exit path open until this link is proved.
+
+**Progress:** overall documentation remains 76%. PAD mapping, repeat-call sites, and the independent state-handler operations are documented; the wait-loop completion cause is not closed.
