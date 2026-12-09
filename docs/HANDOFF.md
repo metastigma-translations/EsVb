@@ -2501,3 +2501,62 @@ These are exact observed branch predicates. Higher-level names for status codes 
 **Next:** trace writers and lifecycle of *(object+0x1380) and object field +0x13BE; identify the source of the status values and selected record index. Separately map the producer and cadence behind 0x8001383C globals 0x80063A4C/0x80063A4E/0x80063A50. Keep the mapper's 0x10/0x04 repeat counters in invocations, not frames.
 
 **Progress:** overall documentation remains 76%. The wait-loop completion path is now closed at instruction level; status semantics and helper timing remain open.
+
+
+## 2026-12-09 checkpoint: 55-row input-state dispatch table and source of object subrecord progress fields
+
+### Correct address for the 55×7 state dispatch table
+
+- In `0x800275A4`, the static table base is built as `lui v0,0x8006; addiu s3,v0,-17532`. The signed low immediate produces **`0x8005BB84`**, not `0x8006BB84`. This is loaded PS-X EXE data.
+- The row address is `0x8005BB84 + state_index*7`. The index is read from halfword `record+8`; the function calculates `index*8 - index`.
+- The table has exactly 55 seven-byte rows for indices 0–54. Every row's byte `+3` equals its own row index. This has been checked against the actual loaded EXE bytes; e.g. row 0 byte +3 = 0, row 11 byte +3 = 11, row 34 byte +3 = 34, and row 54 byte +3 = 54.
+- This is not a freely varying external status value. The state value passed onward to `0x80028F2C` is the record's own current state index, confirmed both by the identity `table[index].byte[3] == index` and by the caller loading that byte immediately before the call.
+
+### Table consumer and direct boot call path
+
+- A complete aligned JAL census of the loaded PS-X EXE finds exactly one direct caller of `0x800275A4`: `0x80029B88`.
+- `0x80029898` allocates and clears a 0x500-byte buffer at global `0x800666E0`, initializes its leading record bytes, builds/copies associated tables, then enters its state-processing loop at `0x80029B28`.
+- In that loop, the code calls `0x8006CF94` to obtain a state/result value (`s1`), conditionally calls `0x8002A808` with flag 2 or 0 while the result is 1 or 2, then invokes `0x80016144` and calls `0x800275A4(0x800666E0, s1)` at `0x80029B88`. If the returned value differs from the loop's current comparison value, it repeats; otherwise it loads resource index 0 and calls `0x80077514` before restarting the outer loop.
+- `0x80029898` is called by `0x80017070` at `0x80017080`; `0x80017070` is on the primary boot-initialization path from `0x80012B14`. Thus this state-table consumer is connected to the boot path, not merely an unreferenced helper.
+- Inside `0x800275A4`, the seven row bytes are consumed in separate stages:
+  - `+0`: if not 0xFF, passed as first argument to `0x800811E0(record)` in stage 0.
+  - `+1`: if not 0xFF, passed to `0x8008D484(record)` in stage 1.
+  - `+2`: if not 0xFF, passed to `0x800811E0(record)` in stage 2, with a special conditional remap of value 39 to 40 for one record-byte condition.
+  - `+3`: copied state index, passed to `0x80028F2C(record, state_index, flag)`.
+  - `+4`: passed to `0x800869C0(record)` in its later stage.
+  - `+5`: conditionally passed to `0x800811E0(record)`.
+  - `+6`: conditionally passed to `0x800811E0(record)`; observed special substitutions include 54→55 and 69→70 under record-byte conditions, and 17/19 remaps to 109/110 under a global flag test.
+- The table's raw selectors and branch conditions are confirmed. High-level names for the seven columns and the external behavior of helper IDs are deliberately left unassigned until their helper bodies/callers are traced.
+
+### The wait-loop context is a stack record carrying both state ID and caller flag
+
+- `0x80028F2C` scans 12 input records at 0x38-byte stride, checking byte `+0x56 == 1`. For each active one it prepares a context containing pointers to the main object's corresponding 0x84-byte subrecord and to the relevant 0x38-byte source record.
+- Immediately before calling `0x80019B7C`, it stores the state ID (`a1`, copied from table byte +3) at local context offset `+0`, the input-record base pointer at context offset `+0x34`, and the caller flag (`a2`) at context offset `+0x38`.
+- `0x80019B7C` passes that context pointer to `0x80017530`; the latter stores it at `object+0x1380`. Thus `object+0x1380` is a pointer to this stack context, not a standalone status integer.
+- `0x8001DE98` reads `*(object+0x1380)` and then its first word, which is the copied input/event state index (same as `record+8`). The state-40 handler's read of `context+0x38` is the caller flag, not a separate status table field. This supersedes any description that treats `*(object+0x1380)` as an opaque external status value.
+
+### Proven producer of the 32 main-object subrecord fields +0x1C6/+0x1C8
+
+- `0x80017530` is called only from `0x80019B8C` in the base EXE. It calls main object loader `0x80017D3C` at `0x80017650`.
+- `0x80017D3C` obtains main-object base from global `0x80066628`, gets the current input/event state index from the context pointer saved at `object+0x1380`, and selects a 28-byte per-state descriptor row at `0x80057DAC + index*28`.
+- In the primary subrecord population loop (count = halfword descriptor field +0x0C), each source pointer from descriptor field +0x10 is used to populate one object subrecord at stride 0x84:
+  - source dword +0 → object subrecord +0x1B8;
+  - source byte +4/+5 → +0x1D8/+0x1D9;
+  - source byte +7 → +0x1C6;
+  - high nibble of source byte +6 → +0x1C8;
+  - source byte +6 low nibble → +0x1DB;
+  - source byte +8/+9 → +0x20A/+0x20B;
+  - +0x1C9 is initialized to 1.
+- In the optional secondary subrecord population loop (count = halfword descriptor field +0x14, source pointer array at descriptor field +0x18), the code writes object +0x1B8/+0x1D8/+0x1D9, initializes +0x1C8 to 0, writes source byte +3 to +0x1C6, takes low nibble of source byte +2 into +0x1DB, and stores the high nibble of another referenced byte into +0x1C9.
+- This proves +0x1C6 and +0x1C8 are seeded from per-state resource descriptors and source subrecords during object construction; they are not PAD report bytes and are not written by the BIOS PAD driver.
+- The other apparent aligned writes found at `0x8004F7DC/0x8004F800` use the hardware SPU base pointer `*(0x800631E8)=0x1F801C00`, so their offsets 0x1C6/0x1C8 are SPU register addresses. They are **not** writes into the object's 0x84-byte records.
+
+### Existing runtime updates to subrecord progress
+
+- `0x8001D48C` scans the 32 object subrecords beginning at the index in `object+0x1A2`. It reads `+0x1C6`; values below 16 take the non-progress branch. For `+0x1C6 == 24`, it adds the halfword at `+0x1C2` to `+0x1BE`, clamping at 10000. Otherwise it subtracts `+0x1C2` from `+0x1C0`; when the signed result becomes negative it writes 16 back to `+0x1C6` and clears `+0x1C0`.
+- The main-object event/state handler `0x8001DE98` tests these seeded/updated fields: for input state 11 it searches for subrecords with `+0x1C8 == 1` and `+0x1C6 >= 16`; for other state classes it searches for `+0x1C8 != 0` and `+0x1C6 >= 16`. These conditions govern whether its state-41 branch is allowed.
+- This connects the previously unresolved +0x1C6/+0x1C8 fields to a concrete resource-driven per-object subrecord population path. The semantics of the original source bytes and the named meaning of the 16/24 thresholds remain open.
+
+**Next:** decode the 28-byte per-state descriptor rows at `0x80057DAC + index*28` for the event-state indices used by the 55-row table; trace the producer of the primary/optional source-pointer arrays (+0x10/+0x18), then inspect helpers `0x800811E0`, `0x8008D484`, and `0x800869C0` without assigning semantic names from table values alone. Separately keep the state-40-clears-to-0 / state-41-sets-latch path join open until a same-object transition is proved.
+
+**Progress:** overall documentation remains **76%**. The state-index source, boot call path, +0x1380 context layout, and +0x1C6/+0x1C8 resource producer are now established; state-table column semantics and state-40/41 progression remain open.
