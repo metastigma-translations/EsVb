@@ -1842,3 +1842,12 @@ Open: resolve the callback pointer initialization/target and its X packing; cont
 - Base wrapper 0x80031348 calls 0x80032F10 with a0=0x80032940, a1=original RECT*, a2=8, a3=image data pointer.
 - 0x80032F10 prepares/queues the request, waits for queue availability, then calls the saved 0x80032940 handler indirectly with original RECT* and image data. No RECT coordinate rewrite or 0x3FF mask occurs in 0x80032F10.
 - This closes the claim that the callback target was not statically identifiable. Final GPU-command packing is still open; next inspect 0x80032940 and its downstream helpers for X handling at 0x400+.
+
+
+## 2026-12-09 checkpoint: root ordinals 30–31 confirmed to wrap at the GPU X field
+
+- Final handler 0x80032940 receives RECT* and image data from 0x80032F10. It may clamp only RECT.w/RECT.h against runtime maxima at 0x8005C278/0x8005C27A; it does not clamp RECT.x/y.
+- At boot raw 0x22ABC it loads the original 32-bit RECT[0] (x/y) and writes it unchanged to the GP0 data port via pointer slot 0x8005C378. RECT+4 (w/h) is separately written at 0x22AD8 after possible size clamp.
+- PS1 GP0 CPU→VRAM transfer has 10-bit X and 9-bit Y fields; Xpos is interpreted as X AND 0x3FF, Y independently as Y AND 0x1FF; no carry from X to Y (PSX-SPX GPU memory-transfer docs).
+- Therefore root ordinal 30/31 raw X starts 0x400–0x43C are interpreted as 0x000–0x03C, wrapping to the leftmost VRAM band while retaining their separate computed Y rows. This is GPU-field wrap, not an EXE software mask.
+- Previous open question about unknown X handling is closed. Whether those edge uploads are later used/overwritten remains open.
