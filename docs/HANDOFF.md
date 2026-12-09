@@ -1897,3 +1897,16 @@ The final handler is base EXE 0x80032940 (offset 0x22940), reached through 0x800
 PS1 GP0 CPU→VRAM transfers use Xpos AND 0x3FF and Ypos AND 0x1FF, with no carry between axes (PSX-SPX GPU memory transfer documentation). Hence root ordinals 30–31 raw X 0x400–0x43C are seen by the GPU as 0x000–0x03C; the separately computed Y rows remain unchanged. This is hardware wrap to the left VRAM edge, not a software clamp. Supersedes the former “callback behavior unknown” note.
 
 Next: determine whether the wrapped edge uploads are referenced or overwritten later, then continue with the 16×1 strip consumer and P0 phase/state semantics.
+
+
+## 2026-12-09 handoff: root strip = per-resource 16-color CLUT; root textures are 4bpp
+
+The resource-1 P1 helper raw 0xC2E4 (runtime 0x8007809C) writes the FT4 packet fields directly. `$18=packet_base+6` at raw 0xC394; store at raw 0xC4C4 to 0x8($18) is packet+0x0E (CBA), and store at raw 0xC47C to 0x10($18) is packet+0x16 (TPAGE). Helper 0x80033E30 sets FT4 command 0x2C.
+
+CBA formula: x=0x2C0+16*(N mod12), y=0xF0+floor(N/12), encoded `(y<<6)|(x/16)`. It exactly matches the 16×1 strip LoadImage rectangle for the same unique-resource ordinal N. Therefore the strip is the resource's 16-entry CLUT.
+
+TPAGE formula: TBX=11+floor(N/6), with TBY/ABR/TPF zero. TPF=0 means 4bpp; page X base equals root tile band `0x2C0+64*floor(N/6)`. Each 6-word×24-row root tile is therefore 24×24 texels at 4bpp, using that CLUT.
+
+Scope: this is proven for the root tuple byte3<16 path. The P2 byte3>=16 branch skips these CBA/TPAGE writes, so do not project 4bpp/CLUT onto P2 without inspecting its draw state.
+
+Next: identify P2 draw packet/TPage state independently; then correlate root tile UVs/CLUT selections with actual sprite/object identity.
