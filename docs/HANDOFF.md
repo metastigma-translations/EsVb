@@ -1469,3 +1469,15 @@ The previous open question about the 92-entry map is narrowed:
 **Do not call this the full runtime code-byte domain yet.** The same initializer supports optional entries from the dynamic pointer list saved at `sp+0x11C`; `0x80018510` writes those pointers into the same slot field. That separate list's source remains open.
 
 Next: trace optional-list producer and enumerate its codes; then decode the command blocks in one pair (starting with a main-array pair such as `0x0127/0x0128`) and join command byte 27 to XA selector IDs.
+
+
+## 2026-12-09 handoff correction: LZSS ring indices wrap on every byte
+
+The earlier "read-index wrap/boundary" item is closed. Initialization `0x80015388` zeroes the 1 KiB dictionary, sets write cursor 958 and clears the persistent decoder globals. Back-reference source cursor is masked per byte by `andi $t1,$t1,0x3FF` at `0x80015500`, inside the copy loop; destination cursor likewise masks at `0x80015514`. Flags are LSB-first, 0 literal / 1 reference. Decoder cursors/state persist across consecutive input chunks.
+
+Validated local output:
+- resource 6: compressed `0x33D2` → `0x6FF4`; decoded header +8 equals `0x6FF4`;
+- resource 13: compressed `0x3A20` → `0xC3B1`; begins with `VABp`;
+- selected pair `0x127/0x128`: `0x39C6E` / `0x6E86A` expanded bytes. Their internal structure and event meaning remain open.
+
+Next: inspect the decoded `0x127/0x128` block schema and trace the separate optional-object pointer list passed to `0x80019B80 → 0x80017530`. Do not repeat the dictionary-boundary analysis.
