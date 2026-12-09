@@ -1160,3 +1160,20 @@ This function proves that O+0x10 retains the source descriptor and that an expli
 ### Updated boundary
 
 The secondary map's 39 populated IDs 0xB0–0xD6 are the ones reached by all 38 currently observed descriptor keys (some duplicate resource IDs can be shared). The seven zero slots are not selected by any of these keys. Keep the distinction between an unused map slot and a branch sentinel.
+
+
+## Mandatory research workflow rule — document at first opportunity
+
+This is a hard project rule, not a preference:
+
+1. As soon as a new binary fact, corrected interpretation, confirmed address/data flow, or useful negative result is established, stop the current analysis and write it immediately to all three canonical documents:
+   - `docs/XA_SELECTOR_MANIFEST.md` — detailed evidence, addresses, data layouts, and limits;
+   - `docs/RESEARCH_STATUS.md` — current progress, closed items, and remaining work;
+   - `docs/HANDOFF.md` — concise next-session continuation point.
+2. Do not accumulate several findings before documenting them. One confirmed finding is enough to trigger a checkpoint.
+3. After writing, verify the resulting `main` HEAD and record its full commit SHA in the user-facing update. Only then resume analysis.
+4. If a finding is provisional, document it as `Open` or `Inferred`, with the exact missing proof. Do not delay documentation merely because its interpretation is incomplete.
+5. If a correction invalidates an earlier statement, explicitly mark the old statement as superseded/withdrawn in the same checkpoint; do not silently append contradictory claims.
+6. If a GitHub write fails or the branch moves, do not claim the result was saved. Retry against the current HEAD or report the blocker before doing more analysis.
+
+The next research task must never take priority over recording the result just established.
