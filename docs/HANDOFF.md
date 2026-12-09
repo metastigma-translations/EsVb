@@ -1825,3 +1825,12 @@ All 39 secondary resources now have their four P0 subregions decoded as counted 
 - Full frequency tables are in XA_SELECTOR_MANIFEST.md. Prior initial-record-only P0 count was a subset, not the full P0 stream coverage.
 
 Next: decode base-EXE bitstream helper 0x80015604 precisely and determine output payload/pixel format; investigate what triplet byte1/countdown and byte2/O+0x48 mean; trace which runtime state selects each P0 phase.
+
+
+## 2026-12-09 handoff: P2 codec is LZW-style; all 1,092 records decode to 6×24×16-bit images
+
+Use base-EXE VA 0x80015604 (not an overlay-relative function). It reads MSB-first bits from little-endian 32-bit words. Code width starts at 9; literals 0–255; 0x100=end, 0x101=width increase, 0x102=clear/reset; next dictionary code starts 0x103. Dictionary is prefix/suffix LZW-style. P2 sample streams do not use clear or width-increase commands.
+
+All 39 resources have 28 P2 intervals, for 1,092 total. Every interval decompresses without error to exactly 0x120 bytes; compressed size range 0x20–0xD4. That equals staging stride 0x120 and the 6×24 LoadImage rectangle at two bytes per pixel. P2 therefore stores compressed 16-bit 6×24 images. Exact image identity and VRAM coordinate mapping remain open.
+
+Next: map P2 index/ordinal to VRAM rectangle coordinates and correlate the P2 pieces with the P1 tuple selection. Do not assume these are the separate 16 image blocks in the root image section.
