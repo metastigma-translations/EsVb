@@ -1782,3 +1782,14 @@ The complete P0 data was parsed for all 39 secondary resources, all four subregi
 - The earlier “initial P0 record only” census remains a subset and is superseded as a whole-corpus reachability estimate by this complete sequence scan.
 
 **Open:** identify the semantic meaning of P0 triplet byte1 and byte2 / O+0x45 and O+0x48; decode the distinct 0x80015604 bitstream to exact 6×24 image payload lengths and pixel format; map runtime object/state selection of the four P0 phases.
+
+
+## 2026-12-09 checkpoint: P2 LZW-like decoder validated for all 1,092 image records
+
+- Boot decoder 0x80015604 reconstructed as an LZW-style prefix/suffix dictionary decoder. Source is read as little-endian 32-bit words, most-significant bit first; initial width 9, first free code 0x103; 0x100 ends, 0x101 grows code width, 0x102 resets dictionary/width.
+- Actual P2 record streams contain no reset/width-growth codes and remain 9-bit throughout.
+- Parsed 28 P2 intervals in each of 39 graphics resources (1,092 total). Every stream decoded successfully to exactly 288 bytes (0x120), with zero failures or size mismatches. Compressed sizes range 32–212 bytes.
+- This equals the caller's G+0x6E9C+0x120*counter staging slot and LoadImage rectangle 6×24 at 16 bits per pixel (6×24×2=288 bytes).
+- This closes the codec and output-layout question for the P2 path: each P2 interval is a compressed 6×24 16-bit image payload. Exact visual identity/VRAM mapping remains open; do not identify CLUT or palette roles without evidence.
+- Full instruction-level notes and validation scope are in XA_SELECTOR_MANIFEST.md.
+
