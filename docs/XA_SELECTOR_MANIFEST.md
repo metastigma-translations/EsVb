@@ -240,3 +240,33 @@ All three direct fixed-ID calls are in resource 1 and pass flags `1`. Their valu
 - Confirmed: the resource-3 command records interpreted by `0x8007A8F4` are populated from the 64-block staging data through this path; the selected pool pointer is exactly one of the two command areas already mapped by the interpreter.
 - Inferred only: the 36 path pointers identify alternative command-data sources. The semantic names of those paths, which source is chosen in a particular run, and the logical event labels of individual byte-27 XA operands remain open.
 - Still open: exact producer of resource-1 object field `+0x11B0`; actual command-block contents for the selected path index; and any indirect selector path beyond the exhaustive direct-JAL census.
+
+
+## Resource-1 command-table pointer investigation — 2026-12-09
+
+### Confirmed: initialization context and adjacent fields
+
+- Resource-1 setup entry at payload offset `0x0C30` (runtime VA `0x8006C9E8`) receives an input descriptor in `a0`, saves it in `s3), allocates a zeroed `0x8814)-byte global block through `0x80015FCC`, stores the block pointer at global `0x80098398`, and zero-fills it with `0x800300F0`.
+- The setup calls helper `0x8006D010` with the input descriptor pointer in the delay slot of the call. `0x8006D010` obtains that descriptor from global-block offset 0 and reads its two pointer fields at descriptor offsets 0 and 4, plus signed/unsigned halfwords at offsets `0x36`, `0x38`, `0x32), `0x34), `0x3A), `0x3C), `0x3E), `0x40), and a pointer at `0x44`. It constructs slot-0 and slot-1 object state at global-block offsets `0x288` and `0x2668`. The specific semantic labels of the descriptor fields are not established.
+- Resource-1 runtime routine `0x800728D0` (payload offset `0x6D18`) stores two adjacent pointers in its `a0)-based object: `object+0x11A8 = a1 + 4*word[a1+0]` and `object+0x11AC = a1 + 4*word[a1+4]`. It then consumes those two derived pointers in its processing loops. It does **not** store to `object+0x11B0`. No direct JAL caller of this routine was identified in the resource-1 disassembly; its call/dispatch relationship to the main initialization path remains open.
+- Resource-1 helper `0x8006D010` calls `0x8006D8D4` for the two object bases after constructing other pointer state. `0x8006D8D4` reads `object+0x11A8` and `object+0x11AC`; it does not initialize `object+0x11B0`.
+
+### Confirmed: all direct reads and direct immediate-store census
+
+- The resource-1 payload has exactly three direct load instructions using immediate offset `0x11B0`:
+  - payload offset `0x2850), runtime VA `0x8006E608`: reads the pointer while selecting a block via `object+0x148A`, then extracts header/record metadata at block offsets beginning `0x1D).
+  - payload offset `0x35CC), runtime VA `0x8006F384`: reads the pointer while selecting a block via a caller-supplied index.
+  - payload offset `0x37E4), runtime VA `0x8006F59C`: reads the pointer in the interpreter that advances the 32-byte command records.
+- Across the boot PS-X executable and all 703 populated `EPICA.BIN` payloads, a full aligned-instruction scan for direct memory-store instructions (`SW/SWL/SWR/SH/SB)) with immediate `0x11B0) found no hit.
+- The same scan found resource-1 direct stores only to the adjacent offsets `+0x11A8` at payload offset `0x6D58` (runtime `0x80072B10`) and `+0x11AC` at payload offset `0x6D7C` (runtime `0x80072B34`). These belong to the routine at `0x800728D0` described above. No `+0x11B0) store is present alongside them.
+- Therefore the direct-instruction evidence does not establish who populates the pointer consumed by the interpreter. A whole-structure copy, a generic copy/helper, a computed pointer alias, or a store through an indirect destination remains possible; none has yet been proven.
+
+### Inferred
+
+- `object+0x11B0) is a command-table base pointer: all three reads use it as the base of a 32-bit offset table whose selected entry points to a 0x40-byte block header and then 32-byte command records. This role is supported by the read-side arithmetic and interpreter, but the write-side source remains unknown.
+- The adjacent `+0x11A8)/`+0x11AC) fields are a distinct pair of indexed data pointers used by the initializer at `0x800728D0); their proximity does not prove that the command-table pointer shares their producer.
+
+### Open
+
+- Identify the writer or whole-object source that provides `object+0x11B0). Start from the descriptor passed to `0x8006C9E8`, global slot-object construction, and any generic memory-copy calls; do not infer this field from the adjacent `+0x11A8)/`+0x11AC) pair.
+- Establish how resource-1 routines at `0x8006E608), `0x8006F384), and `0x8006F59C` are reached, and which runtime object instance owns the pointer.
