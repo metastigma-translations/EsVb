@@ -270,3 +270,38 @@ All three direct fixed-ID calls are in resource 1 and pass flags `1`. Their valu
 
 - Identify the writer or whole-object source that provides `object+0x11B0). Start from the descriptor passed to `0x8006C9E8`, global slot-object construction, and any generic memory-copy calls; do not infer this field from the adjacent `+0x11A8)/`+0x11AC) pair.
 - Establish how resource-1 routines at `0x8006E608), `0x8006F384), and `0x8006F59C` are reached, and which runtime object instance owns the pointer.
+
+
+## Resource-1 command-table pointer writer resolved — 2026-12-09
+
+### Confirmed: apparent missing +0x11B0 store is a global-block-relative alias
+
+- Resource-1 global block pointer is `G = *(0x80098398)`. The two slot-object bases are `O0 = G+0x288` and `O1 = G+0x2668`.
+- Therefore `O0+0x11B0 = G+0x1438` and `O1+0x11B0 = G+0x3818`. These are the exact addresses written by helper `0x8006D010); the earlier scan for an immediate store offset `0x11B0) missed the aliases because the instructions are based on `G`, not on `O0/O1`.
+- In `0x8006D010), the input descriptor pointer is read from `G+0`. It reads the first table pointer from `descriptor+0`; for this table base `T0), it writes:
+  - `G+0x1430 = T0 + 4*word[T0+0]`;
+  - `G+0x1434 = T0 + 4*word[T0+4]`;
+  - `G+0x1438 = T0 + 4*word[T0+8]` (the command-table pointer at `O0+0x11B0`).
+- It then reads the second table pointer from `descriptor+4`; for base `T1), it writes:
+  - `G+0x3810 = T1 + 4*word[T1+0]`;
+  - `G+0x3814 = T1 + 4*word[T1+4]`;
+  - `G+0x3818 = T1 + 4*word[T1+8]` (the command-table pointer at `O1+0x11B0`).
+- Exact write instructions are resource-1 payload offset `0x12BC` / runtime VA `0x8006D074` for `G+0x1438), and payload offset `0x1310` / runtime VA `0x8006D0C8` for `G+0x3818`. The latter is the delay-slot instruction following `JAL 0x8006DAAC`.
+- This resolves the actual writer of both `object+0x11B0) fields: the descriptor's third offset entry for each slot's source table, normalized to an absolute pointer by `0x8006D010).
+
+### Confirmed: where the second descriptor table pointer is supplied
+
+- Resource-1 setup `0x8006C9E8) calls `0x8006CCF8) before calling `0x8006D010). The first routine receives the descriptor pointer unchanged and allocates a `0x30000)-byte block, then a `0x1D000)-byte block.
+- The first allocation result is stored at global `0x80098394). The second allocation result is stored into `descriptor+4` at resource-1 payload offset `0x0FB8` (runtime VA `0x8006CDD0`). Thus `descriptor+4` is not left null when `0x8006D010) dereferences it; it points to the second allocated table region.
+- The first descriptor table pointer at `descriptor+0` is supplied by the caller of the main-executable routine at runtime VA `0x80017098). That routine stores its incoming `$a1` at `[sp+0x10]`, initially clears `[sp+0x14]`, then passes `sp+0x10` to resource-1 entry wrapper `0x8006C7C0) at `0x8001745C). The called setup helper `0x8006CCF8) fills descriptor+4 before pointer normalization. The upstream producer/value domain for the incoming `$a1` remains to be traced.
+
+### Inferred
+
+- `descriptor+0` and `descriptor+4` are the per-slot source-table roots for the two command streams. The third 32-bit entry in each root is the source of the interpreter's command-table base pointer; the first two derived pointers are separate per-slot data tables.
+- The descriptor+4 pointer is allocated internally by `0x8006CCF8`, whereas descriptor+0 is provided by the caller through incoming `$a1`. The exact content-production path for both table regions is not yet fully described.
+
+### Open
+
+- Trace the producer of incoming `$a1` at the sole direct caller of `0x80017098` (boot EXE VA `0x8001B5DC`); resolve the data/table addressed by descriptor+0.
+- Inspect how `0x8006CCF8` fills or initializes its `0x1D000)-byte descriptor+4 allocation; resolve the second command stream's data contents.
+- Read concrete command blocks from both resulting table pointers and map byte-27 values to XA selector rows; do not assign event labels without source evidence.
