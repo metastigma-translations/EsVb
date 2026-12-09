@@ -712,3 +712,37 @@ The full 64-block scan found exactly 10 records with byte-26 opcode `3`. Each si
 1. Find the writer/populator of the four halfword lists at main-state offsets `0x14EE–0x152D`; confirm the valid list index range (reader indexes by `2*lh(object+0x148C)`).
 2. Trace the object/state conditions that select each list and block ID; keep block IDs distinct from XA selector IDs.
 3. Continue optional-object code-byte enumeration separately; the 34 static main code-byte values do not prove the full runtime set.
+
+
+## Resource-1 transition arrays: first-entry writer and next-block consumer resolved — 2026-12-09
+
+### Confirmed write sites and branch condition
+
+- Resource-1 update path at runtime VAs `0x80071180–0x80071244` uses object slot pointer `O) in `$s4` and per-stream transition state in `$s5=O+0x288`.
+- After checking update/active flags, it loads the parent pointer at `*(O+0)` and tests its halfword at `+0x3A`:
+  - If this halfword is zero, it reads the next transition from the two pointed-to arrays using `idx=lh(O+0x148C)`.
+  - If nonzero, it calls `0x8006F338` for stream 0 with arguments `(slot=0, block_index=1, initial_parameter=1)` at `0x800711F0`, then for stream 1 with `(1,1,1)` at `0x80071200`. It then resets the first elements of the four lists.
+- Exact writes through the descriptor-installed pointers:
+  - `0x8007120C`: load pointer `*(O+0x1760)` (slot 0 table A);
+  - `0x8007121C`: store signed halfword `-1` to `A0[0]`;
+  - `0x80071220`: load pointer `*(O+0x3B40)` (slot 1 table A);
+  - `0x80071228`: store `-1` to `A1[0]`;
+  - `0x8007122C`: load pointer `*(O+0x1764)` (slot 0 table B);
+  - `0x80071234`: store halfword `1` to `B0[0]`;
+  - `0x80071238`: load pointer `*(O+0x3B44)` (slot 1 table B);
+  - `0x80071240`: store `1` to `B1[0]`.
+- Therefore the first entry in each per-stream list is explicitly initialized/reset as `A[0]=-1` (no next-block sentinel) and `B[0]=1` (initial parameter value) in this branch. This proves these four pointers are not passive descriptor metadata; the overlay writes through them at runtime.
+- The four pointer fields themselves were previously resolved in `0x8006C9E8`: slot 0 A/B point to `state+0x14EE/+0x14FE`; slot 1 A/B to `state+0x150E/+0x151E`.
+
+### Confirmed consumer path
+
+- When the parent halfword test is zero, the updater reads `idx=lh(O+0x148C)`, then signed `A[idx]` through `O+0x14D8` and unsigned `B[idx]` through `O+0x14DC` at `0x800711A0–0x800711B8`.
+- It calls `0x8006F338(slot=0, block_index=A[idx], initial_parameter=B[idx])` at `0x800711BC`. If that call returns zero/success, it increments `O+0x148C` at `0x800711CC–0x800711D8`. Thus the table index is consumed sequentially and advances only on a successful block selection.
+- Other readers of the same pointer pair are `0x8006F730/0x8006F75C` and `0x80070208/0x80070224`; none of the immediate field references in resource 1 imply stores to the four arrays besides the runtime pointer writes at `0x8007121C/0x80071228/0x80071234/0x80071240` found in this pass.
+- Do not confuse these arrays with the resource-1 object fields at its own offsets `+0x14EE/+0x14FE` written by `0x8006E68C` / `0x8006F08C`; those are distinct addresses (object base differs from global-state base).
+
+### Open
+
+1. Determine whether any code path writes entries beyond index 0 in the four 8-halfword lists at `state+0x14EE–0x152D`, or whether other table sources are copied through generic helpers.
+2. Establish what parent header halfword `*(O+0)+0x3A` represents and which runtime conditions drive the sentinel-reset branch. Keep the field unnamed until proven.
+3. Continue optional-object code-byte and command-state selection work; do not treat the first-entry reset as a complete description of the list.
