@@ -3393,3 +3393,40 @@ This handler has the same frame shape and calls `0x80048734` to read the selecte
 - **Closed:** slot 27 replaces B bits 0–4 and clears bit 5; its VAB backing record remains unchanged.
 - **Open/anomalous:** slot 28 has no local call to the packed-field decoder, initializes only two repacker fields, and then passes the incomplete structure to `0x80045D30`. The valid range of selector byte `record+0x1A` is not yet known, so reachability of slot 28 is also unproven.
 - **Next:** trace all producers/callers of `record+0x1A` and establish its possible runtime values. This determines whether slot 28 is reachable before its undefined-looking repacker input can have runtime significance. Then inspect slot 29 / `0x800462C4` separately; it is a distinct handler with its own local bounds/flag logic.
+
+
+## 2026-12-09 correction: record+0x1A is the raw byte immediately following selector 'b'; no index-range guard exists in the dispatch path
+
+### Exact parser-to-record producer chain
+
+The previous note described the +0x1A source as the incoming selector value but did not identify precisely which stream byte it is. The caller chain now establishes the exact source:
+
+1. `0x80043D94` routes a high-nibble `0xB0` control byte to table slot 4 / `0x80046684`.
+2. `0x80046684` reads the next stream byte through the current cursor stored at the selected subrecord +0, advances that cursor by one, then dispatches based on the selector byte passed in `a2`.
+3. For selector byte `0x62` (ASCII `b`), it loads the function pointer at table slot 11 (`0x800455D4`) and calls it with:
+   - `a0`: VAB slot index;
+   - `a1`: subrecord index;
+   - `a2`: the just-read byte following the `b` selector.
+4. `0x800455D4` stores the low byte of `a2) into the selected record +`0x1A` at `0x80045690), unless the record's +`0x1B` mode selects one of its other branches.
+
+This confirms that record +0x1A is a one-byte value embedded immediately after the `b` selector in the SEQ stream. It is not an index synthesized from the subrecord number or table slot.
+
+### Dynamic use and missing bounds validation
+
+- The repeated path in `0x80044DB4` reads record +`0x1A` at `0x80045028` and uses it to form `0x8006A96C + index*4`; the loaded function pointer is called via `jalr` at `0x800450C8`.
+- The alternate path reads record +`0x1A` at `0x800450EC`, forms the same base-plus-index address at `0x80045180–0x8004518C), and calls via `jalr` at `0x80045194`.
+- Neither branch checks that the byte is below 20 before reading the pointer. The producer `0x800455D4` also stores the byte without a range comparison in the normal assignment branch.
+- The second-bank pointer array occupies exactly 20 entries (slots 17–36, `0x8006A96C–0x8006A9B8`). Thus values 0–19 select those entries; larger byte values would address beyond the documented array unless another input-level restriction is present. No such restriction is established in the traced parser/callback path.
+
+### Consequence for slot 28 reachability
+
+- Slot 28 is selected by index 11 (table address `0x8006A998), handler `0x80046214`.
+- The parser/callback machinery can route to this entry if the byte immediately following selector `b` is 11. The static code contains no bounds guard that rejects it.
+- Whether any actual VAB/SEQ payload uses index 11 has **not** yet been proven. Do not mark the slot runtime-reachable from real content until the source SEQ streams are decoded and scanned for `b, 0x0B` pairs in the relevant grammar.
+- This remains the next evidence requirement for resolving whether slot 28's incomplete local repacker input is an executable content path or a dormant/invalid table entry.
+
+### Updated open/closed ledger and next action
+
+- **Closed:** exact source byte for record +0x1A; parser cursor advance; sole confirmed producer store; both dynamic consumers; exact pointer arithmetic; absence of local 0–19 range validation.
+- **Open:** actual byte values following selector `b` in the nine loaded SEQ payloads; whether index 11 occurs in valid content; behavior of out-of-range values; semantic meaning of the 20 second-bank callbacks.
+- **Next:** extract/decode the nine SEQ payloads referenced by selectors 0x08–0x10 and scan the actual command stream to collect every `b` argument value. Use that corpus to establish the valid index set and determine the runtime reachability of slot 28 before labeling the anomaly as live or dormant.
