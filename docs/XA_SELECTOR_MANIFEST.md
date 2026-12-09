@@ -1705,3 +1705,36 @@ P2 RECT = {
 Closed: root image RECT arithmetic, ordinal source/increment behavior, P2-vs-root nominal atlas separation, and full byte-level comparison.
 
 Open: inspect how the graphics library packs RECT X values for ordinals 30–31; identify the role of the 16×1 strip from an actual consumer; identify visual object names only after matching rendered assets/geometry.
+
+
+## P0 triplet repeat count/XOR field and base LoadImage dispatch boundary — 2026-12-09
+
+### P0 triplet byte 1 is the P1-helper repeat count encoding
+
+Resource-1 P0 reader raw offsets 0xA888–0xA8F0:
+- When object field O+0x45 is nonzero, the parser skips loading a new P0 triplet and proceeds directly to the P1/P2 helper call at raw 0xA8F0.
+- When O+0x45 is zero, it advances P0 cursor O+0x46 by 3, reads the next triplet byte 1 at raw 0xA8B4, shifts it right by one at 0xA8BC, and stores the result in O+0x45 at 0xA8C0.
+- Before calling helper raw 0x81BC / runtime VA 0x80073F74, it decrements O+0x45 at 0xA8E8–0xA8EC. The helper is called on both the newly selected record and subsequent repeat updates.
+- Therefore byte1 encodes the number of P1-helper passes as byte1 >> 1 for the current P0 triplet: the initial pass happens immediately, and the remaining countdown causes the subsequent passes before another P0 triplet is consumed. In the static corpus all byte1 values are even, so the low bit carries no observed information.
+- Observed byte1 counts across 1,084 records: 0x02=34, 0x04=432, 0x06=516, 0x08=18, 0x0A=84; corresponding helper pass counts are 1,2,3,4,5. Do not call this a frame duration or animation delay without higher-level scheduling proof.
+
+### P0 triplet byte 2 is an XOR modifier consumed by P1 geometry helper
+
+- P0 parser reads triplet byte 2 at raw 0xA8C8 and stores it in object slot O+0x48 at raw 0xA8D4.
+- P1/P2 helper raw 0x81BC reads object byte O+0x49 at raw 0x8310 and O+0x48 at raw 0x8340, XORs them at raw 0x8348, and saves the result for subsequent per-tuple branch/geometry processing.
+- Thus P0 triplet byte 2 is not unused padding: it acts as an XOR modifier on the per-object flag byte O+0x49 in the helper. Across all 1,084 P0 triplets in the 39-resource static corpus, byte 2 is zero, so it leaves O+0x49 unchanged for every currently observed resource record.
+- Keep the field semantically unnamed beyond the proven XOR-modifier role; byte-level evidence does not establish a named animation/material meaning.
+
+### Base EXE LoadImage wrapper leaves RECT coordinates to a runtime callback
+
+- Resource-1 helper 0x80073E20 calls base-EXE VA 0x80031348 (boot image offset 0x21348) with a0=RECT*, a1=image_data*.
+- Wrapper 0x80031348 stores these pointers unchanged in s0/s1, calls 0x80031104 at boot offset 0x21368 with a static descriptor pointer 0x80011E68 and the original RECT pointer, then loads an indirect function pointer from global dispatch structure at 0x8005C26C+8. The dispatch context is loaded from 0x8005C26C+0x20; the original RECT pointer is passed as a1 and the image data pointer as a3 to the indirect callback.
+- No coordinate mask such as andi x,0x3FF, saturation, or wrap is present in wrapper 0x80031348. The routine forwards the original RECT pointer to the runtime callback.
+- 0x80031104 performs a mode-dependent bounds/rectangle check against a runtime state structure and may branch to its failure/error path; it does not rewrite the caller's RECT in the inspected instructions. The current callback pointer and its implementation were not resolved from the static boot image.
+- Consequently, root ordinals 30–31 produce mathematical RECT X values in/above the 0x400 band, and the static wrapper contains no explicit X mask. Whether the runtime callback rejects, masks, wraps or otherwise handles those coordinates remains Open. Do not claim that such uploads succeed or wrap.
+
+### Open
+
+1. Resolve initialization and target of the indirect LoadImage callback at global structure 0x8005C26C+8; determine actual behavior for root ordinal 30–31.
+2. Identify the semantic role of P0 triplet byte1/repeat count and byte2/XOR modifier from a caller/state context; do not overname the fields.
+3. Continue tracing O+0/P0 subregions and O+8/P2 records to object/update consumers; current helper confirms the linked P0→P1→P2 chain.
