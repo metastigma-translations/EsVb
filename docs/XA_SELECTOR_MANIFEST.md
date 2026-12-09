@@ -2258,3 +2258,32 @@ State-7 stack:
 **Next:** trace consumers of the per-port mouse X/Y bytes and the descriptor `+8` repeat/state outputs; resolve their signedness and update cadence. Separately search for any actual `B0:15 PAD_init2` / `B0:16 PAD_dr` call sites rather than assuming this program uses them. Keep direct EXE behavior separate from BIOS ROM implementation.
 
 **Progress:** overall technical documentation remains **76%**. The report-type distinction is now documented, but downstream mouse consumers and the complete PAD input track are still open.
+
+
+## 2026-12-09 checkpoint: PAD repeat output, mouse-coordinate consumers, and unused PAD helper wrappers
+
+### Confirmed — repeat/state output at descriptor +8
+
+- In `0x80013190`, descriptor field `+8` is cleared at the beginning of each valid-status mapper pass. If the current active-high button state differs from the saved prior state at descriptor `+0x18`, the mapper copies the new state to the `+8` destination immediately, loads the initial countdown from `0x80053554` (`0x10`), and clears the second counter.
+- If the button state stays unchanged, the first counter is decremented once per mapper invocation. After it reaches zero, the mapper emits the current button state through descriptor `+8` and loads the repeat counter from `0x80053555` (`0x04`). Subsequent unchanged invocations decrement that counter; after it expires, the state is emitted again and the counter is reloaded. This is a delayed, periodic repeat-state output, not the raw current-state or rising-edge field.
+- For PAD 1, descriptor `+8` points to `0x80063AAE`. Direct consumer reads occur at `0x8001AC98` and `0x8001AD74`; the former checks `0x80063AAE & 0x0040` as a repeat condition and separately checks `0x80063AB6 & 0x0020` for a newly pressed edge. Under the standard digital-pad bit map, these correspond to Cross-held/repeat and Circle-new-press respectively.
+- PAD 2's `+8` destination is `0x80063AB2`; no direct absolute read of that halfword was found in the complete PS-X EXE scan. Preserve this as a negative static-xref result, not proof it is never accessed indirectly.
+- The timer units are mapper invocations. The exact wall-clock/frame duration depends on how often the boot checker runs; do not convert the 0x10/0x04 counters into milliseconds without a separately proven cadence.
+
+### Open — mouse X/Y bytes
+
+- The mapper writes mouse X/Y bytes indirectly through the descriptor table to `0x80063AAC` / `0x80063AB4` (PAD 1) and `0x80063AB0` / `0x80063AB5` (PAD 2). The values are copied unchanged from raw bytes `record[4]` / `record[5]`, so the mapper itself does not sign-extend them.
+- A full direct absolute-address scan found no code load from these four coordinate globals; the only literal occurrences are their pointer values in the descriptor table. Their downstream consumer and signed interpretation therefore remain unproven.
+- The alternate accessor `0x80013340` reads raw `record[4]` / `record[5]` and stores them into two 16-bit output words only when the status is zero and ID1's high nibble is 1. It has no direct `JAL` caller or aligned literal function pointer in the inspected PS-X EXE. It is consistent with a mouse-motion accessor, but a live caller is not established.
+
+### Confirmed — BIOS PAD_init2 / PAD_dr wrappers are not used by a found static caller
+
+- `0x8002FF48` is the BIOS `B0:15 PAD_init2` wrapper; `0x80041F08` is the BIOS `B0:16 PAD_dr` wrapper. Neither has a direct `JAL` caller or aligned literal function pointer in the supplied executable.
+- The `B0:14 StopPAD2` wrapper at `0x8002FF38` likewise has no direct `JAL` caller or aligned literal pointer in the scanned image.
+- Consequently, the confirmed active input setup remains `B0:12 InitPAD2` followed by `B0:13 StartPAD2` inside `0x80013150`; do not attribute the application's parsed buffer fields to the hidden `PAD_init2/PAD_dr` API.
+
+**References:** PSX-SPX, BIOS Joypad Functions (B0:12–B0:16 and ChangeClearPAD): https://psx-spx.consoledev.net/ps1/kernelbios/joypad-functions/ ; PSX-Wiki, Controller Protocol (digital button bit assignments and active-low convention): https://psx.wiki/hardware/controller/protocol/ .
+
+**Next:** trace the cadence/callers of `0x80012D80` to express the 0x10/0x04 debounce/repeat counters in update cycles; investigate whether the mouse coordinate fields or `0x80013340` are reached through computed pointers outside the direct-call census. Do not assign signed-coordinate behavior or claim mouse support is live until a consumer/caller is identified.
+
+**Progress:** overall technical documentation remains **76%**. The PAD report formats and repeat logic are resolved; mouse-motion use/reachability and the full polling cadence remain open.
