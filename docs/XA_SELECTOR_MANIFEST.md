@@ -1195,3 +1195,28 @@ The next research task must never take priority over recording the result just e
 - Result of this pass: no P0 or P2 consumer has yet been confirmed in the inspected resource-1 object-slot paths. This is a scoped negative result, not proof that no consumer exists: P0/P2 may be consumed by other overlays, boot code, or helper paths reached indirectly.
 - Next search should pivot to other overlays/boot paths and use proven object-slot base aliases; do not repeat the raw-`0x18E94` static-copy false lead.
 
+
+
+## P0 auxiliary subtable: four-entry relative-offset directory shape validated across all 39 resources — 2026-12-09
+
+### Byte-level structure (semantics still open)
+
+- The copied auxiliary block has P0 base at its first relative root, stored as object slot pointer O+0. Define P0 as the byte interval from its root offset up to P1's root offset.
+- In every one of the 39 decoded secondary resources, the first four little-endian halfwords at P0 are four strictly increasing byte offsets relative to P0 base.
+- The four section starts and their inferred interval ends (next start; final end = P1 root) all lie within the P0 region. Thus the first four halfwords form a four-entry relative-offset directory for four contiguous P0 subregions.
+- Validated layouts:
+  - 35 resources use P0 length 0x60 and offsets (0x08,0x1B,0x2E,0x47) — this group includes the common layout.
+  - Resource 0xC5 uses P0 length 0x44 and offsets (0x08,0x18,0x28,0x35).
+  - Resource 0xC8 uses P0 length 0x6C and offsets (0x08,0x1B,0x2E,0x4D).
+  - Resource 0xCB uses P0 length 0x5C and offsets (0x08,0x1B,0x2E,0x44).
+- The first subregion begins at P0+8, immediately after the four halfword directory. Example resource 0xB0: P0=0x08, P1=0x68, P0 length=0x60, offsets (8,27,46,71), giving subregion boundaries [8,27), [27,46), [46,71), [71,96).
+- This establishes a four-subregion directory, but does not yet identify whether its contents are render parameters, material/texture associations, collision metadata, or another class. Do not assign semantic names or record types until a consumer is found.
+- The previous generic statement "P0 has variable boundaries/contents" is refined: its top-level boundary and four relative subregion starts are now known across all 39 resources. The actual field formats inside each of the four subregions and all consumers remain open.
+
+### Current auxiliary status
+
+| Pointer | Structural result | Runtime consumer |
+|---|---|---|
+| O+0 / P0 | four relative-byte-offset subregions; 39/39 bounded | not yet confirmed |
+| O+4 / P1 | 4-byte directory to 4-byte signed-coordinate tuples | 0x800780A4; textured-quad packet builder |
+| O+8 / P2 | 28-entry relative byte-offset directory | not yet confirmed |
