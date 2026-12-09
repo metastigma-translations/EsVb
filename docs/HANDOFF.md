@@ -2365,3 +2365,19 @@ Overall technical documentation remains **76%** under the existing ten-track equ
 **Conclusion:** the repeat/debounce unit is definitively a PAD-mapper invocation. A representative boot path batches up to 12 active per-record contexts into one checker pass; neither “one per frame” nor a fixed rate is supported.
 
 **Next:** continue classifying the remaining direct checker call sites by outer owner and gate state, then inspect whether any proven steady-state update caller supplies a frame-synchronous cadence. Keep the 76% overall project progress unchanged until the input research track itself closes.
+
+
+## 2026-12-09 correction: the 0x80019B7C retry loop calls the PAD mapper again through 0x80019CE8
+
+**Supersedes the preceding statement that the 0x80019BF4–0x80019C44 retry/update loop does not invoke 0x80012D80 again.**
+
+- The initial invocation of 0x80019B7C calls 0x80012D80 at 0x80019BEC.
+- After the object-update helpers, 0x80019B7C reads halfword object+0x19E at 0x80019C2C and compares it with value 1 in s1. If equal, it exits the loop. If not equal, it calls 0x80019CE8 at 0x80019C3C, then jumps back to 0x80019BF4 at 0x80019C44.
+- Helper 0x80019CE8 itself calls 0x80012D80 at 0x80019D3C, after its reset/setup and 0x80014A98 call. Therefore each retry pass contributes another PAD-mapper invocation.
+- The jump target is 0x80019BF4, not the function entry at 0x80019B7C. The initial 0x80019BEC call occurs once per 0x80019B7C invocation; each subsequent not-yet-complete retry adds one call through 0x80019CE8 / 0x80019D3C.
+- 0x80028F2C still scans 12 records and includes a context only when that record's byte +0x56 equals 1. It then invokes 0x80019B7C once for the prepared context array. For each included context, total mapper calls are therefore 1 + the number of retry passes taken before object halfword +0x19E becomes 1.
+- The previously reported 0–12 count describes only the initial 0x80019BEC entries for the 0–12 prepared contexts. It is not the total mapper-call count for one 0x80028F2C pass. No fixed retry bound or wall-clock/frame duration has been established.
+- The reliable unit remains **one invocation of 0x80012D80 / 0x80013190**, not one frame. A single outer context pass may incur multiple mapper ticks while its object state is still pending.
+- No high-level meaning is assigned to object+0x19E; its tested value and loop condition are confirmed, but the semantic state name is still open.
+
+**Next:** determine what writes object+0x19E and what event/state transition makes it equal 1; then bound the retry loop and its relation to the input sampling cadence. Keep the 12-slot batch count separate from per-context retries.
