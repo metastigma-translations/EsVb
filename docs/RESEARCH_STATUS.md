@@ -3305,3 +3305,26 @@ A and B remain raw packed fields; no semantic names are assigned.
 | 23 | `0x80045E94` | A bits 4–7 | Preserve A bit 15 |
 
 **Next:** trace slot 24 / `0x80045F44`, which writes the incoming byte into intermediate +0x04 (A bits 0–3), then continue with the B-side field handlers.
+
+
+## 2026-12-09 checkpoint: second-bank slot 24 replaces A's low nibble
+
+### Slot 24 / handler 0x80045F44
+
+- Uses the same guarded VAB record read/write pair as slots 21–23: `0x80048734` reads the selected 24-byte logical entry into local `sp+0x4C), and `0x80049404` writes it back unchanged.
+- Reads the packed caller halfwords A/B at incoming stack locations `sp+0x5C` and `sp+0x5E`, decomposes them with `0x80045CD4`, and repacks them through `0x80045D30`.
+- Its delay-slot store writes the extra caller byte from `$s3` (loaded from incoming `sp+0x70)) to intermediate offset `+0x04`.
+- Offset +0x04 is `A & 0x0F`; consequently the callback replaces A bits 0–3 with the low nibble of the extra caller byte.
+- It does not override intermediate flag +0x0A; A bit 15 is preserved. All other A/B fields and B flags are reconstructed from their extracted values.
+- No additional SPU hardware side effect is observed.
+
+### Updated packed-field callback matrix
+
+| Slot | Handler | Replaced packed field | A bit-15 behavior |
+|---:|---:|---|---|
+| 21 | `0x80045C24` | A bits 8–14 | Force 1 |
+| 22 | `0x80045DD4` | A bits 8–14 | Preserve |
+| 23 | `0x80045E94` | A bits 4–7 | Preserve |
+| 24 | `0x80045F44` | A bits 0–3 | Preserve |
+
+**Next:** trace slot 25 / `0x80045FF4`, which writes a replacement value into B bits 6–12 and clears B bit 15; compare with slot 26, which appears to set that flag.
