@@ -902,7 +902,7 @@ These FT4 findings do not resolve the primitive type or field meanings of the te
 - `0x80014E14(index, destination)` selects an 8-byte descriptor from `0x80063AF8 + index*8`, computes an LBA from `descriptor[0] >> 11` plus base `0x80065AF8`, stores `descriptor[1]` as remaining transfer length, installs `0x80014D18` as the `CdReady` callback, and enters state 6.
 - `0x80014D18` handles `CdReady` status 1 and copies data from the CD sector buffer to destination RAM using `0x8003E2B8` in 0x800-byte chunks. It updates destination/remaining-length globals and ends with `CdlNop` when only the final tail remains.
 - `0x80014B48` is a distinct generic CD data state machine. Its setup issues `CdlSetmode(0x0E, mode 0xA0)`, `CdlSetloc`, and `CdlReadN(0x06)`, using `CdSync` polling. Its cleanup removes the callback and sends `CdlPause`. This is not the CD-XA audio `CdlReadS` + `SPUCNT.bit0` route.
-- `0x80014F18` interprets queue descriptor type 1 as a raw resource load (`0x8001479C`), type 3 as compressed (`0x800148FC`), and type 4 as a generic range-stream request (`0x80014E14`). The queue descriptor is 8 bytes: destination pointer, u16 resource/range index, s16 type.
+- `0x80014F18` interprets queue descriptor type 1 as raw (`0x8001479C`), type 3 as compressed/LZSS (`0x800148FC`), type 2 as raw asynchronous CD sectors (`0x80014FDC` / callback `0x80014D18`), and type 4 as a generic range request (`0x8001507C`). The queue descriptor is 8 bytes: destination pointer, u16 resource/range index, s16 type.
 - `0x80015148` constructs the queue; its only direct caller is `0x80017D10`, which supplies two type-2 descriptors, not type 4. A type-4 producer and runtime path remain open.
 - The reader could potentially supply MDEC data, but there is currently no verified link from the MDEC XA extents 3–5 to the reader's range descriptors or queue. Do not label this path a video player.
 
@@ -1395,3 +1395,26 @@ The external PSXRecomp method comparison is recorded in `docs/PSXRECOMP_REFERENC
 3. Map command-record byte-27 XA operands to selector IDs/channels/ranges and keep event labels unassigned until the records prove them.
 
 The old 1 KiB wrap-boundary concern is closed; the earlier note is superseded by `docs/XA_SELECTOR_MANIFEST.md`.
+
+
+## 2026-12-09 correction: queue type 2 is raw CD copy, not LZSS
+
+The previous checkpoints that described type-2 descriptors as invoking `0x800148FC` and `0x800153C8` are incorrect. They did not account for MIPS branch delay slots in dispatcher `0x80014F18`.
+
+**Confirmed dispatch:**
+- type 1 → `0x8001479C`;
+- type 3 → `0x800148FC` (compressed/LZSS);
+- type 2 → `0x80014FDC` (raw CD-sector callback `0x80014D18`);
+- type 4 → `0x8001507C` range path.
+The delay-slot constants are `v0=3` at `0x80014F8C`, `v0=2` at `0x80014FA8`, and `v0=4` at `0x80014FD8`.
+
+Type-2 setup derives the raw starting LBA from directory dword[0] >> 11 + base `0x80065AF8`, stores dword[1] as the raw byte count, then reads 0x800-byte sectors through `0x8003E2B8` into the queued destination. A partial tail is transferred by word count. This path does not call the LZSS initializer or decoder.
+
+Consequences:
+- `0x80017C64` queues both resource IDs `n` and `n+1` as raw type-2 payloads into `*(state+0x138C)` and `state+0x53FB4`.
+- `0x8006CCF8` also registers its `0x1D000)-byte buffer as a raw type-2 destination; it is not an LZSS output buffer.
+- For code byte `0x0F`, resource IDs `0x127/0x128` have raw directory sizes `0x6320/0x1B630`, fitting the `0x8400/0x1D000) destination capacities. The previously calculated LZSS sizes `0x39C6E/0x6E86A` are invalid for this type-2 path and are withdrawn.
+- Consumer confirmed: resource-1 `0x80079B84` calls `0x80072AD0` with `a1=state+0x53FB4`. The parser uses the first two dword offsets to populate object fields `+0x11A8` and `+0x11AC`; the `+0x11B0` command-table base remains the third pointer produced by `0x8006D010`.
+- LZSS wrap findings remain valid for actual type-3 calls, including startup resource 6. Do not apply that decoder to the code-byte resource pair.
+
+**Open:** parse the raw `0x127/0x128` structures and trace the separate optional-object code-pointer list; continue mapping command byte-27 values to XA selectors.
