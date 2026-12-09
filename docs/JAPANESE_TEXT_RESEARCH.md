@@ -67,7 +67,7 @@ These are resource classifications, not counts of individual strings. The 144 co
 - IDs357–406 have 68 pointers each; ID407 has 83; ID408 has 77.
 - Total: **52 banks / 3,560 records**.
 
-The dumper/inserter preserves each one-byte prefix and suffix. It rebuilds the complete BE16 table when a translation changes length.
+The dumper/inserter preserves each one-byte prefix and suffix. It rebuilds the complete BE16 table when a translation changes length. Text encoding is CP932; the codec itself supports all 66 Russian letters, but the original font table still needs the ID5 bitmap extension documented in `docs/RUSSIAN_FONT_SUPPORT.md`.
 
 ## 5. Verified insertion format B: IDs120–175, story/event block banks
 
@@ -90,7 +90,7 @@ Corpus results:
 
 The two locked cases are in ID120: one block is unterminated and ends with CR/LF; one one-byte block contains only NUL. The inserter preserves both byte-for-byte. An unusual suffix after the first NUL in ID172 is also preserved rather than normalized.
 
-The meaning of the three-byte per-block prefix is not assigned. It is treated as opaque metadata and never altered. The 56-resource parser was validated in full; the dumper/inserter preserves record count and recalculates the BE16 block offsets after text expansion.
+The meaning of the three-byte per-block prefix is not assigned. It is treated as opaque metadata and never altered. The 56-resource parser was validated in full; the dumper/inserter preserves record count and recalculates the BE16 block offsets after text expansion. The text encoder uses CP932 and accepts Cyrillic; display in the original executable requires the corresponding glyph bitmaps in resource ID5.
 
 ## 6. Verified insertion format C: 26 nested LE32/LE16 text banks
 
@@ -188,6 +188,8 @@ Supported commands:
 - Nested banks: `validate-nested-le16`, `dump-nested-le16-range`, `insert-nested-le16-range`.
 - Inventory: `scan`.
 
+The tool uses CP932 and can encode the complete Russian alphabet, including Ё/ё. The exact mapping is covered by `tools/japanese/tests/test_cyrillic_cp932.py`. This text-byte support does not create bitmap glyphs; see `docs/RUSSIAN_FONT_SUPPORT.md`.
+
 Each JSON dump includes the source resource SHA-256. Inserters reject stale dumps, preserve opaque fields, keep the pointer count fixed, recalculate the relevant pointer tables, and write into a new work directory rather than modifying the source work directory. Event records classified as `empty` or `locked` are retained without translation.
 
 
@@ -210,7 +212,7 @@ The combined three supported families contain **7,920 editable CP932 records** (
 
 ## 10. Limits and next research steps
 
-1. **CP932 is not a Russian output codec.** Cyrillic letters cannot be represented in CP932. Before a Russian translation build, map the game's font/glyph indices and create an explicit, verified byte-to-glyph codec. Do not insert CP1251 or arbitrary bytes.
+1. **CP932 already encodes Russian.** The 66 letters map to byte pairs `8440–8460`, `8470–847E` and `8480–8491`. The missing piece is the original ID5 glyph bitmap mapping; see `docs/RUSSIAN_FONT_SUPPORT.md`. Until ID5 is extended, the original renderer maps these characters to glyph 0. Do not use CP1251 or arbitrary byte substitutions.
 2. The three inserters support only IDs357–408, 120–175, and the 26 nested resources listed above. Other confirmed text families remain read-only.
 3. Next executable research target: map pointer/index references to the static pools in `SLPS_014.65`, especially offsets `0x0ACC–0x0231C` and the glyph table around `0x4B0C8`.
 4. Then inspect ID0–3 resource pointer/index tables and the mixed formats in IDs413–418/480.
@@ -410,3 +412,8 @@ Ready-to-run Windows scripts and Russian instructions are committed under `tools
 All scripts run relative to the repository root and expect the original `EPICA.BIN` there. They refuse to overwrite existing work/output directories. The Windows workflow was exercised end-to-end on a copy of the original container: 52 + 56 + 26 dumps, chained no-op insertion, container repack, second unpack, all three validators, and 8/8 regression tests passed. The no-op output SHA-256 matched the original.
 
 The inserter still uses CP932. Cyrillic output is not supported until the game's glyph mapping is established; do not use CP1251 or manually substitute bytes.
+
+
+## 12. Russian font mapping checkpoint
+
+The full CP932 Cyrillic path and ID5 resource-extension layout are recorded in `docs/RUSSIAN_FONT_SUPPORT.md`. This supersedes the earlier incorrect statement that CP932 cannot encode Russian: the existing text encoder already supports all 66 letters. The original ID5 lookup table currently maps those 66 code positions to glyph 0. The proposed extension adds 66 12×13 1bpp glyphs with IDs 1470–1535 and fits in the existing 0xF000 font buffer. Runtime rendering remains untested until actual glyph artwork is inserted.

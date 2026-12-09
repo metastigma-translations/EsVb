@@ -3460,3 +3460,23 @@ This correction supersedes the earlier sentence claiming that the SEQ call recei
 ### Consequence for the pending SEQ scan
 
 For selectors 0x08–0x10, the actual SEQ command stream to scan is the expanded triplet[0] resource beginning at its `pQES` offset +0x0C. The raw triplet[1] resource is a VAB body and must not be scanned as if it were the SEQ command stream. The opened VAB handle is runtime state, not an input buffer pointer.
+
+## 2026-12-10 checkpoint — CP932 Cyrillic and ID5 font extension
+
+### Confirmed
+
+- Python CP932 encodes and decodes the complete 66-letter Russian alphabet (including Ё/ё). Exact byte pairs: uppercase `0x8440–0x8460`; lowercase `0x8470–0x847E` and `0x8480–0x8491`. The current text-tool encoder successfully inserted a 66-letter Russian test string into real resources in all three supported families (ID357 BE16, ID120 event BE16, ID488 nested LE32/LE16) and parsed it back.
+- The parser at `0x8001F1CC` routes lead byte `0x84` through its existing two-byte path and calls `0x8001EDF4`. For this lead byte, the table indices are `564–596` for uppercase and `612–644` for lowercase.
+- In original ID5's 7,168-entry primary LE16 map, all 66 corresponding cells currently equal glyph ID 0. ID6's cells are also zero, but ID6 has no established static consumer.
+- ID5 has 1,470 primary glyph records (26 bytes each), a 0xF000-byte allocated destination and an expanded size of 0xE6B4. A 66-glyph extension adds 0x6B4 bytes and yields 0xED68, still 0x298 bytes below the allocation capacity.
+- A structural placeholder patch assigned glyph IDs 1470–1535, shifted the optional secondary section by 0x6B4 and updated header offsets to 0xD418 / 0xD530 / 0xD930 / 0xED68. Existing primary data and the entire secondary section remained byte-identical; LZSS encode/decode round-trip passed. Placeholder glyphs are blank, so this is not a visual/gameplay test.
+- A committed regression test checks all 66 CP932 byte pairs, including Ё/ё.
+
+### Open
+
+- Produce and inspect the 66 actual 12×13 1bpp glyph images; verify bit orientation and baseline against existing ID5 characters.
+- Apply those images to ID5, recompress resource 5, repack EPICA.BIN and test the original executable in an emulator.
+- Integrate either the faithful ID5 bitmap path or a CP932-to-Unicode/TTF path in the native port. The current EsVb Git tree contains only research documents/tools and no port runtime source, so no renderer code has been patched.
+- Continue mapping the other confirmed but currently read-only text pools and SLPS_014.65 static strings.
+
+Detailed layout, formulas and both port strategies: `docs/RUSSIAN_FONT_SUPPORT.md`.

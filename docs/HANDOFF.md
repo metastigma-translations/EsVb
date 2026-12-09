@@ -3430,3 +3430,25 @@ This correction supersedes the earlier sentence claiming that the SEQ call recei
 ### Consequence for the pending SEQ scan
 
 For selectors 0x08–0x10, the actual SEQ command stream to scan is the expanded triplet[0] resource beginning at its `pQES` offset +0x0C. The raw triplet[1] resource is a VAB body and must not be scanned as if it were the SEQ command stream. The opened VAB handle is runtime state, not an input buffer pointer.
+
+## 2026-12-10 handoff — Russian font path
+
+### Closed / confirmed
+
+- The earlier claim “CP932 cannot encode Cyrillic” is withdrawn. CP932 contains all 66 Russian letters including Ё/ё. Uppercase codes are 0x8440–0x8460; lowercase codes are 0x8470–0x847E and 0x8480–0x8491.
+- Text parser 0x8001F1CC routes lead byte 0x84 through its existing double-byte path and calls 0x8001EDF4.
+- The resulting primary-map indices are 564–596 and 612–644. All 66 entries in ID5 currently map to glyph 0.
+- ID5 is the active traced font. ID6 is loaded but has no direct static consumer; do not treat it as an established second font.
+- 66 new glyphs can be added as IDs 1470–1535. Each is 26 bytes (12×13, 1bpp); insert 0x6B4 bytes at old primary end 0xCD64 and shift the secondary section. New ID5 header offsets: primary end 0xD418, secondary map 0xD530, secondary bitmap 0xD930, resource end 0xED68. This fits the existing 0xF000 output buffer with 0x298 bytes free.
+- The placeholder extension preserved the original Japanese glyph data and secondary section, and passed game-compatible LZSS round-trip. This does not prove rendered glyph appearance.
+- CP932 Russian insertion into real ID357 / ID120 / ID488 samples round-tripped through the three supported inserter families.
+
+### Next exact actions
+
+1. Build the 66 bitmap glyphs from a selected design source, 12×13, 1bpp. First validate row/bit orientation against a known decoded ID5 glyph.
+2. Implement a guarded ID5 font patcher: reject any non-zero Russian lookup cell, append exactly 66 glyph records, shift/copy the secondary section unchanged, update the six header words, and verify all map targets/bounds.
+3. Recompress ID5 and repack EPICA.BIN. Verify decompressed resource layout and 0xF000 capacity before runtime testing.
+4. Test the patched original EXE in an emulator for uppercase/lowercase/Ё, line spacing, clipping and punctuation.
+5. For the native port, inspect its actual text renderer and choose either the same bitmap resource path or CP932→Unicode + a Cyrillic-capable TTF. No runtime source is present in the current EsVb repository tree; obtain the actual port repository before claiming code integration.
+
+See `docs/RUSSIAN_FONT_SUPPORT.md` for the formulas, exact offsets and integration plan.
