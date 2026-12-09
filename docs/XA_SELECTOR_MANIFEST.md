@@ -1413,3 +1413,36 @@ The earlier phrase “helper raw 0x15604” is withdrawn and superseded by this 
 | 0x27 | 23 | 31 |
 
 - These are static occurrence counts in all tuple directories, not runtime execution counts. The actual selected group depends on the P0-derived O+0x47 value and current object phase.
+
+
+## P0 initial records mapped to the P1 group index — 2026-12-09
+
+### Exact initialization rule recovered
+
+- Resource-1 P0 consumer raw 0xA628 selects a P0 subregion using the two-bit phase already described above.
+- On the initialization branch where object bytes O+0x44 and O+0x45 are both zero, raw 0xA874–0xA884 loads the first P0 subregion byte into O+0x44 and sets O+0x46=0xFE, O+0x45=0.
+- Raw 0xA898–0xA8C0 increments O+0x46 by three (byte wrap: 0xFE→1), reads the P0 record byte at index 1, sets O+0x45 = record[1] >> 1, and raw 0xA8C4–0xA8D4 reads record[2] into O+0x48 and decrements O+0x44.
+- Raw 0xA8D8–0xA8F0 then computes O+0x47 = record[1 + (record[1] >> 1)] and decrements O+0x45. This byte is the group index subsequently used by the P1 helper at raw 0x8208–0x8220.
+- Thus, for the initial zero-state path, the P0 root subregion start determines a P1 directory index via the exact byte formula above.
+
+### Census across 39 P0 payloads
+
+- Evaluated all four P0 subregion starts for all 39 secondary resources: 156 initial P0 records.
+- All 156 computed P1 group indices are in bounds for their resource's P1 directory. The observed group-index distribution is:
+  - group 0: 109 starts;
+  - group 2: 4;
+  - group 4: 3;
+  - group 6: 1;
+  - group 8: 2;
+  - group 10: 33;
+  - group 15: 4.
+- No out-of-bounds group index or truncated P0 record occurred in this corpus.
+- Parsing the corresponding P1 groups gives 648 four-byte tuples. Their tuple byte-3 distribution includes 109 entries with values >=16, so these initial P0-selected groups contain actual P2-branch records. The P2 indices used in this subset are:
+  `1,3,5,6,7,9,10,11,13,14,15,16,17,19,21,23`.
+- This ties initial P0 choices to real P1 groups and the P2-selected compressed-image path. It is scoped to the first-record initialization branch. Later P0 cursor/state updates can select additional P1 groups and are not represented by this 156-record census.
+
+### Open
+
+1. Trace the nonzero O+0x44 / O+0x45 branch and sequential P0 record advancement to enumerate all P1 groups reachable over subsequent updates.
+2. Decode P2-selected compressed payloads and compare output size/content against the 6×24 LoadImage rectangle (staging slot size 0x120).
+3. Identify the semantic meaning of the P0 phase and P1/P2 tuple bytes only after downstream consumers establish it.
