@@ -2339,3 +2339,29 @@ Overall technical documentation remains **76%** under the existing ten-track equ
 **Next:** continue from the genuine code-bearing images and their verified entry/callback tables. Keep arbitrary instruction-shaped words inside script, dialogue, texture, or compressed resources out of the executable xref graph unless an executable consumer proves they are code.
 
 **Progress:** overall documentation remains 76%.
+
+
+## 2026-12-09 checkpoint: the PAD mapper has a concrete boot path and a variable 0–12-call batch
+
+### Confirmed boot-entry chain
+
+- The PS-X entry routine at 0x80042D24 calls primary initializer 0x80012B14 at 0x80042DC0 (entry path previously documented).
+- 0x80012B14 performs PAD/DMA callback setup (0x80013088 at 0x80012B54), registers the two BIOS PAD buffers through 0x80013150 at 0x80012B5C, runs CD/audio setup and sound-pool initialization, then calls 0x80017070 at 0x80012BAC.
+- 0x80017070 calls 0x80016E6C at 0x80017078, then calls 0x80029898 at 0x80017080.
+- 0x80029898 is a directly reached initialization/state-processing routine. In its later branch it calls 0x800275A4 at 0x80029B88.
+- 0x800275A4 calls 0x80028F2C at 0x800278DC; 0x80028F2C calls 0x80019B7C at 0x80029050; 0x80019B7C calls the PAD checker/mapper 0x80012D80 at 0x80019BEC.
+- Thus there is a statically direct, boot-reachable call chain from the PS-X entry's primary initializer into 0x80012D80. This is a real startup/state-processing path, not a proof of one-call-per-VBlank input polling.
+
+### Confirmed batching semantics inside the PAD-checker caller
+
+- 0x80028F2C sets a record pointer to s0, a parallel output pointer to sp+0x10, then iterates exactly 12 records with stride 0x38: index counter a0 starts at 0, increments at 0x80029034, and the loop terminates when it is no longer <12 at 0x80029038–0x80029040.
+- For each record, it checks byte record+0x56 at 0x80028FF0–0x80028FFC. Only records with that byte equal to 1 take the active branch and append a pair of context pointers to the local array.
+- After the 12-record scan, the function calls 0x80019B7C once at 0x80029050, passing the local context array at sp+0x10; the callee iterates the contexts prepared by the scan.
+- Inside 0x80019B7C, the only PAD mapper call is at 0x80019BEC. It executes once per 0x80019B7C invocation. The subsequent inner retry/update loop (0x80019BF4–0x80019C44) repeats object processing but does not call 0x80012D80 again.
+- Therefore, for one 0x80028F2C pass, the number of PAD-mapper invocations is the number of its 12 records whose +0x56 byte equals 1: 0 through 12. The mapper repeat counters (0x10 initial delay / 0x04 repeat interval) count these invocations, not frames and not necessarily one tick per outer state pass.
+- 0x800275A4 reaches 0x80028F2C only along its selected record/state branch. Its parent 0x80029898 is called by 0x80017070 on the confirmed primary boot chain and can revisit its state-processing path while waiting for the resource/state result. This explains why the observed mapper call frequency is data/state dependent; do not convert the counters to time without a frame-synchronous caller and proven cadence.
+- The other direct 0x80012D80 sites in boot loops that clear gate 0x80063AA4 remain separate. Those calls still update PAD mapping but specifically cannot enter the conditional secondary-resource branch while their local gate is forced to zero.
+
+**Conclusion:** the repeat/debounce unit is definitively a PAD-mapper invocation. A representative boot path batches up to 12 active per-record contexts into one checker pass; neither “one per frame” nor a fixed rate is supported.
+
+**Next:** continue classifying the remaining direct checker call sites by outer owner and gate state, then inspect whether any proven steady-state update caller supplies a frame-synchronous cadence. Keep the 76% overall project progress unchanged until the input research track itself closes.
