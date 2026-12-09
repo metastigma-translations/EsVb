@@ -677,3 +677,38 @@ The full 64-block scan found exactly 10 records with byte-26 opcode `3`. Each si
 1. Trace the data producers for the per-object index list at `+0x14D8/+0x14DC` used by the block-selection logic and determine which of the 64 blocks are reachable for each object state.
 2. Enumerate optional-object code bytes through the pointer list built by `0x80029050`; the 34 main-list codes remain a subset of runtime objects.
 3. Continue mapping other command opcodes and raw companion resource blocks; do not infer song/scene names from selectors or table offsets.
+
+
+## Resource-1 command-block transition table pointers: exact writer resolved — 2026-12-09
+
+### Confirmed pointer wiring
+
+- Resource-1 setup `0x8006C9E8` receives descriptor pointer `D=a0`, allocates/initializes global state block `G=*(0x80098398)`, then writes four per-stream transition-table pointers from `D+0x44`:
+  - `G+0x1760 = *(D+0x44) + 0x00`;
+  - `G+0x1764 = *(D+0x44) + 0x10`;
+  - `G+0x3B40 = *(D+0x44) + 0x20`;
+  - `G+0x3B44 = *(D+0x44) + 0x30`.
+- Exact stores: `0x8006CAA8` → `G+0x1760`; `0x8006CAB8` → `G+0x1764`; `0x8006CAC8` → `G+0x3B40`; `0x8006CAD8` → `G+0x3B44`.
+- Per-slot resource-1 object bases are `O0=G+0x288` and `O1=G+0x2668`. Hence these are exact aliases of:
+  - `O0+0x14D8 = D+0x44+0x00`;
+  - `O0+0x14DC = D+0x44+0x10`;
+  - `O1+0x14D8 = D+0x44+0x20`;
+  - `O1+0x14DC = D+0x44+0x30`.
+- The source of descriptor+0x44 is now confirmed in boot-EXE function `0x80017098`: it constructs `v0 = $s1 + 0x14EE` at `0x80017378` (`$s1=*(0x80066628)`) and stores that pointer at `[sp+0x54]`, which is `D+0x44) because the descriptor passed at `0x8001745C` begins at `sp+0x10`.
+- Therefore the four object fields point into four consecutive 16-byte regions in the main state block:
+  - stream slot 0, table A: state+`0x14EE`;
+  - stream slot 0, table B: state+`0x14FE`;
+  - stream slot 1, table A: state+`0x150E`;
+  - stream slot 1, table B: state+`0x151E`.
+- Resource-1 readers: `0x8006F730` reads a signed halfword from table A at index `2*object+0x148C`; `0x8006F75C` reads an unsigned halfword from table B at the same index. Equivalent paths appear at `0x80070208/0x80070224` and update routine `0x800711A0/0x800711A4`. Table-A value `-1` is an explicit no-next-block sentinel at `0x8006F744` / `0x8007021C`. The two values are passed as block-selection arguments to `0x8006F338`; the current index at object `+0x148A` is advanced when the call succeeds.
+- The four pointer fields are now closed. Their pointed-to halfword contents and their producers remain open; the static scan found no direct immediate-offset store to the four state-relative table bases.
+
+### Important separation from resource 3
+
+- Resource 3 also contains stores to offsets `+0x14D8/+0x14DC`, at `0x80081AB8` and `0x80081AE4`, but these are **halfword value stores** into the resource-3 object/heap layout while calculating per-frame geometry. They are not pointer writes and are not aliases of resource-1 `G+0x1760/+0x1764) fields. Do not merge the two overlay structures merely because the field offsets coincide.
+
+### Open
+
+1. Find the writer/populator of the four halfword lists at main-state offsets `0x14EE–0x152D`; confirm the valid list index range (reader indexes by `2*lh(object+0x148C)`).
+2. Trace the object/state conditions that select each list and block ID; keep block IDs distinct from XA selector IDs.
+3. Continue optional-object code-byte enumeration separately; the 34 static main code-byte values do not prove the full runtime set.
