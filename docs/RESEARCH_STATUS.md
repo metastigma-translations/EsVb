@@ -1640,3 +1640,10 @@ The next research task must never take priority over recording the result just e
 
 A direct resource-1 overlay callsite was found at runtime VA 0x80078DF4 (raw image offset 0xD034): JAL 0x800780A4. The call's a0 comes from the object index in local descriptor sp+0xC90; the target computes O=G+0x1A8+0x84*object_index and reads P1=*(O+4). This closes the former open statement that no direct JAL callsite had been found. Do not assume it is the only dynamic entry.
 
+
+
+## 2026-12-09 checkpoint: resource-1 P0/P2 scan has no confirmed consumer yet
+
+- Resource-1 object-slot paths inspected so far confirm P1/O+4 use in 0x800780A4.
+- The apparent triple load at resource-1 raw offset 0x18E94 (lw offsets 0/4/8) is a false lead: base register is assigned static address 0x80097924 at 0x18E90; the code copies a static 16-byte table into a temporary buffer. It does not read the boot object slot's O+0/O+4/O+8 fields.
+- No P0/O+0 or P2/O+8 consumer is confirmed in the inspected resource-1 paths. This does not establish global absence; next inspect the other overlays and boot/runtime indirect helper paths.
