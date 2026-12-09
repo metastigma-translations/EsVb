@@ -2307,3 +2307,29 @@ State-7 stack:
 **Next:** find an indirect/computed entry to resource-3 routine `0x80075E64` and determine its cadence. In parallel, classify direct callers of boot input checker `0x80012D80` across the executable and all code-bearing resource overlays, distinguishing per-update callers from one-off state paths.
 
 **Progress:** overall documentation remains **76%**. The PAD2 mouse coordinate transformation and signedness quirk are now established; routine reachability and polling cadence remain open.
+
+
+## 2026-12-09 correction: resource-3 mouse callback is persistently registered and removed at overlay teardown
+
+**Confirmed registration/lifetime path in resource 3:**
+
+- Resource-3 entry function `0x8007FC38` (raw offset `0x13E80`) is already established as a loader-mapped entry point for the overlay.
+- At `0x8007FD3C`, the delay slot of `jal 0x80080C2C` sets `s6=1`. The value is preserved through the following setup calls.
+- At `0x8007FD6C–0x8007FD7C`, the entry function constructs callback address `0x80075E64`, sets argument `a1=0`, passes `a2=s6=1`, and calls `0x80012F1C`.
+- `0x80012F1C` registers this callback in the deferred callback queue at `0x800639E0`. Under the already verified helper semantics, `a2=1` sets active + persistent flags (value 3); this is not a one-shot callback.
+- The same resource-3 entry function later waits on `0x80014618` in the loop at `0x80080168–0x80080170`, then calls `0x8001300C(0x80075E64)` at `0x80080174–0x8008017C`. This is the explicit teardown/removal of the persistent callback.
+- DMA callback dispatch chain is already confirmed: CPU IRQ dispatcher `0x80042A2C` dispatches DMA channel 4 through slot `0x80062EF8+4*4`; slot 4 contains `0x80013AE4`; this handler invokes `0x80012E94(0x800639E0)`. Therefore `0x80075E64` is scheduled for delivery on DMA4 completion events during the interval in which the resource-3 entry has it registered.
+- This supersedes the previous statement that the containing function `0x80075E64` had no established outer entry/reachability. It has no direct `JAL` caller, but its runtime scheduling path is now explicitly demonstrated through callback registration and removal.
+- Execution on a particular frame still depends on a DMA4 completion arriving while the registration is active; do not relabel this as a VBlank callback or claim one invocation per frame.
+
+### PAD mapper cadence census
+
+- An aligned MIPS `JAL` census of the complete boot PS-X EXE found 17 direct call sites to `0x80012D80`.
+- The four code-bearing overlay payloads contain another 62 direct sites: resource 0 = 23, resource 1 = 8, resource 2 = 14, resource 3 = 17. Total across boot EXE + overlays 0–3 = 79 direct call sites.
+- The sites are distributed across multiple initialization, object/state, and overlay paths rather than one unique central update loop. Example: resource-3 entry `0x8007FC38` calls `0x80012D80` at `0x8007FD88` after registering the mouse callback; the boot helper chain `0x800278DC → 0x80028F2C → 0x80029050 → 0x80019B7C` reaches another checker call at `0x80019BEC`.
+- Consequently the `0x10` initial-repeat and `0x04` repeat counters in `0x80013190` decrement per mapper invocation, and the invocation cadence depends on which of these caller paths execute. There is no evidence for a fixed one-call-per-VBlank cadence. Keep the units as **mapper calls** until a concrete caller is traced to a frame-synchronous loop with a proven call count.
+- Census scope: direct aligned `JAL` instructions in the boot executable and the four code overlays. It does not count computed calls, and it does not prove that every static site executes in every scene.
+
+**Next:** trace the DMA4-producing operation(s) during the lifetime of the resource-3 callback to determine when the mouse-motion callback is actually delivered; then inspect consumers of the accumulated object fields `+0x1B8/+0x1BC` and preserve the signed-byte quirk in the port decision record.
+
+**Progress:** overall documentation remains **76%**. The mouse callback reachability and its lifecycle are now established; actual event cadence and downstream coordinate-field consumers remain open.
