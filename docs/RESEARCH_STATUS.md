@@ -3480,3 +3480,26 @@ For selectors 0x08–0x10, the actual SEQ command stream to scan is the expanded
 - Continue mapping the other confirmed but currently read-only text pools and SLPS_014.65 static strings.
 
 Detailed layout, formulas and both port strategies: `docs/RUSSIAN_FONT_SUPPORT.md`.
+
+## 2026-12-10 checkpoint — font-chart comparison and original parser byte routes
+
+### Confirmed from original PS-X EXE disassembly
+
+- At VA `0x8001F22C`, parser `0x8001F1CC` checks `input_byte & 0xE0`. Results `0x80` and `0xE0` select the two-byte path. The pair `0x81 0x40` is specially handled; other pairs are sent to `0x8001EDF4`.
+- The generic single-byte route accepts `0x28–0x56` with index `byte - 0x28`, and `0xA2–0xDF` with index `byte - 0x48`. It reads a two-byte mapping from `0x8006A8C8 + 2*index` and passes that pair to `0x8001EDF4`.
+- Consequently, vanilla CP1251 uppercase `0xC0–0xDF` fits the generic single-byte range, but lowercase `0xE0–0xFF` is treated as two-byte lead bytes by the original parser. CP1251 is not a drop-in text encoding without a parser patch or remapping.
+- Direct CP932 Cyrillic pairs beginning with `0x84` already use the original two-byte path. Their ID5 lookup entries remain zero in the English original; the 66-glyph ID5 extension remains a separate viable route.
+
+### Inferred from user-supplied images
+
+- English-original and pirate-Russian charts are both 168×256. Their geometry is consistent with 14 columns × 16 rows of 12×16 character cells, plausibly a byte chart from 0x20 to 0xFF. Exact chart provenance and byte labels are not visible in the screenshots.
+- Thresholded comparison found 3,101 changed pixels across 173 of 224 cells. The pirate chart visibly alters selected pre-existing character slots; this looks like glyph-slot reuse/patching, but does not prove CP1251 or identify text-byte assignments.
+
+### Open
+
+- Recover the pirate binary or raw font resource to determine whether its parser is patched, how its one-byte mapping table is changed, and which original bitmap records were replaced.
+- Identify the initializer/owner and lifetime of RAM table `0x8006A8C8`.
+- Complete the 66 new 12×13 glyph bitmaps and test the direct-CP932 ID5 route in an emulator.
+- Integrate the chosen Unicode/bitmap route into the separate native port once its runtime repository is available.
+
+See `docs/RUSSIAN_FONT_SUPPORT.md` sections 8–11.

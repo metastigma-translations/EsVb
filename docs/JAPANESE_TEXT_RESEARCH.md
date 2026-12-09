@@ -417,3 +417,13 @@ The inserter still uses CP932. Cyrillic output is not supported until the game's
 ## 12. Russian font mapping checkpoint
 
 The full CP932 Cyrillic path and ID5 resource-extension layout are recorded in `docs/RUSSIAN_FONT_SUPPORT.md`. This supersedes the earlier incorrect statement that CP932 cannot encode Russian: the existing text encoder already supports all 66 letters. The original ID5 lookup table currently maps those 66 code positions to glyph 0. The proposed extension adds 66 12×13 1bpp glyphs with IDs 1470–1535 and fits in the existing 0xF000 font buffer. Runtime rendering remains untested until actual glyph artwork is inserted.
+
+## 13. English-original vs pirate-Russian font chart
+
+Two user-supplied 168×256 images were compared (English original first, pirate Russian second). Their dimensions fit a 14×16 byte-character chart of 12×16 cells, plausibly bytes 0x20–0xFF arranged by high nibble/low nibble. The exact chart source is not confirmed from the images alone. A thresholded pixel comparison found 3,101 differing pixels across 173 of the 224 cell positions; this supports widespread edits to selected existing glyph slots, but does not identify the pirate encoding or its byte-to-glyph map.
+
+A new original-EXE disassembly pass at 0x8001F22C confirms two existing text routes:
+- two-byte lead ranges 0x80–0x9F and 0xE0–0xFF, with 0x81 0x40 special handling and other pairs sent to 0x8001EDF4;
+- a single-byte mapping path for generic bytes 0x28–0x56 and 0xA2–0xDF, mapped through a 2-byte table at 0x8006A8C8 + 2*index and then sent to 0x8001EDF4.
+
+Standard CP1251 is not directly compatible with the unmodified parser because its lowercase bytes 0xE0–0xFF are interpreted as two-byte lead bytes. The upper-case range 0xC0–0xDF is within the existing single-byte route. Thus the pirate version must either patch the parser, remap the Russian alphabet onto accepted one-byte slots, or use the existing CP932 double-byte route. This conclusion and the complete disassembly-derived formulas are recorded in `docs/RUSSIAN_FONT_SUPPORT.md`.

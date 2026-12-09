@@ -3452,3 +3452,27 @@ For selectors 0x08–0x10, the actual SEQ command stream to scan is the expanded
 5. For the native port, inspect its actual text renderer and choose either the same bitmap resource path or CP932→Unicode + a Cyrillic-capable TTF. No runtime source is present in the current EsVb repository tree; obtain the actual port repository before claiming code integration.
 
 See `docs/RUSSIAN_FONT_SUPPORT.md` for the formulas, exact offsets and integration plan.
+
+## 2026-12-10 handoff — user-provided pirate Russian font chart and byte routes
+
+### Confirmed parser logic from fresh disassembly
+
+- `0x8001F1CC) at file offset `0x0F9CC) uses `input_byte & 0xE0` at VA `0x8001F22C`. Mask results `0x80` and `0xE0` select the two-byte route. Pair `81 40` is a special case; other pairs call `0x8001EDF4`.
+- For single-byte input, generic mapped ranges are `0x28–0x56` and `0xA2–0xDF`. Index formulas: `byte-0x28` and `byte-0x48), respectively.
+- The one-byte map pair is loaded from `0x8006A8C8 + 2*index` (the code constructs address `0x8006A8C9` and uses adjacent byte loads), then passed to `0x8001EDF4`.
+- Therefore vanilla CP1251 uppercase bytes `C0–DF` fit the single-byte range, but lowercase `E0–FF` are consumed as two-byte lead bytes by the unmodified parser. Do not label the pirate patch CP1251 until its executable and mapping table are inspected.
+- Direct CP932 0x84 Cyrillic pairs use the existing double-byte path and need no parser change; ID5's corresponding 66 lookup entries are zero in the English original.
+
+### Visual source evidence
+
+The user supplied the English-original font chart followed by a pirate Russian chart. Both are 168×256 and are consistent with a 14×16 layout of 12×16 cells, probably 0x20–0xFF byte positions. A thresholded comparison shows 3,101 pixel differences across 173 cells. This suggests the pirate build reuses/modifies some original glyph slots, but the screenshots do not prove exact codepoint labels or text encoding.
+
+### Next exact actions
+
+1. Obtain the pirate `SLPS_014.65` and `EPICA.BIN` (or its ISO).
+2. Diff parser instructions around `0x8001F22C), then identify whether the pirate modifies the lead-byte branch or only mapping data.
+3. Recover the one-byte mapping table owner at `0x8006A8C8) and compare all entries.
+4. Diff the expanded ID5 header, lookup tables and 26-byte bitmap records; map each changed chart cell to its byte/glyph entry.
+5. Keep the direct CP932 extension as the known original-game fallback. For the port, implement CP932→Unicode + TTF unless exact pirate chart parity is required.
+
+See `docs/RUSSIAN_FONT_SUPPORT.md` sections 8–11.

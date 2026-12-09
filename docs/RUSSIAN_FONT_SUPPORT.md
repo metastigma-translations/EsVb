@@ -149,3 +149,75 @@ The exact choice depends on the port's current text-rendering code, which is not
 ### CP932 tool correction
 
 The earlier documentation sentence claiming that Cyrillic is not representable in CP932 was incorrect. The text tool uses Python's \`cp932\` codec and can already encode all 66 Russian letters. The unpatched ID5 lookup table is what currently prevents the original game from displaying them. A committed regression test at `tools/japanese/tests/test_cyrillic_cp932.py` verifies the exact 66-character mapping.
+
+## 8. User-supplied comparison: English original vs pirate Russian font chart
+
+Two comparison images were supplied in chat, in this order:
+1. English original.
+2. Pirate Russian version, with modifications over the original.
+
+Both images are exactly 168×256 pixels. Their geometry is consistent with a 14-column × 16-row byte-character chart: 12 pixels per column and 16 pixels per row. A plausible conventional layout is high-nibble columns `0x2–0xF` and low-nibble rows `0x0–0xF`, covering byte values `0x20–0xFF`. This layout is a **visual inference** from the dimensions and visible sequences (the `0x30` column visibly begins `0,1,2,…,9,:…)); the screenshot alone does not prove which runtime table generated it.
+
+A thresholded image comparison finds 3,101 differing foreground/background pixels across 173 of the 224 12×16 chart cells. Many cells remain visually the same, while several glyphs are substantially changed. This is consistent with the pirate build reusing/altering slots in an existing character chart rather than merely appending a separate 66-character sheet. It does **not** by itself establish the pirate's text encoding, character-to-byte assignments, or whether the parser executable was also patched. The uploaded screenshots are visual references, not raw 1bpp glyph data; do not copy their anti-aliased pixels directly into the 26-byte resource records.
+
+## 9. Original executable's single-byte and double-byte input paths
+
+A fresh instruction-level read of the original PS-X EXE at file offset `0x0FA2C` (runtime VA `0x8001F22C`) clarifies the parser's two routes.
+
+### Double-byte route — confirmed
+
+- The parser tests `input_byte & 0xE0`.
+- Values whose masked result is `0x80` (lead range `0x80–0x9F`) or `0xE0` (lead range `0xE0–0xFF`) enter the two-byte path.
+- It reads the next byte. The pair `0x81 0x40` is a special control/space-like case; other pairs call `0x8001EDF4`.
+- Therefore the CP932 pairs for Russian found in section 2 (`84 40–84 60`, `84 70–84 7E`, `84 80–84 91`) already take the existing two-byte route. No new parser branch is needed for them.
+
+### Single-byte remapping route — confirmed
+
+For non-lead bytes, the parser has a separate mapping path. After handling special/control values, its generic mapped ranges are:
+
+- `0x28–0x56`: mapping index `byte - 0x28` (indices 0–46).
+- `0xA2–0xDF`: mapping index `byte - 0x48` (indices 90–151).
+
+At `0x8001F2E8–0x8001F300`, it forms a two-byte pair from the table at address `0x8006A8C8 + 2*index` (the code constructs the odd address `0x8006A8C9` and loads the two adjacent bytes), then calls the same `0x8001EDF4` renderer. The owner/initializer and lifetime of this RAM table still need to be identified.
+
+This gives the original game a built-in single-byte-to-double-byte remapping route, with up to 109 candidate byte slots before accounting for control bytes, existing punctuation and characters that must be preserved. A pirate patch may have used this route to put Russian glyphs into otherwise repurposed single-byte positions. That is a plausible explanation for the supplied chart, **not yet a confirmed reconstruction of the pirate patch**.
+
+### Consequence for CP1251
+
+The original parser does **not** accept standard CP1251 as an unchanged single-byte stream:
+
+- CP1251 uppercase `0xC0–0xDF` lies inside the game's accepted single-byte remapping range `0xA2–0xDF`.
+- CP1251 lowercase `0xE0–0xFF` is classified by the original parser as two-byte lead bytes, not single-byte characters.
+- CP1251 `Ё/ё` at `0xA8/0xB8` falls inside the single-byte range, but still depends on that remapping table.
+
+Therefore, if the pirate version feeds ordinary CP1251 lowercase bytes directly to this parser, it must patch the parser's lead-byte handling. Otherwise it must use a custom byte assignment/remapping rather than vanilla CP1251. The screenshot cannot decide which route was used.
+
+## 10. Revised implementation choices
+
+### Route A — direct CP932 Cyrillic pairs (already established)
+
+Keep the existing parser unchanged. Add the 66 Cyrillic glyph bitmaps to resource ID5 and update its primary lookup cells at indices 564–596 and 612–644. The translator emits the corresponding two-byte CP932 sequences. This route avoids the single-byte table and avoids patching the PS-X EXE parser. The structural extension and capacity test are already documented in section 4; final glyph art and runtime test remain open.
+
+### Route B — reproduce the pirate's single-byte mapping
+
+Recover the pirate executable and font/resource data, then diff them against the English original. Establish:
+1. whether its parser still has the same lead-byte tests at `0x8001F22C`;
+2. which one-byte values are mapped and what byte pairs the table at `0x8006A8C8) produces;
+3. which ID5 bitmap records are replaced, and whether the pirate uses the existing 0x84 CP932 holes or another glyph subset;
+4. whether any code patch, font-table patch, or text-encoding converter accompanies the bitmaps.
+
+Do not infer CP1251 from the visual glyph chart alone.
+
+### Native port
+
+For a modern Unicode renderer, decode the game's source encoding into Unicode and render Cyrillic from a TTF/OTF with Cyrillic coverage; keep control bytes/commands separate. If the goal is pixel-faithful parity with the pirate patch, first reconstruct its exact byte-to-glyph map and bitmap assignments, then implement that map in the port. The EsVb repository still has no native port source/runtime tree, so this is a design/analysis result, not a port-code change.
+
+## 11. Remaining input needed for exact pirate reconstruction
+
+The two screenshots are enough to compare the visible glyph chart but not the executable mapping or the raw bitmap bytes. The next decisive input is the pirate build's `SLPS_014.65` and `EPICA.BIN` (or an ISO containing them). With those, compare:
+- parser instructions around original file offset `0x0FA2C);
+- resource ID5 expanded data and all header/table entries;
+- the one-byte mapping table's initializer and runtime address;
+- the actual glyph records corresponding to the changed chart cells.
+
+Until those binaries are available, keep Route A (direct CP932) as the independently grounded original-game path, and treat Route B as the likely historical-patch reconstruction path.
