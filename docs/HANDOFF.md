@@ -1588,3 +1588,16 @@ Direct JAL counts in the original boot EXE:
 - 0x80029080: 21 callsites, 20-byte templates, 12 marker slots.
 
 Every callsite is mapped to its effective 0x8005xxxx boot-EXE template pointer and exact bytes in XA_SELECTOR_MANIFEST.md. Some templates are reused; the callsite rows are retained separately. Keep the two record layouts separate and continue from the pointer/ID fields that feed Q[0] and Q[1] of the 46-entry primary and secondary maps.
+
+
+## 2026-12-09 handoff: optional code-byte mapping chain fully linked
+
+Optional construction is now traced end to end:
+1. 0x80029180 picks one of 24 six-byte records at object+0x31C+6*i and returns i.
+2. 0x80029080 creates one of 12 wider records at R=object+56*i, copies 20 template bytes to R+0x7C, and stores the 6-byte-record index at R+0x90.
+3. 0x80028FF0 computes Q=object+0x31C+6*lh(R+0x90), writes Q to R+0x8C, and appends P=R+0x7C to the optional pointer list.
+4. 0x80017D3C consumes P; because P+0x10=R+0x8C, it obtains Q. Q[0] indexes primary 46-entry map at 0x80053868; Q[1] indexes secondary 46-entry map at 0x800538C4.
+
+All 29 0x80029180 callsites reduce to 19 unique six-byte template values. Their Q[0]/Q[1] bytes match for every observed template. All indices resolve to populated primary resource n/n+1 pairs and a nonzero secondary value. Four optional codes (0,2,3,0x2A) extend the 34 main-static set to 38 distinct observed primary map values. Full table with primary IDs, secondary map values and raw sizes is in XA_SELECTOR_MANIFEST.md.
+
+Next: trace the downstream read/consumer of the secondary-map result and the state branches selecting each optional template. Do not reopen the now-closed pointer-list linkage or merge the 12-slot and 24-slot layouts.
