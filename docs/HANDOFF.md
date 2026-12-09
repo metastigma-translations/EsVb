@@ -1523,3 +1523,12 @@ Use resource `0x128` from the raw code-byte pair `0x0F → 0x127/0x128`:
 - Ten concrete opcode-3 entries now map selectors to sector ranges: blocks 2, 20, 21, 50, 53, 57, 58, 59, 60 and 61. Operand selectors: 41, 14, 15, 44, 3, 14, 15, 15, 30 and 41. The detailed table including record index, raw offset, channel and physical XA sector window is in `XA_SELECTOR_MANIFEST.md`.
 
 Next: trace which command handlers choose those table block indices and map the remaining opcode types. Keep semantic event labels unknown; this proves selector/range use, not track names.
+
+
+## 2026-12-09 handoff: common command-table schema and all-static-pair XA census
+
+The scan now covers all 34 distinct raw companion resources `n+1` selected by the 34 main-list code bytes. Every one has the same 64-entry word-offset block table and bounded 32-byte command-record layout. Across them are 16,777 records; 272 opcode-3 records map to 11 XA selector IDs: `0,3,14,15,30,32,33,41,44,48,50`. The two code bytes `0x0C` and `0x2C` have no opcode-3 record in their static 64 blocks.
+
+See `docs/XA_SELECTOR_MANIFEST.md` for the full 34-row cross-reference, selector frequency counts, channels and sidecar-sector intervals.
+
+Block selection is runtime: `0x8006F338(a0=slot,a1=block_id)` stores `a1` into object `+0x148A` at `0x8006F438`; `0x8006F53C` later reads that selector. Next trace the per-object block-index table pointers `+0x14D8/+0x14DC`, then enumerate optional-object code bytes. Do not equate the block ID with the XA selector ID.
