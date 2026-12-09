@@ -1358,3 +1358,6 @@ Keep README, commit messages, issue titles, and research notes generic. Do not a
 - Manifest checkpoint: `28afc96dcc953d214c133dcd14853d830d3acb3f`.
 - Research-status checkpoint: `4c84e8f7fc03a8bf06bbf833dfdd8490c9859c6d`.
 - Next: trace the input descriptor back from the call to `0x8006C9E8) and inspect generic structure-copy paths that populate the global slot objects.
+
+- Pre-bookkeeping handoff checkpoint commit: 433e42469fa4ed17114c4fa7730052103f4c9f9c.
+- Corresponding evidence commits: manifest `28afc96dcc953d214c133dcd14853d830d3acb3f`, status `4c84e8f7fc03a8bf06bbf833dfdd8490c9859c6d`.
