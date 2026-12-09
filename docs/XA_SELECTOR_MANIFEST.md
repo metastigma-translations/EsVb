@@ -2483,3 +2483,34 @@ State-7 stack:
 - No high-level meaning is assigned to object+0x19E; its tested value and loop condition are confirmed, but the semantic state name is still open.
 
 **Next:** determine what writes object+0x19E and what event/state transition makes it equal 1; then bound the retry loop and its relation to the input sampling cadence. Keep the 12-slot batch count separate from per-context retries.
+
+
+## 2026-12-09 checkpoint: 0x80019B7C retry completion is gated by object state 40→41, not a frame timer
+
+### Confirmed — state 40 setup and state-machine completion latch
+
+- In the object initialization path, caller 0x80017684 invokes 0x800137B4 with a0=2, a1=8; its delay slot at 0x80017688 writes 0x28 (40) to the current object state halfword at object+0x16C.
+- The 0x80019B7C update loop calls 0x8001C480 at 0x80019C0C. That dispatcher reads the same object+0x16C field and selects one of 42 handlers through the table at 0x800111F4.
+- State 40 selects handler 0x8001C620. It obtains *(object+0x1384)+4, calls 0x8001383C, and when the returned value is zero checks *(object+0x1380)+0x38. If that field is zero it calls 0x80086C80, then returns without setting the completion latch.
+- State 41 selects handler 0x8001C65C. It calls the same 0x8001383C test; when the return is zero, it writes halfword 1 to object+0x19E at 0x8001C670.
+- 0x80019B7C checks object+0x19E at 0x80019C2C. If it is not 1, it calls 0x80019CE8, which invokes the PAD mapper 0x80012D80 at 0x80019D3C, then the loop repeats at 0x80019BF4. Once state 41's handler sets +0x19E=1, the loop exits through 0x80019C4C.
+- Therefore object+0x19E is a completion latch for this wait/update loop. The repeat mapper's extra calls are bounded by the time/state it takes the object's state field to advance to 41 and for handler 41's 0x8001383C test to pass; they are not a fixed number of frames.
+
+### Confirmed — state 40→41 transition checks in 0x8001DE98
+
+- 0x8001DE98 is called from 0x8001B600. The caller 0x8001B4B8 contains that call; 0x8001B4B8 itself is called at 0x8001B960 when the selected object/event record passes the caller's validity/change checks.
+- 0x8001DE98 reads the current state from object+0x16C; if it is already 41, it takes its completion/cleanup path. Otherwise it reads the status word at *(object+0x1380).
+- For status 11, it scans 32 object-associated records (stride 0x84), checking each record's byte +0x1C8 and byte +0x1C6. If it finds a record with +0x1C8==1 and +0x1C6>=16, it leaves state 40 pending; if no such record exists, it calls 0x80086CF8, configures the 0x800137B4(0,16) progress/display state, then writes state 41 and sets flag bit 0 at object+0x16E.
+- For other status values, it performs the corresponding 32-record scan (active marker +0x1C8 != 0 and byte +0x1C6 >= 16). If no qualifying record remains, it follows the same 0x80086CF8 + 0x800137B4(0,16) path and sets state 41.
+- Additional branches can also set state 41 based on the associated status word and helper results: 0x8008757C(0/3) for status 0x22; status values in 5..7, 0x1B, 0x1D, or 0x2C; status 0x1C with 0x80087518(17) == -1; and status 0x2C with bit 0x0100 set at object+0x1258. These are exact branch predicates; semantic labels for the status codes remain unassigned.
+- The unique direct caller of 0x8001DE98 in the base executable is 0x8001B600. Its containing input/event update path is therefore a concrete source of state-41 progression; the exact top-level scheduling cadence of that path remains to be mapped.
+
+### Interpretation boundary for 0x8001383C
+
+- 0x8001383C computes from globals 0x80063A4C, 0x80063A4E, and flag word 0x80063A50, clears 0x80063A4C, conditionally updates the records rooted at 0x80063A60 / 0x80063A90, and returns the resulting halfword from 0x80063A4C.
+- Its callers in state handlers 40/41 use a zero return as the gate for the associated action/latch. The exact source-level name and wall-clock units of these globals are not yet established. Do not call them milliseconds, frames, or a VBlank timer.
+- The repeat counters 0x10 and 0x04 still count invocations of the PAD mapper. The object wait loop can add one further mapper invocation per not-yet-complete retry through 0x80019CE8; total retry count is governed by state-40/state-41 progress and the 0x1383C gate, not a fixed frame interval.
+
+**Next:** trace the top-level caller/scheduler of 0x8001B4B8 / 0x8001B600, and identify the writer/producer of status word *(object+0x1380) and the relevant per-record +0x1C8/+0x1C6 fields. Also audit the two resource-0 stores to offset +0x19E (0x800733E4, 0x80073A10) as separate stack-derived record writes; do not merge them with the current object's completion latch until their pointer bases are proven identical.
+
+**Progress:** overall documentation remains 76%. The retry exit predicate is now linked to the object state machine, but status-code semantics and the input/event update scheduler remain open.
