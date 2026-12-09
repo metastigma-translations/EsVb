@@ -1049,7 +1049,7 @@ These FT4 findings do not resolve the primitive type or field meanings of the te
 
 **Confirmed from raw `EPICA.BIN` payload instructions:**
 
-- Extended the xref scan beyond the base EXE to the 292-entry resource index. Seven direct `JAL 0x800212D0` sites exist in code-bearing payloads: five in resource 1 (`+0x03EAC`, `+0x18248`, `+0x18304`, `+0x19BDC`, `+0x19D28`) and two in resource 3 (`+0x09BE4`, `+0x0F1AC`).
+- Extended the xref scan beyond the base EXE to the code-bearing entries in the `EPICA.BIN` container directory. The directory has 768 slots (IDs 0–767), of which 703 have nonzero offset/size pairs. Seven direct `JAL 0x800212D0` sites exist in code-bearing payloads: five in resource 1 (`+0x03EAC`, `+0x18248`, `+0x18304`, `+0x19BDC`, `+0x19D28`) and two in resource 3 (`+0x09BE4`, `+0x0F1AC`). The 292-record count belongs to the internal extent table in resource ID 4, not the container directory.
 - Argument values include resource-1 literal selector indices 36, 52, and 56, runtime event/state-derived byte indices, and one resource-3 stack-derived halfword index. `$a1` flags are 1 at six observed sites and 0 at the resource-3 stack-index site.
 - Eight direct `JAL 0x8001433C` sites also occur in payload resources 0–3: two in resource 0, two in resource 1, one in resource 2, and three in resource 3. This supersedes the earlier base-EXE-only statement that the alternate extent setup had no caller.
 - Adjacent instructions call known base-EXE routines such as `0x80014618`, `0x800144E8`, `0x80014550`, `0x80014598` and the DSE voice dispatcher `0x80020D38`, supporting the MIPS-code interpretation of these resource regions.
@@ -1159,3 +1159,30 @@ No gameplay-completeness percentage is assigned at this stage. This is binary/re
 4. Determine whether external CD/SPU/IRQ cleanup clears SPUCNT.bit0 after the phase-20 stop path, and trace the resource-3 timed rearm.
 
 Manifest update commit: 029113e1a554203f7e6a844d7259a3268a03847c.
+
+
+## 2026-12-09 checkpoint: XA command-record buffer addresses and update slots recovered
+
+**Confirmed:**
+
+- Resource-1 interpreter `0x8006F53C` uses stream slot `a0=0/1`, global block pointer `*(0x80098398)`, and per-slot object base `global_block + 0x288 + slot*0x23E0`. It reads the command-table pointer at `object+0x11B0`, uses `lh(object+0x148A)` to select a 32-bit table offset, then starts the command records at `table + 4*table[lh(object+0x148A)] + 0x40`. Current record index is `lh(object+0x1486)`; stride is 32 bytes; byte 26 is the one-based opcode and signed byte 27 is the operand for opcode 3.
+- Resource-1 setup `0x8006C9E8` allocates `0x8814` bytes via `0x80015FCC`, stores the pointer in `0x80098398`, and zero-fills the block via `0x800300F0`. The table pointer read at each object's `+0x11B0` is not yet linked to a confirmed writer or source payload.
+- Resource-1 update caller `0x80071248` calls the interpreter for slot 0 and slot 1 every update. It repeats slot 0 if bit 0 of its object field `+0x1706` is set (`0x8007126C`), and repeats slot 1 if bit 0 of `+0x3AE6` is set (`0x80071288`).
+- Resource-3 interpreter `0x8007A8F4` uses `a0=slot 0/1`, heap pointer `*(0x80086148)`, and per-slot object base `heap + 0x40D48 + slot*0x5C00`. Command area base is `heap+0x26C` for slot 0 or `heap+0x1126C` for slot 1, plus `0x440*lh(object+0x1482)`. Current record index is `lh(object+0x147E)`; stride is 32 bytes; byte 26 is the one-based opcode and signed byte 27 is the selector operand for opcode 3.
+- Resource-3 setup `0x8007FC38` allocates a `0x5CEF8`-byte block via `0x80015FCC`, stores it in global `0x80086148`, then zero-fills the full allocation via `0x800300F0`.
+- Resource-3 update caller `0x8007FFEC` calls slot 0 and slot 1 unconditionally; it repeats slot 0 when bit 0 of caller-object offset `0x21BE` is set (`0x80080010)), and slot 1 when bit 0 of offset `0x7DBE` is set (`0x8008002C`).
+- Corrected the container count: the `EPICA.BIN` directory is 0x1800 bytes of 8-byte entries = 768 slots (IDs 0–767); 703 are populated and 65 are zero. Resource ID 4 is a separate 0x920-byte payload containing 292 eight-byte extent records. This supersedes the earlier mistaken description of the container as a 292-entry directory.
+
+**Inferred:**
+
+- Resource 1 and resource 3 each update two independent command streams per invocation, with optional repeat/extra advancement controlled by per-object flag bits. This is supported by the four call sites in each updater and should not be confused with the XA selector/channel number.
+- The per-object command data is built or referenced through runtime descriptors and buffers; its source resource IDs/event labels have not yet been established.
+
+**Open:**
+
+1. Locate the writer/populator of resource-1 object field `+0x11B0`; resolve the target command block and the data descriptor it references.
+2. Locate the producers for resource-3 command areas at heap offsets `0x26C` and `0x1126C`, and determine whether command bytes are copied from any indexed resource or synthesized at runtime.
+3. After the command-record sources are mapped, decode byte-27 operands and join them to selector IDs/sidecar windows without guessing event names.
+4. Continue separately with resource-ID-4 extents 1–6, XA stop/SPUCNT cleanup, and the timed resource-3 rearm.
+
+Command-buffer trace and container-count correction added to the selector manifest in commit `da85b254dc8d5b8786d6e49085b3c9ff43dbc7a5`.
