@@ -175,18 +175,18 @@ A fresh instruction-level read of the original PS-X EXE at file offset `0x0FA2C`
 
 For non-lead bytes, the parser has a separate mapping path. After handling special/control values, its generic mapped ranges are:
 
-- `0x28–0x56`: mapping index `byte - 0x28` (indices 0–46).
-- `0xA2–0xDF`: mapping index `byte - 0x48` (indices 90–151).
+- `0x20–0x56`: mapping index `byte - 0x28` (indices -8–46; bytes `0x20–0x27` address the eight entries immediately preceding index 0).
+- `0xA1–0xDF`: mapping index `byte - 0x48` (indices 89–151).
 
 At `0x8001F2E8–0x8001F300`, it forms a two-byte pair from the table at address `0x8006A8C8 + 2*index` (the code constructs the odd address `0x8006A8C9` and loads the two adjacent bytes), then calls the same `0x8001EDF4` renderer. The owner/initializer and lifetime of this RAM table still need to be identified.
 
-This gives the original game a built-in single-byte-to-double-byte remapping route, with up to 109 candidate byte slots before accounting for control bytes, existing punctuation and characters that must be preserved. A pirate patch may have used this route to put Russian glyphs into otherwise repurposed single-byte positions. That is a plausible explanation for the supplied chart, **not yet a confirmed reconstruction of the pirate patch**.
+This gives the original game a built-in single-byte-to-double-byte remapping route, with 118 candidate byte values across the two ranges before accounting for control bytes and characters that must be preserved. The computed table byte span is `0x8006A8B8–0x8006A9F7`; it overlaps the separately documented runtime callback-table area `0x8006A928–0x8006A9B8`. That apparent RAM-range overlap is unresolved and must be reconciled as an overlay/lifetime alias or a prior table-owner error before anyone patches the single-byte map. A pirate patch may have used this route to put Russian glyphs into otherwise repurposed single-byte positions. That is a plausible explanation for the supplied chart, **not yet a confirmed reconstruction of the pirate patch**.
 
 ### Consequence for CP1251
 
 The original parser does **not** accept standard CP1251 as an unchanged single-byte stream:
 
-- CP1251 uppercase `0xC0–0xDF` lies inside the game's accepted single-byte remapping range `0xA2–0xDF`.
+- CP1251 uppercase `0xC0–0xDF` lies inside the game's accepted single-byte remapping range `0xA1–0xDF`.
 - CP1251 lowercase `0xE0–0xFF` is classified by the original parser as two-byte lead bytes, not single-byte characters.
 - CP1251 `Ё/ё` at `0xA8/0xB8` falls inside the single-byte range, but still depends on that remapping table.
 

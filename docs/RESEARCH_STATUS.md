@@ -3486,7 +3486,7 @@ Detailed layout, formulas and both port strategies: `docs/RUSSIAN_FONT_SUPPORT.m
 ### Confirmed from original PS-X EXE disassembly
 
 - At VA `0x8001F22C`, parser `0x8001F1CC` checks `input_byte & 0xE0`. Results `0x80` and `0xE0` select the two-byte path. The pair `0x81 0x40` is specially handled; other pairs are sent to `0x8001EDF4`.
-- The generic single-byte route accepts `0x28–0x56` with index `byte - 0x28`, and `0xA2–0xDF` with index `byte - 0x48`. It reads a two-byte mapping from `0x8006A8C8 + 2*index` and passes that pair to `0x8001EDF4`.
+- The generic single-byte route accepts `0x20–0x56` with index `byte - 0x28` (so `0x20–0x27` address entries before index 0), and `0xA1–0xDF` with index `byte - 0x48`. It reads a two-byte mapping from `0x8006A8C8 + 2*index` and passes that pair to `0x8001EDF4`.
 - Consequently, vanilla CP1251 uppercase `0xC0–0xDF` fits the generic single-byte range, but lowercase `0xE0–0xFF` is treated as two-byte lead bytes by the original parser. CP1251 is not a drop-in text encoding without a parser patch or remapping.
 - Direct CP932 Cyrillic pairs beginning with `0x84` already use the original two-byte path. Their ID5 lookup entries remain zero in the English original; the 66-glyph ID5 extension remains a separate viable route.
 

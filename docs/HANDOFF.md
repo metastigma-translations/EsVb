@@ -3459,7 +3459,7 @@ See `docs/RUSSIAN_FONT_SUPPORT.md` for the formulas, exact offsets and integrati
 
 - `0x8001F1CC) at file offset `0x0F9CC) uses `input_byte & 0xE0` at VA `0x8001F22C`. Mask results `0x80` and `0xE0` select the two-byte route. Pair `81 40` is a special case; other pairs call `0x8001EDF4`.
 - For single-byte input, generic mapped ranges are `0x28–0x56` and `0xA2–0xDF`. Index formulas: `byte-0x28` and `byte-0x48), respectively.
-- The one-byte map pair is loaded from `0x8006A8C8 + 2*index` (the code constructs address `0x8006A8C9` and uses adjacent byte loads), then passed to `0x8001EDF4`.
+- The one-byte map pair is loaded from `0x8006A8C8 + 2*index` (the code constructs address `0x8006A8C9` and uses adjacent byte loads), then passed to `0x8001EDF4`. The effective span `0x8006A8B8–0x8006A9F7` overlaps a separately documented callback-table range `0x8006A928–0x8006A9B8`; resolve a RAM lifetime/overlay alias or a prior owner-map error before patching.
 - Therefore vanilla CP1251 uppercase bytes `C0–DF` fit the single-byte range, but lowercase `E0–FF` are consumed as two-byte lead bytes by the unmodified parser. Do not label the pirate patch CP1251 until its executable and mapping table are inspected.
 - Direct CP932 0x84 Cyrillic pairs use the existing double-byte path and need no parser change; ID5's corresponding 66 lookup entries are zero in the English original.
 

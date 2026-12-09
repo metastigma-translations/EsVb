@@ -424,6 +424,6 @@ Two user-supplied 168×256 images were compared (English original first, pirate 
 
 A new original-EXE disassembly pass at 0x8001F22C confirms two existing text routes:
 - two-byte lead ranges 0x80–0x9F and 0xE0–0xFF, with 0x81 0x40 special handling and other pairs sent to 0x8001EDF4;
-- a single-byte mapping path for generic bytes 0x28–0x56 and 0xA2–0xDF, mapped through a 2-byte table at 0x8006A8C8 + 2*index and then sent to 0x8001EDF4.
+- a single-byte mapping path for generic bytes 0x20–0x56 and 0xA1–0xDF, mapped through a 2-byte table at 0x8006A8C8 + 2*index and then sent to 0x8001EDF4.
 
 Standard CP1251 is not directly compatible with the unmodified parser because its lowercase bytes 0xE0–0xFF are interpreted as two-byte lead bytes. The upper-case range 0xC0–0xDF is within the existing single-byte route. Thus the pirate version must either patch the parser, remap the Russian alphabet onto accepted one-byte slots, or use the existing CP932 double-byte route. This conclusion and the complete disassembly-derived formulas are recorded in `docs/RUSSIAN_FONT_SUPPORT.md`.
