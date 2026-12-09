@@ -932,3 +932,64 @@ Still open: determine the downstream consumer and meaning of the secondary-map r
 1. Decompress and structurally classify the 39 populated secondary resources (0x00B0–0x00D6 excluding sentinels), tying their parsed blocks to 0x80073E20 consumers.
 2. Establish why some secondary map indexes are zero and how the initializer handles/skips them.
 3. Join the secondary resources with their primary raw pairs and command-table families; keep the two resource-loading paths distinct.
+
+
+## Secondary graphics-resource family decoded and joined to VRAM upload consumer — 2026-12-09
+
+### Confirmed runtime consumer
+
+- In 0x8001828C–0x80018338 the initializer walks the per-object secondary-resource list. When it sees a new secondary map result m, it calls 0x800148FC(m, destination=s4) at 0x80018338. This is the type-3 indexed compressed-resource loader.
+- It then forms a pointer inside the expanded resource: a0 = s4 + 4*lh(s4), and passes that pointer with a1=s5 to resource-1 helper 0x80073E20 at 0x8001834C.
+- Helper 0x80073E20 constructs image rectangle/transfer descriptors and calls 0x80031348, the established LoadImage wrapper. It performs one initial upload submission at 0x80073EA8 and then a 16-iteration upload loop at 0x80073EE0–0x80073F48 (call at 0x80073F34). Thus the secondary map selects compressed graphics/image-set resources consumed by the VRAM image-upload path.
+- All 39 nonzero IDs represented in the secondary map (0x00B0–0x00D6) exist in the EPICA directory and decode completely with the confirmed 1 KiB LZSS decoder. Their decoded payloads share the same initial six-byte descriptor prefix 03 00 88 04 8B 04; expanded lengths range from 0x1E80 to 0x247C.
+- This identifies the class of data (graphics/image-set descriptors/payloads) but does not yet identify individual textures, object names, palettes, or scene use. The seven zero entries in the secondary map remain separate from the 39 populated resource IDs; their runtime skip/default behavior is not yet asserted.
+
+### Complete secondary resource size table
+
+| Resource ID | EPICA file offset | Compressed bytes | LZSS-expanded bytes |
+|---:|---:|---:|---:|
+| 0x0B0 | 0x4EF000 | 0x1663 | 0x2164 |
+| 0x0B1 | 0x4F0800 | 0x1980 | 0x2404 |
+| 0x0B2 | 0x4F2800 | 0x16E4 | 0x22A8 |
+| 0x0B3 | 0x4F4000 | 0x1515 | 0x217C |
+| 0x0B4 | 0x4F5800 | 0x1598 | 0x21D0 |
+| 0x0B5 | 0x4F7000 | 0x154C | 0x2234 |
+| 0x0B6 | 0x4F8800 | 0x1566 | 0x2228 |
+| 0x0B7 | 0x4FA000 | 0x1564 | 0x216C |
+| 0x0B8 | 0x4FB800 | 0x1711 | 0x2294 |
+| 0x0B9 | 0x4FD000 | 0x161F | 0x224C |
+| 0x0BA | 0x4FE800 | 0x19F4 | 0x247C |
+| 0x0BB | 0x500800 | 0x1385 | 0x20D0 |
+| 0x0BC | 0x502000 | 0x0FEC | 0x20F8 |
+| 0x0BD | 0x503000 | 0x157D | 0x2280 |
+| 0x0BE | 0x504800 | 0x165C | 0x2288 |
+| 0x0BF | 0x506000 | 0x16DC | 0x22C4 |
+| 0x0C0 | 0x507800 | 0x15F9 | 0x21D4 |
+| 0x0C1 | 0x509000 | 0x1794 | 0x2240 |
+| 0x0C2 | 0x50A800 | 0x15C3 | 0x226C |
+| 0x0C3 | 0x50C000 | 0x16CC | 0x2214 |
+| 0x0C4 | 0x50D800 | 0x1507 | 0x221C |
+| 0x0C5 | 0x50F000 | 0x1247 | 0x219C |
+| 0x0C6 | 0x510800 | 0x15E1 | 0x22C8 |
+| 0x0C7 | 0x512000 | 0x1670 | 0x2268 |
+| 0x0C8 | 0x513800 | 0x1269 | 0x2090 |
+| 0x0C9 | 0x515000 | 0x1644 | 0x225C |
+| 0x0CA | 0x516800 | 0x1744 | 0x22A0 |
+| 0x0CB | 0x518000 | 0x0CB3 | 0x1E80 |
+| 0x0CC | 0x519000 | 0x13D8 | 0x20C8 |
+| 0x0CD | 0x51A800 | 0x15F3 | 0x21B8 |
+| 0x0CE | 0x51C000 | 0x147A | 0x2234 |
+| 0x0CF | 0x51D800 | 0x159A | 0x223C |
+| 0x0D0 | 0x51F000 | 0x147A | 0x2234 |
+| 0x0D1 | 0x520800 | 0x15F3 | 0x21B8 |
+| 0x0D2 | 0x522000 | 0x157D | 0x2280 |
+| 0x0D3 | 0x523800 | 0x165C | 0x2288 |
+| 0x0D4 | 0x525000 | 0x157D | 0x2280 |
+| 0x0D5 | 0x526800 | 0x0FEC | 0x20F8 |
+| 0x0D6 | 0x527800 | 0x157D | 0x2280 |
+
+### Open
+
+1. Parse the shared internal descriptor format consumed by 0x80073E20, including its 16 repeated image-transfer records, source offsets, dimensions and VRAM destinations.
+2. Determine how secondary-map zero sentinels are handled before the 0x8001828C load path.
+3. Correlate each secondary graphics resource ID with the primary raw pair/object family that references it; don't infer visible asset names from IDs alone.
