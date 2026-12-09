@@ -2386,3 +2386,25 @@ State-7 stack:
 **Next:** locate a real entry to 0x80015DE0 or another caller/computed entry to 0x8007FC38; determine whether 0x80013AD4 is ever patched or bypassed. Independently search for another runtime reference to 0x8007557C/0x80013C58. Do not infer activity from the internal table alone.
 
 **Progress:** overall documentation remains **76%**. The PAD report parsing and mouse coordinate conversion are understood statically, but entry/reachability of the relevant resource-3 handlers is now explicitly marked open.
+
+
+## 2026-12-09 checkpoint: unique resource-data literal for PAD2 accessor found in EPICA resource 699
+
+**Confirmed byte-level evidence:**
+
+- EPICA.BIN directory entry 699 resolves to file offset 0x2BBB800, payload size 0x22CB3.
+- At resource-relative offset 0x1260C, the aligned little-endian dword is exactly 0x80013340 (bytes 40 33 01 80).
+- 0x80013340 is a real boot-EXE function entry. Its instructions select PAD slot 0 or slot 1 from argument a0, require status byte zero and ID1 high nibble 1 (mouse), then copy raw report bytes +4/+5 to caller output halfwords.
+- A complete four-byte-aligned scan of the supplied EPICA.BIN found this exact dword only once: resource 699 raw +0x1260C. No second aligned occurrence exists in the container.
+- A direct aligned JAL scan of resource 699 does not show a call to 0x80013340; the occurrence is a data literal, not a MIPS JAL instruction.
+- Other values in the numeric range 0x80010000..0x8008FFFF occur within this same payload, including unaligned values and values that map to data/mid-instruction locations. Therefore do not treat every pointer-shaped word in the block as a verified function pointer.
+
+**Interpretation boundary:**
+
+- The unique exact literal is a strong candidate for a stored callback/function address, relocation-like value, or command parameter referring to the PAD2 accessor. Its containing record/field type, resource-699 loader, destination memory address, and consuming code have not yet been identified.
+- This occurrence does not establish a second InitPAD2 registration, an active callback, or runtime mouse use. The only proven direct JAL call to 0x80013340 remains resource-3 raw +0xA0C4 (runtime VA 0x80075E7C under the confirmed resource-3 mapping); the outer resource-3 entry reachability is separately marked open because the 0x80015DE0 selector stub returns 0 and its dispatcher entry has no identified caller.
+- The raw payload around +0x1260C contains structured/script-like binary data; no format conclusion is assigned from this single literal.
+
+**Next:** classify the resource-699 container format and locate its loader/consumer. Determine whether raw +0x1260C is copied into a runtime callback table or parsed as a scalar/operand. Search for references to resource ID 699 through the generic raw/compressed resource queues and trace any code that performs jalr through the resulting record. Do not mark this as another active PAD caller until those steps prove it.
+
+**Progress:** overall documentation remains 76%. This is a new cross-resource xref lead, not a closed PAD/runtime-reachability track.
