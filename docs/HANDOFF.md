@@ -2826,3 +2826,93 @@ The VAB/SEQ workstream now has an explicit six-item denominator:
 **VAB/SEQ workstream: 70.8%** (4.25 of 6 equally weighted items). This is separate from the XA sector/event-name workstream.
 
 The previous aggregate of 76.0% averaged 10 areas and omitted VAB/SEQ as a separately weighted area. Adding this distinct 11th area (70.8%) gives a **rebased aggregate of 75.5%**: `(760.0 + 70.8) / 11 = 75.5`. The lower normalized number is a denominator correction, not lost work. Use 75.5% as the current aggregate from this checkpoint onward; preserve earlier 76.0% entries as historical snapshots.
+
+
+## 2026-12-09 checkpoint: 37-entry SEQ dispatch table has two confirmed parser consumers
+
+### Table construction and exact slot contents
+
+The original PS-X EXE was re-disassembled from the supplied `SLPS_014.65`. Function `0x80044A24` builds the function-pointer table at `0x8006A928`. Its stores cover offsets `+0x00` through `+0x90) with a 4-byte stride: exactly 37 entries.
+
+| Slot | Table VA | Handler VA |
+|---:|---:|---:|
+| 0 | 0x8006A928 | 0x80046A84 |
+| 1 | 0x8006A92C | 0x80046B64 |
+| 2 | 0x8006A930 | 0x800465D4 |
+| 3 | 0x8006A934 | 0x800468B4 |
+| 4 | 0x8006A938 | 0x80046684 |
+| 5 | 0x8006A93C | 0x80044D34 |
+| 6 | 0x8006A940 | 0x80044DB4 |
+| 7 | 0x8006A944 | 0x80045204 |
+| 8 | 0x8006A948 | 0x800452D4 |
+| 9 | 0x8006A94C | 0x800453A4 |
+| 10 | 0x8006A950 | 0x80045494 |
+| 11 | 0x8006A954 | 0x800455D4 |
+| 12 | 0x8006A958 | 0x800456D4 |
+| 13 | 0x8006A95C | 0x80045814 |
+| 14 | 0x8006A960 | 0x80045884 |
+| 15 | 0x8006A964 | 0x80045544 |
+| 16 | 0x8006A968 | 0x800458F4 |
+| 17 | 0x8006A96C | 0x800459B4 |
+| 18 | 0x8006A970 | 0x80045A44 |
+| 19 | 0x8006A974 | 0x80045B04 |
+| 20 | 0x8006A978 | 0x80045B94 |
+| 21 | 0x8006A97C | 0x80045C24 |
+| 22 | 0x8006A980 | 0x80045DD4 |
+| 23 | 0x8006A984 | 0x80045E94 |
+| 24 | 0x8006A988 | 0x80045F44 |
+| 25 | 0x8006A98C | 0x80045FF4 |
+| 26 | 0x8006A990 | 0x800460A4 |
+| 27 | 0x8006A994 | 0x80046164 |
+| 28 | 0x8006A998 | 0x80046214 |
+| 29 | 0x8006A99C | 0x800462C4 |
+| 30 | 0x8006A9A0 | 0x800463A4 |
+| 31 | 0x8006A9A4 | 0x80046444 |
+| 32 | 0x8006A9A8 | 0x800464E4 |
+| 33 | 0x8006A9AC | 0x80046514 |
+| 34 | 0x8006A9B0 | 0x80046544 |
+| 35 | 0x8006A9B4 | 0x80046574 |
+| 36 | 0x8006A9B8 | 0x800465A4 |
+
+### Consumer 1: control-byte high-nibble dispatcher 0x80043D94
+
+- Direct caller: `0x80043B04`.
+- It reads the next input byte, stores it at record +`0x16`, masks the high nibble with `0xF0`, and dispatches through the pointer table:
+  - high nibble `0x90` → slot 0 → `0x80046A84`;
+  - `0xB0` → slot 4 → `0x80046684`;
+  - `0xC0` → slot 1 → `0x80046B64`;
+  - `0xE0` → slot 2 → `0x800465D4`;
+  - `0xF0` → slot 3 → `0x800468B4`, except the observed following-byte `0x2F) branch, which calls `0x80043B50` instead.
+- These are actual indirect calls through the pointer values loaded from `0x8006A928), `+4`, `+8`, `+0xC`, and `+0x10`; the dispatch is not inferred from adjacency.
+
+### Consumer 2: secondary selector dispatcher 0x80046684
+
+Slot 4 points to `0x80046684`. This handler reads the next selector byte and dispatches through additional table entries:
+
+| Selector byte | Character / value | Slot | Handler VA |
+|---:|---|---:|---:|
+| 0x06 | control byte | 6 | 0x80044DB4 |
+| 0x07 | control byte | 7 | 0x80045204 |
+| 0x0A | control byte | 8 | 0x800452D4 |
+| 0x0B | control byte | 9 | 0x800453A4 |
+| 0x40 | `@` | 10 | 0x80045494 |
+| 0x5B | `[` | 15 | 0x80045544 |
+| 0x62 | `b` | 11 | 0x800455D4 |
+| 0x63 | `c` | 12 | 0x800456D4 |
+| 0x64 | `d` | 13 | 0x80045814 |
+| 0x65 | `e` | 14 | 0x80045884 |
+| 0x79 | `y` | 16 | 0x800458F4 |
+
+Unmatched selectors take the local fallback path through `0x80044144`, which advances the record's secondary cursor according to the already documented 7-bit continuation value and 10-byte scale.
+
+### Static-reference boundary
+
+- The direct absolute pointer-load sites found in the complete executable disassembly reference slots 0–4 and 6–16.
+- Slot 5 and slots 17–36 are initialized with concrete code addresses, but no direct absolute-load reference to those table cells was found in the current static scan. Do not label those entries unused: computed aliases or another non-obvious consumer remain possible.
+- This closes the claim “no consumers of the 37-entry table are known”: two independent parser paths are now proven. It does **not** close the semantic interpretation of the handlers or the bytes they consume.
+
+### Progress and next action
+
+- **Closed:** table construction and all 37 slot values (37/37); primary high-nibble dispatch mapping (5 routes); secondary selector dispatch mapping (11 routes); direct parser call chain `0x80043B04 → 0x80043D94` and table callback chain `slot 4 → 0x80046684`.
+- **Open:** behavior and data layout inside the 16 handlers reached by the observed routes; any consumers of slots 5 and 17–36; payload meanings and playback/update/stop semantics.
+- **Next executable step:** trace one routed leaf at a time, starting with the 0xB0 → slot 4 → secondary selector path, and record each handler's exact input reads, record writes, return value, and cursor advancement before assigning semantic names.
