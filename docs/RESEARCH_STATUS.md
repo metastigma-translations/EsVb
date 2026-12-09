@@ -1793,3 +1793,18 @@ The complete P0 data was parsed for all 39 secondary resources, all four subregi
 - This closes the codec and output-layout question for the P2 path: each P2 interval is a compressed 6×24 16-bit image payload. Exact visual identity/VRAM mapping remains open; do not identify CLUT or palette roles without evidence.
 - Full instruction-level notes and validation scope are in XA_SELECTOR_MANIFEST.md.
 
+
+
+## 2026-12-09 checkpoint: P2 upload atlas coordinates resolved
+
+- Counter source: G+0x13D8, read at resource1 raw 0x8754; upload branch is skipped at >=21.
+- Decode destination: G+0x6E9C+0x120*counter.
+- After base decoder 0x80015604 returns, destination RECT is:
+  - x = 0x1C0 + 6*(counter mod 6);
+  - y = 0x100 + 24*floor(counter/6);
+  - width=6, height=24.
+- Coordinates calculated at raw 0x8794–0x87E8, LoadImage call at 0x87EC, counter increment/store at 0x87F4–0x87FC.
+- The P2 directory index (P1 tuple byte3−16) selects the compressed image data; it is not the VRAM cell number. G+0x13D8 is a separate global upload ordinal.
+- 21-cell capacity forms 6 columns × 4 rows (last row has 3 slots), VRAM origin (0x1C0,0x100), bounding rectangle 36×96.
+- Mapping this atlas against the other root image section's 16×1 +16×6×24 upload path remains open.
+
