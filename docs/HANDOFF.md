@@ -1760,3 +1760,8 @@ P2 is read in resource-1 helper raw 0x81BC (runtime 0x80073F74), called by the P
 - raw callsite 0x878C passes that P2-selected record pointer to helper raw 0x15604.
 
 This closes P2/O+8 consumer existence and proves the linked P0→P1→conditional P2 path. Next decode raw helper 0x15604 and enumerate actual tuple byte-3 values/P2 indices across all 39 resources. Keep semantics unnamed until the helper confirms them.
+
+
+## 2026-12-09 handoff correction: follow P2 into base EXE, not overlay offset
+
+At resource-1 raw 0x878C the call word is 0x0C005581. MIPS J-format resolves this to absolute boot-EXE VA 0x80015604. Do **not** decode resource1.bin raw offset 0x15604 as the callee; its matching offset is coincidental. Call arguments: a0 = P2 + selected u16 offset, a1 = scratch/destination pointer $s16. Next inspect boot.dis at VA 0x80015604; the P2 directory lookup itself (P2+2*(tuple_byte3-16)) remains confirmed.
