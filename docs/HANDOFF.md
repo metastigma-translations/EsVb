@@ -1802,3 +1802,12 @@ The initial P0 parse (O+0x44=O+0x45=0) computes P1 group index O+0x47 = record[1
 Those selected P1 groups contain 648 tuples, including 109 byte-3 values >=16 that select P2 indices 1,3,5,6,7,9,10,11,13,14,15,16,17,19,21,23. This census covers initial records only, not subsequent P0 cursor states.
 
 Next trace the P0 nonzero/cursor branch to get further groups, then decode actual P2 compressed payloads.
+
+
+## 2026-12-09 handoff correction: P0 initial group key is byte 1 directly
+
+The earlier formula `record[1+(record[1]>>1)]` was wrong and the associated census is withdrawn. Raw 0xA8E4 reads P0record[1], and raw 0xA8F0 stores it as O+0x47. P0record[2]>>1 is stored separately as O+0x45 at raw 0xA8B4–0xA8C0; it is not used to calculate the P1 group index.
+
+Corrected 156 initial P0 starts across 39 resources produce group indexes:
+0=72, 2=1, 4=3, 5=1, 8=3, 9=2, 13=36, 14=2, 15=1, 17=33, 21=2.
+All are in P1 bounds. The corresponding selected groups contain 649 tuples, of which 11 trigger P2 (indices 1,5,10,11,12,14,15). This is only the initial branch; later P0 cursor state is open.
