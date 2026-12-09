@@ -2993,3 +2993,43 @@ Because `0x800459B4` changes only `local_buffer[0]` between the read and write c
 - **Closed:** slot 17 callback route; guard global; backing base and 0x20 stride; 24-byte field map; slot-17 read/modify/write effect; helper return behavior.
 - **Open:** semantic identity of the backing pool and its records; interpretation of the caller-stack replacement byte; remaining second-bank callback slots 18–36 and their field maps.
 - **Next:** trace the producer and lifecycle of `0x8006BA78`, `0x8006BA50), and `0x8006BA5F`; then compare slot 18 (`0x80045A44`) to determine whether it uses the same backing record layout or a different operation.
+
+
+## 2026-12-09 checkpoint: VAB slot-state lifecycle and current-bank context behind the SEQ callback buffer
+
+### VAB slot state array at 0x8006BA78
+
+Directly confirmed from the executable:
+
+- `0x8004A740` clears the 16 bytes beginning at `0x8006BA78) during subsystem initialization/reset.
+- The VAB-header path `0x8004D424` supports a slot index from 0 through 15. When allocating a new slot (requested index `-1`), it scans the state bytes for a zero entry and reserves the first available slot by writing 1. A specified slot is checked against the same 16-entry array.
+- After the header has been accepted and its per-slot structures allocated/initialized, `0x8004D424` writes state value 2 to the selected slot at `0x8004D7C8).
+- Body-transfer routine `0x8004D7F4` proceeds only when the selected slot's state is 2. On the success path it writes state value 1 at `0x8004D880).
+- Close routine `0x8004D314` checks the slot state, closes/frees the associated bank allocation through `0x8004ECC4`, clears the selected state byte to zero, and decrements the active-bank counter at `0x8006B4D0).
+
+**Observed lifecycle:** `0` = free; `1` = temporarily reserved during header setup and, after successful body transfer, ready/available; `2` = header accepted and body transfer pending. Do not collapse state 1 into “ready” during the transient allocation interval.
+
+### Current VAB/subrecord context binder 0x8004D234
+
+This helper explains how the slot-17/slot-18 callbacks reach the backing buffer:
+
+- Inputs are a VAB slot index and a subrecord index. It rejects slot indices outside 0–15, any slot whose `0x8006BA78[slot]` state is not 1, and subrecord indices not below the configured count halfword at `0x8006BA42`.
+- For the selected slot, it loads three independent pointer values from arrays:
+  - `0x8006B9B8 + slot*4`;
+  - `0x8006B978 + slot*4`;
+  - `0x8006BA00 + slot*4`.
+- It binds these into current-context globals `0x8006BA4C`, `0x8006BA44), and `0x8006BA50), respectively.
+- It writes the active slot byte to `0x8006BA59), the subrecord index to `0x8006BA5E), and the source record's byte at `(pointer_from_0x8006B978 + subrecord_index*0xB0 + 8)` to `0x8006BA5F`. The 0xB0 stride is directly formed in the function; it is not the 0x20-byte backing-record stride used by the second-bank transfer helpers.
+- The selected pointer at `0x8006BA50` is the base used by `0x80048734` / `0x80049404`. Those helpers calculate the per-record byte offset from the third argument plus 16 times the signed context byte at `0x8006BA5F), then scale the result by 0x20. The precise semantic name of that byte and the backing data structure remains open.
+
+### Consequence for second-bank callbacks
+
+- The slot-17 read/modify/write helpers are not operating on a free-floating global buffer: they first bind a validated, body-transferred VAB slot and one of its configured subrecords through `0x8004D234`.
+- The VAB-slot state, the VAB subrecord array with 0xB0 stride, the current-bank pointer at `0x8006BA50), and the 0x20-stride transfer records are now linked at instruction level.
+- This does not yet identify the semantic meaning of the 0x20-stride record or the fields copied by slot 17.
+
+### Updated bounded status and next action
+
+- **Closed:** VAB slot-state reset/reserve/header/body-ready/close transitions; the 0–15 slot range; validation performed by `0x8004D234); source of current-context pointers and byte at `0x8006BA5F); link from VAB subrecords (0xB0 stride) to the second-bank callback backing region (0x20 stride).
+- **Open:** semantic labels for the three per-slot pointer arrays; intended meaning of the byte at `0x8006BA5F); semantics of the 0x20-stride records; whether slot 18's post-transfer mode switch is a general VAB/voice setting or a narrower callback action.
+- **Next:** finish comparing slot 18 (`0x80045A44`) with slot 17, then trace writers/readers of the pointer arrays `0x8006B9B8`, `0x8006B978`, and `0x8006BA00` to identify their initialization and storage ownership.
