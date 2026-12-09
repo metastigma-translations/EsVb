@@ -2008,3 +2008,10 @@ Next: trace any write/copy to +0x0E/+0x16 of the two state-7 FT4 banks, and prov
 - Confirmed that the Setmode parameter at `sp+0x828) is read into global `0x8006197C), while the Setloc parameter at `sp+0x810) is read into globals `0x80061978..0x8006197B). The dispatcher’s optional output copy is skipped because all these calls pass `a2=0`.
 - This helper chain does not write the P2 bank-1 CBA/TPAGE aliases at loader-frame `sp+0x82E` / `sp+0x836`. The exact later writer remains open.
 - Next: inspect the remaining post-loader setup calls and their child-function stores against both banks' exact CBA/TPAGE offsets. Do not stop at this checkpoint.
+
+## Latest automatic-continuation checkpoint — 2026-12-09
+
+- Disassembled `0x80012D80`, `0x80012BE4`, `0x80017070`, and `0x80016E6C`.
+- Found a conditional post-loader re-entry path to `0x800148FC` for resource IDs 5–8. Its nested stack-frame arithmetic places its own packet banks over part of the earlier P1 packet-bank range; the previous bank-1 CBA/TPAGE addresses coincide with fields in nested bank-0 packet 2.
+- This is a proven stack-address alias, not yet proof that the nested code writes these specific fields or executes before state 7. Preserve that distinction.
+- Next: evaluate the `0x80012D80` branch conditions and temporal ordering; follow the nested `0x800148FC` path to the exact packet writes. Continue without waiting for approval.

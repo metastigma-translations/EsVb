@@ -1970,3 +1970,21 @@ The active P2 CBA/TPAGE subtask is **55%**: P2 selection, packet layout, both ba
 **Still open:**
 
 - Audit the other loader operations and the subsequent setup calls in `0x80017530` / `0x80019B7C` for stores to the exact bank-0 and bank-1 CBA/TPAGE addresses. This negative result excludes only the traced `0x8003E14C) path; it does not prove the bytes are never overwritten.
+
+## 2026-12-09 checkpoint: conditional post-loader path re-enters 0x800148FC and its packet banks alias earlier P1 buffers
+
+**Confirmed:**
+
+- After the original `0x80017D3C` loader chain returns, boot function `0x80019B7C` calls `0x80012D80` at `0x80019BEC`. In `0x80012D80`, the branch at `0x80012E38` calls `0x80012BE4` when all three conditions hold: global `0x80063AA4 == 1`; `(*(u16*)0x80063AA8 & 0x010F) == 0x010F`; and `(*(u16*)0x80063AB6 & 0x0800) != 0`.
+- `0x80012BE4` calls `0x80017070` at `0x80012D40`; `0x80017070` calls `0x80016E6C` at `0x80017078`.
+- `0x80016E6C` makes repeated calls to the same `0x800148FC` loader used in the original P1 path: resource IDs 5 and 6 at `0x80016EE0` and `0x80016F04), then IDs 7 and 8 at `0x80016F9C` and `0x80016FB8`. It also calls `0x8001479C` for IDs 9–12.
+- Relative to original anchor C (SP immediately before boot call `0x80019050 → 0x80019B7C)), the nested call frames are: `0x80019B7C` = `C−0x20`; `0x80012D80` = `C−0x40`; `0x80012BE4` = `C−0x70`; `0x80017070` = `C−0x88`; `0x80016E6C` = `C−0xB0`; nested `0x800148FC` = `C−0x8F8`.
+- Applying the already-proven `0x800148FC` packet-bank layout to this second invocation gives bank 0 at `C−0x218) and bank 1 at `C−0xD8). The nested bank 0/bank 1 packet ranges therefore intersect the earlier P1 bank ranges `[C−0x300,C−0x80)`.
+- The earlier packet bank-1 CBA/TPAGE aliases `C−0x1B2` and `C−0x1AA` map into nested invocation bank 0, packet index 2, at packet offsets `+0x16` and `+0x1E), respectively. These are addresses within the nested 0x28-byte packet slot.
+
+**Not yet proven:**
+
+- Address overlap does not by itself prove a store to those exact bytes. The precise nested resource tuple/packet contents and whether this conditional branch executes before the state-7 handler consumes the original P2 packet bank remain to be established.
+- The earlier CD helper result remains valid: the `0x800148FC → 0x8003E14C → 0x8003EF64` command path reads the stack parameter blocks and does not itself write the old CBA/TPAGE aliases. The newly identified repeated `0x800148FC` path is a separate possible writer and must be audited.
+
+**Next:** establish the runtime conditions/order for the `0x80012D80` branch, then trace nested `0x80016E6C` calls through `0x800148FC` to determine whether nested packet 2 writes FT4 fields at `C−0x1B2/C−0x1AA`.
