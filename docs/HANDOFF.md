@@ -2557,9 +2557,9 @@ These are exact observed branch predicates. Higher-level names for status codes 
 - The main-object event/state handler `0x8001DE98` tests these seeded/updated fields: for input state 11 it searches for subrecords with `+0x1C8 == 1` and `+0x1C6 >= 16`; for other state classes it searches for `+0x1C8 != 0` and `+0x1C6 >= 16`. These conditions govern whether its state-41 branch is allowed.
 - This connects the previously unresolved +0x1C6/+0x1C8 fields to a concrete resource-driven per-object subrecord population path. The semantics of the original source bytes and the named meaning of the 16/24 thresholds remain open.
 
-**Next:** decode the 28-byte per-state descriptor rows at `0x80057DAC + index*28` for the event-state indices used by the 55-row table; trace the producer of the primary/optional source-pointer arrays (+0x10/+0x18), then inspect helpers `0x800811E0`, `0x8008D484`, and `0x800869C0` without assigning semantic names from table values alone. Separately keep the state-40-clears-to-0 / state-41-sets-latch path join open until a same-object transition is proved.
+**Next:** decode the 28-byte per-state descriptor rows at `0x80057DAC + index*28` for the event-state indices used by the 55-row table; trace the producer of the primary/optional source-pointer arrays (+0x10/+0x18), then inspect helpers `0x800811E0`, `0x8008D484`, and `0x800869C0` without assigning semantic names from table values alone. The same-object 40→0→41 wait-loop transition is closed by the later instruction-level proof; keep only the upstream meaning of object+0x1380 and the timing/input behavior of 0x8001383C open.
 
-**Progress:** overall documentation remains **76%**. The state-index source, boot call path, +0x1380 context layout, and +0x1C6/+0x1C8 resource producer are now established; state-table column semantics and state-40/41 progression remain open.
+**Progress:** overall documentation remains **76%**. The state-index source, boot call path, +0x1380 context layout, and +0x1C6/+0x1C8 resource producer are now established; state-table column semantics remain open; the same-object 40→0→41 progression is closed, while upstream object+0x1380 meaning and 0x8001383C timing remain open.
 
 
 ## 2026-12-09 checkpoint: 28-byte per-state descriptor format and resource/subrecord loading are recovered
@@ -2633,7 +2633,7 @@ State 44 reuses the same primary/optional descriptor arrays as state 11 (0x80056
 
 **Next:** inspect the loaded content/headers for the four compressed resources and raw resource for selected state IDs 11/34/5–7/27/29/44; trace 0x800210C8's returned triplets and identify whether the VAB mapping reuses the same audio assets; then resolve helper consumers of per-record +0x1C6/+0x1C8. Preserve raw resource IDs as IDs until actual file contents are identified.
 
-**Progress:** overall documentation remains **76%**. The descriptor-table schema and the resource-driven subrecord source are now established; resource semantics and state-40/state-41 same-object completion path remain open.
+**Progress:** overall documentation remains **76%**. The descriptor-table schema and the resource-driven subrecord source are now established; resource semantics remain open; the same-object state-40/state-41 completion path is closed by the later proof.
 
 
 ## 2026-12-09 checkpoint: audio selector table resolves to paired VAB + SEQ containers; compressed resource outputs validated
@@ -2754,7 +2754,7 @@ The prior checkpoint incorrectly described `0x8006A9C0` as a handler-selection m
 ### Confirmed pool configuration
 
 - `0x80047C04` stores the configured slot count at `0x8006B248` and the number of subrecords per slot at `0x8006B24A`.
-- It fills the 32-entry slot-base pointer array beginning at `0x8006A9C8`. For group index `g), the base pointer is the supplied pool base plus `g * subrecord_count * 0xB0`. The `0xB0)-byte stride is confirmed by the per-record loops in both the initializer and update routine.
+- It fills the 32-entry slot-base pointer array beginning at `0x8006A9C8`. For group index `g`, the base pointer is the supplied pool base plus `g * subrecord_count * 0xB0`. The `0xB0`-byte stride is confirmed by the per-record loops in both the initializer and update routine.
 - Slots with indices from the configured slot count through 31 are marked unavailable in bitmap `0x8006A9C0`. The configured slots begin as free. This is why a set bit means “not allocatable”; for in-range slots it denotes an allocated/busy stream, while out-of-range bits are permanently set to exclude nonexistent slots.
 
 ### Confirmed allocate → update → release lifecycle
@@ -2766,21 +2766,63 @@ The prior checkpoint incorrectly described `0x8006A9C0` as a handler-selection m
   - `a2`: requested subrecord count/parameter forwarded from the wrapper;
   - `a3`: current SEQ-data cursor.
 - `0x80046BD4` resolves the slot base through `0x8006A9C8 + slot_index*4`, adds `subrecord_index*0xB0`, initializes that record, and reads its setup bytes from the supplied SEQ cursor. Its returned byte count is added to the cursor before the next record is parsed. The data grammar and semantics of the record fields are still open.
-- `0x800430C8` is the stream update pass. It iterates the configured slot count, skips slots whose bitmap bit is clear, and for each allocated slot walks the configured subrecords at `0xB0)-byte intervals. It tests per-record flags at `record+0x98` and dispatches update routines. Confirmed branches include bit masks `0x01`, `0x02`, `0x04`, `0x08`, `0x10`, `0x20`, `0x40`, and `0x80`; the associated update addresses are `0x80043A24`, `0x80043984`, `0x80047914`, `0x800442F4`, `0x800432D4`, `0x800435E4`, and `0x80048164` (the last is used for both `0x40` and `0x80`). The `0x04) branch clears the record flags after its handler.
-- `0x80044360` is the slot release/teardown path: it performs lower-level per-slot shutdown calls, clears the corresponding bitmap bit, and resets the configured subrecord fields for that slot. It therefore makes an in-range slot allocatable again.
+- The stream-update routine begins at `0x80043064`; its slot traversal begins at `0x800430C8`. It iterates the configured slot count, skips slots whose bitmap bit is clear, and for each allocated slot walks the configured subrecords at `0xB0`-byte intervals. It tests per-record flags at `record+0x98` and dispatches update routines. Confirmed branches include bit masks `0x01`, `0x02`, `0x04`, `0x08`, `0x10`, `0x20`, `0x40`, and `0x80`; the associated update addresses are `0x80043A24`, `0x80043984`, `0x80047914`, `0x800442F4`, `0x800432D4`, `0x800435E4`, and `0x80048164` (the last is used for both `0x40` and `0x80`). The `0x04` branch clears the record flags after its handler.
+- `0x80044354` is the slot release/teardown routine: it performs lower-level per-slot shutdown calls, clears the corresponding bitmap bit, and resets the configured subrecord fields for that slot. It therefore makes an in-range slot allocatable again.
 - The bitmap's direct lifecycle is now closed: reset → free-slot search/mark → per-frame active-slot update → slot release/clear. The precise semantic names of the per-record flags and the SEQ byte grammar remain open.
 
 ### Separate table at 0x8006A928
 
-Function `0x80044A24` also writes 37 code pointers into a separate table spanning `0x8006A928` through `0x8006A9B8`. This table is distinct from the bitmap at `0x8006A9C0) and the slot-base pointer array at `0x8006A9C8). Do not describe the 37-entry code-pointer table as the bitmap or as the slot pointer array. Its direct consumers have not yet been traced.
+Function `0x80044A24` also writes 37 code pointers into a separate table spanning `0x8006A928` through `0x8006A9B8`. This table is distinct from the bitmap at `0x8006A9C0` and the slot-base pointer array at `0x8006A9C8`. Do not describe the 37-entry code-pointer table as the bitmap or as the slot pointer array. Its direct consumers have not yet been traced.
 
 ### Corrected open/closed ledger and next action
 
 - **Closed:** selector lookup table and all nine previously documented selector/resource pairs; direct caller census for `0x800210C8` (3/3); VAB/SEQ container signatures and VAB/SEQ loader hand-off; 32-slot SEQ allocation, update gating, and release lifecycle.
-- **Open:** meaning/indirect use, if any, of triplet output slot `+4`; the direct consumer(s) of the 37-entry table at `0x8006A928); SEQ subrecord byte grammar and semantic meaning of the eight observed per-record flag bits; the state of the resource-specific graphics auxiliary tables and the 55×7 state dispatch columns.
+- **Open:** meaning/indirect use, if any, of triplet output slot `+4`; the direct consumer(s) of the 37-entry table at `0x8006A928`; SEQ subrecord byte grammar and semantic meaning of the eight observed per-record flag bits; the state of the resource-specific graphics auxiliary tables and the 55×7 state dispatch columns.
 - **State-machine correction:** the same-object wait loop's `40 → 0 → 41` transition and completion latch are already proved in the earlier “wait loop itself advances object state 40 → 0 → 41” section. They are **not open**. The upstream producer/meaning of `*(object+0x1380)` and the detailed timing/input semantics of `0x8001383C` remain open.
 - **Next executable analysis step:** trace direct/indirect consumers of the 37-entry pointer table at `0x8006A928`, then classify the SEQ record data consumed by `0x80046BD4` and the update routines selected by `record+0x98`. Keep that work separate from the independent XA selector-to-sector mapping.
 
 ### Progress checkpoint
 
 The SEQ stream-slot lifecycle subtask is **100% complete for the bounded lifecycle question** (configuration, allocation, update gating, and release all have instruction-level evidence). The broader SEQ payload interpretation is still open. The repository's aggregate **76%** remains the historical ten-area equal-weight score; this stream-lifecycle subtask was not a separately weighted row in that formula, so the aggregate cannot honestly be claimed to have increased from this finding alone. This is a documentation/reverse-engineering score, not a port or playability score.
+
+
+## 2026-12-09 SEQ record-parser checkpoint: header prefix, timing field and 7-bit continuation cursor
+
+### Record initializer 0x80046BD4
+
+Directly confirmed from the PS-X EXE:
+
+- It resolves the configured slot base from pointer array `0x8006A9C8`, then selects a `0xB0)-byte subrecord using the subrecord index.
+- For subrecord index 0 only, the first input byte is checked as either ASCII `p` or `S`. The `p` branch advances the cursor by 2 bytes. The `S` branch checks the byte at input offset +5; it accepts zero and advances the cursor by 8 bytes, otherwise it takes the error path and returns `-1). Other subrecord indices skip 2 bytes without this prefix check.
+- It reads a two-byte big-endian value and stores it at record +`0x50`.
+- It then reads a three-byte big-endian value. The code divides constant `0x03938700` (60,000,000 decimal) by that value and stores the quotient/remainder-derived timing values in the record (including +`0x8C`, +`0x94`, +`0x52`, and +`0x54`). A zero divisor reaches the explicit MIPS divide-by-zero break path.
+- The parser next consumes additional per-record bytes, saves its evolving input cursor at record +0, and calls helper `0x80044144). The exact semantic names of these fields and the meaning/units of the 60,000,000 divisor remain open.
+
+### Variable-length cursor helper 0x80044144
+
+A direct JAL scan finds 24 call sites to `0x80044144`, including the call from `0x80046BD4). Its exact behavior is now bounded:
+
+1. It reads one unsigned control byte from the current cursor stored at the subrecord's +0 and advances that cursor by one.
+2. A zero byte returns zero without changing the secondary pointer at subrecord +`0x88).
+3. If bit 7 is clear, the byte itself is the value.
+4. If bit 7 is set, the low seven bits are accumulated with subsequent bytes as a 7-bit continuation integer: each prior value is shifted left by 7 and combined with the next byte's low seven bits; reading continues while the current byte has bit 7 set.
+5. The helper multiplies the decoded value by 10 and adds that byte distance to the secondary pointer at subrecord +`0x88). The returned value is the same `10 × decoded_value` distance.
+
+This proves a 7-bit continuation encoding and a 10-byte unit for this cursor operation. It does **not** yet prove whether the unit counts event records, commands, or another fixed-width data item; keep that name unassigned until the callers and pointed-to blocks are decoded.
+
+### Bounded SEQ/VAB workstream progress
+
+The VAB/SEQ workstream now has an explicit six-item denominator:
+
+| Item | Completion | Evidence boundary |
+|---|---:|---|
+| Selector lookup and resource triplets | 100% | All documented selector rows mapped |
+| Direct lookup caller census | 100% | 3/3 direct JAL callers and consumed fields traced |
+| pBAV/pQES signatures and loader hand-off | 100% | Header checks, offsets, VAB transfer and SEQ open traced |
+| 32-slot pool configuration/allocation/update/release | 100% | Configure, choose-free, mark-busy, update gating and release proven |
+| SEQ record initializer/field grammar | 25% | Prefix alternatives, BE16/BE24 fields, timing arithmetic and helper call mapped; remaining fields/meaning open |
+| Triplet output +4 intended/indirect use | 0% | No direct caller read found; indirect use and intent unresolved |
+
+**VAB/SEQ workstream: 70.8%** (4.25 of 6 equally weighted items). This is separate from the XA sector/event-name workstream.
+
+The previous aggregate of 76.0% averaged 10 areas and omitted VAB/SEQ as a separately weighted area. Adding this distinct 11th area (70.8%) gives a **rebased aggregate of 75.5%**: `(760.0 + 70.8) / 11 = 75.5`. The lower normalized number is a denominator correction, not lost work. Use 75.5% as the current aggregate from this checkpoint onward; preserve earlier 76.0% entries as historical snapshots.
