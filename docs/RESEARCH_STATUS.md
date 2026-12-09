@@ -1710,3 +1710,8 @@ Two additional apparent candidates were checked and ruled out:
 - This confirms a real P2 consumer. P0→P1→conditional P2 is now a proven call/data flow in the resource-1 object processing path.
 
 **Open:** inspect raw helper 0x15604 to establish the P2 subrecord format; enumerate byte-3 values and reachable P2 indices across all 39 P1 tables. Do not assign visual/animation semantics from directory shape alone.
+
+
+## 2026-12-09 correction: P2 call target is base EXE 0x80015604
+
+The P2-selected pointer is passed at resource-1 raw callsite 0x878C. Its instruction bytes are 81 55 00 0C (JAL word 0x0C005581), whose absolute MIPS J-format target is 0x80015604 in the boot EXE. It is not resource1+raw 0x15604; the matching offset in the overlay is incidental. At the call, a0 is P2+selected_relative_u16 and a1 is the scratch/destination pointer in $s16. Decode the callee from boot.dis at VA 0x80015604 before assigning semantics. The prior reference to “helper raw 0x15604” is withdrawn.
