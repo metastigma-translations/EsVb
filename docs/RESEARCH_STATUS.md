@@ -1436,3 +1436,21 @@ Consequences:
 2. Trace the referenced blocks/records inside raw pair `0x127/0x128`; do not assign semantic model/animation names yet.
 3. Recover command blocks and map opcode-3 operands to XA selector IDs/channels/ranges.
 
+
+
+## 2026-12-09 checkpoint: raw resource-128 command blocks now map to XA selector rows
+
+**Confirmed:**
+
+- For code byte `0x0F), resource `0x128` third root word `0x593C` gives command-table base `T=raw+0x164F0`, stored in object `+0x11B0` by `0x8006D010`.
+- `T` contains 64 word-offset entries. Each block header is `T+4*table[j]`; record start is header+0x40. Each header's first halfword is a record count from 0 to 21. Across 64 blocks: 514 records, 32-byte stride, opcode byte 26, signed operand byte 27. All blocks fit the raw resource.
+- `0x8006F338` receives block index in `a1` and stores it in object `+0x148A` at `0x8006F438`. Interpreter `0x8006F53C` reads this field.
+- Ten opcode-3 records are confirmed in the raw companion command blocks. Their selector operands are `41,14,15,44,3,14,15,15,30,41`. All join to known selector rows and their XA sidecar windows/channels. Exact block index, record index and raw-relative record offsets are in `docs/XA_SELECTOR_MANIFEST.md`.
+- This is now a confirmed end-to-end mapping for the raw pair: command record → opcode-3 operand → selector table row → selected XA channel → physical sidecar sector interval. Event/song names are intentionally not assigned.
+
+**Open:**
+
+1. Map the callers/state paths that choose table indices 2, 20, 21, 50, 53, 57–61 and the other 64 blocks.
+2. Recover the remaining command semantics and the raw resource-127 companion role.
+3. Enumerate the optional-object code-byte values and extend beyond the 34 observed static main descriptors.
+4. Continue remaining extent 1–6/Form-1, SPUCNT cleanup and timed XA-rearm work.
