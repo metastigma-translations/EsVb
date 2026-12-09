@@ -1954,3 +1954,16 @@ Boot function 0x80019B7C (raw 0x9B7C) prepares object/resource state, calls 0x80
 There is no local loop repeating the dispatcher inside 0x80019B7C. This is a confirmed preparation/dispatch/post-dispatch sequence, not evidence of per-frame repetition. Other callers of 0x80019B7C and global re-entry cadence remain open. Do not infer the two stack packet banks persist between invocations or supply inherited P2 CBA/TPAGE.
 
 Next: enumerate callers of 0x80019B7C, then continue finding concrete CBA/TPAGE initialization for tuple byte3>=16.
+
+
+## 2026-12-09 handoff: direct caller of the state-7 preparation/dispatch sequence identified
+
+Static boot EXE scan:
+- Only one direct JAL to 0x80019B7C: from raw 0x19050.
+- Caller 0x80018F2C builds the local descriptor at sp+0x10 from up to 12 optional wrappers (stride 0x38), resolving each wrapper to the selected six-byte record at object+0x31C+6*index, writing that pointer at wrapper+0x8C, and appending wrapper+0x7C.
+- It calls 0x80019B7C after the list is built; on return it calls 0x80016144.
+- 0x80019B7C has one direct call of dispatcher 0x8001C480 at raw 0x9C0C. State 7 targets resource-1 VA 0x8007858C.
+- Neither loop in 0x80018F2C nor 0x80019B7C repeats the dispatcher in a per-frame loop. Other indirect/re-entry paths are not ruled out.
+- The resource-1 handler has its own 0x1000 stack frame, with two packet banks at sp+0xD38/sp+0xE78. No persistence of their contents across invocations is demonstrated.
+
+Next: check callers and function-pointer references of 0x80018F2C/0x80019B7C; inspect 0x80016144 return/status path; continue concrete packet CBA/TPAGE field tracing for P2.
