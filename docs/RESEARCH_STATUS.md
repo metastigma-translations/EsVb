@@ -1214,3 +1214,29 @@ Command-buffer trace and container-count correction added to the selector manife
 4. Continue separately with resource-ID-4 extents 1–6, SPUCNT.bit0 cleanup, and the timed resource-3 rearm.
 
 The command-buffer address formulas and full-container direct-call sweep are in manifest commit `0db0848afeb6d77eddae5152bb30b9e5be849f35`.
+
+
+## 2026-12-09 checkpoint: resource-3 command-stream source and copy layout confirmed
+
+**Confirmed:**
+
+- Resource-3 routine `0x8007C23C` loads heap pointer `*(0x80086148)` into `$s3` and writes the active command-pool pointer to `heap+0x2226C`: default `heap+0x26C`; if `lh(heap+0x1D6)==1`, `heap+0x1126C`. This is the same selected pool used by interpreter `0x8007A8F4`.
+- The long routine entered at `0x8007C23C` reaches the data-loading sequence at `0x8007E494–0x8007E6A8) without an intervening return, so both operations share the same heap pointer and execution context.
+- The selected source/path index is `lh(heap+0x222C4)`. Resource-3 runtime address `0x800858AC) begins a 36-entry pointer table; all 36 values point to NUL-terminated strings inside resource 3. The note records the table location/count only and does not reproduce string contents.
+- The loader selects pointer `*(0x800858AC + 4*index)` and computes staging buffer `heap+0x222D8 + index*0x6000`. It calls `0x80015D40(path_pointer, staging, 0, 0x6000)` at `0x8007E608). The wrapper forwards these to `0x800519B8) and checks operation status through `0x80052028); on success it calls `0x80015BC4). This establishes a path-based data-acquisition operation and explicit destination/size, without assigning a source filename or guessing the media-layer semantics.
+- The staging block's 64-entry source-offset directory begins at `staging+0x180`. For each of its 64 entries, the code computes `source_block = (staging+0x180) + 4*offset[i]`, reads the signed halfword count at the block start, then calls `0x80030120) to copy `0x40 + 32*count` bytes to the selected pool.
+- Before copying, `0x800300F0(pool, 0x11000, 0)` clears the entire pool. The 64 destination blocks are spaced by `0x440`. `0x80030120) is byte-copy; `0x800300F0) is zero-fill. Exact pool geometry is `64*0x440=0x11000). Given the already confirmed 32-byte interpreter record stride and the `0x40)-byte block header, each slot has room for 32 command records; no explicit count-bound check is visible in the copy loop.
+- This resolves the source path for resource-3 command streams: the opcode-3 byte-27 XA operands consumed by `0x8007AF64) reside in the copied 32-byte records inside these 64 selected command blocks.
+
+**Inferred:**
+
+- The 36 pointer-table entries select alternative command-data source paths. Which one is used in a specific run, and the semantic command/event names represented by the data, are not yet established.
+- The `0x40)-byte header plus count-prefixed 32-byte records is the block layout consumed by the interpreter; the `count` field is treated as the number of records based on the interpreter's 32-byte stepping.
+
+**Open:**
+
+1. Identify the writer of resource-1 object field `+0x11B0` and the referenced command-table source; resource 1 remains unresolved.
+2. Recover the actual runtime resource-3 path index and source block contents for individual records; map byte-27 values to selector rows without inventing event labels.
+3. Continue the separate extent-1–6/MDEC/Form-1 mapping, SPUCNT.bit0 cleanup, and resource-3 timed-rearm investigations.
+
+Resource-3 staging/copy evidence was added to `docs/XA_SELECTOR_MANIFEST.md` in commit `37df96fd2f0f00acc6f35b9e2d086ea8111fc3bd`.
