@@ -1934,3 +1934,14 @@ CBA/TPAGE boundary remains open:
 Because banks alternate and stack is reused, bytes could persist from a previous use; no claim that they are zero/uninitialized is justified.
 
 Next: trace both banks' reuse and all writers to packet+0x0E/+0x16, then determine P2 TPF/CLUT/page separately.
+
+
+## 2026-12-09 handoff: resource-1 initializer is reached via boot state dispatcher 7
+
+Boot EXE raw 0xC480 dispatches on G+0x16C through table 0x800111F4. Entry 7 (0x80011210) targets resource-1 VA 0x8007858C via direct JAL at boot raw 0xC514. a0 is *(G+0x1384) from raw 0xC498. Resource-1 VA 0x8007858C = overlay raw 0xC7D4; it creates its own 0x1000 stack frame, then computes P1-helper output pointer sp+0xD38+0x140*selector.
+
+Boot selector 0x8006819C is read by 0x80034450 and toggled by 0x800345F0. Five direct toggle calls: boot raw 0x2DE0, 0x3B34, 0x6208, 0x7A08, 0x7C28. Each selected 0x140-byte bank holds 8 0x28-byte packets. The selector is shared boot graphics state, not a counter dedicated only to the P1 renderer.
+
+P2 CBA/TPAGE remains open: root tuples set +0x0E/+0x16, P2 branch skips them; the dispatcher does not pass or initialize these buffers. Don't infer defaults or P2 depth.
+
+Next: locate the outer event/update loop that invokes dispatch state 7 and compare with toggle calls; continue searching concrete writers/retained state for P2 packet +0x0E/+0x16.
