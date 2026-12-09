@@ -2212,3 +2212,23 @@ Overall documentation remains **76%**; only the producer-identification proof ga
 **Next:** trace the cadence/callers of `0x80012D80` to express the 0x10/0x04 debounce/repeat counters in update cycles; investigate whether the mouse coordinate fields or `0x80013340` are reached through computed pointers outside the direct-call census. Do not assign signed-coordinate behavior or claim mouse support is live until a consumer/caller is identified.
 
 **Progress:** overall technical documentation remains **76%**. The PAD report formats and repeat logic are resolved; mouse-motion use/reachability and the full polling cadence remain open.
+
+
+## 2026-12-09 correction: resource-3 code consumes mouse motion through PAD slot 2
+
+**Confirmed from the loaded resource-3 payload:**
+
+- Resource-3 raw offset `0xA0C4` (runtime VA `0x80075E7C` under the confirmed overlay base `0x8006BDB8`) contains `JAL 0x80013340`. This is a direct caller in the resource overlay, missed by the earlier base-PS-X-EXE-only call census.
+- The containing routine starts at resource-3 raw `+0xA0AC`, runtime VA `0x80075E64`. It sets `a0=1`, passes `sp+0x10` as the output structure, and calls `0x80013340`. Since any nonzero selector chooses `0x800639B2`, this routine reads PAD slot 2.
+- After the helper returns, the routine loads the two output halfwords with signed `lh` instructions and adds them to object fields `+0x1B8` and `+0x1BC` of the object pointer loaded from global `0x80086148`. It stores the updated values back to those fields. This is a concrete mouse-motion coordinate-accumulation consumer for PAD slot 2.
+- **Signedness correction:** `0x80013340` loads each raw motion byte with `lbu` and stores the zero-extended value with `sh`. The caller's later `lh` therefore reads a value in `0..255`, not a sign-extended `int8_t`. For standard PS1 mouse motion bytes (signed `-128..+127`), raw values `0x80..0xFF` arrive at the accumulator as positive `128..255`. No correction instruction appears in the inspected producer/consumer sequence. Treat this as the executable's observed behavior; do not silently “fix” it in a port without deciding whether reproducing this quirk or correcting it is intended.
+- This supersedes the earlier statement that the mouse-motion helper had no direct caller: it has a direct caller in resource 3. It also supersedes the statement that mouse X/Y downstream use was wholly unknown.
+
+**Reachability boundary:**
+
+- A complete aligned `JAL` and literal-pointer scan of all 703 populated EPICA payloads found no direct caller or aligned literal pointer to the containing routine `0x80075E64`. The routine and its internal call to `0x80013340` are confirmed, but a static path that invokes `0x80075E64` has not yet been identified. Do not claim mouse-coordinate accumulation is runtime-active until that outer caller or computed dispatch is found.
+- The global mouse-coordinate bytes written by `0x80013190` remain without a direct absolute load in the inspected code; the demonstrated consumer reads the raw PAD2 buffer through `0x80013340` instead.
+
+**Next:** find an indirect/computed entry to resource-3 routine `0x80075E64` and determine its cadence. In parallel, classify direct callers of boot input checker `0x80012D80` across the executable and all code-bearing resource overlays, distinguishing per-update callers from one-off state paths.
+
+**Progress:** overall documentation remains **76%**. The PAD2 mouse coordinate transformation and signedness quirk are now established; routine reachability and polling cadence remain open.
