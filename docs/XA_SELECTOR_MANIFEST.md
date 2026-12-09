@@ -1367,3 +1367,49 @@ The earlier phrase “helper raw 0x15604” is withdrawn and superseded by this 
 
 - The decoder's precise token grammar and the graphic pixel encoding are not fully named yet. The evidence supports “bit-coded compressed image payload” and 6×24 upload geometry, not a particular compression brand or color depth.
 - The P2 table has 28 offset intervals globally; actual reachable indices from tuple byte 3 still need enumeration across the 39 resource families.
+
+
+## P1 tuple byte-3 census across all 39 secondary resources — 2026-12-09
+
+### Static dataset coverage
+
+- Re-decompressed and parsed all 39 secondary graphics resources (IDs 0xB0–0xD6) using the P1 roots already recorded for the five auxiliary-layout variants.
+- Parsed every P1 directory and every referenced four-byte tuple block, not only the first entry. The combined set contains 2,934 tuples across the 39 resources; all tuple spans remain within P1-to-P2 bounds.
+- Signed tuple byte 3 spans values 0x00–0x27 (0–39). Distribution by byte-3 value:
+  - 0–15: 2,053 tuples;
+  - 16–39: 881 tuples.
+- For the helper at resource-1 raw 0x81BC, values below 16 skip P2. Values 16–39 select P2 directory index byte3-16, so the static tuple corpus references indices 0–23.
+- The P2 directory has 28 relative-offset intervals (indices 0–27). No P1 tuple in any of the 39 resources references P2 indices 24–27. Treat these four as unused by the currently parsed P1 tuple corpus, not globally unreachable until all alternate/dynamic sources are excluded.
+- First directory group (P1 table entry 0) has 163 tuples across the 39 resources and byte-3 values only 0–9; it never takes the P2 branch. The P2-producing values 16–39 occur in later P1 groups.
+- The helper selects its P1 group using object field O+0x47: raw 0x8208–0x8220 indexes the P1 directory by that byte, then obtains the tuple count and offset. The P0 reader sets O+0x47 from the selected P0 record at raw 0xA8D8–0xA8F0. Thus the P0 record controls which P1 group is processed; group 0 alone is not representative of the whole P2 path.
+
+### Exact frequency for P2-producing tuple byte values
+
+| tuple byte 3 | P2 index (byte3-16) | Occurrences |
+|---:|---:|---:|
+| 0x10 | 0 | 39 |
+| 0x11 | 1 | 40 |
+| 0x12 | 2 | 41 |
+| 0x13 | 3 | 42 |
+| 0x14 | 4 | 40 |
+| 0x15 | 5 | 40 |
+| 0x16 | 6 | 39 |
+| 0x17 | 7 | 37 |
+| 0x18 | 8 | 39 |
+| 0x19 | 9 | 39 |
+| 0x1A | 10 | 41 |
+| 0x1B | 11 | 36 |
+| 0x1C | 12 | 37 |
+| 0x1D | 13 | 37 |
+| 0x1E | 14 | 39 |
+| 0x1F | 15 | 39 |
+| 0x20 | 16 | 35 |
+| 0x21 | 17 | 32 |
+| 0x22 | 18 | 33 |
+| 0x23 | 19 | 33 |
+| 0x24 | 20 | 30 |
+| 0x25 | 21 | 30 |
+| 0x26 | 22 | 32 |
+| 0x27 | 23 | 31 |
+
+- These are static occurrence counts in all tuple directories, not runtime execution counts. The actual selected group depends on the P0-derived O+0x47 value and current object phase.
