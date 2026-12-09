@@ -1617,3 +1617,20 @@ Open: later routines that read O+0/O+4/O+8; consumers of O+0x64/O+0x70/O+0x7C; s
 - The 34 main-descriptor keys plus 19 optional-template keys form 38 distinct observed Q[1] indexes. None intersects the seven zero secondary-map positions 0x0E,0x15,0x18,0x23,0x24,0x28,0x29.
 - Current evidence therefore treats these zero entries as unused/reserved map positions for the enumerated static corpus, not runtime sentinel values. Do not claim full dynamic unreachability before every descriptor source is closed.
 
+
+
+## Mandatory research workflow rule — document at first opportunity
+
+This is a hard project rule, not a preference:
+
+1. As soon as a new binary fact, corrected interpretation, confirmed address/data flow, or useful negative result is established, stop the current analysis and write it immediately to all three canonical documents:
+   - `docs/XA_SELECTOR_MANIFEST.md` — detailed evidence, addresses, data layouts, and limits;
+   - `docs/RESEARCH_STATUS.md` — current progress, closed items, and remaining work;
+   - `docs/HANDOFF.md` — concise next-session continuation point.
+2. Do not accumulate several findings before documenting them. One confirmed finding is enough to trigger a checkpoint.
+3. After writing, verify the resulting `main` HEAD and record its full commit SHA in the user-facing update. Only then resume analysis.
+4. If a finding is provisional, document it as `Open` or `Inferred`, with the exact missing proof. Do not delay documentation merely because its interpretation is incomplete.
+5. If a correction invalidates an earlier statement, explicitly mark the old statement as superseded/withdrawn in the same checkpoint; do not silently append contradictory claims.
+6. If a GitHub write fails or the branch moves, do not claim the result was saved. Retry against the current HEAD or report the blocker before doing more analysis.
+
+The next research task must never take priority over recording the result just established.
