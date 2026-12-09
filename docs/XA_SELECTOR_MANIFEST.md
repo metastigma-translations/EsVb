@@ -2085,13 +2085,18 @@ State-7 stack:
 
 **Next:** establish the runtime conditions/order for the `0x80012D80` branch, then trace nested `0x80016E6C` calls through `0x800148FC` to determine whether nested packet 2 writes FT4 fields at `C−0x1B2/C−0x1AA`.
 
-## 2026-12-09 checkpoint: resource-3 temporarily masks only the high nibble of global 0x80063AA8
+## 2026-12-09 checkpoint: resource-3 payload contains a temporary mask of global 0x80063AA8
 
-**Confirmed:**
+**Confirmed from static payload bytes:**
 
-- Resource-3 function `0x80075CAC` allocates a 0x20-byte frame and sets `$s2=0x80060000`. It loads the halfword at `$s2+0x3AA8` (`0x80063AA8`) into `$s0).
-- At `0x80075CCC`, it writes `$s0 & 0x0FFF` back to `0x80063AA8), calls `0x80070DBC) at `0x80075CD8`, then restores the original `$s0) to `0x80063AA8` at `0x80075CE0`.
-- The conditional entry test in `0x80012D80` checks `(0x80063AA8 & 0x010F) == 0x010F`. The temporary `& 0x0FFF` preserves all of those tested bits; this wrapper neither sets nor clears the tested low-bit pattern.
-- This is a scoped temporary mask around `0x80070DBC`, not evidence that the branch flags are initialized or permanently updated here.
+- In EPICA directory resource ID 3, raw payload offset `0x5CAC` begins a function-like MIPS block with `addiu sp,-0x20`, sets `$s2=0x80060000`, and loads the halfword at `$s2+0x3AA8` (`0x80063AA8`).
+- At resource-3 raw offset `0x5CCC`, it writes `$s0 & 0x0FFF` to `0x80063AA8`; at raw offset `0x5CD8` it calls target VA `0x80070DBC`; at raw offset `0x5CE0` it restores the original `$s0` halfword.
+- The conditional entry test in boot `0x80012D80` checks `(0x80063AA8 & 0x010F) == 0x010F`. The temporary `& 0x0FFF` preserves all those tested bits; the payload block neither sets nor clears that tested low-bit pattern during its temporary mask.
 
-**Open:** identify the actual writer/provisioning path for `0x80063AA8 & 0x010F` and `0x80063AB6 & 0x0800`; determine whether any callback invoked inside `0x80070DBC` can re-enter `0x80012D80` while the temporary mask is active.
+**Address/base correction:**
+
+- The runtime load base for resource ID 3 and the caller path for this raw block have not been proven. Do **not** label raw offset `0x5CAC` as runtime VA `0x80075CAC` without independent relocation/load-base evidence.
+- Under the separately documented resource-1 mapping (base VA `0x8006BDB8`), VA `0x80075CAC` corresponds instead to resource-1 raw offset `0x9EF4`, which contains different instructions. This demonstrates why the two address spaces must not be conflated.
+- Target VA `0x80070DBC` is not yet resolved to a confirmed runtime function for this resource-3 payload. The earlier statement that this is a scoped mask around a known runtime call is withdrawn.
+
+**Open:** establish resource-3's actual runtime base/caller; resolve target VA `0x80070DBC`; identify the actual writer/provisioning path for `0x80063AA8 & 0x010F` and `0x80063AB6 & 0x0800`; determine whether the target/callback path can re-enter boot `0x80012D80` while the temporary mask is active.

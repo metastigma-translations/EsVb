@@ -2018,6 +2018,6 @@ Next: trace any write/copy to +0x0E/+0x16 of the two state-7 FT4 banks, and prov
 
 ## Latest automatic-continuation checkpoint — 2026-12-09
 
-- Inspected resource-3 `0x80075CAC → 0x80070DBC`.
-- Confirmed `0x80075CAC) temporarily writes `0x80063AA8 & 0x0FFF` at `0x80075CCC`, calls `0x80070DBC), and restores the original halfword at `0x80075CE0). The `0x010F) bits tested by `0x80012D80) survive this temporary mask.
-- Next: trace `0x80070DBC) and search all code-bearing payloads for actual writers to `0x80063AA8)/`0x80063AB6`; check the `0x80012BE4) re-entry branch's timing relative to state 7. The nested resource-5–8 `0x800148FC) stack alias remains a possible overwrite, not a proven store.
+- Inspected EPICA resource ID 3 raw offsets `0x5CAC–0x5CE0`; corrected the earlier unproven runtime address attribution. This payload-relative MIPS block temporarily writes `0x80063AA8 & 0x0FFF`, calls VA `0x80070DBC`, then restores the original halfword. Its runtime load base and caller are not yet established.
+- The `0x010F` bits tested by boot `0x80012D80` survive the temporary mask. Do not equate resource-3 raw `+0x5CAC` with runtime VA `0x80075CAC`: that VA maps to different resource-1 bytes under the known resource-1 base.
+- Next: establish resource-3 load base/caller and resolve `0x80070DBC`; search for actual global flag setters and check the `0x80012BE4` re-entry branch's timing relative to state 7. The nested resource-5–8 `0x800148FC` stack alias remains a possible overwrite, not a proven store.
