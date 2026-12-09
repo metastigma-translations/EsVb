@@ -1738,3 +1738,20 @@ Resource-1 P0 reader raw offsets 0xA888–0xA8F0:
 1. Resolve initialization and target of the indirect LoadImage callback at global structure 0x8005C26C+8; determine actual behavior for root ordinal 30–31.
 2. Identify the semantic role of P0 triplet byte1/repeat count and byte2/XOR modifier from a caller/state context; do not overname the fields.
 3. Continue tracing O+0/P0 subregions and O+8/P2 records to object/update consumers; current helper confirms the linked P0→P1→P2 chain.
+
+
+## LoadImage indirect callback chain resolved to two static EXE handlers — 2026-12-09
+
+- The global dispatch pointer read by base wrapper 0x80031348 is stored at boot-EXE VA 0x8005C26C. The original executable bytes at file offset 0x4CA6C contain pointer 0x8005C22C, so this is a pointer to a static dispatch structure, not the function pointer itself.
+- At structure base 0x8005C22C:
+  - +0x08 contains 0x80032F10;
+  - +0x20 contains 0x80032940.
+  The values are present in the supplied PS-X EXE data (file offsets 0x4CA34 and 0x4CA4C respectively).
+- Base wrapper 0x80031348 loads the structure pointer from global 0x8005C26C, loads callback 0x80032F10 from +8, loads handler/context 0x80032940 from +0x20, and invokes 0x80032F10 with a0=0x80032940, a1=original RECT*, a2=8, a3=image data pointer.
+- Handler 0x80032F10 begins at boot image offset 0x22F10. It stores a0 in s3, RECT* in s0, image data in s2, performs queue preparation through 0x800336AC, waits for the transfer queue to become available, then calls the saved s3 pointer indirectly with a0=RECT* and a1=image data. In this routine the RECT pointer is passed through unchanged; no X mask or coordinate rewrite appears before the indirect call.
+- Thus the previously unresolved callback is an EXE-resident scheduler/queue wrapper, and the next concrete target is the statically referenced handler 0x80032940. This does not yet resolve how the final handler packs RECT.x into the GPU command.
+
+### Open
+
+1. Disassemble base-EXE handler 0x80032940 and its helpers; track RECT x/y/w/h down to the GPU command/DMA parameter stores.
+2. Determine how command packing handles X values 0x400 and above for root upload ordinals 30–31; do not infer wrap from the 10-bit GPU field alone.
