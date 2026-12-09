@@ -3333,3 +3333,33 @@ A and B remain raw packed fields; no semantic names are assigned.
 All six handlers preserve the selected 0x20-stride backing VAB entry; their verified data effect is to transform the caller's packed A/B halfword pair. Do not assign semantic names to A, B or the subfields without evidence from the calling code.
 
 **Next:** trace slot 27 / `0x80046164`, which replaces B's low five-bit field and clears B bit 5; compare with slot 28 / `0x80046214`, which sets that flag.
+
+
+## 2026-12-09 checkpoint: slot 27 clears B bit 5; slot 28 has an uninitialized repacker-input anomaly
+
+### Slot 27 / handler 0x80046164 — confirmed packed-field update
+
+- Reads the selected VAB subrecord into the local 24-byte buffer through `0x80048734); it does not modify that buffer.
+- Calls `0x80045CD4` to initialize the intermediate structure at `sp+0x10) from caller halfwords A/B.
+- Writes the extra caller byte from `sp+0x70) into intermediate `+0x08`, corresponding to B's low five-bit field `B & 0x1F`.
+- Explicitly writes zero to intermediate `+0x0E`, corresponding to B bit 5. The repacker `0x80045D30` therefore replaces B bits 0–4 and clears bit 5, while preserving all other decoded A/B fields and flags.
+- Writes the reconstructed A/B halfwords back to caller-stack `sp+0x5C)/`sp+0x5E). The selected VAB backing entry is written back unchanged; no SPU register side effect is observed.
+
+### Slot 28 / handler 0x80046214 — confirmed anomaly, semantic effect remains open
+
+This handler has the same frame shape and calls `0x80048734` to read the selected VAB backing record. However, unlike slots 21–27:
+
+- It does **not** call `0x80045CD4` to initialize the intermediate packed-field structure at `sp+0x10).
+- Before calling `0x80045D30`, it explicitly writes only:
+  - value 1 to intermediate `+0x0E) (the B bit-5 flag);
+  - the extra caller byte to intermediate `+0x08) (the B low-five-bit field).
+- The repacker `0x80045D30` reads all of intermediate fields +0x00, +0x02, +0x04, +0x06, +0x08, +0x0A, +0x0C, +0x0E, and +0x10. This function initializes only +0x08 and +0x0E in its own frame before the call. The other fields are not initialized in the visible function body.
+- It then calls `0x80049404` to write the selected VAB backing buffer back unchanged; no code modifies that buffer between the read and write.
+
+**Confirmed boundary:** the function attempts to repack two words after setting the B low-five field and bit-5 flag, but most repacker inputs are uninitialized stack contents in this function's own frame. Therefore it is not safe to classify this as a clean “set B bit 5” operation: the resulting A/B pair depends on unspecified prior stack contents unless the runtime path is proven unreachable or an external stack initialization is demonstrated. Do not infer the callback's intended purpose.
+
+### Updated callback map and next action
+
+- **Closed:** slot 27 replaces B bits 0–4 and clears bit 5; its VAB backing record remains unchanged.
+- **Open/anomalous:** slot 28 has no local call to the packed-field decoder, initializes only two repacker fields, and then passes the incomplete structure to `0x80045D30`. The valid range of selector byte `record+0x1A` is not yet known, so reachability of slot 28 is also unproven.
+- **Next:** trace all producers/callers of `record+0x1A` and establish its possible runtime values. This determines whether slot 28 is reachable before its undefined-looking repacker input can have runtime significance. Then inspect slot 29 / `0x800462C4` separately; it is a distinct handler with its own local bounds/flag logic.
