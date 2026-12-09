@@ -1726,3 +1726,15 @@ The P2-selected pointer is passed at resource-1 raw callsite 0x878C. Its instruc
 - After decode, caller sets RECT width=6 and height=24 and calls LoadImage wrapper 0x80031348 with the output buffer. The 0x120-byte stride is one staging slot per upload.
 - P2 is therefore a directory of compressed 6×24 VRAM image payloads, selected by P1 tuple byte 3. The actual texture identity, pixel depth, and precise compression token format remain open.
 
+
+
+## 2026-12-09 checkpoint: P1 tuple values bound actual P2 index range
+
+- Parsed all P1 directory groups and four-byte tuples across all 39 secondary resources: 2,934 tuples total.
+- Signed tuple byte 3 ranges 0–39. There are 881 tuples with values >=16; in the resource-1 helper, byte3>=16 selects P2 index byte3-16. Thus all observed P2 lookup indices are 0–23.
+- Four remaining P2 directory indices 24–27 are not referenced by any tuple in the parsed 39-resource corpus.
+- The first P1 group contains 163 tuples across the corpus and uses only byte3=0–9; it never enters P2. Later P1 groups contain all P2-producing values.
+- P1 group selection is based on O+0x47 (resource1 raw 0x8208–0x8220). P0 parsing populates O+0x47 at raw 0xA8D8–0xA8F0, so P0-selected subregions choose which P1 group and hence which P2 record is consumed.
+- Per-byte-3 frequencies for values 16–39 and exact P2 index mapping are stored in XA_SELECTOR_MANIFEST.md. Counts are static occurrences, not runtime invocation counts.
+
+**Open:** determine which P0 phase/records produce each O+0x47 group index for actual object classes; inspect the P2-selected compressed byte records and map their output data shape/LoadImage destination. Four P2 entries 24–27 remain unreferenced in the current static tuple set.
