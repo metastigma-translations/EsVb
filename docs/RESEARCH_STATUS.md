@@ -1808,3 +1808,17 @@ The complete P0 data was parsed for all 39 secondary resources, all four subregi
 - 21-cell capacity forms 6 columns × 4 rows (last row has 3 slots), VRAM origin (0x1C0,0x100), bounding rectangle 36×96.
 - Mapping this atlas against the other root image section's 16×1 +16×6×24 upload path remains open.
 
+
+
+## 2026-12-09 checkpoint: root upload atlas compared with P2 atlas
+
+- Root uploader is resource-1 raw 0x8068 / runtime 0x80073E20. Boot call at 0x8001834C passes unique-resource ordinal $s5 in a1; it starts at zero and increments only for a new secondary ID at 0x800183CC. The initializer scans at most 32 object entries.
+- Root image section: first 0x20 bytes uploaded as 16×1; next 0x1200 bytes are 16 images of 0x120 bytes each (6×24×16-bit).
+- Root strip coordinates: q12=floor(N/12); x=0x2C0+16*(N mod12), y=0xF0+q12, w16,h1.
+- Root tile coordinates: q6=floor(N/6), r6=N mod6; for k=0..15, z=16*r6+k, col=z mod10, row=floor(z/10); x=0x2C0+64*q6+6*col, y=24*row, w6,h24; source offset 0x20+0x120*k.
+- P2 remains independent: counter G+0x13D8, destination G+0x6E9C+0x120*counter; x=0x1C0+6*(counter mod6), y=0x100+24*floor(counter/6), w6,h24.
+- The nominal root upload rows occupy y=0–0xF3; P2 occupies y=0x100–0x15F. Same-sized rectangles do not share the same atlas or selector.
+- Byte-level comparison: 624 root 6×24 blocks (512 unique) vs 1,092 P2 images (716 unique). One shared unique 288-byte sequence only: resource 0xC8 root tile13 equals its P2 indices21,23,26,27. This points to separate image collections with one reused payload, not duplicate paths.
+- The exact formulas, call offsets, and shared SHA-256 are in XA_SELECTOR_MANIFEST.md.
+
+**Open:** graphics-library packing of root X coordinates for ordinals 30–31 (raw formula enters the 0x400 band); consumer evidence for the 16×1 strip; visual names/roles for both image sets.
