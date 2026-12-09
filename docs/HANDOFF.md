@@ -1579,3 +1579,12 @@ Optional helpers are independent:
 - Effective template addresses are 0x8005xxxx, because signed negative addiu offsets from lui 0x8006 subtract from 0x80060000. They are not resource-1 offsets.
 
 Next: inventory all 29 and 21 callsites with template pointers/values, then follow each helper's created records into 0x80017D3C and distinguish primary-map Q[0] from secondary-map Q[1].
+
+
+## 2026-12-09 handoff: optional-helper callsite census saved
+
+Direct JAL counts in the original boot EXE:
+- 0x80029180: 29 callsites, six-byte templates, 24 marker slots.
+- 0x80029080: 21 callsites, 20-byte templates, 12 marker slots.
+
+Every callsite is mapped to its effective 0x8005xxxx boot-EXE template pointer and exact bytes in XA_SELECTOR_MANIFEST.md. Some templates are reused; the callsite rows are retained separately. Keep the two record layouts separate and continue from the pointer/ID fields that feed Q[0] and Q[1] of the 46-entry primary and secondary maps.
