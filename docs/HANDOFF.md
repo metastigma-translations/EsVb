@@ -1727,3 +1727,13 @@ Corrected values:
 | direct JAL callsite (raw 0xD034) | 0x80078DF4 | 0x80078DEC |
 
 The raw offsets and data-flow conclusions remain unchanged: the helper computes `O=G+0x1A8+0x84*object_index`, loads P1 from `O+4), and parses the first P1 directory entry into 4-byte geometry tuples. Only the absolute runtime VA labels are shifted back by 8 bytes. Future overlay VAs must use `runtime_VA = 0x8006BDB8 + raw_offset` for this image.
+
+
+## 2026-12-09 handoff: resource-1 P0/P2 false leads triaged
+
+Do not mistake these for auxiliary-slot consumers:
+- raw 0x18E94 copies fixed 16-byte entries from static address 0x80097924;
+- raw 0x15B80 (runtime 0x80081938) is a rectangle-bounds helper called nine times; reads descriptor +0x2E/+0x2F and writes four output bytes;
+- raw 0x1A100 (runtime 0x80085EB8) is an allocator-backed descriptor constructor, only called by raw 0x02094 after a local descriptor is initialized. It allocates four heap buffers at fields +0x30/+0x34/+0x38/+0x3C; paired destructor is raw 0x1A1A0.
+
+None of these proves use of boot object slot O+0/O+4/O+8. Known P1 geometry helper remains raw 0xC2E4 / runtime 0x8007809C, caller raw 0xD034 / runtime 0x80078DEC. Next pivot to boot-level callback routing and the other resource images for P0/P2.
