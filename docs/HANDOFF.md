@@ -1324,3 +1324,6 @@ Keep README, commit messages, issue titles, and research notes generic. Do not a
 - Manifest staging/copy trace: `37df96fd2f0f00acc6f35b9e2d086ea8111fc3bd`.
 - Research-status checkpoint: `390b14678161f5ba1d2e6a8fb2ab47d544ccc277`.
 - Next: find the resource-1 writer for `object+0x11B0`; resource-3 producer/copy path is now documented and should not be re-analysed.
+
+- Pre-bookkeeping handoff checkpoint commit: a07b66935e2cacdc6878718da32c362d3caa2c9d.
+- The immediately preceding evidence commits are manifest `37df96fd2f0f00acc6f35b9e2d086ea8111fc3bd` and status `390b14678161f5ba1d2e6a8fb2ab47d544ccc277`.
