@@ -1357,3 +1357,20 @@ The detailed address-level evidence is appended to `docs/XA_SELECTOR_MANIFEST.md
 3. Continue the separate XA extent 1–6 / Form-1 content, SPUCNT stop cleanup, and timed-rearm investigations.
 
 The external PSXRecomp method comparison is recorded in `docs/PSXRECOMP_REFERENCE.md`.
+
+
+## 2026-12-09 checkpoint: code-byte map joined to static object descriptors
+
+**Confirmed:**
+
+- Resource-1/boot routine `0x80017D3C` selects a 28-byte descriptor row from `0x80057DAC` using the index from the current pointer stored at global-state `+0x1380). The row count is `lh(row+0x0C)`; main descriptor array pointer is `lw(row+0x10)`.
+- Each main descriptor has a 12-byte stride. Its first dword is pointer `P); `0x80018418` writes `P) into the current 132-byte object slot's `+0x1B8` field. The global object slots advance by `0x84) bytes.
+- The later `0x80017C64` reads `P=*(object+0x1B8)`, then `Q=*(P+0x10)`, then unsigned byte `*Q) at `0x80017CD0–0x80017CE0`, and indexes the 92-halfword resource-pair map at `0x80053868`.
+- Enumerating all main descriptors across the 56 static rows yields 706 pointer records and 34 distinct code bytes. Every one maps to a nonzero resource ID `n), with a populated EPICA record for both `n) and `n+1`. The exact code-byte → resource-pair → occurrence table is stored in the selector manifest.
+
+**Open / limitation:**
+
+- Additional/optional object entries use a separate runtime pointer list (stack `sp+0x11C)); `0x80018510` writes their pointer to the same `object+0x1B8` field. Their possible code-byte values are not included in the 706 static main descriptor records.
+- The `0x80017C64` lookup has no local bounds check. The 34-value main-list subset is not a full runtime-domain proof.
+
+**Next:** trace the producer of the optional-object pointer list and enumerate those code bytes; then recover actual data from a selected resource pair and decode its command blocks. Resource IDs must not be confused with XA selector IDs.
