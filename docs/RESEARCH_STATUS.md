@@ -1715,3 +1715,14 @@ Two additional apparent candidates were checked and ruled out:
 ## 2026-12-09 correction: P2 call target is base EXE 0x80015604
 
 The P2-selected pointer is passed at resource-1 raw callsite 0x878C. Its instruction bytes are 81 55 00 0C (JAL word 0x0C005581), whose absolute MIPS J-format target is 0x80015604 in the boot EXE. It is not resource1+raw 0x15604; the matching offset in the overlay is incidental. At the call, a0 is P2+selected_relative_u16 and a1 is the scratch/destination pointer in $s16. Decode the callee from boot.dis at VA 0x80015604 before assigning semantics. The prior reference to “helper raw 0x15604” is withdrawn.
+
+
+## 2026-12-09 checkpoint: P2 resolves to compressed 6×24 image data
+
+- Correct call target from resource-1 raw 0x878C is base-EXE VA 0x80015604 (boot code offset 0x5604), not resource1+0x15604.
+- Base function 0x80015604 takes compressed source in a0 and output pointer in a1, reserves 0x6000 bytes stack workspace, uses scratchpad 0x1F800000, and emits decoded bytes to the supplied output. Its exact token grammar is still open; it is a separate decoder from LZSS function 0x800153C8.
+- Resource-1 caller uses upload counter G+0x13D8, bounded to 0..20. Destination buffer is G+0x6E9C+0x120*counter.
+- If P1 tuple byte 3 >= 16, it indexes P2 at tuple_byte3-16, adds the u16 relative offset, and passes the selected P2 subrecord to 0x80015604.
+- After decode, caller sets RECT width=6 and height=24 and calls LoadImage wrapper 0x80031348 with the output buffer. The 0x120-byte stride is one staging slot per upload.
+- P2 is therefore a directory of compressed 6×24 VRAM image payloads, selected by P1 tuple byte 3. The actual texture identity, pixel depth, and precise compression token format remain open.
+
