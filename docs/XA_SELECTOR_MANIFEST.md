@@ -1782,3 +1782,51 @@ Resource-1 P0 reader raw offsets 0xA888–0xA8F0:
 ### Sources
 
 - PSX-SPX, “GPU Memory Transfer Commands”: https://psx-spx.consoledev.net/dev/ps1/gpu/memory-transfer-commands/ (GP0 CPU-to-VRAM coordinate layout, 10-bit X/9-bit Y masking, and no carry between axes).
+
+
+## Root image strip definitively identified as the per-resource 4bpp CLUT — 2026-12-09
+
+### The object renderer writes standard FT4 CBA and TPAGE fields
+
+Resource-1 P1 geometry helper entry is raw offset 0xC2E4 (runtime 0x8007809C). In the FT4 packet-construction loop:
+- At raw 0xC394 it sets `$18 = packet_base + 6` (`$20` is the FT4 packet base).
+- At raw 0xC4C4 it stores the computed 16-bit value to `0x8($18)`, which is packet offset +0x0E: the standard FT4 CBA/CLUT field.
+- At raw 0xC47C it stores the computed 16-bit value to `0x10($18)`, which is packet offset +0x16: the standard FT4 TPAGE/TPage field.
+- The packet's GP0 code is set to 0x2C by base helper 0x80033E30 (boot offset 0x23E30), confirming the textured four-vertex polygon/FT4 packet path.
+
+### CBA calculation exactly matches the uploaded 16×1 strip
+
+Let N be the unique-secondary-resource ordinal in object slot O+0x14.
+
+The MIPS sequence at raw 0xC480–0xC4C4 calculates:
+- `q12 = floor(N/12)` using reciprocal multiply by 0xAAAAAAAB and shift 3;
+- `r12 = N - 12*q12`;
+- `clut_x_words = (0x2C0 + 16*r12)/16 = 44 + r12`;
+- `clut_y = 0xF0 + q12`;
+- `CBA = (clut_y << 6) | clut_x_words`.
+
+This is the PS1 CBA encoding: CLUT X in units of 16 VRAM halfwords in bits 0–5, CLUT Y in bits 6–14. The calculated coordinates exactly equal the root image-section's first LoadImage rectangle for the same ordinal N:
+`x = 0x2C0 + 16*(N mod 12), y = 0xF0 + floor(N/12), w=16, h=1`.
+
+The match is not approximate: the renderer builds the FT4 CBA from the same N and the same X/Y formula used by the image uploader. Therefore the 16×1 strip is conclusively the 16-entry CLUT for that resource's textured polygons, not an unknown lookup strip.
+
+### TPAGE calculation establishes 4bpp root textures
+
+The MIPS sequence at raw 0xC454–0xC47C calculates:
+- `q6 = floor(N/6)`;
+- `TBX = (0x2C0 + 64*q6)/64 = 11 + q6`;
+- stores `TPAGE = TBX` in packet +0x16.
+
+The value contains only TBX bits (0–3); TBY (bit 4), ABR (bits 5–6), and TPF (bits 7–8) are zero in this path. PS1 TPage TPF=0 means 4-bit indexed texture. Its page X base in VRAM is `64*TBX = 0x2C0 + 64*q6`, exactly the six-ordinal band used by the root 6×24 tile uploader. Page Y base is zero.
+
+Each uploaded root tile is 6 VRAM halfwords wide by 24 rows. At 4bpp, each 16-bit VRAM halfword carries four 4-bit texels, so the logical tile is 24×24 texels, with 16 possible palette indices resolved by the ordinal's 16-entry CLUT. The 0x120-byte source size is 6×24×2 VRAM bytes and remains consistent with that storage representation.
+
+### Scope boundary: do not automatically apply 4bpp to P2
+
+- This proof comes from the root P1/FT4 path and its TPAGE/CBA fields for tuple byte3 < 16.
+- The P2 upload path is selected when tuple byte3 >= 16 and follows a different branch before the CBA/TPAGE calculations above. Although P2 records also expand to 0x120-byte 6×24 LoadImage payloads, that size alone does not establish their color depth or CLUT. P2 format must be determined from the P2 draw path/packet state separately.
+
+### Sources
+
+- PSX-SPX GPU rendering attributes specifies CBA CLX as X/16 and CLY as Y, and TPage TPF bits 7–8 as 0=4bpp, 1=8bpp, 2=15bpp: https://psx-spx.consoledev.net/dev/ps1/gpu/rendering-attributes/ .
+- PSX-SPX VRAM documentation specifies a 16×1 CLUT for 4bpp textures and four 4-bit texel indices per 16-bit word: https://psx-spx.consoledev.net/dev/ps1/gpu/video-memory-vram/ .
