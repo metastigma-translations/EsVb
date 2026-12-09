@@ -2048,3 +2048,10 @@ Next: trace any write/copy to +0x0E/+0x16 of the two state-7 FT4 banks, and prov
 - Under that mapping, the mask wrapper is VA `0x80071A64` and its target/update function is VA `0x80070DBC`. The latter reads global `0x80063AB6` bits `0x0100/0x0800` and `0x80063AA8` movement/control bits while updating the object at `0x80085EF8`; it does not directly write either global halfword.
 - Resource 1 has different bytes at the same VA `0x80070DBC` (zero + epilogue), consistent with alternative overlays sharing the address window.
 - Next: find the exact loader invocation and destination for resource ID 3; then trace indirect producers for the global gate bits. Preserve the shared-base mapping as strongly inferred until the loader confirms it.
+
+## Latest automatic-continuation checkpoint — 2026-12-09
+
+- Found the indirect flag writers: boot `0x80012D80` calls `0x80013190` twice (`0x80012E50` for input slot 0 at `0x80063990` using descriptor table `0x80053558`; `0x80012E60` for slot 1 at `0x800639B2` using `0x80053574`).
+- Slot-0 table `0x80053558` points `+0` to current state `0x80063AA8` and `+4` to edge state `0x80063AB6`. For type nibble 4, `0x80013190` writes the active-low 16-bit sample `~((record[2]<<8)|record[3])` to AA8, then writes `new & (old ^ new)` to AB6 (newly-active edges). Type nibble 1 uses the restricted mask `~record[3] & 0x000C` and updates additional byte destinations.
+- This resolves why an immediate-address store scan missed the writers: the stores are indirect through descriptor pointers. Prior scan scope remains valid only for direct stores.
+- Next: trace the producers of both input-record buffers (`0x80063990`, `0x800639B2`) and identify the input packet type values 1/4; establish whether `0x80012D80` evaluates AA8/AB6 before or after a fresh sample in its callback cadence. Continue automatically.

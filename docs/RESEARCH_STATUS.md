@@ -2063,3 +2063,16 @@ The active P2 CBA/TPAGE subtask is **55%**: P2 selection, packet layout, both ba
 **Remaining proof gap:** recover the resource-3 loader invocation/destination to verify the exact base, rather than relying solely on the payload's mutually consistent absolute JAL graph. Keep the 0x8006BDB8 mapping marked inferred until that loader path is read.
 
 **Next:** trace the loader call that places resource ID 3 into the overlay window; then find indirect producers for `0x80063AA8`/`0x80063AB6` flags consumed by the mapped update routine.
+
+## 2026-12-09 checkpoint: indirect input mapper is the confirmed writer of 0x80063AA8 and 0x80063AB6
+
+**Confirmed:**
+
+- Boot checker `0x80012D80` runs the input-record dispatcher `0x80012E94`, evaluates the secondary-resource gate, and then calls input mapper `0x80013190` twice: at `0x80012E50` with `a0=0x80063990`, `a1=0x80053558`; and at `0x80012E60` with `a0=0x800639B2`, `a1=0x80053574`.
+- The first 0x38 bytes of the descriptor table at `0x80053558` contain pointer fields: `+0x00 → 0x80063AA8`, `+0x04 → 0x80063AB6`, `+0x08 → 0x80063AAE`, `+0x0C → 0x80063AAC`, `+0x10 → 0x80063AB4`, `+0x14 → 0x80063ABA`, `+0x18 → NULL`, then additional pointer fields at `+0x1C..+0x30`. The second table at `0x80053574` begins with `0x80063AAA`, `0x80063AB8`, `0x80063AB2`, `0x80063AB0`, `0x80063AB5`, `0x80063ABA`, then NULL.
+- In `0x80013190`, when the input record byte 0 is nonzero it follows the reset/disconnect path: writes `0xFF` to the table's `+0x14` target and clears the pointed-to halfword fields at `+0x00`, `+0x04`, and `+0x08`.
+- For input-record type nibble `4` (`record[1] >> 4 == 4`), it reads the prior halfword through `*(table+0)`, saves it at `table+0x18`, constructs the new 16-bit state as `~((record[2] << 8) | record[3])`, and writes that value through the pointer at `table+0` (for slot 0, this is global `0x80063AA8`). It computes `new & (old ^ new)` and writes that rising-edge mask through the pointer at `table+4` (for slot 0, global `0x80063AB6`).
+- For input-record type nibble `1`, it updates the same pointer pair using the restricted `~record[3] & 0x000C` mask and also writes record bytes 4 and 5 through the table's `+0x0C` and `+0x10` pointer fields. Type nibble and transition state are retained via the table's `+0x14` pointer.
+- Thus the earlier direct-store sweep was incomplete for these globals because it only counted direct absolute-address stores: `0x80013190` writes via a runtime pointer loaded from the descriptor table. This is the confirmed writer path for slot-0 `0x80063AA8` current state and `0x80063AB6` newly-active edge bits.
+
+**Still open:** identify where the two input records at `0x80063990` and `0x800639B2` are filled/refreshed, what hardware/API input type nibble 1 vs 4 represents, and whether the gate check at `0x80012D80` observes the previous or just-refreshed input sample in the full dispatcher cadence.
