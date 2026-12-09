@@ -1284,3 +1284,6 @@ Keep README, commit messages, issue titles, and research notes generic. Do not a
 - Command-buffer trace + full-container xref manifest: `0db0848afeb6d77eddae5152bb30b9e5be849f35`.
 - Research-status checkpoint: `9eac60c157e44bca45017430ed3cdadc137478de`.
 - Next: find the resource-1 writer for `object+0x11B0` and resource-3 writers for the two command-area ranges, starting from their initializers and any copies into the heap; do not repeat already verified selector/sidecar work.
+
+- Pre-bookkeeping handoff checkpoint commit: f362ff444f31d3fa24ec1d5d42ec62d130720f94.
+- The preceding manifest and status commits are `0db0848afeb6d77eddae5152bb30b9e5be849f35` and `9eac60c157e44bca45017430ed3cdadc137478de`.
