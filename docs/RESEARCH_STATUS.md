@@ -1634,3 +1634,9 @@ This is a hard project rule, not a preference:
 6. If a GitHub write fails or the branch moves, do not claim the result was saved. Retry against the current HEAD or report the blocker before doing more analysis.
 
 The next research task must never take priority over recording the result just established.
+
+
+## 2026-12-09 correction: direct caller of P1 helper resolved
+
+A direct resource-1 overlay callsite was found at runtime VA 0x80078DF4 (raw image offset 0xD034): JAL 0x800780A4. The call's a0 comes from the object index in local descriptor sp+0xC90; the target computes O=G+0x1A8+0x84*object_index and reads P1=*(O+4). This closes the former open statement that no direct JAL callsite had been found. Do not assume it is the only dynamic entry.
+
