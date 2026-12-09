@@ -1956,3 +1956,17 @@ Open: resolve the callback pointer initialization/target and its X packing; cont
 | **Mean** | **76%** |
 
 The active P2 CBA/TPAGE subtask is **55%**: P2 selection, packet layout, both bank addresses, nearby GT4 initialization and prior-stack aliases are mapped; the actual final writer/value at the P2 FT4 CBA/TPAGE offsets is still missing.
+
+## 2026-12-09 checkpoint: CD helper parameters do not write P2 bank-1 CBA/TPAGE aliases
+
+**Confirmed:**
+
+- In boot function `0x800148FC` (frame size `0x848`), the P2 bank-1 first-packet CBA and TPAGE aliases are at this function's current `sp+0x82E` and `sp+0x836`, respectively. This follows the previously documented common caller-SP reference and bank layout.
+- The call at `0x80014938` invokes `0x8003E14C` with command `0x0E`, `a1=sp+0x828`, and `a2=0`; its delay slot stores the Setmode parameter byte `0xA0` at `sp+0x828`. `0x8003E14C` forwards the arguments to `0x8003EF64`. The latter handles command `0x0E` by **reading** `a1[0]` and storing that byte to global `0x8006197C`; it does not write to the pointed-to stack buffer.
+- The command-`0x02` call at `0x80014980` passes `a1=sp+0x810`, `a2=0`. `0x8003EF64` copies four bytes **from** that parameter block to globals `0x80061978..0x8006197B`; it does not write back to the stack block.
+- The remaining calls to `0x8003E14C` in this loader pass `a2=0). The lower dispatcher’s optional seven-byte output copy is guarded by the captured `a2) pointer and is skipped when it is null. The command-`0x06`/`0x09` calls therefore provide no destination pointer for a stack write.
+- Consequently, this particular `0x800148FC → 0x8003E14C → 0x8003EF64` path does **not** overwrite the aliased bytes at `sp+0x82E` or `sp+0x836`. The address overlap with the helper's parameter area is real, but this helper path is not the writer that supplies the P2 CBA/TPAGE values.
+
+**Still open:**
+
+- Audit the other loader operations and the subsequent setup calls in `0x80017530` / `0x80019B7C` for stores to the exact bank-0 and bank-1 CBA/TPAGE addresses. This negative result excludes only the traced `0x8003E14C) path; it does not prove the bytes are never overwritten.

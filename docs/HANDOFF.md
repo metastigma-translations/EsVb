@@ -2001,3 +2001,10 @@ Next: trace any write/copy to +0x0E/+0x16 of the two state-7 FT4 banks, and prov
 1. Inspect 0x8003E14C's exact writes and all post-loader setup functions against bank 0 offsets +0x6EE/+0x6F6 and bank 1 offsets +0x82E/+0x836.
 2. Determine whether the subsequent setup sequence writes or preserves these two halfwords before state 7.
 3. Then inspect P1 helper packet emission and establish final P2 TPF/TPAGE/CBA; do not infer them from the separate GT4 packet's 0x7C80/0x001E.
+
+## Latest automatic-continuation checkpoint — 2026-12-09
+
+- Inspected boot `0x800148FC), helper `0x8003E14C), and CD dispatcher `0x8003EF64`.
+- Confirmed that the Setmode parameter at `sp+0x828) is read into global `0x8006197C), while the Setloc parameter at `sp+0x810) is read into globals `0x80061978..0x8006197B). The dispatcher’s optional output copy is skipped because all these calls pass `a2=0`.
+- This helper chain does not write the P2 bank-1 CBA/TPAGE aliases at loader-frame `sp+0x82E` / `sp+0x836`. The exact later writer remains open.
+- Next: inspect the remaining post-loader setup calls and their child-function stores against both banks' exact CBA/TPAGE offsets. Do not stop at this checkpoint.
