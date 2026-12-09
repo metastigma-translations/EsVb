@@ -1749,3 +1749,14 @@ Resource-1 raw function `0xA628` (runtime `0x800763E0`) reads the boot-slot P0 p
 - The follow-up helper at raw `0xA8F0` targets runtime `0x80073F74`; its role is still open.
 
 This closes P0/O+0 consumer existence and direct use of all four P0 region choices. Still open: record field meanings, helper 0x80073F74, and any P2/O+8 consumer. Continue with P2 next; do not repeat the P0 pointer-writer/offset-directory discovery.
+
+
+## 2026-12-09 handoff: P2 first consumer found
+
+P2 is read in resource-1 helper raw 0x81BC (runtime 0x80073F74), called by the P0 object-slot processor. It receives O in a0 and saves it in $s4/$20. It parses P1 tuples from O+4; tuple byte 3 controls the P2 branch:
+- byte3 < 0x10: skip P2;
+- byte3 >= 0x10: raw 0x8778 loads P2=*(O+8) (runtime instruction VA 0x80074530);
+- raw 0x8784 reads u16 at P2 + 2*(byte3-16), raw 0x8790 forms P2+offset;
+- raw callsite 0x878C passes that P2-selected record pointer to helper raw 0x15604.
+
+This closes P2/O+8 consumer existence and proves the linked P0→P1→conditional P2 path. Next decode raw helper 0x15604 and enumerate actual tuple byte-3 values/P2 indices across all 39 resources. Keep semantics unnamed until the helper confirms them.
