@@ -3087,3 +3087,48 @@ The context binder `0x8004D234` later loads the three arrays above and binds the
 - **Closed:** slot-18 byte offset and value dispatch; SPUCNT bit-7 effect; memory-range guard behavior and its configured pointer; exact producer expressions for the three per-slot pointer arrays; relationship between those arrays and current context globals.
 - **Open:** semantic labels for the SEQ byte values 0 and 4; meaning of the two regions addressed by the derived pointers; format meaning of the 256 halfword table and the allocated buffer; initialization/ownership of the range list at `0x80063250`; remaining second-bank handlers.
 - **Next:** trace the lifecycle and writers/readers of the range-list globals `0x80063210` / `0x80063250`, then compare slot 19 (`0x80045B04`) to determine whether it uses another SPU control bit or a different record side effect.
+
+
+## 2026-12-09 correction: 0x80063250 is the SPU sound-RAM range allocator, not a DMA-range list
+
+The previous slot-18 checkpoint called the structure at `0x80063250` an “active DMA list”. That label was incorrect. Its initializer and allocator prove that it tracks free/allocated ranges inside the PS1 SPU sound RAM address space.
+
+### Initializer and exact initial free range
+
+- Subsystem initializer `0x8004A694` calls `0x8004E694(0x20, 0x8006BB20)`.
+- `0x8004E694` stores the list base pointer at `0x80063250`, capacity 32 at `0x80063248`, current split/index `0` at `0x8006324C), and uses scale shift 3 from `0x80063210`.
+- Its initial free-range entry is:
+  - tagged base `0x40001010` (free marker bit `0x40000000`, SPU RAM byte offset `0x1010`);
+  - size `0x7EFF0`;
+  - exact end `0x1010 + 0x7EFF0 = 0x80000).
+- Thus the initial managed SPU sound-RAM region spans byte offsets `0x1010–0x7FFFF` (exclusive end `0x80000)); the address/length table uses 8-byte units where converted by the allocator.
+- `0x8004E6F4` is the allocation routine called from VAB setup `0x8004D6A0`. It rounds/scales the requested size, searches the tagged range entries, splits a fitting free range, and returns the selected SPU RAM offset. `0x8004E9C4` performs range-list coalescing/compaction used by the allocator.
+- The allocation pointer is stored per VAB slot at `0x8006BAD8 + slot*4` by `0x8004D724`.
+
+### Correct interpretation of 0x8004F1D4
+
+- The helper receives a SPU RAM offset in 8-byte address units and converts it to byte units with the configured shift (`0x80063210 = 3)).
+- It scans the range entries through `0x80063250). Entries tagged with `0x80000000` are skipped; a `0x40000000)-tagged free entry terminates the search with result 0. For untagged allocated entries, it masks the marker bits and tests whether the converted address lies strictly inside `[base, base+size)).
+- It returns 1 when the queried SPU RAM offset lies in a currently allocated block, otherwise 0.
+- Therefore the function is an **SPU sound-RAM allocation membership test**, not a DMA-range overlap checker.
+
+### Source of the queried SPU address
+
+- Static data at VA `0x80063658` is a ten-entry halfword-scale SPU RAM offset table. Direct reads occur in `0x8004F2F8`; the same table's first value is loaded into `0x80063184` at `0x8004D95C–0x8004D988`.
+- The first ten little-endian 16-bit values at file offset `0x53E58) are:
+  `FFFE, FB28, FC18, F6F8, F204, EA44, E128, CFF8, CFF8, F880`.
+- `0x8004F264) selects an entry by index 0–9, passes it through `0x8004F1D4), and rejects the path when the queried offset is already within an allocated SPU RAM block. This provides an independent consumer of the same allocator.
+- No static store to the ten-entry table was identified in the complete disassembly; treat its values as loaded EXE data unless a non-static writer is found.
+
+### Corrected slot-18 interpretation
+
+Slot 18 still calls `0x8004F084(0/1)) after updating record byte +1:
+- argument 0 writes zero to `0x8006317C` and clears SPUCNT bit 7;
+- argument 1 checks `0x80063184) through the SPU RAM allocation membership test; it sets the software flag and SPUCNT bit 7 only on the allowed path, otherwise leaves them cleared.
+The exact higher-level meaning of the SEQ values 0 and 4 remains open. What is now confirmed is that the gate is based on SPU RAM allocation state, not DMA activity.
+
+### Updated open/closed ledger and next action
+
+- **Closed:** the range structure's identity as the SPU sound-RAM allocator; its 32-entry table, initial free interval, 8-byte unit conversion, VAB allocation caller, and membership-test semantics; source and first ten values of the SPU address table.
+- **Open:** semantic labels for the ten SPU address entries; relationship of the special `0xFFFE` value to the slot-18 gate; full meaning of the SPU-control mode transitions; remaining second-bank callbacks.
+- **Next:** trace slot 19 (`0x80045B04`) and compare its modified record byte and side effects with slots 17/18. Separately trace the writers/callers that assign the ten-entry SPU address table if any non-static producer is reachable.
