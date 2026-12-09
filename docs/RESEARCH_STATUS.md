@@ -1851,3 +1851,13 @@ Open: resolve the callback pointer initialization/target and its X packing; cont
 - PS1 GP0 CPU→VRAM transfer has 10-bit X and 9-bit Y fields; Xpos is interpreted as X AND 0x3FF, Y independently as Y AND 0x1FF; no carry from X to Y (PSX-SPX GPU memory-transfer docs).
 - Therefore root ordinal 30/31 raw X starts 0x400–0x43C are interpreted as 0x000–0x03C, wrapping to the leftmost VRAM band while retaining their separate computed Y rows. This is GPU-field wrap, not an EXE software mask.
 - Previous open question about unknown X handling is closed. Whether those edge uploads are later used/overwritten remains open.
+
+
+## 2026-12-09 checkpoint: root 16×1 strip is proven CLUT; root tiles are 4bpp
+
+- In resource-1 raw 0xC394, `$18=FT4_packet_base+6`. Stores at 0xC4C4 (`+8($18)`) and 0xC47C (`+0x10($18)`) therefore write standard FT4 packet CBA at packet+0x0E and TPAGE at packet+0x16. The packet command 0x2C is initialized by 0x80033E30.
+- CBA at raw 0xC480–0xC4C4 is `(y<<6)|(x/16)`, with `x=0x2C0+16*(N mod12)` and `y=0xF0+floor(N/12)`. These are exactly the 16×1 root strip LoadImage coordinates for the same unique-resource ordinal N. This proves that strip is the resource's 16-entry CLUT.
+- TPAGE at raw 0xC454–0xC47C sets `TBX=11+floor(N/6)` and zeroes TBY/ABR/TPF bits. PS1 TPF=0 means 4bpp; page X base is `0x2C0+64*floor(N/6)`, aligned with the root tile bands.
+- Root tiles are stored 6 VRAM halfwords ×24 rows. At 4bpp, four texels occupy each 16-bit halfword, so each logical root tile is 24×24 texels and indexes its 16-entry CLUT. The 0x120-byte raw tile size is consistent.
+- This proof applies to root tuples taking the byte3<16 branch. P2 takes the byte3>=16 branch before these CBA/TPAGE stores; do not assume P2 is also 4bpp until its draw state is traced.
+- Instruction detail and external hardware references are in XA_SELECTOR_MANIFEST.md.
