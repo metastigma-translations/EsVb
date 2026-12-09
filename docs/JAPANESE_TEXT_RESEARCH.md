@@ -418,12 +418,17 @@ The inserter still uses CP932. Cyrillic output is not supported until the game's
 
 The full CP932 Cyrillic path and ID5 resource-extension layout are recorded in `docs/RUSSIAN_FONT_SUPPORT.md`. This supersedes the earlier incorrect statement that CP932 cannot encode Russian: the existing text encoder already supports all 66 letters. The original ID5 lookup table currently maps those 66 code positions to glyph 0. The proposed extension adds 66 12×13 1bpp glyphs with IDs 1470–1535 and fits in the existing 0xF000 font buffer. Runtime rendering remains untested until actual glyph artwork is inserted.
 
-## 13. English-original vs pirate-Russian font chart
+## 13. Photoshop extraction and CP932 Russian insertion plan
 
-Two user-supplied 168×256 images were compared (English original first, pirate Russian second). Their dimensions fit a 14×16 byte-character chart of 12×16 cells, plausibly bytes 0x20–0xFF arranged by high nibble/low nibble. The exact chart source is not confirmed from the images alone. A thresholded pixel comparison found 3,101 differing pixels across 173 of the 224 cell positions; this supports widespread edits to selected existing glyph slots, but does not identify the pirate encoding or its byte-to-glyph map.
+The user-supplied English and pirate-Russian images are each 168×256. Pixel geometry is:
 
-A new original-EXE disassembly pass at 0x8001F22C confirms two existing text routes:
-- two-byte lead ranges 0x80–0x9F and 0xE0–0xFF, with 0x81 0x40 special handling and other pairs sent to 0x8001EDF4;
-- a single-byte mapping path for generic bytes 0x20–0x56 and 0xA1–0xDF, mapped through a 2-byte table at 0x8006A8C8 + 2*index and then sent to 0x8001EDF4.
+- left zone: 7×16 cells at 16×16 pixels (112 wide source cells);
+- right zone: 7×16 cells at 8×16 pixels (112 narrow source cells).
 
-Standard CP1251 is not directly compatible with the unmodified parser because its lowercase bytes 0xE0–0xFF are interpreted as two-byte lead bytes. The upper-case range 0xC0–0xDF is within the existing single-byte route. Thus the pirate version must either patch the parser, remap the Russian alphabet onto accepted one-byte slots, or use the existing CP932 double-byte route. This conclusion and the complete disassembly-derived formulas are recorded in `docs/RUSSIAN_FONT_SUPPORT.md`.
+A per-cell comparison using absolute grayscale difference >48 found 53 changed wide cells and 43 changed narrow cells (96 total; 3,279 pixels above threshold). This replaces the earlier incorrect 14-column uniform-cell interpretation and the old 173/224 changed-cell count.
+
+The original ID5 active font has been decoded into a 1,470-glyph atlas and individual 12×13 glyph PNGs. The 66 CP932 Cyrillic lookup cells (564–596 and 612–644) are empty and can be assigned new glyph IDs 1470–1535. The Photoshop pack contains the source crops, target CSV/map guide and blank 176×120 24-bit BMP editing sheet. Each target cell has a 12×13 drawing area. The source crop coordinates are not codepoint labels; no CP1251/CP932 assignment is inferred from the screenshot.
+
+After manual Photoshop editing, apply_ru_glyphs.py adds the 66 glyphs to ID5, shifts the secondary data, updates the header and repacks EPICA. Its structural path has passed with synthetic nonblank glyphs and a byte-for-byte re-unpack check; actual Russian artwork and runtime display remain untested.
+
+Detailed instructions, resource offsets and tool locations are in docs/RUSSIAN_FONT_SUPPORT.md and tools/font/README_RU.md.

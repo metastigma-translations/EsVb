@@ -3481,25 +3481,36 @@ For selectors 0x08–0x10, the actual SEQ command stream to scan is the expanded
 
 Detailed layout, formulas and both port strategies: `docs/RUSSIAN_FONT_SUPPORT.md`.
 
-## 2026-12-10 checkpoint — font-chart comparison and original parser byte routes
+## 2026-12-10 checkpoint — Photoshop CP932 font extraction and Russian insertion pack
 
-### Confirmed from original PS-X EXE disassembly
+### Confirmed source geometry and extraction
 
-- At VA `0x8001F22C`, parser `0x8001F1CC` checks `input_byte & 0xE0`. Results `0x80` and `0xE0` select the two-byte path. The pair `0x81 0x40` is specially handled; other pairs are sent to `0x8001EDF4`.
-- The generic single-byte route accepts `0x20–0x56` with index `byte - 0x28` (so `0x20–0x27` address entries before index 0), and `0xA1–0xDF` with index `byte - 0x48`. It reads a two-byte mapping from `0x8006A8C8 + 2*index` and passes that pair to `0x8001EDF4`.
-- Consequently, vanilla CP1251 uppercase `0xC0–0xDF` fits the generic single-byte range, but lowercase `0xE0–0xFF` is treated as two-byte lead bytes by the original parser. CP1251 is not a drop-in text encoding without a parser patch or remapping.
-- Direct CP932 Cyrillic pairs beginning with `0x84` already use the original two-byte path. Their ID5 lookup entries remain zero in the English original; the 66-glyph ID5 extension remains a separate viable route.
+- The supplied screenshots are 168×256 pixels.
+- The left area is 7 columns × 16 rows of 16×16 cells (112 wide cells); the right is 7 columns × 16 rows of 8×16 cells (112 narrow cells). The previous uniform 14×16 interpretation is withdrawn.
+- Per-cell grayscale comparison at absolute difference >48 finds 53 changed wide cells + 43 changed narrow cells = **96 changed source cells**, with 3,279 pixels above that threshold.
+- All 224 source cells have been cut into individual coordinate-named PNGs, with English comparison crops, alpha variants, contact sheets and manifest. Source coordinates do not identify codepoints; no CP1251/CP932 label is guessed.
 
-### Inferred from user-supplied images
+### Confirmed CP932 target map
 
-- English-original and pirate-Russian charts are both 168×256. Their geometry is consistent with 14 columns × 16 rows of 12×16 character cells, plausibly a byte chart from 0x20 to 0xFF. Exact chart provenance and byte labels are not visible in the screenshots.
-- Thresholded comparison found 3,101 changed pixels across 173 of 224 cells. The pirate chart visibly alters selected pre-existing character slots; this looks like glyph-slot reuse/patching, but does not prove CP1251 or identify text-byte assignments.
+- ID5 is decoded into a 1,470-glyph 12×13 1bpp atlas plus individual PNGs.
+- All 66 Russian CP932 entries still point to glyph 0 in the original ID5:
+  - А–Я: bytes 8440–8460, indices 564–596, new IDs 1470–1502.
+  - а–н: bytes 8470–847E, indices 612–626, new IDs 1503–1517.
+  - о–я: bytes 8480–8491, indices 627–644, new IDs 1518–1535.
+- The Photoshop sheet is 176×120 BMP24, 11×6 target cells, pitch 16×20, with each 12×13 glyph area at offset +2,+2. The CSV and visual guide give each letter, CP932 bytes, lookup index, new ID and sheet coordinates.
 
-### Open
+### Tooling and validation
 
-- Recover the pirate binary or raw font resource to determine whether its parser is patched, how its one-byte mapping table is changed, and which original bitmap records were replaced.
-- Identify the initializer/owner and lifetime of RAM table `0x8006A8C8`.
-- Complete the 66 new 12×13 glyph bitmaps and test the direct-CP932 ID5 route in an emulator.
-- Integrate the chosen Unicode/bitmap route into the separate native port once its runtime repository is available.
+- The pack includes the original decoded glyph atlas, all 224 source screenshot crops, the 66-letter target map, BMP template and post-Photoshop importer.
+- The importer adds IDs 1470–1535, shifts the secondary ID5 section intact, updates header values to 0xD418 / 0xD530 / 0xD930 / 0xED68 and remains within the 0xF000 allocation.
+- A pipeline test with 66 synthetic nonblank glyphs repacked EPICA, unpacked it again and confirmed ID5 byte-for-byte plus all 66 lookup targets. This does not test final artwork or in-game rendering.
+- Pack SHA-256: 32c0e07fe7f8e1683743d58073417d640dff1972a52c9c8cd26e3bee4ce40aef.
 
-See `docs/RUSSIAN_FONT_SUPPORT.md` sections 8–11.
+### Next
+
+1. In Photoshop, choose the Russian glyph shapes from the labelled source crop folders and place them in the matching target cells.
+2. Save RU_66_GLYPHS_EDITED.bmp with exact 176×120, 24-bit RGB settings.
+3. Run the post-Photoshop importer and test the resulting EPICA in an emulator.
+4. For exact pirate reconstruction, obtain the pirate SLPS_014.65 and EPICA.BIN; the screenshot crops alone do not provide a byte/codepoint legend.
+
+See docs/RUSSIAN_FONT_SUPPORT.md section 12 and tools/font/README_RU.md.
