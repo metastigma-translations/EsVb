@@ -1749,3 +1749,21 @@ The P2-selected pointer is passed at resource-1 raw callsite 0x878C. Its instruc
 - This is only the first initialization record per P0 subregion. Later P0 cursor/state updates are not included.
 
 **Open:** trace the O+0x44/O+0x45 nonzero/sequential branch; then decode the P2-selected payloads and verify actual output sizes/format against the 6×24 LoadImage upload.
+
+
+## 2026-12-09 correction: P0→P1 initial group index formula corrected
+
+The preceding checkpoint used the wrong expression `P0record[1 + (P0record[1] >> 1)]`; its group histogram and P2 occurrence counts are withdrawn.
+
+Instruction review shows:
+- raw 0xA8B4 reads P0record[2] and stores P0record[2]>>1 in O+0x45;
+- raw 0xA8C8 reads P0record[3] into O+0x48;
+- raw 0xA8E4 reads P0record[1];
+- raw 0xA8F0 stores that byte directly into O+0x47.
+Therefore initial P1 group index = P0record[1]. O+0x45 is a separate countdown field, not part of the index formula.
+
+Recomputed 156 initial P0 subregion starts across all 39 resources:
+- P1 group 0: 72; group 2: 1; group 4: 3; group 5: 1; group 8: 3; group 9: 2; group 13: 36; group 14: 2; group 15: 1; group 17: 33; group 21: 2. All are in bounds.
+- Their selected P1 groups contain 649 tuples. 11 have byte3>=16 and select P2 indices: 1, 5, 10 (2x), 11 (2x), 12, 14 (2x), 15 (2x).
+- This covers initial P0 records only; later O+0x44/O+0x45 progression is still open.
+
