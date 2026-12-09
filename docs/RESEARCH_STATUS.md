@@ -1551,3 +1551,15 @@ The supplied boot EXE bytes were checked directly. Runtime address conversion: f
 Full per-index primary pair, secondary value and raw sizes are in XA_SELECTOR_MANIFEST.md.
 
 **Open:** downstream consumer/meaning of the secondary-map result; exact state branches that select the optional templates.
+
+
+## 2026-12-09 checkpoint: secondary map proven to select compressed resources
+
+The 46-entry map at 0x800538C4 is now traced to its runtime consumer:
+
+- Main and optional initializer paths read Q[1] from Q=*(P+0x10), map it through 0x800538C4, and store the resulting ID in a local per-object list at sp+0x90.
+- Resource-1 initialization consumes that local list at 0x8001828C–0x80018338. For a new mapped ID, it calls 0x800148FC(id,destination=s4) at 0x80018338.
+- 0x800148FC is the type-3 compressed resource loader and expands the selected resource via the LZSS decoder. The resulting data is parsed/installed through 0x80073E20 (call at 0x8001834C).
+- Therefore primary map 0x80053868 → raw type-2 pair n/n+1, while secondary map 0x800538C4 → compressed type-3 resource m. They are separate resource classes, not two aliases for one pair.
+
+**Open:** classify all populated secondary resource IDs 0xB0–0xD6 and their 0x80073E20 data structures; explain zero-map sentinel handling; then correlate these compressed resources with primary raw-pair command tables.
