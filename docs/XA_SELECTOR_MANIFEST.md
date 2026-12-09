@@ -1931,3 +1931,34 @@ The toggle routine itself at raw 0x245F0 stores (old_selector < 1) to 0x8006819C
 
 1. Find callers of 0x80019B7C and identify the lifecycle events that can invoke the state-7 dispatch sequence again.
 2. Continue tracing packet writers for CBA/TPAGE on the byte3>=16 P2 branch. Do not infer persistence between handler invocations from the selector toggle alone.
+
+
+## Direct caller of boot initializer 0x80019B7C found — optional-record list to state-7 dispatch — 2026-12-09
+
+### Caller and setup record
+
+- Full boot-EXE direct-JAL scan finds one callsite to 0x80019B7C: raw offset 0x19050. No other direct JAL to this target appears in boot.dis; indirect entry paths are not excluded by this static scan.
+- The caller function begins at raw 0x18F2C and allocates a 0x60-byte stack frame. It keeps the object/record pointer in s0, the source/selection argument in s1, and uses local descriptor storage at sp+0x10.
+- It evaluates the current 12 wrapper slots at object-relative stride 0x38. For each active wrapper (marker byte object+0x56+i == 1), it reads the selected six-byte record index from wrapper+0x90, calculates Q=object+0x31C+6*index, writes Q to wrapper+0x8C, and appends wrapper+0x7C to the local optional-pointer list.
+- At raw 0x18FDC–0x19040 it clears/initializes the pointer-list tail and iterates all 12 slots. It then sets a0=sp+0x10 at raw 0x19044 and calls 0x80019B7C at raw 0x19050. Thus this call is explicitly fed by the optional-object pointer-list constructor previously documented at 0x18FF0–0x19040.
+- After 0x80019B7C returns, caller invokes 0x80016144 and returns its result.
+
+### What the direct-call census says about repeatability
+
+- The current static boot image has one direct JAL to 0x80019B7C, from 0x80019050. The preparation function 0x80019B7C itself has one direct call to state dispatcher 0x8001C480 at raw 0x9C0C.
+- Therefore the direct static path is:
+  `0x80018F2C → 0x80019B7C → 0x8001C480 → state-table handler`.
+  For state 7, the table resolves to resource-1 runtime VA 0x8007858C.
+- Neither 0x80018F2C nor 0x80019B7C contains an outer loop that repeats its JAL to the dispatcher per frame. The 12-slot and 24-slot loops construct the optional list; they are not loops around the call to 0x80019B7C.
+- This remains a static direct-call statement. Do not conclude that the path executes only once per program run: an indirect caller, function pointer, or re-entry through a higher-level state machine could invoke the caller/initializer again.
+
+### Stack-bank lifetime implication
+
+- The 0x80019B7C caller has a 0x20-byte local frame; the direct caller 0x80018F2C has a 0x60-byte frame. The state-7 handler itself allocates its own 0x1000-byte frame. Its two packet banks are handler-local stack addresses, not fields in the global object slot.
+- This chain does not demonstrate that packet-bank bytes are preserved between dispatches. Keep inherited P2 CBA/TPAGE and bank-reuse semantics open until an actual write/read sequence proves them.
+
+### Next
+
+1. Check direct callers of 0x80018F2C and indirect dispatch references to 0x80019B7C / 0x80018F2C.
+2. Follow the returned status from 0x80016144 and surrounding state changes to understand whether the prepared descriptor is re-entered or retired.
+3. Continue tracing CBA/TPAGE writers for P2 records; do not infer packet inheritance from call structure alone.
