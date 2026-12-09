@@ -1455,3 +1455,17 @@ The separate public PS1 recompilation example was inspected at project and frame
 ### Next concrete binary task
 
 Trace the runtime code byte feeding the 92-halfword map back to object creation/initialization and establish which map rows are reachable. Then dump one confirmed selected resource pair and decode its actual 32-byte command blocks. Do not repeat the resolved EPICA directory preload, `object+0x11B0` alias writer, or resource-3 copy loop.
+
+
+## 2026-12-09 handoff: static object descriptors now supply 34 observed map codes
+
+The previous open question about the 92-entry map is narrowed:
+
+- `0x80017D3C` selects one of 56 fixed 28-byte descriptor rows at `0x80057DAC`; row count is `lh(row+0x0C)`, and its main 12-byte descriptor-array pointer is `lw(row+0x10)`.
+- Each main descriptor's first dword is pointer `P). The loop at `0x80018418` writes `P) into a 132-byte slot's `+0x1B8` field.
+- The selector call path at `0x80017CD0–0x80017CE0` reads `Q=*(P+0x10)`, then `code_byte=*Q`, and indexes `0x80053868`.
+- A full enumeration of the 56 static main descriptor rows recovered 706 valid pointer records and 34 unique code bytes; all 34 map to nonzero resource pairs, with both IDs populated in EPICA. The exact occurrence table is in `XA_SELECTOR_MANIFEST.md`.
+
+**Do not call this the full runtime code-byte domain yet.** The same initializer supports optional entries from the dynamic pointer list saved at `sp+0x11C`; `0x80018510` writes those pointers into the same slot field. That separate list's source remains open.
+
+Next: trace optional-list producer and enumerate its codes; then decode the command blocks in one pair (starting with a main-array pair such as `0x0127/0x0128`) and join command byte 27 to XA selector IDs.
