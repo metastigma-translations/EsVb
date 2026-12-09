@@ -1646,3 +1646,16 @@ After graphics/auxiliary loading, boot code loops O=G+0x1A8+0x84*i and calls 0x8
 Important: 0x8001965C does NOT read auxiliary pointers O+0/O+4/O+8. It is an intermediate normalization stage, not the renderer/subtable consumer.
 
 Next trace later object-slot readers for fields O+0/O+4/O+8 and the new candidate arrays/mask. Full address-level logic is in XA_SELECTOR_MANIFEST.md.
+
+## 2026-12-09 handoff: first auxiliary pointer consumer identified (P1 / O+4)
+
+Resource-1 function 0x800780A4 computes the object slot O=G+0x1A8+0x84*index and loads P1=*(O+4) at 0x800780EC. It reads the first P1 directory entry: halfword[0] offset in 16-bit units, halfword[1] tuple count; tuple data start P1+2*offset. The function consumes count 4-byte tuples. Bytes 0/1 are signed x/y offsets; bytes 2/3 are additional per-tuple selection/flags. It combines these with input x/y and object flip flags at O+0x48 and writes four XY corners plus per-corner fields into 0x28-byte packet records. O+0x14 (unique secondary-resource ordinal) is used for atlas/VRAM placement. Packet helpers are 0x80033E30 and 0x80033DA0.
+
+All 39 resources validate this P1 directory:
+- 38 resources: 18 {offset,count} entries;
+- resource 0xC8: 25 entries;
+- first group count: 4 for 35 resources, 6 for 0xBC/0xC9/0xD5, 5 for 0xC8;
+- 709 groups total; every referenced tuple block fits before P2.
+Example 0xB0 first group {0x24,4} at P1=0x68 starts at aux-relative 0xB0.
+
+P1 is now a confirmed geometry/quad-record subtable. P0/O+0 and P2/O+8 are still unconsumed by any identified code path. The direct caller/dispatch path into 0x800780A4 and the mapping of its directory groups to the 16×24 VRAM uploads are still open.
