@@ -1830,3 +1830,18 @@ Each uploaded root tile is 6 VRAM halfwords wide by 24 rows. At 4bpp, each 16-bi
 
 - PSX-SPX GPU rendering attributes specifies CBA CLX as X/16 and CLY as Y, and TPage TPF bits 7–8 as 0=4bpp, 1=8bpp, 2=15bpp: https://psx-spx.consoledev.net/dev/ps1/gpu/rendering-attributes/ .
 - PSX-SPX VRAM documentation specifies a 16×1 CLUT for 4bpp textures and four 4-bit texel indices per 16-bit word: https://psx-spx.consoledev.net/dev/ps1/gpu/video-memory-vram/ .
+
+
+## P2 tuple branch bypasses the root CBA/TPAGE stores — 2026-12-09
+
+- In the FT4 packet builder at resource-1 raw entry 0xC2E4 (runtime VA 0x8007809C), tuple byte 3 is loaded at raw 0xC440 into `$6`.
+- The comparison at raw 0xC448 (`slti $2,$6,0x10`) and branch at 0xC44C (`beqz $2,0xC500`) split root and P2 tuple cases.
+- For byte3 < 16, the fall-through performs the root texture-page calculation and writes TPAGE at raw 0xC47C (packet+0x16), then calculates/writes CBA at raw 0xC4C4 (packet+0x0E).
+- For byte3 >= 16, execution jumps directly to raw 0xC500. It bypasses both the TPAGE store at 0xC47C and the CBA store at 0xC4C4, and proceeds through the common UV/quad-coordinate calculation and FT4 packet emission.
+- Therefore the previously proven root CBA/TPAGE formula does not describe the P2 tuple branch. This helper itself does not assign a new CBA or TPAGE for the P2 case. It does **not** prove those packet fields are zero or uninitialized: an earlier template/setup path may have populated them, and that packet-state producer remains to be found.
+- This is a scoped negative result from the full function body, not a claim that the P2 branch is untextured or uses a particular pixel depth.
+
+### Open
+
+1. Trace packet memory at the helper's a3 destination and determine who initializes packet+0x0E (CBA) and packet+0x16 (TPAGE) for tuples with byte3 >= 16.
+2. Follow the P2 upload atlas and draw packet together to determine P2's TPF, CLUT and texture-page base independently from the root path.
