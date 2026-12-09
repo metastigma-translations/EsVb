@@ -1140,3 +1140,23 @@ This function proves that O+0x10 retains the source descriptor and that an expli
 1. Find the runtime dispatch/callback path into 0x800780A4 and identify which P1 directory groups are requested.
 2. Continue searching for consumers of P0 and P2; keep them separate from the now-confirmed P1 quad-geometry path.
 3. Correlate P1 geometry groups with the 16 6×24 image blocks only when record/consumer indices prove the mapping.
+
+## Secondary-map zero entries: no skip branch; none of 38 observed keys selects them — 2026-12-09
+
+### Loader behavior is explicit
+
+- The post-map list consumer begins at 0x8001828C. It reads the first halfword of each local record as an object-slot index (signed) at 0x80018298; only a negative object index branches to the skip/terminator path at 0x800183D8.
+- It reads the second halfword as the secondary resource ID with lhu at 0x800182A8. It does not test that ID for zero.
+- If the ID differs from the previously processed ID (previous value starts at -1, set at 0x80018270), the routine calls type-3 loader 0x800148FC with that ID at 0x80018338, then calls graphics parser/uploader 0x80073E20 at 0x8001834C.
+- Therefore a secondary-map result of 0 is not a special skip value in this consumer. If reached in a valid object record, it would be treated as resource ID 0 and sent to the compressed-resource loader.
+
+### No observed main/optional descriptor key selects a zero entry
+
+- The fully enumerated 34 main-descriptor keys plus the 19 optional-template keys yield 38 distinct observed Q[1] indices. Their union is:
+  0x00, 0x01, 0x02, 0x03, 0x04, 0x05, 0x06, 0x07, 0x08, 0x09, 0x0A, 0x0B, 0x0C, 0x0D, 0x0F, 0x10, 0x11, 0x12, 0x13, 0x14, 0x16, 0x17, 0x19, 0x1A, 0x1B, 0x1C, 0x1D, 0x1E, 0x1F, 0x20, 0x21, 0x22, 0x25, 0x26, 0x2A, 0x2B, 0x2C, 0x2D.
+- None equals the seven zero-valued secondary map indexes 0x0E, 0x15, 0x18, 0x23, 0x24, 0x28, or 0x29.
+- This is consistent with those map positions being unused/reserved in the currently enumerated object/template corpus, not runtime sentinels that the initializer intentionally skips. Do not claim global unreachability until all dynamic descriptor sources are closed; the important confirmed fact is that the loader itself has no zero-ID skip check.
+
+### Updated boundary
+
+The secondary map's 39 populated IDs 0xB0–0xD6 are the ones reached by all 38 currently observed descriptor keys (some duplicate resource IDs can be shared). The seven zero slots are not selected by any of these keys. Keep the distinction between an unused map slot and a branch sentinel.
