@@ -1614,3 +1614,10 @@ Thus:
 Optional six-byte templates in the current set use equal Q[0] and Q[1], so each selected optional record resolves both resource classes. Do not assume all main descriptors have equal bytes until their full records are checked.
 
 Next: classify the 39 populated secondary resource payloads and follow the 0x80073E20 structure consumers. Keep secondary zero sentinels distinct from missing primary rows.
+
+
+## 2026-12-09 handoff: secondary map resource class identified as compressed graphics/image sets
+
+The 39 nonzero secondary IDs (0xB0–0xD6) are now confirmed type-3 LZSS resources. After 0x800148FC expands the selected ID, the initializer calls 0x80073E20 with a pointer into the expanded buffer. 0x80073E20 submits one initial and then 16 repeated image transfers through 0x80031348 (LoadImage). All 39 decode fully; payloads share prefix 03 00 88 04 8B 04 and expand to 0x1E80–0x247C bytes.
+
+The manifest contains the complete 39-row offset/size table. Next decode the descriptor records and map their source rectangles/VRAM destinations; also trace zero-secondary-map behavior. Individual texture names are not yet proven.
