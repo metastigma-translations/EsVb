@@ -1526,3 +1526,13 @@ The supplied boot EXE bytes were checked directly. Runtime address conversion: f
 - These effective pointers are in the boot EXE. Former addresses 0x8006BEB0, 0x8006BD0C, 0x8006BD20 came from failing to apply signed addiu to lui 0x8006; they are incorrect.
 
 **Open:** enumerate all template arguments at all 29/21 callsites and trace resulting records through the optional-object list. Do not mix the 24-record and 12-record helper layouts.
+
+
+## 2026-12-09 checkpoint: all optional-helper direct callsites and template bytes inventoried
+
+- Full boot-EXE scan confirms 29 direct JAL callsites to 0x80029180 (six-byte records) and 21 direct JAL callsites to 0x80029080 (20-byte records).
+- Effective template pointers all resolve into boot EXE address space 0x8005xxxx after applying signed addiu immediates. None of these templates is in resource 1.
+- The complete callsite → template VA → raw bytes tables are recorded in docs/XA_SELECTOR_MANIFEST.md.
+- The two helper layouts remain separate: 0x80029180 scans 24 marker bytes and writes six-byte slots; 0x80029080 scans 12 marker bytes and copies 20-byte records. Repeated template VAs remain represented per callsite.
+
+**Open:** trace all created template records into the optional descriptor list and follow how their Q[0]/Q[1] identifier bytes select the two separate 46-entry maps. Do not assign semantic names to the template fields until a consumer establishes them.
