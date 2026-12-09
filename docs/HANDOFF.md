@@ -2021,3 +2021,10 @@ Next: trace any write/copy to +0x0E/+0x16 of the two state-7 FT4 banks, and prov
 - Inspected EPICA resource ID 3 raw offsets `0x5CAC–0x5CE0`; corrected the earlier unproven runtime address attribution. This payload-relative MIPS block temporarily writes `0x80063AA8 & 0x0FFF`, calls VA `0x80070DBC`, then restores the original halfword. Its runtime load base and caller are not yet established.
 - The `0x010F` bits tested by boot `0x80012D80` survive the temporary mask. Do not equate resource-3 raw `+0x5CAC` with runtime VA `0x80075CAC`: that VA maps to different resource-1 bytes under the known resource-1 base.
 - Next: establish resource-3 load base/caller and resolve `0x80070DBC`; search for actual global flag setters and check the `0x80012BE4` re-entry branch's timing relative to state 7. The nested resource-5–8 `0x800148FC` stack alias remains a possible overwrite, not a proven store.
+
+## Latest automatic-continuation checkpoint — 2026-12-09
+
+- Swept full boot and extracted overlay payloads 0–3 for aligned MIPS store instructions with direct offsets corresponding to globals `0x80063AA8` and `0x80063AB6`.
+- Confirmed boot `0x80012BE4` clears both halfwords (`0x80012C9C` and `0x80012CA8`) before calling `0x80017070`; the only overlay direct stores to `0x80063AA8` are resource-3 raw `+0x5CCC` and `+0x5CE0`, a temporary mask and restore. No direct store to global `0x80063AB6` was found in payloads 0–3.
+- Scope is limited to direct, aligned displacement-form stores in the inspected images; indirect stores/copies and any unexamined runtime code are not excluded. Resource-3 runtime mapping remains unresolved.
+- Next: trace writers to global word `0x80063AA4` and map the boot state/object path that supplies the `0x3AA8/0x3AB6` gate values after reset. Continue immediately.

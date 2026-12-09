@@ -2100,3 +2100,18 @@ State-7 stack:
 - Target VA `0x80070DBC` is not yet resolved to a confirmed runtime function for this resource-3 payload. The earlier statement that this is a scoped mask around a known runtime call is withdrawn.
 
 **Open:** establish resource-3's actual runtime base/caller; resolve target VA `0x80070DBC`; identify the actual writer/provisioning path for `0x80063AA8 & 0x010F` and `0x80063AB6 & 0x0800`; determine whether the target/callback path can re-enter boot `0x80012D80` while the temporary mask is active.
+
+## 2026-12-09 checkpoint: direct stores to selector-gate globals are limited to boot reset and resource-3 temporary mask
+
+**Confirmed by a 4-byte-aligned instruction sweep of the full boot EXE and extracted EPICA code payloads 0–3:**
+
+- Boot EXE `0x80012BE4` clears global halfword `0x80063AB6` at `0x80012C9C` and global halfword `0x80063AA8` at `0x80012CA8`. The two clears are in the same initialization routine, before its call to `0x80017070` at `0x80012D40`.
+- The only overlay direct-store pair found to global `0x80063AA8` is in EPICA resource ID 3 raw offsets `0x5CCC` and `0x5CE0`. The base register is explicitly initialized with `lui $s2,0x8006` at raw `0x5CB4`; the stores are the temporary `& 0x0FFF` mask and restoration of the saved halfword.
+- No direct immediate-offset store to global `0x80063AB6` was found in the four extracted overlay payloads 0–3. No other direct immediate-offset store to global `0x80063AA8` was found in payloads 0–2.
+- Numerous reads of `0x3AA8` and `0x3AB6` occur in the boot/overlay payloads; the sweep distinguishes those reads from the above writes.
+
+**Scope boundary:** this is a static sweep for aligned MIPS store instructions using the direct displacement fields observed for these globals in the inspected images. It does not exclude indirect writes through a computed pointer, DMA/memory-copy routines, a runtime-generated address, or code outside the boot EXE and extracted code-bearing payloads 0–3. It also does not establish resource ID 3's runtime load base/caller.
+
+**Implication:** the boot routine `0x80012BE4` resets both gate fields together. The overlay's observed resource-3 path only temporarily masks/restores `0x80063AA8`; it does not set the tested `0x010F` pattern or the `0x0800` bit in `0x80063AB6`. The producer of the gate values therefore remains open.
+
+**Next:** inspect callers/state around the writes to global word `0x80063AA4`, and trace the boot-side object/state path that can populate `0x80063AA8` and `0x80063AB6` between the reset and the later `0x80012D80` test.
