@@ -1859,7 +1859,7 @@ Each uploaded root tile is 6 VRAM halfwords wide by 24 rows. At 4bpp, each 16-bi
   Since selector is 0/1, the two packet-bank bases are:
   - bank 0: `sp+0xD38`;
   - bank 1: `sp+0xE78`.
-- The P1/FT4 helper call is at resource-1 raw 0xD034 (runtime VA 0x80078DEC); it receives the selected bank pointer in `a3`. Inside helper raw 0xC2E4, each emitted combined packet advances by 0x28 bytes at raw 0xC590. One bank is therefore 0x140 = 5*0x40? Correction: the packet stride is 0x28 (40 bytes), so 0x140 holds exactly eight 0x28-byte packets.
+- The P1/FT4 helper call is at resource-1 raw 0xD034 (runtime VA 0x80078DEC); it receives the selected bank pointer in `a3`. Inside helper raw 0xC2E4, each emitted combined packet advances by 0x28 bytes at raw 0xC590. One bank is exactly eight packets: 0x140 / 0x28 = 8.
 - The per-bank pointer is selected by a 0/1 toggle. This is consistent with a double-buffered packet staging area. Do not label it a frame number or a resource ordinal.
 
 ### CBA/TPAGE state on the P2 tuple branch
@@ -1874,3 +1874,37 @@ Each uploaded root tile is 6 VRAM halfwords wide by 24 rows. At 4bpp, each 16-bi
 1. Trace the full lifetime of the two packet banks and determine whether any prior writer populates +0x0E/+0x16 for the same packet slots before the P2 branch.
 2. Follow the toggle/reset call path around 0x80034600 and the overlay's invocation cadence; keep the label "two-bank selector" until its lifecycle is established.
 3. Once the actual P2 TPAGE/CBA source is found, compute TPF and VRAM page/CLUT independently from the root 4bpp path.
+
+
+## Boot dispatcher caller for the resource-1 object/FT4 initializer — 2026-12-09
+
+### Direct cross-image call path
+
+- Boot EXE routine at raw offset 0xC480 is an indirect dispatcher. It loads global state G=*(0x80066628), reads signed halfword state/G offset +0x16C at 0xC494, bounds it to 0..0x29, and indexes a function-pointer table at runtime address 0x800111F4.
+- The table entry for state value 7 is at 0x80011210 (table base + 7*4) and resolves to resource-1 runtime VA 0x8007858C.
+- Boot EXE raw instruction 0xC514 is a direct JAL to 0x8007858C (MIPS word 0x0C01E163); the dispatcher loads a0=*(G+0x1384) at raw 0xC498 and does not replace a0 before this JAL.
+- Resource-1 runtime VA 0x8007858C corresponds to overlay raw offset 0xC7D4 (load base 0x8006BDB8). Its prologue subtracts 0x1000 from SP and creates the object/graphics data structures; later in the same routine it calls P1/FT4 helper raw 0xD034 -> runtime 0x80078DEC.
+- Thus the P1 packet bank pointer is constructed inside the resource-1 dispatch handler's own 0x1000-byte stack frame, not passed as an explicit packet-buffer argument by the boot dispatcher. At the helper call it is computed as sp + 0xD38 + 0x140*selector.
+
+### Two-bank selector caller inventory (static direct JAL census)
+
+The boot EXE has five direct JAL callsites to toggle routine 0x800345F0:
+- raw 0x2DE0: conditional on halfword 0x80063ABC == 1;
+- raw 0x3B34: conditional on the same halfword == 1;
+- raw 0x6208: after a packet/queue update sequence;
+- raw 0x7A08: conditional on the getter value from 0x80034450 being zero;
+- raw 0x7C28: after a rectangle/image setup sequence.
+The toggle routine itself at raw 0x245F0 stores (old_selector < 1) to 0x8006819C at raw 0x24678, then calls 0x80034570 and 0x80034460. The getter 0x80034450 returns the current halfword.
+- This proves the selector is shared boot graphics state with several callers, not a local counter dedicated solely to the P1 helper. The helper uses its current 0/1 value to choose one of two 0x140-byte stack regions; the wider lifecycle and timing relative to dispatch state 7 remain to be established.
+
+### Packet-bank arithmetic correction
+
+- Packet stride is 0x28 bytes; 0x140 / 0x28 = 8 packets exactly. The previous text fragment "0x140 = 5*0x40?" was an editorial typo; it is withdrawn.
+- Two bank bases within the 0x1000-byte handler frame are sp+0xD38 and sp+0xE78. The helper advances packet destination by 0x28 per emitted packet.
+- The dispatcher itself has only an 0x18-byte local frame and passes the state pointer in a0; it does not initialize or pass either packet bank. No claim is made here about the prior contents of those stack bytes or P2 CBA/TPAGE defaults.
+
+### Next
+
+1. Inspect the callers/outer state loop feeding boot dispatcher state 7 and establish how often it is invoked relative to selector toggles.
+2. Trace the two stack-bank memory regions across the dispatcher/overlay call and find any writes to packet offsets +0x0E/+0x16 before the P2 branch.
+3. Keep P2 CBA/TPAGE unresolved until a concrete writer or inherited packet state is demonstrated.
