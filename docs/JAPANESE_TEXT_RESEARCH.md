@@ -174,16 +174,22 @@ No coherent Japanese text bank or pointer structure has been confirmed. Keep the
 
 ## 8. Japanese tool v0.4.0
 
-The complete editable source, Russian guide, regression tests and fixture are stored in `tools/Japanese_Text_Tools_0.4.0.zip`.
+The complete editable source package is committed in Git at:
 
-Supported commands include:
+- `tools/Japanese_Text_Tools_0.4.0.zip` — source, Russian guide, regression tests and text fixture.
+- Inside the archive: `tools/japanese/jp_text_tool.py`, `tools/japanese/README_RU.md`, `tools/japanese/tests/test_pointer_format.py`, `tools/japanese/tests/test_verified_formats.py`, and `tools/japanese/tests/fixtures/id0357.hex`.
+
+The ZIP is a convenience package; it contains the editable Python source, not a compiled-only executable. Extract it at the repository root to recover the `tools/japanese/` tree. The outer EPICA unpacker source remains available in `tools/EPICA_Unpacker.zip`.
+
+Supported commands:
 
 - BE16 banks: `validate-be16`, `dump-be16-range`, `insert-be16-range`.
 - Event banks: `validate-event-be16`, `dump-event-be16-range`, `insert-event-be16-range`.
 - Nested banks: `validate-nested-le16`, `dump-nested-le16-range`, `insert-nested-le16-range`.
 - Inventory: `scan`.
 
-Each JSON dump includes the source resource SHA-256. Inserters reject stale dumps, preserve opaque fields, keep the pointer count fixed and write into a new work directory rather than modifying the source work directory.
+Each JSON dump includes the source resource SHA-256. Inserters reject stale dumps, preserve opaque fields, keep the pointer count fixed, recalculate the relevant pointer tables, and write into a new work directory rather than modifying the source work directory. Event records classified as `empty` or `locked` are retained without translation.
+
 
 ## 9. Reproducible verification results
 
@@ -369,3 +375,20 @@ The installed LLVM 17 build lists a MIPS target, but `llvm-objdump -D` does not 
 - No changes to original resources or EXE have been written; this checkpoint is documentation/analysis only.
 
 **Next exact actions:** (1) reconstruct a MIPS-capable disassembly of the PS-X EXE body using `data_addr=0x80010000`; (2) map every code xref to the ID0/1/2/3 table addresses; (3) trace the resource loader and overlay base/relocation rules; (4) only then design an EXE/resource inserter with pointer and instruction fixups.
+
+## 11. Recovery and verification checkpoint — 2026-12-10
+
+The Japanese text dumper/inserter has been restored as an editable v0.4.0 source package and committed to `main` at `tools/Japanese_Text_Tools_0.4.0.zip`. This replaces the earlier state where the document described v0.4.0 but the Git tree only contained the outer EPICA unpacker archive.
+
+The recovered source was run against the original `EPICA.BIN` with SHA-256 `cc3ad5580d3705cf428abd9058a35ffab08f8f61a61d2399e48874c789b5236e`:
+
+- Format A: **52/52** BE16 banks and **3,560** records validated. Parsing and rebuilding without edits was byte-identical for every bank.
+- Format B: **56/56** event banks and **3,238** pointer slots validated: **3,194 editable**, **42 empty**, **2 locked**. No-op rebuilds were byte-identical.
+- Format C: **26/26** nested LE32/LE16 banks and **1,166** strings validated. No-op rebuilds were byte-identical; all later opaque segments were preserved.
+- Length-change regression: ID172 event record expansion moved subsequent block pointers. ID488 nested-bank expansion changed size from **229,580** to **229,588** bytes, moved the next inner pointer from `0x5D` to `0x65`, updated following outer segment offsets by eight bytes, and left all nine later segments byte-identical.
+- End-to-end no-op repack was run independently for A, B and C. All three rebuilt `EPICA.BIN` files had the same SHA-256 as the original.
+- Python regression suite: **8/8 tests passed**.
+
+The tool's default codec is CP932. It does not encode Cyrillic; Russian insertion remains blocked until the game's actual glyph/character mapping is identified. Do not write CP1251 or substitute arbitrary bytes.
+
+**Handoff rule:** preserve `tools/Japanese_Text_Tools_0.4.0.zip` in Git. Its Python sources, README, tests and fixture are editable after extraction. Do not replace it with an incomplete archive or treat the chat history as the only copy. Continue documenting new pointer formats in this file and add corresponding regression fixtures/tests before enabling another inserter.
