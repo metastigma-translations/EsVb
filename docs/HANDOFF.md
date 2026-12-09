@@ -2093,3 +2093,31 @@ Trace the producer/refresher for `0x80063990` and `0x800639B2` using direct and 
 ### Progress accounting
 
 Overall technical documentation remains **76%** under the existing ten-track equal-weight method. These new results clarify already-open tracks; they do not justify increasing the percentage until a tracked area actually closes. This is research/documentation progress, not a playable-build percentage.
+
+
+## 2026-12-09 checkpoint: the two 34-byte input slots are BIOS PAD buffers
+
+**Confirmed from the boot PS-X EXE call chain:**
+
+- Function `0x80013150` constructs the four arguments for the BIOS PAD initialization call:
+  - `a0 = 0x80063990`
+  - `a1 = 0x22` (34 bytes)
+  - `a2 = 0x800639B2`
+  - `a3 = 0x22` (34 bytes)
+- It calls wrapper `0x8002FCBC`. That wrapper preserves all four arguments and forwards them to BIOS vector `B0:12` through `0x8002FF10`. The kernel-call reference identifies `B0:12` as `InitPad(pad1, size1, pad2, size2)`.
+- After initialization, `0x80013150` calls `0x8002FD4C`; that wrapper invokes BIOS `B0:13` through `0x8002FF20`, identified as `StartPad()`.
+- The setup function `0x80013150` is called from boot initialization at `0x80012B5C` and from the reinitialization path at `0x80012CF0`. Both therefore configure the same two buffers and then start the PAD service.
+- This identifies `0x80063990` and `0x800639B2` as the two buffers registered with the BIOS PAD interface, one per PAD slot. Their 34-byte stride is not an inferred device size: both lengths are explicit arguments in the executable.
+- The application-side consumers remain `0x80012D80 → 0x80013190` (type/status mapper) and `0x80013340` (accessor). The meanings of accepted type nibbles 1 and 4 still need to be established from their exact field handling and protocol references; do not infer a controller model from the nibble alone.
+- The BIOS implementation itself is in system ROM, not this PS-X EXE. The EXE proves the buffer registration and `StartPad` activation; it does not expose the BIOS's internal SIO0 receive/write routine.
+
+**External references used for API/register naming:**
+
+- PSXDev kernel-call table: `B0:12 InitPad(char *pad1, int size1, char *pad2, int size2)`, `B0:13 StartPad(void)`: https://psxdev.narod.ru/docs/syscall.html
+- PSX-SPX I/O map: SIO0 registers at `0x1F801040–0x1F80104E`, shared by controller and Memory Card ports; I_MASK at `0x1F801074`: https://psx-spx.consoledev.net/dev/ps1/system/iomap/
+
+**Supersedes:** the prior checkpoint saying the producer/refresher of `0x80063990` / `0x800639B2` was unknown, and the next-step instruction to keep searching for a separate custom producer. The known GPU transfer callbacks remain unrelated false leads.
+
+**Next:** trace the application-side interpretation of PAD-buffer bytes and the type-1/type-4 branches in `0x80013190` / `0x80013340`; distinguish BIOS-populated fields from fields the game merely reads. Check the reset/disconnect handling and any use of `B0:15/B0:16` separately. Do not claim BIOS internal writes are disassembled.
+
+**Progress:** overall technical documentation remains **76%** under the existing ten-track equal-weight method. Producer identification closes this specific proof gap but does not yet close the entire input/protocol track.
