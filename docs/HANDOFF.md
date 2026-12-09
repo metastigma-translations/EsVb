@@ -1888,3 +1888,12 @@ Next: resolve global callback initializer/target for 0x8005C26C+8; then resume t
 Global 0x8005C26C points to dispatch structure 0x8005C22C. Its +8 field is 0x80032F10; +0x20 field is 0x80032940. Base wrapper 0x80031348 invokes 0x80032F10 with original RECT* and image data. The 0x80032F10 wrapper queues/waits, then indirectly calls the 0x80032940 handler with the same RECT* and data; no coordinate mask/rewrite occurs in this wrapper.
 
 Next: inspect base-EXE function 0x80032940 and its callees, tracing RECT.x to the GP0/GPU command word. Specific unresolved case: root resource ordinals 30–31 calculate X >= 0x400. Do not conclude wrap/rejection until final packet field operation is seen.
+
+
+## 2026-12-09 handoff: root X>=0x400 result closed — GPU wraps to left edge
+
+The final handler is base EXE 0x80032940 (offset 0x22940), reached through 0x8005C22C+0x20. It receives RECT* and image data. It may clamp RECT.w/h against runtime maxima (global 0x8005C278/0x8005C27A), but leaves x/y untouched. At raw 0x22ABC it loads the packed RECT[0] x/y word and writes it directly to the GP0 data port through pointer slot 0x8005C378; RECT+4 w/h follows at 0x22AD8.
+
+PS1 GP0 CPU→VRAM transfers use Xpos AND 0x3FF and Ypos AND 0x1FF, with no carry between axes (PSX-SPX GPU memory transfer documentation). Hence root ordinals 30–31 raw X 0x400–0x43C are seen by the GPU as 0x000–0x03C; the separately computed Y rows remain unchanged. This is hardware wrap to the left VRAM edge, not a software clamp. Supersedes the former “callback behavior unknown” note.
+
+Next: determine whether the wrapped edge uploads are referenced or overwritten later, then continue with the 16×1 strip consumer and P0 phase/state semantics.
