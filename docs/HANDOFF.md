@@ -1665,3 +1665,20 @@ P1 is now a confirmed geometry/quad-record subtable. P0/O+0 and P2/O+8 are still
 At 0x8001828C the initializer checks the signed object index for <0; it does not check the mapped secondary resource ID for zero. A new ID, including zero, is passed to 0x800148FC at 0x80018338 and then 0x80073E20 at 0x8001834C. Therefore zero is not a skip sentinel in the loader.
 
 However, the 38 observed main+optional Q[1] keys do not use any of the seven zero positions (0x0E,0x15,0x18,0x23,0x24,0x28,0x29). Treat them as currently unused map slots for the enumerated corpus; do not claim global dynamic unreachability until all descriptor sources are accounted for.
+
+
+## Mandatory research workflow rule — document at first opportunity
+
+This is a hard project rule, not a preference:
+
+1. As soon as a new binary fact, corrected interpretation, confirmed address/data flow, or useful negative result is established, stop the current analysis and write it immediately to all three canonical documents:
+   - `docs/XA_SELECTOR_MANIFEST.md` — detailed evidence, addresses, data layouts, and limits;
+   - `docs/RESEARCH_STATUS.md` — current progress, closed items, and remaining work;
+   - `docs/HANDOFF.md` — concise next-session continuation point.
+2. Do not accumulate several findings before documenting them. One confirmed finding is enough to trigger a checkpoint.
+3. After writing, verify the resulting `main` HEAD and record its full commit SHA in the user-facing update. Only then resume analysis.
+4. If a finding is provisional, document it as `Open` or `Inferred`, with the exact missing proof. Do not delay documentation merely because its interpretation is incomplete.
+5. If a correction invalidates an earlier statement, explicitly mark the old statement as superseded/withdrawn in the same checkpoint; do not silently append contradictory claims.
+6. If a GitHub write fails or the branch moves, do not claim the result was saved. Retry against the current HEAD or report the blocker before doing more analysis.
+
+The next research task must never take priority over recording the result just established.
