@@ -1239,3 +1239,36 @@ Corrected values:
 | direct JAL callsite (raw 0xD034) | 0x80078DF4 | 0x80078DEC |
 
 The raw offsets and data-flow conclusions remain unchanged: the helper computes `O=G+0x1A8+0x84*object_index`, loads P1 from `O+4), and parses the first P1 directory entry into 4-byte geometry tuples. Only the absolute runtime VA labels are shifted back by 8 bytes. Future overlay VAs must use `runtime_VA = 0x8006BDB8 + raw_offset` for this image.
+
+
+## Additional resource-1 candidate triage: two more false leads ruled out for P0/P2 — 2026-12-09
+
+### Candidate A: raw overlay offset 0x15B80 / runtime 0x80081938
+
+- Nine direct JAL callsites in resource1 target raw offset 0x15B80: raw callsites 0x0C164, 0x0D498, 0x102C0, 0x10DD8, 0x10E00, 0x14978, 0x14A24, 0x14D74, 0x14EFC.
+- The helper receives a0 as a small geometry descriptor and a2 as a four-byte output pointer. It reads signed bytes at a0+0x2E and a0+0x2F, rounds/scales them, then writes four rectangle-bound bytes at a2+0..a2+3. It tests the resulting bounds against 0x0F and emits a small mode value.
+- It does not load the boot object slot base G+0x1A8+0x84*i, nor dereference a slot's O+0/O+4/O+8. Its nine direct callers are in local rectangle/packet setup paths.
+- Classification: a small rectangle-bounds helper, **not** a P0/P2 consumer. Do not treat its input descriptor's +0x2E/+0x2F as auxiliary-subtable fields.
+
+### Candidate B: raw overlay offset 0x1A100 / runtime 0x80085EB8
+
+- There is one direct JAL caller, at raw offset 0x02094. The caller initializes a distinct local/heap descriptor at a0:
+  - fields +0x04 and +0x08 are set to 0x39;
+  - +0x06 is set to 4;
+  - +0x0A/+0x0C are set to 0x3C0/0x100;
+  - +0x10/+0x12/+0x14 are set to 0x1FF/0x200/0x0F0;
+  - other halfwords through +0x2C are explicitly initialized.
+  - The delay slot of the JAL stores the global pointer from 0x80066598 to descriptor +0.
+- The callee at 0x1A100 saves this pointer, allocates four buffers through allocator helper 0x80013418 using sizes derived from descriptor halfwords +0x04, +0x08 and +0x06, and stores pointers at descriptor +0x30, +0x3C, +0x34; it then creates/stores a fourth helper-managed pointer at +0x38.
+- Its companion destructor at raw 0x1A1A0 releases those four pointer fields. The constructor/destructor pair operates on this descriptor-owned heap state. The only caller creates this descriptor inline at raw 0x0200C–0x02098; no boot-slot pointer O is passed.
+- Classification: a separate allocator-backed resource-1 internal object, **not** evidence that O+0/O+4/O+8 are read. Keep these fields unrelated unless a further dataflow edge proves aliasing.
+
+### Search boundary updated
+
+The inspected resource-1 candidates now include:
+- confirmed P1 geometry consumer at raw 0x0C2E4 / runtime 0x8007809C;
+- false-positive static table copy at raw 0x18E94 (base = 0x80097924, not O);
+- independent rectangle helper at raw 0x15B80;
+- independent allocator-backed descriptor constructor at raw 0x1A100.
+
+No P0/O+0 or P2/O+8 consumer is confirmed by these paths. The current negative result is scoped to the inspected resource-1 functions; continue with boot initialization/callback routing and other overlay images. Do not reopen these three ruled-out candidates without new alias evidence.
