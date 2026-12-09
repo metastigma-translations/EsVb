@@ -2730,3 +2730,47 @@ State 44 reuses the same primary/optional descriptor arrays as state 11 (0x80056
 **Next:** trace the role of triplet[2] and the sequence-open caller `0x80044A24`; inspect the auxiliary sections copied from the four state-specific graphics resources; then tie the VAB/SEQ object fields at +0x13C4/+0x13C6 to the state handler's use/stop paths. Keep the 55×7 state helper selector column meanings as a separate task.
 
 **Progress:** overall documentation remains **76%**. The VAB/SEQ container format and selector-to-resource mapping are now directly established for all selector values 0x08–0x10; the third triplet element, auxiliary graphics-table semantics, and same-object state-40/state-41 path remain open.
+
+
+## 2026-12-09 checkpoint: static callers of audio triplet lookup consume only slots +0 and +2
+
+### Complete direct-caller audit of 0x800210C8
+
+The original PS-X EXE from the supplied archive was scanned and the three direct JAL call sites to `0x800210C8` were disassembled:
+
+| Call site | Selector source | Triplet fields consumed |
+|---:|---|---|
+| `0x800185B8` | `lhu record+8` | `+0`, `+2` |
+| `0x8002A450` | literal `3` | `+0`, `+2` |
+| `0x8002ABBC` | literal `0` | `+0`, `+2` |
+
+At each site, the returned pointer is retained in a register. The halfword at result `+0` is passed to compressed-resource loader `0x800148FC`; result `+2` is passed to raw-resource loader `0x8001479C`. The decoded resource from result `+0` then supplies the VAB header offset through its dword `+4` and the sequence header through its dword `+0`; these are passed respectively to `0x80013C58` and `0x80013CC8`.
+
+Function `0x800210C8` itself:
+- indexes the halfword table at `0x8005AB28`;
+- writes the selected base resource ID to `0x80066678`;
+- writes `base+1` to `0x8006667A`;
+- writes `base+2` to `0x8006667C`;
+- returns the address `0x80066678`.
+
+**Confirmed boundary:** the result slot at `+4` is populated on every call, but none of the three direct callers reads that slot. The complete static scan found no other direct instruction reference to global output slot `0x8006667C` beyond the store in `0x800210C8`. This does **not** prove that no indirect alias or non-static access exists, and it does not assign an intended semantic name to the third value. Record it as **written / no direct consumer found**, not as globally unused.
+
+A potentially confusing load in the `0x8002A450` path was checked: `lhu 0x4($s18)` reads from `$s18 = $s20+0x98`, the destination buffer for the separate raw resource loaded at `0x8002A42C`. It is not a read from the lookup result pointer held in `$s17`, and therefore is not evidence that triplet slot `+4` is consumed.
+
+### Sequence-open call path checked against the third slot
+
+- `0x80013CC8` is a wrapper that forwards its sequence pointer and two signed 16-bit arguments to `0x80044A24`; the wrapper's only direct call to that function is at `0x80013CDC`.
+- `0x80044A24` reads the handler-selection mask at `0x8007A9C0`, walks its 32 bits, and calls the selected handler through `0x80046BD4`. Its sequence-data cursor begins at the pointer supplied in `a0`; the byte count returned by each handler is added to that cursor. A return value of `-1` takes the error path.
+- The arguments at the `0x80044CC C` call site (call instruction `0x80044CCC`) are the selected handler index, the per-handler iteration index, the forwarded count/parameter, and the current sequence-data cursor. The accumulated cursor is based on bytes consumed from the SEQ data pointer, not on the third resource ID returned by `0x800210C8`.
+- The handler table is populated in the function at global base `0x8006A928`; the pointer-array base read by `0x80046BD4` is `0x8006A9C8`. The exact names/format semantics of the 32 handler records and their per-handler data remain open.
+
+### Corrected open/closed ledger
+
+- **Closed:** all three direct callers of `0x800210C8` have been enumerated; their use of result slots `+0` and `+2` is confirmed.
+- **Open:** intended meaning and any indirect use of result slot `+4`; semantic names for the 32 sequence handler bits and the byte grammar consumed by `0x80046BD4`; lifecycle/producer of mask `0x8007A9C0`.
+- **Closed earlier, stale in older summary text:** the same-object wait loop advances state `40 → 0 → 41` and sets its completion latch. The proof is recorded in the earlier section titled “resolution: the wait loop itself advances object state 40 → 0 → 41”. Do not list the same-object transition itself as open again.
+- **Still open in that state-machine area:** upstream producer/meaning of `*(object+0x1380)` and the detailed timing/input semantics of `0x8001383C`.
+
+**Next executable analysis step:** trace the bit-mask producer/consumer lifecycle for `0x8007A9C0`, then classify the 32 handlers registered by `0x80044A24` and their reads from the sequential data cursor. Keep this VAB/SEQ lookup separate from the independent XA selector-to-sector manifest.
+
+**Progress accounting:** the direct-caller audit of `0x800210C8` is **100% complete (3/3 direct JAL callers)**. Overall technical-documentation progress remains **76%** under the existing ten-area equal-weight formula; none of those ten area scores has been changed without a defined sub-area denominator. This is not a port/build/playability percentage.
