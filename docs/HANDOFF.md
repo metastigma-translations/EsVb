@@ -2792,7 +2792,7 @@ The SEQ stream-slot lifecycle subtask is **100% complete for the bounded lifecyc
 
 Directly confirmed from the PS-X EXE:
 
-- It resolves the configured slot base from pointer array `0x8006A9C8`, then selects a `0xB0)-byte subrecord using the subrecord index.
+- It resolves the configured slot base from pointer array `0x8006A9C8`, then selects a `0xB0`-byte subrecord using the subrecord index.
 - For subrecord index 0 only, the first input byte is checked as either ASCII `p` or `S`. The `p` branch advances the cursor by 2 bytes. The `S` branch checks the byte at input offset +5; it accepts zero and advances the cursor by 8 bytes, otherwise it takes the error path and returns `-1). Other subrecord indices skip 2 bytes without this prefix check.
 - It reads a two-byte big-endian value and stores it at record +`0x50`.
 - It then reads a three-byte big-endian value. The code divides constant `0x03938700` (60,000,000 decimal) by that value and stores the quotient/remainder-derived timing values in the record (including +`0x8C`, +`0x94`, +`0x52`, and +`0x54`). A zero divisor reaches the explicit MIPS divide-by-zero break path.
