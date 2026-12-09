@@ -1563,3 +1563,14 @@ The 46-entry map at 0x800538C4 is now traced to its runtime consumer:
 - Therefore primary map 0x80053868 → raw type-2 pair n/n+1, while secondary map 0x800538C4 → compressed type-3 resource m. They are separate resource classes, not two aliases for one pair.
 
 **Open:** classify all populated secondary resource IDs 0xB0–0xD6 and their 0x80073E20 data structures; explain zero-map sentinel handling; then correlate these compressed resources with primary raw-pair command tables.
+
+
+## 2026-12-09 checkpoint: all secondary-map graphics resources decoded
+
+**Confirmed:**
+- Secondary map values 0x00B0–0x00D6 (39 resources) are loaded by type-3 compressed helper 0x800148FC at 0x80018338.
+- The expanded buffer is passed to 0x80073E20 at 0x8001834C. That helper builds image/rectangle descriptors and invokes LoadImage wrapper 0x80031348: one initial upload plus a 16-iteration upload loop.
+- All 39 EPICA records decompress completely with the established 1 KiB ring-buffer LZSS decoder. All share leading bytes 03 00 88 04 8B 04; expanded lengths range 0x1E80–0x247C.
+- These are therefore compressed graphics/image-set resources. Individual texture names and VRAM destinations still require parsing the descriptor format. Full resource offsets/compressed/expanded sizes are in XA_SELECTOR_MANIFEST.md.
+
+**Open:** decode 0x80073E20's descriptor fields and image rectangles; establish handling of seven zero secondary-map entries; join each secondary graphics resource back to its primary raw command-table family.
