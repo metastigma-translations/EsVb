@@ -1903,3 +1903,15 @@ Open: resolve the callback pointer initialization/target and its X packing; cont
 - Therefore the two 0x140-byte packet banks inside the state-7 handler's 0x1000-byte stack frame cannot be assumed to persist across handler invocations or to inherit P2 CBA/TPAGE from a previous invocation.
 
 **Open:** enumerate callers of 0x80019B7C and establish lifecycle/re-entry conditions; locate the true P2 packet-field initialization or reuse path.
+
+
+## 2026-12-09 checkpoint: direct caller of 0x80019B7C and optional-list preparation found
+
+- One direct boot-EXE JAL to 0x80019B7C exists at raw 0x19050. Its caller begins at raw 0x18F2C and allocates a 0x60-byte frame.
+- Caller 0x80018F2C builds the optional pointer list from 12 wrapper slots (stride 0x38): active marker at object+0x56+i; selected six-byte record index at wrapper+0x90; six-byte record pointer Q=object+0x31C+6*index stored at wrapper+0x8C; wrapper pointer P=wrapper+0x7C appended to a local list. The local descriptor starts at sp+0x10.
+- It then calls 0x80019B7C with a0=sp+0x10 at raw 0x19050. After return, it calls 0x80016144.
+- 0x80019B7C itself has one direct dispatcher JAL at raw 0x9C0C to 0x8001C480; state 7 resolves to resource-1 VA 0x8007858C.
+- The two loops over 12 wrappers and optional slots build the descriptor before the call; they do not wrap/repeat the dispatcher call. Static scan finds one direct 0x80019B7C callsite, but indirect/re-entry paths are not excluded. Do not label the handler per-frame.
+- The 0x8007858C handler allocates its own 0x1000-byte frame and makes two 0x140-byte packet banks inside that frame. The caller chain does not show packet bytes persisting across calls.
+
+**Open:** search callers/indirect references to 0x80018F2C and re-entry paths; trace return handling after 0x80016144; continue P2 CBA/TPAGE field provenance.
