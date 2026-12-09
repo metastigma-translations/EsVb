@@ -1186,3 +1186,12 @@ The next research task must never take priority over recording the result just e
 - The caller obtains the object index from a local descriptor at stack sp+0xC90 (raw offset 0xD01C), places it in a0, and calls the helper. The helper independently computes O=G+0x1A8+0x84*object_index.
 - This supersedes the earlier statement that direct JAL callers to 0x800780A4 were not found. At least one direct callsite is confirmed; this does not claim it is the only indirect or dynamic entry.
 
+
+
+### Resource-1 negative-result checkpoint: do not mistake the static 0x18E94 copy loop for P0/P1/P2 access
+
+- A targeted scan of resource-1 instructions that form boot object-slot bases `O=G+0x1A8+0x84*i` found the confirmed P1 consumer at `0x800780A4`; the other inspected paths read descriptor fields or per-object dimensions/flags.
+- A superficial candidate appeared at raw offset `0x18E94`, where the code loads words at offsets 0, 4 and 8. Register/data-flow inspection shows this is **not** an object-slot pointer: `$6` is set at raw `0x18E90` to the static table address `0x80097924`; the loop copies 16-byte records from that static table into a temporary buffer. The same loop then copies the final 12-byte tail. Do not classify these loads as `O+0/O+4/O+8`.
+- Result of this pass: no P0 or P2 consumer has yet been confirmed in the inspected resource-1 object-slot paths. This is a scoped negative result, not proof that no consumer exists: P0/P2 may be consumed by other overlays, boot code, or helper paths reached indirectly.
+- Next search should pivot to other overlays/boot paths and use proven object-slot base aliases; do not repeat the raw-`0x18E94` static-copy false lead.
+
