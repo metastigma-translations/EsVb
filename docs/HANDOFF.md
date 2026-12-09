@@ -1649,7 +1649,7 @@ Next trace later object-slot readers for fields O+0/O+4/O+8 and the new candidat
 
 ## 2026-12-09 handoff: first auxiliary pointer consumer identified (P1 / O+4)
 
-Resource-1 function 0x800780A4 computes the object slot O=G+0x1A8+0x84*index and loads P1=*(O+4) at 0x800780EC. It reads the first P1 directory entry: halfword[0] offset in 16-bit units, halfword[1] tuple count; tuple data start P1+2*offset. The function consumes count 4-byte tuples. Bytes 0/1 are signed x/y offsets; bytes 2/3 are additional per-tuple selection/flags. It combines these with input x/y and object flip flags at O+0x48 and writes four XY corners plus per-corner fields into 0x28-byte packet records. O+0x14 (unique secondary-resource ordinal) is used for atlas/VRAM placement. Packet helpers are 0x80033E30 and 0x80033DA0.
+Resource-1 function 0x8007809C computes the object slot O=G+0x1A8+0x84*index and loads P1=*(O+4) at 0x800780E4. It reads the first P1 directory entry: halfword[0] offset in 16-bit units, halfword[1] tuple count; tuple data start P1+2*offset. The function consumes count 4-byte tuples. Bytes 0/1 are signed x/y offsets; bytes 2/3 are additional per-tuple selection/flags. It combines these with input x/y and object flip flags at O+0x48 and writes four XY corners plus per-corner fields into 0x28-byte packet records. O+0x14 (unique secondary-resource ordinal) is used for atlas/VRAM placement. Packet helpers are 0x80033E30 and 0x80033DA0.
 
 All 39 resources validate this P1 directory:
 - 38 resources: 18 {offset,count} entries;
@@ -1658,7 +1658,7 @@ All 39 resources validate this P1 directory:
 - 709 groups total; every referenced tuple block fits before P2.
 Example 0xB0 first group {0x24,4} at P1=0x68 starts at aux-relative 0xB0.
 
-P1 is now a confirmed geometry/quad-record subtable. P0/O+0 and P2/O+8 are still unconsumed by any identified code path. The direct caller/dispatch path into 0x800780A4 and the mapping of its directory groups to the 16×24 VRAM uploads are still open.
+P1 is now a confirmed geometry/quad-record subtable. P0/O+0 and P2/O+8 are still unconsumed by any identified code path. The direct caller/dispatch path into 0x8007809C and the mapping of its directory groups to the 16×24 VRAM uploads are still open.
 
 ## 2026-12-09 handoff: secondary-map zero slots are not explicitly skipped
 
@@ -1686,14 +1686,14 @@ The next research task must never take priority over recording the result just e
 
 ## 2026-12-09 handoff correction: P1 helper has a direct caller
 
-Direct resource-1 JAL callsite: 0x80078DF4 → 0x800780A4. Caller takes object index from the local descriptor at stack+0xC90; callee builds O=G+0x1A8+0x84*index and consumes P1 at O+4. The former "direct callers not found" note is superseded.
+Direct resource-1 JAL callsite: 0x80078DEC → 0x8007809C. Caller takes object index from the local descriptor at stack+0xC90; callee builds O=G+0x1A8+0x84*index and consumes P1 at O+4. The former "direct callers not found" note is superseded.
 
 Next continue tracing consumers of P0/O+0 and P2/O+8; P1's first consumer and one direct caller are now confirmed.
 
 
 ## 2026-12-09 handoff: resource-1 P0/P2 search boundary
 
-P1 has one direct caller: 0x80078DF4 → 0x800780A4. No P0/O+0 or P2/O+8 consumer is yet confirmed in the resource-1 slot paths inspected.
+P1 has one direct caller: 0x80078DEC → 0x8007809C. No P0/O+0 or P2/O+8 consumer is yet confirmed in the resource-1 slot paths inspected.
 
 Do not mistake the loads at raw offset 0x18E94 for O+0/O+4/O+8. Their base register is set to static address 0x80097924 at 0x18E90, and the code copies fixed 16-byte records to a temporary buffer. That is a static-table copy, not a dereference of the object slot.
 
@@ -1707,4 +1707,23 @@ All 39 secondary resources have a four-u16 offset directory at P0. The entries a
 - 0xC5: P0 length 0x44, offsets (8,24,40,53);
 - 0xC8: P0 length 0x6C, offsets (8,27,46,77);
 - 0xCB: P0 length 0x5C, offsets (8,27,46,68).
-The four internal subregion formats and P0/O+0 consumers remain open. P1/O+4 is the known quad geometry path at 0x800780A4; P2/O+8 remains unconsumed.
+The four internal subregion formats and P0/O+0 consumers remain open. P1/O+4 is the known quad geometry path at 0x8007809C; P2/O+8 remains unconsumed.
+
+## Overlay address correction: remove the erroneous +8 bias from resource-1 runtime VAs — 2026-12-09
+
+This correction supersedes the earlier resource-1 VA labels for the P1 geometry helper and its caller. The disassembly's offsets are relative to the beginning of `resource1.bin`, and the overlay is loaded at `0x8006BDB8`; no extra 8-byte header bias is applied to instruction addresses.
+
+Direct proof:
+- Resource-1 raw offset `0xD034` contains the MIPS instruction `jal 0x7809C`; its absolute runtime target is `0x8007809C).
+- Resource-1 raw offset `0xC2E4` is exactly `0xC2E4-0xD034) bytes away from that call's target mapping, and `0x8006BDB8 + 0xC2E4 = 0x8007809C). Raw offset `0xC2E4` begins the P1 geometry helper's stack-frame prologue.
+- Within that helper, the `lw P1,4(O)` instruction at raw offset `0xC32C` maps to runtime `0x800780E4), not `0x800780EC).
+- The direct caller at raw offset `0xD034` maps to runtime `0x80078DEC), not `0x80078DF4`.
+
+Corrected values:
+| Meaning | Earlier incorrect VA | Correct VA |
+|---|---:|---:|
+| P1 helper entry (raw 0xC2E4) | 0x800780A4 | 0x8007809C |
+| P1 pointer load O+4 (raw 0xC32C) | 0x800780EC | 0x800780E4 |
+| direct JAL callsite (raw 0xD034) | 0x80078DF4 | 0x80078DEC |
+
+The raw offsets and data-flow conclusions remain unchanged: the helper computes `O=G+0x1A8+0x84*object_index`, loads P1 from `O+4), and parses the first P1 directory entry into 4-byte geometry tuples. Only the absolute runtime VA labels are shifted back by 8 bytes. Future overlay VAs must use `runtime_VA = 0x8006BDB8 + raw_offset` for this image.
