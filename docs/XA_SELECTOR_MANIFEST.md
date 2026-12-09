@@ -2561,3 +2561,45 @@ State-7 stack:
 **Next:** continue tracing how the wait-loop object moves from state 0 after handler 40 clears +0x16C toward state 41, and identify the actual state-41/latch producer path for the same object. Treat the state-1 caller path through 0x8001B4B8 → 0x8001DE98 as a candidate only after same-object progression is proved.
 
 **Progress:** overall documentation remains 76%.
+
+
+## 2026-12-09 resolution: the wait loop itself advances object state 40 → 0 → 41 and sets its completion latch
+
+**This closes the previously open same-object path from the state-40 wait setup to the state-41 handler that writes object+0x19E. It supersedes the earlier hypothesis that 0x8001DE98 or an external asynchronous path must provide the transition.**
+
+### Confirmed loop order and same-object identity
+
+- 0x80019B7C obtains the active object pointer from global 0x80066628 at 0x80019B9C and stores it in s0.
+- Each wait-loop iteration starts at 0x80019BF4. After helpers 0x80019C74 and 0x80019D6C, it calls 0x8001E094 at 0x80019C04, then calls the 42-state dispatcher 0x8001C480 at 0x80019C0C.
+- 0x8001E094 independently loads the same object pointer from 0x80066628 at 0x8001E0A0. It reads object+0x16C and *(object+0x1380); this proves the state producer and the wait loop operate on the same global object, not a separate record.
+- 0x8001E094 has one direct aligned JAL caller in the inspected boot EXE and populated code overlays 0–3: the wait-loop call at 0x80019C04. It is not the neighboring 0x8001DE98 routine.
+
+### Confirmed state-40 clearing and state-41 production
+
+- The wait setup creates the object in state 40 (0x28) at 0x80017688.
+- While object+0x16C is nonzero, 0x8001E094 takes its early exit to 0x8001E1E8; it does not evaluate its state-zero status branches.
+- In the same loop iteration, dispatcher 0x8001C480 selects state-40 handler 0x8001C620. That handler calls 0x8001383C; if the result is nonzero it leaves state 40 pending. If the result is zero, it writes zero to object+0x16C at 0x8001C638, then conditionally calls 0x80086C80 based on *(object+0x1380)+0x38.
+- On the next loop iteration, 0x8001E094 now sees object+0x16C==0 and evaluates the status predicates below. When a predicate is met, it writes 41 (0x29) to object+0x16C and sets bit 0 of object+0x16E.
+- The same iteration then reaches 0x8001C480, which dispatches state 41 to handler 0x8001C65C. That handler calls 0x8001383C; when its result is zero, it writes halfword 1 to object+0x19E at 0x8001C670.
+- Returning to 0x80019B7C, the loop tests object+0x19E at 0x80019C2C. If it equals 1, it exits to 0x800176AC. If not, it calls 0x80019CE8, which performs another PAD mapper invocation at 0x80019D3C, and repeats. Thus the object-state transition and state-41 handler are the concrete in-loop mechanism that can satisfy the latch.
+
+### Confirmed state-zero predicates in 0x8001E094
+
+The routine first requires object+0x16C==0, then branches on the status word at *(object+0x1380):
+
+- **Status 3:** reads object+0x13BE, derives an entry address as object + 0x469F + 10*(8*index+2), and loads a signed selector byte. If that byte is -1, no transition is made. Otherwise it derives object + 39*selector, checks byte +0x1C8, and proceeds only when that byte is zero. It calls auxiliary routine 0x80092518, calls 0x800137B4(0,16) with the observed delay-slot store clearing global 0x80066638, then writes state 41 and sets flag bit 0 at object+0x16E (0x8001E138–0x8001E140). The helper 0x80092518 performs additional status-3 record/sequence processing; its internal details are documented separately and are not needed to establish the state write.
+- **Status 0x1C:** calls resource-1 routine 0x80087518(17). That helper scans the 32 records rooted at object+0x1A8 with stride 0x84; it considers records whose byte +0x1E is at least 16 and compares the first byte of the pointer stored at record +0x10 with the requested value 17. It returns the matching record index or -1. Only when it returns -1 does 0x8001E094 call 0x800137B4(0,16), set the observed global flag at 0x80066638, write state 41, and set bit 0 at object+0x16E (0x8001E15C–0x8001E194).
+- **Status 0x2C:** checks object+0x1258 & 0x0100. If the bit is set, it calls 0x800137B4(0,16) (with the delay-slot store clearing global 0x80066638), writes state 41, and sets bit 0 at object+0x16E (0x8001E1B0–0x8001E1E4).
+
+These are exact observed branch predicates. Higher-level names for status codes 3, 0x1C, and 0x2C, and the semantic meaning of global 0x80066638, remain unassigned.
+
+### Corrections to prior state-handler notes
+
+- The state-41 stores at 0x8001E138, 0x8001E18C, and 0x8001E1DC belong to function 0x8001E094, not 0x8001DE98. The earlier grouping of those addresses under 0x8001DE98 was a function-boundary error and is withdrawn.
+- 0x8001DE98 remains a separate status/state handler reached through 0x8001B600 from the state-1 processing path. Its behavior must not be used as evidence for the 0x80019B7C wait-loop latch.
+- The two resource-0 stores at 0x800733E4 and 0x80073A10 remain unrelated coordinate/record fields based on the separate context pointer from 0x8008FC5C; they are not writers of this boolean latch.
+- The retry path is therefore no longer an open “who sets state 41?” question. The in-loop status/state producer is 0x8001E094; what remains open is the upstream production/meaning of its status word and the exact behavior/timing of gate helper 0x8001383C.
+
+**Next:** trace writers and lifecycle of *(object+0x1380) and object field +0x13BE; identify the source of the status values and selected record index. Separately map the producer and cadence behind 0x8001383C globals 0x80063A4C/0x80063A4E/0x80063A50. Keep the mapper's 0x10/0x04 repeat counters in invocations, not frames.
+
+**Progress:** overall documentation remains 76%. The wait-loop completion path is now closed at instruction level; status semantics and helper timing remain open.
