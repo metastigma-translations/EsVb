@@ -1454,12 +1454,12 @@ The separate public PS1 recompilation example was inspected at project and frame
 
 ### Next concrete binary task
 
-Trace the runtime code byte feeding the 92-halfword map back to object creation/initialization and establish which map rows are reachable. Then dump one confirmed selected resource pair and decode its actual 32-byte command blocks. Do not repeat the resolved EPICA directory preload, `object+0x11B0` alias writer, or resource-3 copy loop.
+Trace the runtime code byte feeding the 46-halfword primary map back to object creation/initialization and establish which map rows are reachable. Then dump one confirmed selected resource pair and decode its actual 32-byte command blocks. Do not repeat the resolved EPICA directory preload, `object+0x11B0` alias writer, or resource-3 copy loop.
 
 
 ## 2026-12-09 handoff: static object descriptors now supply 34 observed map codes
 
-The previous open question about the 92-entry map is narrowed:
+The map-size question is resolved: the former 92-entry description was two adjacent independent maps, each 46 halfwords.
 
 - `0x80017D3C` selects one of 56 fixed 28-byte descriptor rows at `0x80057DAC`; row count is `lh(row+0x0C)`, and its main 12-byte descriptor-array pointer is `lw(row+0x10)`.
 - Each main descriptor's first dword is pointer `P). The loop at `0x80018418` writes `P) into a 132-byte slot's `+0x1B8` field.
@@ -1563,3 +1563,19 @@ The transition arrays are consumed sequentially, not static-only metadata:
 - The four destination pointers are the ones installed by `0x8006C9E8` and point to `state+0x14EE/+0x14FE/+0x150E/+0x151E).
 
 Open: establish who writes later list indices (if any), and the meaning/producer of parent header halfword `+0x3A`. Keep object-relative `+0x14EE) fields separate from global-state `state+0x14EE` list storage.
+
+## 2026-12-09 handoff correction: two 46-entry maps; template data resides in boot EXE
+
+Do not resume with the old 92-entry map or 0x8006xxxx template addresses.
+
+Primary/secondary maps from the supplied SLPS_014.65:
+- Primary 0x80053868, 46 halfwords, all nonzero 0x0109, 0x010B, …, 0x0163.
+- Secondary 0x800538C4, 46 halfwords, 39 nonzero 0x00B0–0x00D6, zero indexes 0x0E, 0x15, 0x18, 0x23, 0x24, 0x28, 0x29.
+- Primary uses Q[0]; secondary uses Q[1], where Q=*(P+0x10). These are separate fields and maps. File offsets: 0x44068 and 0x440C4.
+
+Optional helpers are independent:
+- 0x80029180: 29 direct callers; scans 24 marker bytes at object+0x62+i, writes six-byte entries at object+0x31C+6*i. Known EXE templates: 0x8005BEB0 = 03 03 03 10 12 03, 0x8005BEB6 = 20 20 20 10 00 20, 0x8005BEEC = 00 00 00 00 1B 00.
+- 0x80029080: 21 direct callers; scans 12 marker bytes at object+0x56+i, copies 20-byte templates to object+56*i+0x7C. Known EXE templates: 0x8005BD0C and 0x8005BD20; bytes are in the selector manifest.
+- Effective template addresses are 0x8005xxxx, because signed negative addiu offsets from lui 0x8006 subtract from 0x80060000. They are not resource-1 offsets.
+
+Next: inventory all 29 and 21 callsites with template pointers/values, then follow each helper's created records into 0x80017D3C and distinguish primary-map Q[0] from secondary-map Q[1].
