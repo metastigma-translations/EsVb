@@ -2073,3 +2073,23 @@ Next: trace any write/copy to +0x0E/+0x16 of the two state-7 FT4 banks, and prov
 - Corrected the `0x80030D20` device-init lead: its call to `0x80033D30` passes the masked object value to BIOS vector `0xA0` with function `0x49`, which is `GPU_cw` (GP0 command-word write to `0x1F801810`), per PSX-SPX and PSXDev BIOS references.
 - This route is GPU command output, not proof of PAD/SIO setup; removed it from the candidate input-producer path. The known callback queue also carries GPU/backend transfers, not the raw input records.
 - Next: find the producer of `0x80063990`/`0x800639B2` directly from serial/SIO hardware accesses, event callbacks, or input-driver state. Do not continue treating GPU transfer setup as controller initialization.
+
+
+## Current durable resume point — 2026-12-09
+
+### Confirmed and saved in the manifest/status
+
+- **Resource 3 load address:** boot EXE stores fixed overlay destination `0x8006BDB8` at `0x80010000`; selector table at `0x800100B8` is `[0,1,2,3]`. `0x80014748` selects the ID and calls loader `0x8001479C`; dispatcher `0x80015DE0` loads resource IDs 1–3 into that base and calls their mapped entry points. Thus resource-3 raw `+0x5004` = runtime `0x80070DBC`; raw `+0x5CAC` = runtime `0x80071A64`. Earlier “base not proven” comments are superseded.
+- **AA8/AB6 writer:** boot checker `0x80012D80` calls `0x80013190` for slot 0 (`a0=0x80063990`, table `0x80053558`) and slot 1 (`a0=0x800639B2`, table `0x80053574`). Slot-0 table `+0/+4` point to `0x80063AA8` (current active-low state) and `0x80063AB6` (newly-active edge mask). For record type nibble 4, `0x80013190` writes `~((record[2]<<8)|record[3])` to AA8 and `new & (old ^ new)` to AB6. Type 1 uses `~record[3] & 0x000C` and updates additional byte destinations. A nonzero status byte enters the reset/disconnect path.
+- **AA4 gate:** `0x80012D80` enters the secondary-resource branch only if `AA4==1`, `(AA8 & 0x010F)==0x010F`, and `(AB6 & 0x0800)!=0`. Initialization `0x80012BE4` clears AA8/AB6 before `0x80017070 → 0x80016E6C` loads resources 5–12 and sets AA4 back to 1. Three separate update loops (`0x8002A808`, `0x8002D3E0`, `0x8002E0D4`) set AA4=0 around their calls to `0x80012D80`, so their checker calls cannot enter that secondary-resource branch.
+- **Input buffers:** `0x80063990` and `0x800639B2` are two raw slots separated by `0x22` (34) bytes. Helper `0x80013340` reads the slot selected by `a0`, validates status/type bytes, and on type 1 copies bytes `+4/+5` to two output halfwords. The actual producer of the raw buffers and the external input/device protocol are still unknown.
+- **Callback false lead:** the two known `0x80063A10` registrations (`0x8001EBDC` and resource-1 `0x8008638C`) are one-shot backend transfer callbacks via `0x80031348`; their inspected bodies do not populate `0x80063990/0x800639B2`.
+- **GPU false lead:** `0x80030D20 → 0x80033D30 → BIOS A0(0x49)` is `GPU_cw` / GP0 command output, not SIO/PAD input setup. Do not pursue it as the input-record producer without a separate data-flow edge.
+
+### Next concrete analysis target
+
+Trace the producer/refresher for `0x80063990` and `0x800639B2` using direct and computed references to SIO registers, IRQ/DMA paths, BIOS PAD/SIO calls, and callback registrations outside the already-excluded GPU transfer callbacks. Preserve the unresolved boundary: no controller model or protocol label until the producer is established.
+
+### Progress accounting
+
+Overall technical documentation remains **76%** under the existing ten-track equal-weight method. These new results clarify already-open tracks; they do not justify increasing the percentage until a tracked area actually closes. This is research/documentation progress, not a playable-build percentage.

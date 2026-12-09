@@ -2156,9 +2156,7 @@ State-7 stack:
 - It also reads global `0x80063AA8` and tests bits `0x0004`, `0x0008`, `0x0001`, and `0x0002` while updating object fields beginning at `+0x90A`/`+0x90C` and associated counters. It does not directly store to either global flag halfword in the inspected function.
 - The mask wrapper at raw `0x5CAC` temporarily strips the upper nibble of `0x80063AA8` around this function and restores the original value. The boot gate's `0x010F` mask and the separate `0x80063AB6 & 0x0800` test are not changed by that operation.
 
-**Remaining proof gap:** recover the resource-3 loader invocation/destination to verify the exact base, rather than relying solely on the payload's mutually consistent absolute JAL graph. Keep the 0x8006BDB8 mapping marked inferred until that loader path is read.
-
-**Next:** trace the loader call that places resource ID 3 into the overlay window; then find indirect producers for `0x80063AA8`/`0x80063AB6` flags consumed by the mapped update routine.
+**Resolved:** the boot loader/dispatcher path is directly documented in `docs/RESEARCH_STATUS.md` under “resource 0–3 fixed-base overlay loading confirmed” and is restated in the following correction. The `0x8006BDB8` mapping for resource 3 is confirmed, not merely inferred. Remaining input-side work concerns the producer of raw records `0x80063990` / `0x800639B2`, not the overlay base.
 
 ## 2026-12-09 checkpoint: indirect input mapper is the confirmed writer of 0x80063AA8 and 0x80063AB6
 
@@ -2212,3 +2210,16 @@ State-7 stack:
 - PSXDev, Playstation Kernel Calls, A0:49 GPU_cw: https://psxdev.narod.ru/docs/syscall.html
 
 **Next:** continue from the unresolved 34-byte raw input buffers, and locate the independent producer through direct/indirect references to the serial I/O registers, event handlers, or input-driver state. Do not confuse the GPU callback transfer table with input acquisition.
+
+
+## Correction: resource-3 overlay base is confirmed by the boot loader/dispatcher
+
+**Confirmed from the boot EXE:**
+
+- Fixed overlay destination is `0x8006BDB8`, stored at `0x80010000`; the resource selector table at `0x800100B8` contains `[0,1,2,3]`.
+- `0x80014748(index,destination)` selects the resource ID from that table and forwards to raw loader `0x8001479C`.
+- Overlay state dispatcher `0x80015DE0` indexes its 13-entry handler table at `0x800101D4`; the resource-1/2/3 handlers load their corresponding images at `0x8006BDB8` and call mapped entry points within them.
+- Resource-3 mapped entry points already verified in the loader trace include `0x80074B18`, `0x80070A24`, `0x800700B0`, `0x8007FC38`, `0x80074578`, `0x8007557C`, and `0x800748DC`; each maps to an in-bounds code offset in resource 3 and begins with a MIPS function prologue.
+- Therefore `runtime_VA = 0x8006BDB8 + raw_offset` is **confirmed for resource 3**, not just inferred from internal JAL consistency. Raw `+0x5004` is runtime `0x80070DBC`; raw `+0x5CAC` is runtime `0x80071A64`.
+
+**This supersedes** the earlier proof-gap notes that asked to recover resource 3's loader base. Keep raw payload offsets and runtime VAs distinct; do not apply this overlay formula to boot EXE offsets or resources loaded through other loaders.

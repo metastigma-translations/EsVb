@@ -1070,7 +1070,7 @@ These FT4 findings do not resolve the primitive type or field meanings of the te
 
 **Inferred:** flags bit 0 selects a one-shot `CdlSeekL` stage; after state 2, the overlay acknowledges it by calling `0x800144E8`, which clears bit 0 and resumes at phase 7 / `CdlReadS` (or phase 5 for the alternate phase-25 route).
 
-**Open:** exact loader/runtime base for resources 0–3; resource-2/3 end/rearm paths; script/event mapping for dynamic selector indices; which events eventually reach terminal phase 24 and remove the callback.
+**Open:** resource-2/3 end/rearm paths; script/event mapping for dynamic selector indices; which events eventually reach terminal phase 24 and remove the callback. Fixed overlay base for resources 0–3 is confirmed below.
 ## 2026-12-09 checkpoint: resource 0–3 fixed-base overlay loading confirmed
 
 **Confirmed from EXE data, direct loader calls, and payload bytes:**
@@ -2116,3 +2116,16 @@ The active P2 CBA/TPAGE subtask is **55%**: P2 selection, packet layout, both ba
 - PSXDev, Playstation Kernel Calls, A0:49 GPU_cw: https://psxdev.narod.ru/docs/syscall.html
 
 **Next:** continue from the unresolved 34-byte raw input buffers, and locate the independent producer through direct/indirect references to the serial I/O registers, event handlers, or input-driver state. Do not confuse the GPU callback transfer table with input acquisition.
+
+
+## Correction: resource-3 overlay base is confirmed by the boot loader/dispatcher
+
+**Confirmed from the boot EXE:**
+
+- Fixed overlay destination is `0x8006BDB8`, stored at `0x80010000`; the resource selector table at `0x800100B8` contains `[0,1,2,3]`.
+- `0x80014748(index,destination)` selects the resource ID from that table and forwards to raw loader `0x8001479C`.
+- Overlay state dispatcher `0x80015DE0` indexes its 13-entry handler table at `0x800101D4`; the resource-1/2/3 handlers load their corresponding images at `0x8006BDB8` and call mapped entry points within them.
+- Resource-3 mapped entry points already verified in the loader trace include `0x80074B18`, `0x80070A24`, `0x800700B0`, `0x8007FC38`, `0x80074578`, `0x8007557C`, and `0x800748DC`; each maps to an in-bounds code offset in resource 3 and begins with a MIPS function prologue.
+- Therefore `runtime_VA = 0x8006BDB8 + raw_offset` is **confirmed for resource 3**, not just inferred from internal JAL consistency. Raw `+0x5004` is runtime `0x80070DBC`; raw `+0x5CAC` is runtime `0x80071A64`.
+
+**This supersedes** the earlier proof-gap notes that asked to recover resource 3's loader base. Keep raw payload offsets and runtime VAs distinct; do not apply this overlay formula to boot EXE offsets or resources loaded through other loaders.
