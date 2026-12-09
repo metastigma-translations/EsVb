@@ -1699,3 +1699,14 @@ Two additional apparent candidates were checked and ruled out:
 - The record then supplies bytes copied/decoded into `O+0x44), `O+0x45), `O+0x47), and `O+0x48` (raw `0xA874–0xA8F0`). The path skips when `O+0x1C6 < 0x10`; otherwise it may call helper runtime `0x80073F74`.
 - This proves the four P0 directory entries are consumed as selectable subregions. The semantic names of their records and the role of `0x80073F74` remain open. No P2/O+8 consumer is confirmed yet.
 
+
+
+## 2026-12-09 checkpoint: first P2/O+8 consumer confirmed
+
+- The P0 follow-up helper is resource-1 raw 0x81BC / runtime 0x80073F74. It receives the boot slot O in a0 and saves it in $s4 ($20).
+- It reads P1=*(O+4) and processes a four-byte P1 tuple. Tuple byte 3 is loaded at raw 0x8740.
+- If byte 3 < 0x10, the helper skips the P2 path. If byte 3 >= 0x10, instruction raw 0x8778 (lw $3,8($20), runtime 0x80074530) reads P2=*(O+8).
+- The effective P2 lookup index is tuple_byte3 - 16. Raw 0x8784 reads a u16 at P2 + 2*index; raw 0x8790 adds the relative offset to P2, then the pointer is passed to helper raw 0x15604 at raw callsite 0x878C.
+- This confirms a real P2 consumer. P0→P1→conditional P2 is now a proven call/data flow in the resource-1 object processing path.
+
+**Open:** inspect raw helper 0x15604 to establish the P2 subrecord format; enumerate byte-3 values and reachable P2 indices across all 39 P1 tables. Do not assign visual/animation semantics from directory shape alone.
