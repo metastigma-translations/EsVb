@@ -911,3 +911,24 @@ No semantic labels are assigned to individual template bytes. The table is a byt
 Closed: source of the optional pointer list, the 12-slot-to-24-slot association, both map keys, and all 29/21 direct helper callsite template arguments.
 
 Still open: determine the downstream consumer and meaning of the secondary-map result, and trace the gameplay/state branches that select each optional template. Do not assign semantic names to either map from the numeric values alone.
+
+
+## Secondary map semantics resolved: compressed-resource loader — 2026-12-09
+
+### Two map results have different proven load paths
+
+- Primary map 0x80053868 is consumed by the type-2 descriptor builder in 0x80017C64. Its result n and companion n+1 are queued as type 2 and loaded by raw CD-sector copy into the per-object data buffers.
+- Secondary map 0x800538C4 is not merely metadata. The initializer at 0x80017F8C–0x80017FA4 and optional path at 0x80018028–0x80018048 read Q[1], index the secondary map, and store the resulting resource ID in the second local descriptor list at sp+0x90.
+- The consumer is in 0x8001828C–0x80018338. It reads the mapped ID from halfword +2 of each record in that list. When the ID differs from the currently loaded ID in s6, it passes that ID in a0 and the destination buffer s4 in a1 to 0x800148FC at 0x80018338. This is the type-3 indexed compressed-resource loader; it initializes the 1 KiB LZSS decoder and expands the selected secondary resource.
+- The decoded buffer is then parsed/installed through 0x80073E20 (call at 0x8001834C) and the associated data-table setup. Thus secondary map values 0x00B0–0x00D6 are compressed resource IDs, not opaque labels.
+- Repeated secondary IDs are loaded once per grouping: the previous ID is kept in s6, and the per-object structure is associated with the existing decoded buffer. The list is processed over the fixed local entries produced during initialization.
+- This confirms separate resource classes:
+  - primary map result n: raw type-2 pair n/n+1;
+  - secondary map result m: compressed type-3 resource m.
+- For optional templates in the current census, Q[0] and Q[1] are equal, so a single 6-byte record index chooses both a raw pair and its compressed companion. Do not assume Q[0]==Q[1] for every main descriptor until all original structures have been enumerated.
+
+### Open
+
+1. Decompress and structurally classify the 39 populated secondary resources (0x00B0–0x00D6 excluding sentinels), tying their parsed blocks to 0x80073E20 consumers.
+2. Establish why some secondary map indexes are zero and how the initializer handles/skips them.
+3. Join the secondary resources with their primary raw pairs and command-table families; keep the two resource-loading paths distinct.
