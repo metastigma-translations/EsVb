@@ -1659,3 +1659,9 @@ All 39 resources validate this P1 directory:
 Example 0xB0 first group {0x24,4} at P1=0x68 starts at aux-relative 0xB0.
 
 P1 is now a confirmed geometry/quad-record subtable. P0/O+0 and P2/O+8 are still unconsumed by any identified code path. The direct caller/dispatch path into 0x800780A4 and the mapping of its directory groups to the 16×24 VRAM uploads are still open.
+
+## 2026-12-09 handoff: secondary-map zero slots are not explicitly skipped
+
+At 0x8001828C the initializer checks the signed object index for <0; it does not check the mapped secondary resource ID for zero. A new ID, including zero, is passed to 0x800148FC at 0x80018338 and then 0x80073E20 at 0x8001834C. Therefore zero is not a skip sentinel in the loader.
+
+However, the 38 observed main+optional Q[1] keys do not use any of the seven zero positions (0x0E,0x15,0x18,0x23,0x24,0x28,0x29). Treat them as currently unused map slots for the enumerated corpus; do not claim global dynamic unreachability until all descriptor sources are accounted for.
