@@ -1609,3 +1609,11 @@ Open: later routines that read O+0/O+4/O+8; consumers of O+0x64/O+0x70/O+0x7C; s
 - Example 0xB0 first entry {0x24,4} points to four signed-offset tuples: FC E6 00 03, F6 DE 00 00, F6 F0 00 04, EF E2 00 02.
 
 **Open:** P1 caller/dispatch path and selection of non-first groups; P0 and P2 consumers; exact mapping from geometry groups to 16×24 image blocks remains unproven. Do not call these groups animation frames without evidence.
+
+## 2026-12-09 checkpoint: zero entries in secondary map are not loader sentinels
+
+- Consumer 0x8001828C reads a signed object-slot index at record+0; only a negative value terminates/skips the entry.
+- It reads the mapped secondary ID at record+2 without testing for zero. If new, it calls 0x800148FC(ID,destination) at 0x80018338 and 0x80073E20 at 0x8001834C. Thus ID 0 would be sent through the type-3 loader; there is no special zero skip.
+- The 34 main-descriptor keys plus 19 optional-template keys form 38 distinct observed Q[1] indexes. None intersects the seven zero secondary-map positions 0x0E,0x15,0x18,0x23,0x24,0x28,0x29.
+- Current evidence therefore treats these zero entries as unused/reserved map positions for the enumerated static corpus, not runtime sentinel values. Do not claim full dynamic unreachability before every descriptor source is closed.
+
