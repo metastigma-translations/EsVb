@@ -1822,3 +1822,14 @@ The complete P0 data was parsed for all 39 secondary resources, all four subregi
 - The exact formulas, call offsets, and shared SHA-256 are in XA_SELECTOR_MANIFEST.md.
 
 **Open:** graphics-library packing of root X coordinates for ordinals 30–31 (raw formula enters the 0x400 band); consumer evidence for the 16×1 strip; visual names/roles for both image sets.
+
+
+## 2026-12-09 checkpoint: P0 byte1 repeat count and byte2 XOR modifier; LoadImage dispatch limit
+
+- P0 parser loads byte1, stores byte1>>1 to O+0x45, decrements O+0x45, then calls the P1/P2 helper. While O+0x45 remains nonzero, later updates skip selecting a new P0 triplet but call the helper again. Thus byte1/2 is the number of P1-helper passes for a triplet (1–5 in observed data), not the P1 group index. Static counts: 1=34, 2=432, 3=516, 4=18, 5=84 passes.
+- Triplet byte2 is copied to O+0x48 and XORed with O+0x49 by helper raw 0x81BC before downstream per-tuple processing. All 1,084 static values are zero, so no observed record changes O+0x49.
+- Base wrapper 0x80031348 (boot raw 0x21348) receives RECT* and image data pointer, calls 0x80031104 for a mode-dependent rectangle/bounds check, then forwards the original RECT pointer and data pointer to a function pointer loaded from global dispatch structure 0x8005C26C+8. There is no explicit 0x3FF mask in this wrapper.
+- 0x80031104 does not rewrite the RECT in the inspected path; it can branch to a failure path depending on the runtime mode/bounds. The indirect callback target is not statically identified.
+- Root ordinals 30–31 therefore have raw calculated X values >=0x400 and reach an unresolved runtime callback path. Do not infer success, masking, wrapping or rejection until the callback is identified.
+
+Open: resolve the callback pointer initialization/target and its X packing; continue high-level meaning of P0 repeat/XOR bytes without overnaming them.
