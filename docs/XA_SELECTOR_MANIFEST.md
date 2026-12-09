@@ -2223,3 +2223,38 @@ State-7 stack:
 - Therefore `runtime_VA = 0x8006BDB8 + raw_offset` is **confirmed for resource 3**, not just inferred from internal JAL consistency. Raw `+0x5004` is runtime `0x80070DBC`; raw `+0x5CAC` is runtime `0x80071A64`.
 
 **This supersedes** the earlier proof-gap notes that asked to recover resource 3's loader base. Keep raw payload offsets and runtime VAs distinct; do not apply this overlay formula to boot EXE offsets or resources loaded through other loaders.
+
+
+## 2026-12-09 checkpoint: input mapper distinguishes digital PAD reports from mouse reports
+
+### Confirmed — BIOS buffer fields and supported ID1 classes
+
+- The BIOS PAD buffer format is `status@+0`, `ID1@+1`, then payload data at `+2..`. The low nibble of ID1 gives the number of following 16-bit data words; the high nibble is the device/type class. The BIOS PAD API documentation gives `0x41` for a digital pad, `0x73` for an analog pad, and `0x12` for a mouse.
+- Correct API names for the executable calls are `B0:12 InitPAD2(buf1,size1,buf2,size2)` and `B0:13 StartPAD2()`; the earlier shorthand “InitPad/StartPad” is superseded.
+- In `0x80013150`, after registering the two buffers with `InitPAD2` and starting the service with `StartPAD2`, the code calls `B0:5B ChangeClearPAD(0)`. The call and argument are confirmed; no further interpretation of the flag is assigned here.
+- `InitPAD2` zero-fills each supplied buffer. `StartPAD2` enqueues the PAD/Card IRQ handler, which reads both ports on VBlank while PAD handling is enabled. Thus the raw slots are BIOS-maintained snapshots, not game-authored packet buffers. The BIOS ROM's internal SIO0 byte-transfer routine is not part of this executable and is not claimed to have been disassembled.
+
+### Confirmed — type nibble 4: digital-pad buttons
+
+- `0x80013190` checks `record[1] >> 4`. For value 4, it builds the 16-bit application state as `~((record[2] << 8) | record[3])` and writes it through descriptor `+0`.
+- This matches BIOS `ID1=0x41`: a standard digital pad report with one 16-bit data word at bytes `+2/+3`. Controller button bits are active-low in the raw report; the EXE complements them into active-high game state.
+- The code tests only the upper nibble. It does not check the complete ID1 byte or branch for the analog-mode IDs `0x53` / `0x73`; those do not enter this type-4 path. An analog-capable pad in digital mode reports `0x41` and follows this branch.
+
+### Confirmed — type nibble 1: mouse buttons and motion
+
+- For type nibble 1, `0x80013190` reads `record[3]`, computes `~record[3] & 0x000C`, and writes this active-high two-button mask through descriptor `+0`. In the PS1 mouse report, the first data word is the button word; bits 10 and 11 (bits 2 and 3 of its high byte at record `+3`) are Right and Left respectively.
+- The same branch copies `record[4]` and `record[5]` to the per-port byte destinations supplied in descriptor fields `+0x0C` and `+0x10`. For port 1 these are `0x80063AAC` (X) and `0x80063AB4` (Y); for port 2 they are `0x80063AB0` (X) and `0x80063AB5` (Y). The bytes are copied without sign conversion in this function; signed interpretation by any later consumer remains to be traced.
+- This matches mouse `ID1=0x12`, whose low nibble indicates two 16-bit data words: button word at `+2/+3`, then X/Y motion bytes at `+4/+5`.
+- Independent corroboration: helper `0x80013340` selects one of the same two PAD buffers, requires status byte `+0 == 0` and ID1 upper nibble 1, then returns bytes `+4` and `+5` as two 16-bit outputs; otherwise it writes zero to both outputs. A complete aligned direct-call scan still found no `JAL 0x80013340`; its runtime caller remains open.
+
+### Confirmed — edge/reset behavior retained
+
+- Both recognized types save the prior current-state halfword at descriptor `+0x18`, update the current state via descriptor `+0`, and compute newly pressed bits as `new & (old ^ new)` into descriptor `+4`. For the first port these destinations are current state `0x80063AA8` and edge state `0x80063AB6`; the second port uses `0x80063AAA` and `0x80063AB8`.
+- Any nonzero status byte enters the reset/disconnect branch: the mapper writes `0xFF` to the per-port type byte at descriptor `+0x14`, clears the current, edge, and repeat/state halfwords through descriptor pointers `+0`, `+4`, `+8`, and clears the saved prior-state halfword at `+0x18`.
+- The mapper's type test is only on ID1's high nibble. For unknown type classes it clears the descriptor `+8` output but does not parse a device-specific payload.
+
+**References:** PSX-SPX, BIOS Joypad Functions (buffer offsets, ID1 layout, InitPAD2/StartPAD2, VBlank handling): https://psx-spx.consoledev.net/ps1/kernelbios/joypad-functions/ ; PSX-Wiki, Controller Protocol (ID values and mouse/digital report fields): https://psx.wiki/hardware/controller/protocol/ ; PSX-SPX, Controllers and Memory Cards (mouse button and motion word): https://psx-spx.consoledev.net/controllersandmemorycards/ .
+
+**Next:** trace consumers of the per-port mouse X/Y bytes and the descriptor `+8` repeat/state outputs; resolve their signedness and update cadence. Separately search for any actual `B0:15 PAD_init2` / `B0:16 PAD_dr` call sites rather than assuming this program uses them. Keep direct EXE behavior separate from BIOS ROM implementation.
+
+**Progress:** overall technical documentation remains **76%**. The report-type distinction is now documented, but downstream mouse consumers and the complete PAD input track are still open.
