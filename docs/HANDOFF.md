@@ -2970,7 +2970,7 @@ Both `0x80048734` and `0x80049404` perform the same guard:
 - They read byte global `0x8006BA78`.
 - Only value 1 enters the buffer-transfer path. Otherwise the helper returns `-1` without doing the record transfer.
 - On the active path, both call `0x8004D234` with the slot and subrecord indices.
-- The backing base pointer is loaded from `0x8006BA50`; the byte offset is calculated from the third argument plus the byte global `0x8006BA5F), scaled by 32 (`<< 5`). No higher-level name for this buffer or either global has been assigned.
+- The backing base pointer is loaded from `0x8006BA50`; the byte offset is calculated from the third argument plus the byte global `0x8006BA5F`, scaled by 32 (`<< 5`). No higher-level name for this buffer or either global has been assigned.
 
 ### Exact transferred fields
 
@@ -2979,14 +2979,14 @@ The two helpers transfer the following record layout between the global backing 
 | Record offsets | Transfer |
 |---|---|
 | `0x00–0x05` | Six bytes, same offsets |
-| `0x06–0x07` | Two bytes exchanged by the helper's local ordering: global +7 is read into local +6 and global +6 into local +7; the write helper performs the inverse mapping |
+| `0x06–0x07` | Same offsets preserved; the read/write helpers process +7 before +6, but do not swap the bytes |
 | `0x08–0x0D` | Six bytes, same offsets |
 | `0x0E–0x0F` | Not transferred by these helpers |
 | `0x10, 0x12, 0x14, 0x16` | Four 16-bit values, same offsets |
 
-The local representation therefore contains 24 bytes at offsets 0x00–0x0D and 0x10–0x17, with the two bytes at 0x0E–0x0F omitted. The backing buffer uses a 0x20-byte record stride.
+The local representation therefore contains 24 bytes at offsets 0x00–0x0D and 0x10–0x17, with the two bytes at 0x0E–0x0F omitted; all copied byte offsets are preserved. The backing buffer uses a 0x20-byte record stride.
 
-Because `0x800459B4` changes only `local_buffer[0]` between the read and write calls, its verified effect is: **read the selected 24-byte record, replace byte 0 with the caller-stack low byte, then write the record back**. The two helper routines preserve the remaining transferred fields, including the inverse 6/7 byte mapping. The intended semantic name of this record remains open.
+Because `0x800459B4` changes only `local_buffer[0]` between the read and write calls, its verified effect is: **read the selected 24-byte record, replace byte 0 with the caller-stack low byte, then write the record back**. The two helper routines preserve the remaining transferred fields at the same offsets, including bytes +6 and +7. The intended semantic name of this record remains open.
 
 ### Current bounded callback progress
 
@@ -3020,7 +3020,7 @@ This helper explains how the slot-17/slot-18 callbacks reach the backing buffer:
   - `0x8006BA00 + slot*4`.
 - It binds these into current-context globals `0x8006BA4C`, `0x8006BA44), and `0x8006BA50), respectively.
 - It writes the active slot byte to `0x8006BA59), the subrecord index to `0x8006BA5E), and the source record's byte at `(pointer_from_0x8006B978 + subrecord_index*0xB0 + 8)` to `0x8006BA5F`. The 0xB0 stride is directly formed in the function; it is not the 0x20-byte backing-record stride used by the second-bank transfer helpers.
-- The selected pointer at `0x8006BA50` is the base used by `0x80048734` / `0x80049404`. Those helpers calculate the per-record byte offset from the third argument plus 16 times the signed context byte at `0x8006BA5F), then scale the result by 0x20. The precise semantic name of that byte and the backing data structure remains open.
+- The selected pointer at `0x8006BA50` is the base used by `0x80048734` / `0x80049404`. Those helpers calculate the per-record byte offset from the third argument plus 16 times the signed context byte at `0x8006BA5F`, then scale the result by 0x20. The precise semantic name of that byte and the backing data structure remains open.
 
 ### Consequence for second-bank callbacks
 
@@ -3132,3 +3132,38 @@ The exact higher-level meaning of the SEQ values 0 and 4 remains open. What is n
 - **Closed:** the range structure's identity as the SPU sound-RAM allocator; its 32-entry table, initial free interval, 8-byte unit conversion, VAB allocation caller, and membership-test semantics; source and first ten values of the SPU address table.
 - **Open:** semantic labels for the ten SPU address entries; relationship of the special `0xFFFE` value to the slot-18 gate; full meaning of the SPU-control mode transitions; remaining second-bank callbacks.
 - **Next:** trace slot 19 (`0x80045B04`) and compare its modified record byte and side effects with slots 17/18. Separately trace the writers/callers that assign the ten-entry SPU address table if any non-static producer is reachable.
+
+
+## 2026-12-09 correction and checkpoint: slots 19 and 20 patch record bytes +6 and +7; the transfer helpers do not swap offsets
+
+### Correction to the slot-17 transfer-layout note
+
+The read helper `0x80048734` reads global record byte +7 into local byte +7 first, then reads global +6 into local +6. The write helper `0x80049404` writes local +7 back to global +7 first, then local +6 back to global +6. The instruction order is reversed relative to natural ascending order, but **the byte offsets are preserved; no 6/7 permutation occurs**.
+
+The earlier table entry claiming “global +7 → local +6” / “global +6 → local +7” and an inverse write permutation was incorrect and is superseded here. The other transferred offsets remain unchanged: bytes 0–0x0D and halfwords +0x10/+0x12/+0x14/+0x16; +0x0E/+0x0F are omitted.
+
+### Slots 19 and 20: exact byte effects
+
+Both functions call the same guarded read/write pair and differ only in which byte of the local 24-byte record they replace:
+
+| Table slot | Handler | Local byte overwritten | Backing record byte changed | Additional side effect |
+|---:|---:|---:|---:|---|
+| 19 | `0x80045B04` | `+6` at function stack `sp+0x3A` | `+6` | None observed after write |
+| 20 | `0x80045B94` | `+7` at function stack `sp+0x3B` | `+7` | None observed after write |
+
+Evidence in the handler bodies:
+- `0x80045B04`: saves the caller-supplied stack byte from function `sp+0x58), reads the record through `0x80048734`, calls `0x80049404` with the local buffer, and stores the byte at `sp+0x3A) in the delay slot of the write call.
+- `0x80045B94): same call sequence, but stores the caller byte at `sp+0x3B), i.e. local buffer byte +7.
+- Neither function performs a conditional helper call after the record write; they restore registers and return.
+
+### Current second-bank callback map
+
+For the handlers traced so far, the exact byte effects are:
+- slot 17 / `0x800459B4` → backing record byte +0;
+- slot 18 / `0x80045A44` → backing record byte +1, then guarded SPUCNT bit-7 control for byte values 0 and 4;
+- slot 19 / `0x80045B04` → backing record byte +6;
+- slot 20 / `0x80045B94` → backing record byte +7.
+
+All four operate on the selected VAB subrecord's current-context backing entry through `0x80048734` / `0x80049404`. The 0x20-byte backing-record stride and VAB slot/subrecord context binding remain as previously documented.
+
+**Next executable step:** trace slot 21 (`0x80045C24`), which uses a larger local buffer and invokes two additional helpers before writing the record back. Record its exact fields, branch conditions, and any SPU register effects before assigning meaning.
