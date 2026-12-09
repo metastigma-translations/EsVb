@@ -1434,3 +1434,24 @@ Do not resume by chasing incoming `$a1` at `0x8001B5DC`: it is overwritten insid
 **Important correction:** `0x80040C90(4,0x80063AF8,0x80)` does not prove a 128-byte read. `0x80040C90` stores `a2` as control flags and examines bits `0x30`; the earlier claim that this means a 128-byte / 16-entry table is withdrawn. Keep the actual extent and source-read contract of `0x80063AF8` open. The mapping at `0x80053868` contains early resource indices up to `0x163`, but a full reachable-domain analysis is still needed.
 
 Next: determine the exact table source/extent, then map actual code-byte values to resource indices and inspect the corresponding command payloads. Do not repeat the already closed `object+0x11B0` writer analysis.
+
+
+## 2026-12-09 handoff: exact EPICA directory read and PSXRecomp tooling comparison
+
+### Latest binary checkpoint
+
+- Current boot EXE header: load `0x80010000`, entry `0x80042D24`, loaded size `0x54000`, stack `0x801FFFF0`.
+- `0x8001464C` searches `\\EPICA.BIN;1`, converts its file position to base LBA `0x80065AF8`, sets the read location, then requests four sectors into `0x80063AF8).
+- `0x8004057C(count,start_lba,destination)` proves the first argument forwarded to `0x80040C90` is a sector count. The `0x80` mode selects 512 dwords per sector; the callback copies `0x800) bytes per sector. Total initial directory-buffer fill: `0x2000) bytes.
+- The logical directory is 768 8-byte entries (`0x1800) bytes; IDs 0–702 populated, 703–767 zero. The 4-sector read covers the entire directory.
+- Resource map at `0x80053868` is 92 halfwords (`0xB8) bytes) mapping object code bytes to resource ID `n`; 85 nonzero entries and seven zero sentinels. `0x80017C64` loads resource `n) and companion `n+1) into the two state destinations. The legal code-byte domain is still open; do not assume the whole 0–91 range is reachable.
+
+### External recompilation reference reviewed
+
+The separate public PS1 recompilation example was inspected at project and framework level. It pins PSXRecomp revision `b55dd44151ba76cc5c2d8ba8ee32cec34e527300`. Reusable ideas are the standalone static analyzer's function/call/indirect/reference exports, confidence labels, Ghidra importer, explicit symbol-status tracking, and the separation between static boot analysis and dynamically captured overlays. The comparison and scope limits are in `docs/PSXRECOMP_REFERENCE.md`.
+
+**Do not claim PSXRecomp has been built or run on this executable.** The next practical tool experiment is to run its static analyzer on the standard PS-X EXE and compare its function/indirect/reference outputs with the existing evidence; any per-overlay pass must use the true fixed load base. It is not an XA decoder and cannot supply event names or command arrays absent from the loaded resource data.
+
+### Next concrete binary task
+
+Trace the runtime code byte feeding the 92-halfword map back to object creation/initialization and establish which map rows are reachable. Then dump one confirmed selected resource pair and decode its actual 32-byte command blocks. Do not repeat the resolved EPICA directory preload, `object+0x11B0` alias writer, or resource-3 copy loop.
