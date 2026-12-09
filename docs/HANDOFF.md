@@ -1945,3 +1945,12 @@ Boot selector 0x8006819C is read by 0x80034450 and toggled by 0x800345F0. Five d
 P2 CBA/TPAGE remains open: root tuples set +0x0E/+0x16, P2 branch skips them; the dispatcher does not pass or initialize these buffers. Don't infer defaults or P2 depth.
 
 Next: locate the outer event/update loop that invokes dispatch state 7 and compare with toggle calls; continue searching concrete writers/retained state for P2 packet +0x0E/+0x16.
+
+
+## 2026-12-09 handoff: direct caller and cadence boundary for state-7 dispatch
+
+Boot function 0x80019B7C (raw 0x9B7C) prepares object/resource state, calls 0x80017C64 with the slot at descriptor+0x174, runs setup helpers, then calls the state dispatcher 0x8001C480 once at raw 0x9C0C. The dispatcher chooses by G+0x16C and supplies a0=*(G+0x1384); state 7 selects resource-1 VA 0x8007858C. After return, the caller invokes 0x80076AFC, 0x80019DAC and 0x800763E0, then continues based on s0+0x19E.
+
+There is no local loop repeating the dispatcher inside 0x80019B7C. This is a confirmed preparation/dispatch/post-dispatch sequence, not evidence of per-frame repetition. Other callers of 0x80019B7C and global re-entry cadence remain open. Do not infer the two stack packet banks persist between invocations or supply inherited P2 CBA/TPAGE.
+
+Next: enumerate callers of 0x80019B7C, then continue finding concrete CBA/TPAGE initialization for tuple byte3>=16.
