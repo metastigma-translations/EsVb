@@ -1601,3 +1601,16 @@ Optional construction is now traced end to end:
 All 29 0x80029180 callsites reduce to 19 unique six-byte template values. Their Q[0]/Q[1] bytes match for every observed template. All indices resolve to populated primary resource n/n+1 pairs and a nonzero secondary value. Four optional codes (0,2,3,0x2A) extend the 34 main-static set to 38 distinct observed primary map values. Full table with primary IDs, secondary map values and raw sizes is in XA_SELECTOR_MANIFEST.md.
 
 Next: trace the downstream read/consumer of the secondary-map result and the state branches selecting each optional template. Do not reopen the now-closed pointer-list linkage or merge the 12-slot and 24-slot layouts.
+
+
+## 2026-12-09 handoff: secondary map is a compressed-resource index
+
+Do not treat 0x800538C4 as an unlabeled metadata map. Q[1] indexes it; the mapped resource ID is saved in the second local list at sp+0x90. Consumer 0x8001828C–0x80018338 loads each new mapped ID by calling 0x800148FC(id,s4), the type-3 LZSS loader. The decoded output is parsed/installed by 0x80073E20 at 0x8001834C.
+
+Thus:
+- primary map 0x80053868 → raw type-2 pair n/n+1;
+- secondary map 0x800538C4 → compressed type-3 resource m.
+
+Optional six-byte templates in the current set use equal Q[0] and Q[1], so each selected optional record resolves both resource classes. Do not assume all main descriptors have equal bytes until their full records are checked.
+
+Next: classify the 39 populated secondary resource payloads and follow the 0x80073E20 structure consumers. Keep secondary zero sentinels distinct from missing primary rows.
