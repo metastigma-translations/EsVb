@@ -1398,3 +1398,24 @@ Keep README, commit messages, issue titles, and research notes generic. Do not a
 
 - Pre-bookkeeping handoff checkpoint commit: c169149d00ec39d07e664446c391ed7d20bf0712.
 - Pointer-alias evidence commits: manifest `0b02fe0a9c3e9ae6b67114c0f0c82f833b090e62`; status `b82ef2ceb4f332a0e209933fcb134cf4924ec436`.
+
+
+## 2026-12-09 handoff: resource-1 command roots and CD decompression chain
+
+### Verified correction
+
+Do **not** trace the incoming `$a1` at `0x8001B5DC` as descriptor+0. The direct caller reaches `0x80017098`, but that function overwrites `$a1`: it loads `$s1=*(0x80066628)`, computes `$a1=$s1+0x53FB4` at `0x80017198–0x800171CC`, and stores this pointer into local descriptor+0 at `0x800171F4`. Descriptor+4 is zeroed at `0x800171F8`. The unresolved first-stream problem is now the data writer for state address `*(0x80066628)+0x53FB4`, not the caller's register value.
+
+### Verified second-stream population
+
+- `0x8006CCF8` allocates the `0x1D000)-byte destination, stores it at descriptor+4, and registers resource index `descriptor[0x2E]+1` as a type-2 descriptor.
+- `0x80015148` registers it in the descriptor list at `0x80066458`; `0x80014F18` routes type 2 to `0x800148FC`.
+- `0x800148FC` selects an 8-byte index record from `0x80063AF8+8*index`: first dword is a byte offset converted to sectors by `>>11` and added to base LBA `0x80065AF8); second dword is compressed length.
+- CD chunks arrive in a temporary buffer through `0x8003E2B8` / `0x8003F950`. Decoder setup `0x80015388` installs the destination at `0x80066450`; decompressor `0x800153C8` writes expanded bytes there, including byte store `0x800154B4`.
+- `0x8001464C` initializes CD position/base and fills the 128-byte runtime lookup at `0x80063AF8) through `0x80040C90(4,0x80063AF8,0x80)`. The 128-byte table provides 16 8-byte entries. The value 4 is the CD-wrapper operation/callback selector, not a proven absolute sector number.
+
+### Next task
+
+Trace the writer of state-relative table root `*(0x80066628)+0x53FB4`, then recover its concrete records. In parallel, parse the runtime table loaded at `0x80063AF8` only after establishing its CD source location. Do not revisit the already resolved `object+0x11B0` alias writer, resource-3 copy loop, or assume XA names from selector IDs.
+
+Detailed instruction addresses and data flow are in `docs/XA_SELECTOR_MANIFEST.md`.
