@@ -1910,3 +1910,13 @@ TPAGE formula: TBX=11+floor(N/6), with TBY/ABR/TPF zero. TPF=0 means 4bpp; page 
 Scope: this is proven for the root tuple byte3<16 path. The P2 byte3>=16 branch skips these CBA/TPAGE writes, so do not project 4bpp/CLUT onto P2 without inspecting its draw state.
 
 Next: identify P2 draw packet/TPage state independently; then correlate root tile UVs/CLUT selections with actual sprite/object identity.
+
+
+## 2026-12-09 handoff: P2 render branch has no local CBA/TPAGE writes
+
+In resource-1 FT4 builder raw 0xC2E4 / runtime 0x8007809C:
+- tuple byte3 read at raw 0xC440;
+- branch at raw 0xC44C sends byte3>=16 to common path raw 0xC500;
+- root-only path byte3<16 writes TPAGE packet+0x16 at raw 0xC47C and CBA packet+0x0E at raw 0xC4C4.
+
+The P2 branch bypasses both stores. Do not infer its CBA/TPAGE as zero: a caller/template may initialize the packet fields. Next inspect the output packet buffer passed in a3 (in the current caller it is a stack buffer under sp+0xD38) and find who sets +0x0E/+0x16 for P2 records. Determine P2 TPF/CLUT/page separately; root 4bpp proof does not automatically transfer.
