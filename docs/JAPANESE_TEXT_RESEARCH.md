@@ -392,3 +392,21 @@ The recovered source was run against the original `EPICA.BIN` with SHA-256 `cc3a
 The tool's default codec is CP932. It does not encode Cyrillic; Russian insertion remains blocked until the game's actual glyph/character mapping is identified. Do not write CP1251 or substitute arbitrary bytes.
 
 **Handoff rule:** preserve `tools/Japanese_Text_Tools_0.4.0.zip` in Git. Its Python sources, README, tests and fixture are editable after extraction. Do not replace it with an incomplete archive or treat the chat history as the only copy. Continue documenting new pointer formats in this file and add corresponding regression fixtures/tests before enabling another inserter.
+
+## 12. Windows BAT workflow — 2026-12-10
+
+Ready-to-run Windows scripts and Russian instructions are committed under `tools/windows/`:
+
+- `00_CHECK_PYTHON.bat` — verify Python 3.9+.
+- `01_TEST_ORIGINAL_EPICA.bat` — test the original container's known LZSS resources.
+- `02_UNPACK_EPICA.bat` — unpack the 702-resource EPICA container.
+- `03_SCAN_JAPANESE.bat` — create the Japanese text inventory.
+- `04_DUMP_ALL_TEXT.bat` — validate and dump all three supported text families.
+- `05_INSERT_ALL_AND_PACK.bat` — apply A, B and C in sequence and build `EPICA_TRANSLATED.BIN`.
+- `06_VERIFY_TRANSLATED.bat` — self-test, unpack the result again and revalidate all pointer families.
+- `07_RUN_TESTS.bat` — run the Python regression tests.
+- `README_RU.md` — Russian usage guide.
+
+All scripts run relative to the repository root and expect the original `EPICA.BIN` there. They refuse to overwrite existing work/output directories. The Windows workflow was exercised end-to-end on a copy of the original container: 52 + 56 + 26 dumps, chained no-op insertion, container repack, second unpack, all three validators, and 8/8 regression tests passed. The no-op output SHA-256 matched the original.
+
+The inserter still uses CP932. Cyrillic output is not supported until the game's glyph mapping is established; do not use CP1251 or manually substitute bytes.
