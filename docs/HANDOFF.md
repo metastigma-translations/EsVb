@@ -1419,3 +1419,18 @@ Do **not** trace the incoming `$a1` at `0x8001B5DC` as descriptor+0. The direct 
 Trace the writer of state-relative table root `*(0x80066628)+0x53FB4`, then recover its concrete records. In parallel, parse the runtime table loaded at `0x80063AF8` only after establishing its CD source location. Do not revisit the already resolved `object+0x11B0` alias writer, resource-3 copy loop, or assume XA names from selector IDs.
 
 Detailed instruction addresses and data flow are in `docs/XA_SELECTOR_MANIFEST.md`.
+
+
+## 2026-12-09 handoff correction: first root producer found
+
+Do not resume by chasing incoming `$a1` at `0x8001B5DC`: it is overwritten inside `0x80017098`. The real producer/loader registration is now traced:
+
+1. `0x80019BE4 → 0x80017C64` passes the current state slot.
+2. `0x80017C64` creates two type-2 records: `{dest=*(state+0x138C), index=n}` and `{dest=state+0x53FB4, index=n+1}`. The code byte from the current object's instance record indexes the EXE halfword mapping table `0x80053868`; `n) is read from that table.
+3. `0x80015148` enqueues both records in the global descriptor list at `0x80066458).
+4. Scheduler `0x80019D34 → 0x80014A98 → 0x800150DC → 0x80014F18` dispatches type-2 records to `0x800148FC(index,destination)).
+5. `0x800148FC` resolves the CD resource record at `0x80063AF8+8*index`, downloads the compressed payload and calls the resource decoder; `0x80015388` installs the destination and `0x800153C8` writes decoded bytes to it (byte store at `0x800154B4)). Thus this path fills `state+0x53FB4` from resource index `n+1`. The `0x80072AD0` routine later parses/relocates the decoded structure.
+
+**Important correction:** `0x80040C90(4,0x80063AF8,0x80)` does not prove a 128-byte read. `0x80040C90` stores `a2` as control flags and examines bits `0x30`; the earlier claim that this means a 128-byte / 16-entry table is withdrawn. Keep the actual extent and source-read contract of `0x80063AF8` open. The mapping at `0x80053868` contains early resource indices up to `0x163`, but a full reachable-domain analysis is still needed.
+
+Next: determine the exact table source/extent, then map actual code-byte values to resource indices and inspect the corresponding command payloads. Do not repeat the already closed `object+0x11B0` writer analysis.
