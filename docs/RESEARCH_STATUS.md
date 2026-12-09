@@ -1536,3 +1536,18 @@ The supplied boot EXE bytes were checked directly. Runtime address conversion: f
 - The two helper layouts remain separate: 0x80029180 scans 24 marker bytes and writes six-byte slots; 0x80029080 scans 12 marker bytes and copies 20-byte records. Repeated template VAs remain represented per callsite.
 
 **Open:** trace all created template records into the optional descriptor list and follow how their Q[0]/Q[1] identifier bytes select the two separate 46-entry maps. Do not assign semantic names to the template fields until a consumer establishes them.
+
+
+## 2026-12-09 checkpoint: optional-list producer now joined to both resource maps
+
+**Confirmed:**
+- 0x80029180 creates 6-byte records in a 24-slot array (markers object+0x62+i; data object+0x31C+6*i) and returns selected slot index.
+- 0x80029080 creates 20-byte wrappers in a separate 12-slot array (markers object+0x56+i; data R+0x7C..R+0x8C) and stores the selected 6-byte index at R+0x90.
+- 0x80028FF0 reads R+0x90, calculates Q=object+0x31C+6*idx, writes Q to R+0x8C, and appends P=R+0x7C to the optional-pointer list. The resulting descriptor is passed through 0x80019B7C → 0x80017530 → 0x80017650 → 0x80017D3C.
+- At the resource-1 initializer, P becomes object+0x1B8 and Q=*(P+0x10) is the selected six-byte record. Q[0] indexes primary map 0x80053868; Q[1] indexes secondary map 0x800538C4. Thus both helper layouts are directly connected; they are not unrelated optional paths.
+- Across all 29 0x80029180 template callsites there are 19 unique code indexes. Their first two bytes are equal in every observed template. All 19 index values map to populated EPICA n/n+1 records and nonzero/valid secondary results.
+- Optional templates add four primary code indexes not in the 34 static main-descriptor values: 0x00, 0x02, 0x03, 0x2A. Combined observed primary map codes: 38 distinct values.
+
+Full per-index primary pair, secondary value and raw sizes are in XA_SELECTOR_MANIFEST.md.
+
+**Open:** downstream consumer/meaning of the secondary-map result; exact state branches that select the optional templates.
