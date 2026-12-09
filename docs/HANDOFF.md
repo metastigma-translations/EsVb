@@ -1549,3 +1549,17 @@ Exact instructions are `0x8006CAA8/0x8006CAB8/0x8006CAC8/0x8006CAD8`. Readers in
 Do not confuse resource-3 stores at same offsets (`0x80081AB8/0x80081AE4`): those write halfword geometry values into a different object layout, not pointers.
 
 Next: find who populates the four main-state arrays at `0x14EE–0x152D), then trace the state conditions and block IDs. Separately, optional object setup has many more `0x80029180` callers than the two previously inspected; its active templates and code-byte domain need their own pass.
+
+
+## 2026-12-09 handoff: resource-1 transition-array first entries have a runtime writer
+
+The transition arrays are consumed sequentially, not static-only metadata:
+- In resource-1 update path `0x80071180–0x80071244`, if `lh(*(O+0)+0x3A)==0`, it reads signed `A[idx]` and unsigned `B[idx]` through the pointers at object `+0x14D8/+0x14DC), passes them to `0x8006F338`, and increments `object+0x148C` after success.
+- If the parent halfword is nonzero, it calls `0x8006F338(0,1,1)` and `0x8006F338(1,1,1)), then resets first entries:
+  `A0[0]=-1` at `0x8007121C`;
+  `A1[0]=-1` at `0x80071228`;
+  `B0[0]=1` at `0x80071234`;
+  `B1[0]=1` at `0x80071240`.
+- The four destination pointers are the ones installed by `0x8006C9E8` and point to `state+0x14EE/+0x14FE/+0x150E/+0x151E).
+
+Open: establish who writes later list indices (if any), and the meaning/producer of parent header halfword `+0x3A`. Keep object-relative `+0x14EE) fields separate from global-state `state+0x14EE` list storage.
