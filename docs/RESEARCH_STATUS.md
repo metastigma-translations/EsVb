@@ -2350,3 +2350,19 @@ Overall documentation remains **76%**; only the producer-identification proof ga
 **Next:** prioritize a positive code/data-flow route from the resource-699 loader and its parsed record consumer. If no such route can be tied to +0x1260C, keep the literal out of the PAD caller graph and resume the documented reachability investigation for 0x80015DE0 / resource-3 entrypoints.
 
 **Progress:** overall documentation remains 76%.
+
+
+## 2026-12-09 correction: resource-566 apparent J-to-dispatcher word is data, not a proven code xref
+
+**Withdraw the preliminary report that resource ID 566 contains a new executable entry to 0x80015DE0.**
+
+- Directory entry 566 points to file offset 0x2008000 and has size 0x2F682. Its leading bytes form a structured data header/table; the payload contains Japanese CP932 dialogue strings and mixed binary records. It is not established as an executable MIPS overlay.
+- At raw offset 0x2A174 the four bytes are 08 00 57 78, little-endian word 0x08005778. If incorrectly disassembled as MIPS code at the hypothetical overlay VA 0x80095F2C, that word decodes as J 0x80015DE0.
+- The surrounding bytes from raw 0x2A0F4 through 0x2A274 do not form a plausible MIPS function/control-flow region. They are high-entropy resource data. No MIPS function prologue or coherent neighboring instruction sequence establishes that this word is executable.
+- Under the observed per-byte frequencies of this payload, an independent-byte baseline predicts approximately 0.000468 occurrences of the exact four-byte sequence 08 00 57 78 in aligned words of this file. The single occurrence is a data coincidence candidate, not enough to promote the record to code.
+- Therefore the RID566 word is **not a code xref** and must not be added to the dispatcher call graph. The prior progress message reporting a new entry from RID566 is withdrawn.
+- The all-payload raw-byte scan is useful only as a candidate generator. Any apparent J/JAL hit in payload IDs outside the established code overlays must first be classified by the containing resource's format and execution/loading path. The earlier no-caller result for 0x80015DE0 in the boot EXE and code-bearing overlays 0–3 remains unchanged.
+
+**Next:** continue from the genuine code-bearing images and their verified entry/callback tables. Keep arbitrary instruction-shaped words inside script, dialogue, texture, or compressed resources out of the executable xref graph unless an executable consumer proves they are code.
+
+**Progress:** overall documentation remains 76%.
