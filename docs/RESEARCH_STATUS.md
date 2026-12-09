@@ -1336,3 +1336,24 @@ The detailed address-level evidence is appended to `docs/XA_SELECTOR_MANIFEST.md
 **Correction to preceding note:** `a2=0x80` passed by `0x800146CC` to `0x80040C90` is stored as a control/mode field and inspected through bits `0x30`; it is not evidence that exactly 128 bytes were read. Withdraw the inferred 16-entry limit for `0x80063AF8`. The table's actual size and source-read contract are still open. The static lookup at `0x80053868` contains early resource-index values up to `0x163`, so the 16-record assumption was untenable, but this alone does not establish the full valid index range.
 
 **Remaining:** establish the exact runtime table extent/source, bound actual valid code-byte values for `0x80053868`, then recover records and map command XA operands to selectors/channels/ranges.
+
+
+## 2026-12-09 checkpoint: four-sector EPICA directory preload and 92-entry pair map resolved
+
+**Confirmed:**
+
+- `0x8001464C` searches `\\EPICA.BIN;1`, converts its returned MSF position with `0x8003E440`, and stores the EPICA base LBA at `0x80065AF8`. It sets the start position and calls `0x80040C90(4,0x80063AF8,0x80)`.
+- The first argument is the sector count: generic wrapper `0x8004057C(count,start_lba,destination)` converts/sets the LBA, forwards `count` and destination to `0x80040C90), then waits via `0x80040D90`. The boot path's count is 4.
+- Mode `0x80` selects 512 dwords per sector; the callback's 512-word path copies `0x800) bytes and advances the destination by `0x800). The boot pre-read therefore fills `0x2000) bytes at `0x80063AF8`.
+- This covers the 768-entry, 8-byte EPICA directory (`0x1800) and the next `0x800) bytes. The directory begins at EPICA file offset 0; 703 IDs are populated and 65 are zero. Buffer end `0x80065AF8) coincides with the base-LBA variable address. The table source and logical size are no longer open.
+- Static code-to-resource map at `0x80053868) spans 92 halfwords (`0xB8) bytes, ending at `0x80053920). It contains 85 nonzero values and seven zero sentinels at indices `0x3C,0x43,0x46,0x51,0x52,0x56,0x57`. Every observed nonzero `n` and `n+1` has a populated EPICA directory record. `0x80017C64` queues the corresponding resource pair to destinations `*(state+0x138C)` and `state+0x53FB4`.
+
+**Inferred:** the four-sector pre-read is deliberately sized to cover the full `0x1800)-byte directory plus one additional sector; the sector-count and buffer geometry are confirmed, but the reason for the extra sector is not asserted.
+
+**Open:**
+
+1. Establish the legal runtime code-byte values that index the 92-entry map; the lookup has no local bounds check.
+2. Recover concrete command blocks from selected `n/n+1` resource pairs and map opcode-3 byte-27 values to XA selectors/channels/ranges without guessing event names.
+3. Continue the separate XA extent 1–6 / Form-1 content, SPUCNT stop cleanup, and timed-rearm investigations.
+
+The external PSXRecomp method comparison is recorded in `docs/PSXRECOMP_REFERENCE.md`.
