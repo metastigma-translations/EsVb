@@ -1789,8 +1789,8 @@ The complete P0 data was parsed for all 39 secondary resources, all four subregi
 - Boot decoder 0x80015604 reconstructed as an LZW-style prefix/suffix dictionary decoder. Source is read as little-endian 32-bit words, most-significant bit first; initial width 9, first free code 0x103; 0x100 ends, 0x101 grows code width, 0x102 resets dictionary/width.
 - Actual P2 record streams contain no reset/width-growth codes and remain 9-bit throughout.
 - Parsed 28 P2 intervals in each of 39 graphics resources (1,092 total). Every stream decoded successfully to exactly 288 bytes (0x120), with zero failures or size mismatches. Compressed sizes range 32–212 bytes.
-- This equals the caller's G+0x6E9C+0x120*counter staging slot and LoadImage rectangle 6×24 at 16 bits per pixel (6×24×2=288 bytes).
-- This closes the codec and output-layout question for the P2 path: each P2 interval is a compressed 6×24 16-bit image payload. Exact visual identity/VRAM mapping remains open; do not identify CLUT or palette roles without evidence.
+- This equals the caller's G+0x6E9C+0x120*counter staging slot and a LoadImage rectangle 6×24 VRAM words (6×24×2=288 bytes). LoadImage transfer units are 16-bit VRAM words; they do not declare the texture's texel depth.
+- This closes the codec and byte-count/transfer-rectangle question for P2. The P2 texture TPF/texel depth and CBA/CLUT source remain open; do not infer 16bpp or identify a palette role from transfer size.
 - Full instruction-level notes and validation scope are in XA_SELECTOR_MANIFEST.md.
 
 
@@ -1915,3 +1915,13 @@ Open: resolve the callback pointer initialization/target and its X packing; cont
 - The 0x8007858C handler allocates its own 0x1000-byte frame and makes two 0x140-byte packet banks inside that frame. The caller chain does not show packet bytes persisting across calls.
 
 **Open:** search callers/indirect references to 0x80018F2C and re-entry paths; trace return handling after 0x80016144; continue P2 CBA/TPAGE field provenance.
+
+
+## 2026-12-09 checkpoint: auxiliary handlers are not the missing P2 FT4 CBA/TPAGE source
+
+- Resource-1 VA 0x80081904 (overlay raw 0x15B4C) passes script bytes at 0x8006C134 (beginning `NOW LOADING`), G+0x146C, and G+0x142C to boot helper 0x80020028. It has no P1-bank pointer and no CBA/TPAGE store.
+- Resource-1 VA 0x800819C0 (overlay raw 0x15C08) constructs a separate GT4 record at `fp+0xA9FC`, with `fp=*(G+0x1384)`. It explicitly writes CBA=0x7C80 at packet+0x0E and TPAGE=a2−16 at packet+0x16. The state-7 call passes a2=0x2E, giving TPAGE=0x001E for that GT4 record.
+- State-7 reaches 0x800819C0 at overlay raw 0xD094, after the P1 helper. The GT4 destination is separate from the P1 FT4 banks at sp+0xD38/sp+0xE78. No copy or shared packet base has been demonstrated.
+- Therefore the exact CBA/TPAGE producer for P2 FT4 packets is still **open**. Do not assign 0x7C80/0x001E to P2 based on this adjacent GT4 call.
+
+**Transfer-size correction:** P2's 6×24 LoadImage rectangle counts 16-bit VRAM words, not texels. The 0x120-byte payload proves a 6-word ×24-row transfer only; it does not prove 16bpp texture depth. Root TPF=0 is a separate, root-only result.

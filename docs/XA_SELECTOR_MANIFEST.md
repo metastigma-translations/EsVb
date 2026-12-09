@@ -1587,12 +1587,12 @@ P0 is now proven to be a four-way directory of counted sequences of three-byte r
   - counter must be < 0x15 (21);
   - LoadImage RECT is width 6, height 24;
   - 6 × 24 × 2 bytes/pixel = 288 = 0x120 bytes.
-- Therefore the P2 payload is a compressed 6×24 image made of 16-bit pixel words, not just an arbitrary record passed through a generic decoder. This ties P1 tuple byte 3 → P2 offset entry → LZW decode → exact 6×24, 16-bit LoadImage payload.
+- Therefore the P2 payload is a compressed image block transferred as a 6×24 VRAM-word rectangle. LoadImage width counts 16-bit VRAM words, not texture texels; the byte count proves 6 halfwords ×24 scanlines = 0x120 bytes, but does not prove a 16bpp texture.
 - Example: resource 0xB0, P2 index 0, compressed bytes 188, expands to 288 bytes; all 28 P2 records in that resource and all 28 in each of the other 38 resources pass the same exact-size check.
 
 ### Interpretation boundary
 
-- The evidence establishes 16-bit pixel-word data accepted by LoadImage; it does not yet assign individual image names, object identities, CLUTs, or palette relationships.
+- The evidence establishes 16-bit VRAM transfer words accepted by LoadImage; it does not establish texture texel depth/TPF, CBA/CLUT source, image names, object identities, or palette relationships.
 - The earlier 16×1 strip plus 16 6×24 uploads in the common graphics section are a separate upload path. Do not equate the P2 images with the 16 6×24 blocks until the VRAM coordinate formulas/ordinals prove their placement relationship.
 
 
@@ -1621,7 +1621,7 @@ P0 is now proven to be a four-way directory of counted sequences of three-byte r
 
 ### What is now closed
 
-- Closed: P2 compressed stream grammar, output size (0x120), 6×24 16-bit pixel payload, staging slot stride, VRAM atlas origin, row/column formula, and the 21-upload guard.
+- Closed: P2 compressed stream grammar, output size (0x120), 6×24 VRAM-word transfer rectangle, staging slot stride, VRAM atlas origin, row/column formula, and the 21-upload guard. P2 texture TPF/texel depth remains open.
 - Still open: exact mapping between this P2 atlas and the separate root image section's 16×1 + 16×6×24 uploads, and the visual identity/semantics of individual images. Do not equate the two paths by rectangle size alone.
 
 
@@ -1962,3 +1962,35 @@ The toggle routine itself at raw 0x245F0 stores (old_selector < 1) to 0x8006819C
 1. Check direct callers of 0x80018F2C and indirect dispatch references to 0x80019B7C / 0x80018F2C.
 2. Follow the returned status from 0x80016144 and surrounding state changes to understand whether the prepared descriptor is re-entered or retired.
 3. Continue tracing CBA/TPAGE writers for P2 records; do not infer packet inheritance from call structure alone.
+
+
+## 2026-12-09 checkpoint: auxiliary handlers 0x80081904 and 0x800819C0 are separate from P2 FT4 field initialization
+
+The two functions reached during the state-7 resource-1 handler were decoded from the original resource-1 overlay (runtime base 0x8006BDB8).
+
+### 0x80081904 — script/state updater, not a graphics-packet initializer
+
+- Overlay raw entry: 0x15B4C. The function loads the global object pointer from 0x80066628, sets a0=0x8006C134, a1=halfword at G+0x146C, and a2=G+0x142C, then calls boot-EXE helper 0x80020028.
+- The script bytes at resource-1 raw 0x037C begin with the text `NOW LOADING` and include `%s` / `%2d` fields. The call has no pointer to the P1 output banks and performs no CBA/TPAGE store.
+- Direct resource-1 JAL callers found at raw offsets 0xBC88, 0xC8C8, 0xD62C, 0x17F58, and 0x26A28. The state-7 caller is raw 0xC8C8.
+
+### 0x800819C0 — separate GT4 packet with its own explicit CBA/TPAGE
+
+- Overlay raw entry: 0x15C08. It takes the source geometry/state pointer in a0 and saves a1/a2 as parameters. It builds corner/UV data and then addresses a separate packet at `fp+0xA9FC`, where `fp=*(G+0x1384)`.
+- It calls boot helper 0x80033E70 to initialize the GT4 command. It then writes the packet fields directly:
+  - CBA = 0x7C80 at packet+0x0E (runtime store 0x80081E9C);
+  - TPAGE = a2−16 at packet+0x16 (runtime store 0x80081E04).
+- The state-7 callsite is overlay raw 0xD094 / runtime 0x80078E44–0x80078E50 and passes a1=128 and a2=0x2E. For this invocation TPAGE is therefore 0x001E. Other callers pass different a2 values.
+- Direct callers found at overlay raw offsets 0xD094, 0xE5C0, and 0x10594.
+- This is a separate GT4 record in the global object area. Its destination is not either P1 FT4 staging bank (`sp+0xD38` or `sp+0xE78`). The fact that it is called after the P1 helper does not establish that its CBA/TPAGE values are copied into or inherited by P2 FT4 packets.
+
+### P2 FT4 status — still open
+
+- The P2 branch in 0x8007809C (overlay raw 0xC2E4) skips the only local FT4 CBA/TPAGE stores at raw 0xC4C4 and 0xC47C. Its common tail does not write packet+0x0E or packet+0x16.
+- The command helper 0x80033E30 and link/tag helper 0x80033DA0 also do not initialize those two fields.
+- 0x80081904 is unrelated to texture packets; 0x800819C0 initializes a different GT4 packet. Neither is proven to be the missing P2 FT4 field source.
+- Continue by finding an actual writer/copy for the selected P1 bank's +0x0E/+0x16 positions or by establishing the packet-bank reuse lifetime. Do not copy 0x7C80/0x001E from the separate GT4 record into the P2 FT4 description.
+
+### Transfer-size correction
+
+LoadImage RECT width is measured in 16-bit VRAM words, not texture texels. The P2 transfer width 6 and height 24 therefore describe 6 halfwords per row ×24 rows = 0x120 bytes. This byte count does not prove 16bpp texture pixels. The root path's TPF=0 proves 4bpp only for the root branch; P2 TPF/texel depth remains unresolved.

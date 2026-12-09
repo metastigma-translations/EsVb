@@ -1827,11 +1827,11 @@ All 39 secondary resources now have their four P0 subregions decoded as counted 
 Next: decode base-EXE bitstream helper 0x80015604 precisely and determine output payload/pixel format; investigate what triplet byte1/countdown and byte2/O+0x48 mean; trace which runtime state selects each P0 phase.
 
 
-## 2026-12-09 handoff: P2 codec is LZW-style; all 1,092 records decode to 6×24×16-bit images
+## 2026-12-09 handoff: P2 codec is LZW-style; all 1,092 records decode to 6×24 VRAM-word rectangles
 
 Use base-EXE VA 0x80015604 (not an overlay-relative function). It reads MSB-first bits from little-endian 32-bit words. Code width starts at 9; literals 0–255; 0x100=end, 0x101=width increase, 0x102=clear/reset; next dictionary code starts 0x103. Dictionary is prefix/suffix LZW-style. P2 sample streams do not use clear or width-increase commands.
 
-All 39 resources have 28 P2 intervals, for 1,092 total. Every interval decompresses without error to exactly 0x120 bytes; compressed size range 0x20–0xD4. That equals staging stride 0x120 and the 6×24 LoadImage rectangle at two bytes per pixel. P2 therefore stores compressed 16-bit 6×24 images. Exact image identity and VRAM coordinate mapping remain open.
+All 39 resources have 28 P2 intervals, for 1,092 total. Every interval decompresses without error to exactly 0x120 bytes; compressed size range 0x20–0xD4. That equals staging stride 0x120 and a LoadImage rectangle of 6×24 VRAM words (each transfer word is 16 bits). It does not establish 16bpp texture pixels. Exact P2 TPF/texel depth, CBA/CLUT source, and visual identity remain open.
 
 Next: map P2 index/ordinal to VRAM rectangle coordinates and correlate the P2 pieces with the P1 tuple selection. Do not assume these are the separate 16 image blocks in the root image section.
 
@@ -1967,3 +1967,15 @@ Static boot EXE scan:
 - The resource-1 handler has its own 0x1000 stack frame, with two packet banks at sp+0xD38/sp+0xE78. No persistence of their contents across invocations is demonstrated.
 
 Next: check callers and function-pointer references of 0x80018F2C/0x80019B7C; inspect 0x80016144 return/status path; continue concrete packet CBA/TPAGE field tracing for P2.
+
+
+## 2026-12-09 handoff: 0x80081904 / 0x800819C0 checked; P2 FT4 source not established
+
+- 0x80081904 (overlay raw 0x15B4C) calls boot helper 0x80020028 with script string 0x8006C134 (starts `NOW LOADING`), state halfword G+0x146C, and G+0x142C. It does not set graphics packet fields.
+- 0x800819C0 (overlay raw 0x15C08) creates a separate GT4 record at fp+0xA9FC, fp=*(G+0x1384). It writes CBA=0x7C80 at packet+0x0E and TPAGE=a2−16 at packet+0x16. The state-7 call at raw 0xD094 passes a2=0x2E, so that separate GT4's TPAGE is 0x001E.
+- This packet is not the P1 FT4 staging bank at sp+0xD38/sp+0xE78. No write/copy from the GT4 record into that bank has been demonstrated. Do not label 0x7C80/0x001E as P2 FT4 values.
+- P2 FT4 builder 0x8007809C still skips its CBA/TPAGE stores for tuple byte3>=16, and the common tail leaves packet+0x0E/+0x16 untouched. The producer for those fields remains open.
+
+**Correction:** LoadImage RECT width counts 16-bit VRAM words. P2's 6×24 rectangle and 0x120-byte output mean six transfer halfwords per row for 24 rows; no P2 16bpp texel-depth conclusion follows. Root TPF=0 establishes 4bpp only for the root branch.
+
+Next: trace any write/copy to +0x0E/+0x16 of the two state-7 FT4 banks, and prove whether those values are initialized or retained across bank reuse before assigning P2 TPF/CBA.
