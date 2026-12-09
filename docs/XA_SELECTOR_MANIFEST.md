@@ -2333,3 +2333,16 @@ State-7 stack:
 **Next:** trace the DMA4-producing operation(s) during the lifetime of the resource-3 callback to determine when the mouse-motion callback is actually delivered; then inspect consumers of the accumulated object fields `+0x1B8/+0x1BC` and preserve the signed-byte quirk in the port decision record.
 
 **Progress:** overall documentation remains **76%**. The mouse callback reachability and its lifecycle are now established; actual event cadence and downstream coordinate-field consumers remain open.
+
+
+## 2026-12-09 correction: mouse delta sign is restored by the coordinate consumer
+
+**Supersedes the preliminary signedness concern in the preceding PAD2 mouse trace.**
+
+- Mouse accessor `0x80013340` loads raw report bytes `record[4]` and `record[5]` with `lbu` and stores zero-extended halfwords to its output structure. Resource-3 caller `0x80075E64` loads those halfwords with `lh` and adds them to 32-bit accumulators at object offsets `+0x1B8` and `+0x1BC`.
+- The downstream coordinate update routine `0x80075EC0` loads the low byte of each accumulator with `lbu`, then applies `sll value,24` followed by `sra value,12`. This sign-extends the low 8-bit two's-complement mouse delta and converts it to the routine's fixed-point scale before multiplying by sensitivity at object `+0x22E`.
+- Therefore an individual raw delta such as `0xFF` is ultimately interpreted as `-1` by `0x80075EC0`, not as positive 255. The earlier conclusion that negative motion is turned positive at the final consumer was based only on the intermediate zero-extension and is withdrawn.
+- The accumulator is a 32-bit word, but the consumer reads only its low byte. If multiple callbacks add motion before `0x80075EC0` consumes it, the effective delta is the signed interpretation of the sum modulo 256. Whether this causes loss/wrap in actual operation depends on callback frequency and consumer cadence; it is an open timing/accumulation question, not a confirmed per-sample sign bug.
+- `0x80075EC0` clears the full 32-bit accumulators at `+0x1B8/+0x1BC` after consumption. Its currently identified direct call from the resource-3 entry is `0x8007FDA0`; any additional/computed call path and repeated cadence remain to be established.
+
+**Next:** determine whether `0x80075EC0` is invoked repeatedly while the persistent mouse callback is active, and bound the maximum number of PAD2 motion callbacks that can accumulate before its low-byte consumption. Do not mark the signed mouse input as broken on the basis of the `lbu` at the accessor alone.
