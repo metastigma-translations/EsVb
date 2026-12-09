@@ -1738,3 +1738,14 @@ The P2-selected pointer is passed at resource-1 raw callsite 0x878C. Its instruc
 - Per-byte-3 frequencies for values 16–39 and exact P2 index mapping are stored in XA_SELECTOR_MANIFEST.md. Counts are static occurrences, not runtime invocation counts.
 
 **Open:** determine which P0 phase/records produce each O+0x47 group index for actual object classes; inspect the P2-selected compressed byte records and map their output data shape/LoadImage destination. Four P2 entries 24–27 remain unreferenced in the current static tuple set.
+
+
+## 2026-12-09 checkpoint: P0 initial record values select valid P1 groups
+
+- Recovered the P0 initialization path: with O+0x44/O+0x45 initially zero, the code computes O+0x47 as P0record[1 + (P0record[1] >> 1)] after setting O+0x46 from 0xFE to 1.
+- O+0x47 indexes the P1 directory in resource-1 raw 0x8208–0x8220.
+- Across four P0 subregion starts for all 39 resources (156 starts), computed P1 group indexes are all in bounds. Distribution: group 0=109, 2=4, 4=3, 6=1, 8=2, 10=33, 15=4.
+- The P1 groups selected by those 156 initial records contain 648 tuples; 109 have tuple byte3 >=16 and reach the P2 lookup. Their observed P2 indices are 1,3,5,6,7,9,10,11,13,14,15,16,17,19,21,23.
+- This is only the first initialization record per P0 subregion. Later P0 cursor/state updates are not included.
+
+**Open:** trace the O+0x44/O+0x45 nonzero/sequential branch; then decode the P2-selected payloads and verify actual output sizes/format against the 6×24 LoadImage upload.
