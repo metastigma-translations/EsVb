@@ -1737,3 +1737,15 @@ Do not mistake these for auxiliary-slot consumers:
 - raw 0x1A100 (runtime 0x80085EB8) is an allocator-backed descriptor constructor, only called by raw 0x02094 after a local descriptor is initialized. It allocates four heap buffers at fields +0x30/+0x34/+0x38/+0x3C; paired destructor is raw 0x1A1A0.
 
 None of these proves use of boot object slot O+0/O+4/O+8. Known P1 geometry helper remains raw 0xC2E4 / runtime 0x8007809C, caller raw 0xD034 / runtime 0x80078DEC. Next pivot to boot-level callback routing and the other resource images for P0/P2.
+
+
+## 2026-12-09 handoff: P0 now has a confirmed resource-1 consumer
+
+Resource-1 raw function `0xA628` (runtime `0x800763E0`) reads the boot-slot P0 pointer:
+- Loads `G=*(0x80066628)` at raw `0xA634`.
+- Per-object loop: `O=G+0x1A8+0x84*i`; current `$s16) starts at G, `O) is formed at `0xA7F8`, and stride `0x84` is advanced at `0xA8F8`.
+- `lw $a0,0x1A8($s16)` at raw `0xA854` reads `P0=*(O+0)`.
+- A 0..3 phase built from `G+0x5C` and object byte `O+0x42` indexes the four halfword offsets at P0. The selected `P0+offset` byte record populates `O+0x44..O+0x48`.
+- The follow-up helper at raw `0xA8F0` targets runtime `0x80073F74`; its role is still open.
+
+This closes P0/O+0 consumer existence and direct use of all four P0 region choices. Still open: record field meanings, helper 0x80073F74, and any P2/O+8 consumer. Continue with P2 next; do not repeat the P0 pointer-writer/offset-directory discovery.
