@@ -1881,3 +1881,10 @@ Root atlas boundary:
 - Root ordinals 30–31 compute X>=0x400. Actual callback behavior is unknown until pointer initialization/target is resolved. Do not claim wrap/success/rejection.
 
 Next: resolve global callback initializer/target for 0x8005C26C+8; then resume the still-open P0 semantic mapping and the 16×1 strip consumer.
+
+
+## 2026-12-09 handoff: LoadImage callback pointer resolved; final handler next
+
+Global 0x8005C26C points to dispatch structure 0x8005C22C. Its +8 field is 0x80032F10; +0x20 field is 0x80032940. Base wrapper 0x80031348 invokes 0x80032F10 with original RECT* and image data. The 0x80032F10 wrapper queues/waits, then indirectly calls the 0x80032940 handler with the same RECT* and data; no coordinate mask/rewrite occurs in this wrapper.
+
+Next: inspect base-EXE function 0x80032940 and its callees, tracing RECT.x to the GP0/GPU command word. Specific unresolved case: root resource ordinals 30–31 calculate X >= 0x400. Do not conclude wrap/rejection until final packet field operation is seen.
