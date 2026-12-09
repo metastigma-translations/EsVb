@@ -1811,3 +1811,17 @@ The earlier formula `record[1+(record[1]>>1)]` was wrong and the associated cens
 Corrected 156 initial P0 starts across 39 resources produce group indexes:
 0=72, 2=1, 4=3, 5=1, 8=3, 9=2, 13=36, 14=2, 15=1, 17=33, 21=2.
 All are in P1 bounds. The corresponding selected groups contain 649 tuples, of which 11 trigger P2 (indices 1,5,10,11,12,14,15). This is only the initial branch; later P0 cursor state is open.
+
+
+## 2026-12-09 handoff: complete P0 counted-triplet stream and P1/P2 coverage
+
+All 39 secondary resources now have their four P0 subregions decoded as counted triplet streams:
+
+- Grammar: leading u8 count, then count × 3-byte entries.
+- Entry byte0 = P1 group index (copied to O+0x47); byte1 is shifted right one into O+0x45 countdown; byte2 copied to O+0x48.
+- O+0x44 tracks remaining records; P0 cursor O+0x46 advances by 3 after each entry expires. This is the confirmed sequential reader behavior in resource1 raw 0xA874–0xA8F0.
+- 156 subregions, 1,084 records; 154 have no tail, while C5 phase3 and CB phase3 have exactly two trailing zero pad bytes after the declared records. All P1 group references are in bounds; all group IDs 0–24 appear.
+- Expanding selected P1 groups gives 4,510 tuples; 1,318 enter P2. All P2 indices 0–23 are used; 24–27 are not referenced in this static corpus.
+- Full frequency tables are in XA_SELECTOR_MANIFEST.md. Prior initial-record-only P0 count was a subset, not the full P0 stream coverage.
+
+Next: decode base-EXE bitstream helper 0x80015604 precisely and determine output payload/pixel format; investigate what triplet byte1/countdown and byte2/O+0x48 mean; trace which runtime state selects each P0 phase.
