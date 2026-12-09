@@ -552,3 +552,47 @@ The previous type-2 → LZSS claims and the prior calculated LZSS output sizes f
 1. Read the actual code-byte values from optional pointers emitted by the `0x80029050` path and join them to the 92-entry map; the source record can vary with the runtime object.
 2. Follow the remaining fields in raw resource `0x128` through `0x80072AD0` / its helper calls, and determine which sub-blocks consume raw companion `0x127`.
 3. Recover actual 32-byte command blocks for selected roots and map opcode-3 byte-27 values to XA selector IDs; event labels remain unassigned until the records prove them.
+
+
+## Raw command blocks from resource-pair 0x127/0x128 joined to XA selectors — 2026-12-09
+
+### Confirmed command-table root and 64-block layout
+
+- For main-list code byte `0x0F`, the static map at `0x80053868` selects raw resource pair `0x127/0x128`. The second resource is loaded into `state+0x53FB4`; its third root word is `0x593C`.
+- Resource-1 helper `0x8006D010` normalizes this third word as `T = raw_resource_0x128 + 4*0x593C`, and stores `T` at object slot `+0x11B0` (global aliases `G+0x1438` / `G+0x3818`).
+- At raw-relative offset `T=0x164F0`, 64 consecutive little-endian dwords form the block-offset table. Each entry is a word offset. For table index `j`, the interpreter's block header is `H_j = T + 4*table[j]`; the 32-byte command records begin at `H_j+0x40`.
+- All 64 offsets are increasing and the 64 blocks fit within the raw `0x1B630)-byte resource. The header's first halfword is the record count (range 0–21); summing all counts gives 514 records. Every record is exactly 32 bytes; byte 26 is the one-based opcode, and signed byte 27 is its operand. No record crosses the next block header or the resource end.
+- This is the same address formula used by interpreter `0x8006F53C`: `record = T + 4*table[lh(object+0x148A)] + 0x40 + 32*lh(object+0x1486)`.
+
+### Confirmed runtime selection of a block index
+
+- Resource-1 helper `0x8006F338` receives the object/stream slot in `a0` and the selected table-block index in `a1`; it stores `a1` in the per-slot object field `+0x148A` at instruction `0x8006F438`.
+- It also resolves the selected block metadata through the table pointer at object `+0x11B0` and initializes the corresponding per-block state. The interpreter later reads the same `+0x148A` field at `0x8006F598`.
+- Thus the 64 raw blocks are selectable substreams; do not assume the runtime always executes all 64. Direct callsites to `0x8006F338` include fixed indices 3, 4 and 7 plus data-derived indices in the resource-1 command handlers. The selected index is runtime state, not the XA channel.
+
+### Confirmed opcode-3 records and physical XA ranges
+
+The full 64-block scan found exactly 10 records with byte-26 opcode `3`. Each signed byte-27 value matches a valid row in the 57-entry selector table at EXE `0x8005ABD0/0x8005AB94`:
+
+| Table block | Record index | Raw offset in resource 0x128 | Selector ID | XA channel | Sidecar sectors | Selected-channel audio sectors |
+|---:|---:|---:|---:|---:|---:|---:|
+| 2 | 3 | `0x168B0` | 41 | 3 | [2432, 2624) | 24 |
+| 20 | 1 | `0x179D0` | 14 | 1 | [0, 136) | 17 |
+| 21 | 10 | `0x17C70` | 15 | 1 | [168, 384) | 27 |
+| 50 | 0 | `0x1A1F0` | 44 | 4 | [0, 200) | 25 |
+| 53 | 0 | `0x1A730` | 3 | 0 | [568, 728) | 20 |
+| 57 | 1 | `0x1AD30` | 14 | 1 | [0, 136) | 17 |
+| 58 | 1 | `0x1AE90` | 15 | 1 | [168, 384) | 27 |
+| 59 | 0 | `0x1AFF0` | 15 | 1 | [168, 384) | 27 |
+| 60 | 1 | `0x1B190` | 30 | 2 | [2016, 2336) | 40 |
+| 61 | 2 | `0x1B370` | 41 | 3 | [2432, 2624) | 24 |
+
+- Selector operand IDs are stored as signed bytes, but all ten values above are positive and in the valid 0–56 selector-table range.
+- The opcode-3 handler at resource-1 VA `0x8006FC64` passes the signed operand to `0x800212D0` with flags 1. Therefore this is a direct data-to-callchain join: concrete 32-byte command records → opcode 3 → XA selector ID → configured channel and physical sidecar sector interval.
+- Repeated selectors in different blocks are retained as separate observed command records. Do not deduplicate them into a single logical event.
+
+### Still open
+
+1. Trace which runtime object/state paths select each of the ten blocks; block index is stored at object `+0x148A` by `0x8006F338`.
+2. Continue parsing the other opcode records in these blocks and the remaining resource pairs; do not attach song/scene names without evidence.
+3. Enumerate optional-object code bytes through the pointer list built by `0x80029050`; 34 main-list code values are not the complete runtime domain.
