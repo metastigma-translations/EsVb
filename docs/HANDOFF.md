@@ -1621,3 +1621,20 @@ Next: classify the 39 populated secondary resource payloads and follow the 0x800
 The 39 nonzero secondary IDs (0xB0–0xD6) are now confirmed type-3 LZSS resources. After 0x800148FC expands the selected ID, the initializer calls 0x80073E20 with a pointer into the expanded buffer. 0x80073E20 submits one initial and then 16 repeated image transfers through 0x80031348 (LoadImage). All 39 decode fully; payloads share prefix 03 00 88 04 8B 04 and expand to 0x1E80–0x247C bytes.
 
 The manifest contains the complete 39-row offset/size table. Next decode the descriptor records and map their source rectangles/VRAM destinations; also trace zero-secondary-map behavior. Individual texture names are not yet proven.
+
+## 2026-12-09 handoff: secondary resource payload layout is now structurally mapped
+
+All 39 compressed secondary resources share this root header:
+{image_start_words=3, image_size_words=0x488, aux_start_words=0x48B, aux_size_words=variable, total_words=expanded_size/4, reserved=0}.
+Therefore:
+- image data: expanded offset 0x0C, length 0x1220;
+- auxiliary block: offset 0x122C, variable length up to 0x1250;
+- total length matches the expanded buffer exactly.
+
+0x80073E20 submits one 16×1 image plus 16 6×24 images through LoadImage wrapper 0x80031348. Source pointer advances 0x20, then 0x120 per each of 16 transfers. Do not call the first strip a palette yet; that's plausible, not proven.
+
+The auxiliary block is copied byte-for-byte by 0x80030120 to G+0x863C+unique_index*0x125C. Its first three halfwords are relative pointers. The initializer at 0x800183A4–0x800183D4 turns those into the per-object slot's pointers O+0/O+4/O+8, where O=G+0x1A8+0x84*object_index; O+0x14 gets the unique-resource ordinal. Maximum aux length is 0x1250, 12 bytes under the 0x125C stride.
+
+The p2 subregion at the third relative pointer has 29 increasing u16 offsets and a zero terminator; the last offset equals its subregion length, giving 28 intervals. Pointer-root variants and IDs are in XA_SELECTOR_MANIFEST.md. Semantics of P0/P1/P2 still need static or dynamic consumers.
+
+Next: follow references to object O+0/O+4/O+8 in overlays and runtime code; then interpret the three subtables and trace which fields are used by render/update paths.
