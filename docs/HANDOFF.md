@@ -1361,3 +1361,37 @@ Keep README, commit messages, issue titles, and research notes generic. Do not a
 
 - Pre-bookkeeping handoff checkpoint commit: 433e42469fa4ed17114c4fa7730052103f4c9f9c.
 - Corresponding evidence commits: manifest `28afc96dcc953d214c133dcd14853d830d3acb3f`, status `4c84e8f7fc03a8bf06bbf833dfdd8490c9859c6d`.
+
+
+## 2026-12-09 checkpoint: resource-1 command-table pointer writer resolved
+
+### Confirmed — alias arithmetic and exact write sites
+
+- Resource-1 global block is `G=*(0x80098398)`; per-slot object bases are `O0=G+0x288) and `O1=G+0x2668`. Therefore the command-table fields read by the interpreters are aliases: `O0+0x11B0=G+0x1438) and `O1+0x11B0=G+0x3818).
+- Resource-1 helper at runtime VA `0x8006D010) reads descriptor pointer `D=*(G+0)`. It reads `T0=*(D+0)` and `T1=*(D+4)`; for each table root it normalizes three 32-bit offset entries:
+  - `G+0x1430 = T0 + 4*word[T0+0]`;
+  - `G+0x1434 = T0 + 4*word[T0+4]`;
+  - `G+0x1438 = T0 + 4*word[T0+8]` → exactly `O0+0x11B0`;
+  - `G+0x3810 = T1 + 4*word[T1+0]`;
+  - `G+0x3814 = T1 + 4*word[T1+4]`;
+  - `G+0x3818 = T1 + 4*word[T1+8]` → exactly `O1+0x11B0`.
+- Exact store instructions: payload offset `0x12BC), runtime `0x8006D074), stores `G+0x1438); payload offset `0x1310), runtime `0x8006D0C8), stores `G+0x3818) in the delay slot after `JAL 0x8006DAAC). The previous offset-immediate scan was not wrong about the absence of a store using literal displacement `0x11B0`; it missed that both actual destinations are the same fields when the address base is `G`.
+- Resource-1 setup `0x8006C9E8) calls `0x8006CCF8) first, then `0x8006D010). The first helper allocates a `0x30000)-byte block and a `0x1D000)-byte block. The first pointer is stored at global `0x80098394); the second result is written to descriptor+4 at resource-1 payload offset `0x0FB8) / runtime `0x8006CDD0). Thus descriptor+4 is populated before `0x8006D010) dereferences it.
+- Boot-EXE function `0x80017098) stores its incoming `$a1` at local descriptor `[sp+0x10]`, initially sets `[sp+0x14]=0`, and calls resource-1 wrapper `0x8006C7C0) with `a0=sp+0x10` at EXE VA `0x8001745C). The resource-1 setup's `0x8006CCF8) call then populates descriptor+4 before pointer normalization. The direct caller of `0x80017098) is boot-EXE VA `0x8001B5DC`; it sets `a0=0) in the delay slot but leaves incoming `$a1` inherited from its own caller. The producer of that `$a1` remains open.
+
+### Inferred
+
+- Descriptor+0 and descriptor+4 are the two command-stream source-table roots for the slot-0 and slot-1 objects. Each root's third offset entry yields the command-table base consumed by its stream interpreter; the first two derived pointers serve other per-stream data.
+- The first root is caller-provided, while the second root is allocated by `0x8006CCF8`. The table contents, record source, and higher-level event labels remain unestablished.
+
+### Open
+
+- Trace the producer of incoming `$a1` at boot-EXE VA `0x8001B5DC), resolving the source of descriptor+0.
+- Inspect how `0x8006CCF8) initializes/populates the `0x1D000)-byte descriptor+4 region and recover its command data.
+- Read concrete command blocks from both command-table pointers and map byte-27 values to XA selector rows without inventing event names.
+
+### Durable references and next action
+
+- Manifest alias/pointer-source evidence: `0b02fe0a9c3e9ae6b67114c0f0c82f833b090e62`.
+- Research-status checkpoint: `b82ef2ceb4f332a0e209933fcb134cf4924ec436`.
+- Next: trace the inherited `$a1` at `0x8001B5DC` back through its caller; then trace the allocated second stream region's producer. Do not repeat the alias calculation or resource-3 copy path.
