@@ -1861,3 +1861,11 @@ Open: resolve the callback pointer initialization/target and its X packing; cont
 - Root tiles are stored 6 VRAM halfwords ×24 rows. At 4bpp, four texels occupy each 16-bit halfword, so each logical root tile is 24×24 texels and indexes its 16-entry CLUT. The 0x120-byte raw tile size is consistent.
 - This proof applies to root tuples taking the byte3<16 branch. P2 takes the byte3>=16 branch before these CBA/TPAGE stores; do not assume P2 is also 4bpp until its draw state is traced.
 - Instruction detail and external hardware references are in XA_SELECTOR_MANIFEST.md.
+
+
+## 2026-12-09 checkpoint: P2 FT4 branch skips root CBA/TPAGE calculation
+
+- Resource-1 FT4 helper 0x8007809C loads tuple byte3 at raw 0xC440. `slti byte3,0x10` at raw 0xC448 branches to raw 0xC500 when byte3>=16.
+- The root-only fall-through writes TPAGE at raw 0xC47C (packet+0x16) and CBA at raw 0xC4C4 (packet+0x0E). The P2 branch jumps over both stores.
+- Thus root 4bpp/CLUT proof applies only to byte3<16. P2's CBA/TPAGE must come from another packet setup/default source or other path; current evidence does not tell whether fields are zero, inherited, or set elsewhere.
+- This is a confirmed negative result within 0x8007809C. Next locate the P2 packet-buffer initialization and final drawing state before assigning P2 color depth.
