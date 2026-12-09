@@ -1092,3 +1092,51 @@ This function proves that O+0x10 retains the source descriptor and that an expli
 1. Find later routines that receive O or compute the O = G+0x1A8+0x84*i slot base, then dereference its O+0/O+4/O+8 pointers.
 2. Follow the use of O+0x64/O+0x70 lists and O+0x7C mask to identify the next stage after this normalizer.
 3. Continue the seven zero-secondary-map sentinel path independently; do not assume O+0/+4/+8 are consumed by this initializer just because it runs immediately afterward.
+
+## First confirmed consumer of auxiliary pointer P1 = object slot O+4 — 2026-12-09
+
+### Consumer function and data flow
+
+- Resource-1 overlay function at runtime VA 0x800780A4 computes the boot object slot from its first argument (object index):
+  - 0x800780AC–0x800780BC: index × 0x84 + 0x1A8;
+  - 0x800780B8: loads global base G=*(0x80066628);
+  - 0x800780E8: forms O=G+0x1A8+0x84*index.
+- At 0x800780EC, it reads P1=*(O+4). It reads the first two halfwords of P1 at 0x800780F4 and 0x80078114:
+  - halfword[0] is multiplied by two and added to P1 to form the first record-payload pointer (instruction 0x8007810C);
+  - halfword[1] is the number of 4-byte records to consume (saved from 0x80078114 to stack +0x24).
+- The loop 0x80078158–0x80078374 consumes exactly that many 4-byte records, advancing its source pointer by four bytes each iteration. For every record it reads all four bytes:
+  - byte 0 is sign-extended at 0x80078158–0x80078164;
+  - byte 1 is sign-extended at 0x8007815C–0x80078174;
+  - byte 2 is tested/XORed against object flags at O+0x48 (0x8007819C–0x800781E0);
+  - byte 3 is read as signed at 0x80078190/0x80078200 and selects a bounded variant path.
+- The two signed coordinate bytes are combined with the caller's input x/y arguments and object mirror/flip bits 0x40/0x80 at O+0x48. The routine writes four XY pairs plus four sets of per-corner auxiliary values into a 0x28-byte temporary packet at 0x800781E0–0x80078348.
+- It uses the object slot's unique-secondary-resource ordinal at O+0x14 (0x80078214/0x80078240/0x80078288) to calculate per-resource atlas/VRAM placement fields. It calls boot helpers 0x80033E30 (sets packet bytes +3=0x09 and +7=0x2C) and 0x80033DA0 for packet setup/copy at 0x800782FC–0x8007835C.
+- This establishes that P1 is a geometry/quad-record subtable used to construct textured four-corner primitive packets. The exact semantic names of each tuple byte and the individual visual object/asset are not yet proven. Direct JAL callsites for 0x800780A4 were not found in the extracted boot EXE or overlays; its runtime entry/callback path remains to be traced.
+
+### P1 directory format checked across all 39 secondary resources
+
+- At P1 root, each 4-byte directory entry is {u16 offset_in_halfwords, u16 record_count}. The entry's payload address is P1 + 2*offset; each payload is record_count consecutive 4-byte tuples.
+- The first directory entry is also the header consumed by 0x800780A4: its offset determines the start of tuple data and its count determines how many tuples this function expands.
+- The first offset determines directory byte length: directory_bytes = 2*first_offset, so directory entry count is first_offset/2.
+- Across all 39 decompressed resources, every directory and every referenced tuple range stays within the P1-to-P2 region:
+  - 38 resources contain 18 directory entries;
+  - resource 0xC8 contains 25 entries;
+  - the first group contains four tuples in 35 resources, six tuples in 0xBC, 0xC9, 0xD5, and five tuples in 0xC8;
+  - across all P1 directories there are 709 group descriptors; record counts range from 1 to 6.
+- Example resource 0xB0: P1 root 0x68, first entry {offset=0x24,count=4}; tuple payload begins at auxiliary-relative 0x68 + 2*0x24 = 0xB0. Its four byte records are FC E6 00 03, F6 DE 00 00, F6 F0 00 04, EF E2 00 02; bytes 0 and 1 therefore yield signed offsets (-4,-26), (-10,-34), (-10,-16), (-17,-30).
+- Example resource 0xBC: P1 first entry {0x24,6}; resource 0xC8: {0x32,5}. Their referenced tuple ranges also fit before P2.
+- This identifies the P1 table's structure and one concrete consumer. Do not equate its 18/25 groups with animation frames or label byte 3 as a frame ID until another caller or state path proves that.
+
+### Current auxiliary-pointer status
+
+| Slot field | Status |
+|---|---|
+| O+0 / P0 | writer and five root layouts known; downstream consumer not yet identified |
+| O+4 / P1 | first consumer at 0x800780A4; 4-byte geometry tuple directory schema established |
+| O+8 / P2 | 28-entry relative offset directory shape known; downstream consumer not yet identified |
+
+### Next
+
+1. Find the runtime dispatch/callback path into 0x800780A4 and identify which P1 directory groups are requested.
+2. Continue searching for consumers of P0 and P2; keep them separate from the now-confirmed P1 quad-geometry path.
+3. Correlate P1 geometry groups with the 16 6×24 image blocks only when record/consumer indices prove the mapping.
