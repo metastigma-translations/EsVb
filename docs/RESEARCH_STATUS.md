@@ -1338,7 +1338,7 @@ The detailed address-level evidence is appended to `docs/XA_SELECTOR_MANIFEST.md
 **Remaining:** establish the exact runtime table extent/source, bound actual valid code-byte values for `0x80053868`, then recover records and map command XA operands to selectors/channels/ranges.
 
 
-## 2026-12-09 checkpoint: four-sector EPICA directory preload and 92-entry pair map resolved
+## 2026-12-09 checkpoint: four-sector EPICA directory preload and paired 46-entry primary/secondary maps resolved
 
 **Confirmed:**
 
@@ -1346,13 +1346,13 @@ The detailed address-level evidence is appended to `docs/XA_SELECTOR_MANIFEST.md
 - The first argument is the sector count: generic wrapper `0x8004057C(count,start_lba,destination)` converts/sets the LBA, forwards `count` and destination to `0x80040C90), then waits via `0x80040D90`. The boot path's count is 4.
 - Mode `0x80` selects 512 dwords per sector; the callback's 512-word path copies `0x800) bytes and advances the destination by `0x800). The boot pre-read therefore fills `0x2000) bytes at `0x80063AF8`.
 - This covers the 768-entry, 8-byte EPICA directory (`0x1800) and the next `0x800) bytes. The directory begins at EPICA file offset 0; 703 IDs are populated and 65 are zero. Buffer end `0x80065AF8) coincides with the base-LBA variable address. The table source and logical size are no longer open.
-- Static code-to-resource map at `0x80053868) spans 92 halfwords (`0xB8) bytes, ending at `0x80053920). It contains 85 nonzero values and seven zero sentinels at indices `0x3C,0x43,0x46,0x51,0x52,0x56,0x57`. Every observed nonzero `n` and `n+1` has a populated EPICA directory record. `0x80017C64` queues the corresponding resource pair to destinations `*(state+0x138C)` and `state+0x53FB4`.
+- Static code-to-resource map at `0x80053868) is 46 halfwords (`0x5C` bytes) ending at `0x800538C4`; all entries are nonzero and contain `0x0109,0x010B,…,0x0163`. A distinct secondary map at `0x800538C4` is another 46 halfwords ending at `0x80053920`; it has 39 nonzero IDs and seven zero sentinels at indexes `0x0E,0x15,0x18,0x23,0x24,0x28,0x29`. Every observed nonzero `n` and `n+1` has a populated EPICA directory record. `0x80017C64` queues the corresponding resource pair to destinations `*(state+0x138C)` and `state+0x53FB4`.
 
 **Inferred:** the four-sector pre-read is deliberately sized to cover the full `0x1800)-byte directory plus one additional sector; the sector-count and buffer geometry are confirmed, but the reason for the extra sector is not asserted.
 
 **Open:**
 
-1. Establish the legal runtime code-byte values that index the 92-entry map; the lookup has no local bounds check.
+1. Establish the legal runtime code-byte values that index the 46-entry primary map; the lookup has no local bounds check.
 2. Recover concrete command blocks from selected `n/n+1` resource pairs and map opcode-3 byte-27 values to XA selectors/channels/ranges without guessing event names.
 3. Continue the separate XA extent 1–6 / Form-1 content, SPUCNT stop cleanup, and timed-rearm investigations.
 
@@ -1365,7 +1365,7 @@ The external PSXRecomp method comparison is recorded in `docs/PSXRECOMP_REFERENC
 
 - Resource-1/boot routine `0x80017D3C` selects a 28-byte descriptor row from `0x80057DAC` using the index from the current pointer stored at global-state `+0x1380). The row count is `lh(row+0x0C)`; main descriptor array pointer is `lw(row+0x10)`.
 - Each main descriptor has a 12-byte stride. Its first dword is pointer `P); `0x80018418` writes `P) into the current 132-byte object slot's `+0x1B8` field. The global object slots advance by `0x84) bytes.
-- The later `0x80017C64` reads `P=*(object+0x1B8)`, then `Q=*(P+0x10)`, then unsigned byte `*Q) at `0x80017CD0–0x80017CE0`, and indexes the 92-halfword resource-pair map at `0x80053868`.
+- The later `0x80017C64` reads `P=*(object+0x1B8)`, then `Q=*(P+0x10)`, then unsigned byte `*Q) at `0x80017CD0–0x80017CE0`, and indexes the 46-halfword primary resource map at `0x80053868`.
 - Enumerating all main descriptors across the 56 static rows yields 706 pointer records and 34 distinct code bytes. Every one maps to a nonzero resource ID `n), with a populated EPICA record for both `n) and `n+1`. The exact code-byte → resource-pair → occurrence table is stored in the selector manifest.
 
 **Open / limitation:**
@@ -1509,3 +1509,20 @@ Consequences:
 1. Find any writer to list entries above index 0 (the table allocation/pointer span is 8 halfwords per list).
 2. Determine how parent header halfword `+0x3A` is set and under what runtime conditions it becomes nonzero.
 3. Continue optional-object code-byte set and exact block-index conditions.
+
+## 2026-12-09 correction: primary and secondary resource maps are separate 46-entry arrays
+
+The supplied boot EXE bytes were checked directly. Runtime address conversion: file offset = 0x800 + VA - 0x80010000.
+
+- 0x80053868 = primary map, 46 halfwords, file offsets 0x44068–0x440C3, all nonzero values 0x0109, 0x010B, …, 0x0163.
+- 0x800538C4 = secondary map, 46 halfwords, file offsets 0x440C4–0x4411F, 39 nonzero values 0x00B0–0x00D6 and zero indexes 0x0E, 0x15, 0x18, 0x23, 0x24, 0x28, 0x29.
+- The tables are adjacent, total 0xB8 bytes, but independent. Primary map is indexed by Q[0] where Q=*(P+0x10); secondary map is indexed by Q[1]. Primary read path: 0x80017CD8–0x80017CF0; secondary read paths: 0x80017F8C–0x80017FA4 and 0x80018028–0x80018048.
+- Withdraw previous claim that primary map has 92 entries and seven sentinels at indexes 0x3C, 0x43, 0x46, 0x51, 0x52, 0x56, 0x57. Those seven sentinels are actually in the secondary map; primary has 46 nonzero entries.
+
+### Corrected template address provenance
+
+- 0x80029180: 29 direct EXE JAL callsites. It scans 24 marker bytes at object+0x62+i, writes a six-byte record at object+0x31C+6*i, and calls 0x80029530 with template bytes 3 and 4. Representative caller 0x80027D34 passes 0x8005BEB0 (bytes 03 03 03 10 12 03); next call 0x80027D5C passes 0x8005BEB6 (bytes 20 20 20 10 00 20). Another callsite uses 0x8005BEEC (bytes 00 00 00 00 1B 00).
+- 0x80029080: 21 direct EXE JAL callsites. It scans 12 marker bytes at object+0x56+i, writes a 20-byte template to object+56*i+0x7C. Representative templates at 0x8005BD0C and 0x8005BD20; exact byte values and addresses are in XA_SELECTOR_MANIFEST.md.
+- These effective pointers are in the boot EXE. Former addresses 0x8006BEB0, 0x8006BD0C, 0x8006BD20 came from failing to apply signed addiu to lui 0x8006; they are incorrect.
+
+**Open:** enumerate all template arguments at all 29/21 callsites and trace resulting records through the optional-object list. Do not mix the 24-record and 12-record helper layouts.
