@@ -1058,3 +1058,37 @@ Arithmetic and callsite proof:
 2. Determine how the 16×1 strip and 16 6×24 image blocks map to actual VRAM rectangles and visual assets; keep "palette" as an unconfirmed possibility.
 3. Trace the seven zero secondary-map sentinels through the initializer's default/skip path.
 4. Correlate auxiliary subtable records back to the primary raw command-table families without inventing asset names.
+
+## First post-load object-slot pass: boot helper 0x8001965C — 2026-12-09
+
+### Call path confirmed
+
+- In the boot initializer, after secondary graphics resources have been uploaded and their auxiliary blocks copied, loop at 0x80018650–0x80018698 visits the object slots.
+- Slot base is O = G + 0x1A8 + 0x84*object_index; the loop starts at offset 0x1A8 and advances by 0x84 per slot.
+- At 0x80018674 it calls 0x8001965C(O,0). Thus this is a direct post-load consumer of the same 132-byte slots into which 0x800183A4–0x800183D4 wrote auxiliary pointers at O+0/O+4/O+8 and the unique-resource ordinal at O+0x14.
+
+### What 0x8001965C does (confirmed from full function body)
+
+- Sets s3=O, loads s4=*(O+0x10)=P (the original object descriptor pointer), then Q=*(P+0x10).
+- It does not dereference O+0/O+4/O+8 anywhere in this function body. Therefore it is not yet the consumer of the three auxiliary subtables.
+- It uses P[4], P[8..13] and Q[3], Q[4], Q[5] to derive six per-object byte fields at O+0x28..O+0x2D. The four indexed lookup regions are:
+  - 0x80068D58 + 16*Q[5];
+  - 0x80068FB8 + 20*P[4];
+  - 0x80069148 + 16*Q[3];
+  - 0x80069348 + 16*Q[4].
+- Each derived value is clamped to at most 32 before storing in O+0x28..O+0x2D. Their sum is stored as halfword O+0x26.
+- It derives O+0x1A from selected dimensions using 0xFA + 4*O[0x28] + 24*O[0x2B].
+- It builds a byte list at O+0x64: a seed list is selected from 0x80069B40 using Q[5], then candidate values are filtered by helper 0x800194E0; candidates 12..49 are also tested and appended. The list ends with byte -1.
+- It builds a second byte list at O+0x70 from a nine-entry descriptor table at 0x80068D3C; candidates are filtered against P[4], derived O+0x28, and per-class data at 0x80069348. This list also ends with byte -1.
+- It constructs an object attribute mask at O+0x7C, using Q[0] (primary-map key), a bitmask table at 0x8006996C and bitfields derived from Q/P attributes.
+- Helper 0x800194E0 is a predicate over a candidate byte and the descriptor/derived-size fields; it checks class table bounds/limits and the candidate's three-byte row at 0x80068ADC + 10*candidate. It returns 1 only when all checks pass.
+
+### Boundary
+
+This function proves that O+0x10 retains the source descriptor and that an explicit post-load pass derives object dimensions, attribute bits and two per-object candidate lists. It does not prove any semantics for the three auxiliary subtable pointers at O+0/O+4/O+8.
+
+### Next
+
+1. Find later routines that receive O or compute the O = G+0x1A8+0x84*i slot base, then dereference its O+0/O+4/O+8 pointers.
+2. Follow the use of O+0x64/O+0x70 lists and O+0x7C mask to identify the next stage after this normalizer.
+3. Continue the seven zero-secondary-map sentinel path independently; do not assume O+0/+4/+8 are consumed by this initializer just because it runs immediately afterward.
