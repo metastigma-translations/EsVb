@@ -1327,3 +1327,34 @@ Keep README, commit messages, issue titles, and research notes generic. Do not a
 
 - Pre-bookkeeping handoff checkpoint commit: a07b66935e2cacdc6878718da32c362d3caa2c9d.
 - The immediately preceding evidence commits are manifest `37df96fd2f0f00acc6f35b9e2d086ea8111fc3bd` and status `390b14678161f5ba1d2e6a8fb2ab47d544ccc277`.
+
+
+## 2026-12-09 checkpoint: resource-1 command-table pointer writer not yet found
+
+### Confirmed — setup descriptor and object initialization
+
+- Resource-1 setup at runtime VA `0x8006C9E8) receives an input descriptor in `a0), saves it in `s3), allocates a zeroed `0x8814)-byte block with `0x80015FCC`, stores the allocation at global `0x80098398), and clears the whole block with `0x800300F0`.
+- It stores the descriptor pointer at global-block offset 0, then calls `0x8006D010`. That helper reads descriptor pointers at offsets 0 and 4 and a group of halfword parameters at offsets `0x32), `0x34), `0x36), `0x38), `0x3A), `0x3C), `0x3E), `0x40); it constructs per-slot object state at global-block offsets `0x288) and `0x2668`. Field semantics are still not named.
+- Runtime routine `0x800728D0) (resource-1 payload offset `0x6D18)) stores only two pointer fields in its `a0)-based object: `+0x11A8 = a1 + 4*word[a1+0]`, `+0x11AC = a1 + 4*word[a1+4]`. It does not write `+0x11B0). Its direct JAL caller is not present in the scanned resource-1 disassembly. Helper `0x8006D8D4) reads those adjacent fields and does not initialize `+0x11B0`.
+- The three direct loads of field `object+0x11B0) in resource 1 are:
+  - payload offset `0x2850), runtime `0x8006E608): selects a block through `object+0x148A) and reads metadata from the block header.
+  - payload offset `0x35CC), runtime `0x8006F384): selects a block through a caller-supplied index.
+  - payload offset `0x37E4), runtime `0x8006F59C): selects the current command block for the 32-byte interpreter.
+- A full aligned-instruction scan of the boot executable and all 703 populated container payloads found no direct `SW/SWL/SWR/SH/SB` using immediate offset `0x11B0). The adjacent-field stores to `+0x11A8) and `+0x11AC) occur only in the routine `0x800728D0). This negative scan does not exclude whole-structure copy, computed offset, or indirect destination writes.
+
+### Inferred
+
+- `object+0x11B0) is the table base used by the command readers: a 32-bit offset table is indexed, the selected block base is computed, and a 0x40-byte header precedes its 32-byte command records.
+- The adjacent `+0x11A8)/`+0x11AC) pair is a different pair of input-data pointers. No evidence currently ties their initializer to the command-table pointer.
+
+### Open
+
+- Trace the source/input descriptor that is passed to `0x8006C9E8`, including whole-structure copies and table pointers that may initialize the per-slot object.
+- Search for computed/indirect writes to the address corresponding to `object+0x11B0`; don't assume that no immediate-offset store means the field is never written.
+- Establish runtime ownership and dispatch routes to `0x8006E608), `0x8006F384), and `0x8006F59C), then recover actual record contents and their byte-27 XA operands.
+
+### Durable references and next action
+
+- Manifest checkpoint: `28afc96dcc953d214c133dcd14853d830d3acb3f`.
+- Research-status checkpoint: `4c84e8f7fc03a8bf06bbf833dfdd8490c9859c6d`.
+- Next: trace the input descriptor back from the call to `0x8006C9E8) and inspect generic structure-copy paths that populate the global slot objects.
