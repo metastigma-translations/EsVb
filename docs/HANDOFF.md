@@ -1395,3 +1395,6 @@ Keep README, commit messages, issue titles, and research notes generic. Do not a
 - Manifest alias/pointer-source evidence: `0b02fe0a9c3e9ae6b67114c0f0c82f833b090e62`.
 - Research-status checkpoint: `b82ef2ceb4f332a0e209933fcb134cf4924ec436`.
 - Next: trace the inherited `$a1` at `0x8001B5DC` back through its caller; then trace the allocated second stream region's producer. Do not repeat the alias calculation or resource-3 copy path.
+
+- Pre-bookkeeping handoff checkpoint commit: c169149d00ec39d07e664446c391ed7d20bf0712.
+- Pointer-alias evidence commits: manifest `0b02fe0a9c3e9ae6b67114c0f0c82f833b090e62`; status `b82ef2ceb4f332a0e209933fcb134cf4924ec436`.
