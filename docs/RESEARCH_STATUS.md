@@ -1240,3 +1240,29 @@ The command-buffer address formulas and full-container direct-call sweep are in 
 3. Continue the separate extent-1–6/MDEC/Form-1 mapping, SPUCNT.bit0 cleanup, and resource-3 timed-rearm investigations.
 
 Resource-3 staging/copy evidence was added to `docs/XA_SELECTOR_MANIFEST.md` in commit `37df96fd2f0f00acc6f35b9e2d086ea8111fc3bd`.
+
+
+## 2026-12-09 checkpoint: resource-1 command-table pointer writer remains unresolved
+
+**Confirmed:**
+
+- Resource-1 setup `0x8006C9E8) receives an input descriptor in `a0), saves it as `s3), allocates a zeroed `0x8814)-byte global block, stores its pointer in `0x80098398), and calls `0x8006D010` with that descriptor preserved at global-block offset 0.
+- `0x8006D010` reads descriptor pointers at offsets 0 and 4 and count/index-like halfwords at `0x32), `0x34), `0x36), `0x38), `0x3A), `0x3C), `0x3E), `0x40); it constructs the two per-slot object bases at global block offsets `0x288` and `0x2668`. The semantic names of those descriptor fields remain open.
+- Resource-1 routine `0x800728D0` stores only the two adjacent object pointers `+0x11A8) and `+0x11AC), deriving them from two 32-bit offset entries in its second argument. It does not store `+0x11B0). Its direct-JAL caller was not found in the resource-1 payload.
+- The resource-1 helper `0x8006D8D4` reads `+0x11A8) and `+0x11AC) but not `+0x11B0`.
+- Exact direct reads of `+0x11B0) in resource 1 are at payload offsets `0x2850) / runtime `0x8006E608), `0x35CC) / `0x8006F384), and `0x37E4) / `0x8006F59C). They use the field as a base for a 32-bit block-offset table; the final reader is the 32-byte command interpreter.
+- A full scan of aligned instruction words in the boot executable and all 703 populated container payloads found no direct `SW/SWL/SWR/SH/SB` using immediate offset `0x11B0). Resource 1 does have stores at `+0x11A8) and `+0x11AC) in the separate routine `0x800728D0). This negative result does not rule out whole-structure copies, computed address aliases, or stores through an indirect destination.
+
+**Inferred:**
+
+- `object+0x11B0` is the command-table pointer because the three readers use it as the base of a 32-bit offset table whose selected entry locates a command-block header and the 32-byte records. The write-side owner/source has not been demonstrated.
+- The adjacent `+0x11A8)/`+0x11AC) pointer pair is distinct; adjacency alone is not evidence that the same producer initializes `+0x11B0).
+
+**Open:**
+
+1. Trace the input descriptor passed to `0x8006C9E8`, including all source pointers and any structure-copy operations into the two slot objects.
+2. Locate a generic copy or computed/indirect write that can supply `object+0x11B0); do not infer it from `+0x11A8)/`+0x11AC).
+3. Identify the runtime object owner and the dispatch paths reaching `0x8006E608), `0x8006F384), and `0x8006F59C`.
+4. Once the pointer source is proven, read the selected command blocks and map byte-27 XA operands to selector IDs.
+
+Manifest evidence added in commit `28afc96dcc953d214c133dcd14853d830d3acb3f`.
