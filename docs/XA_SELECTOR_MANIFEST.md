@@ -3269,3 +3269,56 @@ For the handlers traced so far, the exact byte effects are:
 All four operate on the selected VAB subrecord's current-context backing entry through `0x80048734` / `0x80049404`. The 0x20-byte backing-record stride and VAB slot/subrecord context binding remain as previously documented.
 
 **Next executable step:** trace slot 21 (`0x80045C24`), which uses a larger local buffer and invokes two additional helpers before writing the record back. Record its exact fields, branch conditions, and any SPU register effects before assigning meaning.
+
+
+## 2026-12-09 checkpoint: second-bank slot 21 repacks caller parameters; backing VAB record is unchanged
+
+### Route and record access
+
+- Dynamic second-bank selector value 4 resolves to table slot 21, handler `0x80045C24`.
+- The handler reads the selected VAB subrecord's 24-byte backing entry through `0x80048734` into a local buffer at its frame `sp+0x4C).
+- It later calls `0x80049404` with that same local buffer. No instruction between those calls changes any byte in the local record buffer. Therefore the backing record is written back unchanged; this callback's observable data transformation is on its caller-stack parameter pair, not the 0x20-stride backing record.
+
+### Two packed 16-bit caller parameters
+
+The handler reads the two halfwords at its incoming stack locations `sp+0x5C` and `sp+0x5E` and passes them to `0x80045CD4`. That helper decomposes them into fields in an intermediate structure at `sp+0x10):
+
+| Intermediate offset | Extracted source |
+|---:|---|
+| +0x00 | `(A >> 8) & 0x7F` |
+| +0x02 | `(A >> 4) & 0x0F` |
+| +0x04 | `A & 0x0F` |
+| +0x06 | `(B >> 6) & 0x7F` |
+| +0x08 | `B & 0x1F` |
+| +0x0A | `A & 0x8000` |
+| +0x0C | `B & 0x8000` |
+| +0x0E | `B & 0x0020` |
+| +0x10 | `B & 0x4000` |
+
+Here A is the incoming halfword at `sp+0x5C` and B is the incoming halfword at `sp+0x5E`. The output flag fields are stored as halfwords (zero or the corresponding bit mask), not as a normalized Boolean integer.
+
+The handler then performs two explicit changes to that intermediate structure:
+- it sets intermediate +0x0A to 1 (the sign/bit-15 flag for reconstructed A);
+- it replaces intermediate +0x00 with the low byte of its caller's additional stack argument (the byte loaded into `$s3` from incoming `sp+0x70`).
+
+### Repacking and exact caller-stack writes
+
+Helper `0x80045D30` repacks the intermediate fields and writes the two resulting halfwords back to the same incoming stack locations, via pointers passed as its second and third arguments:
+
+- New A is `((replacement_byte & 0x7F) << 8) | ((field_+0x02 & 0x0F) << 4) | (field_+0x04 & 0x0F) | 0x8000`.
+- New B preserves the decomposed B fields: `((field_+0x06 & 0x7F) << 6) | (field_+0x08 & 0x1F)`, with bit 15 from field +0x0C, bit 14 when field +0x10 is nonzero, and bit 5 when field +0x0E is nonzero.
+- It stores new A at the caller's `sp+0x5C) location and new B at `sp+0x5E).
+
+The observable callback effect is therefore:
+1. preserve the low 7-bit and low-nibble fields of A while replacing A's 7-bit field at bits 8–14 from the extra caller byte and forcing bit 15;
+2. reconstruct B from its extracted bit fields, preserving its encoded flags;
+3. write both packed values back into the caller's stack argument pair;
+4. round-trip the selected VAB backing entry unchanged through the standard guarded helpers.
+
+No SPU register write or other hardware side effect is observed in this handler. Do not assign semantic names to A, B, or the extracted fields yet; this checkpoint establishes only the bit-level transformation and storage destinations.
+
+### Updated callback map and next action
+
+- Slots 17–20: backing-byte edits already documented for +0, +1, +6 and +7; slot 18 additionally performs guarded SPUCNT bit-7 control.
+- **Slot 21 / `0x80045C24`:** packed caller-parameter decode/replace/re-encode; backing VAB entry is unchanged.
+- **Next:** trace slot 22 (`0x80045DD4`) and compare its record reads/writes and any caller-stack parameter changes with slot 21. Continue to retain raw bit fields until their consumers establish semantics.
