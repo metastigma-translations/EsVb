@@ -2271,3 +2271,43 @@ Overall documentation remains **76%**; only the producer-identification proof ga
 - `0x80075EC0` clears the full 32-bit accumulators at `+0x1B8/+0x1BC` after consumption. Its currently identified direct call from the resource-3 entry is `0x8007FDA0`; any additional/computed call path and repeated cadence remain to be established.
 
 **Next:** determine whether `0x80075EC0` is invoked repeatedly while the persistent mouse callback is active, and bound the maximum number of PAD2 motion callbacks that can accumulate before its low-byte consumption. Do not mark the signed mouse input as broken on the basis of the `lbu` at the accessor alone.
+
+
+## 2026-12-09 reachability correction: resource-3 handler-table entries are not yet runtime-proven
+
+**This corrects the earlier handoff wording that treated the 0x80015DE0 handler table as proof that its resource-3 branches execute. The earlier statements describe static code mapping; they do not prove the dispatcher is entered or that its selector chooses those entries.**
+
+### Confirmed static structure
+
+- Boot routine 0x80015DE0 is a 13-entry indirect dispatcher. It calls 0x80013AD4 at 0x80015E04 with a0=0x80010104, stores the return in s1, checks s1 < 13, then indexes the handler table at 0x800101D4.
+- In this executable, 0x80013AD4 is exactly jr ra with delay-slot addu v0,zero,zero; it returns constant zero. No write to its code address was found in the inspected boot EXE or overlays 0–3.
+- The 13 table entries are:
+  - 0 → 0x80015E30
+  - 1 → 0x80015F9C
+  - 2 → 0x80015F9C
+  - 3 → 0x80015E4C
+  - 4 → 0x80015F9C
+  - 5 → 0x80015EAC
+  - 6 → 0x80015EC8
+  - 7 → 0x80015EE4
+  - 8 → 0x80015F00
+  - 9 → 0x80015F1C
+  - 10 → 0x80015F38
+  - 11 → 0x80015F54
+  - 12 → 0x80015F88
+- Case 7 performs 0x80014748(3, *(u32*)0x80010000) and then calls resource-3 VA 0x8007FC38.
+- Case 9 performs the same resource-3 load and then calls resource-3 VA 0x8007557C.
+- The fixed destination word at 0x80010000 contains 0x8006BDB8, and the resource-3 internal addresses map to valid in-bounds code offsets under that base. This confirms the static overlay address arithmetic and table contents.
+
+### Reachability boundary / superseded claims
+
+- The static selector value from 0x80013AD4 is zero. Therefore, if 0x80015DE0 is entered with the supplied unmodified EXE and no runtime patch to the selector stub, the dispatcher selects only case 0 (0x80015E30); cases 7 and 9 are not reached through the observed selector result.
+- A complete direct J/JAL, aligned-literal, and LUI 0x8001 + matching low-immediate scan across the boot EXE and code-bearing overlays 0–3 found no reference to dispatcher entry 0x80015DE0. No external or computed caller has yet been established. This is a static-reference boundary, not proof that no indirect/runtime entry can exist.
+- Consequently, the case-7 call to 0x8007FC38 is not currently proven to execute. The callback registration of 0x80075E64 inside that function, its persistent queue flags, its PAD2 reads, and its teardown removal are confirmed instructions, but the outer dispatch path that would enter the function remains open.
+- Likewise, case 9 contains a call to 0x8007557C, whose body calls 0x80013C58 at 0x80075A28; 0x80013C58 enters the VAB body-transfer route through 0x8004D7F4 and then the DMA4 transfer/wait code. This is a confirmed static DMA4-producing code path in the resource-3 payload, but it is not proven to execute because the dispatcher entry and case-9 selection are unresolved.
+- The earlier wording that these table entries establish active runtime loader calls or active resource-3 callback/VAB paths is superseded. Use **static branch present / runtime reachability open** until an actual caller or selector source is demonstrated.
+- Do not use the VAB call in case 9 as proof that the DMA4 mouse callback registered by case 7 is delivered during the same lifetime. The case-7 entry removes its callback before returning; the relationship between the separate case-7 and case-9 branches is not established.
+
+**Next:** locate a real entry to 0x80015DE0 or another caller/computed entry to 0x8007FC38; determine whether 0x80013AD4 is ever patched or bypassed. Independently search for another runtime reference to 0x8007557C/0x80013C58. Do not infer activity from the internal table alone.
+
+**Progress:** overall documentation remains **76%**. The PAD report parsing and mouse coordinate conversion are understood statically, but entry/reachability of the relevant resource-3 handlers is now explicitly marked open.
