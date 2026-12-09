@@ -1688,3 +1688,14 @@ Two additional apparent candidates were checked and ruled out:
 - Earlier false lead raw 0x18E94 remains a static 16-byte-table copy from base 0x80097924, not an O pointer dereference.
 
 **Result:** no P0/O+0 or P2/O+8 consumer has been confirmed in the inspected resource-1 paths. This is a scoped negative result, not a proof of global absence. Continue with boot/callback paths and other overlays.
+
+
+## 2026-12-09 checkpoint: resource-1 first confirmed P0 reader
+
+- Function entry at resource-1 raw `0xA628` (runtime `0x800763E0)) loads G from `0x80066628`.
+- Its loop forms the same boot object slot `O=G+0x1A8+0x84*i`: `$s16) starts at G, `$a1=$s16+0x1A8` at raw `0xA7F8`, and the loop increments `$s16) by 0x84 at `0xA8F8`.
+- Raw `0xA854` executes `lw $a0,0x1A8($s16)`, directly loading `P0=*(O+0)`.
+- Index is reduced to 0..3 from a global phase halfword at `G+0x5C` and object byte `O+0x42` (raw `0xA804–0xA828`). Raw `0xA858–0xA870` loads `P0[phase]` as a relative halfword offset and forms `record=P0+offset`.
+- The record then supplies bytes copied/decoded into `O+0x44), `O+0x45), `O+0x47), and `O+0x48` (raw `0xA874–0xA8F0`). The path skips when `O+0x1C6 < 0x10`; otherwise it may call helper runtime `0x80073F74`.
+- This proves the four P0 directory entries are consumed as selectable subregions. The semantic names of their records and the role of `0x80073F74` remain open. No P2/O+8 consumer is confirmed yet.
+
