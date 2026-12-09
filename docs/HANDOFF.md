@@ -3220,3 +3220,35 @@ No SPU register write or other hardware side effect is observed in this handler.
 - Slots 17–20: backing-byte edits already documented for +0, +1, +6 and +7; slot 18 additionally performs guarded SPUCNT bit-7 control.
 - **Slot 21 / `0x80045C24`:** packed caller-parameter decode/replace/re-encode; backing VAB entry is unchanged.
 - **Next:** trace slot 22 (`0x80045DD4`) and compare its record reads/writes and any caller-stack parameter changes with slot 21. Continue to retain raw bit fields until their consumers establish semantics.
+
+
+## 2026-12-09 checkpoint: second-bank slot 22 updates the same packed A field but preserves its bit-15 flag
+
+### Slot 22 / handler 0x80045DD4
+
+The function at `0x80045DD4` follows the same packed-parameter path as slot 21:
+
+1. Reads the selected VAB subrecord into local buffer `sp+0x4C` through `0x80048734`.
+2. Reads the incoming caller-stack halfwords A at `sp+0x5C` and B at `sp+0x5E).
+3. Decomposes A/B through `0x80045CD4` into the intermediate structure at `sp+0x10).
+4. Loads the caller's extra byte from `sp+0x70) and writes it into intermediate field `+0x00` in the delay slot of the `0x80045D30` call.
+5. Calls `0x80045D30` to repack A/B and write them back through pointers to the original caller-stack halfwords.
+6. Writes the local VAB record back through `0x80049404`. No instruction modifies the local record buffer between read and write, so the 0x20-stride backing entry is unchanged.
+
+### Difference from slot 21
+
+- Slot 21 / `0x80045C24` additionally writes value 1 to intermediate field `+0x0A` before repacking. This forces bit 15 in reconstructed A.
+- Slot 22 / `0x80045DD4` does **not** write intermediate field `+0x0A`. It therefore preserves A's original bit-15 value extracted by `0x80045CD4`.
+- Both callbacks replace A's 7-bit field at bits 8–14 with the low seven bits of the extra caller byte; both preserve A's bits 4–7 and 0–3 and preserve B's decomposed fields/flags.
+- Neither callback performs a post-write SPU register action.
+
+### Confirmed effects so far
+
+| Slot | Handler | Caller-stack data effect | Backing VAB entry |
+|---:|---:|---|---|
+| 21 | `0x80045C24` | Replace A bits 8–14; force A bit 15 | Unchanged |
+| 22 | `0x80045DD4` | Replace A bits 8–14; preserve A bit 15 | Unchanged |
+
+A and B remain raw packed fields; no semantic names are assigned.
+
+**Next:** trace slot 23 / `0x80045E94`, which writes the incoming byte into intermediate field +0x02 instead of +0x00, then compare the affected A bit range and any flag writes.
