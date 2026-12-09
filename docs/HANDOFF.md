@@ -1698,3 +1698,13 @@ P1 has one direct caller: 0x80078DF4 → 0x800780A4. No P0/O+0 or P2/O+8 consume
 Do not mistake the loads at raw offset 0x18E94 for O+0/O+4/O+8. Their base register is set to static address 0x80097924 at 0x18E90, and the code copies fixed 16-byte records to a temporary buffer. That is a static-table copy, not a dereference of the object slot.
 
 Next: pivot to boot/runtime paths and other overlays, preserving the object slot base O=G+0x1A8+0x84*i; no need to re-open the 0x18E94 false lead.
+
+
+## 2026-12-09 handoff: P0 four-section directory decoded, meaning still unknown
+
+All 39 secondary resources have a four-u16 offset directory at P0. The entries are strictly increasing byte offsets relative to P0 and partition the interval up to P1:
+- common 35 resources: P0 length 0x60, offsets (8,27,46,71);
+- 0xC5: P0 length 0x44, offsets (8,24,40,53);
+- 0xC8: P0 length 0x6C, offsets (8,27,46,77);
+- 0xCB: P0 length 0x5C, offsets (8,27,46,68).
+The four internal subregion formats and P0/O+0 consumers remain open. P1/O+4 is the known quad geometry path at 0x800780A4; P2/O+8 remains unconsumed.
