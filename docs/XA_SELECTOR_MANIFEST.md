@@ -1339,3 +1339,31 @@ This corrects the target-address interpretation in the preceding P2 checkpoint; 
 - Therefore the confirmed facts are: tuple byte 3 >= 16 selects P2 directory halfword index byte3-16, the selected u16 is added to P2, and the resulting pointer is passed to the base EXE helper 0x80015604. The helper's actual semantics must be decoded from boot.dis at VA 0x80015604.
 
 The earlier phrase “helper raw 0x15604” is withdrawn and superseded by this correction.
+
+
+## P2 selected subrecords are compressed 6×24 image payloads — base-EXE decoder resolved — 2026-12-09
+
+### Correct callee and decoder behavior
+
+- Resource-1 raw callsite 0x878C encodes JAL target 0x80015604 in the boot EXE (boot load base 0x80010000, EXE code offset 0x5604). It is not an overlay-local call.
+- Base-EXE function 0x80015604 has a real prologue at code offset 0x5604: it reserves 0x6000 bytes of stack workspace, receives source stream in a0 and output pointer in a1, processes a bit-coded input stream, and emits decoded bytes to the supplied output buffer. The implementation uses PS1 scratchpad address 0x1F800000 as part of its working state and returns after the bitstream terminates.
+- In the P2 caller, the source pointer is the selected P2 subrecord (P2 + u16 relative offset); the output pointer is the per-upload buffer allocated by the caller. This is a distinct decoder from the LZSS resource loader 0x800153C8; do not identify the P2 codec as the resource-directory LZSS stream solely by the common concept of decompression.
+
+### Decoded bytes are uploaded as 6×24 VRAM images
+
+- Resource-1 raw 0x8754 loads the current upload-slot counter from global G+0x13D8.
+- Values must be less than 0x15 (21); otherwise the P2 upload branch is skipped at raw 0x8760.
+- Output buffer is computed at raw 0x8764–0x8774 as `G + 0x6E9C + 0x120*counter`. The 0x120 stride is exact: 21 output buffers occupy 21 × 0x120 bytes.
+- The P2 directory lookup is at raw 0x8778–0x8790: tuple byte 3 >= 16 loads P2=*(O+8), indexes halfword `tuple_byte3-16`, adds the selected u16 relative offset to P2, then calls the base decoder 0x80015604(source=P2+offset,destination=G+0x6E9C+0x120*counter).
+- After the decoder returns, raw 0x87A0–0x87F0 constructs a RECT at stack+0x10 with width 6 and height 24 (halfwords at +0x14/+0x16), computes its destination coordinates from the upload-slot counter, and calls LoadImage wrapper 0x80031348 with the decoded output buffer.
+- It increments G+0x13D8 and updates the per-object/stream state before continuing. This demonstrates that P2-selected records are compressed image payloads staged in a bounded 21-slot buffer and uploaded as 6×24 VRAM rectangles.
+- The P1→P2 chain is now:
+  1. P1 tuple byte 3 below 16: no extra compressed-image upload.
+  2. P1 tuple byte 3 at least 16: index P2 directory by byte3-16.
+  3. Decode the selected P2 subrecord with base function 0x80015604.
+  4. Upload the decoded 6×24 image with 0x80031348.
+
+### Semantic limits
+
+- The decoder's precise token grammar and the graphic pixel encoding are not fully named yet. The evidence supports “bit-coded compressed image payload” and 6×24 upload geometry, not a particular compression brand or color depth.
+- The P2 table has 28 offset intervals globally; actual reachable indices from tuple byte 3 still need enumeration across the 39 resource families.
