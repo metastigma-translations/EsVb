@@ -47,7 +47,7 @@ The copied subrange begins with two little-endian 16-bit grid dimensions. Ten-by
 ## 3. Exhaustive static scan of all 56 boot descriptor rows
 
 Inputs:
-- `SLPS_014.65` size 338,944 bytes; SHA-256 `c36a188db515e05cbd86a70b61e787276edfdbcc234e5783dffb7795ba24782a`.
+- `SLPS_014.65` size **346,112 bytes including the 0x800-byte PS-X EXE header**; SHA-256 `c36a188db515e05cbd86a70b61e787276edfdbcc234e5783dffb7795ba24782a`. The header at file offset `0x1C` declares text size `0x54000` (344,064 bytes) loaded at `0x80010000`; the earlier 338,944-byte size was incorrect and is corrected here.
 - `EPICA.BIN` size 46,120,960 bytes; SHA-256 `cc3ad5580d3705cf428abd9058a35ffab08f8f61a61d2399e48874c789b5236e`.
 
 Added reproducible scanner: `tools/japanese/scan_map_cell_codes.py`. It validates the EPICA directory/EOF marker, decodes every unique referenced map resource using the verified game LZSS routine, verifies the type-6 map header, checks that the copy subrange ends exactly at decoded EOF, validates the grid byte count `4 + width*height*10`, and applies the actual row-specific 12-byte lookup pointed to by the executable. It processes all 56 row references, including repeated resource IDs, because each row can have its own lookup table.
