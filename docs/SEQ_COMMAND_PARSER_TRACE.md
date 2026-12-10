@@ -524,7 +524,7 @@ The same updater has two boundary-exhaustion paths:
 
 On the continuing path, the updater adds +0x4C to both current boundary halfwords and calls 0x8004C474 with the updated pair and a3=1 at 0x80043878–0x80043898.
 
-At entry, 0x8004C474 stores a1/a2 at record+0x58/+0x5A, clamps them individually to at most 0x7F, then iterates active global indices selected by bitmask 0x80062F58 up to the signed count byte 0x8006BA54. For each active index it calls 0x8004CAEC, writes two derived halfwords to 0x8007B790+0x10*i and 0x8007B792+0x10*i, and sets bits 0x03 in byte 0x8007B770+0x10*i. The meaning of those per-index tables remains open.
+At entry, 0x8004C474 stores a1/a2 at record+0x58/+0x5A, clamps them individually to at most 0x7F, then iterates active global indices selected by bitmask 0x80062F58 up to the signed count byte 0x8006BA54. For each active index it calls 0x8004CAEC, writes two derived halfwords to 0x8006B790+0x10*i and 0x8006B792+0x10*i, and sets bits 0x03 in byte 0x8006B770+i (stride 1). The payload rows use stride 0x10; the pending-flag bytes use stride 1. Full writer/consumer address proof: docs/SEQ_HANDLE_CONFIG_13DB4.md, §§15–17.
 
 The two wrappers directly calling 0x80043064 are 0x80013B3C and 0x80013F50. The first conditionally invokes 0x800345F0 when global halfword 0x80063ABC==1, then always invokes the updater and clears the latch; the second invokes 0x80044854 before the updater. No direct JAL references to these wrappers were found in the base executable, so the real update cadence remains unknown. Consequently 0x28/0x26 are confirmed updater countdown values, but not confirmed frame counts or milliseconds.
 
