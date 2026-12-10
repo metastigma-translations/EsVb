@@ -3859,3 +3859,15 @@ Thus the traced 0x1A6 SEQ subrecord has a confirmed internal repeat cycle 0x33 -
 ### Next action
 
 Trace the exact producers of subrecord +0x1E and +0x1F, starting at handlers 0x8004584C and 0x800458BC; establish their selector-table indices, branch conditions, and whether either is reachable from another loaded resource or external state transition.
+
+## 2026-12-10 confirmed producer map for SEQ loop exit counters
+
+- Secondary selector 0x64 (d) dispatches in 0x80046684 through table entry 0x8006A95C (slot13) to 0x80045814. The handler stores incoming a2 at current record +0x18 (0x8004585C), increments +0x1E and stores it in the delay slot of helper call 0x80045864 (0x80045860-0x80045868), then saves helper result at +0x90.
+- Secondary selector 0x65 (e) dispatches through 0x8006A960 (slot14) to 0x80045884. It stores incoming a2 at +0x19 (0x800458CC) and increments/stores shared +0x1E in the delay slot at 0x800458D0-0x800458D8, then stores helper result at +0x90.
+- Both commands pass the following stream byte as a2 through 0x80046860 after indirect call at 0x8004685C.
+- Secondary selector 0x63 (c) with arguments other than 0x14 and 0x1E reaches fallback 0x800457D0-0x800457F4; it stores the argument at +0x1B, increments/stores +0x1F at 0x800457E4-0x800457E8, then stores helper result at +0x90.
+- Therefore two executed d/e commands can satisfy the +0x1E==2 equality gate at 0x80044E80; two c/other-argument commands can satisfy the +0x1F==2 gate at 0x80044FEC, with additional guards and possible resets still applying.
+- Initializer 0x80046BD4 zeros both counters at 0x80046C68/0x80046C6C; reset path 0x80047914 clears them at 0x80047A1C/0x80047A28. Alternate branches clear their respective counter in delay slots at 0x80044FE0 and 0x800451B8.
+- Resource 0x1A6 repeat segment itself contains only c/0x14, cached B0 selector06 and c/0x1E plus mode90 slot0 commands; it does not exercise the d/e or c-other producers. No claim is made yet about other resources.
+
+Next: scan the 14 initialized pQES streams for d/e and c/other-argument routes while accounting for cached-B0 mode; sequentially emulate any candidates before calling them executed commands.

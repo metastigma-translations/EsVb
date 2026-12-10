@@ -305,3 +305,68 @@ The cycle does not contain an internal counter decrement or a state transition t
 ### Next action
 
 Trace the producers of record+0x1E and record+0x1F, beginning with handlers 0x8004584C and 0x800458BC, then map their secondary-selector table entries and identify whether any other runtime path can set either field to 2 for this subrecord.
+
+## 12. Confirmed producers for the selector-0x06 exit counters +0x1E and +0x1F
+
+The two equality gates in 0x80044DB4 now have concrete producer routes.
+
+### Secondary selector 0x64 (d) -> handler 0x80045814 (slot 13)
+
+The dispatcher 0x80046684 compares the incoming secondary selector:
+- 0x64 passes the <0x65 branch at 0x80046768 and reaches 0x80046834;
+- 0x80046834-0x80046840 loads handler pointer at 0x8006A95C (slot 13);
+- common call at 0x8004685C invokes it; delay slot 0x80046860 supplies the following stream byte as a2.
+
+Handler 0x80045814:
+- computes the current subrecord pointer from 0x8006A9C8 and the 0xB0 record stride (0x80045844-0x80045854);
+- reads record+0x1E at 0x80045858;
+- stores incoming a2 at record+0x18 (0x8004585C);
+- increments the counter and, in the delay slot of the helper call at 0x80045864, stores the incremented value at record+0x1E (0x80045860-0x80045868);
+- consumes a 7-bit helper value through 0x80044144 and saves the returned amount at record+0x90 (0x8004586C).
+
+### Secondary selector 0x65 (e) -> handler 0x80045884 (slot 14)
+
+The dispatcher:
+- compares selector 0x65 at 0x80046760-0x80046764;
+- 0x80046848-0x80046854 loads pointer at 0x8006A960 (slot 14);
+- common call at 0x8004685C invokes it and delay slot 0x80046860 supplies following byte as a2.
+
+Handler 0x80045884:
+- computes the same current-subrecord pointer (0x800458B4-0x800458C4);
+- reads record+0x1E at 0x800458C8;
+- stores incoming a2 at record+0x19 (0x800458CC);
+- increments and stores record+0x1E in the helper-call delay slot (0x800458D0-0x800458D8);
+- consumes the helper value and stores its result at record+0x90 (0x800458DC).
+
+Therefore each executed d or e command increments the shared record+0x1E counter by one. Two such commands can make the +0x1E == 2 test at 0x80044E80 true, subject to any intervening reset/handler path.
+
+### Secondary selector 0x63 (c) other-argument path -> record+0x1F
+
+The c handler 0x800456D4 has dedicated branches for arguments 0x14 and 0x1E. All other arguments reach 0x800457D0-0x800457F4:
+- reads record+0x1F (0x800457D8);
+- stores incoming argument to record+0x1B (0x800457E0);
+- increments and stores record+0x1F (0x800457E4-0x800457E8);
+- calls helper 0x80044144, storing its result at record+0x90 (0x800457EC-0x800457F4).
+
+Thus two executed c commands with arguments other than 0x14 and 0x1E can make the record+0x1F == 2 test at 0x80044FEC true, subject to the downstream +0x1B check and resets.
+
+### Related reset paths
+
+- The subrecord initializer 0x80046BD4 clears record+0x1E and record+0x1F at 0x80046C68 and 0x80046C6C.
+- The reset/update path 0x80047914 clears them at 0x80047A1C and 0x80047A28.
+- The alternate +0x1E == 2 branch of 0x80044DB4 clears record+0x1E in delay slot 0x80044FE0, after its guarded alternate work.
+- The alternate +0x1F == 2 branch can clear record+0x1F in delay slot 0x800451B8.
+
+### Relevance to resource 0x1A6
+
+The already-proven repeat segment in resource 0x1A6 contains:
+- one c/0x14 command at 0x2F (sets +0x1C, does not increment +0x1F);
+- one cached-B0 selector-0x06 command at 0x33 (does not increment +0x1E);
+- the mode-0x90 slot-0 commands through 0x1C88 (call-graph audit established they do not write these subrecord counters);
+- one c/0x1E command at 0x1C89 (does not increment +0x1F).
+
+Thus this observed cycle does not itself call d, e or c/other-argument producers. The two terminal-count gates exist and have confirmed producers, but this stream segment does not activate them. Their presence in other SEQ streams and/or external paths remains to be established.
+
+### Next action
+
+Search all 14 decoded pQES command areas using the recovered parser cursor grammar for actual d/e secondary-selector calls and c calls whose argument is neither 0x14 nor 0x1E. Include cached-B0 secondary selectors, not just adjacent 0xB? pairs. First record raw candidates and offsets; then sequentially emulate any candidate streams before calling them executed commands.

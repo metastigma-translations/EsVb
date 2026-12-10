@@ -3651,3 +3651,12 @@ This supersedes CP932_Russian_Font_Photoshop_Pack_FULLGRID.zip and every earlier
 - Commit 5934e4e87fd49bf3b596324478e364b266714e33 records the slot-0 call-graph audit, confirmed c/1E rewind to cursor 0x33, and first replay through the selector-06 alternate branch.
 - Fresh read of main confirmed this exact commit SHA.
 - Next: trace handlers 0x8004584C and 0x800458BC, which can set current subrecord +0x1E/+0x1F; map their secondary selector slots and actual callers/resources to determine whether either terminal value 2 is reachable in this stream or through an external state transition.
+
+## 2026-12-10 durable resume point — exit-counter producers identified
+
+- Secondary selector 0x64/handler 0x80045814 stores a2 at current subrecord +0x18 and increments +0x1E.
+- Secondary selector 0x65/handler 0x80045884 stores a2 at +0x19 and increments +0x1E.
+- Secondary selector 0x63 (c) with arguments other than 0x14/0x1E reaches 0x800457D0-0x800457F4, stores argument at +0x1B and increments +0x1F.
+- These are the concrete producers for the +0x1E==2 and +0x1F==2 branch gates in 0x80044DB4. Initializer/reset paths also clear the counters.
+- The traced 0x1A6 cycle contains no d/e or c/other producer commands, so its internal repeat remains active absent external updates.
+- Next: scan all 14 pQES streams for these producer routes, including cached-B0 command forms, then sequentially emulate candidate paths.
