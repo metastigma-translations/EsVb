@@ -3969,3 +3969,19 @@ The prior handoff incorrectly pointed to 0x800134F8 as the next consumer. That f
 New reproducer: tools/japanese/trace_seq_fixed_resources.py. Full byte/handler evidence and exact parser offsets: docs/SEQ_PQES_ONLY_FIXED_RESOURCES_476_477.md.
 
 Next: trace 0x80013DB4 and its callees for the sequence handles returned from 0x80013CC8; keep numeric modes 0x28/0x26 unnamed until their use is proven.
+
+
+## 2026-12-10 SEQ follow-up — 0x80013DB4 configures the bit-0x20 subrecord updater
+
+- Full base-EXE direct-call scan found four JAL sites to 0x80013DB4: 0x80017454, 0x80017468, 0x80029EB8 and 0x8002A8B4. The first pair belongs to 0x80017098 and passes 0x28 plus 0x28/0x26; the latter two separate paths pass 0x14.
+- 0x80013DB4 queries two u16 fields for subrecord index zero through 0x8004812C, which packs handle/index and forwards to 0x8004C9F8. That helper resolves the slot base through 0x8006A9C8, adds index*0xB0 and reads subrecord +0x58/+0x5A. The wrapper selects their unsigned maximum.
+- 0x80013DB4 then calls 0x8004481C(handle,0,selected_value,original_parameter). 0x8004481C forwards to 0x800446C4.
+- 0x800446C4 re-reads the two fields, applies its second bound-selection check, and calls 0x80048384(handle,0,effective_value,original_parameter).
+- If record+0x98 bits 0x04/0x100 are clear and effective_value is nonzero, 0x80048384 writes effective_value to +0x48/+0x4A, copies original a3 unchanged to +0x9C/+0xA0, and computes a signed ratio at +0x4C.
+- 0x800446C4 sets record flag bit 0x20, clears bit 0x10, and tail 0x80048368 clears bit 0x80.
+- The SEQ update traversal 0x80043064 dispatches bit 0x20 to 0x800435E4. That routine decrements +0xA0 on every invocation, and reads +0x9C/+0xA0 and +0x4C/+0x48 for progression arithmetic. Therefore 0x28/0x26 are unmodified updater/countdown parameters; their units are not yet established.
+- The subrecord reset path 0x80044354 initializes +0x58/+0x5A to 0x7F. Setter 0x8004C474 writes those halfwords and clamps them to 0x7F. Their semantic names remain unassigned.
+
+New evidence document: docs/SEQ_HANDLE_CONFIG_13DB4.md.
+
+**Next:** trace 0x800435E4 → 0x8004C474 and its state/flag changes after +0xA0 becomes negative; establish the actual cadence before assigning temporal units to 0x28/0x26.

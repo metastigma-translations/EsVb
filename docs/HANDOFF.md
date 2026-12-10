@@ -3740,3 +3740,15 @@ This supersedes CP932_Russian_Font_Photoshop_Pack_FULLGRID.zip and every earlier
 - A fresh read of main confirmed that exact SHA. The repo file checks confirm the two-resource evidence, new tool path, and next-step entry.
 - Local byte-level validation of decoded resources 476/477 reproduced the parser counts and secondary routes recorded in the report. The repository wrapper script is designed to reproduce the same check from the EPICA work directory and manifest.
 - **Next:** trace 0x80013DB4 and its callees for sequence handles returned from 0x80013CC8. Keep arguments 0x28 and 0x26 numeric until instruction-level use establishes their meaning.
+
+
+## 2026-12-10 durable resume point — 0x80013DB4 setup path resolved to bit-0x20 updater
+
+- 0x80013DB4 has four direct JAL callers: 0x80017454, 0x80017468 (resource-476/477 setup; args 0x28 and 0x28/0x26), 0x80029EB8 and 0x8002A8B4 (separate callers; arg 0x14).
+- It queries current subrecord zero's u16 +0x58/+0x5A through 0x8004812C → 0x8004C9F8, chooses their unsigned maximum, then calls 0x8004481C → 0x800446C4.
+- 0x800446C4 re-reads/clamps against those fields and calls 0x80048384. The unguarded path writes selected value to +0x48/+0x4A, copies original a3 unchanged to +0x9C/+0xA0, and computes a ratio into +0x4C.
+- 0x800446C4 sets record+0x98 bit0x20 and clears 0x10; tail 0x80048368 clears 0x80. Updater traversal 0x80043064 dispatches bit0x20 to 0x800435E4.
+- 0x800435E4 decrements record+0xA0 on every invocation; uses +0x9C/+0xA0 and +0x4C/+0x48 for progression calculations. Thus 0x28/0x26 are unmodified updater/countdown parameters, but their unit/cadence is not named.
+- +0x58/+0x5A are initialized to 0x7F by 0x80044354 and modified/clamped by 0x8004C474. Semantic names remain open.
+- Full evidence: docs/SEQ_HANDLE_CONFIG_13DB4.md.
+- **Next:** follow 0x800435E4 → 0x8004C474 and terminal state/flag changes after +0xA0 becomes negative; prove update cadence before assigning units to 0x28/0x26.

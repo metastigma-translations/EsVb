@@ -499,3 +499,16 @@ Both 476 and 477 have pQES at +0x0C and no pBAV signature. Their initial helper 
 The parser's unsupported 0x80 high-nibble controls consume one byte and leave cached mode unchanged: five such bytes occur in each stream. After c/1E, physical F0-/ markers appear at 0x431E and 0x4DF1 respectively, but their execution is not claimed because c/1E may rewind depending on +0x1D.
 
 Full evidence and reproducer: docs/SEQ_PQES_ONLY_FIXED_RESOURCES_476_477.md and tools/japanese/trace_seq_fixed_resources.py.
+
+
+## 16. Sequence-handle configuration via 0x80013DB4
+
+The function 0x80013DB4 is the next operation after sequence-open calls in 0x80017098. It has four direct base-EXE call sites: 0x80017454 and 0x80017468 pass 0x28 / 0x28-or-0x26 in the resource-476/477 path; 0x80029EB8 and 0x8002A8B4 pass 0x14 in separate paths.
+
+At 0x80013DB4, the handle and second parameter are sign-extended to 16 bits. It calls 0x8004812C(handle,0,&sp+0x10,&sp+0x12), which builds a packed handle/index key and calls 0x8004C9F8. That helper resolves the slot-base table at 0x8006A9C8, adds index*0xB0 and reads u16 subrecord fields +0x58/+0x5A. The wrapper compares the returned values unsigned and passes their maximum to 0x8004481C with the original parameter.
+
+0x8004481C forwards to 0x800446C4. The latter re-reads the two halfwords, applies a second bound-selection check, and calls 0x80048384(handle,0,effective_value,original_parameter). On the unguarded path, 0x80048384 writes effective_value to subrecord +0x48/+0x4A, copies the original parameter unchanged to +0x9C/+0xA0, and computes a signed ratio in +0x4C. The guard bypasses those configuration writes if record+0x98 has bits 0x04 or 0x100 set, or if effective_value is zero.
+
+Afterward 0x800446C4 sets flag bit 0x20 at record+0x98, clears bit 0x10, and tail path 0x80048368 clears bit 0x80. The ordinary SEQ update traversal 0x80043064 dispatches bit 0x20 to 0x800435E4. That updater decrements +0xA0 on each invocation and uses +0x9C/+0xA0 together with +0x4C/+0x48 for its progression logic. Thus 0x28/0x26 are copied unchanged into the subrecord's active updater parameters; their unit/cadence is not yet established.
+
+Subrecord +0x58/+0x5A are initialized to 0x7F by reset path 0x80044354 and can be set/clamped by 0x8004C474. Their semantic names remain open. Detailed instruction-level trace: docs/SEQ_HANDLE_CONFIG_13DB4.md.
