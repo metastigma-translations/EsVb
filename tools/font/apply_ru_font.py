@@ -128,8 +128,8 @@ def load_advances(path: Path, glyph_map):
         if not raw:
             raise ValueError(f"advance_px is blank for {g['char']}; enter all 66 values.")
         value = int(raw, 10)
-        if not 1 <= value <= 12:
-            raise ValueError(f"advance_px for {g['char']} must be 1..12, got {value}.")
+        if not 1 <= value <= 255:
+            raise ValueError(f"advance_px for {g['char']} must fit an unsigned byte (1..255), got {value}.")
         result[index] = value
     return result
 
