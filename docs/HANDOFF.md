@@ -3752,3 +3752,14 @@ This supersedes CP932_Russian_Font_Photoshop_Pack_FULLGRID.zip and every earlier
 - +0x58/+0x5A are initialized to 0x7F by 0x80044354 and modified/clamped by 0x8004C474. Semantic names remain open.
 - Full evidence: docs/SEQ_HANDLE_CONFIG_13DB4.md.
 - **Next:** follow 0x800435E4 → 0x8004C474 and terminal state/flag changes after +0xA0 becomes negative; prove update cadence before assigning units to 0x28/0x26.
+
+
+## 2026-12-10 durable resume point — bit-0x20 updater terminal paths closed
+
+- 0x800435E4 decrements current subrecord +0xA0 once per handler dispatch. If the signed result is negative, it branches to 0x80043934, clears only +0x98 bit 0x20 and returns current +0x58/+0x5A via 0x8004C9F8.
+- Two additional terminal routes exist: if +0x58 and +0x5A are both nonpositive after adding +0x4C, it zeros the pair via 0x8004C474 then clears bit0x20 at 0x800437D0–0x800437DC; if +0x4A takes its negative terminal, it also zeros both and clears bit0x20 at 0x800438CC–0x800438DC.
+- Continuing path advances both +0x58/+0x5A by +0x4C and sends the pair to 0x8004C474. That setter stores/clamps the pair to <=0x7F and updates unnamed per-index arrays: halfwords at 0x8007B790+0x10*i and 0x8007B792+0x10*i; byte flags at 0x8007B770+0x10*i. Active index mask 0x80062F58 and count byte 0x8006BA54 gate the loop; each active index passes through 0x8004CAEC.
+- Update traversal 0x80043064 is called directly by wrappers 0x80013B3C and 0x80013F50. First checks halfword latch 0x80063ABC (calls 0x800345F0 if 1), then always updates and clears the latch; second calls 0x80044854 then updates. No direct base-EXE JAL callers to these wrappers were found; upstream/indirect scheduling remains open.
+- Therefore 0x28/0x26 are proven countdown/update parameters with one decrement per invocation, but no real-time unit or call cadence has been proven.
+- Full evidence: docs/SEQ_HANDLE_CONFIG_13DB4.md.
+- **Next:** trace upstream registration/indirect invocations of 0x80013B3C/0x80013F50 and the descriptor/consumer chain behind global arrays 0x8007B770/0x8007B790.

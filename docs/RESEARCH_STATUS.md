@@ -3985,3 +3985,17 @@ Next: trace 0x80013DB4 and its callees for the sequence handles returned from 0x
 New evidence document: docs/SEQ_HANDLE_CONFIG_13DB4.md.
 
 **Next:** trace 0x800435E4 → 0x8004C474 and its state/flag changes after +0xA0 becomes negative; establish the actual cadence before assigning temporal units to 0x28/0x26.
+
+
+## 2026-12-10 SEQ updater terminal path — expiration and boundary completion clear bit 0x20
+
+- At entry to 0x800435E4, current record+0xA0 is decremented and stored (0x80043644–0x80043654). If the signed result is negative, the function branches to 0x80043934, clears only flag bit 0x20 in record+0x98 (AND with 0xFFFFFFDF), calls 0x8004C9F8 to fetch final +0x58/+0x5A values and returns.
+- There are additional active-boundary terminal branches: at 0x80043794/0x800437A8, if neither +0x58 nor +0x5A remains positive after adding +0x4C, the function calls 0x8004C474 with both values zero and then clears bit 0x20 at 0x800437D0–0x800437DC. The negative +0x4A path at 0x800438A4 likewise sets both boundaries to zero and clears bit 0x20 at 0x800438CC–0x800438DC.
+- On a continuing progression path, 0x80043878–0x80043898 adds +0x4C to both current boundaries and calls 0x8004C474(handle,index,new58,new5A,1).
+- 0x8004C474 writes caller a1/a2 into record+0x58/+0x5A at 0x8004C4D4–0x8004C4E8 and clamps each to 0x7F. It iterates up to signed global byte 0x8006BA54, selecting active indices via bitmask 0x80062F58; for each active index it calls 0x8004CAEC, derives two halfword outputs and stores them at 0x8007B790+0x10*i / 0x8007B792+0x10*i, then ORs bits 0x03 into byte 0x8007B770+0x10*i. These tables remain unnamed.
+- The 0x80043064 traversal has direct callers 0x80013B3C and 0x80013F50. 0x80013B3C conditionally calls 0x800345F0 if halfword 0x80063ABC==1, then calls the traversal and clears that latch. 0x80013F50 calls 0x80044854 and then the traversal. No direct base-EXE JAL callsites to these two wrappers were found; upstream scheduling/cadence remains unresolved.
+- Therefore 0x28/0x26 remain numeric updater countdown parameters. One dispatch decrements +0xA0, but its real-world time unit is still unknown.
+
+New detail appended to docs/SEQ_HANDLE_CONFIG_13DB4.md.
+
+**Next:** trace upstream registration/indirect calls of 0x80013B3C/0x80013F50 and producers/consumers for per-index global tables used by 0x8004C474/0x8004CAEC.

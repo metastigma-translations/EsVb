@@ -97,3 +97,71 @@ Open:
 ## 8. Next action
 
 Continue through the 0x800435E4 update path and its 0x8004C474 callee, tracing writes to +0x58/+0x5A and the state/flag transition after +0xA0 becomes negative. Then compare that path for the two sequence handles in the 476/477 setup without assigning names to 0x28/0x26 prematurely.
+
+
+## 9. Detailed 0x800435E4 progression, termination and 0x8004C474 writes
+
+### Decrement and hard-expiration branch
+
+At the start of 0x800435E4:
+- computes the current record address from handle/slot pointer and subrecord index*0xB0;
+- loads the dword at record+0xA0;
+- subtracts one and stores the result back at 0x8004364C–0x80043654.
+
+If the signed result is negative, branch at 0x80043650 jumps to 0x80043934:
+- reads record+0x98;
+- ANDs with 0xFFFFFFDF, clearing only bit 0x20;
+- stores the updated flag word at 0x80043934–0x80043940;
+- calls 0x8004C9F8 to retrieve the current +0x58/+0x5A pair into the caller's supplied output pointers (0x80043944–0x8004395C);
+- returns.
+
+This path disables only updater bit 0x20. It does not release the stream slot and does not clear the whole record flag word.
+
+### Additional boundary-exhaustion branches
+
+Before the hard-expiration branch, the updater also examines +0x4C, +0x4A and the current +0x58/+0x5A pair.
+
+- If +0x4C is positive, it uses the decremented +0xA0 value in a division/remainder test. When the relevant +0x4A countdown reaches its negative branch, control goes to 0x800438A4.
+- The +0x438A4 path calls 0x8004C474 with both halfword arguments zero and a3=1. It then clears record+0x98 bit 0x20 at 0x800438CC–0x800438DC.
+- A separate path at 0x80043794/0x800437A8 adds +0x4C to the current +0x58 and +0x5A values. If neither updated value is positive, it calls 0x8004C474(handle,index,0,0,1) at 0x800437B4–0x800437C0 and clears bit 0x20 at 0x800437D0–0x800437DC.
+- If at least one boundary remains positive, the progression path at 0x80043878–0x80043898 advances both boundary values by +0x4C and passes the updated pair to 0x8004C474 with a3=1.
+- The remaining branch paths compare the selected boundary and the +0x4A countdown before returning through the common state/flag checks around 0x800438E0–0x8004395C.
+
+Thus bit 0x20 can end either because +0xA0 underflows or because the +0x58/+0x5A progression has exhausted its active boundary. The disassembly does not establish a real-world name or time unit for +0x4A, +0x4C, +0x58 or +0x5A.
+
+### Setter 0x8004C474: exact subrecord writes and per-index fan-out
+
+At entry 0x8004C474:
+- packs the handle and subrecord index in the same format as the 0x8004C9F8 getter;
+- computes the current record pointer from 0x8006A9C8 and index*0xB0;
+- writes a1 to record+0x58 and a2 to record+0x5A (0x8004C4D4–0x8004C4E8);
+- clamps either field to 0x7F if the unsigned stored value is >=0x7F (0x8004C4DC–0x8004C508).
+
+After changing the two record halfwords, the function iterates global per-index entries:
+- signed loop limit is read from global byte 0x8006BA54;
+- active entries are selected by bit tests against global word 0x80062F58 (0x8004C550–0x8004C564);
+- for each active index, it calls 0x8004CAEC and derives two 16-bit outputs using current record +0x58/+0x5A and the per-index descriptor values;
+- the resulting halfwords are stored at 0x8007B790 + 0x10*index and 0x8007B792 + 0x10*index (stores at 0x8004C960 and 0x8004C978);
+- it ORs bits 0x03 into byte 0x8007B770 + 0x10*index (0x8004C984–0x8004C998).
+
+These are confirmed address/data relationships only. The semantic names of the per-index global tables and their output halfwords remain unassigned.
+
+### What this proves about 0x28 / 0x26
+
+The values passed at 0x80017454 and 0x80017468 are copied unchanged to record+0x9C and +0xA0 by the unguarded 0x80048384 path. The bit-0x20 updater decrements +0xA0 once each time it is dispatched and also uses +0x9C/+0xA0 in its progression arithmetic. This proves these values are updater parameters/countdown inputs. It does not prove whether one dispatch corresponds to a rendered frame, audio callback, fixed update tick, or another cadence.
+
+### Caller cadence boundary
+
+The two direct callers of the common update traversal 0x80043064 are wrapper functions:
+- 0x80013B3C tests halfword 0x80063ABC. If it equals 1, the wrapper first calls 0x800345F0; it then calls 0x80043064 unconditionally and clears 0x80063ABC in the delay slot.
+- 0x80013F50 first calls 0x80044854 and then calls 0x80043064.
+
+A full direct-JAL scan of the base executable did not find direct callers of 0x80013B3C or 0x80013F50. Their upstream indirect/callback scheduling, and therefore the exact cadence of each bit-0x20 updater invocation, remain open. No temporal unit is assigned to 0x28/0x26.
+
+## 10. Updated conclusion and next action
+
+Closed: the bit-0x20 handler decrements +0xA0; clears bit 0x20 on negative +0xA0; also clears bit 0x20 when the +0x58/+0x5A progression reaches the zeroed-boundary terminal branches; writes updated/zero boundaries through 0x8004C474; and updates per-index output arrays at the addresses above.
+
+Open: scheduler/callback cadence of 0x80043064; names/units for +0x4A/+0x4C/+0x48/+0x58/+0x5A/+0x9C/+0xA0; meaning of derived arrays at 0x8007B770 and 0x8007B790.
+
+Next: trace the upstream registration and indirect invocations of 0x80013B3C/0x80013F50, and the per-index descriptor/table writers consumed by 0x8004C474/0x8004CAEC. Preserve numeric values and field offsets until dataflow proves names.

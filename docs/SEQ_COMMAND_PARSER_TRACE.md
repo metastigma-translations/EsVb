@@ -512,3 +512,20 @@ At 0x80013DB4, the handle and second parameter are sign-extended to 16 bits. It 
 Afterward 0x800446C4 sets flag bit 0x20 at record+0x98, clears bit 0x10, and tail path 0x80048368 clears bit 0x80. The ordinary SEQ update traversal 0x80043064 dispatches bit 0x20 to 0x800435E4. That updater decrements +0xA0 on each invocation and uses +0x9C/+0xA0 together with +0x4C/+0x48 for its progression logic. Thus 0x28/0x26 are copied unchanged into the subrecord's active updater parameters; their unit/cadence is not yet established.
 
 Subrecord +0x58/+0x5A are initialized to 0x7F by reset path 0x80044354 and can be set/clamped by 0x8004C474. Their semantic names remain open. Detailed instruction-level trace: docs/SEQ_HANDLE_CONFIG_13DB4.md.
+
+
+## 17. Bit-0x20 updater termination and boundary output path
+
+Function 0x800435E4 decrements current subrecord +0xA0 at 0x80043644–0x80043654. If the signed result is negative, it branches directly to 0x80043934, clears only flag bit 0x20 in +0x98 with mask 0xFFFFFFDF, calls getter 0x8004C9F8 to return the current +0x58/+0x5A pair, and exits.
+
+The same updater has two boundary-exhaustion paths:
+- If both +0x58 and +0x5A are nonpositive after adding +0x4C, it calls 0x8004C474 with both boundaries zero, then clears bit 0x20 at 0x800437D0–0x800437DC.
+- If the +0x4A branch reaches its negative terminal at 0x800438A4, it likewise writes both boundaries zero through 0x8004C474 and clears bit 0x20 at 0x800438CC–0x800438DC.
+
+On the continuing path, the updater adds +0x4C to both current boundary halfwords and calls 0x8004C474 with the updated pair and a3=1 at 0x80043878–0x80043898.
+
+At entry, 0x8004C474 stores a1/a2 at record+0x58/+0x5A, clamps them individually to at most 0x7F, then iterates active global indices selected by bitmask 0x80062F58 up to the signed count byte 0x8006BA54. For each active index it calls 0x8004CAEC, writes two derived halfwords to 0x8007B790+0x10*i and 0x8007B792+0x10*i, and sets bits 0x03 in byte 0x8007B770+0x10*i. The meaning of those per-index tables remains open.
+
+The two wrappers directly calling 0x80043064 are 0x80013B3C and 0x80013F50. The first conditionally invokes 0x800345F0 when global halfword 0x80063ABC==1, then always invokes the updater and clears the latch; the second invokes 0x80044854 before the updater. No direct JAL references to these wrappers were found in the base executable, so the real update cadence remains unknown. Consequently 0x28/0x26 are confirmed updater countdown values, but not confirmed frame counts or milliseconds.
+
+Full detail: docs/SEQ_HANDLE_CONFIG_13DB4.md.
