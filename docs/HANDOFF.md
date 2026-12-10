@@ -3878,3 +3878,18 @@ This supersedes CP932_Russian_Font_Photoshop_Pack_FULLGRID.zip and every earlier
 - VAB/SEQ remains 70.8%, normalized aggregate 75.5%; denominator unchanged.
 - **Next:** trace descriptor sources at 0x8006BA6E/70/72/74 and reconcile the packet +0x3A/+0x3C versus +0x34/+0x36 mismatch.
 
+
+
+
+## 2026-12-10 durable resume point — VAB row source and voice-index identity resolved
+
+- Corrected §17.3 arithmetic: 0x8006BA72 is the resolved voice index; 0x8006BA74 = 8*BA72; row payload byte offset is 2*BA74 = 0x10*voice_index. The row +0x06 address is 0x8006B796 + 2*BA74. Pending flags use 0x8006B770 + BA72.
+- 0x8006BA6E is set to constant 0x21, not an index. 0x8006BA70 is a VAB-derived u16 selector. The previous 0x8006B770 + BA6E flag expression was wrong and is corrected to BA72.
+- 0x80020D38 callers 0x8001BE28 and 0x8001C140 pass a1/a2=-1. Its mode-0 fallback reads lookup bytes from 0x8006AAD0 + input index; the resolved second byte is passed as argument 7 to 0x80048974 and stored at BA72.
+- 0x80048974 calls 0x8004D234 with the current VAB handle and selector. That helper validates the handle/selector and installs VAB-derived pointers at 0x8006BA44 and 0x8006BA50.
+- 0x80049A34 writes row +0x06 from VAB-derived table [BA44] at offset +0x0C or +0x0E selected by BA70 parity; it ORs flag 0x08 at B770+BA72. Row +0x08/+0x0A come from [BA50] record offsets +0x10/+0x12 (the +0x0A result adds [0x8006B9F8]); it ORs flag 0x30 at B770+BA72.
+- The +0x08/+0x0A row values are confirmed VAB-derived but not yet named. The queue still passes action mask 0x6000 and packet offsets +0x3A/+0x3C; 0x80050524 maps 0x6000 to reads at +0x34/+0x36, while +0x3A/+0x3C belong to action-mask 0x20000/0x40000. Do not label these ADSR writes as successfully completed by the queue.
+- Full corrected source and address trace: docs/SEQ_HANDLE_CONFIG_13DB4.md, §18.
+- Existing VAB/SEQ progress remains 70.8%, normalized aggregate 75.5%; denominator unchanged.
+- **Next:** trace VAB record producers behind [0x8006BA44]/[0x8006BA50] and compare all direct 0x80050524 packet builders.
+
