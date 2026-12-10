@@ -3552,3 +3552,10 @@ This supersedes CP932_Russian_Font_Photoshop_Pack_FULLGRID.zip and every earlier
 - Initializer 0x80046BD4 zeros +0x15, +0x1C, +0x1D; reset/update handler 0x80047914 clears them again.
 - The nine known pQES streams initialize command cursors at resource offsets 0x19 (eight resources) and 0x1A (resource 0x1B0). The initialized-interval raw scan finds 25 selector-c candidates but no selector-b or selector-0x06 candidates. A full command parser/emulator is still needed before treating every raw byte pattern as an executed command.
 - Next: inspect the audio selector lookup table and its literal callers (selectors 0 and 3) to identify other VAB/SEQ triplets; extend the validated scan to those additional streams, then emulate sequential command cursor alignment in one stream.
+
+
+### Verified Git checkpoint — selector-c handler dataflow — 2026-12-10
+
+- Commit `37a78e86d537e48bf730622bb25bc43ff224933a` records the slot-12/slot-6 dataflow, initialized pQES command cursor, bounded candidate census, refreshed scanner and research status.
+- Fresh read of `main` confirmed that exact SHA. Scanner: `tools/japanese/scan_seq_selector_payloads.py`.
+- Next executable analysis step: read the actual 0x8005AB28 selector halfword table and trace all selector-0 and selector-3 literal callers of 0x800210C8, identify their triplet[0]/triplet[1] resource IDs, then validate any additional pQES/pBAV boundaries and include them in the command-area census.
