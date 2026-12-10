@@ -757,12 +757,12 @@ These independent sites corroborate the effective-address correction and the row
 Function 0x80049A34 has direct JAL callers at 0x80048C5C, 0x80049108 and 0x8004AEB0. Its descriptor pointer is formed at 0x80049AC0–0x80049AC4 as 0x8006BA70; the neighboring halfwords used by the function are at 0x8006BA6E, 0x8006BA70, 0x8006BA72 and 0x8006BA74.
 
 Confirmed stores and flag updates:
-- At 0x80049B40–0x80049B6C, it writes to 0x8006B796 + 2*halfword[0x8006BA74+4] and ORs 0x08 into flag byte 0x8006B770 + halfword[0x8006BA72].
+- At 0x80049B40–0x80049B6C, it writes to 0x8006B796 + 2*u16[0x8006BA74] and ORs 0x08 into flag byte 0x8006B770 + u16[0x8006BA72]. The routine has already set BA74 = 8*BA72, so the row stride is 0x10 per voice.
 - At 0x80049B98–0x80049BAC, it writes to 0x8006B798 + 2*halfword[0x8006BA70].
 - At 0x80049BC8–0x80049BE8, it writes to 0x8006B79A + 2*halfword[0x8006BA70], adding a value read from the separate indexed source selected by the descriptor's signed-byte fields.
-- At 0x80049BEC–0x80049C10, it ORs 0x30 into flag byte 0x8006B770 + halfword[0x8006BA6E].
+- At 0x80049BEC–0x80049C10, it ORs 0x30 into flag byte 0x8006B770 + u16[0x8006BA72]. BA6E is a constant 0x21 set by 0x80048974, not the voice index.
 
-This establishes that the function produces values in the row +0x06/+0x08/+0x0A address family and sets pending masks 0x08 and 0x30. The descriptor halfword scaling (2*descriptor_halfword) is recorded literally; it is not renamed as a voice index until its producer is traced. Likewise, do not assume that the full 0x30 mask is consumed by the four queue branches already mapped in §15.
+This establishes that the function produces values in the row +0x06/+0x08/+0x0A address family and sets pending masks 0x08 and 0x30. BA72 is now confirmed as the resolved voice index; BA74 is its 8x intermediate, and 2*BA74 yields the 0x10-byte row stride. The VAB source selector remains numeric. Likewise, do not assume that the full 0x30 mask is consumed by the four queue branches already mapped in §15.
 
 ### 17.4 Packet mismatch refined: consumer target is ADSR2, but queue offsets still do not line up
 
@@ -775,7 +775,85 @@ Thus 0x2000 and 0x4000 affect the SPU voice +0x0A register field (ADSR2); 0x8000
 
 ### 17.5 Remaining work
 
-- Resolve the source of the descriptor halfwords at 0x8006BA6E/70/72/74 and the scale used to reach row offsets +0x06/+0x08/+0x0A.
+- Trace the VAB-derived source records behind pointers 0x8006BA44/0x8006BA50 and compare the direct 0x80050524 packet builders. BA72/BA74 arithmetic is now resolved in §18.
 - Trace the producer of packet-side ADSR companion fields at +0x28/+0x2C/+0x34/+0x36/+0x38, then establish whether the queue path's +0x3A/+0x3C writes are a caller-specific layout mismatch or whether an upstream packet base/field convention differs.
 - Preserve the corrected 0x8006Bxxx effective addresses in all subsequent work. Do not restore the superseded 0x8007Bxxx labels.
+
+
+
+
+## 18. VAB-derived row producer: voice index and corrected descriptor arithmetic (2026-12-10)
+
+This section resolves the descriptor/index source previously left open in §17.3 and corrects its two incorrect address expressions.
+
+### 18.1 Scratch fields at 0x8006BA58..0x8006BA76
+
+Function 0x80048974 builds a scratch descriptor around base 0x8006BA62. The fields relevant to 0x80049A34 are not interchangeable:
+
+| Address | Proven source/use |
+|---:|---|
+| 0x8006BA6E | Set to constant 0x0021 at 0x80048A08; not a voice index |
+| 0x8006BA70 | u16 loaded from a VAB-derived metadata record at offset +0x16 |
+| 0x8006BA72 | Caller argument 7, stored at 0x80048BD0; resolved voice index in the traced 0x80020D38 paths |
+| 0x8006BA74 | Derived by 0x80049A34 as 8 * u16[0x8006BA72] at 0x80049A64–0x80049A70 |
+| 0x8006BA76 | Derived scratch halfword from signed byte 0x8006BA5F and signed byte 0x8006BA64 |
+
+The specific 0x80020D38 caller paths at 0x8001BE28 and 0x8001C140 pass -1 for arguments 1 and 2. In the corresponding mode-0 path, 0x80020D38 resolves these values from byte lookup table 0x8006AAD0 + input index. The resolved second byte is passed as argument 7 to 0x80048974, where it is stored at 0x8006BA72.
+
+Function 0x80048974 also calls 0x8004D234 with the active VAB handle and a selector/index. That helper validates the handle and selector, then installs VAB-derived source pointers:
+- 0x8006BA44 receives a pointer taken from the handle-indexed pointer table based at 0x8006B978;
+- 0x8006BA50 receives a pointer taken from the handle-indexed pointer table based at 0x8006BA00;
+- another handle-indexed pointer is retained at 0x8006BA4C.
+
+Thus the row producer's +0x06/+0x08/+0x0A values are generated from the currently selected VAB data, not from arbitrary constants.
+
+### 18.2 Corrected SPU voice-index arithmetic in 0x80049A34
+
+At entry 0x80049A34:
+- $5 is set to 0x8006BA74;
+- $10 is set to 0x8006BA72;
+- the function reads voice index u16[0x8006BA72];
+- it writes 8 * voice_index back to 0x8006BA74;
+- it uses 2 * u16[0x8006BA74] as the byte offset into the per-voice payload rows.
+
+Therefore all row writes from this function target the same voice index already used by the dense pending-flag array:
+- row base: 0x8006B790 + 0x10*voice_index;
+- flag byte: 0x8006B770 + voice_index.
+
+The exact row +0x06 source:
+- inspect u16[0x8006BA70];
+- compute (BA70 - 1) / 2;
+- when BA70 is odd, read the selected VAB-derived row at 0x8006BA44 + 16*selector + 0x0C;
+- when BA70 is even, read the same row at 0x8006BA44 + 16*selector + 0x0E;
+- store the value at 0x8006B796 + 2*BA74, which simplifies to 0x8006B796 + 0x10*voice_index;
+- OR 0x08 into 0x8006B770 + voice_index.
+
+The exact row +0x08/+0x0A sources:
+- derive a VAB record selector from signed bytes s8[0x8006BA5F] and s8[0x8006BA64] using (BA5F << 4) + BA64;
+- use the base pointer at 0x8006BA50 and a 0x20-byte record stride;
+- read the source halfwords at record offsets +0x10 and +0x12;
+- store them at 0x8006B798 + 2*BA74 and 0x8006B79A + 2*BA74, i.e. row offsets +0x08/+0x0A for the same voice;
+- the +0x0A value additionally adds the halfword at 0x8006B9F8;
+- OR 0x30 into 0x8006B770 + voice_index.
+
+This corrects §17.3:
+- the +0x06 row address is 0x8006B796 + 2*BA74, not 2*halfword[BA74+4];
+- the 0x30 flag address is 0x8006B770 + BA72, not 0x8006B770 + BA6E;
+- BA72 is the resolved voice index; BA6E is the constant 0x21.
+
+### 18.3 What can and cannot be named
+
+Confirmed:
+- Row +0x06 is consumed by the proven SSA conversion/write path in 0x80050524/0x8004E3D4.
+- Row +0x08/+0x0A are VAB-derived halfwords for the same SPU voice index.
+- These two fields are published together with pending mask 0x30; bit 0x10 is what the currently traced 0x8004A204 queue consumer tests.
+
+Still unresolved:
+- The source halfwords at VAB record offsets +0x10/+0x12 have not been independently named from their VAB producer.
+- The queue consumer 0x8004A204 builds action mask 0x6000 for flag 0x10, but places row +0x08/+0x0A at packet +0x3A/+0x3C. In 0x80050524, action-mask 0x2000/0x4000 instead reads packet +0x34/+0x36; action-mask 0x20000/0x40000 is the branch that reads +0x3A/+0x3C and writes SPU voice +0x08/+0x0A.
+- Consequently there are two independent numeric mismatches in this queue hand-off: action mask 0x6000 versus the 0x60000 branch for +0x3A/+0x3C, and +0x3A/+0x3C versus +0x34/+0x36 for the 0x6000 branch. Do not claim that the current queue path successfully commits these row values into ADSR1/ADSR2.
+
+### 18.4 Next action
+
+Trace the producers of the VAB-derived source records behind 0x8006BA44/0x8006BA50 and the additional direct callers of 0x80050524. Preserve the resolved voice-index identity at BA72, the proven SSA mapping, and the two unresolved queue/packet mismatches.
 
