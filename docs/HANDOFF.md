@@ -4309,3 +4309,5 @@ This supersedes CP932_Russian_Font_Photoshop_Pack_FULLGRID.zip and every earlier
 - Exact file offsets, instruction boundaries, table values, register pointers, and source references are in technical audit §7.11. Earlier statements that the backend method/traversal were wholly unresolved are historical and superseded by this checkpoint.
 - **Next executable action:** trace `0x800336AC`, `0x800336E0`, and `0x800422AC` from the backend queue path; find the separate DPCR channel-2 enable/priority write; then continue the still-open helper contracts called by Resource-1 `0x8006DF88` (`0x80034BA0`, `0x80036530`, `0x8003654C`, `0x800346C0`). Do not repeat the already closed Resource-1 function-boundary, W_FONT decode, OT packet, or DrawOTag target work.
 
+
+- Additional DPCR finding: `0x8005C398` points to `0x1F8010F0`; helper `0x800336E0` writes `0x401` then ORs `0x800` into DPCR at `0x800337B4–0x800337D4`, setting DMA2 enable bit 11. The low-level callback does not own this step. Next: map the complete DPCR setup/priority policy and the helper's branch/call context.

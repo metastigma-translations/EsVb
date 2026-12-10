@@ -4562,3 +4562,5 @@ Detailed evidence and instructions: `docs/RUSSIAN_FONT_SUPPORT.md` §17 and `doc
 - Technical report updated in `docs/RESOURCE1_OVERLAY_FUNCTIONS_AND_WFONT_AUDIT_2026-12-11.md` §7.11. Hardware register interpretation cross-checked against PSX-SPX's GPU/DMA references (GP1(04h), DMA2 MADR/BCR/CHCR and linked-list transfer).
 - **Open:** internal queue/synchronization contracts of `0x800336AC`, `0x800336E0`, and `0x800422AC`; DPCR channel-2 enable/priority producer; OT depth/backing allocation and the purpose of the +0x4014 split; display-buffer flip semantics; named screen/message mapping. The indirect DrawOTag target and the DMA2 linked-list submit operation are closed.
 
+
+- Follow-up after the initial backend checkpoint: found DPCR global pointer `0x8005C398` → `0x1F8010F0`. Backend queue helper `0x800336E0`, instructions `0x800337B0–0x800337D4), writes `0x401`, reads DPCR, ORs `0x800`, and writes it back. Thus bit 11 (DMA2 enable) is explicitly set by the queue helper; the low-level callback `0x80032E74` does not itself write DPCR. Full DPCR priority policy remains open.

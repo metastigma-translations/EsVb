@@ -397,7 +397,7 @@ The two DrawOTag calls go through `0x80035250 → 0x80031690 → (*(interface+8)
 
 **Confirmed:** binary selector 0/1 chooses one of two OT backing pointers; selected storage contains OT objects at offsets 0 and 0x4014; object+0x10 is computed as the last bucket/tag address from its base and depth exponent; Resource-1 links W_FONT SPRT and DR_TPAGE tags to the selected object's bucket head; Resource-1 invokes DrawOTag for both OT objects; the EXE wrapper calls the runtime graphics-backend DrawOTag method.
 
-**Open:** the runtime value of each OT depth/log field and full backing-buffer layout; why the selected storage contains two OT objects and the purpose of the +0x4014 split; the internal queue/synchronization semantics of backend helpers `0x800336AC`, `0x800336E0`, and `0x800422AC`; where DMA channel 2's DPCR enable/priority bits are set (the callback in §7.11 does not write DPCR); whether the selector also flips display buffers; and which named screens/messages correspond to each Resource-1 call site. The backend method target and the GPU DMA2 linked-list submission are no longer open.
+**Open:** the runtime value of each OT depth/log field and full backing-buffer layout; why the selected storage contains two OT objects and the purpose of the +0x4014 split; the internal queue/synchronization semantics of backend helpers `0x800336AC`, `0x800336E0`, and `0x800422AC`; the complete lifecycle/priority semantics of the DMA2 DPCR update (the queue helper writes the enable bit, while the callback itself does not write DPCR); whether the selector also flips display buffers; and which named screens/messages correspond to each Resource-1 call site. The backend method target and the GPU DMA2 linked-list submission are no longer open.
 
 
 ### 7.11 Concrete DrawOTag backend and GPU DMA2 linked-list submission
@@ -435,7 +435,7 @@ PS-X EXE file-to-VA mapping is `VA = 0x80010000 + (file_offset - 0x800)`.
   3. Zero to DMA2 BCR (unused for linked-list mode).
   4. `0x01000401` to DMA2 CHCR (start, RAM-to-GPU, DMA2 linked-list mode).
 - A second direct call to the same callback exists at `0x8003291C`; its delay slot supplies `a0=0x80066790`. This is a separate static-list submission path and confirms that the callback is reusable outside the DrawOTag interface call.
-- The callback itself does not write DPCR; the code path that enables/prioritizes DMA channel 2 must be traced separately.
+- The callback itself does not write DPCR. The DrawOTag queue helper `0x800336E0` contains a separate DPCR update at `0x800337B4–0x800337D4`: it writes `0x00000401` to the register at `0x1F8010F0`, then reads it back, ORs `0x00000800`, and writes it again. The exact call/branch context and whether the initial `0x401` is a full priority reconfiguration or a shared setup value still need to be described with the helper's complete entry/call graph; the DMA2 enable-bit write itself is confirmed.
 
 The MMIO address/value interpretation matches the PlayStation GPU/DMA register definitions and the documented DMA2 linked-list send sequence: [PSX-SPX — sending the OT via DMA2 linked-list mode](https://psx-spx.consoledev.net/psx-spx.pdf#page=51), [DMA channel linked-list mode](https://psx-spx.consoledev.net/dev/ps1/system/dmachannels/). In particular, the reference sequence identifies GP1(04h)=`04000002h`, D2_MADR=OT list start, D2_BCR=0, and D2_CHCR=`01000401h`.
 
@@ -443,5 +443,17 @@ The MMIO address/value interpretation matches the PlayStation GPU/DMA register d
 
 **Confirmed:** Resource-1 W_FONT sprite and texture-page packets are linked into the selected OT; Resource-1 submits the two OT objects through EXE `0x80035250`; `0x80031690` dispatches to static method `0x80032F10` with callback `0x80032E74`; the method calls that callback with the OT tail; and the callback programs GP1 plus DMA2 MADR/BCR/CHCR for GPU linked-list mode.
 
-**Still open:** helper contracts and queue synchronization inside `0x80032F10`; the DPCR channel-2 enable/priority producer; runtime values for OT depth and exact backing-buffer allocation; whether the alternating OT selector also controls display-buffer flipping; and the named UI screens/messages represented by the Resource-1 callsites. GPU hardware, rather than an additional CPU-side packet walker at this point, consumes the linked list.
+**Still open:** helper contracts and queue synchronization inside `0x80032F10`; the full lifecycle and priority interpretation of the DPCR writes in `0x800336E0` (the `0x800` DMA2 enable bit is confirmed set); runtime values for OT depth and exact backing-buffer allocation; whether the alternating OT selector also controls display-buffer flipping; and the named UI screens/messages represented by the Resource-1 callsites. GPU hardware, rather than an additional CPU-side packet walker at this point, consumes the linked list.
+
+
+
+### 7.12 DMA2 enable bit is set by the DrawOTag queue helper
+
+A follow-up pass over the helper called by backend method `0x80032F10` found the DPCR write that is not present in the low-level GPU callback.
+
+- Register pointer global `0x8005C398` (EXE file offset `0x4CB98`) contains `0x1F8010F0`, the DMA control register (DPCR).
+- In helper `0x800336E0`, instructions `0x800337B0–0x800337D4` load that pointer, write `0x00000401` to DPCR, read the value back, OR `0x00000800`, and write the result. The second write therefore sets DPCR bit 11, the DMA channel-2 enable bit, while retaining the other bits read from DPCR.
+- This is consistent with the callback `0x80032E74` starting DMA2 through CHCR only after the queue/backend path has ensured the channel enable bit is set.
+- The callback itself remains a pure GP1/DMA2 MADR/BCR/CHCR setup path; do not attribute DPCR programming to it.
+- **Boundary:** the exact reason for the initial `0x401` write, the full priority policy for other DMA channels, and all other DPCR writers/initializers have not yet been exhaustively audited. The DMA2 enable-bit producer in this path is no longer open.
 
