@@ -1,46 +1,49 @@
-# CP932 Russian Font — Photoshop assembly (wide crop 16×15)
+# CP932 Russian font source splitter
 
-**Use only CP932_Russian_Font_Photoshop_Pack_FULLGRID_WIDE15.zip.** Previous packages incorrectly used a 16×16 wide crop.
+The font table sources are two 168×256 pixel images:
 
-## Source images
-- First uploaded image: pirate Russian.
-- Second uploaded image: English original.
+- `HEBh5Ur00LdM6oFlftGuihz0y9WZ3nLgr6yX.webp` — Russian/pirate chart.
+- `HEBh4TpFOf1f6olVnh6VGjoar6S3nLA5U07.webp` — English reference chart.
 
-## Correct geometry — crop size is not row pitch
+The splitter keeps source coordinates intact, then lays the extracted fragments out as **7 rows × 16 columns** for inspection and selection.
 
-Both source images are 168×256. Each region has 7 columns and 16 rows.
+## Exact geometry
 
-| Region | Crop size | Row pitch | Columns | Rows | Count |
+| Region | Crop width × height | Source row pitch | Source grid | Delivery grid | Count per language |
 |---|---:|---:|---:|---:|---:|
-| Wide | **16×15** | 16 px | 7 | 16 | 112 |
-| Narrow | **8×16** | 16 px | 7 | 16 | 112 |
-| Total | | | 14 | 16 | 224 |
+| Wide | **16×15 px** | 16 px | 7 × 16 | **7 × 16** | 112 |
+| Narrow | **8×16 px** | 16 px | 7 × 16 | **7 × 16** | 112 |
 
-Coordinates:
-- Wide: x=16*c, y=16*r, crop 16×15, c=0..6, r=0..15. The 16th scanline of each 16px row pitch is not part of the wide crop.
-- Narrow: x=112+8*c, y=16*r, crop 8×16, c=0..6, r=0..15.
+Source coordinates (`source_column = 0..6`, `source_row = 0..15`):
 
-No rows or columns are omitted. Wide crop height is 15, but its row pitch is 16. Narrow crop height and row pitch are both 16.
+- Wide: `x = 16 * source_column`, `y = 16 * source_row`, crop `(16, 15)`.
+- Narrow: `x = 112 + 8 * source_column`, `y = 16 * source_row`, crop `(8, 16)`.
 
-## Folders
-- Pirate_RU_Source/wide_16x15/: 112 Russian wide crops.
-- Pirate_RU_Source/narrow_8x16/: 112 Russian narrow crops.
-- Pirate_RU_Source/english_reference/: matching English originals.
-- cell_manifest.csv: exact coordinates, crop dimensions, row pitch and pixel differences.
-- corrected_cell_grid_overlay_4x.png: complete grid over the Russian image.
-- pirate_* and english_* contact sheets: all 16 rows.
+Delivery ordering is deliberately transposed for a 7-row sheet:
 
-At absolute grayscale difference >48: 52 wide + 43 narrow = 95 changed cells; 3,140 differing pixels. Crop positions are not character-code labels.
+- `display_row = source_column` (0..6)
+- `display_column = source_row` (0..15)
 
-## CP932 target map
-- Original ID5 has 1,470 decoded 12×13 1bpp glyphs.
-- А–Я: CP932 8440–8460, lookup 564–596, new IDs 1470–1502.
-- а–н: CP932 8470–847E, lookup 612–626, new IDs 1503–1517.
-- о–я: CP932 8480–8491, lookup 627–644, new IDs 1518–1535.
+This changes only ordering and filenames. It does **not** rotate, scale, filter, threshold, or otherwise modify pixels. Blank cells are retained. The next wide crop starts 16 pixels below the preceding crop even though the wide crop is only 15 pixels high.
 
-## Photoshop and import
-Open Photoshop_Templates/RU_66_GLYPHS_BLANK_1X.bmp (176×120, BMP24). Use RU_66_INSERT_MAP_GUIDE.png and RU_CP932_66_insert_map.csv. Fill 12×13 target cells in white on black, without antialiasing. Save as RU_66_GLYPHS_EDITED.bmp, then run APPLY_RU_FONT.bat.
+## Run
 
-The importer passed a synthetic 66-glyph repack/re-unpack test. Actual hand-edited glyph art and in-game rendering remain untested.
+Python 3.9+ and Pillow are required:
 
-FULLGRID_WIDE15 ZIP SHA-256: b3562ead154805213b9a1d9ef66a240a48c51450950191d621a5184be491bb0b.
+```powershell
+py -3 -m pip install Pillow
+py -3 tools/font/split_glyph_tables.py --ru "path\to\HEBh5Ur00LdM6oFlftGuihz0y9WZ3nLgr6yX.webp" --english "path\to\HEBh4TpFOf1f6olVnh6VGjoar6S3nLA5U07.webp" --output "out\font_split"
+```
+
+The script rejects source images that are not exactly 168×256. Output includes 448 individual PNGs (224 Russian + 224 English), four contact sheets arranged 7×16, source-grid overlays, `cell_manifest_7rows.csv`, and `SPLIT_REPORT_7ROWS.txt` with input SHA-256 values.
+
+## Validation
+
+Each saved PNG is reopened and checked for exact dimensions and pixel-for-pixel equality with its source rectangle.
+
+- 112 Russian wide crops, each 16×15.
+- 112 Russian narrow crops, each 8×16.
+- 112 English wide references, each 16×15.
+- 112 English narrow references, each 8×16.
+
+Total: **448 individually sliced files**.
