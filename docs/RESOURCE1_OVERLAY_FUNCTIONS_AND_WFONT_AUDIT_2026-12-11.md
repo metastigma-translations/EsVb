@@ -210,3 +210,32 @@ It calls `0x80031348` with the rectangle and glyph-cache source pointer. The alr
 **Confirmed:** Resource-1 reads W_FONT, uses its first relocated pointer as a 16-bit character/code-to-glyph-ID table, uses its second relocated pointer as the 26-byte-per-glyph bitmap base, expands each glyph to a 112-byte cache cell, sequences string bytes into glyph records, and uploads contiguous cached glyph runs with `LoadImage` rectangles. This is a real glyph-atlas preparation/upload path, not merely an allocated but unread resource.
 
 **Still open:** the semantic names of descriptor fields and the special descriptor +0x1E mode; the exact text encoding label; the mapping from the five call sites to individual screens/messages; and the later draw primitive submission/texture-page path that displays the uploaded glyphs.
+
+
+### 7.6 Byte-pair index arithmetic: PS-X EXE helper 0x8001ED68
+
+Resource-1 glyph decoder `0x80086508` is the only direct JAL caller of boot-EXE helper `0x8001ED68` found across the boot EXE and four overlay disassemblies; the call is at Resource-1 VA `0x80086524`, with the delay-slot instruction masking the second byte to u8. The helper is an independent leaf routine at PS-X EXE VA `0x8001ED68–0x8001EDF0` (file offset `0xF568`, including the 0x800-byte PS-X EXE header). Do not confuse it with the adjacent descriptor-taking helper `0x8001EDF4`, which is called by the EXE's separate Resource-5 text path.
+
+Let `lead = u8(a0)`, `trail = u8(a1)`. The instructions implement the following exact arithmetic:
+
+If `lead < 0x88`:
+```text
+row = lead - 0x81
+if trail & 0x80:
+    index = 188*row + trail - 0x41
+else:
+    index =  47*row + trail - 0x40
+```
+
+If `lead >= 0x88`:
+```text
+mapped_lead = ((lead & 0x40) ? lead + 0x38 : lead + 0x78) & 0xFF
+if trail & 0x80:
+    index = 188*mapped_lead + trail - 1 + 0x252
+else:
+    index =  47*mapped_lead + trail + 0x252
+```
+
+The constants are instruction-derived: `47 = 3*16-1`; when the second byte has bit 7 set, the routine multiplies this stride by four to obtain `188`, decrements the second byte by one, and adds the branch-specific base correction. A direct numeric cross-check is `lead=0x82, trail=0xA0 → 188 + 0xA0 - 0x41 = 283`, matching the previously documented lookup example for code pair `0x82A0`.
+
+This records the executable's exact index transform, **not an encoding-name assertion**. The parser accepts specific high-byte classes and handles `0x81 0x40` as a spacing control before calling the decoder; other input validity constraints and the semantic naming of the resulting code space are not assigned solely from this arithmetic. The returned index is multiplied by two and applied to the relocated 16-bit W_FONT table in Resource-1 `0x80086508`.
