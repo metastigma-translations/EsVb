@@ -635,12 +635,12 @@ At entry, 0x80050524 receives the stack packet produced by 0x8004A204. It reads:
 - packet +0x04 as an action mask;
 - fields at +0x08 and onward as action-specific values.
 
-It walks selected indices, uses the action-mask bits to choose which packet fields to consume, and writes mapped values into the structure reached through global pointer 0x800631E8. Several branches call conversion helpers 0x80050BB0 and 0x8004E3D4 before writing converted halfwords. The exact semantic type of the pointed-to structure and the individual fields remains unassigned in this evidence section.
+It walks selected indices, uses the action-mask bits to choose which packet fields to consume, and writes mapped values into the structure reached through global pointer 0x800631E8. Several branches call conversion helpers 0x80050BB0 and 0x8004E3D4 before writing converted halfwords. Section 16 identifies the pointed-to structure as the SPU voice-register block and maps VOLL/VOLR, PITCH and SSA. The action-mask 0x6000 fields remain unresolved because of a packet-offset mismatch.
 
 The proven relationship is therefore:
 0x8004C474 and other indexed writers -> dense flags plus 16-byte payload rows -> 0x8004A204 -> packet -> 0x80050524 -> structure via [0x800631E8].
 
-Do not label the table audio, SPU, or voice state until the downstream structure and its consumers are traced.
+The downstream structure is identified in §16 as the PS1 SPU voice-register block; only the mappings proven there should be assigned semantic names.
 
 ### 15.5 Corrected address summary
 
@@ -659,4 +659,58 @@ The 24 flag bytes occupy 0x8007B770..0x8007B787. The 16-byte payload rows begin 
 ### 15.6 Next action
 
 Trace the downstream writer/consumer chain for the structure reached through [0x800631E8], starting from 0x80050524 and its helper calls. Then map all additional producers of the six payload halfwords and the four observed pending bits (0x01/0x04/0x08/0x10), keeping numeric names until consumers prove their meaning.
+
+
+
+
+## 16. SPU voice-register mapping confirmed for the indexed queue (2026-12-10)
+
+The structure pointer used by 0x80050524 is now identified from the executable's initialized data:
+- File offset 0x539E8 (PS-X EXE load base 0x80010000 plus file header 0x800) is VA 0x800631E8.
+- The initial 32-bit value stored there is 0x1F801C00.
+- 0x1F801C00 is the PS1 SPU voice-register base. The register map contains 24 voice blocks, each 0x10 bytes; per voice, offsets +0x00/+0x02 are left/right volume, +0x04 pitch, +0x06 sample start address, +0x08/+0x0A ADSR1/ADSR2.
+
+The queue consumer 0x8004A204 scans exactly 24 indices and passes each selected index to 0x80050524. That function computes voice register addresses using index*0x10 from the pointer [0x800631E8]. This proves that the 24 indexed rows correspond to the 24 SPU voice slots, rather than a generic unnamed per-index array.
+
+### 16.1 Confirmed payload-field mappings
+
+The following mappings are supported by both sides of the queue and by the actual SPU stores:
+
+| Pending flag bit | Payload row field | Packet/action | SPU destination | Established meaning |
+|---:|---:|---|---|---|
+| 0x01 | +0x00 and +0x02 | packet +0x08/+0x0A; action mask 0x03 | SPU +0x00/+0x02 + 0x10*voice | VOLL / VOLR |
+| 0x04 | +0x04 | packet +0x14; action mask 0x10 | SPU +0x04 + 0x10*voice | PITCH |
+| 0x08 | +0x06 | packet +0x1C; action mask 0x80 | SPU +0x06 + 0x10*voice | SSA input, converted by 0x8004E3D4 |
+
+Instruction-level links:
+- 0x8004A4A0–0x8004A4C4 tests pending bit 0x01 and copies the first two row halfwords to packet +0x08/+0x0A, setting action mask 0x03. In 0x80050524, action-mask bits 0/1 route the two values to halfword stores at voice-row offsets +0x00 and +0x02 (0x800506C4–0x800506D8 and 0x800507A4–0x800507B8).
+- 0x8004A4D0–0x8004A4F4 tests pending bit 0x04 and copies row +0x04 to packet +0x14, setting action mask 0x10. 0x80050524 writes that value at SPU voice-row offset +0x04 (0x80050588–0x8005059C).
+- 0x8004A500–0x8004A528 tests pending bit 0x08 and copies row +0x06 to packet +0x1C, setting action mask 0x80. 0x80050524 routes it through 0x8004E3D4 with argument voice_index*8+3. That helper doubles the selector and writes the converted result to [0x800631E8] + 2*(voice_index*8+3), i.e. SPU_BASE + 0x10*voice_index + 0x06. Its conversion uses the game's SPU address-configuration globals 0x80063210, 0x80063214 and 0x80063218; do not interpret the source field as a raw hardware address without that conversion.
+
+### 16.2 Unresolved flag 0x10 packet offset discrepancy
+
+The queue producer at 0x8004A52C–0x8004A564 tests flag 0x10, sets action mask 0x6000, and copies payload row +0x08/+0x0A to stack offsets +0x4A/+0x4C. With packet base passed as stack+0x10, those are packet offsets +0x3A/+0x3C.
+
+However, the corresponding action-mask branches in 0x80050524 for bits 0x2000 and 0x4000 read packet offsets +0x34 and +0x36 (loads at 0x80050928 and 0x800509E0), not +0x3A/+0x3C. The code at 0x80050524 has other direct callers besides this queue path, but that does not remove the offset mismatch for this specific call. Do not assign semantics to row +0x08/+0x0A or claim that this queue path successfully transfers them into ADSR fields until the discrepancy is resolved.
+
+### 16.3 Corrected interpretation of the indexed arrays
+
+- 0x8007B770 + index is the pending flag byte for SPU voice index 0..23 (stride 1).
+- 0x8007B790 + 0x10*index begins the payload row for that SPU voice (stride 0x10).
+- Row +0x00/+0x02 feed VOLL/VOLR.
+- Row +0x04 feeds PITCH.
+- Row +0x06 is a source value converted and written to SSA.
+- Row +0x08/+0x0A remain unresolved due to the packet offset discrepancy above.
+
+This closes the earlier semantic uncertainty for the first four halfwords but does not rename the entire row or all pending bits.
+
+### 16.4 SPU register references
+
+The executable establishes the runtime pointer value and actual writes. The hardware register map independently identifies 0x1F801C00 as the SPU voice-register base, with 24 voices and 0x10-byte stride:
+- https://psx-spx.consoledev.net/dev/ps1/system/iomap/
+- https://psx.wiki/hardware/spu/registers/
+
+### 16.5 Next action
+
+Resolve the +0x3A/+0x3C producer versus +0x34/+0x36 consumer mismatch for action mask 0x6000. Then trace the other direct callers of 0x80050524 and the writers of row fields +0x08/+0x0A to determine whether they use a different packet layout or a shared packet convention. Preserve the proven VOLL/VOLR/PITCH/SSA mappings.
 
