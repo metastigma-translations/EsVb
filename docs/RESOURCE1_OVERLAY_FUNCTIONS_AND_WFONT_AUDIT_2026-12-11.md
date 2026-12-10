@@ -600,7 +600,7 @@ The three I_MASK save slots are used in different code paths; do not treat C3A4/
 
 **Confirmed:** 64-slot ring arithmetic; 0x60-byte stride; callback/argument record; optional payload-copy path; 63 usable entries; producer and consumer index roles; modulo-64 increments; I_MASK critical sections; direct-submit and ring-enqueue paths; drain's callback dispatch and depth return.
 
-**Open:** runtime allocation/ownership of storage beginning at `0x800668E0` (the reset path clears its 0x1800-byte range but does not expose an allocator); names/semantics and lifecycle of auxiliary globals `0x8005C274–0x8005C280`; meaning of consumer's CHCR bit-18 gate; full call-context of other producers/consumers; how Timer 1's mode affects the deadline calibration. The mode-dependent GPU reset routine called from setup is documented in §7.17.
+**Open:** runtime allocation/ownership of storage beginning at `0x800668E0` (the reset path clears its 0x1800-byte range but does not expose an allocator); semantic labels for C274+2 and the two GPU-status lookup values; lifecycle/writers of the auxiliary callback at C280; meaning of consumer's CHCR bit-18 gate; full call-context of other producers/consumers; how Timer 1's mode affects the deadline calibration. C27C pending flag and C280 callback dispatch are traced in §7.19. The mode-dependent GPU reset routine called from setup is documented in §7.17.
 
 
 
@@ -663,5 +663,39 @@ The observed commands and flow match the GPU-detection example in [PSX-SPX — G
 
 **Confirmed:** 0x80033824 is a GPU version probe and optional VRAM-size configuration helper, not a generic post-reset callback. Its return states 0/1/2 are consumed by the setup initializer to select table-driven descriptor values.
 
-**Open:** why higher-level reset mode callers set bit 3; whether additional GPU versions or hardware variants need another fallback; semantic names of the descriptor halfword table entries selected by returned GPU state.
+**Open:** why higher-level reset mode callers set bit 3; whether additional GPU versions or hardware variants need another fallback; semantic names of the descriptor halfword table entries selected by returned GPU state. The concrete lookup values and auxiliary C27C/C280 callback fields are expanded in §7.19.
+
+
+
+### 7.19 Auxiliary queue notification fields C27C/C280 and GPU-status lookups
+
+The 0x8005C274 auxiliary record is initialized by 0x80030D20 and participates in the producer's direct-submit decision and the consumer's empty-queue tail callback. The callback pointer and pending marker are now distinguished from the GPU status fields.
+
+#### 7.19.1 C274 initialization and lookup values
+
+- Setup routine 0x80030D20 takes an incoming mode in a0 and uses base 0x8005C274.
+- It zero-fills the full 0x80-byte record at 0x80030D90–0x80030D9C.
+- It calls the mode-dependent reset helper 0x80033420; the returned GPU status 0/1/2 is written to byte C274+0 at 0x80030DCC.
+- It writes byte value 1 to C274+1 at 0x80030DD8.
+- It indexes two EXE halfword tables using status*4:
+  - table A at VA 0x8005C2F4 / file offset 0x4CAF4; status 0/1/2 gives 0x0400 / 0x0400 / 0x0400; values are written to C274+4;
+  - table B at VA 0x8005C300 / file offset 0x4CB00; status 0/1/2 gives 0x0200 / 0x0200 / 0x0400; values are written to C274+6.
+- It fills C274+0x10 through C274+0x7F with 0xFF (0x5C bytes from +0x10 and 0x14 bytes from +0x6C). It does not assign semantic names to the table values or the other record bytes.
+
+#### 7.19.2 Pending notification flag and callback pointer
+
+- In producer 0x80032F10, the base pointer is C274. The instruction at 0x80032F94 reads byte C274+1; the conditional branch at 0x80032F9C has delay slot 0x80032FA0, which writes value 1 to C274+8 (= global C27C). This pending marker is written before the subsequent direct-submit/queued-submit split.
+- In producer fallback conditions, word C274+0xC (= global C280) is loaded at 0x80032FE0; if it is nonzero, the producer bypasses the eligible direct callback path and follows the queue path. The identity/signature of the pointer is not inferred solely from this condition.
+- At the end of consumer 0x800331C0, after the queue is empty and DMA2 is no longer active, it reads C27C at 0x800333C4. If zero, it skips the auxiliary callback.
+- If C27C is nonzero, it reads the function pointer at C280 at 0x800333D4. If the pointer is null, it skips the callback and leaves the pending flag unchanged.
+- If both are nonzero, it clears C27C at 0x800333E4 before calling the function pointer through jalr at 0x800333E8. This is a one-shot pending-callback dispatch after the consumer reaches its empty-queue tail.
+- Strongly supported interpretation: C27C is a pending notification flag and C280 is the optional notification callback. The exact callback ABI/arguments, writer(s) of C280, and higher-level semantic meaning (for example a particular completion/vblank event) remain open.
+
+#### 7.19.3 Confirmed / inferred / open
+
+**Confirmed:** C274+0 holds the returned GPU-status code; C274+1 is initialized to 1; C274+4/+6 hold the exact table-derived values above; C27C is set by producer and checked/cleared by consumer; C280 is loaded as an indirect callback pointer and invoked only when C27C is pending and C280 is nonzero.
+
+**Inferred:** C27C/C280 implement a one-shot auxiliary notification after the ring becomes empty. Their exact higher-level event name and calling convention are not assigned.
+
+**Open:** all writers/registrations of C280; the semantic reason C274+1 changes the producer path; meaning of C274+2; names and use of the two lookup halfwords; callback caller/callee ABI and which event it reports.
 

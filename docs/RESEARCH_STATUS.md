@@ -4641,3 +4641,14 @@ Detailed evidence and instructions: `docs/RUSSIAN_FONT_SUPPORT.md` §17 and `doc
 - Hardware sequence cross-checked against PSX-SPX GPU detection and GP1 references; technical audit §7.18.
 - **Open:** origin of mode bit 3, meaning of selected table values, and any other GPU variant fallback behavior.
 
+
+
+## 2026-12-11 checkpoint: auxiliary ring notification and GPU-status lookup fields
+
+- Setup 0x80030D20 zero-fills 0x80 bytes at 0x8005C274, stores GPU status 0/1/2 at +0, sets +1=1, and selects table-derived halfwords into +4/+6.
+- Lookup table A at 0x8005C2F4 yields +4 = 0x0400 for status 0, 1, or 2. Table B at 0x8005C300 yields +6 = 0x0200, 0x0200, or 0x0400 for status 0,1,2.
+- Producer 0x80032F10 sets C27C (C274+8) to 1 at 0x80032FA0. It loads C280 (C274+0xC) at 0x80032FE0; a non-null value steers away from the eligible direct-submit path.
+- Consumer 0x800331C0, after the ring becomes empty, reads C27C; if pending and C280 is non-null, it clears C27C and calls the pointer indirectly at 0x800333E8.
+- Confirmed structural label: C27C pending flag, C280 optional callback pointer. Inferred purpose: one-shot notification when the queue drains. Callback identity/signature and all writers of C280 remain open.
+- Detailed audit §7.19; no semantic names assigned to GPU lookup values or C274+2.
+

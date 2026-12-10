@@ -4377,3 +4377,13 @@ This supersedes CP932_Russian_Font_Photoshop_Pack_FULLGRID.zip and every earlier
 - Detailed byte/instruction mapping and hardware reference in audit §7.18.
 - **Next:** trace 0x80030D20's selected lookup tables and the rest of the C274 auxiliary record; map callers' mode flags including bit 3.
 
+
+
+## 2026-12-11 handoff — auxiliary queue-drained callback fields resolved
+
+- 0x80030D20 initializes the C274 0x80-byte record; GPU status return goes at +0, enabled/initialized byte +1=1, table values at +4/+6.
+- Table values by GPU status 0/1/2: C274+4 is always 0x0400; C274+6 is 0x0200, 0x0200, 0x0400.
+- C27C (C274+8) is the producer-set pending flag; C280 (C274+0xC) is an optional function pointer. Consumer clears C27C and calls C280 after the ring drains when both are nonzero.
+- Likely a one-shot queue-drained notification, but event identity and callback ABI remain inferred/open. Exact instruction evidence in audit §7.19.
+- **Next:** locate all C280 callback-pointer writers and inspect the callback's registration path; separately characterize C274+2/C274+1 and the GPU lookup halfword consumers.
+
