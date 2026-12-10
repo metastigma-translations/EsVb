@@ -4170,3 +4170,17 @@ New detail appended to docs/SEQ_HANDLE_CONFIG_13DB4.md.
 
 **Next:** trace BA5F and ProgramAttr reserved bytes, then determine the purpose of the VAG-parity-selected +0x0C/+0x0E fields.
 
+
+
+
+## 2026-12-10 SEQ follow-up — ProgramAttr paired VAG sample-start map resolved
+
+- 0x8004D424 converts each VAG size-table halfword to bytes (x8 for version >=5), sums the total and in ordinary load mode requests SPU body allocation through 0x8004E6F4.
+- After allocation it writes cumulative sample-start addresses in SPU units (byte address >>3) into ProgramAttr reserved2: for VAG index i, row i>>1, offset +0x0C if i even or +0x0E if i odd.
+- ToneAttr.vag (+0x16) is 1-based. 0x80049A34 uses (vag-1)/2 and parity to retrieve the corresponding paired ProgramAttr address.
+- That address is published to voice queue row +0x06 with pending bit 0x08, consumed by 0x8004A204/0x80050524 and converted by 0x8004E3D4 to SPU voice SSA +0x06. The VAB VAG-to-SSA dataflow is closed end-to-end.
+- ProgramAttr +0x0C/+0x0E are 0xFFFF only in the raw resource-13 .VH; the loader populates them before the SSA path consumes them. Resource-13 VAG size sum is 322,064 bytes; body resource 14 is 340,832 bytes.
+- Full evidence: docs/SEQ_HANDLE_CONFIG_13DB4.md, §22. Existing VAB/SEQ 70.8%, normalized aggregate 75.5%; denominator unchanged.
+
+**Next:** trace reserved1 byte ProgramAttr+0x08 -> BA5F and the source of the tone/program indices supplied to the indirect attribute-access path.
+
