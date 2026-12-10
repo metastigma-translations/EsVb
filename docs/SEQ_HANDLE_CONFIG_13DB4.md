@@ -2015,3 +2015,60 @@ Detailed per-family records and selector IDs are in `docs/SEQ_OPTIONAL_COMMAND_T
 **Confirmed:** all 19 observed optional-template keys have their companion pair command tables included in the 38-family scan; no opcode-1 tuple carries DSE event index 0x1C in this static main/optional corpus. The 525 opcode-3 operands all fit the 57-entry selector map.
 
 **Open:** whether any dynamically synthesized or indirect code family lies outside these 38 static values; which of the 64 blocks are actually selected for each runtime state; which opcode-1 event indices reach the DSE dispatcher under their countdown/parent-state guards. The absence of 0x1C in this corpus narrows those questions but does not prove global unreachability.
+
+## 36. Resource-1 block selector paths and transition-array write boundary (2026-12-10)
+
+### 36.1 Opcode-20 is the explicit tuple block-ID command, but absent from the static corpus
+
+The interpreter at `0x8006FC00` decodes the stored opcode as one-based: it subtracts one, checks index < 36, and dispatches through the function table at `0x8006BE7C`. Table entry 19 (stored opcode 20) targets `0x8006FF48`. This handler reads signed byte `lb -1($s18)` (the tuple's second byte) and calls `0x8006F338` with it as block ID, A2=1 at `0x8006FF80`.
+
+The updated scanner `tools/japanese/scan_seq_command_tuples.py` now records opcode-20 operands and validates them as signed block IDs in 0..63. It reports zero opcode-20 tuples across the 38 documented main/optional code families and both tuple positions (37,656 total positions). Thus no static tuple in this corpus exercises the direct arbitrary-block command.
+
+### 36.2 Header-driven paired-slot selection
+
+The main interpreter reads block-header byte +2 at `0x8006F688`:
+- value 1 sets mode `$s21=5`;
+- value 2 sets mode `$s21=6`.
+A per-slot descriptor halfword read through the array at `G+0x280+20*slot+8` adds 0x24 when it equals 1, yielding mode 41 or 42. The current slot is passed to `0x8006F338` at `0x8006F6D4`.
+
+After that call, `0x800707E0–0x800707F8` selects the opposite slot, reads `u8[0x800975A8 + lh(object+0x14B2)]`, and calls `0x8006F338`. Original table bytes at the proven mode indices are:
+- index 5 → block 0;
+- index 6 → block 0;
+- index 41 → block 32;
+- index 42 → block 0.
+
+Therefore the state-driven path can select blocks 5/6 or 41/42 in the current slot and block 0 or 32 in the opposite slot. This does not assign semantic names to these modes.
+
+### 36.3 Other direct F338 arguments
+
+Additional observed constant/conditional block IDs:
+- 0: fallback handler at `0x8006F7A8`;
+- 1: initial selection for both slots at `0x800711F0/0x80071200`;
+- 3 and 4: geometry-dependent branches at `0x8006F4D0/0x8006F4EC), and opcode-14 handler branches `0x8006FE3C/0x8006FE54`;
+- 7: opposite-slot fallback at `0x8006F718`, gated by current block 41/42 and parent header halfword +0x3A == 0;
+- 24/25: recursive transition at `0x8006F3FC`, selected from current block-header byte +3;
+- 5/6/41/42: state-driven current-slot selection above;
+- 32: opposite-slot lookup result for mode 41.
+
+These are call-argument observations, not a proof all branches run in a given state. The remaining block-ID inputs come from transition arrays at main-state +0x14EE..+0x152D.
+
+### 36.4 Transition-array initialization and writer boundary
+
+Boot allocates a `0x9B164)-byte main-state block at `0x800175A4–0x800175B0`; `0x800175BC–0x800175CC` calls `0x800300F0` to zero it and stores the returned pointer at global `0x80066628`. Descriptor construction sets D+0x44 = state+0x14EE at `0x80017378` and D+0x48 = state+0x152E at `0x80017380`.
+
+Resource-1 setup installs the four A/B pointers:
+`O0+0x14D8 → state+0x14EE`,
+`O0+0x14DC → state+0x14FE`,
+`O1+0x14D8 → state+0x150E`,
+`O1+0x14DC → state+0x151E`.
+Each region is 8 halfwords.
+
+In resource-1, the three direct A-pointer loads are at `0x8006F730/0x80070208/0x800711A0`; the three B-pointer loads are at `0x8006F75C/0x80070224/0x800711A4`. The only stores through these pointer fields found in resource-1 are A0[0]=-1 at `0x8007121C`, A1[0]=-1 at `0x80071228`, B0[0]=1 at `0x80071234`, and B1[0]=1 at `0x80071240`.
+
+The boot executable has only two direct instruction references to immediates 0x14EE..0x152E, both ADDIU pointer constructions at 0x80017378/0x80017380; no direct data store to the list region was found. This is a bounded negative result, not a whole-program no-writer proof. Generic memory copies, computed aliases, and other overlays remain possible sources for list indexes 1..7.
+
+### 36.5 Confirmed / open
+
+**Confirmed:** opcode-20 dynamic block command target and its absence in the 38-family static corpus; state-driven current/opposite-slot mapping for modes 5/6/41/42; the directly observed block IDs listed in §36.3; zero-initialized state storage and resource-1's only four pointer-based writes to index zero.
+
+**Open:** any writer to transition-array indexes 1..7 through generic/indirect paths or other overlays; full valid domain of `object+0x14B2` beyond the four proven state modes; and global reachability of all 64 command-table blocks. Keep block IDs separate from XA selector IDs and opcode-1 DSE event indexes.
