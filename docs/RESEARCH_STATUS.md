@@ -4047,3 +4047,17 @@ New detail appended to docs/SEQ_HANDLE_CONFIG_13DB4.md.
 
 **Next:** trace outer trigger/cadence contexts for 0x8002A34C, 0x8002AB00 and 0x8002E340; then continue global descriptor/output table tracing.
 
+
+
+
+## 2026-12-10 SEQ follow-up — outer conditions for all five direct update call sites
+
+- Corrected routine boundary: the function previously abbreviated as 0x8002AB00 actually starts at 0x8002AAFC. Direct caller is 0x8002A808 at 0x8002A8F0. Its gate is object +0x14==0 and +0x0A==1; +0x0C counts down, and reaching zero sets +0x0A=1 and invokes 0x80013DB4(handle +0x10,0x14). The following eligible pass executes 0x80013F40 at 0x8002AB3C.
+- 0x8002A394 path is now bounded to 0x800275A4 -> 0x80029BD8 -> 0x8002A34C -> 0x80013F40. The +0x08 comparisons for 0x2A/0x2E/0x32 alter local argument/flag values in that branch; they are not described as an exhaustive list of call-enabling states.
+- The five direct 0x8002E098 branches are selected by dispatcher table 0x8001148C for object +0x08 values 0x16, 0x17, 0x28, 0x2B and 0x33. The actual calls are at 0x80028E08, 0x80028E30, 0x80028E88, 0x80028EBC and 0x80028EE4.
+- 0x8002E098 calls 0x8002E340 only when object +0x0A==0 and +0x06==1. The terminal routine performs the third state-driven 0x80013F40 call at 0x8002E35C.
+- The three state-driven 0x80013F40 routes are additional SEQ update traversals, separate from the nominal 50 Hz registered Timer 2 route. Their outer invocation cadence remains open; 0x28/0x26 have no universal wall-clock duration.
+- Full evidence and instruction addresses: docs/SEQ_HANDLE_CONFIG_13DB4.md, §14. Existing VAB/SEQ progress remains 70.8% and normalized aggregate remains 75.5%; no denominator change.
+
+**Next:** trace outer registration/invocation of 0x800275A4 and 0x80028C94; then descriptor/output table producers and consumers for 0x8007B770, 0x8007B790 and 0x8007B792.
+
