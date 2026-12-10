@@ -4378,3 +4378,14 @@ Detailed evidence and instructions: `docs/RUSSIAN_FONT_SUPPORT.md` §17 and `doc
 - EPICA repack/unpack: 702 resources verified, only ID5 changed, re-unpacked ID5 byte-identical; outer file remained 46,120,960 bytes. Test EPICA SHA `97eb0e054f39529f9f31bb252aff543598d219c5e86cdac59e194987c9826eee`; ID5 SHA `401eadde37da32d68ca65ed431744473a2f6c2ebc9fbd2bfdf70fcbb38fd04bb`.
 - This proves the proposed metric/resource layout is structurally compatible with the original container and buffer. It does not validate the temporary width values, actual glyph art or in-game rendering. The real 66 glyphs and their advance values are still open.
 - Details: `docs/RUSSIAN_FONT_SUPPORT.md` §17–17.1 and latest durable resume point in `docs/HANDOFF.md`.
+
+## 2026-12-10 proportional Cyrillic renderer patcher implemented
+
+- The renderer-width mechanism is now implemented in tools/font/apply_ru_font.py. It keeps the 12×13 bitmap/draw cell and changes the pen advance only.
+- Original SLPS_014.65 hash is c36a188db515e05cbd86a70b61e787276edfdbcc234e5783dffb7795ba24782a. File offset 0xF824 already checks index < 752; patch offset 0xF82C / VA 0x8001F02C changes from bytes 18 01 62 29 (index < 280) to F0 02 62 29 (index < 752). The test output differs in exactly two bytes.
+- ID5 expands to 0xEF40. Header: 0x18 / 0x3818 / 0xD418 / 0xD708 / 0xDB08 / 0xEF40. Original 280 English metrics remain byte-identical; indices 280–751 default to 12; 66 Russian entries are read from a separate explicit metric CSV. Secondary ID5 data is preserved byte-for-byte; 0xF000 allocation has 0xC0 bytes remaining.
+- Added tools/font/RU_CP932_66_metrics.csv (blank values to be filled) and tools/font/README_PROPORTIONAL_RU.md. Every advance must be explicitly 1–12; the value is pen movement, not visible ink width.
+- Ran the new patcher with 66 synthetic glyphs and temporary test advances. EPICA pack/unpack succeeded; all 702 active expanded resources and resource 10's one-byte sidecar tail matched the patched working directory; ID5 re-unpacked byte-identically. Outer EPICA remained 46,120,960 bytes.
+- Test hashes: EPICA 4f52204553aa6315c41c8cfc8becefed104a9104e05fe93df03e0d55a2d86aed; ID5 d26a0ad719cc67ef74a1c80dc1764fa0b903b65aac418281cf0f731818b99a5c; patched EXE be8f9f20a97c46b5d1a1e51481acfca334e893a6c565b43b8e9b73c51a55b330.
+- This is a structural/tool validation only. The temporary metric values are not real Russian widths; no final artwork or emulator result was used.
+- Font-specific next step: use the user's completed target BMP and choose the 66 advance values in the metrics CSV, then build and test mixed Latin/Russian strings and line wrapping. Do not spend time reassigning source crop names to letters for this width-path task.
