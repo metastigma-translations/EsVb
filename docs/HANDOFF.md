@@ -4154,3 +4154,5 @@ This supersedes CP932_Russian_Font_Photoshop_Pack_FULLGRID.zip and every earlier
 - EPICA pack/unpack succeeded; all 702 active expanded resources plus resource-10's one-byte tail were compared against the patched work directory; ID5 round-tripped byte-identically; outer EPICA remained 46,120,960 bytes. Test hashes are recorded in docs/RUSSIAN_FONT_SUPPORT.md §17.2 and docs/RESEARCH_STATUS.md.
 - Not done: final Russian BMP artwork, final 66 advance values, emulator/runtime test. Synthetic values are only fixtures and must not be used as approved widths.
 - Next: use the user's completed 176×120 target BMP and chosen values in RU_CP932_66_metrics.csv; run apply_ru_font.py to produce a separate EPICA/EXE pair; then test strings with narrow/wide letters, mixed Latin/Cyrillic, and wrapping. Leave crop splitter and source-image geometry untouched.
+
+- Wrap-guard invariant: line layout still checks a full 12-pixel draw quad after applying the per-letter pen advance. Keep that 12px check; only the pen increment is proportional.
