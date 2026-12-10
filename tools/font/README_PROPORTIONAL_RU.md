@@ -99,3 +99,8 @@ tools\font\APPLY_RU_FONT.bat "D:\Art\RU_66_GLYPHS_EDITED.bmp" "D:\Art\RU_CP932_6
 ```
 
 All BAT files resolve repository paths from their own location, so they can be launched by double-click from Explorer or from a terminal.
+
+
+## Glyph shadow
+
+Do not draw a gray shadow into the edited BMP. The original Japanese EXE creates the drop shadow at runtime while expanding each 1bpp glyph into its 4bpp cache. Both font descriptor initializers set the shadow flag at descriptor +0x1E to 1. The renderer adds a second-color pixel one position right and one row down; the font palettes contain light/dark grayscale pairs (and tinted pairs for other text colors). The Russian glyphs automatically use this existing path. Draw only the solid foreground glyph on black. This is a one-pixel generated shadow, not a blur or antialias fringe. See docs/RUSSIAN_FONT_SUPPORT.md §17.5 for addresses and byte evidence.
