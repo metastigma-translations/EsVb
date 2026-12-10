@@ -4271,3 +4271,13 @@ New detail appended to docs/SEQ_HANDLE_CONFIG_13DB4.md.
 - Raw pair validation uses dense ProgramAttr ordinal from +0x08, not physical slot. All pairs in 420 and 11 families address active, in-range ToneAttr records. Resource13's selector28 pair (11,1) is the exception: slot11 declares one tone, addressed record177 has key 0/0 and VAG ref0. It is an in-bounds dummy/reserved slot; intentional silence vs unreachable/stale selector remains unresolved.
 - Technical evidence: docs/SEQ_HANDLE_CONFIG_13DB4.md, §29. VAB/SEQ progress remains 70.8%, overall 75.5%; denominator unchanged.
 - **Next:** prove selector-28 reachability by tracing selector input from callers; map the dispatch source of 0x80020E78. Do not reopen BA5F/BA64/BA70 or VAG-to-SSA.
+
+
+## 2026-12-10 SEQ follow-up — overlay sound-wrapper callsites discovered
+
+- Expanded the caller census from base EXE to all four extracted EPICA overlays. Direct JAL 0x80020D38 sites: two in base EXE; resource0 at 0x80079ECC/0x8008836C; resource1 at 0x800708E0, 0x800712B8, 0x800840E4, 0x80084B5C, 0x8008570C, 0x800858C0, 0x80085BD0, 0x8009354C, 0x800935C8, 0x800936D0, 0x800937A0, 0x80094824, 0x80094B3C; resource3 at 0x80075B0C, 0x8007B978, 0x8008007C. Resource2 has none. Total across executable and overlays = 20.
+- Direct JAL 0x80020E78 sites found in resource0 at 0x800883E4 and resource3 at 0x80075B20; none in base EXE, resource1 or resource2.
+- Resource0's 0x8008836C/0x800883E4 helpers read tuple fields from object [0x8008FC8C] + cursor [object+0x8000+0x6B52] + offsets EB65/EB67/EB68. 0x8836C calls 20D38 and advances cursor 5; 0x883E4 calls 20E78, uses tuple byte EB69 to store returned handle in pointer table object+0x18B6C, then advances cursor 6.
+- Resource3 0x80075B20 is the upper branch of comparison signed [SP+0x9C] >= 0x18. Caller subtracts 0x18 and sends result to 20E78; selector 0..6 requires original value 0x18..0x1E. A1/A2 are both 0x7F. The containing function initializes SP+0x9C to zero at 0x80075690; later mutation/reachability is still open.
+- Full evidence: docs/SEQ_HANDLE_CONFIG_13DB4.md, §30. Progress remains 70.8% VAB/SEQ, 75.5% normalized aggregate; denominator unchanged.
+- **Next:** trace the resource0 event cursor-record producer and resource3 stack+0x9C source; enumerate remaining overlay A0 event-index sources and compare them against mode state, especially selector28.

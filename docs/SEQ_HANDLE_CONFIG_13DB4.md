@@ -1677,3 +1677,67 @@ The selector-28 row is therefore a real, in-bounds reserved ToneAttr slot but no
 - The incoming dispatch path to wrapper 0x80020E78 remains unresolved.
 
 **Next:** trace the value that reaches the selector argument at the two callers of 0x80020D38 and the selector input to 0x80020E78; specifically establish selector-28 reachability. Keep the four VAB resource mappings, BA5F/BA64/BA70, and VAG-to-SSA chain closed unless new contradictory machine-code evidence appears.
+
+
+## 30. Overlay callers of DSE sound wrappers and the first reachable 0x20E78 paths (2026-12-10)
+
+Previous callsite audits covered only the base PS-X EXE. A complete aligned JAL scan of the four extracted overlay code resources (EPICA IDs 0–3) adds direct callers in overlay code.
+
+### 30.1 Direct-JAL census across base EXE and overlays
+
+Direct calls to 0x80020D38:
+- Base EXE: 0x8001BE28, 0x8001C140 (two sites, already traced).
+- EPICA resource 0: 0x80079ECC, 0x8008836C (two sites).
+- EPICA resource 1: 0x800708E0, 0x800712B8, 0x800840E4, 0x80084B5C, 0x8008570C, 0x800858C0, 0x80085BD0, 0x8009354C, 0x800935C8, 0x800936D0, 0x800937A0, 0x80094824, 0x80094B3C (13 sites).
+- EPICA resource 2: no direct site.
+- EPICA resource 3: 0x80075B0C, 0x8007B978, 0x8008007C (three sites).
+
+Total: 20 direct JAL sites to 0x80020D38 in the base EXE plus the four extracted overlays.
+
+Direct calls to 0x80020E78:
+- Base EXE: none found.
+- EPICA resource 0: 0x800883E4.
+- EPICA resource 1 and 2: none found.
+- EPICA resource 3: 0x80075B20.
+
+Thus 0x80020E78 is not an unreferenced helper: there are two direct overlay JALs. This establishes code-level reachability into its wrapper, but not that either branch is reached for a particular runtime input.
+
+### 30.2 Resource-0 cursor-driven sound records
+
+The two adjacent resource-0 helpers use a runtime object pointer loaded from word [0x8008FC8C]. The event cursor is the halfword at object+0x8000+0x6B52.
+
+At 0x8008836C:
+- A0, A1 and A2 are bytes at object+cursor+0xEB65, +0xEB67 and +0xEB68, respectively.
+- It calls 0x80020D38, then advances the cursor by 5 at 0x8008837C–0x80088380.
+
+At 0x800883E4:
+- It reads the same three byte positions from the current cursor and calls 0x80020E78.
+- It then reads a fourth byte at object+cursor+0xEB69, uses it as an index into a pointer table at object+0x18B6C, and stores the returned value from 0x80020E78 at that pointer slot (0x800883EC–0x80088414).
+- It advances the cursor by 6 at 0x80088420–0x80088424.
+
+The neighboring calls therefore share a cursor-indexed record layout but use distinct wrapper paths and record lengths (5 versus 6 bytes). The bytes are runtime-object data; their individual values and producer are not named by this caller trace.
+
+### 30.3 Resource-3 split between DSE event-index families
+
+At 0x80075B00, resource-3 code compares signed halfword [SP+0x9C] against 0x18:
+- If it is below 0x18, 0x80075B0C calls 0x80020D38 with that value unchanged.
+- Otherwise, it subtracts 0x18 at 0x80075B1C and calls 0x80020E78 at 0x80075B20.
+- Both calls pass A1=A2=0x7F (the move in the delay slot at 0x80075B24).
+- Since 0x80020E78 itself accepts only selector values 0..6, its caller-side input for the second branch must be 0x18..0x1E inclusive. The call site therefore implements a distinct selector band mapped to 0..6.
+
+The containing function begins at 0x8007557C. It initializes [SP+0x9C] to zero at 0x80075690. The subsequent path to the comparison is confirmed, but whether any later operation or indirect callback writes a nonzero value into that stack slot is not yet established. Do not mark the 0x18..0x1E branch as runtime-reached solely from the presence of the direct JAL.
+
+### 30.4 Confirmed / open
+
+**Confirmed:**
+- There are 20 direct JAL call sites to 0x80020D38 across the base EXE and overlays 0, 1 and 3.
+- There are two direct overlay JAL call sites to 0x80020E78: resource-0 0x800883E4 and resource-3 0x80075B20.
+- Resource-0 call 0x800883E4 takes a three-byte selector/parameter tuple from a cursor-indexed object record, reads a fourth table-index byte, stores the returned value in a pointer table, and advances the cursor by six.
+- Resource-3 call 0x80075B20 is selected by a signed input value at least 0x18; it maps the value down by 0x18 and calls wrapper selector 0..6, with A1/A2=0x7F.
+
+**Open:**
+- The producer and runtime contents of resource-0 object fields at +0xEB65..+0xEB69 and the pointer table at +0x18B6C.
+- Whether resource-3 function 0x8007557C ever changes its initialized local [SP+0x9C] before the 0x18 threshold check.
+- The other overlay event-index producers and whether any path sends selector 28 to 0x80020D38 while DSE mode 1 is active.
+
+**Next:** trace the producer of the resource-0 cursor records and the resource-3 [SP+0x9C] value; then map each remaining overlay 0x80020D38 A0 source and the DSE mode at the call. Specifically test whether selector 28 is ever issued. Keep §§21–22's closed VAG-to-SSA chain fixed.

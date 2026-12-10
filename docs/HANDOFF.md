@@ -4041,3 +4041,13 @@ This supersedes CP932_Russian_Font_Photoshop_Pack_FULLGRID.zip and every earlier
 - Resource420 and resource11 pair families validate against populated ToneAttr rows; selector arrays are recorded in §27 and validated in §29.
 - Evidence: docs/SEQ_HANDLE_CONFIG_13DB4.md §29. Progress 70.8% / 75.5%.
 - **Next:** trace the source of selector values at both callers of 0x80020D38 and the unknown dispatcher into 0x80020E78. Specifically establish whether selector28 can occur. Keep VAG-to-SSA closed.
+
+
+## 2026-12-10 durable resume point — overlay sound-wrapper callers found
+
+- Base and overlays now have 20 direct JAL sites to 0x80020D38; resource0 contributes 0x80079ECC/0x8008836C, resource1 contributes 13 sites (listed in §30), resource3 contributes 0x80075B0C/0x8007B978/0x8008007C; resource2 none.
+- 0x80020E78 has two direct overlay JALs: resource0 0x800883E4 and resource3 0x80075B20. It is therefore not a dead/unreferenced routine.
+- Resource0 0x883E4 reads selector/parameters from object [0x8008FC8C] + cursor [object+0x8000+0x6B52] + offsets EB65/EB67/EB68, uses EB69 as result-pointer-table index, then advances cursor by six. 0x8836C uses same event tuple and 20D38, cursor +=5.
+- Resource3 0x75B20 follows signed [SP+0x9C] >= 0x18; A0 becomes input-0x18, A1/A2=0x7F. Wrapper range demands original input 0x18..0x1E. The containing function zero-initializes SP+0x9C at 0x75690; later writes/reachability are open.
+- Evidence: technical doc §30. VAG-to-SSA and BA5F/64/70 mappings remain closed.
+- **Next:** find writer/source of resource0 cursor records and SP+0x9C; complete caller A0 census in resource1/3; determine if DSE mode1 selector28 is reachable. Do not reopen closed VAG-to-SSA.
