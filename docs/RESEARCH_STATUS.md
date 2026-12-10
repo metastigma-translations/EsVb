@@ -4351,3 +4351,19 @@ New detail appended to docs/SEQ_HANDLE_CONFIG_13DB4.md.
 - Synthetic output SHA-256: `a48a1a2d028cf3aee960cbca905e7570e975b6d18882c640d1df0f7fc3fa01c4`.
 - This validates the insertion/repack mechanics, not real glyph appearance. Source 16×15 art still needs adaptation to target 12×13 and an explicit source-crop-to-letter map.
 - Evidence: `docs/RUSSIAN_FONT_SUPPORT.md` §15.6. Source slicing remains unchanged.
+
+
+## 2026-12-10 correction — measured Latin glyph advance and proportional Cyrillic plan
+
+**Confirmed from the original executable and original EPICA/ID5:**
+
+- Parser `0x8001F1CC` remaps one-byte Latin through the in-EXE pair table at `0x8005A8C8`. Effective base correction: `LUI 0x8006; ADDIU -0x5737` = `0x8005A8C9`; the previous `0x8006A8C9` value and alleged overlap with `0x8006A928` are withdrawn.
+- ASCII `i` (0x69) maps at index 65 to bytes `82 89` in the original executable (file offset `0x4B14A)). That CP932 pair maps to ID5 index 260 / glyph ID 93. Its original width byte is 4 at ID5 offset `0xCE68`; English lowercase `i` therefore advances 4 pixels.
+- Other verified metrics: `I` 8, `A` 10, `a` 8, `m` 12. The 280-byte original advance table is ID5 `0xCD64–0xCE7B`, reached through header `+0x08`.
+- Cyrillic CP932 indices 564–644 currently take the fixed 12-pixel branch. A bitmap-only 66-glyph insertion therefore does not match the proportional English spacing.
+
+**Proposed, not implemented:** expand the active advance table from 280 to 752 bytes, preserve the original first 280 bytes, set untouched entries 280–751 to 12, and put selected RU per-letter advances at indices 564–644. Patch PS-X EXE VA `0x8001F02C` compare immediate from `0x0118` to `0x02F0` (bytes `18 01 62 29` → `F0 02 62 29`). The existing upper bound at `0x8001F024` is already 752, so other characters retain their old 12-pixel advance by default.
+
+Proposed ID5 result after bitmap and width-table expansion: table start `0xD418`, secondary map `0xD708`, secondary bitmap `0xDB08`, resource end `0xEF40`, within the existing `0xF000` buffer by 0xC0 bytes. Header +0x0C/+0x10/+0x14 must be updated. Per-letter RU advances, importer changes, EXE patch, structural round-trip and emulator test remain open.
+
+Detailed evidence and instructions: `docs/RUSSIAN_FONT_SUPPORT.md` §17 and `docs/HANDOFF.md` latest durable resume point.
