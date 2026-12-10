@@ -114,7 +114,7 @@ Independent decode of the original EPICA resource 6 confirms:
 - first six little-endian dwords: [0x18, 0x3818, 0x6FF4, 0x6FF4, 0x6FF4, 0x6FF4].
 The first two offsets are positive, so the 0x80085FAC relocation branch is taken for this resource. The resource format is already documented as a 7,168-entry halfword table at +0x18 and 550 26-byte glyph bitmaps from +0x3818. This establishes that Resource 1 consumes the W_FONT buffer and relocates its first two resource-relative offsets.
 
-**Boundary of the conclusion:** this closes the earlier claim that resource ID 6 had no runtime consumer. It does **not** yet prove that this descriptor is the game's primary text renderer, that the second pointer is used for a particular screen, or that its derived tables are eventually uploaded to VRAM. Those are downstream semantic/draw-path questions and remain open.
+**Boundary of the conclusion at this point in the investigation:** this closes the earlier claim that resource ID 6 had no runtime consumer. The downstream glyph-table/bitmap consumers and VRAM upload are now traced in §7. This still does **not** prove that this is the game's only or primary text renderer, nor identify the particular screen/message served by every caller; those semantic/draw-submission questions remain open.
 
 ## 5. Resource-1 map-cell pointer helper 0x80080F10
 
