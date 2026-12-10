@@ -878,3 +878,42 @@ The registration call in the asynchronous subsystem at 0x80050F64 passes channel
 
 **Open:** whether slot 7 is intentionally used as a non-hardware software sentinel by some unexamined/dynamic path, whether the callback can be invoked via an external path, and why this request subsystem pairs it with an event callback whose only located dispatcher ignores that slot. Do not describe it as a seventh hardware DMA channel.
 
+
+
+### 7.25 Callback 0x8005254C is an asynchronous request completion pump
+
+The function registered by the asynchronous request setup at software callback slot 7 has its own internal work queue and completion-notification logic. It is not a hardware DMA channel handler. Its control flow is directly visible in the original PS-X EXE.
+
+#### 7.25.1 Separate four-entry callback stack
+
+- Global counter/index: 0x80063950. Initializer 0x800529D0 stores -1 there. Helper 0x80052AD4 returns the sign bit of this word, i.e. 1 when the counter is negative/empty and 0 while it is nonnegative.
+- Function-pointer table: 0x8006BD38, four dwords. Record/context table: 0x8006BCF8, four records of 0x10 bytes each.
+- Enqueue helper 0x800529E0 increments the global index; it rejects values for which the new index is >=4, reports the error through the diagnostic logger, and returns without adding work. For a valid index it stores that index in 0x80063950 and initializes callback pointers for all active slots from the new top down to slot 0 with the incoming function pointer. It clears the +0x0C word in each corresponding 0x10-byte record.
+- Processing helper 0x80052A60 returns immediately if the global index is negative. Otherwise it loads the callback pointer from 0x8006BD38 + 4*index and calls it indirectly with A0 = 0x8006BCF8 + 0x10*index (the corresponding 16-byte context record). If that callback returns nonzero, the helper decrements the global index by one; if it returns zero, the current slot remains active for another processing pass.
+- Therefore the structure is a bounded four-slot LIFO work stack whose callbacks are stepped until each returns a nonzero completion result. Do not conflate this with the GPU/DMA callback table at 0x80062EF8.
+
+#### 7.25.2 Completion pump 0x8005254C
+
+- Entry 0x8005254C, return 0x800525D0.
+- It calls 0x80052AD4 first; if the four-slot work stack is empty, it returns immediately.
+- Otherwise it calls 0x80052A60 once, then checks 0x80052AD4 again. If work remains, it returns without completing the outer request.
+- When the work stack becomes empty:
+  - sets global request flag 0x8006BC70 (C068+8) to 1;
+  - copies global request state 0x8006BC68 (C068+0) to 0x8006BCB8;
+  - copies 0x8006BC6C (C068+4) to 0x8006BCBC;
+  - clears C068+0 and C068+4;
+  - reads user completion callback pointer at 0x8006BCA8;
+  - if nonzero, calls it indirectly with A0 = address 0x8006BCB8 and A1 = address 0x8006BCBC.
+- This is a completion-notification pump: one internal work callback is advanced per invocation, and the outer async operation is marked complete only after the four-slot stack is empty. The outer user callback is optional.
+
+#### 7.25.3 Relationship to software callback slot 7
+
+- Setup 0x80050F2C initializes request state, builds its request resources through 0x80052BB4, then registers 0x8005254C with callback index 7 via 0x800421F4.
+- Stop/wait helper 0x80050F7C waits for C068+0 to become zero, unregisters index 7, and calls cleanup 0x80052DCC.
+- The callback function's work is now established as asynchronous stack pumping and completion notification. However, the only hardware DMA dispatcher located so far processes indexes 0..6 and does not read DMA callback slot 7 (§7.24).
+- Consequently, the callback's semantic role is clear, but the path that actually invokes it is still unresolved. Do not claim that the hardware DICR dispatcher calls it. This keeps the slot+4 A(72h) method-pointer anomaly and software index-7 anomaly distinct.
+
+**Confirmed:** four-entry callback stack addresses and stride; counter semantics; enqueue limit of four; callback-step return convention; 0x8005254C's empty-stack completion path, state transfers, and optional user callback arguments.
+
+**Open:** writer/producer of each 16-byte task context and exact meanings of its four words; what the internal callback functions do; the runtime path that invokes 0x8005254C despite the hardware DMA dispatcher excluding slot 7; which outer caller installs the optional callback at 0x8006BCA8.
+

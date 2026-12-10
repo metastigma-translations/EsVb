@@ -4435,3 +4435,13 @@ This supersedes CP932_Russian_Font_Photoshop_Pack_FULLGRID.zip and every earlier
 - DMA interrupt handler 0x80042A2C loops index<7 and loads callback slots0..6 only; table slot7 is not read by that handler. No other callback-table consumer was located in the original static image.
 - **Next:** trace the asynchronous request subsystem around 0x80050F2C/0x80050FC4 and callback 0x8005254C to find how completion is actually signalled. Keep the distinction between DMA channels0..6 and software callback slot7.
 
+
+
+## 2026-12-11 handoff — asynchronous request completion pump decoded
+
+- 0x8005254C pumps a separate four-slot LIFO task stack (counter 0x80063950; function table 0x8006BD38; 16-byte contexts at 0x8006BCF8). 0x80052A60 advances one callback; nonzero result pops the slot.
+- Once the stack is empty, 0x8005254C sets C068+8, copies C068+0/+4 to 0x8006BCB8/BCBC, clears source fields, and calls optional completion callback at 0x8006BCA8 with pointers to the copies.
+- Setup 0x80050F2C registers this pump at callback index7. Stop/wait 0x80050F7C waits for outer completion, unregisters slot7, then cleans request resources.
+- Hardware DMA dispatcher still does not read slot7; actual invocation route is not proven. The software task stack is distinct from the DMA callback table.
+- **Next:** trace producers/initializers of the four task contexts and user callback C0A8; then find the actual path that advances 0x8005254C and review the request setup/cleanup code around 0x80052BB4/52DCC.
+

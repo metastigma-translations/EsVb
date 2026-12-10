@@ -4709,3 +4709,14 @@ Detailed evidence and instructions: `docs/RUSSIAN_FONT_SUPPORT.md` §17 and `doc
 - **Confirmed:** software slot 7 is registered/unregistered but not consumed by the hardware DMA dispatcher. **Open:** possible sentinel use or external/dynamic callback invocation; do not label it a real DMA channel.
 - Detailed evidence: audit §7.24.
 
+
+
+## 2026-12-11 checkpoint: asynchronous completion pump 0x8005254C decoded
+
+- 0x8005254C is a completion pump, not a hardware DMA channel handler. It checks a separate work stack driven by global 0x80063950.
+- Four callback pointers at 0x8006BD38; four 0x10-byte task contexts at 0x8006BCF8. Counter starts at -1; enqueue helper 0x800529E0 caps active slots at four and initializes their callback pointers. Step helper 0x80052A60 invokes one indexed callback with its 16-byte context and pops the index only when the callback returns nonzero.
+- 0x8005254C steps one callback per invocation. When the work stack becomes empty, it sets C068+8 (0x8006BC70), copies C068+0/+4 to 0x8006BCB8/+0xBC, clears the original fields, and optionally invokes user callback 0x8006BCA8 with pointers to those two copied words.
+- 0x80050F2C registers 0x8005254C at software callback index7 after calling 0x80052BB4 to set up request resources; 0x80050F7C waits for request state to clear, unregisters index7, then calls cleanup 0x80052DCC.
+- Distinction: this proves the completion semantics of 0x8005254C, but not its invocation path. Hardware DICR dispatcher 0x80042A2C still loops only over channels0..6 and does not read callback slot7.
+- Detailed trace: technical audit §7.25. Open: producer/source of each four-word context, meanings of their fields/internal callbacks, callback's actual dispatch mechanism, and writer of optional user callback at 0x8006BCA8.
+
