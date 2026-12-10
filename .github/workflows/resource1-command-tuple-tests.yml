@@ -1,0 +1,31 @@
+name: Resource-1 command tuple tests
+
+on:
+  push:
+    paths:
+      - "tools/japanese/scan_seq_command_tuples.py"
+      - "tools/japanese/tests/test_seq_command_tuples.py"
+      - ".github/workflows/resource1-command-tuple-tests.yml"
+  pull_request:
+    paths:
+      - "tools/japanese/scan_seq_command_tuples.py"
+      - "tools/japanese/tests/test_seq_command_tuples.py"
+      - ".github/workflows/resource1-command-tuple-tests.yml"
+  workflow_dispatch:
+
+jobs:
+  command-tuple-tests:
+    name: ${{ matrix.os }} / Python ${{ matrix.python }}
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest]
+        python: ["3.11"]
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: ${{ matrix.python }}
+      - name: Run resource-1 command tuple tests
+        run: python -m unittest discover -s tools/japanese/tests -p "test_seq_command_tuples.py" -v
