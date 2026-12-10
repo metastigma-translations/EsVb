@@ -209,7 +209,7 @@ It calls `0x80031348` with the rectangle and glyph-cache source pointer. The alr
 
 **Confirmed:** Resource-1 reads W_FONT, uses its first relocated pointer as a 16-bit character/code-to-glyph-ID table, uses its second relocated pointer as the 26-byte-per-glyph bitmap base, expands each glyph to a 112-byte cache cell, sequences string bytes into glyph records, and uploads contiguous cached glyph runs with `LoadImage` rectangles. This is a real glyph-atlas preparation/upload path, not merely an allocated but unread resource.
 
-**Still open:** the semantic names of descriptor fields and the special descriptor +0x1E mode; the exact text encoding label; the mapping from the five call sites to individual screens/messages; and the exact GPU primitive type and texture-page/draw semantics downstream of the now-confirmed ordering-table insertion path (§7.7).
+**Still open:** the semantic names of descriptor fields and the special descriptor +0x1E mode; the exact text encoding label; the mapping from the five call sites to individual screens/messages; and the downstream OT traversal/display invocation and exact draw ordering; which named screens/messages correspond to each wrapper call site. The GPU packet type and the page bits are resolved in §7.8.
 
 
 ### 7.6 Byte-pair index arithmetic: PS-X EXE helper 0x8001ED68
@@ -296,7 +296,7 @@ The resulting 20-byte layout is:
 | +16..+17 | width | 16 |
 | +18..+19 | height | 14 |
 
-GP0 command byte `0x64` is the variable-size textured rectangle/sprite command; with the 20-byte tag+command+XY+UV/CLUT+WH layout, these are `SPRT` packets. The two copies are separately initialized and one is selected at runtime by the value returned from `0x80034450`; do not assign a semantic name to that selector yet.
+GP0 command byte `0x64` is the variable-size textured rectangle/sprite command; with the 20-byte tag+command+XY+UV/CLUT+WH layout, these are `SPRT` packets. The two copies are separately initialized and one is selected at runtime by the value returned from `0x80034450`. That helper reads global halfword `0x8006819C`; its initializer `0x80033F44` sets it to 0, and function `0x80034630` toggles it with `sltiu old_value,1`, so the value domain is exactly 0/1 for this writer path. Its higher-level purpose remains unnamed.
 
 The selected halfword at slot-record+2 is used both to select the corresponding 44-byte layout record and as the index for the atlas-cell coordinates:
 `U = 16*floor(index/18)`, `V = 14*(index mod 18)`.
@@ -326,4 +326,18 @@ For the computed page parameter `0x3F`, the packed page fields correspond to X p
 
 **Confirmed from code:** W_FONT source table/bitmaps → 112-byte glyph cache cells → string/layout records → 16×14 GP0 0x64 SPRT packets with UV/CLUT/XY → selected GP0 E1 DR_TPAGE packet (`0xE100023F`) → both packet tags inserted into the ordering table.
 
-**Still open:** the semantic name and domain of the `0x80034450` selector; why two alternate sprite/TPage packets are maintained; the downstream OT traversal/display invocation and exact draw ordering; which named screens/messages correspond to each wrapper call site. The GPU packet type and the page bits are no longer open.
+**Still open:** the higher-level purpose of the binary selector at global `0x8006819C` (its observed value domain is 0/1 and it alternates); why two alternate sprite/TPage packet sets are maintained; the downstream OT traversal/display invocation and exact draw ordering; which named screens/messages correspond to each wrapper call site. The GPU packet type and the page bits are no longer open.
+
+
+### 7.9 Alternating packet selector source and bounds
+
+`0x80034450` is a leaf accessor: it returns signed halfword at global `0x8006819C`. The W_FONT initializer `0x80086178` saves this returned value and uses it in both pair offsets:
+- sprite tag: `record+4 + 20*selector`;
+- `DR_TPAGE` tag: `working+0x9C + 8*selector`.
+
+The direct writer/initializer evidence in the boot EXE:
+- `0x80033F44` stores zero to global `0x8006819C` during graphics-state initialization.
+- Function `0x80034630–0x8003468C` reads the current value at `0x80034660`; `sltiu value,1` at `0x8003466C` produces 1 when the old value is 0 and 0 when the old value is 1 (and the same formula maps any unexpected nonzero value to 0). The result is stored back at `0x8006819C` at `0x80034678`.
+- `0x80034450` reads the same global at `0x80034454`.
+
+Thus the selector's initialized/recurrent value domain is exactly `{0,1}` and the two packet copies are selected alternately by a one-bit state. The instructions prove the two-value alternation; they do not, on their own, establish whether this is specifically a display-buffer flip, an OT-buffer selector, or another graphics synchronization mechanism. Keep that semantic purpose open pending the consumer/call-sequence trace.
