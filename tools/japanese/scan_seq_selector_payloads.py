@@ -223,7 +223,7 @@ def render_report(rows: list[dict]) -> str:
         "The five early resources 0x1A6..0x1AE are LZSS-decoded here despite the manifest's raw/stored classification.",
         "Initializer: 0x80046BD4 consumes fields through resource +0x1E, then calls 0x80044144 at +0x1F.",
         "Search begins at +0x1F plus the initial 7-bit varint byte length; all 14 validated cursors start at +0x20.",
-        "B-family byte patterns are candidates only; full command-parser alignment is not emulated.",
+        "B-family byte patterns are candidates only; full command-parser alignment is not emulated. A secondary selector 0x06 may also be dispatched under cached B0 mode after a prior B-family command; this raw adjacent-pair scan does not count that form.",
         "Slot-28 selector route requires 0xB? 0x62 ('b'), then arg 0x0B.",
         "",
         "resource selectors       stored decoded  pBAV  delta  start  scanned  B?  b  c  06",

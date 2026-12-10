@@ -98,3 +98,68 @@ This is a raw census for the complete 14-resource family; only the first selecto
 ## 6. Next action
 
 Continue from the confirmed post-handler cursor 0x33 in resource 0x1A6. Emulate each next control/operand/helper transition, including timing remainder handling, until the closing raw candidate at 0x1C89 is reached. Record every byte consumed and each direct handler call. Do not infer reachability from raw matches alone.
+
+
+## 7. Confirmed cached-B0 selector-0x06 dispatch at resource 0x1A6
+
+This is a second actual handler path immediately following the proven selector-c command. It also explains why the raw scan for adjacent 0xB? 0x06 patterns reported zero even though selector 0x06 is executed here.
+
+### Input bytes and cursor
+
+After the B9 63 14 command at 0x2F:
+- 0x2F = B9 sets cached command mode record+0x16 = 0xB0.
+- 0x30 = 63 is the secondary selector c.
+- 0x31 = 14 is passed as selector-c argument.
+- 0x32 = 01 is consumed by helper 0x80044144; cursor advances to 0x33.
+
+The next stream bytes are:
+- 0x33 = 06;
+- 0x34 = 7F;
+- 0x35 = 01.
+
+### Cached-mode dispatch
+
+The byte at 0x33 is 0x06, whose high bit is clear. Therefore 0x80043D94 branches to its cached-mode dispatcher at 0x80043FB8 rather than treating 0x06 as a new high-nibble control byte.
+
+At 0x80043FB8, the parser reads record+0x16. It is still 0xB0, set by B9 at 0x2F. The B0 cached-mode branch at 0x8004405C–0x80044078:
+- loads the secondary dispatcher pointer from table slot 4 at 0x8006A938;
+- jumps to the common jalr at 0x80044110;
+- passes the current byte 0x06 as a2 in the delay slot at 0x80044078.
+
+Thus selector 0x06 reaches 0x80046684 through the cached-B0 path. There is no immediately preceding 0xB? byte at 0x32; that byte was already consumed as the selector-c helper.
+
+### Secondary handler and state transition
+
+At 0x80046684:
+- 0x800466D4 reads the next input byte 0x7F at resource offset 0x34 into the local argument register;
+- 0x800466D8–0x800466DC advances and stores the stream cursor to 0x35;
+- incoming selector a2=0x06 selects pointer-table slot 6 at 0x8006A940;
+- common dispatch at 0x8004685C calls the handler, and delay slot 0x80046860 moves 0x7F into a2.
+
+The selected handler is 0x80044DB4. Its exact branch:
+- 0x80044E44–0x80044E4C: tests record+0x1C == 1;
+- 0x80044E54–0x80044E5C: tests record+0x15 == 0;
+- both conditions are satisfied because the immediately preceding executed c/0x14 branch set +0x1C=1, while +0x15 was initialized to zero and has not been changed in between;
+- 0x80044E68: writes incoming argument 0x7F to record+0x1D;
+- 0x80044E6C: clears record+0x1C;
+- 0x80044E70: tail-jumps to 0x800451C8;
+- delay slot 0x80044E74: writes the previously read +0x1C value (1) to record+0x15.
+
+At 0x800451C8, helper 0x80044144 consumes byte 0x01 at resource offset 0x35, returns 10, and the handler stores that return to record+0x90 at 0x800451D0. The cursor is now 0x36.
+
+### Result and scanner limitation
+
+This confirms the following actual sequence in resource 0x1A6:
+
+1. B9 63 14 01 at 0x2F..0x32 executes selector-c/argument-0x14 handler 0x800456D4.
+2. The next byte 06 at 0x33, under cached mode record+0x16 == 0xB0, executes the secondary selector-0x06 handler 0x80044DB4.
+3. Its argument 7F is read at 0x34, causing the confirmed field transition:
+   - before: record+0x1C=1, record+0x15=0;
+   - after: record+0x1D=0x7F, record+0x1C=0, record+0x15=1.
+4. The helper byte 01 at 0x35 returns 10; the next cursor is 0x36.
+
+The prior byte-pattern census searched for secondary selector 0x06 only when it immediately followed a raw high-nibble 0xB? introducer. It therefore did not count this valid cached-mode form. Its zero 0xB? 0x06 result remains accurate for that exact byte pattern, but it is not evidence that selector-0x06 is absent from executed command paths. Future scans must distinguish fresh B-family introducers from secondary selectors dispatched by the cached mode in record+0x16.
+
+### Next action
+
+Continue the sequential trace from resource offset 0x36, where the next control byte is 0x99 and cached mode remains 0xB0. Trace the 0x90 high-nibble mode switch, its operands/helpers, and every subsequent cursor update until the closing B9 63 1E candidate at 0x1C89 is reached or disproved.

@@ -3799,3 +3799,26 @@ The prior checkpoint used 0x18 as the initial 7-bit helper offset. Re-reading th
 For the default global timing rate of 60 (initialized by 0x80044904 at 0x800449C0), the 0x80046BD4 arithmetic yields record+0x54=187. The initial elapsed amount is 10; after C3 adds 570, the accumulator is 580, leaving 393. The scheduler subsequently reduces the stored remainder 393 -> 206 -> 19 without moving the stream cursor, then resumes at 0x2F. The timing threshold may be altered by other rate-setting paths; this numerical example is specifically the default-60 case.
 
 Next: continue sequential emulation in resource 0x1A6 from confirmed post-handler cursor 0x33, through the remaining commands to the closing raw candidate at 0x1C89. The other 34 raw c candidates remain unclassified until their sequential parser paths are proven.
+
+
+## 2026-12-10 confirmed sequential path — cached-B0 selector-0x06 executes in resource 0x1A6
+
+### Confirmed byte path and dispatch
+
+Following the first proven selector-c command at resource offset 0x2F, the active parser mode remains record+0x16 = 0xB0. The next bytes are 06 7F 01 at offsets 0x33..0x35.
+
+- Byte 0x06 at 0x33 has its high bit clear, so 0x80043D94 dispatches through the cached-mode branch at 0x80043FB8.
+- The cached mode is still 0xB0; branch 0x8004405C–0x80044078 loads table slot 4 from 0x8006A938, calls secondary dispatcher 0x80046684 through 0x80044110, and passes current byte 0x06 as a2.
+- 0x80046684 reads argument 0x7F at offset 0x34, advances cursor to 0x35, selects slot 6 pointer at 0x8006A940, and dispatches to 0x80044DB4; delay slot 0x80046860 supplies a2=0x7F.
+- 0x80044DB4 sees record+0x1C==1 and record+0x15==0 from the preceding c/0x14 command. It stores 0x7F to record+0x1D at 0x80044E68, clears record+0x1C at 0x80044E6C, and sets record+0x15=1 in delay slot 0x80044E74.
+- Tail path 0x800451C8 calls 0x80044144; byte 0x01 at offset 0x35 is consumed, return 10 is stored at record+0x90 by 0x800451D0, and the stream cursor advances to 0x36.
+
+### Evidence significance
+
+This confirms that the previously documented cross-handler field transition is exercised by actual content in resource 0x1A6. It also establishes a limitation in the earlier raw byte-pattern census: it only searched for 0xB? 0x06 adjacent pairs. The actual 0x06 command occurs as a cached-B0 secondary selector after B9 has set record+0x16; therefore the raw scan's zero count for 0xB? 0x06 is not a no-selector-0x06 conclusion.
+
+### Updated open/closed ledger and next action
+
+- Closed: selector-c argument 0x14 in resource 0x1A6 sets the prerequisite fields; the following cached-mode selector 0x06 with argument 0x7F reaches 0x80044DB4 and performs the +0x1C/+0x1D/+0x15 transition.
+- Open: full sequential execution of the remaining stream through the closing candidate at 0x1C89; parser mode transitions and command lengths after cursor 0x36; whether other streams exercise the same pattern.
+- Next: continue from cursor 0x36 (0x99), trace the 0x90 mode path and subsequent handler calls, then reach the closing B9 63 1E candidate at 0x1C89.

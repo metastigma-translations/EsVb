@@ -3592,3 +3592,13 @@ This supersedes CP932_Russian_Font_Photoshop_Pack_FULLGRID.zip and every earlier
 - The timing wrapper may defer the next parser pass but does not change record+0; on the next eligible pass the parser reads B9 63 14 at 0x2F..0x31. Secondary selector 63 routes to 0x800456D4, argument 14; helper byte at 0x32 is 01, returns 10, and cursor is saved as 0x33.
 - This proves the first raw selector-c candidate in resource 0x1A6 is an executed command, not a byte-pattern accident.
 - Next: continue emulating resource 0x1A6 from cursor 0x33 to the closing candidate at 0x1C89, recording exact byte consumption, timing accumulation and direct handler calls.
+
+
+## 2026-12-10 durable resume point — cached-B0 selector-0x06 route proven in resource 0x1A6
+
+- The parser has executed B9 63 14 01 at offsets 0x2F..0x32; c/0x14 handler 0x800456D4 sets record+0x1C=1 and leaves cursor 0x33.
+- At cursor 0x33, byte 06 is not a fresh high-nibble control. It has bit7 clear, so 0x80043D94 dispatches through cached mode record+0x16==0xB0 at 0x80043FB8 -> 0x8004405C -> slot4/0x80046684.
+- 0x80046684 reads argument 7F at 0x34, routes selector06 to slot6 handler 0x80044DB4, and supplies the argument in a2.
+- 0x80044DB4 sees +0x1C=1 and +0x15=0, stores +0x1D=0x7F, clears +0x1C, and sets +0x15=1. Its helper at 0x800451C8 consumes byte 01 at 0x35, returns 10, and cursor becomes 0x36.
+- This proves the content exercises the previously inferred cross-handler field transition. It also explains why the earlier raw 0xB? 0x06 pattern scan missed this path; the selector06 is dispatched via cached-B0 mode rather than as an adjacent raw pair.
+- Next: continue sequential emulation from cursor 0x36, byte 0x99, and trace mode changes/handlers through the closing raw candidate at 0x1C89. Do not claim later candidates execute until individually reached by the cursor model.
