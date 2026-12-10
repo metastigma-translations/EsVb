@@ -1977,3 +1977,41 @@ The 0x1C absence is bounded to these 34 static main families. It does not yet ex
 **Confirmed:** the +0x14B5 byte is supplied by the second byte of opcode-1 tuples in the already-known 32-byte command records; no separate stream producer is needed for this path. Its value is unsigned. The third tuple byte supplies countdown+1.
 
 **Open:** enumerate optional-object code-byte families and their command blocks; trace which of the 64 blocks are actually selected for each runtime state; classify opcode-1 event indices to DSE table entries without inventing track names. The global reachability of mode-1 selector 28 is not closed by the static-main scan alone.
+
+## 35. Full resource-1 main + optional command-family census (2026-12-10)
+
+### 35.1 Close the optional-family gap from §34
+
+The optional-record bridge was already resolved by the 19 optional-template keys in `XA_SELECTOR_MANIFEST.md`. These keys are `00,02,03,04,07,0A,0B,10,11,13,17,19,1A,1B,1C,20,22,2A,2D`; each observed six-byte template has equal Q[0] and Q[1]. The union with the 34 main-list values is 38 distinct code bytes. The four optional-only families are 00 → 109/10A, 02 → 10D/10E, 03 → 10F/110, and 2A → 15D/15E.
+
+This closes the optional-family enumeration for the currently documented 29 direct six-byte-template callsites. It does not claim that arbitrary indirect template construction is impossible.
+
+### 35.2 Scan result
+
+Expanded `tools/japanese/scan_seq_command_tuples.py` from 34 to 38 families. It validates the 64-block table and every record boundary in all 38 companion resources, then scans both tuples at record+0x1A and record+0x1D.
+
+Original EPICA.BIN SHA-256: `cc3ad5580d3705cf428abd9058a35ffab08f8f61a61d2399e48874c789b5236e`.
+
+| Measure | Count |
+|---|---:|
+| Families / companion resources | 38 |
+| 64-entry blocks | 2,432 |
+| Command records | 18,828 |
+| Three-byte tuple positions | 37,656 |
+| Opcode 1 | 3,224 (2,808 slot 0 / 416 slot 1) |
+| Opcode-1 event parameter 0x1C | **0** |
+| Opcode 3 | 525 (305 slot 0 / 220 slot 1) |
+
+All opcode-3 operands are valid signed indexes 0..56. The observed selector histogram is: `0:3, 3:36, 11:1, 14:59, 15:86, 16:2, 19:2, 23:27, 25:27, 26:1, 27:1, 30:54, 32:28, 33:6, 35:1, 37:1, 38:1, 41:60, 42:27, 44:74, 48:25, 49:1, 50:1, 56:1`.
+
+The four optional-only families add 2,051 command records, 357 opcode-1 tuples and 58 opcode-3 tuples. The first-slot-only total 272 previously quoted for the 34 main families is superseded as a whole-command total: those 34 contain 467 opcode-3 tuples across both slots; the union of 38 contains 525.
+
+Notable correction: main families 0C and 2C each contain two opcode-3 tuples in slot 1, though their first tuple slot has zero opcode-3 commands.
+
+Detailed per-family records and selector IDs are in `docs/SEQ_OPTIONAL_COMMAND_TUPLE_AUDIT_2026-12-10.md`.
+
+### 35.3 Confirmed / open
+
+**Confirmed:** all 19 observed optional-template keys have their companion pair command tables included in the 38-family scan; no opcode-1 tuple carries DSE event index 0x1C in this static main/optional corpus. The 525 opcode-3 operands all fit the 57-entry selector map.
+
+**Open:** whether any dynamically synthesized or indirect code family lies outside these 38 static values; which of the 64 blocks are actually selected for each runtime state; which opcode-1 event indices reach the DSE dispatcher under their countdown/parent-state guards. The absence of 0x1C in this corpus narrows those questions but does not prove global unreachability.
