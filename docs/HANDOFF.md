@@ -4019,3 +4019,13 @@ This supersedes CP932_Russian_Font_Photoshop_Pack_FULLGRID.zip and every earlier
 - Raw EPICA VABs 11/13/420 all version 7: nPrograms vs nonempty-slot counts 5/5, 24/24, 26/26. Resource420 holes demonstrate compaction: slot8→ordinal7, slot13→11, slot27→25. All active raw +0x08 dwords start FFFFFFFF and are rewritten on load.
 - §25 argument mapping is corrected: A0 VAB handle; A1 physical ProgramAttr slot; A2 ToneAttr ordinal; A3 input key; stack arg5=0. See §28 for instruction and data evidence.
 - **Next:** trace population of the lookup area [0x8006AA48,0x8006B248), distinguishing callback-table entries from attribute lookup fields. VAG-to-SSA §§21–22 remain closed.
+
+
+## 2026-12-10 durable resume point — selector array signed addresses corrected
+
+- Wrapper LUI 0x8006 + ADDIU immediate must sign-extend. All five 0x80048974 callsite wrappers read static EXE bytes at 0x8005AA5C, AA8C, AAD0, AAF4, AB18, AB68, AB7C and AB88, not 0x8006AAxx. Exact file offsets and all pair/key/fallback values are in docs/SEQ_HANDLE_CONFIG_13DB4.md §27.
+- The actual runtime callback table at 0x8006AA48 is distinct: initialized/cleared by 0x80044904 and read as [base+0x40*A0+4*A1] callback pointers by 0x80045640.
+- The prior task to locate repopulation of 0x8006AA48 wrapper lookup fields is withdrawn; those arrays are not there.
+- Corrected 0x8004D5FC delay-slot interpretation: SW 0x8004D600 executes for every physical ProgramAttr slot; ordinal counter increments only when ProgramAttr+0 is nonzero. Empty slots receive the current count as an unused +8 value; active slots get compact ordinals.
+- Technical source §§27–28. Progress remains 70.8% / 75.5%.
+- **Next:** compare the static pair families with the three VAB records and determine which VAB handle/mode each wrapper uses. Keep VAG-to-SSA closed.

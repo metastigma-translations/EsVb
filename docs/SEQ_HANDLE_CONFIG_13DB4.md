@@ -796,7 +796,7 @@ Function 0x80048974 builds a scratch descriptor around base 0x8006BA62. The fiel
 | 0x8006BA74 | Derived by 0x80049A34 as 8 * u16[0x8006BA72] at 0x80049A64–0x80049A70 |
 | 0x8006BA76 | Derived scratch halfword from signed byte 0x8006BA5F and signed byte 0x8006BA64 |
 
-The specific 0x80020D38 caller paths at 0x8001BE28 and 0x8001C140 pass -1 for arguments 1 and 2. In the corresponding mode-0 path, 0x80020D38 resolves these values from byte lookup table 0x8006AAD0 + input index. The resolved second byte is passed as argument 7 to 0x80048974, where it is stored at 0x8006BA72.
+The specific 0x80020D38 caller paths at 0x8001BE28 and 0x8001C140 pass -1 for arguments 1 and 2. In the corresponding mode-0 path, 0x80020D38 resolves these values from byte lookup table 0x8005AAD0 + input index. The resolved second byte is passed as argument 7 to 0x80048974, where it is stored at 0x8006BA72.
 
 Function 0x80048974 also calls 0x8004D234 with the active VAB handle and a selector/index. That helper validates the handle and selector, then installs VAB-derived source pointers:
 - 0x8006BA44 receives a pointer taken from the handle-indexed pointer table based at 0x8006B978;
@@ -1311,7 +1311,7 @@ This makes the first four arguments concrete: handle slot, ProgramAttr index, To
 
 Wrapper 0x80020D38, branch when [0x8006659E] == 0 and selector A0 < 0x18:
 - A0 = halfword [0x8006659C] (handle slot).
-- A1/A2 = bytes at [0x8006AA5C + 2*selector] and +1.
+- A1/A2 = bytes at [0x8005AA5C + 2*selector] and +1.
 - A3 = 0x3C.
 - stack arg5 = 0; stack args 6/7 = sign-extended wrapper inputs A1/A2.
 
@@ -1321,17 +1321,17 @@ The wrapper is called directly at 0x8001BE28 and 0x8001C140. Both call sites pas
 
 The same wrapper 0x80020D38 has a second branch when [0x8006659E] == 1 and selector A0 < 0x22:
 - A0 = [0x8006659C].
-- A1/A2 = bytes from [0x8006AA8C + 2*selector] and +1.
-- A3 = byte [0x8006AAF4 + selector].
+- A1/A2 = bytes from [0x8005AA8C + 2*selector] and +1.
+- A3 = byte [0x8005AAF4 + selector].
 - stack arg5 = 0.
-- stack args 6/7 = sign-extended wrapper inputs. If either is -1, the wrapper replaces that input with byte [0x8006AAD0 + selector] before the call.
+- stack args 6/7 = sign-extended wrapper inputs. If either is -1, the wrapper replaces that input with byte [0x8005AAD0 + selector] before the call.
 
 The two direct incoming calls to the wrapper remain 0x8001BE28 and 0x8001C140; this second call site is a mode-dependent branch within it.
 
 ### 25.4 Call sites 0x80020EFC and 0x80020F30
 
 Wrapper 0x80020E78 reaches these only in mode [0x8006659E] == 0:
-- At 0x80020EFC, it requires selector A0 < 7; A0 = [0x8006659C], A1/A2 = bytes from [0x8006AB18 + 2*selector] and +1, A3 = 0x3C, stack arg5 = 0, and stack args 6/7 are sign-extended wrapper A1/A2.
+- At 0x80020EFC, it requires selector A0 < 7; A0 = [0x8006659C], A1/A2 = bytes from [0x8005AB18 + 2*selector] and +1, A3 = 0x3C, stack arg5 = 0, and stack args 6/7 are sign-extended wrapper A1/A2.
 - At 0x80020F30, a second attribute lookup is performed only when the wrapper selector equals 3. A0 = [0x8006659C], A1 = 0x17, A2 = 1, A3 = 0x3C, stack arg5 = 0, and stack args 6/7 are the same sign-extended wrapper A1/A2.
 
 No direct JAL to 0x80020E78, nor a literal 32-bit pointer to it, was found in the executable image. Its incoming dispatch source is therefore still open; the two contained 0x80048974 call sites and their branch conditions are confirmed.
@@ -1340,12 +1340,12 @@ No direct JAL to 0x80020E78, nor a literal 32-bit pointer to it, was found in th
 
 Wrapper 0x8002124C calls 0x80048974 when selector A0 < 8:
 - A0 = halfword [0x800665B0] (handle slot).
-- A1/A2 = bytes from [0x8006AB68 + 2*selector] and +1.
-- A3 = byte [0x8006AB7C + selector].
+- A1/A2 = bytes from [0x8005AB68 + 2*selector] and +1.
+- A3 = byte [0x8005AB7C + selector].
 - stack arg5 = 0.
-- stack args 6/7 both equal the selected value in $8: wrapper A1 unless it is -1, in which case $8 is loaded from [0x8006AB88 + selector].
+- stack args 6/7 both equal the selected value in $8: wrapper A1 unless it is -1, in which case $8 is loaded from [0x8005AB88 + selector].
 
-This wrapper has numerous direct callers; examples include 0x8001A63C (selector 5, input -1), 0x8001ACC0 (selector 0, input -1), 0x8001AD94 (selector 2, input -1) and 0x8001B070 (selector 0, input -1). The caller-specific table values remain external runtime data and are not decoded by this argument trace.
+This wrapper has numerous direct callers; examples include 0x8001A63C (selector 5, input -1), 0x8001ACC0 (selector 0, input -1), 0x8001AD94 (selector 2, input -1) and 0x8001B070 (selector 0, input -1). The caller-specific table values are fixed bytes in the loaded EXE image; their exact byte contents and file offsets are recorded in §27.
 
 ### 25.6 Confirmed / inferred / open
 
@@ -1359,7 +1359,7 @@ This wrapper has numerous direct callers; examples include 0x8001A63C (selector 
 
 **Open:**
 - The incoming dispatch path for wrapper 0x80020E78.
-- Semantic names and initialization sources for the runtime lookup tables at 0x8006AA5C, 0x8006AA8C, 0x8006AAF4, 0x8006AAD0, 0x8006AB18, 0x8006AB68, 0x8006AB7C and 0x8006AB88.
+- Semantic names and initialization sources for the runtime lookup tables at 0x8005AA5C, 0x8005AA8C, 0x8005AAF4, 0x8005AAD0, 0x8005AB18, 0x8005AB68, 0x8005AB7C and 0x8005AB88.
 - The semantic meaning of stack arguments 6/7.
 
 **Next:** the 0x36-byte row producer and +0x16 field are resolved in §26; ProgramAttr+0x08 is resolved in §28. Continue with lookup-table initializers and runtime values. Keep §§21–22's VAG header/sample-start/SSA mapping closed.
@@ -1420,58 +1420,91 @@ This resolves the apparent discrepancy in §23: its source is a runtime cache ro
 **Next:** trace the initializers/data sources for the lookup tables and validate the legal values/meaning of ProgramAttr+0x08 against all active VAB program records. Do not reopen the now-closed BA64/BA70 distinction or VAG-to-SSA chain.
 
 
-## 27. Runtime lookup addresses lie inside the cleared 32x0x40 callback table (2026-12-10)
+## 27. Address correction: attribute lookup tables are static EXE bytes at 0x8005AAxx (2026-12-10)
 
-Function 0x80044904 initializes SPU hardware and then clears a contiguous runtime table beginning at 0x8006AA48.
+The previous version of this section incorrectly treated the wrapper lookup addresses from §25 as 0x8006AAxx runtime addresses inside the callback-table clear range. That conclusion omitted the signed 16-bit immediate semantics of MIPS ADDIU. It is withdrawn and superseded here.
 
-### 27.1 Exact clear loop
+### 27.1 Effective address calculation
 
-At 0x80044990–0x800449BC:
-- The base is formed as 0x8006AA48 (LUI 0x8007 plus signed displacement -0x55B8).
-- The outer counter is initialized to zero and runs while it is below 0x20.
-- For each outer row, the code sets the inner pointer to row+0x3C and executes 16 word stores of zero, stepping -4 in the branch delay slot. Therefore each row covers offsets +0x00,+0x04,...,+0x3C.
-- The row base advances by 0x40; there are exactly 32 rows.
-- Total cleared interval: [0x8006AA48, 0x8006B248), 0x800 bytes.
+The wrapper instructions use LUI 0x8006 followed by ADDIU with an immediate whose high bit is set. ADDIU sign-extends that immediate before adding it. For example:
 
-### 27.2 Relationship to the attribute lookup addresses
+- 0x80020D7C: LUI $3,0x8006 -> 0x80060000.
+- 0x80020D80: ADDIU $3,$3,0xAA5C, encoded immediate 0xAA5C = -0x55A4 signed.
+- Effective address: 0x80060000 - 0x55A4 = **0x8005AA5C**, not 0x8006AA5C.
 
-Every address used as a table base in §25 lies inside this clear interval:
+The same applies to every table base used by the five-call-site wrapper paths in §25:
 
-| Lookup base | Offset from 0x8006AA48 | 0x40-byte row | In-row offset |
-|---:|---:|---:|---:|
-| 0x8006AA5C | +0x14 | 0 | +0x14 |
-| 0x8006AA8C | +0x44 | 1 | +0x04 |
-| 0x8006AAD0 | +0x88 | 2 | +0x08 |
-| 0x8006AAF4 | +0xAC | 2 | +0x2C |
-| 0x8006AB18 | +0xD0 | 3 | +0x10 |
-| 0x8006AB68 | +0x120 | 4 | +0x00 |
-| 0x8006AB7C | +0x134 | 4 | +0x14 |
-| 0x8006AB88 | +0x140 | 5 | +0x00 |
+| Effective VMA | ADDIU signed displacement | PS-X EXE file offset |
+|---:|---:|---:|
+| 0x8005AA5C | -0x55A4 | 0x4B25C |
+| 0x8005AA8C | -0x5574 | 0x4B28C |
+| 0x8005AAD0 | -0x5530 | 0x4B2D0 |
+| 0x8005AAF4 | -0x550C | 0x4B2F4 |
+| 0x8005AB18 | -0x54E8 | 0x4B318 |
+| 0x8005AB68 | -0x5498 | 0x4B368 |
+| 0x8005AB7C | -0x5484 | 0x4B37C |
+| 0x8005AB88 | -0x5478 | 0x4B388 |
 
-The read sites mapped in §25 therefore consume locations that are explicitly zeroed by this initialization pass. They are runtime state, not immutable literal tables embedded at those addresses.
+The loaded PS-X EXE image begins at VMA 0x80010000 with text size 0x54000, ending at 0x80064000. All addresses in this table lie inside that loaded image. The file-offset conversion used here is 0x800 + (VMA - 0x80010000).
 
-### 27.3 Dispatch-table read view
+### 27.2 Exact static bytes consumed by the wrappers
 
-Function 0x80045640 uses the same base as a two-dimensional word lookup:
-- It resolves a per-slot object pointer from [0x8006A9C8 + 4*A0].
-- It computes the object subrecord at pointer + 0xB0*A1 and checks byte +0x1B for 0x28.
-- For that mode, it loads the callback pointer from [0x8006AA48 + 0x40*A0 + 4*A1] and calls it with JALR when nonzero.
+The wrapper bounds establish these read lengths:
+- 0x80020D38 mode 0: 0x18 selectors, reading 24 pairs from 0x8005AA5C (48 bytes).
+- 0x80020D38 mode 1: 0x22 selectors, reading 34 pairs from 0x8005AA8C (68 bytes); fallback bytes from 0x8005AAD0 and key bytes from 0x8005AAF4.
+- 0x80020E78 mode 0: 7 pairs from 0x8005AB18 (14 bytes).
+- 0x8002124C: 8 pairs from 0x8005AB68 (16 bytes), key bytes from 0x8005AB7C and fallback bytes from 0x8005AB88.
 
-This proves that the cleared interval also serves as a 32-row by 16-word callback dispatch table for this code path. It does not establish that each lookup byte/halfword read in §25 is itself a callback pointer; those reads use different element widths and index arithmetic.
+Raw pair values are shown as (A1 physical ProgramAttr slot, A2 ToneAttr ordinal):
 
-### 27.4 Evidence boundary
+- 0x8005AA5C, 24 pairs:
+  (0,0), (0,1), (1,0), (2,0), (3,0), (4,0), (5,0), (6,0),
+  (8,0), (9,0), (10,0), (11,0), (11,1), (13,0), (13,1), (13,2),
+  (13,3), (14,0), (16,0), (17,0), (18,0), (19,0), (20,0), (27,0).
+
+- 0x8005AA8C, 34 pairs:
+  (0,0), (0,1), (0,2), (1,0), (1,1), (2,0), (2,1), (2,2), (2,3),
+  (2,4), (3,0), (3,1), (4,0), (4,1), (4,2), (5,0), (5,0), (6,0),
+  (6,0), (7,0), (8,0), (9,0), (10,0), (11,0), (12,0), (3,0),
+  (5,0), (8,0), (11,1), (3,1), (3,0), (13,0), (14,0), (15,0).
+
+- 0x8005AAD0, 34 fallback bytes:
+  72 72 72 7F 7F 7F 7F 7F 7F 7F 5C 7F 5F 5F 7F 57 20 57 7F 60 7F 7F 48 7F 58 64 6E 7F 7F 48 2E 7F 72 72.
+- 0x8005AAF4, 34 key bytes:
+  3C repeated for selectors 0..24, then 28 32 28 28 3C 3C 3C 3C 3C.
+- 0x8005AB18, 7 pairs:
+  (15,0), (21,0), (22,0), (23,0), (24,0), (25,0), (26,0).
+- 0x8005AB68, 8 pairs:
+  (0,0), (0,1), (1,0), (2,0), (3,0), (3,0), (4,0), (4,1).
+- 0x8005AB7C, 8 key bytes: 41 3C 3C 3C 3C 3A 3C 3C.
+- 0x8005AB88, 8 fallback bytes: 50 48 30 3C 32 28 50 50.
+
+The bytes are read directly by the wrapper instructions described in §25. This section records their values and call-argument role; it does not infer a higher-level name for every selector row or fallback byte.
+
+### 27.3 The separate runtime callback table really is at 0x8006AA48
+
+There is a different address calculation for the callback table:
+
+- At 0x80044990, LUI $3,0x8007 forms 0x80070000.
+- At 0x80044994, ADDIU $3,$3,-0x55B8 yields **0x8006AA48**.
+- 0x80044904's initialization clears 32 rows x 0x40 bytes in [0x8006AA48,0x8006B248).
+- 0x80045640 uses that same base as [0x8006AA48 + 0x40*A0 + 4*A1], loading a dword callback pointer and invoking it with JALR if nonzero.
+
+This callback dispatch area is a separate runtime RAM table. It is not the storage for any of the wrapper lookup arrays at 0x8005AAxx.
+
+### 27.4 Corrected evidence boundary
 
 **Confirmed:**
-- 0x80044904 clears 32 rows, each 0x40 bytes, at base 0x8006AA48; all eight §25 lookup bases fall inside this interval.
-- 0x80045640 reads 32x16 words from that base as indirect callback pointers in the 0x28 subrecord mode.
-- The §25 lookup locations are mutable runtime storage and their contents are zero after this clear loop.
+- All eight wrapper lookup bases from §25 are 0x8005AAxx static EXE-image addresses after correct ADDIU sign extension.
+- Their exact file offsets and values are listed in §27.1–§27.2.
+- The 0x8006AA48..0x8006B248 interval is separately cleared and read as a 32x16 callback-pointer table by 0x80044904/0x80045640.
+- The previous claim that the §25 lookup arrays were cleared at initialization, or needed post-init repopulation, was false and is withdrawn.
 
 **Open:**
-- Which later routine(s) repopulate these lookup locations after initialization.
-- Whether the different byte/halfword lookup views are overlaid views of the callback table or are populated by a separate phase using the same storage.
-- The semantic labels and valid value ranges for the fields of the runtime lookup/callback region; ProgramAttr+0x08 / BA5F is resolved in §28.
+- High-level semantic names for each selector group and the meaning of its fallback scalar/key values beyond their machine-code argument roles.
+- The dispatch source that reaches wrapper 0x80020E78 remains open as noted in §25.
 
-**Next:** find the post-initialization writer or bulk copy into the 0x8006AA48..0x8006B248 interval. Trace all paths that can set up callback pointers or populate the attribute lookup views, then test how these values relate to ProgramAttr+0x08. Do not equate the callback pointer view with the attribute lookup view without proof.
+**Next:** use the now-confirmed static selector pairs to cross-check active physical ProgramAttr slots and ToneAttr ordinals against each VAB header loaded by the relevant wrapper paths. Do not search for a runtime initializer for 0x8005AAxx; those values are already present in the EXE image. Keep the separate callback table and the closed VAG-to-SSA chain distinct.
 
 
 ## 28. ProgramAttr+0x08 is loader-generated compact active-program ordinal (2026-12-10)
@@ -1495,10 +1528,11 @@ At 0x8004D5C0, $18 is set to ProgramAttrBase. The loader then:
 - initializes compact active-program counter $16 to zero in the delay slot at 0x8004D5E8;
 - copies capacity to $6 and scans one 16-byte ProgramAttr slot at a time (pointer $3 advances by 0x10 at 0x8004D614);
 - reads the slot's byte +0x00 at 0x8004D5F4;
-- if +0x00 is zero, it skips the ordinal write;
-- if +0x00 is nonzero, the branch delay slot at 0x8004D600 executes the store-word instruction, writing the current 32-bit dense ordinal to ProgramAttr+0x08, and 0x8004D604 increments the ordinal.
+- the conditional branch at 0x8004D5FC is BEQZ, and the instruction at 0x8004D600 is its delay slot. The SW at +0x08 therefore executes for every physical slot, whether +0x00 is zero or nonzero;
+- if +0x00 is nonzero, control falls through to 0x8004D604 and increments the compact ordinal;
+- if +0x00 is zero, the branch skips that increment, but the delay-slot SW has still written the current compact ordinal to this empty slot.
 
-The assignment follows physical slot order but has no holes among active entries: first nonempty ProgramAttr record receives ordinal 0, second receives 1, and so on. It is not the physical slot number unless no preceding holes exist.
+For active slots, the stored value follows physical order but is compact: first nonempty ProgramAttr record receives ordinal 0, second receives 1, and so on. Empty slots are also written, but receive the current counter value without advancing it; their +0x08 bytes are not meaningful program ordinals and can duplicate the next active slot's ordinal. For example, an empty slot 7 and active slot 8 in resource 420 both receive 7.
 
 The same function computes ToneAttrBase as ProgramAttrBase + capacity*0x10 at 0x8004D5D8–0x8004D5DC and stores that pointer by VAB handle at 0x8004D620–0x8004D634. For the 128-slot VAB path, the ToneAttr table begins 0x800 bytes after ProgramAttrBase.
 
@@ -1534,7 +1568,7 @@ The EPICA.BIN directory contains exactly three raw resources whose first four by
 
 In all active records of all three raw headers, dword ProgramAttr+0x08 is FFFFFFFF before loading. The loader therefore replaces the disk placeholder with a valid dense ordinal at runtime.
 
-Resource 420 also proves why physical slot and dense ordinal cannot be conflated: physical slot 8 is the eighth active entry but receives dense ordinal 7; physical slot 13 receives ordinal 11; physical slot 27 receives ordinal 25. This matches the loader's skip-empty/increment-only-on-active algorithm.
+Resource 420 also proves why physical slot and dense ordinal cannot be conflated: physical slot 8 is the eighth active entry but receives dense ordinal 7; physical slot 13 receives ordinal 11; physical slot 27 receives ordinal 25. Empty slots are also written by the branch delay slot: slot 7 receives the current ordinal 7, and slot 12 receives 11, duplicating the next active slot's ordinal. This matches the loader's write-every-slot / increment-only-on-active algorithm.
 
 This raw-data validation is bounded to the three VAB headers embedded as direct raw resources in the supplied EPICA.BIN. It is independent of, and does not assume, the run-time contents of other dynamically loaded VABs.
 

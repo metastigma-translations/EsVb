@@ -4249,3 +4249,14 @@ New detail appended to docs/SEQ_HANDLE_CONFIG_13DB4.md.
 - This supersedes older status notes that described BA5F as an unexplained signed reserved byte or A1 as the ProgramAttr ordinal. Full instruction-level and raw-byte evidence: docs/SEQ_HANDLE_CONFIG_13DB4.md, §28.
 - Progress remains 70.8% VAB/SEQ and 75.5% normalized aggregate; denominator unchanged.
 - **Next:** trace repopulation of the runtime lookup views cleared by 0x80044904, separating callback dispatch words from byte/halfword attribute lookup fields. §§21–22 VAG-to-SSA remains closed.
+
+
+## 2026-12-10 correction — signed ADDIU lookup bases and ProgramAttr delay slot
+
+- Retracted the previous §27 conclusion that the attribute lookup bases were in runtime RAM at 0x8006AAxx. Wrapper calculations use LUI 0x8006 followed by signed ADDIU immediates, so the actual bases are 0x8005AA5C, 0x8005AA8C, 0x8005AAD0, 0x8005AAF4, 0x8005AB18, 0x8005AB68, 0x8005AB7C and 0x8005AB88. These are inside the loaded EXE image (load 0x80010000, text size 0x54000), with exact file offsets and table bytes in technical doc §27.
+- The true 0x8006AA48 runtime table is separate: LUI 0x8007 + ADDIU -0x55B8 at 0x80044990/44994; it is cleared as 32x16 dwords and later read as an indirect callback table by 0x80045640. It is not used by the attribute wrappers.
+- The 24/34/7/8 static selector pairs and corresponding key/fallback arrays were extracted from the EXE image and recorded in §27. This removes the previously planned but false “repopulate the wrapper lookup region” task.
+- Corrected the VAB loader's delay-slot interpretation at 0x8004D5FC–0x8004D604: SW at D600 is the BEQZ delay-slot instruction and therefore writes ProgramAttr+8 for every physical slot, including empty ones. D604 increments the compact counter only for nonempty slots. Empty slots receive a duplicate current ordinal and are not active program indices. Active slots still receive compact zero-based ordinals.
+- All preceding statements that empty slots skip the +8 write are superseded. Full correction and byte evidence: docs/SEQ_HANDLE_CONFIG_13DB4.md §§27–28.
+- Progress remains 70.8% VAB/SEQ and 75.5% normalized aggregate; denominator unchanged.
+- **Next:** cross-check the four static selector-pair families against the three VAB headers/resources and then map which handle/mode paths use each family. Do not reopen VAG-to-SSA or search for dynamic initialization of the static tables.
