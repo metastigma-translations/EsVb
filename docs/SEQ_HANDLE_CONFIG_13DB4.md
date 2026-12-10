@@ -141,8 +141,8 @@ After changing the two record halfwords, the function iterates global per-index 
 - signed loop limit is read from global byte 0x8006BA54;
 - active entries are selected by bit tests against global word 0x80062F58 (0x8004C550–0x8004C564);
 - for each active index, it calls 0x8004CAEC and derives two 16-bit outputs using current record +0x58/+0x5A and the per-index descriptor values;
-- the resulting halfwords are stored at 0x8007B790 + 0x10*index and 0x8007B792 + 0x10*index (stores at 0x8004C960 and 0x8004C978);
-- it ORs bits 0x03 into byte 0x8007B770 + index (0x8004C984–0x8004C998).
+- the resulting halfwords are stored at 0x8006B790 + 0x10*index and 0x8006B792 + 0x10*index (stores at 0x8004C960 and 0x8004C978);
+- it ORs bits 0x03 into byte 0x8006B770 + index (0x8004C984–0x8004C998).
 
 These are confirmed address/data relationships only. The semantic names of the per-index global tables and their output halfwords remain unassigned.
 
@@ -162,7 +162,7 @@ A full direct-JAL scan of the base executable did not find direct callers of 0x8
 
 Closed: the bit-0x20 handler decrements +0xA0; clears bit 0x20 on negative +0xA0; also clears bit 0x20 when the +0x58/+0x5A progression reaches the zeroed-boundary terminal branches; writes updated/zero boundaries through 0x8004C474; and updates per-index output arrays at the addresses above.
 
-Open: scheduler/callback cadence of 0x80043064; names/units for +0x4A/+0x4C/+0x48/+0x58/+0x5A/+0x9C/+0xA0; meaning of derived arrays at 0x8007B770 and 0x8007B790.
+Open: scheduler/callback cadence of 0x80043064; names/units for +0x4A/+0x4C/+0x48/+0x58/+0x5A/+0x9C/+0xA0; meaning of derived arrays at 0x8006B770 and 0x8006B790.
 
 Next: trace the upstream registration and indirect invocations of 0x80013B3C/0x80013F50, and the per-index descriptor/table writers consumed by 0x8004C474/0x8004CAEC. Preserve numeric values and field offsets until dataflow proves names.
 
@@ -246,7 +246,7 @@ Still open:
 
 Do not convert 42336, 600, 0x28 or 0x26 to frames, milliseconds, samples or seconds. The EXE proves stored numeric values and callback structure, but not the external API's time base. The values 0x28/0x26 remain updater parameters copied to +0x9C/+0xA0; their decrement count is the number of handler dispatches, not a proven wall-clock duration.
 
-**Next:** identify who populates the function table referenced by 0x80062EA4 (especially entry +0x08) and trace the five callers of 0x80013F40 to their outer scheduling/event contexts. In parallel, continue producer/consumer tracing for 0x8007B770, 0x8007B790 and 0x8007B792.
+**Next:** identify who populates the function table referenced by 0x80062EA4 (especially entry +0x08) and trace the five callers of 0x80013F40 to their outer scheduling/event contexts. In parallel, continue producer/consumer tracing for 0x8006B770, 0x8006B790 and 0x8006B792.
 
 
 
@@ -572,35 +572,35 @@ Closed in this pass:
 Still open:
 - The upstream event/loop cadence of owners 0x800275A4, 0x8002A808 and 0x80028C94.
 - The complete data/meaning of the object flags at +0x103 and the selector values passed to 0x800893EC.
-- Producers/consumers for per-index output arrays 0x8007B770, 0x8007B790 and 0x8007B792.
+- Producers/consumers for per-index output arrays 0x8006B770, 0x8006B790 and 0x8006B792.
 
-**Next:** trace the registration/outer invocation path for 0x800275A4 and 0x80028C94, then trace the producers and consumers of 0x8007B770/0x8007B790/0x8007B792. Keep the Timer 2 route and independent state-driven update routes separate.
+**Next:** trace the registration/outer invocation path for 0x800275A4 and 0x80028C94, then trace the producers and consumers of 0x8006B770/0x8006B790/0x8006B792. Keep the Timer 2 route and independent state-driven update routes separate.
 
 
 
 
 ## 15. Corrected per-index flag layout and queue consumer (2026-12-10)
 
-This section corrects the stride previously stated for the byte flags at 0x8007B770. The old expression 0x8007B770 + 0x10*i was wrong for this byte array. The instruction-level address calculation uses the unscaled index for flags and the index multiplied by 0x10 for the halfword payload rows.
+This section corrects the stride previously stated for the byte flags at 0x8006B770. The old expression 0x8006B770 + 0x10*i was wrong for this byte array. The instruction-level address calculation uses the unscaled index for flags and the index multiplied by 0x10 for the halfword payload rows.
 
 ### 15.1 Exact layout from writer 0x8004C474
 
 The indexed loop inside 0x8004C474 maintains two distinct address calculations:
-- payload row offset: index shifted left by 4, used for halfwords at 0x8007B790 + 0x10*index and 0x8007B792 + 0x10*index;
-- flag offset: the sign-extended index itself, used for byte 0x8007B770 + index.
+- payload row offset: index shifted left by 4, used for halfwords at 0x8006B790 + 0x10*index and 0x8006B792 + 0x10*index;
+- flag offset: the sign-extended index itself, used for byte 0x8006B770 + index.
 
-At 0x8004C934–0x8004C940, the code derives both the signed index and scaled index. The stores at 0x8004C960 and 0x8004C978 write the two derived halfwords to the +0x00 and +0x02 fields of the 16-byte row. The load/OR/store at 0x8004C97C–0x8004C998 uses the unscaled index to read and update byte 0x8007B770 + index, ORing bits 0x03.
+At 0x8004C934–0x8004C940, the code derives both the signed index and scaled index. The stores at 0x8004C960 and 0x8004C978 write the two derived halfwords to the +0x00 and +0x02 fields of the 16-byte row. The load/OR/store at 0x8004C97C–0x8004C998 uses the unscaled index to read and update byte 0x8006B770 + index, ORing bits 0x03.
 
 ### 15.2 Independent writers confirm the split stride
 
 Function 0x80049610 validates the index against 0x18 (24), then:
-- writes halfwords to 0x8007B792 + 0x10*index and 0x8007B790 + 0x10*index;
-- reads and writes the flag byte at 0x8007B770 + index;
+- writes halfwords to 0x8006B792 + 0x10*index and 0x8006B790 + 0x10*index;
+- reads and writes the flag byte at 0x8006B770 + index;
 - ORs 0x03 into that byte.
 
 Function 0x80049720 independently performs the same address split:
 - computes index*0x10 for the two halfword fields at row offsets +0x00/+0x02;
-- uses the unscaled index for the flag byte at 0x8007B770 + index;
+- uses the unscaled index for the flag byte at 0x8006B770 + index;
 - ORs 0x03 into the selected byte.
 
 These functions validate the 24-entry bounds and independently corroborate that the two arrays do not share a stride.
@@ -614,8 +614,8 @@ Function 0x8004A204 has two direct base-EXE callers:
 At 0x80043064, global word 0x8007A9BC is checked first. If it already equals 1, the traversal branches around the queue consumer to 0x800432A4. Otherwise, it stores 1 to 0x8007A9BC and calls 0x8004A204. Thus the usual traversal consumes pending indexed actions before walking the allocated SEQ slots/subrecords, while the guard prevents re-entering this queue-consumption section.
 
 The queue-consumer loop begins at 0x8004A460:
-- flag pointer starts at 0x8007B770;
-- payload pointers start at 0x8007B790 and offsets +0x02, +0x04, +0x06, +0x08, +0x0A;
+- flag pointer starts at 0x8006B770;
+- payload pointers start at 0x8006B790 and offsets +0x02, +0x04, +0x06, +0x08, +0x0A;
 - it iterates 24 indices, incrementing the flag pointer by 1 and each payload pointer by 0x10.
 
 For each selected index, it examines these flag bits and copies numeric fields from that index's 16-byte payload row into a stack packet:
@@ -624,9 +624,9 @@ For each selected index, it examines these flag bits and copies numeric fields f
 - flag 0x08: ORs 0x80 into the action mask; copies row +0x06, shifted left by 3, to packet +0x2C;
 - flag 0x10: ORs 0x6000 into the action mask; copies row +0x08 and +0x0A to packet +0x4A and +0x4C.
 
-When the constructed action mask is nonzero, it calls 0x80050524 with the packet address (stack+0x10). It then clears the current flag byte at 0x8007B770 + index and advances to the next index.
+When the constructed action mask is nonzero, it calls 0x80050524 with the packet address (stack+0x10). It then clears the current flag byte at 0x8006B770 + index and advances to the next index.
 
-This proves that 0x8007B770 is a 24-byte dense pending-flag array, while the data rows beginning at 0x8007B790 have a 0x10 stride. The action bits and payload fields are preserved as numeric fields; semantic names are still open.
+This proves that 0x8006B770 is a 24-byte dense pending-flag array, while the data rows beginning at 0x8006B790 have a 0x10 stride. The action bits and payload fields are preserved as numeric fields; semantic names are still open.
 
 ### 15.4 Downstream packet consumer 0x80050524
 
@@ -646,15 +646,15 @@ The downstream structure is identified in §16 as the PS1 SPU voice-register blo
 
 | Array / row | Address for index i | Stride |
 |---|---|---:|
-| Pending flag byte | 0x8007B770 + i | 1 byte |
-| Payload halfword 0 | 0x8007B790 + 0x10*i | 0x10 |
-| Payload halfword 1 | 0x8007B792 + 0x10*i | 0x10 |
-| Payload halfword 2 | 0x8007B794 + 0x10*i | 0x10 |
-| Payload halfword 3 | 0x8007B796 + 0x10*i | 0x10 |
-| Payload halfword 4 | 0x8007B798 + 0x10*i | 0x10 |
-| Payload halfword 5 | 0x8007B79A + 0x10*i | 0x10 |
+| Pending flag byte | 0x8006B770 + i | 1 byte |
+| Payload halfword 0 | 0x8006B790 + 0x10*i | 0x10 |
+| Payload halfword 1 | 0x8006B792 + 0x10*i | 0x10 |
+| Payload halfword 2 | 0x8006B794 + 0x10*i | 0x10 |
+| Payload halfword 3 | 0x8006B796 + 0x10*i | 0x10 |
+| Payload halfword 4 | 0x8006B798 + 0x10*i | 0x10 |
+| Payload halfword 5 | 0x8006B79A + 0x10*i | 0x10 |
 
-The 24 flag bytes occupy 0x8007B770..0x8007B787. The 16-byte payload rows begin at 0x8007B790.
+The 24 flag bytes occupy 0x8006B770..0x8006B787. The 16-byte payload rows begin at 0x8006B790.
 
 ### 15.6 Next action
 
@@ -695,8 +695,8 @@ However, the corresponding action-mask branches in 0x80050524 for bits 0x2000 an
 
 ### 16.3 Corrected interpretation of the indexed arrays
 
-- 0x8007B770 + index is the pending flag byte for SPU voice index 0..23 (stride 1).
-- 0x8007B790 + 0x10*index begins the payload row for that SPU voice (stride 0x10).
+- 0x8006B770 + index is the pending flag byte for SPU voice index 0..23 (stride 1).
+- 0x8006B790 + 0x10*index begins the payload row for that SPU voice (stride 0x10).
 - Row +0x00/+0x02 feed VOLL/VOLR.
 - Row +0x04 feeds PITCH.
 - Row +0x06 is a source value converted and written to SSA.
@@ -713,4 +713,69 @@ The executable establishes the runtime pointer value and actual writes. The hard
 ### 16.5 Next action
 
 Resolve the +0x3A/+0x3C producer versus +0x34/+0x36 consumer mismatch for action mask 0x6000. Then trace the other direct callers of 0x80050524 and the writers of row fields +0x08/+0x0A to determine whether they use a different packet layout or a shared packet convention. Preserve the proven VOLL/VOLR/PITCH/SSA mappings.
+
+
+
+
+## 17. Effective-address correction and additional SPU queue producers (2026-12-10)
+
+### 17.1 Critical correction: the queue arrays are in the 0x8006Bxxx region
+
+Earlier versions of this trace wrote the array bases as 0x8007B770 / 0x8007B790. That was an arithmetic error in interpreting signed 16-bit MIPS displacements after LUI. The actual effective addresses are 0x8006B770 / 0x8006B790. This correction applies to every prior mention of those queue arrays in this document and the handoff/status files.
+
+Direct machine-code calculations:
+- At 0x8004C53C–0x8004C540, LUI $fp,0x8007 followed by ADDIU $fp,$fp,-0x4870 sets $fp = 0x8006B790.
+- At 0x8004C940–0x8004C944, LUI $8,0x8007 followed by ADDIU $8,$8,-0x486E sets $8 = 0x8006B792.
+- At 0x8004C97C–0x8004C984 and 0x8004C990–0x8004C998, LUI 0x8007, add the unscaled index, then use signed displacement -0x4890; the effective byte address is 0x8006B770 + index.
+- At queue consumer 0x8004A460–0x8004A480, the same signed-displacement arithmetic initializes the flag pointer to 0x8006B770 and payload pointers to 0x8006B790 plus row offsets 0,2,4,6,8,0xA. The loop increments flags by one byte and row pointers by 0x10.
+- At 0x8005058C–0x80050590, LUI $3,0x8006 plus positive 0x31E8 independently confirms the distinct pointer variable at 0x800631E8; its stored value is 0x1F801C00. This SPU-base pointer was not part of the 0x10000 queue-array correction.
+
+Corrected extents:
+- 24 pending-flag bytes: 0x8006B770..0x8006B787.
+- 24 payload rows, 0x10 bytes each: 0x8006B790..0x8006B90F.
+- For voice index i, pending byte = 0x8006B770+i; row base = 0x8006B790+0x10*i.
+
+The stride findings remain valid; only the high address nibble changes from 7 to 6.
+
+### 17.2 Additional confirmed writers for VOLL/VOLR and PITCH
+
+Function 0x8004B4B4 has three direct JAL sites: 0x80048C74, 0x80049120 and 0x8004AECC.
+
+Two paths in this function write the queue:
+- At 0x8004B804–0x8004B83C, it computes index*0x10, writes two halfwords to 0x8006B792+0x10*index and 0x8006B790+0x10*index, then ORs 0x03 into byte 0x8006B770+index. This is another paired volume update.
+- At 0x8004BE6C–0x8004BEB8, it computes index*0x10, writes halfwords to row offsets +0x04, +0x00 and +0x02 (bases 0x8006B794, 0x8006B790, 0x8006B792), then ORs 0x07 into 0x8006B770+index. This path publishes the +0/+2/+4 group together.
+
+Function 0x8004C014 writes another pitch value:
+- direct caller 0x8004C288 is inside 0x8004C210;
+- 0x8004C210 is called by parser handler at 0x80046654;
+- at 0x8004C1CC–0x8004C1F8 it computes index*0x10, writes a halfword to 0x8006B794+0x10*index, reads byte 0x8006B770+index, ORs bit 0x04 and stores it back.
+
+These independent sites corroborate the effective-address correction and the row +0/+2/+4 mappings. They do not change the SPU mapping already established in §16.
+
+### 17.3 Additional writer for row offsets +0x06/+0x08/+0x0A
+
+Function 0x80049A34 has direct JAL callers at 0x80048C5C, 0x80049108 and 0x8004AEB0. Its descriptor pointer is formed at 0x80049AC0–0x80049AC4 as 0x8006BA70; the neighboring halfwords used by the function are at 0x8006BA6E, 0x8006BA70, 0x8006BA72 and 0x8006BA74.
+
+Confirmed stores and flag updates:
+- At 0x80049B40–0x80049B6C, it writes to 0x8006B796 + 2*halfword[0x8006BA74+4] and ORs 0x08 into flag byte 0x8006B770 + halfword[0x8006BA72].
+- At 0x80049B98–0x80049BAC, it writes to 0x8006B798 + 2*halfword[0x8006BA70].
+- At 0x80049BC8–0x80049BE8, it writes to 0x8006B79A + 2*halfword[0x8006BA70], adding a value read from the separate indexed source selected by the descriptor's signed-byte fields.
+- At 0x80049BEC–0x80049C10, it ORs 0x30 into flag byte 0x8006B770 + halfword[0x8006BA6E].
+
+This establishes that the function produces values in the row +0x06/+0x08/+0x0A address family and sets pending masks 0x08 and 0x30. The descriptor halfword scaling (2*descriptor_halfword) is recorded literally; it is not renamed as a voice index until its producer is traced. Likewise, do not assume that the full 0x30 mask is consumed by the four queue branches already mapped in §15.
+
+### 17.4 Packet mismatch refined: consumer target is ADSR2, but queue offsets still do not line up
+
+The 0x80050524 action-mask paths are now separated precisely:
+- mask 0x2000 reads packet +0x34, clamps the value to 0..0x7F and combines it with packet +0x28 before updating SPU voice +0x0A;
+- mask 0x4000 reads packet +0x36, clamps to 0..0x1F and combines it with packet +0x2C before updating SPU voice +0x0A;
+- mask 0x8000 reads packet +0x38 and updates SPU voice +0x08.
+
+Thus 0x2000 and 0x4000 affect the SPU voice +0x0A register field (ADSR2); 0x8000 affects +0x08 (ADSR1). The queue producer at 0x8004A52C–0x8004A564 still writes row +0x08/+0x0A into packet +0x3A/+0x3C, while the 0x2000/0x4000 consumer reads +0x34/+0x36. The six-byte discrepancy remains real. Row +0x08/+0x0A semantic mapping and successful transfer remain unproven.
+
+### 17.5 Remaining work
+
+- Resolve the source of the descriptor halfwords at 0x8006BA6E/70/72/74 and the scale used to reach row offsets +0x06/+0x08/+0x0A.
+- Trace the producer of packet-side ADSR companion fields at +0x28/+0x2C/+0x34/+0x36/+0x38, then establish whether the queue path's +0x3A/+0x3C writes are a caller-specific layout mismatch or whether an upstream packet base/field convention differs.
+- Preserve the corrected 0x8006Bxxx effective addresses in all subsequent work. Do not restore the superseded 0x8007Bxxx labels.
 
