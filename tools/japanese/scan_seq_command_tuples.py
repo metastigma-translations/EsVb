@@ -40,6 +40,8 @@ RECORD_SIZE = 32
 SLOT_DELTAS = (0x1A, 0x1D)
 MAX_OPCODE = 36
 XA_SELECTOR_ROWS = 57
+BLOCK_SELECT_OPCODE = 20
+BLOCK_TABLE_ENTRIES = 64
 
 
 def sha256(data: bytes) -> str:
@@ -107,14 +109,22 @@ def scan_companion(data: bytes, code_byte: int, resource_id: int,
                         f"resource {resource_id:#x}, block {block}, row {row}, slot {slot}: "
                         f"opcode {opcode} exceeds 36-entry dispatch table"
                     )
-                if opcode not in (1, 3):
+                if opcode not in (1, 3, BLOCK_SELECT_OPCODE):
                     continue
                 raw_operand = data[command + 1]
-                operand = raw_operand if opcode == 1 else struct.unpack("b", bytes([raw_operand]))[0]
+                operand = (
+                    raw_operand if opcode == 1
+                    else struct.unpack("b", bytes([raw_operand]))[0]
+                )
                 if opcode == 3 and not 0 <= operand < XA_SELECTOR_ROWS:
                     raise ValueError(
                         f"resource {resource_id:#x}, block {block}, row {row}, slot {slot}: "
                         f"signed XA selector {operand} outside 0..56"
+                    )
+                if opcode == BLOCK_SELECT_OPCODE and not 0 <= operand < BLOCK_TABLE_ENTRIES:
+                    raise ValueError(
+                        f"resource {resource_id:#x}, block {block}, row {row}, slot {slot}: "
+                        f"signed block ID {operand} outside 0..63"
                     )
                 commands.append({
                     "code_byte": code_byte,
@@ -172,8 +182,10 @@ def scan_epica(path: Path) -> dict:
 def summarize(result: dict) -> dict:
     op1_counts = Counter()
     op3_counts = Counter()
+    op20_counts = Counter()
     op1_slots = Counter()
     op3_slots = Counter()
+    op20_slots = Counter()
     op1_timer_bytes = Counter()
     opcode_counts = Counter()
     family_rows = []
@@ -184,6 +196,7 @@ def summarize(result: dict) -> dict:
         opcode_counts.update(family["opcode_histogram"])
         op1 = [c for c in family["commands"] if c["opcode"] == 1]
         op3 = [c for c in family["commands"] if c["opcode"] == 3]
+        op20 = [c for c in family["commands"] if c["opcode"] == BLOCK_SELECT_OPCODE]
         for c in op1:
             op1_counts[c["operand"]] += 1
             op1_slots[c["slot"]] += 1
@@ -191,6 +204,9 @@ def summarize(result: dict) -> dict:
         for c in op3:
             op3_counts[c["operand"]] += 1
             op3_slots[c["slot"]] += 1
+        for c in op20:
+            op20_counts[c["operand"]] += 1
+            op20_slots[c["slot"]] += 1
         family_rows.append({
             "code_byte": family["code_byte"],
             "resource_id": family["resource_id"],
@@ -199,6 +215,7 @@ def summarize(result: dict) -> dict:
             "opcode1": len(op1),
             "opcode3": len(op3),
             "opcode3_selectors": dict(sorted(Counter(c["operand"] for c in op3).items())),
+            "opcode20_block_ids": dict(sorted(Counter(c["operand"] for c in op20).items())),
         })
 
     return {
@@ -214,6 +231,9 @@ def summarize(result: dict) -> dict:
         "opcode3_count": sum(op3_counts.values()),
         "opcode3_slots": dict(sorted(op3_slots.items())),
         "opcode3_selector_counts": dict(sorted(op3_counts.items())),
+        "opcode20_count": sum(op20_counts.values()),
+        "opcode20_slots": dict(sorted(op20_slots.items())),
+        "opcode20_block_ids": dict(sorted(op20_counts.items())),
         "family_rows": family_rows,
     }
 
@@ -240,12 +260,17 @@ def main() -> int:
         f"Opcode 3={summary['opcode3_count']} (slots {summary['opcode3_slots']}); "
         f"selectors={summary['opcode3_selector_counts']}"
     )
-    print("code  pair       records op1 op3  opcode3 selectors")
+    print(
+        f"Opcode 20 block-select tuples={summary['opcode20_count']} "
+        f"(slots {summary['opcode20_slots']}); block IDs={summary['opcode20_block_ids']}"
+    )
+    print("code  pair       records op1 op3 op20 opcode3 selectors")
     for row in summary["family_rows"]:
         selectors = ",".join(str(x) for x in row["opcode3_selectors"])
         print(
             f"{row['code_byte']:02X}    {row['first_resource_id']:03X}/{row['resource_id']:03X}  "
-            f"{row['records']:4d}    {row['opcode1']:3d} {row['opcode3']:3d}  {selectors or '-'}"
+            f"{row['records']:4d}    {row['opcode1']:3d} {row['opcode3']:3d} "
+            f"{sum(row['opcode20_block_ids'].values()):4d}  {selectors or '-'}"
         )
 
     if args.json_path:
