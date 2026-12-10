@@ -4129,3 +4129,15 @@ This supersedes CP932_Russian_Font_Photoshop_Pack_FULLGRID.zip and every earlier
 - Proposed resulting ID5 layout after the existing 66-glyph insertion plus metric extension: width table starts `0xD418`, secondary map `0xD708`, secondary bitmap `0xDB08`, expanded end `0xEF40`; still below the `0xF000` allocation by `0xC0` bytes. Header words +0x0C/+0x10/+0x14 must be updated accordingly; +0x08 remains `0xD418`.
 - **Not done:** no EXE/resource patch for proportional Cyrillic has been applied; the 66 real glyph designs and per-letter advance values remain open. The previous synthetic importer test covered bitmap insertion only. Full formulas, byte evidence and guardrails are in `docs/RUSSIAN_FONT_SUPPORT.md` §17.
 - **Next:** choose/derive RU advances from reviewed 12×13 artwork, extend the importer and guarded ID5 patcher, then test mixed English/Russian strings in an emulator. Keep the approved source-crop archive and source splitter unchanged.
+
+
+## 2026-12-10 durable resume point — proportional Cyrillic metric-table dry run passed
+
+- Follow-up to the Latin advance audit: ASCII `i` maps through the original in-EXE remap table to CP932 `82 89`, ID5 lookup index 260 / glyph ID 93, advance 4 px. The actual pair bytes are at EXE file offset `0x4B14A`; the correct table VA is `0x8005A8C8`, not `0x8006A8C8`.
+- Original Latin metrics are in the 280-byte ID5 table at `0xCD64–0xCE7B`. Cyrillic CP932 indices 564–644 still use fixed advance 12 in the unpatched EXE, so bitmap-only insertion would not match English proportional spacing.
+- Ran a synthetic resource-layout dry run: 66 nonblank test glyphs, 752-entry metric table, existing first 280 width bytes preserved, unmodified indices 280–751 defaulted to 12, temporary width values placed in the 66 Cyrillic slots. The relocated secondary section remained byte-identical.
+- New ID5 header `(0x18,0x3818,0xD418,0xD708,0xDB08,0xEF40)`; size `0xEF40`, leaving `0xC0` bytes under the existing `0xF000` allocation.
+- Verified the EXE patch site: VA `0x8001F02C` / file offset `0xF82C`, original bytes `18 01 62 29`, proposed bytes `F0 02 62 29`. Only a separate local test copy was patched; original executable untouched.
+- Repacked and unpacked the original EPICA. All 702 resources validated, only ID5 changed, ID5 re-unpacked byte-identically, outer EPICA remained 46,120,960 bytes. Test output SHA `97eb0e054f39529f9f31bb252aff543598d219c5e86cdac59e194987c9826eee`; ID5 SHA `401eadde37da32d68ca65ed431744473a2f6c2ebc9fbd2bfdf70fcbb38fd04bb`.
+- **Not done:** final 66 glyph images, actual Russian advance values, production importer/patcher changes, emulator test. Temporary advance values are test data only. Full proof and addresses: `docs/RUSSIAN_FONT_SUPPORT.md` §17–17.1.
+- **Next:** finish reviewed 12×13 Russian artwork and select per-letter advances; then update the importer to write the metric table and apply the guarded one-instruction EXE patch in a separate output build.
