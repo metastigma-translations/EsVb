@@ -1226,8 +1226,8 @@ Thus BA64 is confirmed as the signed low-order index component in the selected T
 - 0x80048974 sign-extends BA64 and uses it as the low-order index term in the 0x20-byte ToneAttr address calculation.
 
 **Open:**
-- The semantic name and producer of the 0x36-byte record array at 0x8006B260.
-- The semantic name of its +0x16 byte, despite its proven use as the signed low-order ToneAttr index component.
+- The overall semantic name of the 0x36-byte cache-row structure at 0x8006B260 remains open; its producer and the role of +0x16 are resolved in §26.
+- Field +0x16 is resolved in §26 as the cached zero-based ToneAttr ordinal.
 - The higher-level caller contexts and supplied index arguments for all five direct calls to 0x80048974.
 
 **Next:** trace writers/initializers of the 0x36-byte records at 0x8006B260, especially offset +0x16, then map all five callers of 0x80048974 to their argument sources. Keep the VAG-to-SSA chain in §22 closed.
@@ -1362,4 +1362,59 @@ This wrapper has numerous direct callers; examples include 0x8001A63C (selector 
 - Semantic names and initialization sources for the runtime lookup tables at 0x8006AA5C, 0x8006AA8C, 0x8006AAF4, 0x8006AAD0, 0x8006AB18, 0x8006AB68, 0x8006AB7C and 0x8006AB88.
 - The semantic meaning of stack arguments 6/7.
 
-**Next:** identify the data producers for the lookup tables and the 0x36-byte cache rows read by 0x8004C014; then inspect why ProgramAttr+0x08 is used as a signed group offset. Keep §§21–22's VAG header/sample-start/SSA mapping closed.
+**Next:** the 0x36-byte row producer and +0x16 field are resolved in §26. Continue with lookup-table initializers and the exact semantics/range of ProgramAttr+0x08 as a signed group offset. Keep §§21–22's VAG header/sample-start/SSA mapping closed.
+
+
+## 26. 0x8004A9E4 produces the 0x36-byte cache rows; row+0x16 is ToneAttr ordinal (2026-12-10)
+
+This closes the producer/consumer path first recorded in §23 without assigning an unsupported overall type name to the row structure.
+
+### 26.1 Selected ordinal in the per-zone temporary descriptor
+
+After 0x8004CBA4 returns parallel lists, 0x8004A9E4 iterates the match count:
+- The temporary descriptor pointer $16 is initialized to BA5D at 0x8004AAF8 and incremented by 0x13 at 0x8004ABA0 before each match is materialized.
+- At 0x8004ABC8 it loads the ordinal from sp+0x90+i; at 0x8004ABE4 it stores that byte at -0x0C($16). For the first result, $16 is BA70, so the destination is BA64. For later results, it is BA64+0x13*i.
+- Separately, at 0x8004ABB8–0x8004ABC0 it loads the VAG-number list from sp+0x10+i and stores a halfword at 0($16), i.e. BA70+0x13*i.
+
+Therefore the temporary result descriptor carries two non-interchangeable values: zone ordinal at descriptor-0x0C and VAG number at descriptor+0.
+
+### 26.2 Runtime cache-row allocation and field write
+
+For each result, 0x8004A9E4 calls 0x800497A4 at 0x8004AC54. The returned $2 value is stored as a halfword at 2($16) by the delay-slot instruction at 0x8004AC58. That value is then used as the row index in the repeated 54-byte row-address calculation:
+- 0x8004AC78–0x8004AC88 calculates 54*index.
+- Other stores in 0x8004AC98–0x8004AE84 populate fields in the row at base 0x8006B260 + 0x36*index.
+- At 0x8004AE00, the code loads a byte from -0x0C($16), which is the saved zone ordinal at BA64+0x13*i, and sign-extends it.
+- At 0x8004AE04–0x8004AE20 it independently calculates 54*index.
+- At 0x8004AE2C it stores the sign-extended ordinal as a halfword at row offset +0x16. The effective destination is exactly 0x8006B260 + 0x36*index + 0x16.
+
+Thus the field read by 0x8004C014 in §23 is written by 0x8004A9E4 and is a cached ToneAttr zone ordinal, not a VAG reference.
+
+### 26.3 Consumer closes the round trip
+
+Function 0x8004C014 receives the row index as argument 0, searches the 0x36-byte rows using halfword values at +0x10, +0x18 and +0x14 against arguments 1–3, then loads the byte at +0x16 and writes it to BA64. The loop in 0x8004C210 supplies row indices and uses the signed row-count byte BA54 as its bound.
+
+The resulting proven chain is:
+
+1. 0x8004CBA4 selects a ToneAttr zone and emits its ordinal i separately from ToneAttr.vag.
+2. 0x8004A9E4 stores i at BA64+0x13*i and the VAG number at BA70+0x13*i.
+3. 0x8004A9E4 writes the same i as a halfword to cache-row +0x16 at 0x8006B260 + 0x36*index.
+4. 0x8004C014 reloads row+0x16 into BA64 after matching the row's three halfword selector fields.
+
+This resolves the apparent discrepancy in §23: its source is a runtime cache row, but the cached byte's meaning is the selected ToneAttr ordinal. It does not make the entire 0x36-byte structure a ToneAttr record.
+
+### 26.4 Confirmed / open
+
+**Confirmed:**
+- Writer of the 0x36-byte cache rows: 0x8004A9E4.
+- Row stride: 0x36.
+- Writer of row+0x16: 0x8004AE2C; source: descriptor-0x0C, i.e. BA64+0x13*match.
+- row+0x16 is stored as a halfword and consumed by 0x8004C014 as a byte.
+- Semantics: cached zero-based ToneAttr zone ordinal.
+- VAG number remains separate at BA70 and continues to feed the VAG-to-SSA chain in §22.
+
+**Open:**
+- Overall semantic name/layout of the 0x36-byte cache row beyond the identified selectors and ToneAttr ordinal field.
+- Semantic names and initialization paths for the runtime lookup tables used by the five 0x80048974 callers.
+- Exact semantic name/range of ProgramAttr+0x08 (BA5F), despite its proven use as the signed high-order ToneAttr bank/group offset.
+
+**Next:** trace the initializers/data sources for the lookup tables and validate the legal values/meaning of ProgramAttr+0x08 against all active VAB program records. Do not reopen the now-closed BA64/BA70 distinction or VAG-to-SSA chain.

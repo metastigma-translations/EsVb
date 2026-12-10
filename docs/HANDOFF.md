@@ -3988,3 +3988,13 @@ This supersedes CP932_Russian_Font_Photoshop_Pack_FULLGRID.zip and every earlier
 - No direct incoming call or literal pointer to wrapper 0x80020E78 was found; keep its dispatcher unresolved.
 - Progress remains 70.8% VAB/SEQ and 75.5% normalized aggregate.
 - **Next:** identify lookup-table initializers and writer of 0x8006B260's 0x36-byte cache records; then test semantics of signed ProgramAttr+0x08 group offset. Do not reopen closed VAG-to-SSA.
+
+
+## 2026-12-10 durable resume point — 0x36-byte cache row producer found
+
+- 0x8004A9E4 builds runtime rows at 0x8006B260 with stride 0x36. 0x800497A4 returns the row index, saved in the temporary descriptor at +2.
+- The temporary descriptor holds selected ToneAttr ordinal at -0x0C (BA64+0x13*i), while the VAG number is at +0 (BA70+0x13*i).
+- 0x8004AE00 reads the saved ordinal and 0x8004AE2C writes it as a halfword to row+0x16. 0x8004C014 later reads that byte back to BA64 after matching fields +0x10/+0x18/+0x14.
+- Therefore §23's BA64 cache source is resolved: cache-row+0x16 is the zero-based ToneAttr ordinal; BA70 remains the distinct VAG number. Do not label the complete 0x36-byte structure beyond evidence.
+- Evidence: docs/SEQ_HANDLE_CONFIG_13DB4.md, §26. VAB/SEQ remains 70.8%, overall 75.5%.
+- **Next:** trace runtime lookup-table data initializers and validate ProgramAttr+0x08 / BA5F's signed group-offset range. §§21–22 remain closed.

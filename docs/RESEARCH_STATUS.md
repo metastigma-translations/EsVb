@@ -4216,3 +4216,13 @@ New detail appended to docs/SEQ_HANDLE_CONFIG_13DB4.md.
 - No direct JAL or literal pointer occurrence for 0x80020E78 was found in the executable image; its incoming dispatch remains open.
 - Evidence: docs/SEQ_HANDLE_CONFIG_13DB4.md, §25. Progress unchanged at 70.8% VAB/SEQ and 75.5% normalized aggregate; denominator unchanged.
 - **Next:** trace producers for the lookup tables and 0x36-byte cache rows, then analyze ProgramAttr+0x08 semantics. Do not reopen VAG-to-SSA.
+
+
+## 2026-12-10 SEQ follow-up — cache-row producer and BA64 reload fully traced
+
+- 0x8004A9E4 produces the 0x36-byte runtime cache rows at 0x8006B260. For each match, it calls 0x800497A4; the returned row index is saved in the temporary 0x13-byte descriptor at +2 and used with stride 0x36.
+- The selected ToneAttr ordinal is saved at descriptor-0x0C (BA64+0x13*i). At 0x8004AE00 the writer reloads that byte, sign-extends it, and at 0x8004AE2C stores it as a halfword into cache-row +0x16.
+- 0x8004C014 later matches a row using +0x10/+0x18/+0x14 against caller-supplied halfwords and reloads row+0x16 into BA64. This closes the §23 producer/consumer path.
+- Confirmed: row+0x16 = cached zero-based ToneAttr ordinal; BA70 remains separate VAG number. The overall 0x36-byte row structure still has no full semantic name.
+- Full evidence: docs/SEQ_HANDLE_CONFIG_13DB4.md, §26. Progress unchanged: 70.8% VAB/SEQ, 75.5% normalized aggregate; denominator unchanged.
+- **Next:** trace the runtime attribute-pair lookup-table initializers and determine the exact legal meaning/range of ProgramAttr+0x08 / BA5F. Keep VAG-to-SSA closed.
