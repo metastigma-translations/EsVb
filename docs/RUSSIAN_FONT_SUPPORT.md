@@ -190,9 +190,9 @@ For non-lead bytes, the parser has a separate mapping path. Its generic mapped r
 - 0x20–0x56: mapping index byte - 0x28 (indices -8–46; bytes 0x20–0x27 address the eight entries immediately before index 0).
 - 0xA1–0xDF: mapping index byte - 0x48 (indices 89–151).
 
-At 0x8001F2E8–0x8001F300, it forms a two-byte pair from the table at address 0x8006A8C8 + 2*index (the code constructs the odd address 0x8006A8C9 and loads the two adjacent bytes), then calls the same 0x8001EDF4 renderer.
+At 0x8001F2E8–0x8001F300, it forms a two-byte pair from the table at address `0x8005A8C8 + 2*index` (the instruction sequence forms odd address `0x8005A8C9`, then loads bytes at `-1` and `+0`), then calls the same 0x8001EDF4 renderer. The LUI/ADDIU arithmetic is `0x80060000 - 0x5737 = 0x8005A8C9`; the previously recorded `0x8006A8C9` was an effective-address error.
 
-The effective table byte span is 0x8006A8B8–0x8006A9F7. This overlaps the separately documented runtime callback-table area 0x8006A928–0x8006A9B8; resolve a RAM lifetime/overlay alias or an earlier table-owner error before anyone patches the single-byte table.
+For the mapped ASCII range 0x28–0x7E, index = byte - 0x28. For 0xA1–0xDF, index = byte - 0x48. The actual used pair bytes span `0x8005A8C8–0x8005A9F7` (indices 0–151, with unused index gaps). The earlier claim that this table overlapped callback-table area `0x8006A928–0x8006A9B8` is withdrawn; the addresses are different and there is no such overlap.
 
 ### Consequence for CP1251
 
@@ -214,7 +214,7 @@ Keep the existing parser unchanged. Add the 66 Cyrillic bitmaps to resource ID5 
 
 Recover the pirate executable and font/resource data, then diff them against the English original. Establish:
 1. whether its parser still has the same lead-byte tests at 0x8001F22C;
-2. which one-byte values are mapped and what byte pairs the table at 0x8006A8C8 produces;
+2. which one-byte values are mapped and what byte pairs the table at 0x8005A8C8 produces;
 3. which ID5 bitmap records are replaced;
 4. whether any code patch, font-table patch, or text-encoding converter accompanies the bitmaps.
 
@@ -418,3 +418,48 @@ The earlier possible interpretation that indices 564–644 read zero width bytes
 ### Verification boundary
 
 This is an instruction-level result from the supplied original executable and direct resource bytes. The synthetic EPICA repack test proves container/resource structure only; actual Cyrillic bitmap appearance, baseline, kerning-by-artwork, and line wrapping still require a game/emulator test once real glyph pixels are inserted. A proportional Russian font would require a separate renderer change; the current original-game path deliberately gives these CP932 indices a 12-pixel full-width advance.
+
+
+## 17. 2026-12-10 correction — original English is proportional; Cyrillic needs advances too
+
+The previous section 16 correctly established that the current CP932 Cyrillic block (lookup indices 564–644) receives a fixed 12-pixel advance, but the earlier conclusion that this is visually equivalent to the original English font was incomplete. The original ASCII path first remaps single-byte Latin into CP932 full-width Latin entries, and those entries use the 280-byte variable-width table. English lowercase `i` therefore does **not** advance 12 pixels.
+
+### Direct binary proof for ASCII `i`
+
+The original parser at `0x8001F1CC` maps ASCII byte `0x69` as follows:
+
+- Its one-byte map index is `0x69 - 0x28 = 0x41` (65).
+- The remap pair is read from `0x8005A8C8 + 2*65`.
+- The original `SLPS_014.65` bytes at file offset `0x4B14A` are `82 89`, CP932 full-width lowercase `ｉ`.
+- Pair `82 89` produces primary glyph lookup index 260.
+- The original ID5 primary map entry 260 selects glyph ID 93.
+- The ID5 width byte at `0xCD64 + 260 = 0xCE68` is `0x04`.
+
+Therefore the original renderer advances lowercase English `i` by **4 pixels**, not 12. This is measured from the supplied original executable and expanded original ID5 resource, not estimated from the screenshot.
+
+Additional original ID5 checks:
+- `I`: CP932 `82 68`, index 228, glyph ID 67, advance 8.
+- `A`: CP932 `82 60`, index 220, glyph ID 59, advance 10.
+- `a`: CP932 `82 81`, index 252, glyph ID 85, advance 8.
+- `m`: CP932 `82 8D`, index 264, glyph ID 97, advance 12.
+
+The 280-byte advance table occupies `0xCD64–0xCE7B` in original ID5. The renderer reads it only when the CP932 lookup index is below 280. For indices 280–751, it currently uses a fixed 12-pixel advance. Consequently, the current bitmap-only Russian plan would produce full-width 12-pixel Cyrillic advances beside proportional English letters. **Do not treat the current 12-pixel Russian spacing as equivalent to the English original.**
+
+### Proposed proportional Cyrillic extension (not yet implemented)
+
+A compatible approach is to extend the existing width-table mechanism rather than change the CP932 parser or invent a second text path:
+
+1. Keep the existing 280 advance bytes unchanged.
+2. Extend the table to 752 bytes (`0x2F0`). Fill indices 280–751 with 12 by default, preserving the original fixed-width behavior for all existing characters in that range. Set the Russian entries 564–644 to per-letter advance values chosen from the finished 12×13 glyph artwork.
+3. Patch the immediate at PS-X EXE VA `0x8001F02C`, currently `slti $v0,$t3,0x118`, to compare against `0x2F0` instead. The expected little-endian instruction bytes change from `18 01 62 29` to `F0 02 62 29`. The existing upper bound at `0x8001F024` is already 752, so this makes the advance-table load apply to all indices below 752; indices 752 and above retain fixed advance 12.
+4. Insert the extended table after the 66 new bitmaps, before the secondary ID5 section. The 752-byte table starts at `0xD418`; secondary map moves to `0xD708`; secondary bitmap to `0xDB08`; expanded resource end becomes `0xEF40`.
+5. Update header words `+0x0C=0xD708`, `+0x10=0xDB08`, `+0x14=0xEF40`; header `+0x08` remains `0xD418`, the advance-table start. Final expanded size `0xEF40` remains below the existing `0xF000` allocation, with `0xC0` (192) bytes free.
+
+This method preserves all existing behavior outside the 66 Russian widths: indices 280–751 already advanced by 12, and their new table entries are explicitly set to 12. The original 280 English width values remain byte-identical. Both observed ID5 renderer initializers set descriptor `+0x20=0`; if an alternate descriptor enables the secondary-map branch, Russian indices 564–644 are above its 462-index special range and still reach the primary advance logic.
+
+### Remaining work / guardrails
+
+- The 66 Russian advance values have **not** been chosen yet. Derive them from reviewed glyph ink bounds and desired side-bearing; do not blindly set all to 12 and do not assume the source 16×15 crop width defines advance.
+- Extend the importer to write the 66 advances into the new table and the EPICA patcher to rebuild the larger ID5 layout. The existing synthetic test covered bitmap insertion only, not this metric-table extension.
+- Apply and validate the one-instruction EXE patch, resource header/offset changes, LZSS round-trip, and 0xF000 buffer bound together before emulator testing.
+- Preserve the original English metric bytes and test mixed strings such as `iiiiiiii`, `minimum`, and Latin/Cyrillic combinations in-game.
