@@ -3785,3 +3785,20 @@ This supersedes CP932_Russian_Font_Photoshop_Pack_FULLGRID.zip and every earlier
 - Therefore the bit-0x20 handler decrements +0xA0 once per handler dispatch, but aggregate cadence can be affected by both the alternating callback route and the independent direct route. Do not convert 42336, 600, 0x28 or 0x26 to a time unit.
 - Full instruction-level evidence and remaining unknowns: docs/SEQ_HANDLE_CONFIG_13DB4.md.
 - **Next:** trace the producer of runtime function table 0x80062EA4 and its +0x08 entry; follow all five 0x80013F40 callers outward; continue producers/consumers for 0x8007B770, 0x8007B790 and 0x8007B792.
+
+
+
+## 2026-12-10 durable resume point — Timer 2 callback cadence established
+
+- Correction to the previous “unknown runtime API target” note: [0x80062EA4] = 0x80062E84 and table[+0x08] = 0x8004256C.
+- Function 0x8004256C registers callback pointers in 0x80061E20 + 4*ID. For ID 6 it calls 0x80042120 with timer index 2 and callback-null flag; 0x80042120 invokes BIOS C(0Ah), ChangeClearRCnt(2, flag). This configures kernel handling for Timer 2 IRQ, while actual counter registers are set elsewhere.
+- [0x80062FBC] = 0x1F801100. Function 0x800477A4 uses index 2 / stride 0x10 and writes Timer 2 COUNT/MODE/TARGET at 0x1F801120 / 0x1F801124 / 0x1F801128.
+- It writes TARGET=0xA560 (42336) and MODE=0x0258. Bits 3/4/6/9 mean reset at target, target IRQ, repeated IRQ, Timer 2 clock divide-by-8.
+- Nominal PS1 clock 33.8688 MHz; Timer 2 /8 = 4.2336 MHz; TARGET 42336 gives nominal 100 Hz (10 ms).
+- Callback wrapper 0x80047750 alternates. It calls registered pointer 0x80013B18 every second Timer 2 IRQ, nominally 50 Hz (20 ms). 0x80013B18 invokes 0x80043064 once.
+- For the regular Timer 2 path only, +0xA0 decrements once per 20 ms; numeric 0x28 is 0.80 s and 0x26 is 0.76 s only if no extra dispatches occur.
+- Independent 0x80013F40 route has five direct call sites: 0x80012C38 (initialization), 0x80017784 (object/sequence setup), 0x8002A394 (handler 0x8002A34C), 0x8002AB3C (handler 0x8002AB00), and 0x8002E35C (state-machine handler 0x8002E340). Each call performs an additional 0x80043064 traversal. The latter three outer trigger conditions/cadence remain open; do not merge them into the fixed 50 Hz rate.
+- Full evidence: docs/SEQ_HANDLE_CONFIG_13DB4.md, §12.
+- Existing aggregate progress values remain as documented: VAB/SEQ 70.8%, normalized aggregate 75.5%. No denominator change was made; this checkpoint closes the registered Timer 2 subtask but does not close the independent call-context work.
+- **Next:** follow the three state/event owners outward (0x8002A34C, 0x8002AB00, 0x8002E340), identify any indirect registrations that invoke 0x8002AB00, and resume the descriptor/consumer chain for 0x8007B770 / 0x8007B790 / 0x8007B792.
+
