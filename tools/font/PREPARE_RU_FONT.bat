@@ -59,6 +59,7 @@ if not exist "EPICA_work\resources\0005.bin" (
 )
 echo.
 echo ГОТОВО: исходные файлы проверены, EPICA_work подготовлен.
+if /i "%~1"=="nopause" exit /b 0
 echo Далее запусти APPLY_RU_FONT.bat.
 pause
 exit /b 0
