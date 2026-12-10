@@ -4426,3 +4426,12 @@ This supersedes CP932_Russian_Font_Photoshop_Pack_FULLGRID.zip and every earlier
 - Channel 7 appears in one +0x14 caller but is outside the actual hardware channel and dispatch loop range 0..6; identify its purpose before assigning semantics.
 - **Next:** follow channel 7 registration and callback 0x8005254C, then inspect DICR dispatcher/event registration details and other interface methods. Revisit A72 behavior only with BIOS-level evidence; don't mark slot+4 confirmed from the matching call arguments alone.
 
+
+
+## 2026-12-11 handoff — channel-7 DMA callback anomaly
+
+- 0x80050F2C registers 0x8005254C at callback index7 through 0x800421F4; 0x80050F7C unregisters it.
+- 0x80042BAC accepts index7, storing to C2EF8+0x1C (0x80062F14) and setting DICR bit23, which is the master-enable bit, not a channel7 enable bit.
+- DMA interrupt handler 0x80042A2C loops index<7 and loads callback slots0..6 only; table slot7 is not read by that handler. No other callback-table consumer was located in the original static image.
+- **Next:** trace the asynchronous request subsystem around 0x80050F2C/0x80050FC4 and callback 0x8005254C to find how completion is actually signalled. Keep the distinction between DMA channels0..6 and software callback slot7.
+

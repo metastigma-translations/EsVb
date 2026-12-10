@@ -857,3 +857,24 @@ This argument distribution is highly consistent with the DMA callback setter: th
 - **Inferred, not confirmed:** slot+4 may alias 0x80042BAC because that address is the last defined EXE value in V0 before the void BIOS call. This explains the call patterns, but depends on the BIOS A(72h) implementation preserving V0.
 - **Open:** exact V0 behavior for A(72h) on the relevant BIOS revision; whether runtime code overwrites the table slot through an unobserved computed pointer; why channel index 7 is used by a separate direct +0x14 caller even though the hardware/dispatcher channel range is 0..6.
 
+
+
+### 7.24 DMA callback index 7 is outside the hardware dispatch loop
+
+The registration call in the asynchronous subsystem at 0x80050F64 passes channel index 7 and callback 0x8005254C through wrapper 0x800421F4 to the established setter 0x80042BAC. The setter accepts the index arithmetically, but the hardware dispatcher has no corresponding channel-7 completion source.
+
+- Registration path:
+  - 0x80050F2C initializes the asynchronous request state at global 0x8006BC68 and calls 0x80052BB4 to set up its request buffers.
+  - At 0x80050F5C–0x80050F68 it passes a0=7 and a1=0x8005254C to wrapper 0x800421F4.
+  - Stop/wait path 0x80050F7C waits while the request-state word remains nonzero, then calls the same wrapper with a0=7 and a1=0 to unregister that pointer.
+  - The wrapper 0x800421F4 dispatches through table+0x14, whose statically initialized target is 0x80042BAC (§7.23.1–7.23.2).
+- In setter 0x80042BAC, the channel index is not range-checked. For channel=7 it computes slot address 0x80062EF8 + 4*7 = 0x80062F14, stores/clears the supplied callback there, and computes interrupt-enable bit 16+7 = bit 23. Bit 23 is also the DICR master-enable bit, so channel index 7 does not select an independent per-channel enable bit.
+- The interrupt dispatcher 0x80042A2C extracts DICR channel-completion flags with (DICR >> 24) & 0x7F, then its loop condition is index < 7. It reads callback slots for indexes 0 through 6 only. It never loads slot address 0x80062F14.
+- A search for references to the callback-table base 0x80062EF8 found only three code sites: constructor clear (0x800429E4), the bounded dispatcher (0x80042A78), and the setter (0x80042BB0). The dispatcher is the only callback-table consumer located; its index range excludes slot 7.
+- A direct aligned-word JAL and pointer scan finds no other direct call/reference to callback function 0x8005254C; the only located address formation is the registration at 0x80050F5C–0x80050F68.
+- Hardware DICR defines seven channel enables at bits 16–22 and completion flags at bits 24–30, plus master enable bit 23 and master flag bit 31. There is no hardware DMA channel 7. References: [PSX-SPX DICR register](https://psx-spx.consoledev.net/dmachannels/) and [PS1 Wiki DMA controller](https://psx.wiki/hardware/dma/).
+
+**Confirmed:** code registers and later unregisters 0x8005254C in software slot 7; setter maps index 7 to 0x80062F14 and DICR bit 23; the only located hardware DICR dispatcher loops indexes 0–6 and does not read slot 7.
+
+**Open:** whether slot 7 is intentionally used as a non-hardware software sentinel by some unexamined/dynamic path, whether the callback can be invoked via an external path, and why this request subsystem pairs it with an event callback whose only located dispatcher ignores that slot. Do not describe it as a seventh hardware DMA channel.
+

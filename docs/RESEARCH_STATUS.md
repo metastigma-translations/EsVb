@@ -4698,3 +4698,14 @@ Detailed evidence and instructions: `docs/RUSSIAN_FONT_SUPPORT.md` §17 and `doc
 - Direct caller also passes channel ID 7 with callback 0x8005254C (registered/removed via +0x14); hardware channel range and dispatcher cover only 0..6. Treat channel 7 as an open special/invalid index, not a real DMA channel.
 - Detailed audit §7.23; hardware register reference: PSX-SPX DMA channels/DICR.
 
+
+
+## 2026-12-11 checkpoint: DMA callback index 7 is not a hardware channel
+
+- Asynchronous setup 0x80050F2C registers callback 0x8005254C with channel index 7 via wrapper 0x800421F4 at 0x80050F64; stop/wait path 0x80050F7C unregisters index 7 with null.
+- Setter 0x80042BAC performs no range check: index7 writes slot 0x80062F14 and sets DICR bit23. Bit23 is master enable, not a per-channel enable.
+- DMA interrupt handler 0x80042A2C extracts status bits 24–30 and loops index<7, reading slots0..6 only. No load of slot 7 occurs in that dispatcher. Callback table base 0x80062EF8 has only three located code users: clear, bounded handler, setter.
+- Callback 0x8005254C has no other located direct call or pointer reference in the original EXE; only the registration address in 0x80050F5C–0x80050F68 was found.
+- **Confirmed:** software slot 7 is registered/unregistered but not consumed by the hardware DMA dispatcher. **Open:** possible sentinel use or external/dynamic callback invocation; do not label it a real DMA channel.
+- Detailed evidence: audit §7.24.
+
