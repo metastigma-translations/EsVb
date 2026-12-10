@@ -4169,3 +4169,11 @@ This supersedes CP932_Russian_Font_Photoshop_Pack_FULLGRID.zip and every earlier
 - Seven regression tests are committed at tools/font/tests/test_apply_ru_font.py. Workflow: .github/workflows/proportional-font-tests.yml. The first run passed; the follow-up run for the full unsigned-byte metric bound is expected from the latest tool/test commits. Check the latest workflow conclusion before reporting.
 - A deliberately corrupted copy of source resource 3 was rejected before output creation. The original EPICA and EXE are unchanged.
 - **Next:** when the user has completed the 176×120 BMP and chosen all 66 advance_px values, run the patcher against the original EPICA work directory and original SLPS_014.65, then test in emulator: narrow strings, wide strings, mixed Latin/Cyrillic, and line wrapping. No finished artwork or final advance values exist yet; synthetic fixtures are not usable in a real build.
+
+
+## 2026-12-10 correction — CI and 13-pixel advance test passed
+
+- The latest follow-up CI is not pending: GitHub Actions run 5 completed successfully for the unsigned-byte range change. Run link: https://github.com/metastigma-translations/EsVb/actions/runs/48618869790.
+- advance_px is accepted as 1..255 (zero rejected), because the renderer reads an unsigned byte and imposes no 12-pixel cap. The target quad remains 12 px wide. Example: visible width 8 at x=0 plus right sidebearing 1 => advance 9; visible width 12 plus right sidebearing 1 => advance 13.
+- End-to-end pack/unpack with synthetic index 564 advance 13 passed: ID5 byte at D418+564 is 13; 702 resources verified; ID5 byte-identical after unpack; EPICA size 46,120,960. Output hashes are recorded in docs/RUSSIAN_FONT_SUPPORT.md §17.4 and docs/RESEARCH_STATUS.md.
+- **Current state:** patching mechanism, guardrails, unit tests and CI are complete. Remaining are only the real 176×120 Russian glyph sheet, 66 chosen advances, and actual emulator/game rendering and wrapping tests.
