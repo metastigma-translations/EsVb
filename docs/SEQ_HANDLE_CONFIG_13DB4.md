@@ -953,3 +953,77 @@ Therefore the correct re-entry guard is global word 0x8006A9BC, not 0x8007A9BC. 
 
 The old 0x8007A9BC label in the queue-consumer description is superseded. No other queue or SPU pointer is changed by this correction.
 
+
+
+
+## 20. VAB ToneAttr source confirmed; ADSR2 addend traced (2026-12-10)
+
+### 20.1 Where per-handle ToneAttr pointers come from
+
+Function 0x8004D424 parses the VAB-backed header/data block for a handle. On the valid VABp path:
+- It advances the supplied header pointer by 0x20 bytes, to the Program Attribute region (0x8004D560 delay slot).
+- It reads the u16 program-count field at header+0x12.
+- At 0x8004D5C0 it saves the Program Attribute base in s2. At 0x8004D5D8 it advances the working pointer by program_count * 0x10, the size of one 16-byte program record, to the first Tone Attribute record.
+- At 0x8004D634 it stores this ToneAttr base in the per-handle pointer table at 0x8006BA00 + 4*handle.
+
+Function 0x8004D234 retrieves that per-handle pointer from 0x8006BA00 + 4*handle and stores it in scratch global 0x8006BA50. The same function retrieves the Program Attribute base from 0x8006B978 + 4*handle and stores it in 0x8006BA44.
+
+This is direct producer-to-consumer evidence that [0x8006BA50] points at the Tone Attribute region used by 0x80049A34, rather than at the VAG size table or waveform data. The pointer is established by the VAB parser before the scratch setup uses it.
+
+### 20.2 Exact ToneAttr record selection in 0x80049A34
+
+The address calculation in 0x80049A34 uses:
+- signed byte at 0x8006BA5F as the program-side index;
+- signed byte at 0x8006BA64 as the tone index;
+- ToneAttr base pointer [0x8006BA50];
+- record stride 0x20 bytes.
+
+The effective source record is:
+ToneAttrBase + ((s8[0x8006BA5F] * 16 + s8[0x8006BA64]) * 0x20).
+
+The function reads:
+- u16 at record+0x10 and stores it to the voice payload row +0x08;
+- u16 at record+0x12, adds the global halfword at 0x8006B9F8, and stores the result to payload row +0x0A.
+
+The VAB Tone Attribute record is 0x20 bytes per tone and places ADSR1 at +0x10 and ADSR2 at +0x12. This agrees with the executable's pointer arithmetic and exact two halfword loads. Consequently:
+- row +0x08 is sourced from the selected VAB ToneAttr ADSR1 field;
+- row +0x0A is sourced from the selected VAB ToneAttr ADSR2 field plus the game-side addend at 0x8006B9F8.
+
+The queue consumer mapping is already closed in §19: these are committed to SPU voice ADSR1 (+0x08) and ADSR2 (+0x0A), respectively, through pending flag 0x10 and action mask 0x00060000.
+
+### 20.3 Global ADSR2 addend at 0x8006B9F8
+
+The effective address is 0x8006B9F8 (LUI 0x8007 followed by signed displacement -0x4608). The complete direct write census in the supplied base EXE finds:
+- 0x8004A1E4 stores zero to this halfword.
+- 0x8004A1F4 stores the halfword value 2.
+- 0x8004A694 initializes it to zero at 0x8004A6CC.
+- 0x80045494 selects between the two setters based on its third argument's low byte:
+  - argument <0x40: calls 0x8004A1E4, so addend=0;
+  - argument >=0x40: calls 0x8004A1F4, so addend=2.
+- Other direct zero-setter calls occur at 0x80045944 and 0x800479DC.
+
+Function 0x80045494 is handler slot 10 in the 37-entry SEQ dispatch table constructed at 0x80044A24. This proves that a SEQ handler can select the global ADSR2 addend using the a2 byte threshold above. It does not by itself establish the musical meaning of that parameter or why the nonzero addend is 2.
+
+Thus the row +0x0A store is not a byte-for-byte copy of VAB ADSR2 in all states: it is VAB_ToneAttr.ADSR2 + global_addend, with the addend set to 0 or 2 by the code paths listed above.
+
+### 20.4 Closed and open points
+
+Closed:
+- [0x8006BA50] is the per-handle ToneAttr base installed by the VAB parser path.
+- The selected ToneAttr record uses 0x20-byte stride and the offsets +0x10/+0x12.
+- VAB ADSR1 feeds queue row +0x08; VAB ADSR2 plus u16[0x8006B9F8] feeds row +0x0A.
+- Queue flag 0x10 transfers both fields to the corresponding SPU voice ADSR registers; see §19.
+- 0x8006B9F8 has a small direct-writer set and the handler-10 threshold behavior is mapped.
+
+Still open:
+- The semantic name of the program-side byte at 0x8006BA5F and its origin in the selected Program Attribute record's +0x08 byte. Do not equate it with the outer program argument without proof.
+- Why handler slot 10 uses the a2 < 0x40 threshold and why the alternate addend is exactly 2.
+- Whether VAB source ADSR2 values plus this adjustment are subsequently transformed elsewhere before the final hardware register store (the queue path itself is proven).
+
+References for the VAB record layout:
+- PSX Reverse Engineering Wiki VAB structure: https://reverseengineering.wiki/index.php/Format:VAB
+- PSX.Wiki VAB format overview: https://psx.wiki/formats/vab/
+- Sony Psy-Q File Formats reference, VAB Tone Attribute table (32-byte tone record / ADSR pair): https://psx.arthus.net/sdk/Psy-Q/DOCS/Filefrmt.pdf
+
+**Next:** trace producers of the program-side byte at 0x8006BA5F and its Program Attribute +0x08 source; identify which parser command contexts pass a2 to handler slot 10. Keep the 0/2 addend and its exact threshold as numeric behavior until that context supplies a proven name.
+
