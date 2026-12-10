@@ -55,3 +55,20 @@ The synthetic structural test passed against the supplied original binaries. It 
 
 
 The line-wrap guard still checks whether a full 12-pixel draw quad fits at the new pen position. That is intentional: it protects the unchanged 12-pixel sprite cell. Do not change the wrap guard to the per-letter advance; only the pen increment is proportional.
+
+
+## Width examples and regression checks
+
+The advance includes both side bearings. For example, an 8-pixel visible glyph starting at the left edge with one empty pixel on the right uses **advance 9**. If the same 8-pixel drawing starts one pixel inside the cell and also needs one blank pixel at the right, use **advance 10**:
+
+`advance_px = left_bearing + visible_ink_width + right_bearing`
+
+The 12×13 bitmap/draw cell itself never changes. If advance is less than 12, transparent parts of adjacent 12-pixel draw quads overlap; that is expected. The wrap guard still checks the full 12-pixel quad, independently of the pen advance.
+
+Run the self-contained regression suite with:
+
+```powershell
+python -m unittest discover -s tools/font/tests -v
+```
+
+The tests cover all 66 CP932 character/index pairs and sheet slots, required metric values/range, ID5 table insertion and secondary-bank preservation, exact two-byte EXE change, truncated BMP rejection, and detection of a modified/mixed source work directory. The end-to-end pack/unpack test is run separately against the supplied original EPICA/EXE files; the original commercial binaries are not stored in the repository.
