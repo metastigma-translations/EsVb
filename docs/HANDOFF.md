@@ -4117,3 +4117,15 @@ This supersedes CP932_Russian_Font_Photoshop_Pack_FULLGRID.zip and every earlier
 - This closes the importer/EPICA repack path structurally. It does not complete real Russian glyph art or the 16×15-to-12×13 adaptation.
 - Source splitter remains untouched. Canonical crop package and target dimensions are recorded in `docs/RUSSIAN_FONT_SUPPORT.md` §15.
 - **Next:** create an independent target-cell adapter once each Russian letter has a confirmed source crop; keep source 16×15 PNGs unchanged.
+
+
+## 2026-12-10 correction — English Latin advances versus planned Cyrillic font
+
+- Disassembled the original `SLPS_014.65` and extracted original ID5 from `Epica Stella (Japan).zip`. The English ASCII path is not a fixed 12-pixel path: parser `0x8001F1CC` remaps one-byte Latin through the in-EXE pair table at VA `0x8005A8C8`.
+- Effective address correction: the instruction pair `LUI $3,0x8006; ADDIU $3,$3,-0x5737` computes odd base `0x8005A8C9`, not `0x8006A8C9`. The pair reader uses bytes at `base-1` and `base`; the previous 0x8006A8xx address and alleged overlap with 0x8006A928 callback storage were wrong.
+- ASCII `i` (0x69) maps at index 65 to CP932 `82 89`; the actual EXE pair bytes are at file offset `0x4B14A). CP932 `82 89` resolves to ID5 lookup index 260, glyph ID 93, and width byte 4 at resource offset `0xCE68`. Thus English lowercase `i` advances 4 px. Other direct ID5 checks: `I`=8, `A`=10, `a`=8, `m`=12.
+- ID5 has a 280-byte advance table at `0xCD64–0xCE7B`, addressed by the ID5 header word `+0x08`. The renderer reads it for lookup indices below 280. Russian CP932 indices 564–644 currently take fixed advance 12. The bitmap-only RU patch would therefore make Cyrillic wider than the original proportional Latin; do not call the current 12-px behavior equivalent to English typography.
+- Proposed, not implemented: extend the advance table to 752 bytes, preserving current bytes 0–279 and filling indices 280–751 with 12 except per-letter Cyrillic metrics at 564–644. Change the immediate at EXE VA `0x8001F02C` from `0x0118` to `0x02F0` (little-endian bytes `18 01 62 29` → `F0 02 62 29`). Then the existing upper-bound test at `0x8001F024` limits metric reads to indices below 752 while preserving the previous 12-px default for other indices.
+- Proposed resulting ID5 layout after the existing 66-glyph insertion plus metric extension: width table starts `0xD418`, secondary map `0xD708`, secondary bitmap `0xDB08`, expanded end `0xEF40`; still below the `0xF000` allocation by `0xC0` bytes. Header words +0x0C/+0x10/+0x14 must be updated accordingly; +0x08 remains `0xD418`.
+- **Not done:** no EXE/resource patch for proportional Cyrillic has been applied; the 66 real glyph designs and per-letter advance values remain open. The previous synthetic importer test covered bitmap insertion only. Full formulas, byte evidence and guardrails are in `docs/RUSSIAN_FONT_SUPPORT.md` §17.
+- **Next:** choose/derive RU advances from reviewed 12×13 artwork, extend the importer and guarded ID5 patcher, then test mixed English/Russian strings in an emulator. Keep the approved source-crop archive and source splitter unchanged.
