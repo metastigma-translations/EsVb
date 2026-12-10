@@ -3732,3 +3732,11 @@ This supersedes CP932_Russian_Font_Photoshop_Pack_FULLGRID.zip and every earlier
 - The dword[+4] offsets point to CRLF CRLF, and are not used by 0x80017098. Do not call them VAB offsets.
 - Reproducer: tools/japanese/trace_seq_fixed_resources.py. Detailed report: docs/SEQ_PQES_ONLY_FIXED_RESOURCES_476_477.md.
 - **Next:** trace 0x80013DB4 and its callees for the sequence handles returned from 0x80013CC8. Preserve numeric arguments 0x28/0x26 until actual use gives them meaning.
+
+
+### Verified Git checkpoint — fixed-loaded pQES-only resources 476/477 — 2026-12-10
+
+- Commit efee7e04d7fd29cc24dc3bdaa3531897f8364de3 adds the detailed resource/consumer report, updates SEQ trace/status/handoff, and adds tools/japanese/trace_seq_fixed_resources.py.
+- A fresh read of main confirmed that exact SHA. The repo file checks confirm the two-resource evidence, new tool path, and next-step entry.
+- Local byte-level validation of decoded resources 476/477 reproduced the parser counts and secondary routes recorded in the report. The repository wrapper script is designed to reproduce the same check from the EPICA work directory and manifest.
+- **Next:** trace 0x80013DB4 and its callees for sequence handles returned from 0x80013CC8. Keep arguments 0x28 and 0x26 numeric until instruction-level use establishes their meaning.
