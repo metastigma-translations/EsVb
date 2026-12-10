@@ -1168,3 +1168,66 @@ Still open:
 
 **Next:** trace ProgramAttr reserved1 +0x08 / BA5F separately, and inspect how the source ToneAttr/program/tone arguments are formed by the callers of the indirect VAB attribute access path. Do not reopen the now-closed VAG-to-SSA mapping.
 
+
+
+## 23. BA64 provenance: signed index byte from a 0x36-byte runtime record (2026-12-10)
+
+This section records the executable-level source of scratch byte 0x8006BA64. It does not assign a semantic field name to the source record.
+
+### 23.1 Writer in 0x8004C014
+
+The only direct code path currently traced to the absolute scratch destination 0x8006BA64 is inside 0x8004C014:
+
+- At 0x8004C188–0x8004C1A0, the function sign-extends its first argument and calculates its record displacement:
+  - `sll index,3`;
+  - subtract `index`, producing 7*index;
+  - shift left by 2, producing 28*index;
+  - subtract `index`, producing 27*index;
+  - shift left by 1, producing **54*index (0x36*index)**.
+- At 0x8004C1A4–0x8004C1AC it adds that displacement to the LUI-derived base and executes `lbu` with displacement -0x4D8A. The effective source address is:
+  `0x8006B260 + 0x36*index + 0x16`.
+- At 0x8004C1B0–0x8004C1B4 it forms the absolute scratch address 0x8006BA64.
+- At 0x8004C1C4 it calls 0x8004B2C8; the delay-slot instruction at 0x8004C1C8 is `sb`, which stores the byte just loaded from the record to [0x8006BA64].
+
+Therefore the proven source expression is:
+
+`BA64 = u8[0x8006B260 + 0x36*index + 0x16]`.
+
+The stride is 0x36 (54 decimal), not 42. The arithmetic above is the instruction-level derivation; no 42-byte interpretation is supported by this sequence.
+
+### 23.2 Record selection and related fields
+
+The same 0x8004C014 path checks the indexed record against three caller-supplied signed halfwords before using its metadata byte:
+
+- 0x8004C054 reads record+0x10 and compares it with argument 1.
+- 0x8004C06C reads record+0x18 and compares it with argument 2.
+- 0x8004C088 reads record+0x14 and compares it with argument 3.
+- 0x8004C0AC reads the unsigned halfword at record+0x16 for the following ToneAttr-dependent calculation.
+- The later byte load at 0x8004C1AC reads the same record offset +0x16 and stages it in BA64.
+
+The loop caller 0x8004C210 invokes 0x8004C014 at 0x8004C288 with the loop counter as argument 0. Its loop bound is the signed count byte at 0x8006BA54. This confirms that the first argument selects successive 0x36-byte records; it does not, by itself, name the record type or the +0x16 field.
+
+### 23.3 Use of BA64 in the ToneAttr address
+
+In 0x80048974, scratch base register $16 is set to 0x8006BA62. The code at 0x80048AE0 loads byte +0x02, i.e. BA64, and sign-extends it with shift-left/right by 24. It separately sign-loads BA5F at 0x80048AF4, multiplies that term by 16, and adds the signed BA64 term. The resulting signed index is scaled by 0x20 and added to the ToneAttr base [0x8006BA50] at 0x80048B0C–0x80048B18.
+
+The exact address formula remains:
+
+`ToneAttrBase + ((s8[BA5F] * 16 + s8[BA64]) * 0x20)`.
+
+Thus BA64 is confirmed as the signed low-order index component in the selected ToneAttr record address, and its immediate source is the +0x16 byte of the indexed 0x36-byte runtime record described above.
+
+### 23.4 Evidence boundary and next action
+
+**Confirmed:**
+- BA64 receives the byte at `0x8006B260 + 0x36*index + 0x16` in 0x8004C014.
+- The runtime record stride is 0x36 (54 bytes), derived from the exact MIPS multiply-by-54 sequence.
+- 0x8004C210 supplies a zero-based loop counter as the record index and uses [0x8006BA54] as the loop bound.
+- 0x80048974 sign-extends BA64 and uses it as the low-order index term in the 0x20-byte ToneAttr address calculation.
+
+**Open:**
+- The semantic name and producer of the 0x36-byte record array at 0x8006B260.
+- The semantic name of its +0x16 byte, despite its proven use as the signed low-order ToneAttr index component.
+- The higher-level caller contexts and supplied index arguments for all five direct calls to 0x80048974.
+
+**Next:** trace writers/initializers of the 0x36-byte records at 0x8006B260, especially offset +0x16, then map all five callers of 0x80048974 to their argument sources. Keep the VAG-to-SSA chain in §22 closed.
