@@ -3660,3 +3660,10 @@ This supersedes CP932_Russian_Font_Photoshop_Pack_FULLGRID.zip and every earlier
 - These are the concrete producers for the +0x1E==2 and +0x1F==2 branch gates in 0x80044DB4. Initializer/reset paths also clear the counters.
 - The traced 0x1A6 cycle contains no d/e or c/other producer commands, so its internal repeat remains active absent external updates.
 - Next: scan all 14 pQES streams for these producer routes, including cached-B0 command forms, then sequentially emulate candidate paths.
+
+
+### Verified Git checkpoint — selector d/e and c-other counter producers — 2026-12-10
+
+- Commit 637faf5f073e46315668dc966560920c1e456da3 records the handler mapping and exact writes that increment subrecord +0x1E and +0x1F.
+- Fresh read of main confirmed this exact SHA.
+- Next: scan the 14 decoded pQES resources for selector 0x64/0x65 and selector 0x63 with other arguments. Include both fresh B-family and cached-B0 secondary dispatch. Report raw candidates separately from sequentially proven commands.
