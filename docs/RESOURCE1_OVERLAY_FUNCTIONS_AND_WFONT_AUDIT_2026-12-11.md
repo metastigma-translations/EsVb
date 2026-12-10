@@ -535,5 +535,70 @@ An aligned-word scan of the original PS-X EXE finds eleven direct JAL callers of
 
 **Confirmed:** a Timer 1 delta past the stored limit or a retry counter already greater than `0x000F0000` triggers the diagnostic GPU-timeout branch; it logs queue/status/CHCR/MADR, saves and masks I_MASK, normalizes two queue-state words, writes DMA2 CHCR `0x401`, enables DMA2 in DPCR, acknowledges GPU IRQ1, resets the GPU command buffer, restores I_MASK, and returns `-1`. The non-timeout path returns zero.
 
-**Open:** meanings and writer/reader roles of queue-state globals `0x8005C39C`, `0x8005C3A0`, and `0x8005C3A4`; complete DPCR priority policy and other writers; Timer 1 mode/clock configuration and the physical duration represented by `0xF0`; caller-specific queue behavior and the remaining helper routines.
+**Open:** the runtime allocator/owner of queue storage beginning at `0x800668E0); semantic identity of auxiliary callback structure `0x8005C274–0x8005C280); complete DPCR priority policy and other writers; Timer 1 mode/clock configuration and physical duration represented by `0xF0`; caller-specific queue behavior and other backend helper routines. Producer/read indices and the 64-slot ring layout are now documented in §7.16.
+
+
+
+### 7.16 DrawOTag queue producer/consumer and 64-slot ring
+
+The dispatch method `0x80032F10` is the producer/submitter for a shared 64-position ring; `0x800331C0` is the consumer/drain routine. The globals previously left as anonymous timeout fields are now separated into producer index, consumer index, and interrupt-mask save slots.
+
+#### 7.16.1 Ring indices and slot address formula
+
+- Producer/write index: global `0x8005C39C`; initial EXE data word at file offset `0x4CB9C` is zero.
+- Consumer/read index: global `0x8005C3A0`; initial EXE data word at file offset `0x4CBA0` is zero.
+- Both indices are advanced modulo 64 by `(index+1)&0x3F`; producer does this at `0x8003316C–0x8003317C`, consumer at `0x80033324–0x80033330`.
+- Slot stride is `0x60` bytes. Producer computes `index*3 << 5` (= `index*0x60`) and accesses each entry at:
+  `0x800668E0 + 0x60*index`.
+- The fixed slot fields are:
+  - +0x00: callback/function pointer;
+  - +0x04: first callback argument, either original caller pointer or a pointer to copied payload;
+  - +0x08: second callback argument;
+  - +0x0C: beginning of optional copied payload when producer argument a2/length is nonzero.
+- For payload-bearing requests, producer copies `ceil(length/4)` words from the source pointer into slot+0x0C and stores that slot payload address in +0x04. For the DrawOTag call, third argument is zero, so it stores the OT tail pointer directly at +0x04 and does not copy an additional payload.
+- Full condition is tested before insertion: `next_write=(write+1)&0x3F`; if `next_write==read`, the ring is full. One slot is deliberately left unused to distinguish full from empty. Thus the index arithmetic encodes 63 usable pending entries, not 64.
+- Queue depth returned by `0x80032F10` and `0x800331C0` is `(write-read)&0x3F`.
+
+**Memory boundary:** computed slot zero is at VA `0x800668E0`, beyond the PS-X EXE load image end `0x80064000` (base `0x80010000` + declared image size `0x54000`). The PS-X EXE header has zero BSS start/size fields. The binary therefore proves this address and access pattern, but does **not** by itself prove which runtime allocator or owner reserves the region. Do not label it standard EXE BSS or infer the allocation contract from the address alone.
+
+#### 7.16.2 Producer 0x80032F10
+
+- Entry/return: `0x80032F10–0x800331BC`; EXE file offset `0x22F10`.
+- Argument preservation: a0 callback pointer → s3; a1 callback first argument/source → s0; a2 optional payload byte length → s1; a3 callback second argument → s2.
+- It begins by calling `0x800336AC` (timer deadline/counter setup, §7.14).
+- It first tests the direct-submit conditions associated with auxiliary globals `0x8005C274–0x8005C280`. Byte `0x8005C275` is tested at `0x80032F94`; on the zero branch, the routine writes 1 to `0x8005C27C` in the branch delay slot and continues to the GPU-ready wait. On the nonzero branch, it requires producer and consumer indices equal, DMA2 CHCR busy bit clear, and word `0x8005C280` zero to take the same direct path. Otherwise it falls through to the ring queue. The semantic names/owner of this auxiliary structure remain open.
+- Direct path at `0x80032FF0–0x80033018`: polls GPUSTAT bit 26 until it is set, then calls the supplied callback directly with (source/OT pointer, second argument). It does not enqueue a slot in this branch.
+- Ring-full path: computes `(write+1)&0x3F`. If it equals read, it calls timeout checker `0x800336E0`; nonzero return becomes producer return `-1`. If timeout checker returns zero, it calls drain routine `0x800331C0` and retries the index/full test.
+- Enqueue critical section: calls `0x800422AC(0)` at `0x80032F7C`, saves the previous I_MASK in global `0x8005C3A4` at `0x80032F90`; fills slot fields described in §7.16.1; stores next producer index at `0x8003317C` (delay slot of the I_MASK restore call); restores the saved mask through `0x800422AC` at `0x80033178`.
+- Immediately calls `0x800331C0` at `0x80033180` after insertion and returns `(write-read)&0x3F`.
+
+#### 7.16.3 Consumer/drain 0x800331C0
+
+- Entry/return: `0x800331C0–0x8003341C`; EXE file offset `0x231C0`.
+- First reads DMA2 CHCR through global `0x8005C388` and tests bit 24 (`0x01000000`, transfer active/busy). If set, it returns immediately without consuming another entry.
+- Otherwise it calls `0x800422AC(0)` at `0x800331EC` and saves the previous I_MASK in global `0x8005C3A8` at `0x8003320C`.
+- If write and read indices are equal, it skips the slot loop and restores I_MASK.
+- If an entry is pending, it tests CHCR bit 18 (`0x00040000`). When that bit is clear, it polls GPUSTAT bit 26 (`0x04000000`) until the GPU reports “ready to receive command word”; when CHCR bit 18 is set, this particular GPUSTAT polling branch is bypassed. The role of the CHCR bit-18 condition is not semantically assigned here.
+- It computes the current read slot using the same `0x800668E0 + 0x60*read` address, loads callback/+0, arg0/+4, and arg1/+8, then performs the indirect call at `0x80033310`.
+- After callback completion it advances the consumer index modulo 64. If entries remain, it checks DMA2 CHCR bit 24 and loops to another entry while the DMA channel is not active; otherwise it stops draining and restores I_MASK from `0x8005C3A8` through `0x800422AC` at `0x80033378`.
+- On the empty-queue path, it optionally checks the auxiliary object rooted at `0x8005C274` and may call a function pointer at its +4 field (the call at `0x800333E8)). The meaning of this path remains open.
+- Return value is queue depth `(write-read)&0x3F`.
+
+#### 7.16.4 Queue-state globals corrected and named
+
+| Global | Role established from instruction-level reads/writes |
+|---|---|
+| `0x8005C39C` | producer/write index |
+| `0x8005C3A0` | consumer/read index |
+| `0x8005C3A4` | saved I_MASK in producer critical section |
+| `0x8005C3A8` | saved I_MASK in consumer/drain critical section |
+| `0x8005C3AC` | saved I_MASK in GPU timeout recovery |
+| `0x8005C3B0` | Timer 1-based deadline/delta threshold |
+| `0x8005C3B4` | timeout polling/retry counter |
+
+The three I_MASK save slots are used in different code paths; do not treat C3A4/C3A8/C3AC as ring indices or as one shared global variable.
+
+**Confirmed:** 64-slot ring arithmetic; 0x60-byte stride; callback/argument record; optional payload-copy path; 63 usable entries; producer and consumer index roles; modulo-64 increments; I_MASK critical sections; direct-submit and ring-enqueue paths; drain's callback dispatch and depth return.
+
+**Open:** runtime allocation/ownership of storage beginning at `0x800668E0`; names/semantics and lifecycle of auxiliary globals `0x8005C274–0x8005C280`; meaning of consumer's CHCR bit-18 gate; full call-context of other producers/consumers; how Timer 1's mode affects the deadline calibration.
 

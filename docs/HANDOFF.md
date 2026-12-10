@@ -4346,3 +4346,14 @@ This supersedes CP932_Russian_Font_Photoshop_Pack_FULLGRID.zip and every earlier
 - Exact disassembly shows `0x800336E0` zeroes `0x8005C3A0` (consumer index) at `0x8003378C`, and `0x8005C39C` (producer index) at `0x800337A8`.
 - `0x8005C3A4` is not copied from the zeroed index; it is the producer's saved I_MASK at `0x80032F90`, restored through `0x800422AC` at `0x80033024`.
 - The earlier sentence assigning C3A4 as the timeout-reset destination is superseded.
+
+
+## 2026-12-11 handoff — 64-slot GPU callback ring traced
+
+- Resume from verified `main` commit `205dca93ba90b9b9623b6ba67e19a90f1373f766`; original EXE SHA remains `c36a188db515e05cbd86a70b61e787276edfdbcc234e5783dffb7795ba24782a`.
+- `0x80032F10` producer and `0x800331C0` consumer are now instruction-traced. Index globals are C39C (write) and C3A0 (read), modulo 64. Ring full leaves a sentinel slot; effective capacity 63.
+- Record at `0x800668E0 + 0x60*index`: callback, arg0, arg1, optional copied payload. DrawOTag's callback uses zero payload length and stores the OT tail directly as arg0.
+- I_MASK save words have separate owners: C3A4 producer, C3A8 consumer, C3AC timeout recovery. The prior timeout reset correction stands: recovery resets C39C+C3A0, not C3A4.
+- The queue base is outside the static EXE image and standard BSS is not declared in the header; the runtime allocator/owner is still unknown.
+- **Next:** investigate the auxiliary fast-path structure `0x8005C274–0x8005C280`, the CHCR bit-18 gate, and direct caller contexts; then trace Timer 1 COUNT baseline initialization and DPCR priority bits. Do not rederive the queue record or ring arithmetic.
+

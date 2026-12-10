@@ -4603,3 +4603,17 @@ Detailed evidence and instructions: `docs/RUSSIAN_FONT_SUPPORT.md` §17 and `doc
 - Rechecked the exact instructions in `0x800336E0`: `0x8003378C` stores zero to consumer/read index global `0x8005C3A0`; `0x800337A8` stores the same zero to producer/write index global `0x8005C39C`.
 - Correction: the prior audit statement that `0x8005C3A4` was reset is wrong. `0x8005C3A4` stores the old I_MASK from producer critical section `0x80032F7C` (write at `0x80032F90`, restore via `0x800422AC` at `0x80033024`).
 - This establishes timeout recovery resets the queue indices as a pair; the exact ring storage/entry layout is documented in the subsequent queue audit.
+
+
+## 2026-12-11 checkpoint: DrawOTag producer/consumer ring queue decoded
+
+- `0x80032F10` is the producer; `0x800331C0` is the drain/consumer.
+- Queue indices: `0x8005C39C` write, `0x8005C3A0` read; each advances with `(index+1)&0x3F`. Full when `(write+1)&0x3F == read`, leaving one empty slot; usable capacity is 63 records. Both producer and consumer return depth `(write-read)&0x3F`.
+- Slot address formula: `0x800668E0 + 0x60*index`; stride `0x60`; slot fields callback +0, arg0 +4, arg1 +8, optional payload +0xC. Payload requests copy `ceil(length/4)` words. DrawOTag uses length/third arg zero and stores OT pointer directly.
+- Producer saves/restores I_MASK through `0x8005C3A4`; consumer uses `0x8005C3A8`; timeout recovery uses `0x8005C3AC`. These are three separate save slots, not queue indices.
+- Producer has a direct callback path when its auxiliary gate conditions are satisfied; otherwise it enqueues under an I_MASK critical section and invokes the consumer. Full queue invokes `0x800336E0` and then drain/retry; negative return indicates timeout recovery.
+- Consumer checks DMA2 CHCR bit 24 before draining, pulls callback/args from the read slot, waits according to CHCR bit 18 and GPUSTAT bit 26, invokes callback, advances read index, and restores I_MASK.
+- Queue storage at `0x800668E0` lies beyond the loaded EXE end `0x80064000`; EXE header BSS fields are zero. Allocation/owner is **not** inferred.
+- Correction to §7.15: timeout recovery sets both C3A0 and C39C to zero; C3A4 is producer's saved I_MASK. Details and evidence: technical audit §7.16.
+- **Open:** auxiliary gate structure `0x8005C274–0x8005C280`, CHCR bit-18 condition semantics, queue storage allocation owner, Timer 1 configuration, DPCR priority setup, and caller-specific queue usage.
+
