@@ -3644,3 +3644,10 @@ This supersedes CP932_Russian_Font_Photoshop_Pack_FULLGRID.zip and every earlier
 - The first replay at 0x33 hits selector06 again. With +1E=0, branch 0x80044E78 skips; with +1F=0, branch 0x80044FE4 skips; common tail consumes helper 01 at 0x35 and returns cursor 0x36 without changing the loop fields.
 - Confirmed bounded internal cycle: 0x33 -> 0x36 -> 0x1C89 -> 0x33. This is not a process-wide infinite-loop claim; external handlers or lifecycle events may set +1E/+1F to 2.
 - Next: trace producers 0x8004584C and 0x800458BC for +0x1E/+0x1F, find their selector IDs and runtime callers, and search other loaded resources for those selector paths.
+
+
+### Verified Git checkpoint — slot-0 side-effect audit and internal SEQ repeat cycle — 2026-12-10
+
+- Commit 5934e4e87fd49bf3b596324478e364b266714e33 records the slot-0 call-graph audit, confirmed c/1E rewind to cursor 0x33, and first replay through the selector-06 alternate branch.
+- Fresh read of main confirmed this exact commit SHA.
+- Next: trace handlers 0x8004584C and 0x800458BC, which can set current subrecord +0x1E/+0x1F; map their secondary selector slots and actual callers/resources to determine whether either terminal value 2 is reachable in this stream or through an external state transition.
