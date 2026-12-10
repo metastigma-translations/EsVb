@@ -54,7 +54,7 @@ The resource-1 disassembly also contains these fixed/conditional arguments to `0
 | 3 | Geometry-delta branch at `0x8006F4D0`; opcode-14 handler branch at `0x8006FE3C`. |
 | 4 | Geometry-delta branch at `0x8006F4EC`; opcode-14 handler branch at `0x8006FE54`. |
 | 5 / 6 | Header-byte +2 state selection at `0x8006F6D4`. |
-| 7 | Opposite-slot fallback at `0x8006F718`, gated by current block 41/42 and parent header halfword +0x3A being zero. |
+| 7 | Opposite-slot fallback at `0x8006F718`, gated by current block 41/42 and input descriptor D+0x3A being zero. |
 | 24 / 25 | Recursive transition in `0x8006F3FC`, selected from the current block-header byte +3. |
 | 32 | Opposite-slot lookup result for mode 41 at `0x800707F4`. |
 | 41 / 42 | Header-byte +2 mode values plus 0x24 when the per-slot descriptor halfword is 1. |
@@ -93,7 +93,7 @@ The only stores through these pointer fields in resource 1 are in the reset bran
 - `0x80071234`: slot 0 B[0] = 1;
 - `0x80071240`: slot 1 B[0] = 1.
 
-When parent header halfword `lh(*(O+0)+0x3A)` is zero, the updater reads A[index]/B[index], calls `0x8006F338`, and increments object+`0x148C` only if that call succeeds. When the parent halfword is nonzero, it selects block 1 for both slots and resets only entry zero as listed above.
+When input descriptor D+0x3A is zero, the updater reads A[index]/B[index], calls `0x8006F338`, and increments object+`0x148C` only if that call succeeds. When input descriptor D+0x3A is nonzero, it selects block 1 for both slots and resets only entry zero as listed above.
 
 ### Negative scan boundary
 
@@ -103,4 +103,16 @@ When parent header halfword `lh(*(O+0)+0x3A)` is zero, the updater reads A[index
 
 ## 5. Next unresolved boundary
 
-The current evidence narrows direct command-table block selection, but does not yet prove the contents or writer of transition-array indexes 1..7, nor every path through the 64-entry table. Continue by tracing generic/indirect writes to the four state arrays and the producers of the parent header halfword +0x3A. Keep block IDs, XA selector IDs, and DSE event indexes distinct.
+The current evidence narrows direct command-table block selection, but does not yet prove the contents or writer of transition-array indexes 1..7, nor every path through the 64-entry table. Continue by tracing generic/indirect writes to the four state arrays and the the map-cell producer of input descriptor D+0x3A. Keep block IDs, XA selector IDs, and DSE event indexes distinct.
+
+## Resource-1 descriptor D+0x3A source: current map cell and 56-row census (2026-12-10)
+The resource-1 updater's `lh(*(O+0)+0x3A)` is a read of **input descriptor D+0x3A**, because `*(O+0)` is the D pointer saved at global block G+0 during setup. It is not a halfword embedded in the parent object.
+
+Its writer is in boot function `0x80017098`: it selects the current map cell via resource-1 helper `0x80080F10`, reads signed cell byte 0, selects a 12-byte lookup array through the 56-entry boot pointer table at `0x80059658`, and stores the lookup result to stack descriptor offset `0x3A` at the delay-slot instruction `0x80017194`.
+
+The map loader at `0x80017D3C` loads map resources selected by the 56-row descriptor table at `0x80057DAC`, then copies a 4-byte grid header plus ten-byte records to `state+0x4698`; cells start at `state+0x469C`. Helper `0x80080F10` calculates:
+`cell_ptr = state + 0x469C + 10*(s16[state+0x18E]*u16[state+0x13BE] + s16[state+0x18C])`.
+
+Added and ran `tools/japanese/scan_map_cell_codes.py` against the original EXE/EPICA (hashes and all row details in `docs/SEQ_MAP_CELL_D3A_AUDIT_2026-12-10.md`). It validates all 56 rows, 24 unique map resources, 19,060 10-byte cells, 15,504 nonempty cells and every row-specific lookup pointer/range. Actual nonempty cell codes are `0..6,8..11`; 0xFF is the empty-cell sentinel; code 7 does not occur. Applying the correct row lookup yields D+0x3A values `0,1,2,3` with counts `0:10890, 1:3558, 2:759, 3:297`. Values 2 and 3 occur in real map data.
+
+This resolves the source and static input/output domain of D+0x3A. It does not assign semantic names to 0–3, and the static census does not claim every map cell becomes the active runtime cell. The current-coordinate selection path must still be kept distinct from the exhaustive map-cell inventory.
