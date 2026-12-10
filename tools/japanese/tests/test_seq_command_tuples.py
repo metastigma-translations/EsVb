@@ -55,6 +55,24 @@ class Resource1CommandTupleTests(unittest.TestCase):
         self.assertEqual(families[0x03], (0x10F, 525))
         self.assertEqual(families[0x2A], (0x15D, 514))
 
+    def test_opcode20_is_a_signed_block_select_operand(self):
+        data = bytearray(make_resource())
+        block_header = 0x200
+        record = block_header + scanner.HEADER_SIZE
+        data[record + 0x1D:record + 0x20] = bytes((20, 32, 1))
+        parsed = scanner.scan_companion(bytes(data), 0x0F, 0x128, 2)
+        block_select = [item for item in parsed["commands"] if item["opcode"] == 20]
+        self.assertEqual(len(block_select), 1)
+        self.assertEqual((block_select[0]["slot"], block_select[0]["operand"]), (1, 32))
+
+    def test_opcode20_rejects_out_of_range_block_id(self):
+        data = bytearray(make_resource())
+        block_header = 0x200
+        record = block_header + scanner.HEADER_SIZE
+        data[record + 0x1D:record + 0x20] = bytes((20, 0xFF, 1))
+        with self.assertRaisesRegex(ValueError, "block ID -1 outside 0..63"):
+            scanner.scan_companion(bytes(data), 0x0F, 0x128, 2)
+
 
 if __name__ == "__main__":
     unittest.main()
