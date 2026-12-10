@@ -1970,7 +1970,7 @@ Against original EPICA.BIN (SHA-256 `cc3ad5580d3705cf428abd9058a35ffab08f8f61a61
 - Opcode 3: 467 tuples (272 in slot 0 and 195 in slot 1). Every signed operand is within the 57-row XA selector map.
 - This corrects the former first-slot-only opcode-3 census: 272 was the slot-0 count, not the total across both tuple positions.
 
-The 0x1C absence is bounded to these 34 static main families. It does not yet exclude optional-object blocks or other paths. Opcode-3 execution is also conditional: handler 0x8006FC48 skips its selector call when the parent halfword +0x3A equals 2. Static counts are not runtime playback counts.
+The 0x1C absence is bounded to these 34 static main families. It does not yet exclude optional-object blocks or other paths. Opcode-3 execution is also conditional: handler 0x8006FC48 skips its selector call when the input descriptor D+0x3A equals 2. Static counts are not runtime playback counts.
 
 ### 34.4 Confirmed / open
 
@@ -2045,7 +2045,7 @@ Additional observed constant/conditional block IDs:
 - 0: fallback handler at `0x8006F7A8`;
 - 1: initial selection for both slots at `0x800711F0/0x80071200`;
 - 3 and 4: geometry-dependent branches at `0x8006F4D0/0x8006F4EC), and opcode-14 handler branches `0x8006FE3C/0x8006FE54`;
-- 7: opposite-slot fallback at `0x8006F718`, gated by current block 41/42 and parent header halfword +0x3A == 0;
+- 7: opposite-slot fallback at `0x8006F718`, gated by current block 41/42 and input descriptor D+0x3A == 0;
 - 24/25: recursive transition at `0x8006F3FC`, selected from current block-header byte +3;
 - 5/6/41/42: state-driven current-slot selection above;
 - 32: opposite-slot lookup result for mode 41.
@@ -2072,3 +2072,36 @@ The boot executable has only two direct instruction references to immediates 0x1
 **Confirmed:** opcode-20 dynamic block command target and its absence in the 38-family static corpus; state-driven current/opposite-slot mapping for modes 5/6/41/42; the directly observed block IDs listed in §36.3; zero-initialized state storage and resource-1's only four pointer-based writes to index zero.
 
 **Open:** any writer to transition-array indexes 1..7 through generic/indirect paths or other overlays; full valid domain of `object+0x14B2` beyond the four proven state modes; and global reachability of all 64 command-table blocks. Keep block IDs separate from XA selector IDs and opcode-1 DSE event indexes.
+
+## 37. Boot producer and full map-cell domain for resource-1 input descriptor D+0x3A (2026-12-10)
+
+### 37.1 Exact writer and lookup
+
+The value tested by resource-1 at `lh(*(O+0)+0x3A)` is **input descriptor D+0x3A**. During setup, `*(O+0)` is the descriptor pointer D saved at global block offset 0; therefore this read is not an object-header field.
+
+Boot writer is function `0x80017098`:
+- `0x8001715C` calls `0x80080F10` to obtain the current 10-byte map-cell pointer.
+- `0x80017164–0x80017178` uses row index `lw(*(state+0x1380))` to select one pointer from the 56-entry array at `0x80059658`.
+- `0x8001717C` sign-loads the map-cell first byte; `0x80017180–0x8001718C` adds it to the row pointer and loads the unsigned lookup result.
+- Delay-slot instruction `0x80017194` writes that value to descriptor stack offset `D+0x3A`.
+
+The selected cell pointer from `0x80080F10` is:
+`state+0x469C + 10*(s16[state+0x18E]*u16[state+0x13BE] + s16[state+0x18C])`.
+
+### 37.2 Map loading and full static corpus
+
+The boot scene loader at `0x80017D3C` uses the row's map resource ID from the 56-row descriptor table at `0x80057DAC`. It loads that EPICA map resource through `0x800148FC` and copies the subrange `expanded+4*dword[2]` of length `4*dword[3]` to `state+0x4698` via `0x80030120`. The copied bytes begin with u16 width/height; cell records begin at `state+0x469C), stride 10.
+
+Added `tools/japanese/scan_map_cell_codes.py` and tested it against:
+- PS-X EXE SHA-256 `c36a188db515e05cbd86a70b61e787276edfdbcc234e5783dffb7795ba24782a`;
+- EPICA.BIN SHA-256 `cc3ad5580d3705cf428abd9058a35ffab08f8f61a61d2399e48874c789b5236e`.
+
+All 56 descriptor rows pass the type-6 map header, decoded source/copy boundary, grid-size and 10-byte record checks. There are 24 unique map resources, 19,060 cell records summed across the 56 rows; 15,504 are nonempty and 3,556 carry empty sentinel 0xFF. The actual nonempty cell-code domain is `0,1,2,3,4,5,6,8,9,10,11`; code 7 is absent. Each row's pointer from `0x80059658` selects a 12-byte lookup whose output values are all 0..3.
+
+Applying the exact row-specific lookup to all nonempty source cells yields D+0x3A histogram `0:10890, 1:3558, 2:759, 3:297`. Both values 2 and 3 are used by nonempty map data; they are not merely unused bytes in the lookup arrays. Complete per-row breakdown and cell-code counts are in `docs/SEQ_MAP_CELL_D3A_AUDIT_2026-12-10.md`.
+
+### 37.3 Confirmed / open
+
+**Confirmed:** D+0x3A writer, row-pointer selection, current-cell calculation, map-resource source format and all static map-cell code/output domains. Existing resource-1 branch conditions must be read as D+0x3A: value 2 gates the opcode-3 sound call and several alternate paths; any nonzero value takes the transition-array reset branch.
+
+**Open:** semantic labels for numeric control values 0..3; which current-cell coordinate/state paths select each map cell at runtime; and whether a given value has the same high-level meaning in every resource-1 consumer. Do not call this field a parent object or invent semantic names.
