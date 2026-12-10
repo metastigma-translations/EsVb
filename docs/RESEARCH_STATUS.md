@@ -4236,3 +4236,16 @@ New detail appended to docs/SEQ_HANDLE_CONFIG_13DB4.md.
 - Since initialization zeros all those addresses, their later contents must come from runtime population or a bulk copy. No producer is assigned yet.
 - Full evidence: docs/SEQ_HANDLE_CONFIG_13DB4.md, §27. Progress remains 70.8% VAB/SEQ and 75.5% normalized aggregate; denominator unchanged.
 - **Next:** locate the post-init writer/bulk-copy path for this 0x800-byte interval and distinguish callback table population from ProgramAttr/ToneAttr lookup data.
+
+
+## 2026-12-10 correction — ProgramAttr+0x08 / BA5F is a loader-generated dense ordinal
+
+- Function 0x8004D424 selects ProgramAttr capacity 0x40 or 0x80; for standard VAB magic and header version >=5 it selects 128 slots. It validates header nPrograms against that capacity.
+- The loader scans the physical 16-byte ProgramAttr slots. At each slot, if byte +0 is nonzero, the delay-slot store at 0x8004D600 writes the current dense active-program ordinal to dword +0x08; the counter increments only for active rows at 0x8004D604. Empty slots are skipped.
+- Function 0x8004D234 A1 is the physical ProgramAttr slot index: it selects ProgramAttrBase+0x10*A1, reads dword+0x08 at 0x8004D2E0 and copies its low byte to BA5F at 0x8004D2E8.
+- Thus BA5F is not the raw disk reserved value: the raw headers contain FFFFFFFF in active +0x08 fields, but load rewrites those dwords to dense ordinals. ToneAttr index is 16*BA5F+dense ToneAttr-zone ordinal BA64.
+- Raw EPICA.BIN audit found three VAB headers (IDs 11, 13, 420), all VAB version 7. Header nPrograms matched active-slot counts 5/5, 24/24 and 26/26. Resource 420 has holes; physical slot 8 gets dense ordinal 7, slot 13 gets 11, slot 27 gets 25. All active raw +0x08 fields are FFFFFFFF.
+- Corrected §25 terminology: 0x80048974 A1 is physical ProgramAttr slot index; A0 is VAB handle; A2 ToneAttr ordinal (BA64); A3 key (BA5A). BA5F is obtained internally from the selected ProgramAttr slot's load-generated +0x08.
+- This supersedes older status notes that described BA5F as an unexplained signed reserved byte or A1 as the ProgramAttr ordinal. Full instruction-level and raw-byte evidence: docs/SEQ_HANDLE_CONFIG_13DB4.md, §28.
+- Progress remains 70.8% VAB/SEQ and 75.5% normalized aggregate; denominator unchanged.
+- **Next:** trace repopulation of the runtime lookup views cleared by 0x80044904, separating callback dispatch words from byte/halfword attribute lookup fields. §§21–22 VAG-to-SSA remains closed.

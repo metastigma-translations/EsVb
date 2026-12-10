@@ -4008,3 +4008,14 @@ This supersedes CP932_Russian_Font_Photoshop_Pack_FULLGRID.zip and every earlier
 - The attribute lookup views are mutable runtime memory, zeroed at init. Their post-init producer is still open; do not automatically label them callback pointers.
 - Evidence: docs/SEQ_HANDLE_CONFIG_13DB4.md, §27. Current progress remains 70.8% / 75.5%.
 - **Next:** trace post-init writer or bulk-copy source for [0x8006AA48,0x8006B248), then validate ProgramAttr+0x08/BA5F range. Keep VAG-to-SSA closed.
+
+
+## 2026-12-10 durable resume point — ProgramAttr dense ordinal and physical slot separated
+
+- 0x8004D424 sets ProgramAttr capacity 64 or 128 (standard VAB magic + version>=5 =>128), validates nPrograms, then scans the physical slot array in 16-byte steps.
+- For each nonempty slot (ProgramAttr+0 != 0), the delay slot at 0x8004D600 writes the current dense ordinal to dword +0x08; 0x8004D604 increments it. Empty physical slots are skipped.
+- 0x8004D234 A1 is the physical ProgramAttr slot index, not the dense ordinal. It selects ProgramAttrBase+0x10*A1, loads dword+0x08 and copies the low byte to BA5F.
+- BA5F = dense active-ProgramAttr ordinal. BA64 = zero-based ToneAttr zone ordinal. BA70 = VAG number. ToneAttr flattened index = 16*BA5F+BA64.
+- Raw EPICA VABs 11/13/420 all version 7: nPrograms vs nonempty-slot counts 5/5, 24/24, 26/26. Resource420 holes demonstrate compaction: slot8→ordinal7, slot13→11, slot27→25. All active raw +0x08 dwords start FFFFFFFF and are rewritten on load.
+- §25 argument mapping is corrected: A0 VAB handle; A1 physical ProgramAttr slot; A2 ToneAttr ordinal; A3 input key; stack arg5=0. See §28 for instruction and data evidence.
+- **Next:** trace population of the lookup area [0x8006AA48,0x8006B248), distinguishing callback-table entries from attribute lookup fields. VAG-to-SSA §§21–22 remain closed.

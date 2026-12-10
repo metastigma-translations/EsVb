@@ -1267,7 +1267,7 @@ Thus, for each selected zone, **BA64 receives the zero-based ToneAttr ordinal i*
 Function 0x80048974 sign-extends BA5F and BA64 and forms:
 ToneAttrBase + ((s8[BA5F] * 16 + s8[BA64]) * 0x20).
 
-The high component is the signed bank/group offset byte copied from the selected ProgramAttr+0x08 by 0x8004D234; the low component is the zero-based ToneAttr zone ordinal selected by 0x8004CBA4. Together they address the matching 0x20-byte ToneAttr record. The separate BA70 VAG number is used by the already-closed VAG-to-SSA path in §22.
+The high component is the dense active-ProgramAttr ordinal written by the VAB loader to ProgramAttr+0x08 and copied to BA5F by 0x8004D234; the low component is the zero-based ToneAttr zone ordinal selected by 0x8004CBA4. Together they address the matching 0x20-byte ToneAttr record. The physical ProgramAttr slot index supplied as A1 to 0x80048974 is a separate value; see §28. The separate BA70 VAG number is used by the already-closed VAG-to-SSA path in §22.
 
 Section §23 remains a distinct reload route: 0x8004C014 copies byte +0x16 of its 0x36-byte runtime record into BA64. The runtime record's producer and its relationship to the above selection cache still require tracing; do not assume that source is a raw ToneAttr record.
 
@@ -1282,7 +1282,7 @@ Section §23 remains a distinct reload route: 0x8004C014 copies byte +0x16 of it
 - BA64 is the low-order ToneAttr index component in the 0x80048974 flattened-index formula; BA70 is a different field.
 
 **Open:**
-- The semantic name and valid range of ProgramAttr+0x08 (BA5F) remain unproven from its producer; its use as the signed high-order bank/group offset is confirmed.
+- ProgramAttr+0x08 / BA5F is resolved in §28 as the dense ordinal among active ProgramAttr records; A1 to 0x80048974 is the physical ProgramAttr slot index, not this compact ordinal.
 - The producer and complete role of the 0x36-byte cached records read by 0x8004C014 remain open.
 - The five direct 0x80048974 call sites still need their per-call argument sources mapped.
 
@@ -1299,7 +1299,7 @@ A full text disassembly search finds five direct JAL sites to 0x80048974: 0x8002
 
 At 0x80048974:
 - A0 is passed to 0x8004D234 as the VAB handle index.
-- A1 is passed as the ProgramAttr ordinal; 0x8004D234 selects ProgramAttr record base + 0x10*A1.
+- A1 is passed as the physical ProgramAttr slot index; 0x8004D234 selects ProgramAttr record base + 0x10*A1, then reads that record's +0x08 dense ordinal into BA5F.
 - A2 is stored at BA64 (0x80048A28) and is the selected ToneAttr ordinal / low-order record index.
 - A3 is stored at BA5A (0x80048A1C); 0x8004CBA4 compares this input key against ToneAttr+0x06/+0x07.
 - Caller stack argument 5 is loaded from caller SP+0x10, saved in $23, and stored at BA5B. All five direct call sites set it to zero.
@@ -1351,7 +1351,7 @@ This wrapper has numerous direct callers; examples include 0x8001A63C (selector 
 
 **Confirmed:**
 - There are five direct JAL sites to 0x80048974 in the executable.
-- The argument roles are handle slot, ProgramAttr ordinal, ToneAttr ordinal, input key, followed by three stack arguments.
+- The argument roles are handle slot, physical ProgramAttr slot index, ToneAttr ordinal, input key, followed by three stack arguments.
 - Every call site supplies zero as stack argument 5.
 - The exact constant and table-derived sources for A1/A2/A3 and the conditional paths are listed above.
 
@@ -1362,7 +1362,7 @@ This wrapper has numerous direct callers; examples include 0x8001A63C (selector 
 - Semantic names and initialization sources for the runtime lookup tables at 0x8006AA5C, 0x8006AA8C, 0x8006AAF4, 0x8006AAD0, 0x8006AB18, 0x8006AB68, 0x8006AB7C and 0x8006AB88.
 - The semantic meaning of stack arguments 6/7.
 
-**Next:** the 0x36-byte row producer and +0x16 field are resolved in §26. Continue with lookup-table initializers and the exact semantics/range of ProgramAttr+0x08 as a signed group offset. Keep §§21–22's VAG header/sample-start/SSA mapping closed.
+**Next:** the 0x36-byte row producer and +0x16 field are resolved in §26; ProgramAttr+0x08 is resolved in §28. Continue with lookup-table initializers and runtime values. Keep §§21–22's VAG header/sample-start/SSA mapping closed.
 
 
 ## 26. 0x8004A9E4 produces the 0x36-byte cache rows; row+0x16 is ToneAttr ordinal (2026-12-10)
@@ -1415,7 +1415,7 @@ This resolves the apparent discrepancy in §23: its source is a runtime cache ro
 **Open:**
 - Overall semantic name/layout of the 0x36-byte cache row beyond the identified selectors and ToneAttr ordinal field.
 - Semantic names and initialization paths for the runtime lookup tables used by the five 0x80048974 callers.
-- Exact semantic name/range of ProgramAttr+0x08 (BA5F), despite its proven use as the signed high-order ToneAttr bank/group offset.
+- The full semantic layout of the 0x36-byte cache rows beyond the fields resolved in §26.
 
 **Next:** trace the initializers/data sources for the lookup tables and validate the legal values/meaning of ProgramAttr+0x08 against all active VAB program records. Do not reopen the now-closed BA64/BA70 distinction or VAG-to-SSA chain.
 
@@ -1469,6 +1469,88 @@ This proves that the cleared interval also serves as a 32-row by 16-word callbac
 **Open:**
 - Which later routine(s) repopulate these lookup locations after initialization.
 - Whether the different byte/halfword lookup views are overlaid views of the callback table or are populated by a separate phase using the same storage.
-- The semantic labels and valid value ranges for the table fields, and the ProgramAttr+0x08 / BA5F signed offset.
+- The semantic labels and valid value ranges for the fields of the runtime lookup/callback region; ProgramAttr+0x08 / BA5F is resolved in §28.
 
 **Next:** find the post-initialization writer or bulk copy into the 0x8006AA48..0x8006B248 interval. Trace all paths that can set up callback pointers or populate the attribute lookup views, then test how these values relate to ProgramAttr+0x08. Do not equate the callback pointer view with the attribute lookup view without proof.
+
+
+## 28. ProgramAttr+0x08 is loader-generated compact active-program ordinal (2026-12-10)
+
+This section resolves the BA5F source and corrects the A1 argument label in §25. The critical distinction is between a physical ProgramAttr slot and the compact ordinal stored inside that slot.
+
+### 28.1 VAB slot capacity selected by the loader
+
+Function 0x8004D424 validates the VAB signature and derives a ProgramAttr slot capacity:
+- 0x8004D578–0x8004D5A4 checks the low magic byte 0x70, then tests header word +0x04 against 5.
+- For standard VAB magic 0x70 with version word >=5, it sets capacity 0x80 (128 slots) at 0x8004D59C.
+- For version <5, or the alternate path that does not match the standard magic byte, the capacity is 0x40 (64 slots).
+- The capacity is stored in halfword 0x8006BA42. Header nPrograms at +0x12 is checked against this capacity at 0x8004D5A8–0x8004D5BC.
+
+All three raw VAB headers found in the supplied EPICA.BIN (resources 11, 13 and 420) have version word 7, so this path chooses 128 ProgramAttr slots.
+
+### 28.2 Dense ordinal written at ProgramAttr+0x08
+
+At 0x8004D5C0, $18 is set to ProgramAttrBase. The loader then:
+- initializes physical slot counter $5 to zero at 0x8004D5E0;
+- initializes compact active-program counter $16 to zero in the delay slot at 0x8004D5E8;
+- copies capacity to $6 and scans one 16-byte ProgramAttr slot at a time (pointer $3 advances by 0x10 at 0x8004D614);
+- reads the slot's byte +0x00 at 0x8004D5F4;
+- if +0x00 is zero, it skips the ordinal write;
+- if +0x00 is nonzero, the branch delay slot at 0x8004D600 executes the store-word instruction, writing the current 32-bit dense ordinal to ProgramAttr+0x08, and 0x8004D604 increments the ordinal.
+
+The assignment follows physical slot order but has no holes among active entries: first nonempty ProgramAttr record receives ordinal 0, second receives 1, and so on. It is not the physical slot number unless no preceding holes exist.
+
+The same function computes ToneAttrBase as ProgramAttrBase + capacity*0x10 at 0x8004D5D8–0x8004D5DC and stores that pointer by VAB handle at 0x8004D620–0x8004D634. For the 128-slot VAB path, the ToneAttr table begins 0x800 bytes after ProgramAttrBase.
+
+### 28.3 BA5F copy and corrected 0x80048974 argument roles
+
+Function 0x8004D234 has the following dataflow:
+- A0 is the VAB handle slot; it is validated against 16 at 0x8004D238–0x8004D240.
+- A1 is sign-extended as a ProgramAttr physical slot index. It is checked against the selected VAB capacity at 0x8004D268–0x8004D27C.
+- The selected ProgramAttr record address is ProgramAttrBase + 0x10*A1.
+- At 0x8004D2E0 it loads byte +0x08 from that selected record; at 0x8004D2E8 it stores the byte to scratch BA5F (0x8006BA5F).
+
+The exact chain is:
+
+A1 (physical ProgramAttr slot) -> ProgramAttrBase + 0x10*A1 -> u32[record+0x08] -> low byte BA5F
+
+The loader's dense ordinal is the value in that +0x08 word. The byte is later sign-extended in 0x8004CBA4 and 0x80048974, then combined with the selected ToneAttr ordinal:
+
+ToneAttr index = 16 * denseProgramOrdinal + toneOrdinal
+
+ToneAttr record = ToneAttrBase + ToneAttrIndex * 0x20.
+
+Thus A1 in §25 must not be called a dense program ordinal: it selects the physical ProgramAttr slot. BA5F is the loader-generated dense ordinal. BA64 is the zero-based ToneAttr zone ordinal; BA70 remains the distinct VAG number.
+
+### 28.4 Raw VAB cross-check against the supplied EPICA.BIN
+
+The EPICA.BIN directory contains exactly three raw resources whose first four bytes are the VAB magic sequence 70 42 41 56: IDs 11, 13 and 420. Parsing their 128 16-byte ProgramAttr slots gives:
+
+| Resource | Header nPrograms (+0x12) | Nonzero ProgramAttr +0 count | Active physical slots |
+|---:|---:|---:|---|
+| 11 | 5 | 5 | 0–4 |
+| 13 | 24 | 24 | 0–23 |
+| 420 | 26 | 26 | 0–6, 8–11, 13–27 |
+
+In all active records of all three raw headers, dword ProgramAttr+0x08 is FFFFFFFF before loading. The loader therefore replaces the disk placeholder with a valid dense ordinal at runtime.
+
+Resource 420 also proves why physical slot and dense ordinal cannot be conflated: physical slot 8 is the eighth active entry but receives dense ordinal 7; physical slot 13 receives ordinal 11; physical slot 27 receives ordinal 25. This matches the loader's skip-empty/increment-only-on-active algorithm.
+
+This raw-data validation is bounded to the three VAB headers embedded as direct raw resources in the supplied EPICA.BIN. It is independent of, and does not assume, the run-time contents of other dynamically loaded VABs.
+
+### 28.5 Confirmed / open
+
+**Confirmed:**
+- ProgramAttr capacity is 64 slots for the legacy path and 128 for the standard VAB magic/version>=5 path.
+- Loader 0x8004D424 rewrites the +0x08 dword for each nonempty ProgramAttr slot with a zero-based compact active-record ordinal.
+- 0x8004D234 A1 is a physical ProgramAttr slot index; it reads that slot's +0x08 word and copies the low byte to BA5F.
+- BA5F is therefore the dense active-ProgramAttr ordinal used as the high component of the ToneAttr table index.
+- BA64 is the ToneAttr zone ordinal; BA70 is the VAG number. Their roles remain separate.
+
+**Open:**
+- Exact semantic labels and producer phases for the byte/halfword lookup views inside [0x8006AA48,0x8006B248), and whether their storage overlaps the callback table view found in §27.
+- The purpose of handler-slot-10's a2 threshold and its ADSR2 addend 0/2, which is a separate question from BA5F.
+
+**Correction to §§21, 24, 25 and 27:** earlier notes treated raw ProgramAttr+0x08 = FFFFFFFF as evidence that BA5F remained an unexplained signed reserved byte, and used “ProgramAttr ordinal” as shorthand for A1. That was incomplete. Raw +0x08 is a load-time placeholder; the VAB loader overwrites it with the dense ordinal. A1 is the physical slot, and BA5F is the compact ordinal. The corrected argument and index semantics above supersede those earlier provisional labels.
+
+**Next:** trace post-initialization writers for the runtime lookup views and determine their field layout. Do not reopen the now-resolved BA5F/BA64/BA70 relationship or the closed VAG-to-SSA chain.
