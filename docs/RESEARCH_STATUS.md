@@ -4532,8 +4532,21 @@ Detailed evidence and instructions: `docs/RUSSIAN_FONT_SUPPORT.md` §17 and `doc
 - The working object has two 8-byte `DR_TPAGE` packets. With descriptor X/Y `0x3C0/0x100`, `0x80033D40` returns `0x3F`; `0x80033ED0` adds `0x200` and writes **`0xE100023F`**. The chosen DR_TPAGE packet and its selected SPRT packet are both linked to the OT.
 - Selector domain is confirmed: `0x80034450` reads global `0x8006819C`, initialized to 0 at `0x80033F44`; `0x80034630` toggles the stored value between 0 and 1. Its high-level role remains open.
 - Array mapping clarified: descriptor+0x38 is the 64-byte slot/state-record array; descriptor+0x34 is the 44-byte layout-record array. `0x80086A64` selects the slot record first, then uses its halfword +2 to select the corresponding layout record.
-- This proves W_FONT is used for glyph lookup, bitmap decoding/cache, string sequencing, VRAM atlas upload, and construction/OT-linkage of textured SPRT packets with a matching DR_TPAGE command. Open items: OT traversal/display invocation, selector purpose, and mapping callers to named screens/messages.
+- W_FONT now traces through the full static OT submission path: `0x8006C8DC` uses selector 0/1 to choose backing pointer global `0x8009839C`/`0x800983A0`, initializes objects at offsets 0 and `0x4014`; `0x8006C960` links the selected `SPRT` and `DR_TPAGE` tags then calls `0x80035250` for both OT objects. The adapter passes each OT+0x10 tail to EXE wrapper `0x80031690` (`DrawOTag` diagnostic string at file offset `0x26BC`), which calls the runtime backend method indirectly via global interface `0x8006C26C` (method +8, context +0x18). Open: actual indirect backend target/traversal, OT depth/backing-buffer layout, whether selector also flips display buffers, and named screen mapping.
 - Exact byte-pair transform in PS-X EXE helper `0x8001ED68` is documented in technical §7.6, including both branch formulas and the `0x82A0 → 283` check. The helper is called from Resource-1 `0x80086508`; the adjacent `0x8001EDF4` belongs to the separate Resource-5 path. No encoding label is asserted from the arithmetic alone.
-- Detailed function bounds, code/payload/file offsets, input hashes, caller evidence, exact byte-pair transform, OT insertion, SPRT/DR_TPAGE layouts and selector domain are in `docs/RESOURCE1_OVERLAY_FUNCTIONS_AND_WFONT_AUDIT_2026-12-11.md` §§7.2–7.9.
+- Detailed function bounds, code/payload/file offsets, input hashes, caller evidence, byte-pair transform, OT insertion, SPRT/DR_TPAGE layouts, selector domain, and DrawOTag dispatch are in `docs/RESOURCE1_OVERLAY_FUNCTIONS_AND_WFONT_AUDIT_2026-12-11.md` §§7.2–7.10.
 
 **Keep the two text paths separate:** the PS-X EXE / Resource-5 text path previously traced uses its own 84-byte cache cells and different upload routine. Do not merge its metadata into the Resource-1 / Resource-6 W_FONT records.
+
+
+## 2026-12-11 checkpoint: W_FONT ordering-table submission reaches DrawOTag
+
+**Confirmed:**
+- Resource-1 `0x8006C8DC` uses selector 0/1 to choose backing pointer global `0x8009839C`/`0x800983A0`; stores chosen pointer at G+0x1E8; initializes two OT objects at +0 and +0x4014.
+- EXE helper `0x80035280` stores its args at OT+8/+0xC; reads the existing OT depth/log at +0 and bucket base at +4; computes OT+0x10 = base + (4 << depth) - 4; calls ClearOTagR wrapper `0x80031588` with count `1<<arg1` (Resource-1 passes 0, so count 1).
+- EXE `0x80035250` loads OT+0x10 and calls `0x80031690`. Its diagnostic string identifies the API as `DrawOTag(%08x)...` (EXE file offset 0x26BC).
+- The DrawOTag wrapper loads graphics interface pointer from global `0x8006C26C`, context at interface+0x18 and method pointer at +8, then performs an indirect call with args (context, OT tail, 0, 0). The concrete method target/runtime backend is not resolved.
+- R1 `0x8006C960` inserts the W_FONT `SPRT`/`DR_TPAGE` tags into the bucket at `*(s1+4)+4`, invokes callback/dispatch, then draws OT object `s1+0x4014` followed by `s1`; the latter is the OT containing the W_FONT packet chain.
+- Technical evidence with full address ranges and instruction-level formulas: `docs/RESOURCE1_OVERLAY_FUNCTIONS_AND_WFONT_AUDIT_2026-12-11.md` §7.10.
+
+**Still open:** indirect backend implementation and OT traversal internals; runtime values for OT depth/log fields and full allocated backing layout; whether selector toggles display buffers in addition to selecting OT storage; semantic mapping from wrapper call sites to named screens/messages.
