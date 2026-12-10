@@ -25,7 +25,7 @@ The relocated secondary block is copied byte-for-byte. The expanded resource fit
 
 ## Set per-letter advances
 
-Edit `RU_CP932_66_metrics.csv`. Fill all 66 `advance_px` fields with integers from 1 through 12. This is the pen movement to the next glyph origin, not the visible ink width and not the 12-pixel bitmap-cell width.
+Edit `RU_CP932_66_metrics.csv`. Fill all 66 `advance_px` fields with positive integers from 1 through 255. The renderer loads this metric as an unsigned byte and does not clamp it to 12. Normal letter values will usually stay near the original Latin range (4–12), but a value of 13 is valid when a full 12-pixel ink width needs one trailing blank pixel. This is the pen movement to the next glyph origin, not the visible ink width and not the 12-pixel bitmap-cell width.
 
 A draw record remains 12 pixels wide even when advance is smaller. Therefore transparent right-side pixels in the artwork matter. There is no separate per-glyph X-bearing field in this renderer path; choose the advance together with the placement of ink inside the 12-pixel cell.
 
@@ -63,7 +63,7 @@ The advance includes both side bearings. For example, an 8-pixel visible glyph s
 
 `advance_px = left_bearing + visible_ink_width + right_bearing`
 
-The 12×13 bitmap/draw cell itself never changes. If advance is less than 12, transparent parts of adjacent 12-pixel draw quads overlap; that is expected. The wrap guard still checks the full 12-pixel quad, independently of the pen advance.
+The 12×13 bitmap/draw cell itself never changes. If advance is less than 12, transparent parts of adjacent 12-pixel draw quads overlap; that is expected. If advance is greater than 12, the next glyph begins after the previous draw cell, leaving extra spacing. The wrap guard still checks the full 12-pixel quad, independently of the pen advance.
 
 Run the self-contained regression suite with:
 
