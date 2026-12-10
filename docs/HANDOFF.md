@@ -617,12 +617,13 @@ Expanded resource ID 6 header:
 - Both observed text-renderer descriptor initializers set descriptor `+0x20=0`, so their primary map path is selected.
 
 
-### Resource ID 6 / `W_FONT`: cross-overlay consumer confirmed
+### Resource ID 6 / `W_FONT`: confirmed Resource-1 glyph cache and atlas upload path
 
-- Startup routine `0x80016E6C` allocates a `0x7800`-byte output buffer, calls `0x800148FC` with resource ID 6, and stores the returned pointer at global `0x80066598` (`0x80016F08`). A search limited to PS-X EXE instructions finds the startup store but no EXE-local load; that limited result is not a whole-program consumer audit.
-- The Resource-1 overlay reads the global at `0x8006DE14` inside function `0x8006DDC4`, writes it to descriptor+0 in the JAL delay slot at `0x8006DE50`, and calls `0x80085EB8`. That routine allocates working arrays and calls `0x80085FAC`; at `0x8008611C–0x80086140`, `0x80085FAC` reads the first two dwords from the resource-6 buffer and relocates both offsets against its base.
-- The original expanded resource-6 header is `[0x18, 0x3818, 0x6FF4, 0x6FF4, 0x6FF4, 0x6FF4]`; its first two offsets are positive, so this relocation path executes. The known resource format contains a 7,168-entry halfword table and 550 26-byte glyph bitmaps.
-- **Conclusion correction:** resource 6 / W_FONT has a confirmed runtime consumer in the Resource-1 overlay. What the resulting descriptor structures do downstream, and whether they reach a renderer/VRAM upload path, remain open. Do not label it as a battle font or primary text renderer without that downstream proof.
+- Startup loads resource ID 6 through `0x800148FC` and stores its expanded base at `0x80066598`. Resource-1 `0x8006DDC4` reads that pointer at `0x8006DE14`, puts it in descriptor+0, and calls `0x80085EB8 → 0x80085FAC`; the latter relocates resource offsets +0/+4.
+- Resource-1 `0x80086508` consumes those pointers: `0x8001ED68` maps two input bytes to a 16-bit-table index; the table supplies a glyph ID; the second pointer addresses the 26-byte bitmap. The function expands 13 halfwords into 104 bytes (two 4-bit nibbles per output byte), clears 8 bytes, and advances the cache pointer by 112 bytes per glyph.
+- Resource-1 `0x800866A4` sequences NUL-terminated string bytes and calls `0x80086508`; `0x80086A3C → 0x80086A64` constructs the per-string/layout records. Confirmed wrapper call sites: `0x8006C840`, `0x8006C850`, `0x8006EC98`, `0x8006EDD8`, `0x8006F054`.
+- Resource-1 `0x8008638C` groups adjacent glyph cells (18 slots per column), builds upload rectangles with width 4 words and height 14 rows per glyph, advances source by 112 bytes per glyph, then calls `0x80031348` (LoadImage). The rectangle is 4 words × 14 rows = 112 bytes, exactly matching the glyph cache stride. The upload routine is also registered through `0x80012F94` by initializer `0x80086178`.
+- Thus W_FONT is demonstrably read as a glyph map + bitmap source, decoded into a cache, sequenced from strings, and uploaded to VRAM. **Still open:** exact screen/message label for each caller, semantic names for all descriptor flags, and the later primitive/texture-page submission path. Do not conflate this Resource-1/Resource-6 path with the separately traced PS-X EXE/Resource-5 text path (which uses its own 84-byte cache cells and different upload routine).
 - Full instruction/caller/offset analysis: `docs/RESOURCE1_OVERLAY_FUNCTIONS_AND_WFONT_AUDIT_2026-12-11.md`.
 
 ## Text parser and mapping
@@ -4259,7 +4260,7 @@ This supersedes CP932_Russian_Font_Photoshop_Pack_FULLGRID.zip and every earlier
 - Preserved the exact boot disassembly bookmark `boot.dis:7190–7470`; decisive helper calls and D+0x3A dataflow are at lines 7239–7253 (boot VAs `0x8001715C–0x80017194`).
 - Added full Resource-1 overlay function/caller/boundary analysis for `0x8006D010`, `0x8006DF88`, and `0x8006DDC4`, including their Resource-1 payload offsets and absolute EPICA file positions. `0x8006D010` calls `0x8006DF88`; `0x8006DDC4` reads W_FONT and calls `0x80085EB8 → 0x80085FAC`.
 - Resolved the ownership of the current-cell helper: `0x80080F10` is a Resource-1 overlay function at payload offset `0x15158`, not a Resource-3 helper. Resource 3 has different code at the same virtual address; Resource 2 has non-code bytes there. This is a fixed-base overlay alias, not a single global function identity.
-- Corrected the W_FONT conclusion: an EXE-only global-xref search missed the Resource-1 overlay's read of `0x80066598`. Resource 1 relocates W_FONT's first two offsets against the expanded resource base. The downstream renderer/draw/VRAM role remains open.
+- Corrected the W_FONT conclusion: an EXE-only global-xref search missed the Resource-1 overlay's read of `0x80066598`. The new trace follows W_FONT through `0x80086508` (26-byte bitmap → 112-byte glyph cache), `0x800866A4` (string sequencing), and `0x8008638C → 0x80031348` (LoadImage VRAM upload). Draw-primitive/texture-page submission remains open.
 - Detailed audit: `docs/RESOURCE1_OVERLAY_FUNCTIONS_AND_WFONT_AUDIT_2026-12-11.md`. The 56-row lookup data remains structurally documented; `cellClass` is still not established as an original engine symbol.
 - Existing CI run [48639847470](https://github.com/metastigma-translations/EsVb/actions/runs/48639847470) validates synthetic parser fixtures only; this documentation-only overlay audit was checked against original local binary hashes and does not add the copyrighted binaries to CI.
 
@@ -4273,3 +4274,13 @@ This supersedes CP932_Russian_Font_Photoshop_Pack_FULLGRID.zip and every earlier
 - **Correction:** the PS-X EXE file size is `346,112` bytes, not `338,944`. It includes a `0x800`-byte header. Header text address is `0x80010000`, declared text size is `0x54000` (344,064 bytes), and the PS-X EXE initial PC is `0x80042D24`. The previously recorded SHA-256 was correct; only the decimal file-size field was wrong. Corrected in `docs/SEQ_MAP_CELL_D3A_AUDIT_2026-12-10.md`.
 - Verified correction commit on `main`: `9d76ff6d8c51d1fbed10d5ce25f4442f6962ded6`.
 - **Next executable action:** derive the exact EPICA resource/container offsets for the Resource-1 overlay containing `0x8006DF88` and `0x8006DDC4`, disassemble their call boundaries and effects, then trace the origin/overlay ownership of helper `0x80080F10`. Keep the older Resource-1 pointer-normalization role of `0x8006D010` separate from any Resource-6/map-loader use until actual call sites prove a connection.
+
+
+## 2026-12-11 checkpoint: W_FONT glyph decode and VRAM atlas upload traced
+
+- Resource-1 `0x80085EB8` creates the cache pool: for DDC4's concrete descriptor, descriptor+0x3C is `112*57 = 6384` bytes; +0x34 is `44*57 = 2508` bytes; +0x38 is `64*4 = 256` bytes; +0x30 is a fixed `0xC4`-byte working object.
+- `0x80086508` reads resource-6 relocated pointers +0/+4, maps two input bytes through `0x8001ED68` and the 16-bit table to a glyph ID, then reads `26*glyph_id` from the glyph bitmap base. It emits 104 decoded bytes plus 8 cleared bytes, exactly 112 bytes per cache cell.
+- `0x800866A4` sequences string characters and calls the decoder. `0x80086A3C → 0x80086A64` builds placement/layout records. Confirmed call sites for the wrapper: `0x8006C840`, `0x8006C850`, `0x8006EC98`, `0x8006EDD8`, `0x8006F054`.
+- `0x8008638C` reads pending glyph runs, computes atlas positions with 18 slots per column, 4-word rectangle width and 14 rows per glyph, then calls `0x80031348` (LoadImage). Source advances 112 bytes per glyph, matching its allocation and RECT dimensions. `0x80086178` also registers `0x8008638C` through `0x80012F94`.
+- This proves W_FONT is actively decoded and uploaded to VRAM. It does not yet prove the later textured primitive submission/texture-page selection or assign each caller to a named screen. Keep it separate from the EXE/Resource-5 text pipeline (84-byte cache cells).
+- Technical trace: `docs/RESOURCE1_OVERLAY_FUNCTIONS_AND_WFONT_AUDIT_2026-12-11.md`, §7.
