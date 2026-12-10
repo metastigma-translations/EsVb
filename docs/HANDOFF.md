@@ -4177,3 +4177,14 @@ This supersedes CP932_Russian_Font_Photoshop_Pack_FULLGRID.zip and every earlier
 - advance_px is accepted as 1..255 (zero rejected), because the renderer reads an unsigned byte and imposes no 12-pixel cap. The target quad remains 12 px wide. Example: visible width 8 at x=0 plus right sidebearing 1 => advance 9; visible width 12 plus right sidebearing 1 => advance 13.
 - End-to-end pack/unpack with synthetic index 564 advance 13 passed: ID5 byte at D418+564 is 13; 702 resources verified; ID5 byte-identical after unpack; EPICA size 46,120,960. Output hashes are recorded in docs/RUSSIAN_FONT_SUPPORT.md §17.4 and docs/RESEARCH_STATUS.md.
 - **Current state:** patching mechanism, guardrails, unit tests and CI are complete. Remaining are only the real 176×120 Russian glyph sheet, 66 chosen advances, and actual emulator/game rendering and wrapping tests.
+
+
+## 2026-12-10 durable resume point — Windows BAT workflow and glyph shadow path
+
+- User asked for Windows BAT wrappers and whether the Russian glyphs will receive the gray shadow seen in the English version.
+- Added tools/font/PREPARE_RU_FONT.bat, APPLY_RU_FONT.bat and RUN_RU_FONT_TESTS.bat. README_PROPORTIONAL_RU.md documents their order, default input paths and optional BMP/metrics arguments. The preparation BAT checks the original files, extracts EPICA tool if required, runs EPICA selftest, and unpacks EPICA_work if absent; apply BAT creates separate EPICA_RU.BIN and SLPS_014.65_RU.
+- Default edited BMP location is tools/font/RU_66_GLYPHS_EDITED.bmp. The 66 metric values remain in tools/font/RU_CP932_66_metrics.csv; no final values are invented.
+- Original Japanese EXE has a generated drop-shadow path: source 1bpp foreground becomes 4bpp index1 in 0x8001EF10..0x8001EF40; branch at 0x8001EF9C checks descriptor +0x1E bit0 and writes index2 at the next row / one pixel right. Both font initializers set +0x1E=1 (0x800166C8 and 0x800194A0).
+- Palette bytes at RAM 0x8005A9FC (EXE file offset 0x4B1FC) include two grayscale light/dark pairs: (index1,index2) = (0x7BDE,0x2529) and (0x4A52,0x18A5); there are also tinted darker pairs. Thus raw Japanese ID5 has no gray pixels, but the original renderer synthesizes a one-pixel down/right shadow for glyphs at runtime. Russian BMP must contain solid glyph foreground only; do not paint the gray shadow. No extra EXE shadow patch is necessary.
+- Evidence and boundary are in docs/RUSSIAN_FONT_SUPPORT.md §17.5. The code path and palette bytes are confirmed statically; final Russian on-screen appearance still needs emulator confirmation.
+- **Next:** when the user has completed the 176×120 BMP and the 66 advance values, run APPLY_RU_FONT.bat (or the Python patcher directly), then verify the actual glyph shadow, mixed text, and line wrapping in emulator. Keep original EPICA/EXE unchanged.
