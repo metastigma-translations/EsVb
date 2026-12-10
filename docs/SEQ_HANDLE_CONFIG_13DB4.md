@@ -142,7 +142,7 @@ After changing the two record halfwords, the function iterates global per-index 
 - active entries are selected by bit tests against global word 0x80062F58 (0x8004C550–0x8004C564);
 - for each active index, it calls 0x8004CAEC and derives two 16-bit outputs using current record +0x58/+0x5A and the per-index descriptor values;
 - the resulting halfwords are stored at 0x8007B790 + 0x10*index and 0x8007B792 + 0x10*index (stores at 0x8004C960 and 0x8004C978);
-- it ORs bits 0x03 into byte 0x8007B770 + 0x10*index (0x8004C984–0x8004C998).
+- it ORs bits 0x03 into byte 0x8007B770 + index (0x8004C984–0x8004C998).
 
 These are confirmed address/data relationships only. The semantic names of the per-index global tables and their output halfwords remain unassigned.
 
@@ -575,4 +575,88 @@ Still open:
 - Producers/consumers for per-index output arrays 0x8007B770, 0x8007B790 and 0x8007B792.
 
 **Next:** trace the registration/outer invocation path for 0x800275A4 and 0x80028C94, then trace the producers and consumers of 0x8007B770/0x8007B790/0x8007B792. Keep the Timer 2 route and independent state-driven update routes separate.
+
+
+
+
+## 15. Corrected per-index flag layout and queue consumer (2026-12-10)
+
+This section corrects the stride previously stated for the byte flags at 0x8007B770. The old expression 0x8007B770 + 0x10*i was wrong for this byte array. The instruction-level address calculation uses the unscaled index for flags and the index multiplied by 0x10 for the halfword payload rows.
+
+### 15.1 Exact layout from writer 0x8004C474
+
+The indexed loop inside 0x8004C474 maintains two distinct address calculations:
+- payload row offset: index shifted left by 4, used for halfwords at 0x8007B790 + 0x10*index and 0x8007B792 + 0x10*index;
+- flag offset: the sign-extended index itself, used for byte 0x8007B770 + index.
+
+At 0x8004C934–0x8004C940, the code derives both the signed index and scaled index. The stores at 0x8004C960 and 0x8004C978 write the two derived halfwords to the +0x00 and +0x02 fields of the 16-byte row. The load/OR/store at 0x8004C97C–0x8004C998 uses the unscaled index to read and update byte 0x8007B770 + index, ORing bits 0x03.
+
+### 15.2 Independent writers confirm the split stride
+
+Function 0x80049610 validates the index against 0x18 (24), then:
+- writes halfwords to 0x8007B792 + 0x10*index and 0x8007B790 + 0x10*index;
+- reads and writes the flag byte at 0x8007B770 + index;
+- ORs 0x03 into that byte.
+
+Function 0x80049720 independently performs the same address split:
+- computes index*0x10 for the two halfword fields at row offsets +0x00/+0x02;
+- uses the unscaled index for the flag byte at 0x8007B770 + index;
+- ORs 0x03 into the selected byte.
+
+These functions validate the 24-entry bounds and independently corroborate that the two arrays do not share a stride.
+
+### 15.3 Main queue consumer at 0x8004A204
+
+Function 0x8004A204 has two direct base-EXE callers:
+- 0x800430A8, at the beginning of the normal traversal 0x80043064;
+- 0x8004A9AC, in a separate setup/reset path.
+
+At 0x80043064, global word 0x8007A9BC is checked first. If it already equals 1, the traversal branches around the queue consumer to 0x800432A4. Otherwise, it stores 1 to 0x8007A9BC and calls 0x8004A204. Thus the usual traversal consumes pending indexed actions before walking the allocated SEQ slots/subrecords, while the guard prevents re-entering this queue-consumption section.
+
+The queue-consumer loop begins at 0x8004A460:
+- flag pointer starts at 0x8007B770;
+- payload pointers start at 0x8007B790 and offsets +0x02, +0x04, +0x06, +0x08, +0x0A;
+- it iterates 24 indices, incrementing the flag pointer by 1 and each payload pointer by 0x10.
+
+For each selected index, it examines these flag bits and copies numeric fields from that index's 16-byte payload row into a stack packet:
+- flag 0x01: ORs 0x03 into packet action mask at stack+0x14; copies row +0x00 and +0x02 to packet +0x18 and +0x1A;
+- flag 0x04: ORs 0x10 into the action mask; copies row +0x04 to packet +0x24;
+- flag 0x08: ORs 0x80 into the action mask; copies row +0x06, shifted left by 3, to packet +0x2C;
+- flag 0x10: ORs 0x6000 into the action mask; copies row +0x08 and +0x0A to packet +0x4A and +0x4C.
+
+When the constructed action mask is nonzero, it calls 0x80050524 with the packet address (stack+0x10). It then clears the current flag byte at 0x8007B770 + index and advances to the next index.
+
+This proves that 0x8007B770 is a 24-byte dense pending-flag array, while the data rows beginning at 0x8007B790 have a 0x10 stride. The action bits and payload fields are preserved as numeric fields; semantic names are still open.
+
+### 15.4 Downstream packet consumer 0x80050524
+
+At entry, 0x80050524 receives the stack packet produced by 0x8004A204. It reads:
+- packet +0x00 as an index/channel selection bitmap;
+- packet +0x04 as an action mask;
+- fields at +0x08 and onward as action-specific values.
+
+It walks selected indices, uses the action-mask bits to choose which packet fields to consume, and writes mapped values into the structure reached through global pointer 0x800631E8. Several branches call conversion helpers 0x80050BB0 and 0x8004E3D4 before writing converted halfwords. The exact semantic type of the pointed-to structure and the individual fields remains unassigned in this evidence section.
+
+The proven relationship is therefore:
+0x8004C474 and other indexed writers -> dense flags plus 16-byte payload rows -> 0x8004A204 -> packet -> 0x80050524 -> structure via [0x800631E8].
+
+Do not label the table audio, SPU, or voice state until the downstream structure and its consumers are traced.
+
+### 15.5 Corrected address summary
+
+| Array / row | Address for index i | Stride |
+|---|---|---:|
+| Pending flag byte | 0x8007B770 + i | 1 byte |
+| Payload halfword 0 | 0x8007B790 + 0x10*i | 0x10 |
+| Payload halfword 1 | 0x8007B792 + 0x10*i | 0x10 |
+| Payload halfword 2 | 0x8007B794 + 0x10*i | 0x10 |
+| Payload halfword 3 | 0x8007B796 + 0x10*i | 0x10 |
+| Payload halfword 4 | 0x8007B798 + 0x10*i | 0x10 |
+| Payload halfword 5 | 0x8007B79A + 0x10*i | 0x10 |
+
+The 24 flag bytes occupy 0x8007B770..0x8007B787. The 16-byte payload rows begin at 0x8007B790.
+
+### 15.6 Next action
+
+Trace the downstream writer/consumer chain for the structure reached through [0x800631E8], starting from 0x80050524 and its helper calls. Then map all additional producers of the six payload halfwords and the four observed pending bits (0x01/0x04/0x08/0x10), keeping numeric names until consumers prove their meaning.
 
