@@ -4141,3 +4141,16 @@ This supersedes CP932_Russian_Font_Photoshop_Pack_FULLGRID.zip and every earlier
 - Repacked and unpacked the original EPICA. All 702 resources validated, only ID5 changed, ID5 re-unpacked byte-identically, outer EPICA remained 46,120,960 bytes. Test output SHA `97eb0e054f39529f9f31bb252aff543598d219c5e86cdac59e194987c9826eee`; ID5 SHA `401eadde37da32d68ca65ed431744473a2f6c2ebc9fbd2bfdf70fcbb38fd04bb`.
 - **Not done:** final 66 glyph images, actual Russian advance values, production importer/patcher changes, emulator test. Temporary advance values are test data only. Full proof and addresses: `docs/RUSSIAN_FONT_SUPPORT.md` §17–17.1.
 - **Next:** finish reviewed 12×13 Russian artwork and select per-letter advances; then update the importer to write the metric table and apply the guarded one-instruction EXE patch in a separate output build.
+
+## 2026-12-10 durable resume point — proportional Cyrillic renderer width path implemented
+
+- User clarified the division of work: user handles identifying/placing/redrawing the 66 glyphs; assistant task is the renderer's advance mechanism. Do not restart source crop recognition or ask the user to map glyph crops.
+- Read current main at a2b9b9a7ef3bbdabe0eb076b4dcc1f7ff89967eb; after this checkpoint, the proportional patcher and documentation commits below are on main.
+- Added tools/font/apply_ru_font.py. It patches ID5 with 66 glyph records + a 752-byte advance table and patches SLPS_014.65 at file offset 0xF82C / VA 0x8001F02C. Existing upper threshold at 0xF824 already checks 752; the lower threshold immediate changes 280 → 752.
+- New ID5 header: (0x18, 0x3818, 0xD418, 0xD708, 0xDB08, 0xEF40). First 280 English metric bytes remain unchanged; indices 280–751 default to 12; Russian indices 564–596 and 612–644 are populated from tools/font/RU_CP932_66_metrics.csv. The secondary section remains byte-identical.
+- Width semantics: advance_px is pen movement to the next glyph origin, not ink bounding-box width. Draw bitmap remains 12×13. The tool requires explicit values 1–12 for all 66 characters and refuses blanks.
+- Added tools/font/RU_CP932_66_metrics.csv (blank template) and tools/font/README_PROPORTIONAL_RU.md. Existing RU_CP932_66_insert_map.csv is reused.
+- End-to-end synthetic structural run passed against the supplied original EPICA.BIN / SLPS_014.65. 66 synthetic glyphs and temporary test values used; output ID5 0xEF40; EXE only two bytes changed at 0xF82C; original 280 metrics and secondary ID5 data byte-identical; 0xF000 allocation has 0xC0 bytes spare.
+- EPICA pack/unpack succeeded; all 702 active expanded resources plus resource-10's one-byte tail were compared against the patched work directory; ID5 round-tripped byte-identically; outer EPICA remained 46,120,960 bytes. Test hashes are recorded in docs/RUSSIAN_FONT_SUPPORT.md §17.2 and docs/RESEARCH_STATUS.md.
+- Not done: final Russian BMP artwork, final 66 advance values, emulator/runtime test. Synthetic values are only fixtures and must not be used as approved widths.
+- Next: use the user's completed 176×120 target BMP and chosen values in RU_CP932_66_metrics.csv; run apply_ru_font.py to produce a separate EPICA/EXE pair; then test strings with narrow/wide letters, mixed Latin/Cyrillic, and wrapping. Leave crop splitter and source-image geometry untouched.
