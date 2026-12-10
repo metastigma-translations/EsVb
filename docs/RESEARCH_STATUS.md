@@ -4403,3 +4403,11 @@ Detailed evidence and instructions: `docs/RUSSIAN_FONT_SUPPORT.md` §17 and `doc
 - advance_px is an unsigned-byte pen movement, not visible ink width. The tool accepts 1..255; common values should stay close to original Latin metrics (4..12). Example: 8 ink pixels starting at x=0 plus one empty pixel at right => advance 9. A 12-pixel ink width plus one trailing pixel => advance 13 is also supported.
 - **Still open:** user-provided 176×120 target BMP, final 66 advance values, and emulator rendering/wrap tests. No final Russian widths are invented. The font crop/source splitter is not to be reworked as part of this renderer task.
 - VAB/SEQ progress remains 70.8%, normalized aggregate 75.5%; this font work is tracked separately.
+
+
+## 2026-12-10 follow-up — unsigned-byte metric bound confirmed
+
+- Corrected the patcher policy: the renderer loads advance_px as an unsigned byte and does not clamp it to the 12-pixel quad width. The tool accepts 1..255 and rejects zero. The earlier 1..12 tool limit was an unnecessary restriction.
+- Updated the regression suite to prove 13 is accepted and 256 is rejected. GitHub Actions run 5 for commit 89a64d3b82af517b61d9e0ba59f0f80f8d57e8bc completed successfully (Python 3.11; unittest step success): https://github.com/metastigma-translations/EsVb/actions/runs/48618869790.
+- Separate end-to-end synthetic pack/unpack with index 564 set to 13 succeeded. The re-unpacked ID5 byte at 0xD418+564 is exactly 13; all 702 resources and the ID5 round-trip passed. Test EPICA SHA 16a31a7247161c3856f9ba83c8eaafc92de9201e3b7004ac29e5a8ec7fb94846; ID5 SHA 4de787aac4a1ee9added67c47b0d60200a375d881dfbd90e1687a9fe7a1408b9; EXE SHA unchanged at be8f9f20a97c46b5d1a1e51481acfca334e893a6c565b43b8e9b73c51a55b330.
+- No final glyph artwork or Russian advance values have been selected. The test value 13 is only a format/round-trip fixture.
