@@ -4031,3 +4031,19 @@ New detail appended to docs/SEQ_HANDLE_CONFIG_13DB4.md.
 
 **Next:** identify the outer triggers/indirect registrations for 0x8002A34C, 0x8002AB00 and 0x8002E340, then resume global descriptor/output table tracing.
 
+
+
+
+## 2026-12-10 SEQ follow-up — BIOS exception hook proves Timer 2 callback dispatch
+
+- 0x800422C4 initializes a saved exception context at 0x80061E54 and installs it with BIOS B(19h), HookEntryInt. The exception hook resumes at 0x8004232C and reaches the game's dispatcher 0x8004239C after an IRQ is processed.
+- 0x8004239C intersects the active callback bitmap at 0x80061E4C with hardware I_STAT [0x80062EA8]=0x1F801070 and I_MASK [0x80062EAC]=0x1F801074. For each matching pending+enabled bit it clears the pending bit and calls the callback slot at 0x80061E20+4*i through JALR.
+- 0x8004256C stores callback ID i at slot 0x80061E20+4*i, sets active bit i and corresponding I_MASK bit. For ID 6 it additionally calls BIOS C(0Ah) ChangeClearRCnt(2,0). This ties ID 6 to Timer 2 / IRQ bit 6.
+- Mode-50 path registers 0x80047750 at ID 6. The hardware Timer 2 setup from 0x800477A4 writes TARGET=42336 and MODE=0x0258; Timer 2's /8 prescaler plus nominal 33.8688 MHz clock gives 100 IRQs/s.
+- The actual post-IRQ dispatcher therefore invokes 0x80047750 once on each Timer 2 IRQ. Its alternating latch invokes 0x80013B18 every other IRQ, i.e. nominal 50 Hz; 0x80013B18 runs 0x80043064 once.
+- Values 0x28/0x26 correspond to 40/38 regular callback dispatches (nominal 0.80/0.76 seconds) only if the independent direct update path does not add traversals. The five 0x80013F40 call sites remain separately scoped.
+- Full instruction details and references: docs/SEQ_HANDLE_CONFIG_13DB4.md, §13.
+- Existing VAB/SEQ progress remains 70.8%; normalized aggregate remains 75.5%. The callback subtask is now supported by the complete static IRQ-to-callback chain; no progress denominator was changed.
+
+**Next:** trace outer trigger/cadence contexts for 0x8002A34C, 0x8002AB00 and 0x8002E340; then continue global descriptor/output table tracing.
+
