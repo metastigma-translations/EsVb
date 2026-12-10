@@ -743,13 +743,13 @@ After expansion, the first six 32-bit header words are:
 The first word is positive (`0x18`) after expansion, so the relocation path in `0x8001E644` **does execute**: it adds the expanded resource base to the first five 32-bit offsets. The earlier conclusion based on the compressed on-disc prefix was incorrect and is superseded by this expanded-data check.
 
 
-### Resource ID 6 / `W_FONT`: static consumer audit
+### Resource ID 6 / `W_FONT`: Resource-1 overlay consumer confirmed (supersedes EXE-only negative result)
 
-- Startup routine `0x80016E6C` allocates a `0x7800`-byte output buffer at `0x80016EE8`, calls the indexed-resource loader `0x800148FC` with resource ID 6, and stores the returned pointer at global `0x80066598` (`0x80016F08`). This confirms that ID 6 is actually loaded, not merely present in the main-container index.
-- A full disassembly xref search for global address `0x80066598` finds only the store at `0x80016F08`; there are no direct loads/reads of this pointer elsewhere in the PS-X EXE. No function is presently confirmed to consume the expanded ID-6 buffer.
-- The comparison is explicit: global `0x80066590` (resource ID 5) is read by `0x800166B4` and `0x8001948C`. These are the two observed renderer descriptor initializers; both copy ID-5's pointer into descriptor `+0` and call `0x8001E548`.
-- The ID-6 loader is followed by additional resource allocations/loads, but the ID-6 pointer is not passed into those calls: after storing it, the code proceeds to allocate/load subsequent resources.
-- Conclusion: the archive and executable confirm an allocated, expanded resource-6 buffer and a saved global pointer, but **no static runtime consumer is established**. It may be unused/dormant in this executable path or accessed through a runtime-generated alias not visible as a direct global reference; do not identify it as a battle font or secondary renderer without further evidence.
+- Startup routine `0x80016E6C` allocates a `0x7800`-byte output buffer, calls `0x800148FC` with resource ID 6, and stores the returned pointer at global `0x80066598` (`0x80016F08`).
+- The earlier xref search was restricted to the PS-X EXE image and therefore missed overlay reads. Resource-1 function `0x8006DDC4` loads global `0x80066598` at `0x8006DE14`, stores the pointer at descriptor+0 in the delay slot at `0x8006DE50`, and calls `0x80085EB8`.
+- Resource-1 `0x80085EB8` allocates working arrays then calls `0x80085FAC`. At `0x8008611C–0x80086140`, `0x80085FAC` reads resource dwords +0/+4 and relocates both offsets against the resource base. The original decoded resource-6 header is `[0x18, 0x3818, 0x6FF4, 0x6FF4, 0x6FF4, 0x6FF4]`; both first offsets are positive, so this relocation executes.
+- Resource 6 therefore has a confirmed runtime consumer in Resource 1. Its downstream semantic role (renderer path, exact glyph-table consumers, draw packet and VRAM upload) remains open; do not assign a specific screen/font role yet.
+- Full call/boundary/offset record: `docs/RESOURCE1_OVERLAY_FUNCTIONS_AND_WFONT_AUDIT_2026-12-11.md`.
 
 ## Font table and bitmap layout
 
@@ -875,7 +875,7 @@ These FT4 findings do not resolve the primitive type or field meanings of the te
 ## Other font leads and unresolved items
 
 - The string `MFONT` occurs at main-container offset `0x1E64`. Nearby strings include `SPSB`, `SPDB_0`, `SPDB_1`, and `LOADBUF`. Its role is open.
-- Resource ID 6 is loaded into global `0x80066598`. Its expanded structure matches the same 7,168-entry map / 26-byte glyph format, with 550 glyphs. Its independent runtime consumer is not yet identified.
+- Resource ID 6 / W_FONT is consumed by Resource-1 overlay function `0x8006DDC4` through `0x80085EB8 → 0x80085FAC`; the last helper relocates its first two resource-relative offsets. Downstream draw/VRAM semantics remain open; see `docs/RESOURCE1_OVERLAY_FUNCTIONS_AND_WFONT_AUDIT_2026-12-11.md`.
 - This confirms an in-game Japanese glyph source for the traced two-byte text path. It does not prove that no separate text path uses BIOS functions.
 - BIOS function B(51h) / `Krom2RawAdd` has not been confirmed in the executable's call paths. Continue checking direct, indirect, and wrapper dispatches rather than claiming it is absent.
 - The CD-XA sidecar is present in the complete Library archive. Its header and sector coding byte have been inspected directly; the runtime playback consumer and scheduling remain open. Do not infer any additional format details from the filename or extension.
@@ -1122,7 +1122,7 @@ These FT4 findings do not resolve the primitive type or field meanings of the te
 5. Establish the primitive type and packet layout used by the text callback's `0x80016448` path; do not infer it from the separate `0x80016708` initializer.
 6. Decode the text renderer's 44-byte draw records and trace their actual UV, CLUT, and TPage fields to their sources. The confirmed FT4 TPage/CLUT values belong to the separate 40-byte graphics path, not to the text renderer.
 7. Determine whether the separate FT4 packet initializer `0x80016708` participates in text rendering; its call relationship is currently unproven.
-8. Closed for static xrefs: resource ID 6 / `W_FONT` is loaded and stored at `0x80066598`, but no direct reads of that global exist in the executable. Reopen only if a concrete runtime alias or dynamic consumer is identified.
+8. Resource ID 6 / `W_FONT` cross-overlay consumer is confirmed in Resource 1 (`0x8006DDC4 → 0x80085EB8 → 0x80085FAC`); continue tracing the derived structures to their exact table/glyph consumers and draw/VRAM upload. Do not retain the old EXE-only 'no consumer' conclusion.
 9. Identify the role of `MFONT` and the optional secondary section in resource ID 5.
 10. [CLOSED 2026-12-09] LZSS source and destination indices wrap modulo 1 KiB per copied byte; exact instruction and output-length validation are recorded in the later checkpoint.
 11. Continue the BIOS B(51h) / `Krom2RawAdd` call-path search.
@@ -4504,3 +4504,15 @@ Detailed evidence and instructions: `docs/RUSSIAN_FONT_SUPPORT.md` §17 and `doc
 - Corrected the erroneous 338,944-byte figure in `docs/SEQ_MAP_CELL_D3A_AUDIT_2026-12-10.md`; no binary identity or address result changed.
 - Verified commits: technical correction `9d76ff6d8c51d1fbed10d5ce25f4442f6962ded6`; handoff checkpoint `8189c4bacfaa61f014adacf8b8f1ac56b1802996`.
 - Open: re-derive the exact Resource-1 overlay extraction base/offset from the original EPICA directory, disassemble `0x8006DF88` and `0x8006DDC4` with their callers/callees, distinguish the known Resource-1 table setup function `0x8006D010` from the yet-unverified map/resource-6 role, and prove or reject Resource-3 ownership for helper `0x80080F10`.
+
+
+## 2026-12-11 checkpoint: Resource-1 overlay function boundaries and W_FONT consumer
+
+- Re-extracted the four EPICA code-overlay payloads from the original `EPICA.BIN` and built separate disassemblies at their common fixed load address `0x8006BDB8`; the overlay ID is required to interpret any runtime VA.
+- Resource-1 `0x8006D010` is bounded `0x8006D010–0x8006D19C`, called directly at `0x8006CA70`; it calls `0x8006DF88` at `0x8006D02C` and normalizes both three-entry descriptor pointer roots into global-block offsets `0x1430/0x1434/0x1438` and `0x3810/0x3814/0x3818`.
+- Resource-1 `0x8006DF88` is bounded `0x8006DF88–0x8006E024`, called from `0x8006D02C`. Its confirmed data flow is recorded at instruction level in the new technical audit; helper semantics remain unlabelled where not independently traced.
+- Resource-1 `0x8006DDC4` is bounded `0x8006DDC4–0x8006DE60`, called from `0x8006D1E4`. Its caller passes `a1=0x38`, `a2=0xBE`, `a0=G+0x240`. The function loads W_FONT global `0x80066598` and calls `0x80085EB8`; this calls `0x80085FAC`, which relocates the first two offsets in the expanded resource-6 header against its base.
+- Resource-1 `0x80080F10` is the 16-instruction cell-pointer leaf routine at payload offset `0x15158`, absolute EPICA offset `0x3A958`. Formula: `state+0x469C+10*(s16[state+0x18E]*u16[state+0x13BE]+s16[state+0x18C])`. Resource-1 callers include `0x800767C4`, `0x800768CC`, `0x8007BEEC`, and `0x80094534`; boot callers at `0x8001715C/0x80017190` are preserved in `boot.dis:7190–7470`, especially lines 7239–7253.
+- Overlay alias correction: Resource-3's bytes at 0x80080F10 are an instruction inside a different function beginning 0x80080DBC; Resource-2's bytes there are non-code data. The map-cell helper is Resource 1, not Resource 3.
+- Detailed audit: `docs/RESOURCE1_OVERLAY_FUNCTIONS_AND_WFONT_AUDIT_2026-12-11.md`. Original input identity/hashes and function offsets are recorded there. The decoded resource-6 image has size `0x6FF4`, SHA-256 `a89563368059102fe8edd29567121afe7e3f0aa847f91512b1624902a24e7ba8`.
+- **Open:** semantic labels for D+0x3A values 0–3 and D descriptor fields; the downstream meaning and draw/VRAM use of W_FONT-derived structures; full semantics of helper callees 0x80034BA0, 0x80036530, 0x8003654C, and 0x800346C0.
