@@ -4529,6 +4529,7 @@ Detailed evidence and instructions: `docs/RUSSIAN_FONT_SUPPORT.md` §17 and `doc
 - `0x800866A4` walks NUL-terminated strings and calls the glyph decoder; wrapper `0x80086A3C` enters layout builder `0x80086A64`. Calls to the wrapper are confirmed at `0x8006C840`, `0x8006C850`, `0x8006EC98`, `0x8006EDD8`, and `0x8006F054`.
 - `0x8008638C` consumes pending glyph runs and calls `0x80031348` (LoadImage) with VRAM rectangles width 4 words and height 14×run length; the source pointer advances by 112 bytes per glyph. The upload routine is registered by `0x80086178` through `0x80012F94`.
 - This proves W_FONT is used for glyph lookup, bitmap decoding/cache, string sequencing and VRAM atlas upload. Later textured primitive submission and mapping these callers to individual screens/messages remain open.
-- Detailed function bounds, code/payload/file offsets, input hashes, caller evidence and overlay-alias correction are in `docs/RESOURCE1_OVERLAY_FUNCTIONS_AND_WFONT_AUDIT_2026-12-11.md` §7.
+- Exact byte-pair transform in PS-X EXE helper `0x8001ED68` is documented in technical §7.6, including both branch formulas and the `0x82A0 → 283` check. The helper is called from Resource-1 `0x80086508`; the adjacent `0x8001EDF4` belongs to the separate Resource-5 path. No encoding label is asserted from the arithmetic alone.
+- Detailed function bounds, code/payload/file offsets, input hashes, caller evidence and overlay-alias correction are in `docs/RESOURCE1_OVERLAY_FUNCTIONS_AND_WFONT_AUDIT_2026-12-11.md` §§7.2–7.6.
 
 **Keep the two text paths separate:** the PS-X EXE / Resource-5 text path previously traced uses its own 84-byte cache cells and different upload routine. Do not merge its metadata into the Resource-1 / Resource-6 W_FONT records.
