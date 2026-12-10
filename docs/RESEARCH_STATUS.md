@@ -4389,3 +4389,17 @@ Detailed evidence and instructions: `docs/RUSSIAN_FONT_SUPPORT.md` §17 and `doc
 - Test hashes: EPICA 4f52204553aa6315c41c8cfc8becefed104a9104e05fe93df03e0d55a2d86aed; ID5 d26a0ad719cc67ef74a1c80dc1764fa0b903b65aac418281cf0f731818b99a5c; patched EXE be8f9f20a97c46b5d1a1e51481acfca334e893a6c565b43b8e9b73c51a55b330.
 - This is a structural/tool validation only. The temporary metric values are not real Russian widths; no final artwork or emulator result was used.
 - Font-specific next step: use the user's completed target BMP and choose the 66 advance values in the metrics CSV, then build and test mixed Latin/Russian strings and line wrapping. Do not spend time reassigning source crop names to letters for this width-path task.
+
+
+## 2026-12-10 durable checkpoint — proportional Cyrillic patcher audited, hardened and covered by CI
+
+- The proportional renderer path is implemented: original EXE VA 0x8001F02C / file offset 0xF82C changes the metric threshold from 280 to 752; ID5 grows to 0xEF40 and its metric table starts at 0xD418. The glyph/draw cell remains 12×13; only the pen advance changes.
+- Patcher hardening validates the original work directory against the exact original EPICA: all 702 stored payload hashes, decoded payload sizes/hashes, directory prefix, IDs and sidecar tails are checked. Character-to-CP932 bytes/indexes and all 66 target sheet positions are recomputed/validated.
+- The post-pack prefix check compares the re-unpacked prefix with the built EPICA's first 6,144 bytes, not the original prefix. This distinction matters because repacking changes the ID5 directory entry. Full end-to-end rerun succeeds.
+- Synthetic integration result: EPICA output size 46,120,960 bytes; only resource ID5 changed; all 702 expanded resources plus resource-10 tail byte FF verified; ID5 re-unpacked byte-identically. ID5 SHA  d26a0ad719cc67ef74a1c80dc1764fa0b903b65aac418281cf0f731818b99a5c. EPICA SHA 4f52204553aa6315c41c8cfc8becefed104a9104e05fe93df03e0d55a2d86aed.
+- EXE output SHA be8f9f20a97c46b5d1a1e51481acfca334e893a6c565b43b8e9b73c51a55b330. Exactly two bytes differ from original, at 0xF82C–0xF82D; all other 346,110 bytes are unchanged. Original EPICA and EXE hashes remain unchanged.
+- A negative integration test corrupted resource 3 in a copied work directory. Validation aborted before generating any output. Cleanup after a separate failed prefix assertion also left no partial output files.
+- Added seven Python unit tests, including CP932 map/index/cell validation, advance CSV range (13 accepted; values above uint8 rejected), ID5 metric/secondary-bank preservation, blank glyph rejection, exact EXE patch byte count, workdir tamper detection and truncated BMP rejection. GitHub Actions run 1 passed on 2026-12-10; after the unsigned-byte range change the workflow is triggered again by the latest font-tool commit.
+- advance_px is an unsigned-byte pen movement, not visible ink width. The tool accepts 1..255; common values should stay close to original Latin metrics (4..12). Example: 8 ink pixels starting at x=0 plus one empty pixel at right => advance 9. A 12-pixel ink width plus one trailing pixel => advance 13 is also supported.
+- **Still open:** user-provided 176×120 target BMP, final 66 advance values, and emulator rendering/wrap tests. No final Russian widths are invented. The font crop/source splitter is not to be reworked as part of this renderer task.
+- VAB/SEQ progress remains 70.8%, normalized aggregate 75.5%; this font work is tracked separately.
