@@ -3694,3 +3694,10 @@ This supersedes CP932_Russian_Font_Photoshop_Pack_FULLGRID.zip and every earlier
 - Nine resources terminate at executed c/1E; five at executed F0 '/'. All 14 execute c/14 and cached-B0 selector06/argument7F before their terminal.
 - Detailed offsets, per-resource counts and reproduction command: docs/SEQ_COUNTER_PRODUCER_SCAN.md. Result is bounded to selector resources 0x00..0x10 and does not exclude external state writes or other SEQ families.
 - **Next:** inspect selector-table entries 0x11..0x1F from the actual EXE table; identify their base resource IDs and literal/dynamic call paths, then inspect each selected first resource for codec, pQES, pBAV and runtime loader before scanning it.
+
+
+### Verified Git checkpoint — 14-stream sequential SEQ counter census — 2026-12-10
+
+- Commit cbe144112bef02f7396d39955479b768bc87d3df records the parser-cursor walker, the 14-resource counter-producer report, the correction of five raw B?63 false positives, and updates to SEQ trace/status/handoff.
+- Fresh reads confirmed main points to this exact SHA; the scanner and report paths are present on main.
+- **Next executable action:** inspect the actual selector table at 0x8005AB28 for values 0x11..0x1F, map their base resource IDs, then trace which paths actually pass those first-triplet resources to the compressed loader before assuming they share pQES/LZSS layout.
