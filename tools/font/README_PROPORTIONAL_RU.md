@@ -1,0 +1,54 @@
+# Proportional CP932 Russian font patch
+
+The ID5 draw cell stays **12×13**. The patch changes only the horizontal pen advance: how far the renderer moves before drawing the next character.
+
+## Renderer change
+
+In the original glyph routine at VA `0x8001EDF4`, the advance table base comes from ID5 header `+0x08`. The original executable reads that table only for CP932 lookup indices below 280. Russian letters use indices 564–596 and 612–644, so they currently take the fixed advance of 12.
+
+The original executable already has an upper-bound check for 752 at file offset `0xF824`. The patch changes the lower metric threshold at file offset `0xF82C` / VA `0x8001F02C` from `0x0118` (280) to `0x02F0` (752). The new instruction bytes are `F0 02 62 29` instead of `18 01 62 29`.
+
+## ID5 extension
+
+The patcher preserves the original 280 English metric bytes, extends the table to 752 entries, defaults indices 280–751 to 12, and writes the 66 Cyrillic metrics by CP932 lookup index.
+
+| ID5 field | New value |
+|---|---:|
+| Advance table start | `0xD418` |
+| Advance table length | 752 bytes |
+| Secondary map | `0xD708` |
+| Secondary bitmap | `0xDB08` |
+| Expanded ID5 end | `0xEF40` |
+| Existing allocation limit | `0xF000` |
+
+The relocated secondary block is copied byte-for-byte. The expanded resource fits with `0xC0` bytes remaining.
+
+## Set per-letter advances
+
+Edit `RU_CP932_66_metrics.csv`. Fill all 66 `advance_px` fields with integers from 1 through 12. This is the pen movement to the next glyph origin, not the visible ink width and not the 12-pixel bitmap-cell width.
+
+A draw record remains 12 pixels wide even when advance is smaller. Therefore transparent right-side pixels in the artwork matter. There is no separate per-glyph X-bearing field in this renderer path; choose the advance together with the placement of ink inside the 12-pixel cell.
+
+## Build command
+
+Use the original `EPICA.BIN`, original `SLPS_014.65`, the unpacked original EPICA work directory, the edited 176×120 24-bit BMP and `epica_tool.py`:
+
+```powershell
+python tools/font/apply_ru_font.py `
+  --workdir EPICA_work `
+  --base EPICA.BIN `
+  --exe SLPS_014.65 `
+  --sheet RU_66_GLYPHS_EDITED.bmp `
+  --metrics tools/font/RU_CP932_66_metrics.csv `
+  --epica-tool epica_tool.py `
+  --outdir EPICA_work_RU `
+  --output EPICA_RU.BIN `
+  --checkdir EPICA_RU_check `
+  --out-exe SLPS_014.65_RU
+```
+
+The patcher refuses non-original inputs, occupied CP932 target entries, blank glyphs, missing/out-of-range advances and existing output paths. It produces separate EPICA and EXE files, unpacks the rebuilt EPICA, verifies ID5 byte-for-byte, and compares all 702 active resources including sidecar tails. Original files are never overwritten.
+
+## Validation boundary
+
+The synthetic structural test passed against the supplied original binaries. It does not choose the final 66 widths or prove visual rendering. Test mixed Latin/Cyrillic text and line wrapping in an emulator after the edited glyph sheet and actual advances are supplied.
