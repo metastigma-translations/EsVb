@@ -52,3 +52,6 @@ The patcher refuses non-original inputs, occupied CP932 target entries, blank gl
 ## Validation boundary
 
 The synthetic structural test passed against the supplied original binaries. It does not choose the final 66 widths or prove visual rendering. Test mixed Latin/Cyrillic text and line wrapping in an emulator after the edited glyph sheet and actual advances are supplied.
+
+
+The line-wrap guard still checks whether a full 12-pixel draw quad fits at the new pen position. That is intentional: it protects the unchanged 12-pixel sprite cell. Do not change the wrap guard to the per-letter advance; only the pen increment is proportional.
