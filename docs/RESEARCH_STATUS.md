@@ -3822,3 +3822,14 @@ This confirms that the previously documented cross-handler field transition is e
 - Closed: selector-c argument 0x14 in resource 0x1A6 sets the prerequisite fields; the following cached-mode selector 0x06 with argument 0x7F reaches 0x80044DB4 and performs the +0x1C/+0x1D/+0x15 transition.
 - Open: full sequential execution of the remaining stream through the closing candidate at 0x1C89; parser mode transitions and command lengths after cursor 0x36; whether other streams exercise the same pattern.
 - Next: continue from cursor 0x36 (0x99), trace the 0x90 mode path and subsequent handler calls, then reach the closing B9 63 1E candidate at 0x1C89.
+
+
+## 2026-12-10 confirmed mode-0x90 cursor walk — closing selector-c/0x1E command reached
+
+- Parser paths recovered from 0x80043D94: fresh high-bit 0x9? control consumes two following operands and a 7-bit helper; cached mode0x90 command consumes the current byte and a following helper. Both paths dispatch through slot-0 handler pointer 0x8006A928.
+- A bounded walk over decoded resource 0x1A6, from cursor 0x36 in prior cached mode0xB0, parses 2,716 commands and lands exactly at 0x1C89. It finds 793 fresh-90 controls, 1,923 cached-90 commands, and 233 multi-byte helper varints. No unsupported high-bit command or cursor overrun occurred.
+- Last parsed command: 92 31 00 01 at 0x1C85; next cursor 0x1C89. Bytes at 0x1C89 are B9 63 1E 00, proving the final candidate is reached by the sequential parser and dispatches selector-c/argument-0x1E to 0x800456D4.
+- The c/0x1E handler tests record+0x1D. Its >=0x7F branch calls helper, writes +0x90=0 and restores cursor from +8 (branch at 0x800457B8–0x800457CC). The previous selector-0x06 command wrote +0x1D=0x7F and saved +8=0x33. However, the full transitive side effects of the 2,716 slot-0 handler calls on +0x1D have not yet been audited, so the branch outcome/rewind at the closing command remains conditional pending that audit.
+- Reproducer: tools/japanese/trace_seq_mode90.py; input resource SHA-256 3b6080079a8589bd92e540463d8f9b3a6d954334d59c7aec4792ba75551477d.
+- Next: audit slot-0 callees for writes to record+0x1D/+0x1C/+0x15; then follow the first replay from 0x33 and trace the selector-0x06 alternate branch at 0x80044E78 onward.
+

@@ -163,3 +163,62 @@ The prior byte-pattern census searched for secondary selector 0x06 only when it 
 ### Next action
 
 Continue the sequential trace from resource offset 0x36, where the next control byte is 0x99 and cached mode remains 0xB0. Trace the 0x90 high-nibble mode switch, its operands/helpers, and every subsequent cursor update until the closing B9 63 1E candidate at 0x1C89 is reached or disproved.
+
+
+## 9. Mode-0x90 cursor walk reaches the closing B9 63 1E command
+
+After the cached-B0 selector-0x06 command returns at cursor 0x36, the stream enters mode 0x90.
+
+### Cursor grammar recovered from the parser
+
+- A fresh high-bit 0x9? control is handled by the 0x80043EB0 path. It writes cached mode 0x90 to record+0x16, reads two argument bytes from the current cursor at 0x80043ED0 and 0x80043EDC, then calls the 7-bit helper 0x80044144 at 0x80043EE4. The next cursor is therefore control + two arguments + one helper value.
+- In cached mode 0x90, the 0x80043FB8 switch takes branch 0x80044004. It consumes one helper value after the current command byte, calls slot-0 handler pointer 0x8006A928 through 0x8004404C, and supplies the current command byte and helper's raw first byte as its arguments. The next cursor is current byte + helper varint.
+- The 7-bit helper consumes additional bytes while the high bit is set and returns decoded_value*10. Each continuation byte is included in the cursor walk.
+
+### Reproducible walk from 0x36 to 0x1C89
+
+Input: expanded resource 0x1A6, 12,468 bytes, SHA-256 3b6080079a8589bd92e540463d8f9b3a6d954334d59c7aec4792ba75551477d.
+
+The bounded parser-cursor walk starts at offset 0x36 with cached mode 0xB0. The first byte 0x99 is a fresh high-bit 0x90 control, so it switches mode to 0x90. From there, every high-bit control before the target is 0x9? and every intervening low-bit byte is consumed using cached mode 0x90. The walk rejects any other high-bit mode, a cached command outside mode 0x90, a truncated helper, or a command that overruns the target.
+
+| Parsed form | Count |
+|---|---:|
+| Fresh high-bit 0x90 controls (control + two operands + helper) | 793 |
+| Cached-mode 0x90 commands (current byte + helper) | 1,923 |
+| Total parser commands | **2,716** |
+| Multi-byte helper varints | 233 |
+
+Cursor examples:
+- First command at 0x36: 99 23 73 00, next cursor 0x3A.
+- Next cached commands: 2E 6F (next 0x3C), 00 36 (next 0x3E), 6B 00 (next 0x40).
+- Last command before target at 0x1C85: 92 31 00 01, next cursor **exactly 0x1C89**.
+
+At offset 0x1C89 the next bytes are B9 63 1E 00. The sequential parser therefore reaches the final raw selector-c/argument-0x1E candidate. This is a cursor proof using the recovered high-bit-90 and cached-90 consumption paths, not a byte-pattern-only match. The slot-0 leaf routine side effects for all 2,716 calls are not fully emulated; the claim here is specifically that the parser reads/dispatches the commands with these exact operand/helper boundaries.
+
+### Closing selector-c/argument-0x1E handler
+
+At 0x1C89 the high-bit B9 control switches cached mode back to 0xB0; selector 0x63 is read at 0x1C8A, then argument 0x1E at 0x1C8B routes to 0x800456D4. The helper byte at 0x1C8C is 0x00.
+
+The handler's argument-0x1E branch at 0x80045764 reads record+0x1D:
+- if the value is 0..0x7E, it decrements the byte, calls 0x80044144, and either continues at the current cursor or clears record+0x15 when the counter reaches zero;
+- if the value is at least 0x7F, it takes the special branch at 0x800457B8: calls 0x80044144, sets record+0x90 to zero, and restores record+0 from the saved cursor record+8 at 0x800457C0–0x800457CC.
+
+The previously traced selector-0x06 argument 0x7F wrote record+0x1D=0x7F and saved cursor 0x33 in record+8. The 2,716 intervening mode-0x90 parser commands reach the closing selector-c/0x1E handler; a full transitive side-effect audit of all lower-level slot-0 callees against record+0x1D is still open, so the exact current counter value at the final handler entry must be treated as an open dependency. **If the value remains 0x7F**, the >=0x7F branch consumes helper byte 0x00, writes record+0x90=0, and rewinds the parser cursor from 0x1C8D to saved cursor 0x33.
+
+### Reproducibility
+
+New tool: tools/japanese/trace_seq_mode90.py.
+
+Run against the expanded resource 0x1A6:
+
+~~~powershell
+py -3 tools/japanese/trace_seq_mode90.py --input EPICA_work_61_v102/resources/0422.bin --csv SEQ_1A6_MODE90_TRACE.csv --report SEQ_1A6_MODE90_TRACE.txt
+~~~
+
+The tool validates the exact cursor boundary 0x1C89 and target bytes B9 63 1E 00. It reproduces 2,716 commands, 793 fresh-90 controls, 1,923 cached-90 commands and 233 multi-byte helpers.
+
+### Updated open/closed ledger and next action
+
+- **Closed:** sequential parser cursor from 0x36 reaches 0x1C89 exactly; the closing B9 63 1E candidate is reached and dispatched as secondary selector-c/argument-0x1E.
+- **Open:** full transitive side effects of the slot-0 callees on record+0x1D; whether the 0x1E handler takes the repeat/rewind branch on this pass; behavior of the next pass from 0x33 when +0x1C=0 and +0x15=1; eventual repeat count/termination.
+- **Next:** audit the lower-level slot-0 call graph for writes to record+0x1D/+0x1C/+0x15; then emulate the first replay from cursor 0x33, especially the selector-0x06 alternate branch at 0x80044E78 onward. Do not claim a confirmed rewind until the current +0x1D value is proved.

@@ -3616,3 +3616,14 @@ This supersedes CP932_Russian_Font_Photoshop_Pack_FULLGRID.zip and every earlier
 - Commit 2820c2c3b311f1258bf20ae0047ecc07ae282ee9 records the actual selector-0x06 execution in resource 0x1A6, the +0x1C/+0x1D/+0x15 field transition, scanner limitation, and exact next cursor.
 - A fresh read of main confirmed that exact SHA. A separate handoff checkpoint follows this note.
 - Next: continue sequential emulation at resource offset 0x36 (byte 0x99), through the 0x90 mode path and following cached-mode commands, then test whether the closing selector-c candidate at 0x1C89 is actually reached.
+
+
+## 2026-12-10 durable resume point — 0x1A6 cursor reaches closing B9 63 1E
+
+- From cursor 0x36 with prior mode B0, the 0x99 command switches to mode90. The recovered grammar gives fresh 0x9? = control + two operand bytes + 7-bit helper, cached mode90 = current byte + helper.
+- Bounded walk to 0x1C89 succeeds exactly: 2,716 commands (793 fresh90, 1,923 cached90), 233 multi-byte helpers. Last command 92 31 00 01 at 0x1C85 leaves cursor 0x1C89.
+- B9 63 1E 00 at 0x1C89..0x1C8C is therefore reached and dispatches c/0x1E to 0x800456D4.
+- c/0x1E checks +0x1D; when >=0x7F it resets +0x90 and restores input cursor from +8. Earlier slot6 set +0x1D=0x7F and +8=0x33, but side effects of all lower-level slot0 calls on these fields have not yet been exhaustively audited. Treat actual rewind as conditional until this is proven.
+- Reproducer: tools/japanese/trace_seq_mode90.py.
+- **Next:** audit 0x80046A84's lower-level call graph for writes to the subrecord flag/counter bytes; then emulate the first replay from 0x33, including the selector-0x06 alternate branch.
+
