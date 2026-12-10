@@ -1094,3 +1094,77 @@ References:
 
 **Next:** trace the origin and use of ProgramAttr reserved1 byte BA5F, and establish why the VAG-number parity selects ProgramAttr +0x0C or +0x0E before address conversion to SPU SSA. Do not assign semantics to those fields until their source and consumer establish them.
 
+
+
+
+## 22. VAB loader builds the per-VAG SPU sample-start lookup in ProgramAttr reserved2 (2026-12-10)
+
+This section closes the VAG-parity / ProgramAttr +0x0C/+0x0E question left open in §21. The values are not left at the 0xFFFF found in the raw .VH file. VAB loader 0x8004D424 overwrites these fields with computed SPU sample-start addresses before the voice-update path reads them.
+
+### 22.1 VAG-size table and SPU body allocation
+
+In 0x8004D424:
+- The ProgramAttr base is header+0x20, stored in the per-handle pointer table at 0x8006B978+4*handle.
+- ToneAttr starts after the fixed capacity*0x10 ProgramAttr region and is stored at 0x8006BA00+4*handle.
+- The VAG size table begins after program_count*16*0x20 bytes of ToneAttr records.
+- VAG count is read from VAB header +0x16.
+- For each of the 256 possible size-table entries, the loader reads a u16. Entries below the VAG count are converted to byte sizes: versions <5 multiply by 4; versions >=5 multiply by 8. The converted sizes are cached in a stack array and summed.
+- In the ordinary load mode (a2=0), the total byte requirement is passed to 0x8004E6F4 to obtain the SPU-side base address. The returned base is retained in the per-handle sample-memory table at 0x8006BAD8+4*handle.
+
+The version-7 source header uses 8-byte VAG-size units. Resource 13's 32 size entries sum to 40,258 units, or 322,064 bytes, which is below the declared VAB body size 340,832 bytes; the loader's 8x conversion is consistent with the header version and byte counts.
+
+### 22.2 Exact ProgramAttr +0x0C/+0x0E writer
+
+After obtaining the SPU body base, 0x8004D424 loops over VAG indices i from 0 to VAG_count-1. The relevant instructions are 0x8004D738–0x8004D79C:
+1. It adds the converted byte size for entry i to the running cumulative size.
+2. It computes the sample boundary address as SPU_body_base + cumulative_size.
+3. It shifts that address right by 3 to convert it to the SPU address unit.
+4. It computes the ProgramAttr row as ProgramAttrBase + (i >> 1)*0x10.
+5. If i is even, it stores the halfword at row +0x0C; if i is odd, at row +0x0E.
+
+Thus the table is a pair-packed map of VAG sample-start addresses:
+- VAG number n is 1-based in ToneAttr.
+- ProgramAttr row index = (n-1) >> 1.
+- Destination offset = 0x0C for odd n, 0x0E for even n.
+- Value = (SPU_body_base + cumulative VAG byte size through entry n-1) >> 3.
+
+The raw ProgramAttr +0x0C/+0x0E fields are part of the ProgAtr reserved2 dword. They are initially 0xFFFF in the original resource-13 .VH, but the loader replaces the relevant pairs with runtime SPU sample-start addresses. This supersedes §21's earlier statement that these remain 0xFFFF for the runtime SSA path.
+
+### 22.3 Consumer mapping is now closed end-to-end
+
+The read side in 0x80049A34:
+- reads the selected ToneAttr.vag value previously staged at 0x8006BA70;
+- uses (vag-1)/2 to select ProgramAttr row;
+- uses vag parity to choose row +0x0C or +0x0E;
+- stores the selected SPU sample-start value into the voice payload row +0x06;
+- sets pending bit 0x08 for the resolved voice index.
+
+The queue path already documented in §§15–16 consumes row +0x06. Function 0x80050524 calls 0x8004E3D4 with the voice's SSA selector; 0x8004E3D4 converts the supplied SPU address unit and writes the result at SPU voice register +0x06.
+
+The closed data path is therefore:
+VAB ToneAttr.vag -> paired ProgramAttr +0x0C/+0x0E start-address entry -> SPU queue row +0x06 -> pending bit 0x08 -> 0x8004A204 -> 0x80050524 -> 0x8004E3D4 -> SPU voice SSA.
+
+### 22.4 Resource-13 byte validation
+
+The actual resource-13 VAG size table at offset 0x3820 contains 32 u16 entries:
+0, 718, 1410, 1566, 1952, 1928, 1266, 756, 996, 1510, 1066, 2256, 3164, 532, 2830, 850, 792, 1448, 2232, 3178, 346, 796, 718, 900, 874, 390, 98, 594, 2250, 234, 1924, 684.
+
+For version 7 each size unit is 8 bytes. The sum is 40,258 units = 322,064 bytes. The paired body resource 14 is 340,832 bytes, leaving 18,768 bytes beyond the sum of the 32 table sizes; the loader's actual allocation request is based on the sum, not the declared whole-body size.
+
+The mapping rule follows the loader's actual loop and is not inferred solely from the raw table. The first VAG entry has size zero; the first packed ProgramAttr slot receives the resulting initial start value, and subsequent VAG entries advance the cumulative address.
+
+### 22.5 Updated closed/open list
+
+Closed:
+- BA70 is ToneAttr.vag (u16 +0x16), 1-based for the ProgramAttr sample-start lookup.
+- 0x8004D424 computes runtime sample-start addresses from the VAG size table and allocated SPU body base.
+- It writes one address per VAG into ProgramAttr reserved2 halves, paired by VAG number: odd -> +0x0C, even -> +0x0E.
+- 0x80049A34 retrieves the matching address and publishes it as voice payload row +0x06.
+- Queue consumer and 0x8004E3D4 commit it to SPU voice SSA +0x06.
+
+Still open:
+- The source/semantic role of ProgramAttr reserved1 byte +0x08 copied to BA5F; it remains a separate input to ToneAttr index calculation.
+- The exact purpose of the 18,768 bytes not covered by the VAG size table sum in resource-14 body; the loader's requested sample allocation total is still the measured 322,064 bytes.
+
+**Next:** trace ProgramAttr reserved1 +0x08 / BA5F separately, and inspect how the source ToneAttr/program/tone arguments are formed by the callers of the indirect VAB attribute access path. Do not reopen the now-closed VAG-to-SSA mapping.
+
