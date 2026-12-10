@@ -4629,3 +4629,15 @@ Detailed evidence and instructions: `docs/RUSSIAN_FONT_SUPPORT.md` §17 and `doc
 - Post-reset helper `0x80033824` is called when mode is nonzero; its readback/TPage side effects remain open.
 - Detailed instructions in technical audit §7.17. GP1 meanings cross-checked against PSX-SPX GPU command reference.
 
+
+
+## 2026-12-11 checkpoint: GPU version probe and VRAM-size flag identified
+
+- EXE helper 0x80033824 writes GP1(10h,index 7) = 0x10000007, reads GPUREAD from 0x1F801810, and compares the low 24 bits with 2.
+- A value of 2 selects the GPU-v2 path: when input bit 3 is set it writes GP1(09h)=0x09000001 and returns 2; without the flag it returns 1.
+- Non-2 result: reads GPUSTAT from GP1 0x1F801814, writes GP0(E1h) as 0xE1001000 | (GPUSTAT & 0x3FFF) to restore render attributes, performs a GPUREAD dummy read, and returns 0.
+- Pointer globals: C378 → GP0/GPUREAD 0x1F801810; C37C → GP1/GPUSTAT 0x1F801814.
+- Parent setup 0x80030D20 stores the result in auxiliary record C274+0 and writes C274+1=1; two halfword table lookups use returned status 0/1/2 to set fields +4/+6.
+- Hardware sequence cross-checked against PSX-SPX GPU detection and GP1 references; technical audit §7.18.
+- **Open:** origin of mode bit 3, meaning of selected table values, and any other GPU variant fallback behavior.
+

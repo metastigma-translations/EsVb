@@ -4367,3 +4367,13 @@ This supersedes CP932_Russian_Font_Photoshop_Pack_FULLGRID.zip and every earlier
 - Restores I_MASK via C3AC. Direct parent caller is `0x80030DC0`; the parent setup function has four known direct callers in boot/runtime init.
 - Full ranges/values in audit §7.17. **Next:** trace `0x80033824` post-reset readback/TPage code, then map `0x8005C274–0x8005C280` creation and its auxiliary callback lifecycle. Do not repeat the queue layout or timeout branch.
 
+
+
+## 2026-12-11 handoff — GPU-version probe and optional VRAM mode decoded
+
+- 0x80033824 issues GP1(10h,index 7), reads GPUREAD at 0x1F801810, and checks whether the low 24 bits equal 2.
+- GPU-v2: return 1 normally; if input bit 3 is set, GP1(09h)=0x09000001 enables second-half VRAM Y addressing and return is 2. Other/old version: re-emits GP0(E1h) from GPUSTAT and returns 0.
+- 0x80030D20 stores this 0/1/2 result in C274+0 and uses it to select two descriptor halfwords at +4/+6.
+- Detailed byte/instruction mapping and hardware reference in audit §7.18.
+- **Next:** trace 0x80030D20's selected lookup tables and the rest of the C274 auxiliary record; map callers' mode flags including bit 3.
+

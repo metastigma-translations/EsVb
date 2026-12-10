@@ -634,5 +634,34 @@ Hardware command meanings are cross-checked against [PSX-SPX — GPU Display Con
 
 **Confirmed:** this is a distinct mode-driven reset/setup helper, not the timeout-only path in §7.15. Its mode 0/5 path issues a full GP1(00h) reset and clears ring memory; its mode 1/3 path only acknowledges IRQ and resets the GP0 command buffer after DMA2/DPCR setup; both clear queue indices and preserve/restore I_MASK.
 
-**Open:** semantic labels for the mode values as passed by higher-level callers; function `0x80033824` post-reset GPU readback/TPage behavior; complete owner/allocator of queue storage (only the zero-fill extent is proved); remaining initialization of auxiliary callback structure `0x8005C274–0x8005C280`.
+**Open:** semantic labels for reset-mode values as passed by higher-level callers; complete owner/allocator of queue storage (only the zero-fill extent is proved); remaining initialization and lifecycle of auxiliary callback structure `0x8005C274–0x8005C280`. GPU-version detection and the optional GP1(09h) VRAM-size setting in `0x80033824` are documented in §7.18.
+
+
+
+### 7.18 0x80033824 detects GPU version and optional 2 MB VRAM support
+
+The helper called by 0x80033420 after reset is a GPU-version probe. Its command/read sequence matches the documented PS1 GPU detection routine.
+
+- Entry 0x80033824, return 0x800338C0; EXE file offset 0x23824.
+- Register pointers in the original EXE data:
+  - global 0x8005C378 (file offset 0x4CB78) → 0x1F801810 (GP0 / GPUREAD port);
+  - global 0x8005C37C (file offset 0x4CB7C) → 0x1F801814 (GP1 write / GPUSTAT read).
+- It first writes 0x10000007 to GP1 at 0x80033834, which is GP1(10h,index 7), request GPU version. It then reads GPUREAD through 0x1F801810 at 0x80033844 and masks to 24 bits.
+- If the read value equals 2, it takes the GPU-v2 path:
+  - tests input flag a0 & 8 at 0x80033894–0x80033898;
+  - if clear, returns 1;
+  - if set, writes 0x09000001 to GP1 at 0x800338B4 (GP1(09h), enable 512–1023 Y coordinates / second 512-line VRAM half) and returns 2.
+- If the version read is not 2, it takes the older/unknown-GPU path:
+  - reads GPUSTAT through GP1 at 0x80033868;
+  - builds 0xE1001000 | (GPUSTAT & 0x3FFF) and writes it through GP0 at 0x80033878, restoring the GPU's GP0(E1h) rendering-attribute state from status bits;
+  - performs a dummy GPUREAD read at 0x80033888;
+  - returns 0.
+- This helper's return value is used by setup routine 0x80030D20: it stores the return byte at 0x8005C274+0, sets byte +1 to one, and indexes two halfword lookup tables using the returned 0/1/2 value to initialize descriptor fields +4/+6.
+- The helper is called only from 0x80033420 at 0x80033558 in the direct call graph examined. Its input is the original mode value passed to 0x80033420; bit 3 controls whether GP1(09h) is issued on a v2 GPU.
+
+The observed commands and flow match the GPU-detection example in [PSX-SPX — GPU Detection (and optional VRAM size switching)](https://psx-spx.consoledev.net/psx-spx.pdf#page=49) and the [GP1(10h) / GP1(09h) command reference](https://psx-spx.consoledev.net/graphicsprocessingunitgpu/). In particular, GP1(10h,index 7) is the GPU-version query, a GPUREAD value of 2 identifies v2 in this routine, and GP1(09h) enables the second VRAM half on v2 hardware.
+
+**Confirmed:** 0x80033824 is a GPU version probe and optional VRAM-size configuration helper, not a generic post-reset callback. Its return states 0/1/2 are consumed by the setup initializer to select table-driven descriptor values.
+
+**Open:** why higher-level reset mode callers set bit 3; whether additional GPU versions or hardware variants need another fallback; semantic names of the descriptor halfword table entries selected by returned GPU state.
 
