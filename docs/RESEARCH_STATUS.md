@@ -4428,3 +4428,10 @@ Detailed evidence and instructions: `docs/RUSSIAN_FONT_SUPPORT.md` §17 and `doc
 - Palette source: RAM VA 0x8005A9FC / PS-X EXE file offset 0x4B1FC. First grayscale set values: index0=0x0000, index1=0x7BDE (RGB555 30,30,30), index2=0x2529 (9,9,9), index3=0x7BDE. Second grayscale set: index1=0x4A52 (18,18,18), index2=0x18A5 (5,5,6). Two further sets use darker tinted color pairs.
 - Therefore the Japanese source ID5 glyph itself contains no gray bitmap pixels, but the original renderer generates a palette-index-2 shadow at runtime. Russian glyphs automatically receive the same effect with the existing +0x1E=1 flag; no separate shadow patch is required. Do not paint gray into the edited BMP; insert solid foreground pixels only.
 - This establishes the code path and source palette, not the final on-screen appearance of the patched Russian glyph sheet. Confirm visually in emulator after the real artwork is built.
+
+## 2026-12-10 — Windows BAT CI validation
+
+- Expanded .github/workflows/proportional-font-tests.yml to run both Linux unit tests and the Windows RUN_RU_FONT_TESTS.bat.
+- GitHub Actions run 14 for commit 2b25b4f19aa7b5ae735c2feab90aa46b70d894ab completed both jobs successfully: Linux unittest and Windows cmd invocation of RUN_RU_FONT_TESTS.bat.
+- Windows run link: https://github.com/metastigma-translations/EsVb/actions/runs/48625080410.
+- This validates the regression-test BAT under Windows CMD. PREPARE_RU_FONT.bat and APPLY_RU_FONT.bat are committed and statically reviewed, but their real-binary end-to-end execution still requires the user's original EPICA.BIN/SLPS_014.65 in the Windows project folder.
