@@ -622,7 +622,7 @@ For each selected index, it examines these flag bits and copies numeric fields f
 - flag 0x01: ORs 0x03 into packet action mask at stack+0x14; copies row +0x00 and +0x02 to packet +0x18 and +0x1A;
 - flag 0x04: ORs 0x10 into the action mask; copies row +0x04 to packet +0x24;
 - flag 0x08: ORs 0x80 into the action mask; copies row +0x06, shifted left by 3, to packet +0x2C;
-- flag 0x10: ORs 0x6000 into the action mask; copies row +0x08 and +0x0A to packet +0x4A and +0x4C.
+- flag 0x10: ORs 0x00060000 into the action mask; copies row +0x08 and +0x0A to packet +0x3A and +0x3C (stack offsets +0x4A/+0x4C with packet base stack+0x10).
 
 When the constructed action mask is nonzero, it calls 0x80050524 with the packet address (stack+0x10). It then clears the current flag byte at 0x8006B770 + index and advances to the next index.
 
@@ -635,7 +635,7 @@ At entry, 0x80050524 receives the stack packet produced by 0x8004A204. It reads:
 - packet +0x04 as an action mask;
 - fields at +0x08 and onward as action-specific values.
 
-It walks selected indices, uses the action-mask bits to choose which packet fields to consume, and writes mapped values into the structure reached through global pointer 0x800631E8. Several branches call conversion helpers 0x80050BB0 and 0x8004E3D4 before writing converted halfwords. Section 16 identifies the pointed-to structure as the SPU voice-register block and maps VOLL/VOLR, PITCH and SSA. The action-mask 0x6000 fields remain unresolved because of a packet-offset mismatch.
+It walks selected indices, uses the action-mask bits to choose which packet fields to consume, and writes mapped values into the structure reached through global pointer 0x800631E8. Several branches call conversion helpers 0x80050BB0 and 0x8004E3D4 before writing converted halfwords. Section 16 identifies the pointed-to structure as the SPU voice-register block; §19 confirms the complete row mapping including ADSR1/ADSR2 through action bits 0x20000/0x40000.
 
 The proven relationship is therefore:
 0x8004C474 and other indexed writers -> dense flags plus 16-byte payload rows -> 0x8004A204 -> packet -> 0x80050524 -> structure via [0x800631E8].
@@ -687,11 +687,9 @@ Instruction-level links:
 - 0x8004A4D0–0x8004A4F4 tests pending bit 0x04 and copies row +0x04 to packet +0x14, setting action mask 0x10. 0x80050524 writes that value at SPU voice-row offset +0x04 (0x80050588–0x8005059C).
 - 0x8004A500–0x8004A528 tests pending bit 0x08 and copies row +0x06 to packet +0x1C, setting action mask 0x80. 0x80050524 routes it through 0x8004E3D4 with argument voice_index*8+3. That helper doubles the selector and writes the converted result to [0x800631E8] + 2*(voice_index*8+3), i.e. SPU_BASE + 0x10*voice_index + 0x06. Its conversion uses the game's SPU address-configuration globals 0x80063210, 0x80063214 and 0x80063218; do not interpret the source field as a raw hardware address without that conversion.
 
-### 16.2 Unresolved flag 0x10 packet offset discrepancy
+### 16.2 Flag 0x10 queue transfer
 
-The queue producer at 0x8004A52C–0x8004A564 tests flag 0x10, sets action mask 0x6000, and copies payload row +0x08/+0x0A to stack offsets +0x4A/+0x4C. With packet base passed as stack+0x10, those are packet offsets +0x3A/+0x3C.
-
-However, the corresponding action-mask branches in 0x80050524 for bits 0x2000 and 0x4000 read packet offsets +0x34 and +0x36 (loads at 0x80050928 and 0x800509E0), not +0x3A/+0x3C. The code at 0x80050524 has other direct callers besides this queue path, but that does not remove the offset mismatch for this specific call. Do not assign semantics to row +0x08/+0x0A or claim that this queue path successfully transfers them into ADSR fields until the discrepancy is resolved.
+The queue's flag-0x10 path is fully matched to the consumer: LUI $3,0x6 produces action mask 0x00060000; row +0x08/+0x0A are copied to packet +0x3A/+0x3C; 0x80050524 tests bits 0x20000/0x40000 and writes the values to SPU voice +0x08/+0x0A. These are ADSR1/ADSR2 low-nibble updates. Full instruction-level comparison and independent direct-caller confirmation are in §19.
 
 ### 16.3 Corrected interpretation of the indexed arrays
 
@@ -700,7 +698,7 @@ However, the corresponding action-mask branches in 0x80050524 for bits 0x2000 an
 - Row +0x00/+0x02 feed VOLL/VOLR.
 - Row +0x04 feeds PITCH.
 - Row +0x06 is a source value converted and written to SSA.
-- Row +0x08/+0x0A remain unresolved due to the packet offset discrepancy above.
+- Row +0x08/+0x0A are VAB-derived ADSR1/ADSR2 low-nibble values; §19 confirms their queue transfer through packet +0x3A/+0x3C.
 
 This closes the earlier semantic uncertainty for the first four halfwords but does not rename the entire row or all pending bits.
 
@@ -712,7 +710,7 @@ The executable establishes the runtime pointer value and actual writes. The hard
 
 ### 16.5 Next action
 
-Resolve the +0x3A/+0x3C producer versus +0x34/+0x36 consumer mismatch for action mask 0x6000. Then trace the other direct callers of 0x80050524 and the writers of row fields +0x08/+0x0A to determine whether they use a different packet layout or a shared packet convention. Preserve the proven VOLL/VOLR/PITCH/SSA mappings.
+Trace the VAB-derived source record producers behind 0x8006BA44/0x8006BA50 to identify the origin of row +0x08/+0x0A source halfwords. The packet and SPU destination mapping is closed in §19.
 
 
 
@@ -764,19 +762,19 @@ Confirmed stores and flag updates:
 
 This establishes that the function produces values in the row +0x06/+0x08/+0x0A address family and sets pending masks 0x08 and 0x30. BA72 is now confirmed as the resolved voice index; BA74 is its 8x intermediate, and 2*BA74 yields the 0x10-byte row stride. The VAB source selector remains numeric. Likewise, do not assume that the full 0x30 mask is consumed by the four queue branches already mapped in §15.
 
-### 17.4 Packet mismatch refined: consumer target is ADSR2, but queue offsets still do not line up
+### 17.4 ADSR destination branches distinguished by exact action bits
 
 The 0x80050524 action-mask paths are now separated precisely:
 - mask 0x2000 reads packet +0x34, clamps the value to 0..0x7F and combines it with packet +0x28 before updating SPU voice +0x0A;
 - mask 0x4000 reads packet +0x36, clamps to 0..0x1F and combines it with packet +0x2C before updating SPU voice +0x0A;
 - mask 0x8000 reads packet +0x38 and updates SPU voice +0x08.
 
-Thus 0x2000 and 0x4000 affect the SPU voice +0x0A register field (ADSR2); 0x8000 affects +0x08 (ADSR1). The queue producer at 0x8004A52C–0x8004A564 still writes row +0x08/+0x0A into packet +0x3A/+0x3C, while the 0x2000/0x4000 consumer reads +0x34/+0x36. The six-byte discrepancy remains real. Row +0x08/+0x0A semantic mapping and successful transfer remain unproven.
+The separate 0x2000/0x4000 branches read packet +0x34/+0x36 and alter ADSR2 timing fields. The 0x20000/0x40000 branches read packet +0x3A/+0x3C and write the low nibbles of SPU ADSR1/ADSR2 at voice offsets +0x08/+0x0A. The queue sets the latter action bits, not 0x2000/0x4000; §19 traces the exact match.
 
 ### 17.5 Remaining work
 
 - Trace the VAB-derived source records behind pointers 0x8006BA44/0x8006BA50 and compare the direct 0x80050524 packet builders. BA72/BA74 arithmetic is now resolved in §18.
-- Trace the producer of packet-side ADSR companion fields at +0x28/+0x2C/+0x34/+0x36/+0x38, then establish whether the queue path's +0x3A/+0x3C writes are a caller-specific layout mismatch or whether an upstream packet base/field convention differs.
+- Trace VAB-derived source record producers behind 0x8006BA44/0x8006BA50 and identify the metadata semantics of source halfwords at record +0x10/+0x12.
 - Preserve the corrected 0x8006Bxxx effective addresses in all subsequent work. Do not restore the superseded 0x8007Bxxx labels.
 
 
@@ -850,10 +848,85 @@ Confirmed:
 
 Still unresolved:
 - The source halfwords at VAB record offsets +0x10/+0x12 have not been independently named from their VAB producer.
-- The queue consumer 0x8004A204 builds action mask 0x6000 for flag 0x10, but places row +0x08/+0x0A at packet +0x3A/+0x3C. In 0x80050524, action-mask 0x2000/0x4000 instead reads packet +0x34/+0x36; action-mask 0x20000/0x40000 is the branch that reads +0x3A/+0x3C and writes SPU voice +0x08/+0x0A.
-- Consequently there are two independent numeric mismatches in this queue hand-off: action mask 0x6000 versus the 0x60000 branch for +0x3A/+0x3C, and +0x3A/+0x3C versus +0x34/+0x36 for the 0x6000 branch. Do not claim that the current queue path successfully commits these row values into ADSR1/ADSR2.
+- The queue consumer builds action mask 0x00060000 for flag 0x10 because LUI $3,0x6 yields 0x00060000; it places row +0x08/+0x0A at packet +0x3A/+0x3C. The 0x80050524 branches for action bits 0x20000/0x40000 read those exact fields and write SPU voice ADSR1/ADSR2.
+- No packet-offset or action-mask discrepancy remains for the queue path: flag 0x10 sets 0x00060000 and passes row +0x08/+0x0A at +0x3A/+0x3C to the matching ADSR1/ADSR2 consumer branches. The proof and direct-call comparison are in §19.
 
 ### 18.4 Next action
 
-Trace the producers of the VAB-derived source records behind 0x8006BA44/0x8006BA50 and the additional direct callers of 0x80050524. Preserve the resolved voice-index identity at BA72, the proven SSA mapping, and the two unresolved queue/packet mismatches.
+Trace the VAB-derived source record producers behind 0x8006BA44/0x8006BA50 and identify the source metadata represented by row +0x08/+0x0A; retain the queue-to-ADSR mapping proven in §19.
+
+
+
+
+## 19. Flag 0x10 queue-to-ADSR transfer verified; prior 0x6000 reading corrected (2026-12-10)
+
+This section closes the packet-offset question raised in §§16–18. The error was reading a MIPS LUI immediate as a complete 16-bit value. The instruction at 0x8004A53C is LUI $3,0x6, which produces 0x00060000, not 0x00006000.
+
+### 19.1 Exact queue producer value at 0x8004A204
+
+For pending flag 0x10:
+- 0x8004A53C executes LUI $3,0x6, setting $3=0x00060000.
+- 0x8004A540 loads the current packet action mask from stack+0x14 (packet+0x04).
+- 0x8004A548 ORs that mask with $3; therefore this path adds exactly 0x00060000.
+- 0x8004A550 reads the payload row halfword at row+0x08 and stores it at stack+0x4A, which is packet+0x3A because the packet base is stack+0x10.
+- 0x8004A55C reads row+0x0A and stores it at stack+0x4C, packet+0x3C.
+- At 0x8004A578 the function calls 0x80050524 with packet base stack+0x10.
+
+Thus flag 0x10 queues both action bits 0x20000 and 0x40000, not bits 0x2000 and 0x4000. The destination packet fields are +0x3A and +0x3C exactly.
+
+### 19.2 Matching consumer branches in 0x80050524
+
+The two relevant consumer tests are independent:
+- At 0x80050800–0x80050820, LUI $2,0x2 followed by AND with the action mask tests 0x00020000. When set, it reads packet+0x3A, limits the value to 0x0F, and writes the low nibble to SPU voice-register offset +0x08.
+- At 0x80050824–0x8005084C, LUI $2,0x4 followed by AND tests 0x00040000. When set, it reads packet+0x3C, limits the value to 0x0F, and writes the low nibble to SPU voice-register offset +0x0A.
+
+Those are the PS1 SPU ADSR1 and ADSR2 registers, respectively. Therefore:
+- payload row +0x08 -> packet +0x3A -> SPU voice +0x08, ADSR1 low nibble;
+- payload row +0x0A -> packet +0x3C -> SPU voice +0x0A, ADSR2 low nibble.
+
+The packet bases, action bits, offsets and final SPU stores all match. There is no six-byte producer/consumer discrepancy for this path.
+
+### 19.3 Independent callers confirm the packet layout
+
+The executable has exactly three direct JAL sites to 0x80050524:
+- 0x8004855C, owner 0x80048474;
+- 0x8004A578, queue consumer 0x8004A204;
+- 0x8004A90C, owner 0x8004A694.
+
+Both non-queue setup callers independently construct the same ADSR packet layout:
+- action mask is built by LUI 0x6 followed by ORI 0x93, yielding 0x00060093;
+- packet+0x3A is initialized from 0x80FF;
+- packet+0x3C is initialized from 0x4000;
+- packet base passed to 0x80050524 is stack+0x10.
+
+Because 0x00060093 includes both bits 0x00020000 and 0x00040000, these calls independently confirm that packet +0x3A/+0x3C are the two ADSR nibble inputs. The queue path uses the same packet offsets and those same two action bits.
+
+### 19.4 Corrected meaning of the complete per-voice row
+
+The indexed queue now has these supported field mappings:
+
+| Pending flag | Row field | Packet field | SPU voice-register destination | Meaning |
+|---:|---:|---:|---:|---|
+| 0x01 | +0x00 | +0x08 | +0x00 | VOLL |
+| 0x01 | +0x02 | +0x0A | +0x02 | VOLR |
+| 0x04 | +0x04 | +0x14 | +0x04 | PITCH |
+| 0x08 | +0x06 | +0x1C, through 0x8004E3D4 | +0x06 | SSA |
+| 0x10 | +0x08 | +0x3A, action bit 0x20000 | +0x08 | ADSR1 low nibble |
+| 0x10 | +0x0A | +0x3C, action bit 0x40000 | +0x0A | ADSR2 low nibble |
+
+The row +0x08/+0x0A sources remain VAB-derived values as established in §18; their originating VAB record fields at +0x10/+0x12 have not been independently named. Their destination semantics and queue transfer are now proven.
+
+### 19.5 Superseded claims and updated next action
+
+The following earlier statements are superseded:
+- §16.2's claim that flag 0x10 builds action mask 0x6000;
+- §17.4's claim that the queue's packet offsets +0x3A/+0x3C do not match its consumer;
+- §18.3's claim of two numeric mismatches in the queue hand-off.
+
+All were caused by misreading LUI $3,0x6 as 0x6000 rather than 0x60000. The instruction-derived value and the direct-caller packet comparisons settle the question.
+
+Next:
+- trace the VAB-derived source record producers behind pointers 0x8006BA44 and 0x8006BA50 to identify the origin and interpretation of the source halfwords;
+- keep the confirmed queue destination mappings VOLL/VOLR/PITCH/SSA/ADSR1/ADSR2 closed;
+- continue any unrelated remaining producer paths without reopening the corrected queue transfer.
 
