@@ -4495,3 +4495,12 @@ Detailed evidence and instructions: `docs/RUSSIAN_FONT_SUPPORT.md` §17 and `doc
 - Not yet explicitly persisted: the raw `boot.dis` line-range bookmark 7190–7470; detailed function-specific disassembly/call boundary/effects for 0x8006DF88 and 0x8006DDC4; the map/resource-6-specific role of 0x8006D010; and an explicit Resource-3 image attribution for runtime helper 0x80080F10. Do not label these as completed in the handoff yet.
 - Terminology boundary: lookup data is saved as a 56-pointer table of 12-byte row-specific arrays; `cellClass` is not yet a proven original engine symbol.
 - The complete 56-row corpus census was run against supplied original EXE/EPICA with recorded hashes. GitHub Actions tests synthetic parser/command fixtures; they do not bundle the original copyrighted game binaries.
+
+
+## 2026-12-11 checkpoint: original archive and PS-X EXE metadata revalidated
+
+- Re-extracted the supplied PKWARE ZIP-LZMA archive with Python `zipfile` (the system Info-ZIP `unzip` 6.0 cannot decode method 14 / ZIP 6.3 members). The SHA-256 values of `SLPS_014.65` and `EPICA.BIN` match the recorded audit inputs exactly.
+- Correct source-file metadata for `SLPS_014.65`: 346,112 bytes including the 0x800-byte PS-X EXE header; header text load address 0x80010000; header text size 0x54000 = 344,064 bytes; initial PC 0x80042D24. SHA-256 remains c36a188db515e05cbd86a70b61e787276edfdbcc234e5783dffb7795ba24782a.
+- Corrected the erroneous 338,944-byte figure in `docs/SEQ_MAP_CELL_D3A_AUDIT_2026-12-10.md`; no binary identity or address result changed.
+- Verified commits: technical correction `9d76ff6d8c51d1fbed10d5ce25f4442f6962ded6`; handoff checkpoint `8189c4bacfaa61f014adacf8b8f1ac56b1802996`.
+- Open: re-derive the exact Resource-1 overlay extraction base/offset from the original EPICA directory, disassemble `0x8006DF88` and `0x8006DDC4` with their callers/callees, distinguish the known Resource-1 table setup function `0x8006D010` from the yet-unverified map/resource-6 role, and prove or reject Resource-3 ownership for helper `0x80080F10`.
