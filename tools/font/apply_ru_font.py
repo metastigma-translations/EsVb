@@ -46,16 +46,20 @@ def read_bmp24(path: Path):
         raise ValueError("Expected uncompressed 24-bit BMP.")
     pixel_off = struct.unpack_from("<I", data, 10)[0]
     dib_size = struct.unpack_from("<I", data, 14)[0]
-    if dib_size < 40:
-        raise ValueError("Unsupported BMP DIB header.")
+    if dib_size < 40 or 14 + dib_size > len(data):
+        raise ValueError("Unsupported or truncated BMP DIB header.")
     width, signed_height = struct.unpack_from("<ii", data, 18)
     planes, bpp = struct.unpack_from("<HH", data, 26)
     compression = struct.unpack_from("<I", data, 30)[0]
-    if (width, abs(signed_height)) != (SHEET_W, SHEET_H):
+    if (width, abs(signed_height)) != (SHEET_W, SHEET_H) or signed_height == 0:
         raise ValueError(f"Expected {SHEET_W}x{SHEET_H} BMP, got {width}x{abs(signed_height)}.")
     if planes != 1 or bpp != 24 or compression != 0:
-        raise ValueError("Expected BI_RGB, 24 bits per pixel.")
+        raise ValueError("Expected BMP BI_RGB, 24 bits per pixel.")
+    if pixel_off < 14 + dib_size:
+        raise ValueError("BMP pixel array overlaps its DIB header.")
     stride = ((width * 3 + 3) // 4) * 4
+    if pixel_off + stride * SHEET_H > len(data):
+        raise ValueError("BMP pixel array is truncated.")
     rows = []
     for y in range(SHEET_H):
         sy = y if signed_height < 0 else SHEET_H - 1 - y
@@ -74,9 +78,33 @@ def load_map(path: Path):
     if len(rows) != 66:
         raise ValueError(f"Expected 66 glyph-map rows, got {len(rows)}.")
     rows.sort(key=lambda r: int(r["new_glyph_id"]))
+    seen_chars = set()
     for n, row in enumerate(rows):
         if int(row["new_glyph_id"]) != GLYPH_IDS[n] or int(row["original_glyph_id"]) != 0:
             raise ValueError("Glyph IDs/blank target entries differ from the verified original map.")
+        char = row["char"]
+        if char in seen_chars:
+            raise ValueError(f"Duplicate character in glyph map: {char!r}.")
+        seen_chars.add(char)
+        try:
+            encoded = char.encode("cp932")
+            declared = bytes.fromhex(row["cp932_hex"])
+        except (UnicodeEncodeError, ValueError, KeyError) as exc:
+            raise ValueError(f"Invalid CP932 mapping for {char!r}.") from exc
+        if encoded != declared or len(encoded) != 2 or encoded[0] != 0x84:
+            raise ValueError(f"CP932 bytes for {char!r} do not match the canonical 0x84xx mapping.")
+        trail = encoded[1] - (1 if encoded[1] >= 0x80 else 0)
+        computed_index = (encoded[0] - 0x81) * 188 + trail - 0x40
+        if computed_index != int(row["lookup_index"]) or computed_index != INDICES[n]:
+            raise ValueError(f"CP932 lookup index mismatch for {char!r}.")
+        expected_row, expected_col = divmod(n, 11)
+        expected_x, expected_y = expected_col * 16 + 2, expected_row * 20 + 2
+        if (int(row["sheet_row"]), int(row["sheet_col"]), int(row["sheet_x"]), int(row["sheet_y"])) != (
+            expected_row, expected_col, expected_x, expected_y
+        ):
+            raise ValueError(f"Destination sheet cell mismatch for {char!r}.")
+    if len(seen_chars) != 66:
+        raise ValueError("Glyph map does not contain 66 distinct Cyrillic characters.")
     if [int(r["lookup_index"]) for r in rows] != INDICES:
         raise ValueError("CP932 lookup indices differ from the verified 66-slot map.")
     return rows
@@ -179,19 +207,107 @@ def patch_exe(original: bytes):
     result = bytes(patched)
     if sum(a != b for a, b in zip(original, result)) != 2:
         raise AssertionError("Expected exactly two changed EXE bytes.")
+    if result[:EXE_PATCH_OFFSET] != original[:EXE_PATCH_OFFSET] or result[EXE_PATCH_OFFSET + 4:] != original[EXE_PATCH_OFFSET + 4:]:
+        raise AssertionError("EXE bytes outside the single threshold instruction changed.")
     return result
 
 
+def safe_manifest_path(root: Path, relative: str, description: str) -> Path:
+    path = (root / relative).resolve()
+    if not path.is_relative_to(root.resolve()):
+        raise ValueError(f"{description} escapes the work directory: {relative!r}.")
+    return path
+
+
+def validate_original_workdir(workdir: Path, manifest: dict, base_bytes: bytes):
+    """Prove the source directory is an unchanged extraction of this exact EPICA."""
+    if manifest.get("format") != "EPICA.BIN resource directory":
+        raise ValueError("Unsupported EPICA work-directory manifest.")
+    if manifest.get("source_sha256") != EPICA_SHA or manifest.get("source_size") != len(base_bytes):
+        raise ValueError("Work-directory manifest does not describe the supplied original EPICA.")
+    if manifest.get("directory_slots") != 768 or manifest.get("directory_size") != 6144:
+        raise ValueError("EPICA directory geometry differs from the verified original.")
+    if manifest.get("active_resource_count") != 702 or manifest.get("eof_marker_id") != 702:
+        raise ValueError("Expected exactly 702 active resources and EOF marker 702.")
+    entries = manifest.get("entries")
+    if not isinstance(entries, list) or len(entries) != 702:
+        raise ValueError("Original EPICA manifest must contain exactly 702 resources.")
+    ids = [int(entry["id"]) for entry in entries]
+    if ids != list(range(702)):
+        raise ValueError("Original EPICA resource IDs are missing, duplicated or out of order.")
+
+    prefix_name = manifest.get("prefix_file", "container_prefix.bin")
+    prefix_path = safe_manifest_path(workdir, prefix_name, "Container prefix")
+    prefix = prefix_path.read_bytes()
+    directory_size = int(manifest["directory_size"])
+    if len(prefix) != directory_size or prefix != base_bytes[:directory_size]:
+        raise ValueError("Unpacked container prefix differs from the supplied original EPICA.")
+
+    for entry in entries:
+        rid = int(entry["id"])
+        offset, stored_size = int(entry["offset"]), int(entry["stored_size"])
+        if offset < directory_size or stored_size < 0 or offset + stored_size > len(base_bytes):
+            raise ValueError(f"Resource {rid}: invalid source offset/size.")
+        stored = base_bytes[offset:offset + stored_size]
+        if sha(stored) != entry.get("stored_sha256"):
+            raise ValueError(f"Resource {rid}: stored bytes do not match original EPICA.")
+        resource_path = safe_manifest_path(workdir, entry["file"], f"Resource {rid}")
+        decoded = resource_path.read_bytes()
+        if len(decoded) != int(entry["decoded_size"]) or sha(decoded) != entry.get("decoded_sha256"):
+            raise ValueError(f"Resource {rid}: unpacked bytes do not match the source manifest.")
+
+        consumed = int(entry.get("decoder_consumed", stored_size))
+        if not 0 <= consumed <= stored_size:
+            raise ValueError(f"Resource {rid}: invalid decoder-consumed byte count.")
+        tail_bytes = stored[consumed:]
+        tail_name = entry.get("tail_file")
+        tail_size = int(entry.get("tail_size", 0))
+        if tail_bytes:
+            if not tail_name or len(tail_bytes) != tail_size:
+                raise ValueError(f"Resource {rid}: unrecorded or incorrectly sized stored tail.")
+            tail_path = safe_manifest_path(workdir, tail_name, f"Resource {rid} tail")
+            if tail_path.read_bytes() != tail_bytes:
+                raise ValueError(f"Resource {rid}: unpacked sidecar tail differs from original EPICA.")
+        elif tail_name or tail_size:
+            raise ValueError(f"Resource {rid}: manifest declares a tail that is not present in the source.")
+
+    original_id5 = safe_manifest_path(workdir, "resources/0005.bin", "ID5")
+    if sha(original_id5.read_bytes()) != ID5_SHA:
+        raise ValueError("Unpacked ID5 is not the researched original resource.")
+
+
 def verify_resources(patched_dir: Path, check_dir: Path):
-    expected = json.loads((patched_dir / "manifest.json").read_text(encoding="utf-8"))["entries"]
-    actual = json.loads((check_dir / "manifest.json").read_text(encoding="utf-8"))["entries"]
+    expected_manifest = json.loads((patched_dir / "manifest.json").read_text(encoding="utf-8"))
+    actual_manifest = json.loads((check_dir / "manifest.json").read_text(encoding="utf-8"))
+    expected = expected_manifest.get("entries", [])
+    actual = actual_manifest.get("entries", [])
     if len(expected) != 702 or len(actual) != 702:
         raise RuntimeError("The repacked container does not expose all 702 active resources.")
+    expected_ids = [int(entry["id"]) for entry in expected]
+    actual_ids = [int(entry["id"]) for entry in actual]
+    if expected_ids != list(range(702)) or actual_ids != expected_ids:
+        raise RuntimeError("Repacked resource directory IDs differ from the expected 0..701 sequence.")
+
+    prefix_name = expected_manifest.get("prefix_file", "container_prefix.bin")
+    actual_prefix_name = actual_manifest.get("prefix_file", "container_prefix.bin")
+    if prefix_name != actual_prefix_name:
+        raise RuntimeError("Repacked container prefix filename changed unexpectedly.")
+    if (patched_dir / prefix_name).read_bytes() != (check_dir / actual_prefix_name).read_bytes():
+        raise RuntimeError("Container directory prefix changed during EPICA pack/unpack.")
+
+    actual_by_id = {int(entry["id"]): entry for entry in actual}
     for entry in expected:
+        rid = int(entry["id"])
+        other = actual_by_id[rid]
         rel = Path(entry["file"])
+        if entry["file"] != other["file"]:
+            raise RuntimeError(f"Resource {rid}: file mapping changed during repack.")
         if (patched_dir / rel).read_bytes() != (check_dir / rel).read_bytes():
             raise RuntimeError(f"Resource round-trip mismatch: {rel}.")
         tail = entry.get("tail_file")
+        other_tail = other.get("tail_file")
+        if tail != other_tail:
+            raise RuntimeError(f"Resource {rid}: tail sidecar mapping changed during repack.")
         if tail and (patched_dir / tail).read_bytes() != (check_dir / tail).read_bytes():
             raise RuntimeError(f"Resource-tail round-trip mismatch: {tail}.")
     return len(expected)
@@ -225,8 +341,21 @@ def main():
         raise FileExistsError("An output path exists; choose new names. Originals are never overwritten.")
     manifest = json.loads((workdir / "manifest.json").read_text(encoding="utf-8"))
     base_bytes = base.read_bytes()
-    if manifest.get("source_sha256") != EPICA_SHA or sha(base_bytes) != EPICA_SHA:
+    if sha(base_bytes) != EPICA_SHA:
         raise ValueError("EPICA.BIN is not the researched original.")
+    validate_original_workdir(workdir, manifest, base_bytes)
+
+    # Prevent recursive copying and accidental overwrites of any source path.
+    outputs = [outdir, output, checkdir, out_exe]
+    for i, left in enumerate(outputs):
+        if left == workdir or left.is_relative_to(workdir):
+            raise ValueError("Output paths must not be inside the original unpacked work directory.")
+        for right in outputs[i + 1:]:
+            if left == right or left.is_relative_to(right) or right.is_relative_to(left):
+                raise ValueError("Output paths must be distinct and must not contain one another.")
+    input_files = [base, exe, sheet, metrics_file, epica_tool, map_file]
+    if any(out in input_files for out in outputs):
+        raise ValueError("An output path aliases an input file.")
     exe_bytes = patch_exe(exe.read_bytes())
     glyph_map = load_map(map_file)
     advances = load_advances(metrics_file, glyph_map)
@@ -237,20 +366,32 @@ def main():
     print(f"ID5 {len(original_id5):#x} -> {len(patched_id5):#x}; 752 advances at 0xD418.")
     print("Original Latin metrics preserved; untouched indices 280..751 default to 12.")
     print("EXE 0xF82C: 0x0118 -> 0x02F0; only two instruction bytes change.")
-    shutil.copytree(workdir, outdir)
-    (outdir / "resources/0005.bin").write_bytes(patched_id5)
-    subprocess.run([sys.executable, str(epica_tool), "pack", str(outdir),
-                    "-o", str(output), "--base", str(base)], check=True)
-    subprocess.run([sys.executable, str(epica_tool), "unpack", str(output),
-                    "-o", str(checkdir)], check=True)
-    if (checkdir / "resources/0005.bin").read_bytes() != patched_id5:
-        raise RuntimeError("Re-unpacked ID5 is not byte-identical to the patch.")
-    count = verify_resources(outdir, checkdir)
-    out_exe.write_bytes(exe_bytes)
+    try:
+        shutil.copytree(workdir, outdir)
+        (outdir / "resources/0005.bin").write_bytes(patched_id5)
+        subprocess.run([sys.executable, str(epica_tool), "pack", str(outdir),
+                        "-o", str(output), "--base", str(base)], check=True)
+        subprocess.run([sys.executable, str(epica_tool), "unpack", str(output),
+                        "-o", str(checkdir)], check=True)
+        if (checkdir / "resources/0005.bin").read_bytes() != patched_id5:
+            raise RuntimeError("Re-unpacked ID5 is not byte-identical to the patch.")
+        count = verify_resources(outdir, checkdir)
+        out_exe.write_bytes(exe_bytes)
+    except Exception:
+        # All output paths were proven absent above, so cleanup cannot remove user data.
+        if outdir.exists():
+            shutil.rmtree(outdir)
+        if checkdir.exists():
+            shutil.rmtree(checkdir)
+        for partial in (output, out_exe):
+            if partial.exists():
+                partial.unlink()
+        raise
+
     print(f"SUCCESS: EPICA and EXE outputs created; {count}/702 resources verified.")
     print(f"ID5 SHA-256: {sha(patched_id5)}")
     print(f"EXE SHA-256: {sha(exe_bytes)}")
-    print("Original EPICA, EXE and unpacked work directory were not modified.")
+    print("Original EPICA, EXE and source work directory were not modified.")
 
 
 if __name__ == "__main__":
