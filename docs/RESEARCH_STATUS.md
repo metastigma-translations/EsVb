@@ -4411,3 +4411,20 @@ Detailed evidence and instructions: `docs/RUSSIAN_FONT_SUPPORT.md` §17 and `doc
 - Updated the regression suite to prove 13 is accepted and 256 is rejected. GitHub Actions run 5 for commit 89a64d3b82af517b61d9e0ba59f0f80f8d57e8bc completed successfully (Python 3.11; unittest step success): https://github.com/metastigma-translations/EsVb/actions/runs/48618869790.
 - Separate end-to-end synthetic pack/unpack with index 564 set to 13 succeeded. The re-unpacked ID5 byte at 0xD418+564 is exactly 13; all 702 resources and the ID5 round-trip passed. Test EPICA SHA 16a31a7247161c3856f9ba83c8eaafc92de9201e3b7004ac29e5a8ec7fb94846; ID5 SHA 4de787aac4a1ee9added67c47b0d60200a375d881dfbd90e1687a9fe7a1408b9; EXE SHA unchanged at be8f9f20a97c46b5d1a1e51481acfca334e893a6c565b43b8e9b73c51a55b330.
 - No final glyph artwork or Russian advance values have been selected. The test value 13 is only a format/round-trip fixture.
+
+
+## 2026-12-10 — Windows font BAT workflow and generated shadow confirmed
+
+### Windows BAT files added
+- tools/font/PREPARE_RU_FONT.bat: checks Python 3.9+, original EPICA.BIN/SLPS_014.65, extracts the EPICA utility from tools/EPICA_Unpacker.zip if required, runs the original EPICA self-test, and creates EPICA_work if absent. Existing/partial work folders are never removed.
+- tools/font/APPLY_RU_FONT.bat: invokes the proportional patcher with the default BMP tools/font/RU_66_GLYPHS_EDITED.bmp and metrics CSV tools/font/RU_CP932_66_metrics.csv; accepts optional BMP and CSV paths as arguments; outputs EPICA_RU.BIN, SLPS_014.65_RU, EPICA_work_RU and EPICA_RU_check.
+- tools/font/RUN_RU_FONT_TESTS.bat: runs the Python patcher regression suite.
+- The batch workflow and paths are documented in tools/font/README_PROPORTIONAL_RU.md.
+
+### Original Japanese EXE glyph-shadow path — confirmed
+- The 1bpp-to-4bpp expansion at 0x8001EF10..0x8001EF40 writes foreground pixels as palette index 1 and transparent pixels as index 0.
+- At 0x8001EF9C the renderer tests descriptor +0x1E bit0. When enabled it masks 0x1111, shifts the foreground bit by 5 (destination color index 2 and one pixel to the right), and writes via a pointer +6 bytes (one 12px row lower). This creates a one-pixel down/right drop shadow in the 84-byte 4bpp cache slot.
+- Both observed font initializers enable the pass: 0x8001669C loads 1 then 0x800166C8 stores it at descriptor +0x1E; 0x80019474 loads 1 then 0x800194A0 stores it at +0x1E.
+- Palette source: RAM VA 0x8005A9FC / PS-X EXE file offset 0x4B1FC. First grayscale set values: index0=0x0000, index1=0x7BDE (RGB555 30,30,30), index2=0x2529 (9,9,9), index3=0x7BDE. Second grayscale set: index1=0x4A52 (18,18,18), index2=0x18A5 (5,5,6). Two further sets use darker tinted color pairs.
+- Therefore the Japanese source ID5 glyph itself contains no gray bitmap pixels, but the original renderer generates a palette-index-2 shadow at runtime. Russian glyphs automatically receive the same effect with the existing +0x1E=1 flag; no separate shadow patch is required. Do not paint gray into the edited BMP; insert solid foreground pixels only.
+- This establishes the code path and source palette, not the final on-screen appearance of the patched Russian glyph sheet. Confirm visually in emulator after the real artwork is built.
