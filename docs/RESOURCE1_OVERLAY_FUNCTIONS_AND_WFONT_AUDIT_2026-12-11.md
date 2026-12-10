@@ -600,7 +600,7 @@ The three I_MASK save slots are used in different code paths; do not treat C3A4/
 
 **Confirmed:** 64-slot ring arithmetic; 0x60-byte stride; callback/argument record; optional payload-copy path; 63 usable entries; producer and consumer index roles; modulo-64 increments; I_MASK critical sections; direct-submit and ring-enqueue paths; drain's callback dispatch and depth return.
 
-**Open:** runtime allocation/ownership of storage beginning at `0x800668E0` (the reset path clears its 0x1800-byte range but does not expose an allocator); semantic labels for C274+2 and the two GPU-status lookup values; lifecycle/writers of the auxiliary callback at C280; meaning of consumer's CHCR bit-18 gate; full call-context of other producers/consumers; how Timer 1's mode affects the deadline calibration. C27C pending flag and C280 callback dispatch are traced in §7.19. The mode-dependent GPU reset routine called from setup is documented in §7.17.
+**Open:** runtime allocation/ownership of storage beginning at `0x800668E0` (the reset path clears its 0x1800-byte range but does not expose an allocator); source/setter of C277 (reverse); registrations/callers of DrawSyncCallback setter `0x80030FA4`; meaning of consumer's CHCR bit-18 gate; full call-context of other producers/consumers; how Timer 1's mode affects the deadline calibration. C275 SetGraphQueue, C276 SetGraphDebug, C27C DrawSync pending, and C280 DrawSyncCallback are documented in §§7.19–7.21.
 
 
 
@@ -667,9 +667,9 @@ The observed commands and flow match the GPU-detection example in [PSX-SPX — G
 
 
 
-### 7.19 Auxiliary queue notification fields C27C/C280 and GPU-status lookups
+### 7.19 DrawSyncCallback pending flag C27C and GPU-status lookup fields
 
-The 0x8005C274 auxiliary record is initialized by 0x80030D20 and participates in the producer's direct-submit decision and the consumer's empty-queue tail callback. The callback pointer and pending marker are now distinguished from the GPU status fields.
+The 0x8005C274 graphics-state record is initialized by 0x80030D20. Its C275/C276 control bytes are identified by their API diagnostic strings as SetGraphQueue and SetGraphDebug state; C27C/C280 are the pending marker and DrawSyncCallback pointer used when the queue drains.
 
 #### 7.19.1 C274 initialization and lookup values
 
@@ -689,15 +689,15 @@ The 0x8005C274 auxiliary record is initialized by 0x80030D20 and participates in
 - At the end of consumer 0x800331C0, after the queue is empty and DMA2 is no longer active, it reads C27C at 0x800333C4. If zero, it skips the auxiliary callback.
 - If C27C is nonzero, it reads the function pointer at C280 at 0x800333D4. If the pointer is null, it skips the callback and leaves the pending flag unchanged.
 - If both are nonzero, it clears C27C at 0x800333E4 before calling the function pointer through jalr at 0x800333E8. This is a one-shot pending-callback dispatch after the consumer reaches its empty-queue tail.
-- Strongly supported interpretation: C27C is a pending notification flag and C280 is the optional notification callback. The exact callback ABI/arguments, writer(s) of C280, and higher-level semantic meaning (for example a particular completion/vblank event) remain open.
+- The function's diagnostic string at VA 0x80011DE8 / file offset 0x25E8 is DrawSyncCallback(%08x)... . This positively identifies the C280 setter/field as the DrawSync callback pointer, not an unnamed generic queue notification. Setter 0x80030FA4 logs the incoming callback pointer, returns the previous C280 value, and stores the incoming pointer at C280. Consumer 0x800331C0 clears C27C before its indirect jalr through C280 after the ring becomes empty. No explicit callback arguments are loaded immediately before that call.
 
 #### 7.19.3 Confirmed / inferred / open
 
-**Confirmed:** C274+0 holds the returned GPU-status code; C274+1 is initialized to 1; C274+4/+6 hold the exact table-derived values above; C27C is set by producer and checked/cleared by consumer; C280 is loaded as an indirect callback pointer and invoked only when C27C is pending and C280 is nonzero.
+**Confirmed:** C274+0 is the GPU type/status result; C274+1 is initialized to 1; C274+4/+6 hold the exact table-derived rectangle limits; C27C is the pending DrawSyncCallback flag; C280 is the callback pointer set by 0x80030FA4 and called by the queue consumer after draining.
 
-**Inferred:** C27C/C280 implement a one-shot auxiliary notification after the ring becomes empty. Their exact higher-level event name and calling convention are not assigned.
+**Inferred:** C27C is a one-shot completion marker for DrawSyncCallback scheduling. The exact user-installed callback identity and its caller-side event policy remain unknown.
 
-**Open:** all writers/registrations of C280; the semantic reason C274+1 changes the producer path; meaning of C274+2; names and use of the two lookup halfwords; callback caller/callee ABI and which event it reports.
+**Open:** all registrations/callers of 0x80030FA4; semantic reason C274+1 changes the producer path; source/setter of C277 (reverse); higher-level meaning of GPU lookup values beyond the hardware status result; callback registration call-context and external users.
 
 
 
@@ -719,4 +719,35 @@ The indirect caller of 0x80033420 is not an unknown runtime-only target. It is a
 **Confirmed:** table address and relevant entries; setup's indirect JALR through +0x34; fixed argument 1; position after C274 setup; second mode-1 DMA/GPU reset sequence.
 
 **Open:** any additional callers of this slot through other dynamic interface copies; semantic names of other table methods not yet traced.
+
+
+
+### 7.21 Graphics API state names resolved from original diagnostic strings
+
+The short wrappers around the C274 record contain their own API diagnostic strings. This provides stronger semantic labels than inference from field tests alone.
+
+#### 7.21.1 SetGraphDebug and SetGraphQueue
+
+- VA 0x80011DA8, EXE file offset 0x25A8, contains "SetGraphDebug:level:%d,type:%d reverse:%d". Setter 0x80030E94 reads old byte C276, stores incoming a0 to C276, and on nonzero input logs (C276, C274+0, C277) using this string. The fields therefore map to debug level, GPU type/status, and reverse flag respectively. Getter 0x80030F94 returns C276.
+- The known renderer rectangle validator 0x80031104 reads C276: level 1 enables explicit rectangle-bound checks against C274+4/+6; level 2 takes a separate diagnostic path; other levels bypass those two paths. This supports C276's role as a graph-debug level.
+- VA 0x80011DD4, file offset 0x25D4, contains "SetGrapQue(%d)..." (the literal spelling in the binary is GrapQue). Setter 0x80030EF0 logs the incoming value when GPU type/status is at least 2, compares the requested value with C275, and returns the previous value. When the value changes it first invokes the reset-dispatch slot C22C+0x34 with a0=1, calls interface helper 0x80042190(2,0), then stores the new byte at C275.
+- The queue producer 0x80032F10 tests C275 at 0x80032F94: zero takes the direct GPU-ready/callback path; nonzero enters the ring-queue eligibility/insertion path. Therefore C275 is the SetGraphQueue mode byte, with zero selecting direct submission and nonzero enabling queued submission. Setup initializes it to 1.
+
+#### 7.21.2 DrawSyncCallback, SetDispMask, and DrawSync
+
+- VA 0x80011DE8, file offset 0x25E8, contains "DrawSyncCallback(%08x)...". Setter 0x80030FA4 logs the incoming callback pointer, returns the old pointer from C280, and writes the new pointer to C280. This is the named API corresponding to the queue-empty callback invocation described in §7.19.
+- VA 0x80011E04, file offset 0x2604, contains "SetDispMask(%d)...". Function 0x80031004 logs the input and sends GP1(03h) with display-enable bit 0/1 through dispatch slot C22C+0x10 (target 0x80032DFC, which writes the command to the GP1 pointer). Its only direct EXE JAL caller is 0x80034630, which supplies value 1.
+- VA 0x80011E18, file offset 0x2618, contains "DrawSync(%d)...". Function 0x8003109C logs its input when GPU type/status is at least 2 and calls dispatch slot C22C+0x3C (target 0x80033570) with that value. Its direct EXE JAL callers include 0x80012C28, 0x80012DA0, 0x800160D8, 0x80016200, 0x80016218, 0x80016EA8, 0x80016FAC, 0x80016FC8, 0x80016FE4, 0x80017000, 0x800174B0, 0x800179F8, 0x80017C08, 0x8001898C, 0x80019118, 0x80019268, 0x80023710, 0x8002A0E8, 0x8002A534, 0x8002AB10, 0x8002AC4C, 0x8002ACCC, 0x8002D688, 0x8002D6F8, 0x8002E354, 0x8002E3F4, and 0x8002E46C.
+
+#### 7.21.3 Bounded xref result for state setters and C277
+
+- Aligned-word JAL and raw pointer scans of the original EXE find no direct call/reference to setters/getter 0x80030E94, 0x80030EF0, 0x80030F94, or 0x80030FA4.
+- The same function-entry JAL/raw-word scans and standard MIPS LUI+ADDIU/ORI reference-pair scans were run against the four code overlays at their shared load base 0x8006BDB8; no matches were found for these four routines.
+- A byte-exact search for their little-endian function-entry VAs across all 702 expanded EPICA resources also found no occurrences. This is a bounded negative result, not proof that no computed, external, dynamically relocated, or unexamined call can reach them.
+- C277 (reverse) is read by SetGraphDebug at 0x80030ECC but no static address pair for C277 or store to C274+3 was found in the PS-X EXE or the four code overlays. C274 initialization zeroes the entire 0x80-byte record, so all currently proven initialization paths leave reverse at zero unless an unlocated external/dynamic writer changes it.
+- The callback pointer setter 0x80030FA4 is therefore present and named by its diagnostic string, but its registration caller has not been located in the examined static code/data.
+
+**Confirmed:** API labels are taken from the original executable's literal diagnostics; C275 is the graph-queue mode tested by the producer; C276 is the graph-debug level used by the rectangle checker; C280 is the DrawSyncCallback slot; C277 is the logged reverse byte; SetDispMask writes GP1(03h); DrawSync dispatches through the static interface table.
+
+**Open:** caller/registration path for SetGraphDebug, SetGraphQueue, and DrawSyncCallback setters; all non-static writers of C277; full 0x80033570 DrawSync wait semantics; exact policy of DrawSync callback invocation beyond the observed empty-queue drain path.
 

@@ -4396,3 +4396,14 @@ This supersedes CP932_Russian_Font_Photoshop_Pack_FULLGRID.zip and every earlier
 - Thus every setup pass includes a second mode-1 GPU/queue reset, after the optional full reset mode. Technical proof in §7.20.
 - **Next:** continue tracing C280 registration. The setter 0x80030FA4 has no direct JAL caller in EXE and no direct JAL target in overlays 0–3; inspect indirect dispatch/API exposure and all C274+2 state transitions.
 
+
+
+## 2026-12-11 handoff — named graphics API wrappers and DrawSyncCallback slot
+
+- C275 = SetGraphQueue mode: zero direct-submits; nonzero uses the callback ring. Setter 0x80030EF0 resets the queue on changes.
+- C276 = SetGraphDebug level; C274+0 = GPU type/status; C277 = reverse byte read by the diagnostic setter. The rectangle checker uses levels 1 and 2.
+- C280 is positively identified as DrawSyncCallback from the literal EXE diagnostic "DrawSyncCallback(%08x)..."; setter 0x80030FA4 returns old pointer and stores the new one; consumer dispatches it after draining the queue under pending flag C27C.
+- SetDispMask (0x80031004) sends GP1(03h); DrawSync wrapper (0x8003109C) calls the table's +0x3C method 0x80033570.
+- Setters/getter have no located static xrefs across EXE and overlays 0–3; exact-byte entry-pointer scan across all 702 EPICA resources also found none. Treat external/computed registration as open, not as impossible.
+- **Next:** trace 0x80033570 DrawSync wait implementation, then inspect how DrawSyncCallback is registered by any dynamic path and characterize 0x80042190(2,0) and its interface object.
+

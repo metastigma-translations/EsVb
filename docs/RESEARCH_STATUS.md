@@ -4662,3 +4662,15 @@ Detailed evidence and instructions: `docs/RUSSIAN_FONT_SUPPORT.md` §17 and `doc
 - Direct JAL xref count to 0x80033420 remains one; indirect call path is separately proven.
 - Detailed evidence: technical audit §7.20.
 
+
+
+## 2026-12-11 checkpoint: graphics API diagnostics identify C274 control fields
+
+- EXE diagnostic string at VA 0x80011DA8 is "SetGraphDebug:level:%d,type:%d reverse:%d". Setter 0x80030E94 stores C276 and logs (C276 level, C274+0 GPU type/status, C277 reverse); getter 0x80030F94 returns C276. Rectangle guard 0x80031104 uses C276 level 1 for bounds validation and level 2 for a separate diagnostic branch.
+- EXE diagnostic at VA 0x80011DD4 is "SetGrapQue(%d)...". Setter 0x80030EF0 changes C275, returns its previous value, and on change invokes reset mode 1 then helper 0x80042190(2,0). Producer 0x80032F10 uses C275=0 for direct submit and nonzero for the ring queue; setup initializes C275=1.
+- EXE diagnostic at VA 0x80011DE8 is "DrawSyncCallback(%08x)...". Setter 0x80030FA4 returns old C280 and stores new pointer in C280. Consumer 0x800331C0 clears C27C and invokes C280 after the ring drains.
+- EXE diagnostic at VA 0x80011E04 is "SetDispMask(%d)..."; wrapper 0x80031004 submits GP1(03h) through interface slot +0x10. Direct caller 0x80034630 passes 1.
+- EXE diagnostic at VA 0x80011E18 is "DrawSync(%d)..."; wrapper 0x8003109C dispatches through table slot +0x3C (0x80033570). It has 27 direct EXE callers, recorded in audit §7.21.
+- Bounded negative search: no direct JAL/raw pointer/standard MIPS address-pair reference to 0x80030E94, 0x80030EF0, 0x80030F94, or 0x80030FA4 in EXE or overlays 0–3; no exact function-entry pointer bytes in 702 expanded EPICA resources. C277 is read but no static store found in EXE/overlays; zero-init of C274 leaves it at zero on proven paths.
+- Technical report §7.21. Registration callers and external/dynamic use remain open.
+
