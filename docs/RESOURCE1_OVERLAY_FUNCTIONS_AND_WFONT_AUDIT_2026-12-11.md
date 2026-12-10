@@ -340,4 +340,62 @@ The direct writer/initializer evidence in the boot EXE:
 - Function `0x80034630–0x8003468C` reads the current value at `0x80034660`; `sltiu value,1` at `0x8003466C` produces 1 when the old value is 0 and 0 when the old value is 1 (and the same formula maps any unexpected nonzero value to 0). The result is stored back at `0x8006819C` at `0x80034678`.
 - `0x80034450` reads the same global at `0x80034454`.
 
-Thus the selector's initialized/recurrent value domain is exactly `{0,1}` and the two packet copies are selected alternately by a one-bit state. The instructions prove the two-value alternation; they do not, on their own, establish whether this is specifically a display-buffer flip, an OT-buffer selector, or another graphics synchronization mechanism. Keep that semantic purpose open pending the consumer/call-sequence trace.
+Thus the selector's initialized/recurrent value domain is exactly `{0,1}` and the two packet copies are selected alternately by a one-bit state. The call-sequence trace in §7.10 resolves its immediate purpose: the selector chooses one of two OT backing pointers at globals `0x8009839C` / `0x800983A0`, and the selected pointer is stored at `G+0x1E8`. This proves alternate OT-storage selection. It does not by itself prove a full display-frame/page flip.
+
+
+### 7.10 OT selection, initialization, and DrawOTag execution
+
+This section follows the packet tags from §7.8 through the actual Resource-1 render call. It establishes more than OT linkage: the selected OT object's tail is passed through the PS-X EXE DrawOTag wrapper to the active graphics backend.
+
+#### 7.10.1 Selector chooses one of two OT backing pointers
+
+Resource-1 `0x8006C8DC–0x8006C95C` (called from `0x8006C7F8`) does the following:
+1. Calls EXE helper `0x80034450`; its return is stored at Resource-1 global-state offset `G+0x1FA`.
+2. If the returned selector is zero, it loads the backing pointer from global `0x8009839C`; if nonzero, it retains the pointer loaded from global `0x800983A0`.
+3. Stores the selected pointer at `G+0x1E8`.
+4. Calls `0x80035280(0,0,selected)` and `0x80035280(0,0,selected+0x4014)`, initializing two OT objects at offsets 0 and `0x4014` within the selected backing block.
+5. Calls `0x800354F0` with `selected+0x4E50`; the target function is a short global-pointer store, and no additional OT semantics are assigned to it here.
+
+Combined with §7.9, the selector domain is exactly 0/1. This is now proven to select **one of two OT backing pointers**, not merely two alternate sprite/TPage command copies. The code does not by itself establish that the same selector is a display framebuffer/page flip; keep that separate.
+
+#### 7.10.2 OT object layout and tail pointer
+
+EXE helper `0x80035280` has entry/range `0x80035280–0x800352D4`. For an OT object pointer `OT` and 16-bit arguments `a0/a1`, it:
+- stores `a0` at `OT+8` and `a1` at `OT+0x0C`;
+- reads the pre-existing OT depth/log field from `OT+0`;
+- reads the OT bucket-array base pointer from `OT+4`;
+- computes and stores `OT+0x10 = *(OT+4) + (4 << *(OT+0)) - 4`;
+- calls `0x80031588` (the `ClearOTagR` wrapper) with the bucket base and count `1 << a1`.
+
+Resource-1 passes `a0=0,a1=0` for both OT objects, so the ClearOTagR count passed by this initialization is exactly 1. This does not assign a value to the pre-existing depth/log field at OT+0; its value is read from the OT structure and is the exponent used in the tail formula.
+
+EXE helper `0x80035250` (range `0x80035250–0x80035270`) is a small DrawOTag adapter: it loads the computed end/tail pointer from `OT+0x10` into a0, then calls `0x80031690`.
+
+#### 7.10.3 The DrawOTag wrapper and backend dispatch
+
+EXE function `0x80031690–0x800316FC` is identified by its debug string at PS-X EXE file offset `0x26BC` (runtime VA `0x80011EBC`): `DrawOTag(%08x)...`. It performs the backend call:
+- loads the interface/dispatch object pointer from global `0x8006C26C`;
+- loads backend context from `interface+0x18`;
+- loads the DrawOTag method pointer from `interface+0x08`;
+- calls that method indirectly with `a0=context`, `a1=OT tail pointer`, `a2=0`, `a3=0`.
+
+The method target stored at `interface+0x08` is runtime-selected and is not statically resolved by this call-site analysis. Therefore the confirmed boundary is the call to the graphics backend's DrawOTag method, not the backend's internal GPU command traversal implementation.
+
+The corresponding ClearOTagR wrapper is EXE function `0x80031588–0x80031630`; its debug string is at file offset `0x26A4`, `ClearOTagR(%08x,%d)...`. It dispatches through the same interface object, using method pointer at `interface+0x2C`, with the OT base and requested count. The helper also maintains the tag-link sentinel words used by the OT API.
+
+#### 7.10.4 Resource-1 call sequence that submits W_FONT packets
+
+Resource-1 render routine `0x8006C960–0x8006C9E4` (called from `0x8006C8A4`) performs the actual W_FONT submission sequence:
+1. Loads selected OT object pointer `s1 = *(G+0x1E8)`.
+2. Inserts its own packet tag `s1+0x50EC` into the bucket at `*(s1+4)+4` using `0x80033DA0` at `0x8006C990`.
+3. Calls the W_FONT initializer `0x80086178` at `0x8006C9A0`, passing the same bucket head `*(s1+4)+4` and descriptor `G+0x240`. The initializer inserts the selected `SPRT` and `DR_TPAGE` packet tags into that OT chain, as shown in §§7.7–7.8.
+4. Calls `0x80014A98` and `0x80012D80` (these remain separately documented callback/dispatch operations; no further semantics are inferred here).
+5. Calls `0x80035250(s1+0x4014)` at `0x8006C9B8`, then `0x80035250(s1)` at `0x8006C9C0`. Thus both OT objects are submitted to DrawOTag, with the object containing the W_FONT packet chain submitted second.
+
+The two DrawOTag calls go through `0x80035250 → 0x80031690 → (*(interface+8))(interface+0x18, OT_tail, 0, 0)`. This closes the static code path from W_FONT packet construction through OT insertion to the backend DrawOTag entry point.
+
+#### 7.10.5 Confirmed / open boundary
+
+**Confirmed:** binary selector 0/1 chooses one of two OT backing pointers; selected storage contains OT objects at offsets 0 and 0x4014; object+0x10 is computed as the last bucket/tag address from its base and depth exponent; Resource-1 links W_FONT SPRT and DR_TPAGE tags to the selected object's bucket head; Resource-1 invokes DrawOTag for both OT objects; the EXE wrapper calls the runtime graphics-backend DrawOTag method.
+
+**Open:** the runtime value of each OT depth/log field and full backing-buffer layout; why the selected storage contains two OT objects and the purpose of the +0x4014 split; the actual indirect backend method target and its internal OT traversal/GPU submission; whether the selector also flips display buffers; and which named screens/messages correspond to each Resource-1 call site.
