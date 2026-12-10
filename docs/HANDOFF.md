@@ -4094,3 +4094,15 @@ This supersedes CP932_Russian_Font_Photoshop_Pack_FULLGRID.zip and every earlier
 - Exhaustive row+1 values: FF,01,00,FF,FF,05,00,FF,FF,09,02,FF,FF,0D,00,FF,FF,0F,00,FF,FF,13,00,FF,FF,17,00,FF,FF,1B,00,FF,FF,1F,00,FF,FF,23,00,FF,FF,27,00,FF. No selector28 occurs in rows 0..43; row lower bound still to validate.
 - The separate 0x708E0 call gets A0 from object+0x14B5; only writer 0x70374 stores u8[$18-1], with +0x14B6 countdown from u8[$18]+1 at 0x70388. Need find the source of this three-byte command cursor stream.
 - Evidence §33. **Next:** trace $18 input buffer and decode stream bytes at the cursor boundary; this remains the key open resource1 selector28 path. VAG-to-SSA stays closed.
+
+
+## 2026-12-10 durable audit — nothing lost; font source/target geometry separated
+
+- Repository state checked at pre-audit HEAD `3bc6419b9a7b`: only branch `main`; no PRs. Latest saved binary analysis includes §33 for `0x8006F13C` and the 44×5 selector table. The `0x8006F53C` resource-1 command interpreter's earlier slot/table/record layout is saved in RESEARCH_STATUS and this HANDOFF; its separate `+0x14B5` stream source remains open in the current pushed state.
+- Keep the two structures distinct until linked by dataflow: the earlier command-table record layout (32-byte records, opcode +26 / operand +27) and the DSE byte copied from `u8[$18-1]` into object `+0x14B5`.
+- Font source: use only `CP932_Russian_Font_Photoshop_Pack_FULLGRID_WIDE15.zip`. Wide source cell is **16×15**, row pitch 16; narrow is 8×16, pitch 16. The later `WIDE15_PITCH15` archive contains inconsistent row-pitch metadata and shifted later wide crops.
+- Source splitter `tools/font/split_glyph_tables.py` remains untouched; it currently specifies wide `yp=15` and must not be rerun to regenerate the approved crop pack.
+- Target is not 16×15: ID5 stores 12×13 one-bit glyphs. The Photoshop importer uses the 176×120 24-bit BMP montage, 11×6, with 12×13 glyph pixels at `x=16*c+2,y=20*r+2`; threshold >=128; packs 13 LE16 row words = 26 bytes. It does not resize source crops.
+- The 16×15 references must be adapted/redrawn to 12×13 before placing in the montage. Existing CSV maps Russian letters to CP932 lookup indices/new glyph IDs, but does not map source crop filenames to letters. Source crop files remain unchanged.
+- Detail: `docs/RUSSIAN_FONT_SUPPORT.md` §15 and `docs/PHOTOSHOP_CROP_GEOMETRY_CORRECTION.md`.
+- **Next:** decode the remaining resource-1 three-byte stream for selector byte +0x14B5; prepare a separate target-cell adapter once the 66 source-cell-to-letter assignments are known. Do not alter source slicing.

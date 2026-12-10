@@ -4329,3 +4329,15 @@ New detail appended to docs/SEQ_HANDLE_CONFIG_13DB4.md.
 - Separate dynamic D38 path at 0x800708E0 reads +0x14B5; sole writer 0x80070374 stores previous cursor byte u8[$18-1], timer +0x14B6 is u8[$18]+1. The source/allowed values of the three-byte command stream remain open.
 - Evidence: technical doc §33. Progress remains 70.8% VAB/SEQ and 75.5% normalized aggregate; denominator unchanged.
 - **Next:** trace the data buffer feeding $18 in the 0x8006F53C parser and decode command records to determine whether +0x14B5 can ever be 0x1C.
+
+
+## 2026-12-10 audit — command-interpreter checkpoint and Russian font pipeline
+
+- Confirmed no repository state was lost from the last pushed checkpoint: only branch is `main`, no open/closed PRs were returned, and HEAD before this audit was `3bc6419b9a7b`.
+- The earlier `0x8006F53C` resource-1 interpreter analysis is already present in this file: slot 0/1 object bases, `+0x11B0` command-table pointer, `+0x148A` block selector, `+0x1486` current record index, 32-byte records, opcode at +26 and signed operand at +27. Resource-3's corresponding interpreter is also recorded.
+- The newer `0x8006F13C` 44×5 countdown table and `0x800712B8` selector path are documented in technical §33. The separate `+0x14B5` selector byte is copied from `u8[$18-1]`; the source and legal values of the three-byte stream remain an explicit open boundary in current main. Do not merge this stream with the separate 32-byte command-record table until the dataflow proves they are the same source.
+- Font audit: canonical source package is `CP932_Russian_Font_Photoshop_Pack_FULLGRID_WIDE15.zip` (wide 16×15 crop, 16-pixel row pitch; narrow 8×16; 224 RU + 224 English files). The later `WIDE15_PITCH15` Library archive is inconsistent; details and hashes are in `docs/RUSSIAN_FONT_SUPPORT.md` §15.
+- The current committed splitter still uses wide `yp=15`; it was **not changed or run**. Use only the already verified FULLGRID_WIDE15 archive for source crops.
+- ID5 target is 12×13, not 16×15. The importer takes a 176×120 24-bit BMP sheet, 11×6 cells, 12×13 ink at each 16×20 pitch cell (origin +2,+2), thresholds white-on-black and packs 26 bytes per glyph. No automatic 16×15 resize exists.
+- Progress percentages unchanged: VAB/SEQ 70.8%, normalized aggregate 75.5%.
+- **Next:** preserve and decode the resource-1 three-byte stream feeding `+0x14B5`; separately prepare a per-character 16×15-to-12×13 adaptation map without modifying the source crop pipeline.

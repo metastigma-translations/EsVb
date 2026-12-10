@@ -310,3 +310,57 @@ The new archive is CP932_Russian_Font_Photoshop_Pack_FULLGRID_WIDE15.zip.
 - SHA-256: b3562ead154805213b9a1d9ef66a240a48c51450950191d621a5184be491bb0b.
 
 This supersedes CP932_Russian_Font_Photoshop_Pack_FULLGRID.zip and every earlier geometry version. Only use the FULLGRID_WIDE15 archive. The CP932 66-letter target map and post-Photoshop importer are unchanged. Real Russian glyph artwork and in-game rendering are still pending.
+
+
+## 15. 2026-12-10 audit — source 16×15 crops versus ID5 12×13 insertion cells
+
+This audit checks the existing cutter, the approved crop package and the post-Photoshop importer. **The crop geometry is left unchanged.** The 16×15 source cell is a reference/source bitmap; the original Japanese ID5 target record is a different 12-pixel-wide by 13-row bitmap.
+
+### 15.1 Canonical source crop package
+
+Use only `CP932_Russian_Font_Photoshop_Pack_FULLGRID_WIDE15.zip` for the reviewed 168×256 source charts.
+
+- Wide crops: 112 Russian + 112 English reference PNGs, each exactly **16×15**.
+- Wide source row pitch: **16 px**; coordinates are `x=16*c, y=16*r`. The 15-pixel crop does not change to 16×16.
+- Narrow reference crops: 112 Russian + 112 English PNGs, each 8×16; `x=112+8*c, y=16*r`.
+- Archive: 2,770 entries; ZIP CRC test passed.
+- SHA-256: `b3562ead154805213b9a1d9ef66a240a48c51450950191d621a5184be491bb0b`.
+
+The later Library file named `CP932_Russian_Font_Photoshop_Pack_WIDE15_PITCH15.zip` is internally inconsistent and must not replace the canonical archive: its `manifest.json` says wide row pitch 16, but `cell_manifest_pitch15.csv`, README and split report specify y=15*r. Its row-1 and later wide crops differ from the canonical package. SHA-256 of that inconsistent archive: `24c4af59f82558ee98d69aba0ce696d233a39ea7020b96412fe0cae14c628dd5`.
+
+### 15.2 Important: the repository splitter is not the final insertion tool
+
+The committed `tools/font/split_glyph_tables.py` extracts source images; it does not create ID5 glyph records. Its current `WIDE` configuration uses `yp=15`, matching the obsolete `tools/font/README_RU.md` text. Do not rerun this older splitter to regenerate the approved source grid. The reviewed FULLGRID_WIDE15 archive already contains the correct 16×15 wide crops at a 16-pixel row pitch.
+
+No code or crop files were changed in this audit.
+
+### 15.3 What the ID5 importer actually accepts
+
+The importer is `apply_ru_glyphs.py` inside the Photoshop ZIP; it is not currently a standalone file in the Git tree. `APPLY_RU_FONT.bat` calls it after the user edits the montage sheet.
+
+The importer does **not** paste 16×15 PNGs directly. It accepts:
+- `RU_66_GLYPHS_EDITED.bmp`, exactly 176×120, uncompressed 24-bit RGB;
+- white glyph pixels on black background;
+- an 11-column × 6-row destination sheet;
+- each destination glyph cell exactly 12×13, with pitch 16×20 and origin (2,2).
+
+For target column c and row r, it reads:
+`x0 = 16*c + 2`, `y0 = 20*r + 2`, then exactly 12×13 pixels.
+
+Each destination pixel whose maximum RGB component is at least 128 becomes an ink bit. The importer writes 13 little-endian 16-bit row words; only 12 bits per row are used. The result is exactly 26 bytes per ID5 glyph. The output IDs are 1470–1535, mapped by the CSV to CP932 lookup indices 564–596 and 612–644.
+
+The transparent 176×120 PNG and individual 12×13 PNGs are templates/reference assets. The existing BAT importer reads the edited **BMP**, not a 16×15 source PNG and not the transparent PNG template.
+
+### 15.4 Correct adaptation path from 16×15 to 12×13
+
+Keep every approved 16×15 source crop untouched. For each of the 66 Cyrillic characters:
+1. Visually identify the matching Russian source crop. The names `W_rXX_cYY` are coordinates only; neither the crop filenames nor the CP932 CSV automatically identify which source cell represents which letter.
+2. Adapt the glyph artwork into a **new 12×13 one-bit target cell**. Do not paste the 16×15 crop at native size, because it would exceed the ID5 target by 4 columns and 2 rows.
+3. Preserve the glyph's proportions and baseline while fitting its actual ink bounds into the 12×13 target. Use nearest-neighbour/pixel editing and a hard black/white result; do not use bilinear antialiasing. A proportional fit may leave one or two blank rows for baseline/diacritic placement. Stretching 16×15 independently to 12×13 is possible but changes aspect ratio, so it should only be used after visual comparison.
+4. Place the resulting 12×13 bitmap in the mapped cell of the 176×120 BMP sheet. The importer then performs only thresholding and 1bpp packing; it does no scaling or resizing.
+
+A separate 16×15-to-12×13 adapter can be added later without changing the source splitter. It must take an explicit per-character source-crop map and preserve manual baseline corrections. That map does not exist in the current CSV; it maps characters to destination CP932 indices and new glyph IDs only.
+
+### 15.5 Verification boundary
+
+The package's importer passed the documented synthetic 66-glyph repack/re-unpack test. The actual Russian artwork has not yet been assembled into the 12×13 cells, the real edited sheet has not been imported, and no in-game rendering test has been performed. The successful synthetic test is structural validation only.

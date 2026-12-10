@@ -1,18 +1,40 @@
-# Photoshop font crop geometry correction — full grid
+# Final Photoshop font-crop geometry — canonical 16×15 wide cells
 
-## 2026-12-10 correction — full 224-cell font chart restored
+**Canonical package:** `CP932_Russian_Font_Photoshop_Pack_FULLGRID_WIDE15.zip`
 
-The previous 192-cell extraction was wrong. It incorrectly dropped the first wide column (x=0..15), dropped the first narrow column (x=112..119), and used a 15-pixel vertical pitch in the wide block. Both first columns are real glyph cells. Both blocks have a 16-pixel row pitch.
+This document supersedes the earlier 16×16-wide and 15-pixel-row-pitch descriptions. The source-cell crop dimensions and the row-to-row pitch are separate values.
 
-The complete 168×256 image is tiled into two exact regions:
-- Wide block: x=0..111, 7 columns × 16 rows, each 16×16. Crop x=16*c, y=16*r; c=0..6 and r=0..15. Total 112.
-- Narrow block: x=112..167, 7 columns × 16 rows, each 8×16. Crop x=112+8*c, y=16*r; c=0..6 and r=0..15. Total 112.
-- No rows or columns are excluded. Both first columns and all rows r00–r15 are present. Blank-looking cells remain in the manifest as reserved/empty positions.
+## Correct source grid
 
-Source attribution is unchanged: first uploaded image is pirate Russian; second is English original.
+Both source charts are 168×256 pixels. Preserve the native 16-row × 7-column order.
 
-Per-cell absolute grayscale difference >48: 53 wide + 43 narrow = 96 changed cells, 3,279 pixels. Full extraction contains 224 Russian crops and 224 corresponding English reference crops.
+| Region | Cell crop | Horizontal pitch | Vertical row pitch | Grid | Count per language |
+|---|---:|---:|---:|---:|---:|
+| Wide | **16×15** | 16 px | **16 px** | 7×16 | 112 |
+| Narrow | 8×16 | 8 px | 16 px | 7×16 | 112 |
 
-Use only CP932_Russian_Font_Photoshop_Pack_FULLGRID.zip. SHA-256: a014cff7f890d1693e686431a66ba56d73ebf07f711d7f750309c616ad35f261. The archive has 2,770 entries and passed ZIP CRC validation. Every saved crop was checked pixel-for-pixel against the exact source image region.
+Wide formula: `x=16*c`, `y=16*r`, crop `(x,y,x+16,y+15)`.
 
-The earlier 192-cell pack and all prior grids are superseded. The CP932 66-target Photoshop sheet and importer are unchanged. Screenshot crop coordinates are visual locations, not character-code assignments. Actual artwork and in-game rendering remain untested.
+Narrow formula: `x=112+8*c`, `y=16*r`, crop `(x,y,x+8,y+16)`.
+
+The wide cell remains **16×15**. Only its vertical pitch is 16 px; the final scanline of each 16-pixel band is outside the crop. No rows or columns are omitted.
+
+## Package validation
+
+- 112 Russian wide + 112 English wide cells, all 16×15.
+- 112 Russian narrow + 112 English narrow cells, all 8×16.
+- 448 crop files total; ZIP has 2,770 entries.
+- ZIP CRC check passed; saved crop dimensions were checked.
+- Canonical package SHA-256: `b3562ead154805213b9a1d9ef66a240a48c51450950191d621a5184be491bb0b`.
+
+Do not use `CP932_Russian_Font_Photoshop_Pack_WIDE15_PITCH15.zip`: its JSON manifest says row pitch 16 while its CSV/README/report and actual later-row crops use pitch 15. It is not a consistent source package.
+
+## Insertion target is a different bitmap format
+
+The source crop is not the ID5 glyph record. ID5 stores **12 pixels wide × 13 rows**, 1bpp, 26 bytes. The Photoshop target sheet is 176×120 with 66 destination cells of 12×13 at a 16×20 pitch and 2-pixel origin margin. The importer consumes an edited 24-bit BMP with white ink on black; it reads the 12×13 destination cell and packs 13 little-endian 16-bit rows. It does not resize source PNGs.
+
+Therefore the correct workflow is: keep the original 16×15 crop untouched as the reference; redraw/adapt its ink into a separate 12×13 target cell; then insert that cell into the 176×120 BMP sheet. The importer handles only 1bpp packing and EPICA/ID5 repack verification. See section 15 of `RUSSIAN_FONT_SUPPORT.md` for the exact target coordinates and remaining verification boundary.
+
+## Tool status
+
+The current repository splitter at `tools/font/split_glyph_tables.py` still declares a wide vertical pitch of 15 px, as does its README. It is not the generator for the approved FULLGRID_WIDE15 package. This audit leaves the splitter and its existing crops untouched; do not rerun it to replace the canonical package.
