@@ -4195,3 +4195,15 @@ This supersedes CP932_Russian_Font_Photoshop_Pack_FULLGRID.zip and every earlier
 - Run 14, commit 2b25b4f19aa7b5ae735c2feab90aa46b70d894ab: both jobs completed successfully. The Windows job invoked tools/font/RUN_RU_FONT_TESTS.bat through CMD; run https://github.com/metastigma-translations/EsVb/actions/runs/48625080410.
 - PREPARE_RU_FONT.bat and APPLY_RU_FONT.bat are committed and statically reviewed. They were not executed end-to-end on GitHub because original commercial EPICA.BIN/SLPS_014.65 are not committed; they require those exact original inputs in the user's Windows project root.
 - When the user's actual BMP/metric values are ready: place them at the README defaults or pass them as APPLY_RU_FONT.bat arguments. Then build and emulator-test the actual Russian glyph shadows.
+
+## 2026-12-10 durable resume point — resource-1 two-slot command tuples
+
+- Resolved the previously open source of object+0x14B5 in the resource-1 D38 path. It is not a separate stream: resource-1 interpreter 0x8006F53C reads 32-byte command records and loops over two 3-byte tuples at record+0x1A and record+0x1D.
+- At 0x8006FC00, $s6 is record+0x1A and $s2 is record+0x1C. The shared loop tail 0x80070570 advances both by 3 and loops for two iterations.
+- Opcode 1 dispatches to 0x8007036C. It writes u8[$s2-1] to object+0x14B5 at 0x80070374 and u8[$s2]+1 to countdown object+0x14B6 at 0x80070388.
+- Opcode 3 dispatches to 0x8006FC48; it passes signed byte [$s2-1] to 0x800212D0 with flags 1. It skips the call if parent object halfword +0x3A equals 2.
+- Added scanner tools/japanese/scan_seq_command_tuples.py and synthetic tests tools/japanese/tests/test_seq_command_tuples.py. It validates all 64 blocks, every header/record boundary, record counts, both tuple slots and operand ranges across the 34 static main code-byte families.
+- Original EPICA.BIN SHA-256 cc3ad5580d3705cf428abd9058a35ffab08f8f61a61d2399e48874c789b5236e. Scan: 16,777 records / 33,554 tuple slots; 2,867 opcode-1 tuples (2,505 slot 0 / 362 slot 1), with zero 0x1C event-index bytes; 467 opcode-3 tuples (272 slot 0 / 195 slot 1).
+- This supersedes the previous first-slot-only XA census total of 272: that number is still the correct slot-0 subtotal, but the second slot adds 195. See docs/XA_SELECTOR_MANIFEST.md and docs/SEQ_HANDLE_CONFIG_13DB4.md §34.
+- Bounds: only 34 static main families are scanned, not optional objects; stored commands are not proof every block executes; opcode-3 has the +0x3A==2 skip guard. Selector 28 reachability is narrowed for this corpus but not globally closed.
+- Next: trace optional-object code-byte list through the 12 candidate records at descriptor+4 (marker +0x56, pointer +0x7C), enumerate those objects' command families, then classify opcode-1 event indices and continue the independent resource-3 command-pool path. Do not reopen closed VAG-to-SSA, VAB mappings, or the Russian font pipeline.
