@@ -4188,3 +4188,10 @@ This supersedes CP932_Russian_Font_Photoshop_Pack_FULLGRID.zip and every earlier
 - Palette bytes at RAM 0x8005A9FC (EXE file offset 0x4B1FC) include two grayscale light/dark pairs: (index1,index2) = (0x7BDE,0x2529) and (0x4A52,0x18A5); there are also tinted darker pairs. Thus raw Japanese ID5 has no gray pixels, but the original renderer synthesizes a one-pixel down/right shadow for glyphs at runtime. Russian BMP must contain solid glyph foreground only; do not paint the gray shadow. No extra EXE shadow patch is necessary.
 - Evidence and boundary are in docs/RUSSIAN_FONT_SUPPORT.md §17.5. The code path and palette bytes are confirmed statically; final Russian on-screen appearance still needs emulator confirmation.
 - **Next:** when the user has completed the 176×120 BMP and the 66 advance values, run APPLY_RU_FONT.bat (or the Python patcher directly), then verify the actual glyph shadow, mixed text, and line wrapping in emulator. Keep original EPICA/EXE unchanged.
+
+## 2026-12-10 correction — Windows test BAT validated in CI
+
+- Workflow .github/workflows/proportional-font-tests.yml now has Linux and Windows jobs.
+- Run 14, commit 2b25b4f19aa7b5ae735c2feab90aa46b70d894ab: both jobs completed successfully. The Windows job invoked tools/font/RUN_RU_FONT_TESTS.bat through CMD; run https://github.com/metastigma-translations/EsVb/actions/runs/48625080410.
+- PREPARE_RU_FONT.bat and APPLY_RU_FONT.bat are committed and statically reviewed. They were not executed end-to-end on GitHub because original commercial EPICA.BIN/SLPS_014.65 are not committed; they require those exact original inputs in the user's Windows project root.
+- When the user's actual BMP/metric values are ready: place them at the README defaults or pass them as APPLY_RU_FONT.bat arguments. Then build and emulator-test the actual Russian glyph shadows.
