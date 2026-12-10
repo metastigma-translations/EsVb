@@ -56,7 +56,7 @@ Resource ID5 (\`SCSFONT\`) is the confirmed active font source for the traced te
 | Optional secondary bitmap base | \`0xD27C\` |
 | Original resource end | \`0xE6B4\` |
 
-The source glyph is 26 bytes: 13 little-endian 16-bit rows, 12 one-bit pixels per row. The renderer expands each glyph to an 84-byte 4bpp runtime-cache slot: 12×13 pixels plus a cleared row.
+The source glyph is 26 bytes: 13 little-endian 16-bit rows, 12 one-bit pixels per row. The renderer expands each glyph to an 84-byte 4bpp runtime-cache slot: 12×13 pixels plus a cleared row. Immediately after the primary bitmap bank is a **280-byte per-index horizontal-advance table** at `0xCD64–0xCE7B`; the ID5 header word at `+0x08` points to this table. The optional secondary map begins at `0xCE7C`.
 
 Direct inspection of the original ID5 primary lookup table found that **all 66 Russian character indices (564–596 and 612–644) currently contain glyph ID 0**. The cells are therefore present in the parser's table address space but point to the default/blank glyph. Resource ID6 has the same 66 zero entries, but ID6 is only known to be loaded and stored at \`0x80066598\`; a static consumer has not been established. Do not select ID6 as the translation font without new runtime evidence.
 
@@ -187,8 +187,10 @@ A fresh instruction-level read of the original PS-X EXE at file offset 0x0F9CC (
 
 For non-lead bytes, the parser has a separate mapping path. Its generic mapped ranges from the tested branch conditions are:
 
-- 0x20–0x56: mapping index byte - 0x28 (indices -8–46; bytes 0x20–0x27 address the eight entries immediately before index 0).
+- 0x28–0x7E: mapping index byte - 0x28 (indices 0–86).
 - 0xA1–0xDF: mapping index byte - 0x48 (indices 89–151).
+
+Bytes 0x20–0x27 are not mapped through this table; space and control characters are handled separately.
 
 At 0x8001F2E8–0x8001F300, it forms a two-byte pair from the table at address `0x8005A8C8 + 2*index` (the instruction sequence forms odd address `0x8005A8C9`, then loads bytes at `-1` and `+0`), then calls the same 0x8001EDF4 renderer. The LUI/ADDIU arithmetic is `0x80060000 - 0x5737 = 0x8005A8C9`; the previously recorded `0x8006A8C9` was an effective-address error.
 
@@ -411,13 +413,13 @@ The draw-record templates are initialized with width 12 and height 14 at `0x8001
 
 ### Consequence for the existing importer
 
-The existing bitmap-only importer is sufficient for horizontal placement. It must continue to preserve the relocated 280-byte variable-width table at `0xD418–0xD52F` (old `0xCD64–0xCE7B`); the Russian indices do not read that table. There is no need to write per-letter advances into the secondary map or add a new width table for this CP932 block.
+The bitmap-only importer is sufficient only for a full-width 12-pixel Cyrillic layout. It must preserve the relocated original 280-byte advance table at `0xD418–0xD52F` (old `0xCD64–0xCE7B`). For proportional Cyrillic matching the original English font, follow the metric-table extension and EXE threshold patch in section 17; do not write advances into the optional secondary map.
 
-The earlier possible interpretation that indices 564–644 read zero width bytes was a branch-direction error. The `index < 280` condition is evaluated in the delay slot of the preceding branch; it is the **only** condition that enters the variable-width load. Do not patch the zero bytes in the secondary map to solve spacing.
+The earlier possible interpretation that indices 564–644 read zero width bytes was a branch-direction error. The `index < 280` condition is evaluated in the delay slot of the preceding branch; it is the **only** condition that enters the original variable-width load. Do not patch the zero bytes in the optional secondary map to solve spacing. Section 17 documents how to extend the active advance table for Cyrillic.
 
 ### Verification boundary
 
-This is an instruction-level result from the supplied original executable and direct resource bytes. The synthetic EPICA repack test proves container/resource structure only; actual Cyrillic bitmap appearance, baseline, kerning-by-artwork, and line wrapping still require a game/emulator test once real glyph pixels are inserted. A proportional Russian font would require a separate renderer change; the current original-game path deliberately gives these CP932 indices a 12-pixel full-width advance.
+This is an instruction-level result from the supplied original executable and direct resource bytes. The synthetic EPICA repack test proves container/resource structure only; actual Cyrillic bitmap appearance, baseline, kerning-by-artwork, and line wrapping still require a game/emulator test once real glyph pixels are inserted. A proportional Russian font requires the small renderer threshold change and extended ID5 advance table documented in section 17; the current bitmap-only patch gives these CP932 indices a 12-pixel full-width advance.
 
 
 ## 17. 2026-12-10 correction — original English is proportional; Cyrillic needs advances too
