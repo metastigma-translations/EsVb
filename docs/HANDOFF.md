@@ -3675,3 +3675,11 @@ This supersedes CP932_Russian_Font_Photoshop_Pack_FULLGRID.zip and every earlier
 - Secondary selector 0x63 ('c') with arguments other than 0x14/0x1E stores at +0x1B and increments +0x1F.
 - These are the concrete producers for the +0x1E==2 and +0x1F==2 branch gates in 0x80044DB4. The already-traced 0x1A6 cycle does not contain these producers.
 - Next: scan all 14 pQES streams for d/e and c/other-argument routes, including cached-B0 forms; distinguish raw candidates from sequentially proven calls.
+
+## 2026-12-10 durable resume point — exit-counter producers identified
+
+- Secondary selector 0x64 / handler 0x80045814 stores a2 at current subrecord +0x18 and increments +0x1E.
+- Secondary selector 0x65 / handler 0x80045884 stores a2 at +0x19 and increments +0x1E.
+- Secondary selector 0x63 ('c') with arguments other than 0x14/0x1E stores at +0x1B and increments +0x1F.
+- These are the concrete producers for the +0x1E==2 and +0x1F==2 branch gates in 0x80044DB4. The already-traced 0x1A6 cycle does not contain these producers.
+- Next: scan all 14 pQES streams for d/e and c/other-argument routes, including cached-B0 forms; distinguish raw candidates from sequentially proven calls.
