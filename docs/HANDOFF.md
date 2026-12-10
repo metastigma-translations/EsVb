@@ -617,13 +617,13 @@ Expanded resource ID 6 header:
 - Both observed text-renderer descriptor initializers set descriptor `+0x20=0`, so their primary map path is selected.
 
 
-### Resource ID 6 / `W_FONT`: static consumer audit
+### Resource ID 6 / `W_FONT`: cross-overlay consumer confirmed
 
-- Startup routine `0x80016E6C` allocates a `0x7800`-byte output buffer at `0x80016EE8`, calls the indexed-resource loader `0x800148FC` with resource ID 6, and stores the returned pointer at global `0x80066598` (`0x80016F08`). This confirms that ID 6 is actually loaded, not merely present in the main-container index.
-- A full disassembly xref search for global address `0x80066598` finds only the store at `0x80016F08`; there are no direct loads/reads of this pointer elsewhere in the PS-X EXE. No function is presently confirmed to consume the expanded ID-6 buffer.
-- The comparison is explicit: global `0x80066590` (resource ID 5) is read by `0x800166B4` and `0x8001948C`. These are the two observed renderer descriptor initializers; both copy ID-5's pointer into descriptor `+0` and call `0x8001E548`.
-- The ID-6 loader is followed by additional resource allocations/loads, but the ID-6 pointer is not passed into those calls: after storing it, the code proceeds to allocate/load subsequent resources.
-- Conclusion: the archive and executable confirm an allocated, expanded resource-6 buffer and a saved global pointer, but **no static runtime consumer is established**. It may be unused/dormant in this executable path or accessed through a runtime-generated alias not visible as a direct global reference; do not identify it as a battle font or secondary renderer without further evidence.
+- Startup routine `0x80016E6C` allocates a `0x7800`-byte output buffer, calls `0x800148FC` with resource ID 6, and stores the returned pointer at global `0x80066598` (`0x80016F08`). A search limited to PS-X EXE instructions finds the startup store but no EXE-local load; that limited result is not a whole-program consumer audit.
+- The Resource-1 overlay reads the global at `0x8006DE14` inside function `0x8006DDC4`, writes it to descriptor+0 in the JAL delay slot at `0x8006DE50`, and calls `0x80085EB8`. That routine allocates working arrays and calls `0x80085FAC`; at `0x8008611C–0x80086140`, `0x80085FAC` reads the first two dwords from the resource-6 buffer and relocates both offsets against its base.
+- The original expanded resource-6 header is `[0x18, 0x3818, 0x6FF4, 0x6FF4, 0x6FF4, 0x6FF4]`; its first two offsets are positive, so this relocation path executes. The known resource format contains a 7,168-entry halfword table and 550 26-byte glyph bitmaps.
+- **Conclusion correction:** resource 6 / W_FONT has a confirmed runtime consumer in the Resource-1 overlay. What the resulting descriptor structures do downstream, and whether they reach a renderer/VRAM upload path, remain open. Do not label it as a battle font or primary text renderer without that downstream proof.
+- Full instruction/caller/offset analysis: `docs/RESOURCE1_OVERLAY_FUNCTIONS_AND_WFONT_AUDIT_2026-12-11.md`.
 
 ## Text parser and mapping
 
@@ -4254,15 +4254,14 @@ This supersedes CP932_Russian_Font_Photoshop_Pack_FULLGRID.zip and every earlier
 - Resource-1 transition arrays, their zero-filled state allocation, pointer sources, first-entry writes and still-open higher-index writer boundary are in block-reachability report §4 and technical §36.
 - The 38-family two-slot command scan, optional-only pairs, opcode-20 census, synthetic tests and Windows/Linux CI are documented in the command tuple audit and workflow.
 
-### Not yet explicitly persisted from the reported batch
+### 2026-12-11 closure of the reported function/overlay documentation gaps
 
-- The exact `boot.dis` line-range reference `7190–7470` is not preserved as a source excerpt/citation range. The functional results and runtime addresses are documented; the raw line-range bookmark is not.
-- Function-specific analysis for `0x8006DF88` and `0x8006DDC4` is not present in the current map/resource-6 audit. `0x8006D010` appears in older resource-1 command-table initialization notes, but its resource-6 role is not documented here. Do not claim these three function investigations are durably recorded until their exact disassembly, call boundaries and effects are added.
-- The current map audit identifies `0x80080F10` by runtime VA and its current-cell-pointer behavior, but it does not explicitly establish that helper's ownership by Resource 3. Preserve that as an unresolved attribution until the overlay image/source is cited.
-- The lookup arrays are recorded structurally as 56 pointers to 12-byte row-specific lookup tables and their actual values. The semantic label `cellClass` is not adopted as a confirmed engine term; do not use it as an established symbol without further evidence.
-- CI run [48639847470](https://github.com/metastigma-translations/EsVb/actions/runs/48639847470) passed both Windows and Ubuntu. This CI runs the synthetic command/map parser regression tests. The complete 56-row map census was run against the original EXE/EPICA inputs and documented with their SHA-256 values; the original game binaries are not inputs to the GitHub Actions job.
-
-This audit is a persistence check only. It does not convert the remaining function/overlay/source-line gaps above into completed research.
+- Preserved the exact boot disassembly bookmark `boot.dis:7190–7470`; decisive helper calls and D+0x3A dataflow are at lines 7239–7253 (boot VAs `0x8001715C–0x80017194`).
+- Added full Resource-1 overlay function/caller/boundary analysis for `0x8006D010`, `0x8006DF88`, and `0x8006DDC4`, including their Resource-1 payload offsets and absolute EPICA file positions. `0x8006D010` calls `0x8006DF88`; `0x8006DDC4` reads W_FONT and calls `0x80085EB8 → 0x80085FAC`.
+- Resolved the ownership of the current-cell helper: `0x80080F10` is a Resource-1 overlay function at payload offset `0x15158`, not a Resource-3 helper. Resource 3 has different code at the same virtual address; Resource 2 has non-code bytes there. This is a fixed-base overlay alias, not a single global function identity.
+- Corrected the W_FONT conclusion: an EXE-only global-xref search missed the Resource-1 overlay's read of `0x80066598`. Resource 1 relocates W_FONT's first two offsets against the expanded resource base. The downstream renderer/draw/VRAM role remains open.
+- Detailed audit: `docs/RESOURCE1_OVERLAY_FUNCTIONS_AND_WFONT_AUDIT_2026-12-11.md`. The 56-row lookup data remains structurally documented; `cellClass` is still not established as an original engine symbol.
+- Existing CI run [48639847470](https://github.com/metastigma-translations/EsVb/actions/runs/48639847470) validates synthetic parser fixtures only; this documentation-only overlay audit was checked against original local binary hashes and does not add the copyrighted binaries to CI.
 
 
 ## 2026-12-11 checkpoint: original archive revalidated; EXE size corrected
