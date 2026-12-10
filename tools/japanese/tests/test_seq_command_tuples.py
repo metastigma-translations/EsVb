@@ -47,6 +47,14 @@ class Resource1CommandTupleTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "expected 3 records"):
             scanner.scan_companion(make_resource(), 0x0F, 0x128, 3)
 
+    def test_optional_only_families_are_included(self):
+        families = {code: (resource, count) for code, resource, count in scanner.CODE_FAMILIES}
+        self.assertEqual(len(families), 38)
+        self.assertEqual(families[0x00], (0x109, 550))
+        self.assertEqual(families[0x02], (0x10D, 462))
+        self.assertEqual(families[0x03], (0x10F, 525))
+        self.assertEqual(families[0x2A], (0x15D, 514))
+
 
 if __name__ == "__main__":
     unittest.main()
