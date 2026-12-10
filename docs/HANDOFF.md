@@ -3841,8 +3841,24 @@ This supersedes CP932_Russian_Font_Photoshop_Pack_FULLGRID.zip and every earlier
 - 0x8004C474 computes both addresses separately: scaled index for payload writes, unscaled index for flag read/OR 0x03/write. Independent helpers 0x80049610 and 0x80049720 confirm the same layout and validate index < 24.
 - Main consumer 0x8004A204 scans 24 flag bytes from 0x8007B770 (stride 1) and 16-byte payload rows from 0x8007B790 (stride 0x10). It assembles a stack packet based on flag bits 0x01/0x04/0x08/0x10, calls 0x80050524 if action mask nonzero, then clears the selected flag byte.
 - 0x80043064 normally invokes 0x8004A204 at 0x800430A8 before subrecord traversal; global reentry guard 0x8007A9BC bypasses the queue consumer when already set. 0x8004A9AC is the other direct caller of 0x8004A204.
-- 0x80050524 reads the packet and writes converted/indexed values through the structure pointer [0x800631E8]. Its domain semantics remain open; do not prematurely label it SPU/audio/voice.
+- 0x80050524 reads the packet and writes indexed values through [0x800631E8]=0x1F801C00, the SPU voice-register base. Proven row mappings are VOLL/VOLR, PITCH and SSA; the 0x10 flag's packet offsets remain unresolved.
 - Full evidence: docs/SEQ_HANDLE_CONFIG_13DB4.md, §15.
 - Existing VAB/SEQ progress remains 70.8%, overall normalized aggregate 75.5%; no denominator change.
 - **Next:** trace the structure and consumers behind [0x800631E8], then map all producers for row fields +0/+2/+4/+6/+8/+A and flag masks 1/4/8/10.
+
+
+
+
+## 2026-12-10 durable resume point — indexed queue identified as SPU voice-register updates
+
+- [0x800631E8] is initialized to 0x1F801C00, the PS1 SPU voice-register base. Function 0x80050524 uses index*0x10 from this pointer; the queue scans 24 indices, matching SPU voices 0..23.
+- Pending byte flags are 0x8007B770 + index (stride 1); per-voice payload rows begin at 0x8007B790 + 0x10*index (stride 0x10).
+- Flag 0x01 with row +0/+2 passes two values through packet action mask 0x03 to SPU voice offsets +0/+2: VOLL/VOLR.
+- Flag 0x04 with row +4 passes action mask 0x10 to SPU voice offset +4: PITCH.
+- Flag 0x08 with row +6 passes action mask 0x80 through 0x8004E3D4; the helper converts the game-side address and writes SPU voice offset +6: SSA.
+- Flag 0x10 remains unresolved: producer 0x8004A204 copies row +8/+A to packet +0x3A/+0x3C, while 0x80050524's action-mask 0x2000/0x4000 branches read packet +0x34/+0x36. Do not assign these fields to ADSR yet.
+- Full evidence: docs/SEQ_HANDLE_CONFIG_13DB4.md, §§15–16. Hardware register map references are included there.
+- Existing VAB/SEQ progress remains 70.8%, overall normalized aggregate 75.5%; no denominator change.
+
+**Next:** resolve the +0x3A/+0x3C versus +0x34/+0x36 packet offset discrepancy; compare all direct callers of 0x80050524 and map other writers of row +0x08/+0x0A.
 
