@@ -370,3 +370,40 @@ Thus this observed cycle does not itself call d, e or c/other-argument producers
 ### Next action
 
 Search all 14 decoded pQES command areas using the recovered parser cursor grammar for actual d/e secondary-selector calls and c calls whose argument is neither 0x14 nor 0x1E. Include cached-B0 secondary selectors, not just adjacent 0xB? pairs. First record raw candidates and offsets; then sequentially emulate any candidate streams before calling them executed commands.
+
+## 12. Confirmed producer routes for the selector-0x06 exit counters
+
+The alternate branches in handler 0x80044DB4 test current-subrecord counters +0x1E and +0x1F. Both now have identified producers.
+
+### Secondary selector 0x64 ('d') -> handler 0x80045814, table slot 13
+
+- Dispatcher 0x80046684 routes selector 0x64 through pointer slot 0x8006A95C at 0x80046834-0x80046840.
+- Common indirect call is 0x8004685C; delay slot 0x80046860 supplies the following stream byte as a2.
+- Handler 0x80045814 computes the current record pointer from 0x8006A9C8 and the 0xB0 stride, reads +0x1E at 0x80045858, stores a2 at +0x18 at 0x8004585C, increments +0x1E, and stores the incremented byte in the helper-call delay slot at 0x80045860-0x80045868.
+- It then consumes a 7-bit helper through 0x80044144 and stores its result at +0x90.
+
+### Secondary selector 0x65 ('e') -> handler 0x80045884, table slot 14
+
+- Dispatcher routes selector 0x65 through pointer slot 0x8006A960 at 0x80046848-0x80046854.
+- Handler 0x80045884 reads +0x1E at 0x800458C8, stores incoming a2 at +0x19 at 0x800458CC, increments +0x1E in the helper-call delay slot at 0x800458D0-0x800458D8, then stores helper result at +0x90.
+- Thus each executed d/e command increments shared +0x1E. Two such commands can satisfy the +0x1E==2 gate at 0x80044E80, subject to intervening resets and the later branch guards.
+
+### Secondary selector 0x63 ('c') with other arguments -> +0x1F
+
+- The c handler 0x800456D4 reserves arguments 0x14 and 0x1E for dedicated branches.
+- Other arguments reach 0x800457D0-0x800457F4: read +0x1F at 0x800457D8; store argument to +0x1B at 0x800457E0; increment and store +0x1F at 0x800457E4-0x800457E8; consume helper and store result at +0x90.
+- Thus two c commands with arguments other than 0x14/0x1E can satisfy +0x1F==2 at 0x80044FEC, subject to the downstream +0x1B test and resets.
+
+### Reset paths
+
+- Initializer 0x80046BD4 clears +0x1E/+0x1F at 0x80046C68/0x80046C6C.
+- Reset/update path 0x80047914 clears them at 0x80047A1C/0x80047A28.
+- Alternate +0x1E path clears +0x1E in delay slot 0x80044FE0; alternate +0x1F path can clear +0x1F at 0x800451B8.
+
+### Scope against the already-traced 0x1A6 repeat segment
+
+The 0x1A6 cycle contains c/0x14 at 0x2F, cached-B0 selector06 at 0x33, the mode-0x90 slot-0 segment, and c/0x1E at 0x1C89. It contains no identified d/e or c/other-argument producer. The 0x1A6 internal cycle therefore does not itself increment either exit counter. Whether other pQES streams contain those producer commands remains open.
+
+### Next action
+
+Scan the 14 decoded pQES resources for selector 0x64/0x65 and selector 0x63 with other arguments, accounting for cached-B0 dispatch as well as fresh B-family introducers. Separate raw candidates from sequentially proven commands.

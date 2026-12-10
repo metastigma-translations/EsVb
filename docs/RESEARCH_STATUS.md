@@ -3871,3 +3871,14 @@ Trace the exact producers of subrecord +0x1E and +0x1F, starting at handlers 0x8
 - Resource 0x1A6 repeat segment itself contains only c/0x14, cached B0 selector06 and c/0x1E plus mode90 slot0 commands; it does not exercise the d/e or c-other producers. No claim is made yet about other resources.
 
 Next: scan the 14 initialized pQES streams for d/e and c/other-argument routes while accounting for cached-B0 mode; sequentially emulate any candidates before calling them executed commands.
+
+## 2026-12-10 confirmed producer map for SEQ loop exit counters
+
+- Secondary selector 0x64 ('d') routes through 0x8006A95C (slot13) to 0x80045814. It stores a2 at current record +0x18 (0x8004585C), increments +0x1E (0x80045860-0x80045868), then stores the helper result at +0x90.
+- Secondary selector 0x65 ('e') routes through 0x8006A960 (slot14) to 0x80045884. It stores a2 at +0x19 (0x800458CC), increments +0x1E (0x800458D0-0x800458D8), then stores the helper result at +0x90.
+- Selector 0x63 ('c') with arguments other than 0x14/0x1E reaches 0x800457D0-0x800457F4, stores the argument at +0x1B and increments +0x1F at 0x800457E4-0x800457E8.
+- Two d/e commands can satisfy the +0x1E==2 gate at 0x80044E80; two c/other-argument commands can satisfy +0x1F==2 at 0x80044FEC, subject to downstream guards/reset paths.
+- Initializer 0x80046BD4 and reset path 0x80047914 clear both counters; alternate branches clear the relevant counter.
+- The already-traced 0x1A6 repeat segment contains no d/e or c/other-argument producer. Other resource streams have not yet been exhaustively checked.
+
+Next: scan the 14 decoded pQES command areas for these producer routes with cached-B0 mode included, then sequentially verify candidate streams.
