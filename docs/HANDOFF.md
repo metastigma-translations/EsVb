@@ -4085,3 +4085,12 @@ This supersedes CP932_Russian_Font_Photoshop_Pack_FULLGRID.zip and every earlier
 - This excludes selector28 only for these two sites in 0x8009467C. Remaining resource1 D38 selectors/global selector28 remain open.
 - Evidence: technical doc §32. Progress remains 70.8% / 75.5%.
 - **Next:** establish rowIndex producer/range, trace the remaining 11 resource1 callsites, and parse resource0 cursor partitions. VAG-to-SSA stays closed.
+
+
+## 2026-12-10 durable resume point — second resource-1 dynamic selector bounded
+
+- 0x8006F13C maps A3 row index (guarded by signed $6<44) through 44 five-byte rows at 0x8009742C; non-sentinel row+1→object+0x23A, signed row+3→+0x23C, signed row+2→+0x23E.
+- When +0x23C counts down to zero, 0x80070DE8 calls D38 at 0x800712B8 using A0=+0x23A and A1=A2=+0x23E.
+- Exhaustive row+1 values: FF,01,00,FF,FF,05,00,FF,FF,09,02,FF,FF,0D,00,FF,FF,0F,00,FF,FF,13,00,FF,FF,17,00,FF,FF,1B,00,FF,FF,1F,00,FF,FF,23,00,FF,FF,27,00,FF. No selector28 occurs in rows 0..43; row lower bound still to validate.
+- The separate 0x708E0 call gets A0 from object+0x14B5; only writer 0x70374 stores u8[$18-1], with +0x14B6 countdown from u8[$18]+1 at 0x70388. Need find the source of this three-byte command cursor stream.
+- Evidence §33. **Next:** trace $18 input buffer and decode stream bytes at the cursor boundary; this remains the key open resource1 selector28 path. VAG-to-SSA stays closed.

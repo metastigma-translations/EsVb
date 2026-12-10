@@ -4317,3 +4317,15 @@ New detail appended to docs/SEQ_HANDLE_CONFIG_13DB4.md.
 - Evidence: docs/SEQ_HANDLE_CONFIG_13DB4.md, §32. This conclusion is bounded to the 24-row table and these two callsites; global selector28 reachability remains open.
 - Progress remains 70.8% VAB/SEQ and 75.5% normalized aggregate; denominator unchanged.
 - **Next:** trace object-field rowIndex producer/range and remaining 11 resource-1 D38 callsites; parse resource-0 selector-selected first partitions.
+
+
+## 2026-12-10 SEQ follow-up — resource-1 second dynamic D38 selector excluded from selector28
+
+- Writer 0x8006F13C has a signed upper-bound test $6<0x2C and selects a five-byte row at 0x8009742C+5*$6.
+- If signed row+1 is not -1, it stores row+1→object+0x23A (selector), sign(row+3)→+0x23C (countdown), and sign(row+2)→+0x23E (parameter). If row+4 != -1 it also schedules the auxiliary +0x22A timer.
+- Reader 0x80070DE8 decrements +0x23C; at zero it calls D38 at 0x800712B8 with A0=+0x23A and A1=A2=+0x23E.
+- Resource-1 table is at VA0x8009742C / ELF offset0x2C674, 44 rows x5. The signed +1 selector sequence is FF,01,00,FF,FF,05,00,FF,FF,09,02,FF,FF,0D,00,FF,FF,0F,00,FF,FF,13,00,FF,FF,17,00,FF,FF,1B,00,FF,FF,1F,00,FF,FF,23,00,FF,FF,27,00,FF. None is 0x1C.
+- Therefore the table-backed D38 call at 0x800712B8 cannot issue selector28 for row indices 0..43. The writer has a signed upper bound but a separate lower-bound invariant remains open.
+- Separate dynamic D38 path at 0x800708E0 reads +0x14B5; sole writer 0x80070374 stores previous cursor byte u8[$18-1], timer +0x14B6 is u8[$18]+1. The source/allowed values of the three-byte command stream remain open.
+- Evidence: technical doc §33. Progress remains 70.8% VAB/SEQ and 75.5% normalized aggregate; denominator unchanged.
+- **Next:** trace the data buffer feeding $18 in the 0x8006F53C parser and decode command records to determine whether +0x14B5 can ever be 0x1C.

@@ -1874,3 +1874,68 @@ Therefore, for any row index in this 24-row table, the computed selector $23 is 
 - Global reachability of mode-1 selector28 from other overlays/paths. This section excludes only the two D38 calls in function 0x8009467C.
 
 **Next:** map the two resource-1 object-field selector sources and finish the other 11 resource-1 D38 callers. In parallel inspect the first partitions loaded by resource-0 selector IDs. Do not reopen VAG-to-SSA, VAB table mappings or the already-resolved selector expression in this function.
+
+
+## 33. Resource-1 D38 caller at 0x800712B8 uses a 44-row static event map (2026-12-10)
+
+This section resolves the second dynamic A0 source in the resource-1 caller census. It excludes selector 28 for this table-backed path, while leaving the separate stream-byte path at 0x800708E0 open.
+
+### 33.1 Five-byte row table and writer 0x8006F13C
+
+Function 0x8006F13C:
+- receives an index in A3/$6 and returns without table access when signed $6 is not below 0x2C (44) at 0x8006F150–0x8006F158;
+- forms row pointer `0x8009742C + 5*$6` at 0x8006F294–0x8006F2A4;
+- loads signed row byte +0 at 0x8006F2A8 and passes it to helper 0x8002327C;
+- loads signed row byte +1 at 0x8006F2C0. If it equals -1, the selector/timer/parameter fields are not written. Otherwise:
+  - row+1 is stored as halfword at object+0x23A (0x8006F2D0);
+  - row+3 is sign-extended and stored at object+0x23C (0x8006F2E4);
+  - row+2 is sign-extended and stored at object+0x23E (0x8006F2F8).
+- If row+4 is not -1, it sets object+0x22A to 2 and calls helper 0x80073014 with three scalar arguments all set to 0x1F.
+
+The table is embedded in the resource-1 PT_LOAD at VA 0x8009742C, ELF file offset 0x2C674. It contains 44 rows of five bytes (220 bytes total). The reader's upper-bound guard matches that row count; the signed lower-bound of $6 has not yet been independently established.
+
+### 33.2 Reader 0x800712B8 and countdown
+
+The function at 0x80070DE8 reads the active object pointer in $20:
+- At 0x80071290–0x800712A0 it tests and decrements signed halfword object+0x23C.
+- If the decremented result is nonzero, it skips the sound call.
+- When it reaches zero, 0x800712B0 loads A1 from object+0x23E and 0x800712B4 loads A0 from object+0x23A.
+- It calls 0x80020D38 at 0x800712B8; the delay-slot instruction copies A1 to A2. Thus the call signature is `D38(selector=object+0x23A, arg1=object+0x23E, arg2=object+0x23E)`.
+
+The object fields are populated by 0x8006F13C from one row of the five-byte static map. The D38 selector is therefore exactly the signed row byte+1.
+
+### 33.3 Exhaustive selector-byte values in the 44 rows
+
+The signed +1 bytes for rows 0..43 at VA 0x8009742C are:
+
+`FF 01 00 FF FF 05 00 FF FF 09 02 FF FF 0D 00 FF FF 0F 00 FF FF 13 00 FF FF 17 00 FF FF 1B 00 FF FF 1F 00 FF FF 23 00 FF FF 27 00 FF`
+
+Here FF is the -1 sentinel that suppresses the selector-field write. The non-sentinel selector bytes are:
+`00, 01, 02, 05, 09, 0D, 0F, 13, 17, 1B, 1F, 23, 27`.
+
+As signed decimal selectors these are:
+`0, 1, 2, 5, 9, 13, 15, 19, 23, 27, 31, 35, 39`.
+
+Selector 0x1C (28) does **not** occur in any of the 44 rows. Consequently, any nonnegative row index 0..43 passed through this table cannot cause the D38 call at 0x800712B8 to issue selector28. Values 35 and 39 exceed the mode-1 DSE table bound and are rejected by D38 in mode1; they remain within the wrapper's upper-mode-0 range check only if selector is below 24, so they are rejected in mode0 as well. (The mode-specific limits remain those documented in §25.)
+
+### 33.4 Separate stream-byte path remains open
+
+This table is not the source of the other resource-1 dynamic selector:
+- 0x800708E0 calls D38 with A0=u8[object+0x14B5] when countdown byte object+0x14B6 expires.
+- The sole direct writer to object+0x14B5 found so far is 0x80070374, which stores the byte at `u8[$18-1]`; the adjacent 0x80070388 stores `u8[$18]+1` to object+0x14B6.
+- In the same parser/update function, $18 is a cursor into a three-byte command stream; it advances by three at the common loop tail 0x80070570. The source stream's producer and the legal value range of this particular byte remain open.
+
+### 33.5 Confirmed / open
+
+**Confirmed:**
+- Writer 0x8006F13C maps a row index to the three object fields +0x23A/+0x23C/+0x23E.
+- The table row stride is five bytes and the guarded upper row count is 44.
+- Reader 0x800712B8 calls D38 with selector from row+1 and repeats row+2 as A1/A2 after the signed row+3 countdown expires.
+- None of the 44 nonnegative in-range rows contains selector28.
+
+**Open:**
+- The lower-bound/range invariant for the row index supplied in $6 to 0x8006F13C.
+- Resource-1 caller 0x800708E0 can receive the previous byte of its three-byte command stream through +0x14B5. Need trace that stream's data source and actual byte distribution before excluding selector28.
+- The remaining resource-1 D38 selector sources outside these two dynamic paths are already classified as constants or the §32 stack-template result; global selector28 reachability still depends on the +0x14B5 stream path and the other overlay data.
+
+**Next:** trace the source buffer that feeds the $18 cursor in the 0x8006F53C command interpreter and parse the command records at the relevant opcode boundary. Keep this table-backed path and §32's stack-template selector bounded; do not reopen closed VAG-to-SSA or VAB slot mappings.
