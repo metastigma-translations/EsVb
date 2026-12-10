@@ -3758,7 +3758,7 @@ This supersedes CP932_Russian_Font_Photoshop_Pack_FULLGRID.zip and every earlier
 
 - 0x800435E4 decrements current subrecord +0xA0 once per handler dispatch. If the signed result is negative, it branches to 0x80043934, clears only +0x98 bit 0x20 and returns current +0x58/+0x5A via 0x8004C9F8.
 - Two additional terminal routes exist: if +0x58 and +0x5A are both nonpositive after adding +0x4C, it zeros the pair via 0x8004C474 then clears bit0x20 at 0x800437D0–0x800437DC; if +0x4A takes its negative terminal, it also zeros both and clears bit0x20 at 0x800438CC–0x800438DC.
-- Continuing path advances both +0x58/+0x5A by +0x4C and sends the pair to 0x8004C474. That setter stores/clamps the pair to <=0x7F and updates unnamed per-index arrays: halfwords at 0x8007B790+0x10*i and 0x8007B792+0x10*i; byte flags at 0x8007B770+0x10*i. Active index mask 0x80062F58 and count byte 0x8006BA54 gate the loop; each active index passes through 0x8004CAEC.
+- Continuing path advances both +0x58/+0x5A by +0x4C and sends the pair to 0x8004C474. That setter stores/clamps the pair to <=0x7F and updates unnamed per-index arrays: halfwords at 0x8007B790+0x10*i and 0x8007B792+0x10*i; byte flags at 0x8007B770 + index. Active index mask 0x80062F58 and count byte 0x8006BA54 gate the loop; each active index passes through 0x8004CAEC.
 - Update traversal 0x80043064 is called directly by wrappers 0x80013B3C and 0x80013F50. First checks halfword latch 0x80063ABC (calls 0x800345F0 if 1), then always updates and clears the latch; second calls 0x80044854 then updates. No direct base-EXE JAL callers to these wrappers were found; upstream/indirect scheduling remains open.
 - Therefore 0x28/0x26 are proven countdown/update parameters with one decrement per invocation, but no real-time unit or call cadence has been proven.
 - Full evidence: docs/SEQ_HANDLE_CONFIG_13DB4.md.
@@ -3830,4 +3830,19 @@ This supersedes CP932_Russian_Font_Photoshop_Pack_FULLGRID.zip and every earlier
 - Full evidence: docs/SEQ_HANDLE_CONFIG_13DB4.md, §14. No resource 476/477 re-analysis.
 - Existing progress stays VAB/SEQ 70.8%, normalized aggregate 75.5%; the denominator is unchanged.
 - **Next:** trace upstream registration/invocation paths for 0x800275A4 and 0x80028C94; then producers/consumers for 0x8007B770, 0x8007B790 and 0x8007B792.
+
+
+
+
+## 2026-12-10 durable resume point — indexed SEQ queue stride corrected
+
+- Critical correction: flag array is dense. Flag address is 0x8007B770 + index (stride 1), not 0x8007B770 + 0x10*index. The old stride claim is replaced in the preceding handoff text.
+- The two output halfwords remain in 16-byte payload rows: 0x8007B790 + 0x10*index and 0x8007B792 + 0x10*index. Other row halfwords at +0x04/+0x06/+0x08/+0x0A are read by the consumer.
+- 0x8004C474 computes both addresses separately: scaled index for payload writes, unscaled index for flag read/OR 0x03/write. Independent helpers 0x80049610 and 0x80049720 confirm the same layout and validate index < 24.
+- Main consumer 0x8004A204 scans 24 flag bytes from 0x8007B770 (stride 1) and 16-byte payload rows from 0x8007B790 (stride 0x10). It assembles a stack packet based on flag bits 0x01/0x04/0x08/0x10, calls 0x80050524 if action mask nonzero, then clears the selected flag byte.
+- 0x80043064 normally invokes 0x8004A204 at 0x800430A8 before subrecord traversal; global reentry guard 0x8007A9BC bypasses the queue consumer when already set. 0x8004A9AC is the other direct caller of 0x8004A204.
+- 0x80050524 reads the packet and writes converted/indexed values through the structure pointer [0x800631E8]. Its domain semantics remain open; do not prematurely label it SPU/audio/voice.
+- Full evidence: docs/SEQ_HANDLE_CONFIG_13DB4.md, §15.
+- Existing VAB/SEQ progress remains 70.8%, overall normalized aggregate 75.5%; no denominator change.
+- **Next:** trace the structure and consumers behind [0x800631E8], then map all producers for row fields +0/+2/+4/+6/+8/+A and flag masks 1/4/8/10.
 
