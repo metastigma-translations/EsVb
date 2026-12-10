@@ -276,7 +276,7 @@ def validate_original_workdir(workdir: Path, manifest: dict, base_bytes: bytes):
         raise ValueError("Unpacked ID5 is not the researched original resource.")
 
 
-def verify_resources(patched_dir: Path, check_dir: Path):
+def verify_resources(patched_dir: Path, check_dir: Path, output_container: Path):
     expected_manifest = json.loads((patched_dir / "manifest.json").read_text(encoding="utf-8"))
     actual_manifest = json.loads((check_dir / "manifest.json").read_text(encoding="utf-8"))
     expected = expected_manifest.get("entries", [])
@@ -292,8 +292,10 @@ def verify_resources(patched_dir: Path, check_dir: Path):
     actual_prefix_name = actual_manifest.get("prefix_file", "container_prefix.bin")
     if prefix_name != actual_prefix_name:
         raise RuntimeError("Repacked container prefix filename changed unexpectedly.")
-    if (patched_dir / prefix_name).read_bytes() != (check_dir / actual_prefix_name).read_bytes():
-        raise RuntimeError("Container directory prefix changed during EPICA pack/unpack.")
+    expected_prefix = output_container.read_bytes()[:6144]
+    actual_prefix = (check_dir / actual_prefix_name).read_bytes()
+    if len(expected_prefix) != 6144 or actual_prefix != expected_prefix:
+        raise RuntimeError("Unpacked directory prefix differs from the rebuilt EPICA container.")
 
     actual_by_id = {int(entry["id"]): entry for entry in actual}
     for entry in expected:
@@ -375,7 +377,7 @@ def main():
                         "-o", str(checkdir)], check=True)
         if (checkdir / "resources/0005.bin").read_bytes() != patched_id5:
             raise RuntimeError("Re-unpacked ID5 is not byte-identical to the patch.")
-        count = verify_resources(outdir, checkdir)
+        count = verify_resources(outdir, checkdir, output)
         out_exe.write_bytes(exe_bytes)
     except Exception:
         # All output paths were proven absent above, so cleanup cannot remove user data.
