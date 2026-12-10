@@ -369,3 +369,99 @@ Hardware/API references:
 - Root Counter event F2000002 / Timer 2 IRQ6: https://psx.wiki/system/bios/events/
 - Nominal PS1 system clock 33.8688 MHz: https://www.psdevwiki.com/ps1/CPU
 
+
+
+
+## 13. Closed the missing IRQ-to-callback dispatch path (2026-12-10)
+
+This section supplies the machine-code link between the Timer 2 interrupt and callback slot ID 6. It upgrades the §12 50 Hz conclusion from a timer/configuration inference to a statically traced IRQ-dispatch path.
+
+### 13.1 Exception hook installed by 0x800422C4
+
+The function reached through API thunk 0x80042130 is 0x800422C4. Its initialization path:
+- Calls 0x80042840 with a0=0x80061E54. That helper saves ra, gp, sp, fp and s16-s23 into the supplied context structure and initially returns zero.
+- Passes the same context address 0x80061E54 to BIOS B(19h), HookEntryInt, through local BIOS trampoline 0x80042830.
+- The saved return address in the context is 0x8004232C (the return address of the call at 0x80042324).
+- On a completed exception, the BIOS hook resumes through that saved context with a nonzero return value. The branch at 0x8004232C therefore falls through to 0x80042334 and enters 0x8004239C.
+
+The BIOS HookEntryInt contract is explicit: the hook runs after the exception handler has completed, unless that handler returned early through ReturnFromException. This is the hook mechanism that reaches the game's post-IRQ dispatcher; 0x8004239C is not being inferred from a timer-related function name.
+
+### 13.2 Exact IRQ-to-callback table dispatch in 0x8004239C
+
+At entry 0x8004239C:
+- s17 is set to 0x80061E1C.
+- lhu 0x30(s17) reads the callback-enable bitmap at 0x80061E4C.
+- The two global pointers are read:
+  - [0x80062EA8] = 0x1F801070 (I_STAT, interrupt status);
+  - [0x80062EAC] = 0x1F801074 (I_MASK, interrupt mask).
+- It intersects the callback-enable bitmap with the enabled and pending hardware IRQ bits.
+- It walks up to 11 entries from 0x80061E20 in 4-byte steps. For each set bit, it clears that pending I_STAT bit and calls the matching non-null callback pointer with JALR.
+- Entry i is therefore 0x80061E20 + 4*i, with IRQ bit i selecting that callback slot.
+
+The register values above are present in the executable's initialized data at 0x80062EA8/0x80062EAC; the callback table and active bitmap are in the same 0x80061E1C control block.
+
+### 13.3 ID 6 is concretely Timer 2 IRQ
+
+Function 0x8004256C is the setter used by thunk 0x80042160:
+- It stores a non-null callback at 0x80061E20 + 4*ID.
+- It sets bit 1<<ID in the callback-enable bitmap at 0x80061E4C.
+- It also sets the corresponding bit in the hardware interrupt mask at [0x80062EAC], restoring the prior mask after the protected update.
+- For ID 6, the special branch calls BIOS C(0Ah), ChangeClearRCnt, with a0=2 and a1=0 for a non-null callback (a1=1 when removing it). Thus the BIOS timer index is 2, matching IRQ bit 6 / Timer 2.
+
+The initialization in 0x800422C4 and the setter in 0x8004256C therefore form one coherent route: the BIOS post-exception hook resumes at the game's dispatcher, and the dispatcher's bit 6 selects callback slot 6 after a Timer 2 interrupt.
+
+### 13.4 Exact cadence for the registered callback path
+
+The mode-50 setup documented in §12 passes callback wrapper 0x80047750 to thunk 0x80042160 with ID 6. The setter puts that pointer in slot:
+0x80061E20 + 4*6 = 0x80061E38.
+
+Consequently:
+1. Each enabled Timer 2 target interrupt reaches the post-exception hook.
+2. The dispatcher 0x8004239C sees pending+enabled IRQ bit 6 and calls the slot-6 pointer, 0x80047750, once.
+3. 0x80047750 alternates: one IRQ sets 0x80062FAC=1 and returns; the next IRQ calls 0x80062FA0 (0x80013B18) and clears the latch.
+4. 0x80013B18 invokes 0x80043064 once.
+
+The Timer 2 register setup is:
+- Timer 2 register block: base 0x1F801100 + 2*0x10 = 0x1F801120.
+- COUNT at 0x1F801120, MODE at 0x1F801124, TARGET at 0x1F801128.
+- 0x800477A4 writes MODE=0, then TARGET=0xA560 (42336), then MODE=0x0258.
+- MODE bits in 0x0258: ZRET (bit 3), target compare interrupt CMP (bit 4), repeat REPT (bit 6), and Timer 2 prescaler /8 (bit 9).
+
+Using the nominal CPU/system clock 33.8688 MHz and Timer 2's /8 clock:
+33,868,800 / 8 / 42,336 = 100 target IRQs/second.
+
+Therefore the registered path contributes:
+- 100 calls/second to 0x80047750;
+- 50 calls/second to 0x80013B18, because of its two-IRQ alternation;
+- one 0x80043064 traversal per 0x80013B18 call.
+
+This proves the nominal 50 Hz cadence for the registered Timer 2 route. It does not impose a 50 Hz ceiling on all calls to 0x80043064: the independent 0x80013F40 path still supplies additional traversals from its own five call sites.
+
+### 13.5 Recomputed numeric meaning, with its scope
+
+For the registered Timer 2 callback path only, if no independent 0x80013F40 traversal occurs between callback ticks:
+- argument 0x28 copied to +0xA0 means 40 dispatches, nominally 40 / 50 = 0.80 seconds;
+- argument 0x26 copied to +0xA0 means 38 dispatches, nominally 38 / 50 = 0.76 seconds.
+
+These are not unconditional lifetimes. Any extra dispatch through 0x80013F40 consumes the same +0xA0 counter and shortens wall-clock time to its terminal state. Keep the evidence labels separate: parameter value, updater-dispatch count, and nominal time under the regular Timer 2 path.
+
+### 13.6 Evidence boundary
+
+Closed:
+- BIOS B(19h) HookEntryInt installation and post-exception return into 0x8004239C.
+- 0x8004239C's pending/enabled IRQ test and callback-table JALR dispatch.
+- Callback slot ID 6 mapped to IRQ bit 6 and BIOS timer index 2.
+- Slot 6 pointer 0x80047750 is invoked on Timer 2 IRQ; it calls 0x80013B18 every other IRQ.
+- Nominal 100 Hz Timer 2 IRQ and nominal 50 Hz registered SEQ update traversal.
+
+Still open:
+- Runtime variation from hardware oscillator tolerances; 100/50 Hz are nominal calculations based on the documented nominal system clock.
+- The precise trigger conditions and cadence of the five direct 0x80013F40 callers.
+- Semantic names/units for the remaining subrecord fields and per-index output tables.
+
+References:
+- BIOS B(19h) HookEntryInt and its post-exception semantics: https://psx-spx.consoledev.net/ps1/kernelbios/interrupt-exception-handling/
+- BIOS C(0Ah) ChangeClearRCnt: https://psx-spx.consoledev.net/ps1/kernelbios/timer-functions/
+- Timer 2 register block and /8 prescaler: https://psx-spx.consoledev.net/ps1/system/timers/
+- Nominal CPU/system clock: https://psx-spx.consoledev.net/ps1/pinouts/clk-pinouts/
+
