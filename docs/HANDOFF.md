@@ -4263,3 +4263,14 @@ This supersedes CP932_Russian_Font_Photoshop_Pack_FULLGRID.zip and every earlier
 - CI run [48639847470](https://github.com/metastigma-translations/EsVb/actions/runs/48639847470) passed both Windows and Ubuntu. This CI runs the synthetic command/map parser regression tests. The complete 56-row map census was run against the original EXE/EPICA inputs and documented with their SHA-256 values; the original game binaries are not inputs to the GitHub Actions job.
 
 This audit is a persistence check only. It does not convert the remaining function/overlay/source-line gaps above into completed research.
+
+
+## 2026-12-11 checkpoint: original archive revalidated; EXE size corrected
+
+- Re-opened the supplied archive `/mnt/data/EsVb_source/Epica Stella (Japan).zip`. It uses PKWARE ZIP-LZMA (method 14, ZIP version 6.3); the system `unzip` 6.0 skips the three binary members, but Python's standard `zipfile` reader extracts them successfully. This is an extraction-tool compatibility issue, not a damaged archive.
+- Re-extracted the original `SLPS_014.65` and `EPICA.BIN`. Their SHA-256 values exactly match the map-cell audit inputs:
+  - `SLPS_014.65`: `c36a188db515e05cbd86a70b61e787276edfdbcc234e5783dffb7795ba24782a`
+  - `EPICA.BIN`: `cc3ad5580d3705cf428abd9058a35ffab08f8f61a61d2399e48874c789b5236e`
+- **Correction:** the PS-X EXE file size is `346,112` bytes, not `338,944`. It includes a `0x800`-byte header. Header text address is `0x80010000`, declared text size is `0x54000` (344,064 bytes), and the PS-X EXE initial PC is `0x80042D24`. The previously recorded SHA-256 was correct; only the decimal file-size field was wrong. Corrected in `docs/SEQ_MAP_CELL_D3A_AUDIT_2026-12-10.md`.
+- Verified correction commit on `main`: `9d76ff6d8c51d1fbed10d5ce25f4442f6962ded6`.
+- **Next executable action:** derive the exact EPICA resource/container offsets for the Resource-1 overlay containing `0x8006DF88` and `0x8006DDC4`, disassemble their call boundaries and effects, then trace the origin/overlay ownership of helper `0x80080F10`. Keep the older Resource-1 pointer-normalization role of `0x8006D010` separate from any Resource-6/map-loader use until actual call sites prove a connection.
