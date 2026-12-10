@@ -154,6 +154,52 @@ class ProportionalRussianFontTests(unittest.TestCase):
         self.assertEqual(patched[patch_offset:patch_offset + 4], new_ins)
         self.assertEqual(sum(a != b for a, b in zip(original, patched)), 2)
 
+    def test_workdir_validation_detects_mixed_or_modified_resources(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            resources = root / "resources"
+            resources.mkdir()
+            payloads = [bytes((i % 251,)) for i in range(702)]
+            prefix = bytes(6144)
+            base = prefix + b"".join(payloads)
+            (root / "container_prefix.bin").write_bytes(prefix)
+            entries = []
+            for i, payload in enumerate(payloads):
+                name = f"resources/{i:04d}.bin"
+                (root / name).write_bytes(payload)
+                entries.append({
+                    "id": i,
+                    "offset": 6144 + i,
+                    "stored_size": 1,
+                    "stored_sha256": sha(payload),
+                    "file": name,
+                    "decoded_size": 1,
+                    "decoded_sha256": sha(payload),
+                    "decoder_consumed": 1,
+                    "tail_file": None,
+                    "tail_size": 0,
+                })
+            manifest = {
+                "format": "EPICA.BIN resource directory",
+                "source_sha256": sha(base),
+                "source_size": len(base),
+                "directory_slots": 768,
+                "directory_size": 6144,
+                "active_resource_count": 702,
+                "eof_marker_id": 702,
+                "prefix_file": "container_prefix.bin",
+                "entries": entries,
+            }
+            epica_hash_name = "EPICA_SHA" if hasattr(patcher, "EPICA_SHA") else "EXPECTED_EPICA_SHA"
+            id5_hash_name = "ID5_SHA" if hasattr(patcher, "ID5_SHA") else "EXPECTED_ID5_SHA"
+            with mock.patch.object(patcher, epica_hash_name, sha(base)), mock.patch.object(
+                patcher, id5_hash_name, sha(payloads[5])
+            ):
+                patcher.validate_original_workdir(root, manifest, base)
+                (resources / "0003.bin").write_bytes(b"X")
+                with self.assertRaises(ValueError):
+                    patcher.validate_original_workdir(root, manifest, base)
+
     def test_bmp_reader_rejects_truncated_pixel_array(self):
         good = make_bmp24()
         with tempfile.TemporaryDirectory() as tmp:
