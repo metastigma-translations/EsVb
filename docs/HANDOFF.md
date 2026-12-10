@@ -3533,3 +3533,10 @@ This supersedes CP932_Russian_Font_Photoshop_Pack_FULLGRID.zip and every earlier
 - Reproducible scanner: tools/japanese/scan_seq_selector_payloads.py.
 - **Next:** disassemble and trace secondary selector 'c' handler 0x800456D4 (slot 12), since it is the only secondary selector observed in these payloads. Preserve exact byte offsets, stores and cursor changes. After this, check other sequence-resource families before making any global reachability claim.
 - The immediately preceding documentation/tool checkpoint is recorded by commit 3a446442008cb4bc9fe262dcafecdfb19cb73df5. This SEQ census is to be committed as a separate checkpoint before continuing.
+
+
+### Verified Git checkpoint — 2026-12-10
+
+- SEQ payload census, scanner, RESEARCH_STATUS and HANDOFF checkpoint committed as `b7094c3a1b187c5bc13263b9bfc10a08f32b7344`.
+- Fresh read of `main` confirmed it points to that exact SHA. Scanner path: `tools/japanese/scan_seq_selector_payloads.py`.
+- Next executable analysis action: trace handler `0x800456D4` (secondary selector `c`, slot 12) against the 25 observed occurrences, then check the remaining sequence-resource families before making any global reachability claim.
