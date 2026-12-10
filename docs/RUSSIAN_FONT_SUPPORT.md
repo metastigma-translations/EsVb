@@ -109,7 +109,7 @@ This proves the resource layout and capacity calculation, **not** the visual qua
 5. Insert Russian text into supported text banks using CP932. The existing text inserter already accepts the 66 Cyrillic letters; it does not need CP1251 or arbitrary byte substitutions.
 6. Re-run container, LZSS, font-table, and text-pointer validators, then test in an emulator/on hardware.
 
-Under the traced loader, ID5 is loaded into a \`0xF000\` buffer through resource ID5. Because the extended resource remains below that capacity and all header offsets are updated, **no PS-X EXE code patch is currently indicated for the 66-letter path**. This remains subject to a runtime test after the actual bitmaps are supplied.
+Under the traced loader, ID5 is loaded into a `0xF000` buffer through resource ID5. No parser or glyph-lookup EXE patch is needed for CP932 `0x84xx` to resolve the 66 new bitmaps. The bitmap-only variant remains full-width at 12 pixels per Cyrillic character; matching original English proportional advances additionally requires the EXE threshold patch and expanded ID5 metric table described in section 17. Both variants still require emulator/runtime testing with real glyph artwork.
 
 ## 6. Native-port integration
 
@@ -465,3 +465,19 @@ This method preserves all existing behavior outside the 66 Russian widths: indic
 - Extend the importer to write the 66 advances into the new table and the EPICA patcher to rebuild the larger ID5 layout. The existing synthetic test covered bitmap insertion only, not this metric-table extension.
 - Apply and validate the one-instruction EXE patch, resource header/offset changes, LZSS round-trip, and 0xF000 buffer bound together before emulator testing.
 - Preserve the original English metric bytes and test mixed strings such as `iiiiiiii`, `minimum`, and Latin/Cyrillic combinations in-game.
+
+### 17.1 Structural dry run of the proportional-width layout (2026-12-10)
+
+A local synthetic test was run against the exact original EPICA container and original ID5. It tests the proposed resource layout and instruction-byte target; it does not use finished Russian artwork or run the game.
+
+- Created 66 distinct nonblank synthetic 12×13 bitmap records and appended them at the verified primary bitmap end.
+- Preserved the original 280-byte Latin advance table byte-for-byte, then extended it to 752 bytes. Indices 280–751 defaulted to 12; the 66 Russian slots received temporary test values only (not approved letter metrics).
+- The secondary section was moved intact. New header: `(0x18, 0x3818, 0xD418, 0xD708, 0xDB08, 0xEF40)`. Its relocated bytes compared equal to the original secondary section. Expanded size `0xEF40` leaves `0xC0` bytes under the existing `0xF000` allocation.
+- The EXE patch target was checked in the original executable: VA `0x8001F02C` maps to file offset `0xF82C`; original instruction bytes are `18 01 62 29`. A separate test copy was changed to `F0 02 62 29`. The original `SLPS_014.65` was not modified.
+- `epica_tool.py pack` rebuilt the outer container; unpack succeeded. Exactly resource ID5 differed from the original across all 702 resources. Re-unpacked ID5 matched the patched ID5 byte-for-byte; outer container size remained 46,120,960 bytes.
+- Test output EPICA SHA-256: `97eb0e054f39529f9f31bb252aff543598d219c5e86cdac59e194987c9826eee`.
+- Re-unpacked ID5 SHA-256: `401eadde37da32d68ca65ed431744473a2f6c2ebc9fbd2bfdf70fcbb38fd04bb`.
+
+**What this proves:** the proposed 752-entry metric table and shifted secondary section fit the original allocation and survive the real EPICA pack/unpack pipeline.
+
+**What it does not prove:** the temporary per-letter widths are visually correct; the patched EXE has not been run with this resource; no emulator result exists. The 66 final Russian advance values still need to be chosen from the reviewed glyph artwork.
