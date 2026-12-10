@@ -3602,3 +3602,10 @@ This supersedes CP932_Russian_Font_Photoshop_Pack_FULLGRID.zip and every earlier
 - 0x80044DB4 sees +0x1C=1 and +0x15=0, stores +0x1D=0x7F, clears +0x1C, and sets +0x15=1. Its helper at 0x800451C8 consumes byte 01 at 0x35, returns 10, and cursor becomes 0x36.
 - This proves the content exercises the previously inferred cross-handler field transition. It also explains why the earlier raw 0xB? 0x06 pattern scan missed this path; the selector06 is dispatched via cached-B0 mode rather than as an adjacent raw pair.
 - Next: continue sequential emulation from cursor 0x36, byte 0x99, and trace mode changes/handlers through the closing raw candidate at 0x1C89. Do not claim later candidates execute until individually reached by the cursor model.
+
+
+### Verified Git checkpoint — cached-B0 selector-0x06 execution — 2026-12-10
+
+- Commit 2820c2c3b311f1258bf20ae0047ecc07ae282ee9 records the actual selector-0x06 execution in resource 0x1A6, the +0x1C/+0x1D/+0x15 field transition, scanner limitation, and exact next cursor.
+- A fresh read of main confirmed that exact SHA.
+- Next: continue sequential emulation at resource offset 0x36 (byte 0x99) through the 0x90 branch and subsequent handler calls, then test whether the closing selector-c candidate at 0x1C89 is actually reached.
