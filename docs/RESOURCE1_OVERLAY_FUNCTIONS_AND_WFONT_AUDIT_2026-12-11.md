@@ -326,7 +326,7 @@ For the computed page parameter `0x3F`, the packed page fields correspond to X p
 
 **Confirmed from code:** W_FONT source table/bitmaps → 112-byte glyph cache cells → string/layout records → 16×14 GP0 0x64 SPRT packets with UV/CLUT/XY → selected GP0 E1 DR_TPAGE packet (`0xE100023F`) → both packet tags inserted into the ordering table.
 
-**Still open:** the higher-level purpose of the binary selector at global `0x8006819C` (its observed value domain is 0/1 and it alternates); why two alternate sprite/TPage packet sets are maintained; the downstream OT traversal/display invocation and exact draw ordering; which named screens/messages correspond to each wrapper call site. The GPU packet type and the page bits are no longer open.
+**Still open:** the higher-level purpose of the binary selector at global `0x8006819C` (its observed value domain is 0/1 and it alternates); why two alternate sprite/TPage packet sets are maintained; which named screens/messages correspond to each wrapper call site. The downstream submission is now traced through the concrete backend method to GPU DMA2 linked-list mode in §7.11; the GPU performs linked-list traversal from the submitted OT tail. The GPU packet type and page bits are no longer open.
 
 
 ### 7.9 Alternating packet selector source and bounds
@@ -373,15 +373,14 @@ EXE helper `0x80035250` (range `0x80035250–0x80035270`) is a small DrawOTag ad
 
 #### 7.10.3 The DrawOTag wrapper and backend dispatch
 
-EXE function `0x80031690–0x800316FC` is identified by its debug string at PS-X EXE file offset `0x26BC` (runtime VA `0x80011EBC`): `DrawOTag(%08x)...`. It performs the backend call:
-- loads the interface/dispatch object pointer from global `0x8006C26C`;
-- loads backend context from `interface+0x18`;
-- loads the DrawOTag method pointer from `interface+0x08`;
-- calls that method indirectly with `a0=context`, `a1=OT tail pointer`, `a2=0`, `a3=0`.
+EXE function `0x80031690–0x800316FC` is identified by its debug string at PS-X EXE file offset `0x26BC` (runtime VA `0x80011EBC`): `DrawOTag(%08x)...`. It performs an indirect call through a statically initialized interface table:
 
-The method target stored at `interface+0x08` is runtime-selected and is not statically resolved by this call-site analysis. Therefore the confirmed boundary is the call to the graphics backend's DrawOTag method, not the backend's internal GPU command traversal implementation.
+- It loads the pointer from global `0x8005C26C`; the original EXE data word at file offset `0x4CA6C` is `0x8005C22C`.
+- The table begins at VA `0x8005C22C` (EXE file offset `0x4CA2C`). Its slot at +8 is `0x80032F10`; its slot at +0x18 is `0x80032E74`.
+- The wrapper loads `a0 = [interface+0x18]`, retains the OT tail pointer in `a1`, sets `a2=0`, loads the method from `[interface+8]`, and calls it indirectly at `0x800316E8`; the delay slot sets `a3=0`. Thus the actual method target and callback are both recoverable from the original EXE's initialized table.
+- The adjacent global `0x8005C270` is a separate diagnostic callback pointer initialized to `0x80030310` (file offset `0x4CA70`). It is used only by the conditional `DrawOTag` log path at `0x800316B0–0x800316C8`; it is not the backend method slot.
 
-The corresponding ClearOTagR wrapper is EXE function `0x80031588–0x80031630`; its debug string is at file offset `0x26A4`, `ClearOTagR(%08x,%d)...`. It dispatches through the same interface object, using method pointer at `interface+0x2C`, with the OT base and requested count. The helper also maintains the tag-link sentinel words used by the OT API.
+The concrete method/callback behavior is traced in §7.11. The corresponding ClearOTagR wrapper is EXE function `0x80031588–0x80031630`; its debug string is at file offset `0x26A4`, `ClearOTagR(%08x,%d)...`. It dispatches through the same interface object, using method pointer at `interface+0x2C`, with the OT base and requested count. The helper also maintains the tag-link sentinel words used by the OT API.
 
 #### 7.10.4 Resource-1 call sequence that submits W_FONT packets
 
@@ -398,4 +397,51 @@ The two DrawOTag calls go through `0x80035250 → 0x80031690 → (*(interface+8)
 
 **Confirmed:** binary selector 0/1 chooses one of two OT backing pointers; selected storage contains OT objects at offsets 0 and 0x4014; object+0x10 is computed as the last bucket/tag address from its base and depth exponent; Resource-1 links W_FONT SPRT and DR_TPAGE tags to the selected object's bucket head; Resource-1 invokes DrawOTag for both OT objects; the EXE wrapper calls the runtime graphics-backend DrawOTag method.
 
-**Open:** the runtime value of each OT depth/log field and full backing-buffer layout; why the selected storage contains two OT objects and the purpose of the +0x4014 split; the actual indirect backend method target and its internal OT traversal/GPU submission; whether the selector also flips display buffers; and which named screens/messages correspond to each Resource-1 call site.
+**Open:** the runtime value of each OT depth/log field and full backing-buffer layout; why the selected storage contains two OT objects and the purpose of the +0x4014 split; the internal queue/synchronization semantics of backend helpers `0x800336AC`, `0x800336E0`, and `0x800422AC`; where DMA channel 2's DPCR enable/priority bits are set (the callback in §7.11 does not write DPCR); whether the selector also flips display buffers; and which named screens/messages correspond to each Resource-1 call site. The backend method target and the GPU DMA2 linked-list submission are no longer open.
+
+
+### 7.11 Concrete DrawOTag backend and GPU DMA2 linked-list submission
+
+This section resolves the indirect method left open at the end of §7.10. The original PS-X EXE contains a statically initialized interface table and the concrete method/callback pair; the callback's MMIO writes match the PlayStation GPU DMA2 linked-list submission sequence.
+
+#### 7.11.1 Interface table contents
+
+PS-X EXE file-to-VA mapping is `VA = 0x80010000 + (file_offset - 0x800)`.
+
+- The global pointer at VA `0x8005C26C` (file offset `0x4CA6C`) contains `0x8005C22C`.
+- The table at VA `0x8005C22C` (file offset `0x4CA2C`) contains `0x80032F10` at +8 and `0x80032E74` at +0x18.
+- The separate diagnostic global at `0x8005C270` (file offset `0x4CA70`) contains `0x80030310`; this is the formatter/logger callback used by the optional diagnostic branch in `0x80031690`, not the DrawOTag method.
+- The table values are present in the original executable image, so no runtime method registration or overlay-dependent interpretation is required for this dispatch pair.
+
+#### 7.11.2 Backend method 0x80032F10
+
+- Entry: `0x80032F10`, PS-X EXE file offset `0x23710`; return: `0x800331B8`, delay slot `0x800331BC`.
+- The DrawOTag wrapper supplies `a0=0x80032E74` (callback), `a1=OT tail`, `a2=0`, `a3=0`.
+- The method saves these as `s3=callback`, `s0=OT tail`, `s1=0`, and `s2=0`. It performs queue/availability checks and calls helper routines `0x800336AC`, `0x800336E0`, and `0x800422AC`; their exact contracts are not assigned here.
+- At `0x80033010–0x80033018`, it sets `a0=s0` (the OT tail), calls `s3` through `jalr` at `0x80033014`, and sets `a1=s2=0` in the delay slot. The callback is therefore invoked with `(OT tail, 0)`.
+- The routine then continues its queue bookkeeping and returns a masked queue-index difference. The queue-slot state machine is still a separate open target; this is not treated as a software traversal of OT packet links.
+
+#### 7.11.3 Callback 0x80032E74 programs GPU linked-list DMA
+
+- Entry: `0x80032E74`, PS-X EXE file offset `0x23674`; return: `0x80032EB4`, delay slot `0x80032EB8`.
+- The callback dereferences four hardware-register pointers stored in the EXE data region:
+  - global `0x8005C37C` → `0x1F801814` (GP1);
+  - global `0x8005C380` → `0x1F8010A0` (DMA channel 2 MADR);
+  - global `0x8005C384` → `0x1F8010A4` (DMA channel 2 BCR);
+  - global `0x8005C388` → `0x1F8010A8` (DMA channel 2 CHCR).
+- Its exact writes are:
+  1. `0x04000002` to GP1: command GP1(04h), DMA direction value 2 (CPU-to-GPU / GP0 write-FIFO-empty request mode).
+  2. Callback argument `a0` (the OT tail pointer) to DMA2 MADR.
+  3. Zero to DMA2 BCR (unused for linked-list mode).
+  4. `0x01000401` to DMA2 CHCR (start, RAM-to-GPU, DMA2 linked-list mode).
+- A second direct call to the same callback exists at `0x8003291C`; its delay slot supplies `a0=0x80066790`. This is a separate static-list submission path and confirms that the callback is reusable outside the DrawOTag interface call.
+- The callback itself does not write DPCR; the code path that enables/prioritizes DMA channel 2 must be traced separately.
+
+The MMIO address/value interpretation matches the PlayStation GPU/DMA register definitions and the documented DMA2 linked-list send sequence: [PSX-SPX — sending the OT via DMA2 linked-list mode](https://psx-spx.consoledev.net/psx-spx.pdf#page=51), [DMA channel linked-list mode](https://psx-spx.consoledev.net/dev/ps1/system/dmachannels/). In particular, the reference sequence identifies GP1(04h)=`04000002h`, D2_MADR=OT list start, D2_BCR=0, and D2_CHCR=`01000401h`.
+
+#### 7.11.4 Updated boundary
+
+**Confirmed:** Resource-1 W_FONT sprite and texture-page packets are linked into the selected OT; Resource-1 submits the two OT objects through EXE `0x80035250`; `0x80031690` dispatches to static method `0x80032F10` with callback `0x80032E74`; the method calls that callback with the OT tail; and the callback programs GP1 plus DMA2 MADR/BCR/CHCR for GPU linked-list mode.
+
+**Still open:** helper contracts and queue synchronization inside `0x80032F10`; the DPCR channel-2 enable/priority producer; runtime values for OT depth and exact backing-buffer allocation; whether the alternating OT selector also controls display-buffer flipping; and the named UI screens/messages represented by the Resource-1 callsites. GPU hardware, rather than an additional CPU-side packet walker at this point, consumes the linked list.
+

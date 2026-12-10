@@ -4550,3 +4550,15 @@ Detailed evidence and instructions: `docs/RUSSIAN_FONT_SUPPORT.md` §17 and `doc
 - Technical evidence with full address ranges and instruction-level formulas: `docs/RESOURCE1_OVERLAY_FUNCTIONS_AND_WFONT_AUDIT_2026-12-11.md` §7.10.
 
 **Still open:** indirect backend implementation and OT traversal internals; runtime values for OT depth/log fields and full allocated backing layout; whether selector toggles display buffers in addition to selecting OT storage; semantic mapping from wrapper call sites to named screens/messages.
+
+
+## 2026-12-11 correction: DrawOTag backend and GPU DMA2 linked-list path resolved
+
+- Revisited the PS-X EXE DrawOTag wrapper `0x80031690` against the original `SLPS_014.65` bytes (SHA-256 `c36a188db515e05cbd86a70b61e787276edfdbcc234e5783dffb7795ba24782a`). The earlier open statement about an unresolved method target is superseded by the static interface-table evidence below.
+- Global pointer `0x8005C26C` at file offset `0x4CA6C` contains `0x8005C22C`. The table at `0x8005C22C` / file offset `0x4CA2C` contains method `0x80032F10` at +8 and callback `0x80032E74` at +0x18. Separate diagnostic callback global `0x8005C270` contains `0x80030310`; it is not the DrawOTag backend target.
+- `0x80031690` calls the table method with `a0=0x80032E74`, `a1=OT tail`, `a2=0`, `a3=0`. Method `0x80032F10` (file offset `0x23710`, return `0x800331B8`) retains the callback and OT tail, performs internal queue checks, then calls the callback at `0x80033014` with `(OT tail,0)`.
+- Callback `0x80032E74` (file offset `0x23674`, return `0x80032EB4`) writes GP1 address `0x1F801814` with `0x04000002`, DMA2 MADR `0x1F8010A0` with the OT tail, DMA2 BCR `0x1F8010A4` with zero, and DMA2 CHCR `0x1F8010A8` with `0x01000401`. This is the documented GPU DMA2 linked-list send sequence. The callback has a second direct caller at `0x8003291C`, supplying `a0=0x80066790`.
+- Register pointer globals are statically initialized: `0x8005C37C→0x1F801814`, `0x8005C380→0x1F8010A0`, `0x8005C384→0x1F8010A4`, `0x8005C388→0x1F8010A8`. The callback does not write DPCR; channel-2 enable/priority setup remains open.
+- Technical report updated in `docs/RESOURCE1_OVERLAY_FUNCTIONS_AND_WFONT_AUDIT_2026-12-11.md` §7.11. Hardware register interpretation cross-checked against PSX-SPX's GPU/DMA references (GP1(04h), DMA2 MADR/BCR/CHCR and linked-list transfer).
+- **Open:** internal queue/synchronization contracts of `0x800336AC`, `0x800336E0`, and `0x800422AC`; DPCR channel-2 enable/priority producer; OT depth/backing allocation and the purpose of the +0x4014 split; display-buffer flip semantics; named screen/message mapping. The indirect DrawOTag target and the DMA2 linked-list submit operation are closed.
+

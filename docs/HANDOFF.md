@@ -4298,3 +4298,14 @@ This supersedes CP932_Russian_Font_Photoshop_Pack_FULLGRID.zip and every earlier
 - EXE `0x80035250` reads OT+0x10 and calls `0x80031690`. The latter contains the `DrawOTag(%08x)...` diagnostic string at EXE file offset 0x26BC and dispatches indirectly through interface pointer global `0x8006C26C`: method at +8, context at +0x18, arguments (context, OT tail, 0, 0). Dynamic method target is not statically resolved.
 - R1 `0x8006C960–0x8006C9E4` (called from `0x8006C8A4`) inserts its packet at `*(s1+4)+4`, then calls W_FONT initializer `0x80086178` at 0x8006C9A0 with the same bucket head and descriptor G+0x240. It runs callback/dispatch calls `0x80014A98` and `0x80012D80`, then calls `0x80035250(s1+0x4014)` followed by `0x80035250(s1)`. The W_FONT-containing OT (`s1`) is therefore sent second.
 - Detailed sequence and bounds are documented in technical §7.10. The backend's indirect DrawOTag implementation, OT depth values/backing layout, display flip semantics and named screen/caller mapping remain open.
+
+
+## 2026-12-11 handoff — concrete DrawOTag backend and GPU DMA2 submission traced
+
+- Resume state verified: `main` was `16f64d8979758f49bea23e8dd2346bd94336dcba`; the original archive was re-extracted and both original binary hashes match the prior audit inputs. Original PS-X EXE SHA-256: `c36a188db515e05cbd86a70b61e787276edfdbcc234e5783dffb7795ba24782a`.
+- Resolved the previously open DrawOTag dispatch. Global `0x8005C26C` contains pointer `0x8005C22C`; table slot +8 is method `0x80032F10`, slot +0x18 is callback `0x80032E74`. The distinct logger pointer at `0x8005C270` is `0x80030310`.
+- EXE `0x80031690` calls method `0x80032F10` with callback `0x80032E74` and the OT tail. Method `0x80032F10` reaches callback callsite `0x80033014`, passing (OT tail, 0).
+- Callback `0x80032E74` programs GP1(04h)=`0x04000002`, DMA2 MADR=OT tail, DMA2 BCR=0, and DMA2 CHCR=`0x01000401`: the GPU DMA2 linked-list transfer. It is also directly called from `0x8003291C` with a different OT/list pointer `0x80066790`.
+- Exact file offsets, instruction boundaries, table values, register pointers, and source references are in technical audit §7.11. Earlier statements that the backend method/traversal were wholly unresolved are historical and superseded by this checkpoint.
+- **Next executable action:** trace `0x800336AC`, `0x800336E0`, and `0x800422AC` from the backend queue path; find the separate DPCR channel-2 enable/priority write; then continue the still-open helper contracts called by Resource-1 `0x8006DF88` (`0x80034BA0`, `0x80036530`, `0x8003654C`, `0x800346C0`). Do not repeat the already closed Resource-1 function-boundary, W_FONT decode, OT packet, or DrawOTag target work.
+
