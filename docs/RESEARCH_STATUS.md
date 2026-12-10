@@ -4260,3 +4260,14 @@ New detail appended to docs/SEQ_HANDLE_CONFIG_13DB4.md.
 - All preceding statements that empty slots skip the +8 write are superseded. Full correction and byte evidence: docs/SEQ_HANDLE_CONFIG_13DB4.md §§27–28.
 - Progress remains 70.8% VAB/SEQ and 75.5% normalized aggregate; denominator unchanged.
 - **Next:** cross-check the four static selector-pair families against the three VAB headers/resources and then map which handle/mode paths use each family. Do not reopen VAG-to-SSA or search for dynamic initialization of the static tables.
+
+
+## 2026-12-10 VAB selector handles and raw-table cross-check
+
+- 0x80020C50 mode 0 loads header/body resources 420/421; mode 1 loads 13/14; the returned handle is stored at 0x8006659C and mode at 0x8006659E. Callers: 0x8002790C passes 0; 0x8001759C passes 1.
+- Startup at 0x80016E6C loads resources 11/12, opens them through 0x80013C58, and stores the returned handle at 0x800665B0. This global has one writer 0x80017038 and one reader 0x800212A8.
+- Selector-pair families map as: AA5C (24 rows) -> VAB420/421; AA8C (34 rows) -> VAB13/14; AB18 (7 rows) -> VAB420/421; AB68 (8 rows) -> VAB11/12.
+- Loader arithmetic at 0x8004D638 sets VAG-size-table base = ToneAttrBase + (nPrograms<<9). ToneAttrBase is VAB file offset 0x820; reserved ToneAttr region length = nPrograms*0x200. This matches offsets 0x1220 (resource11), 0x3820 (resource13) and 0x3C20 (resource420).
+- Raw pair validation uses dense ProgramAttr ordinal from +0x08, not physical slot. All pairs in 420 and 11 families address active, in-range ToneAttr records. Resource13's selector28 pair (11,1) is the exception: slot11 declares one tone, addressed record177 has key 0/0 and VAG ref0. It is an in-bounds dummy/reserved slot; intentional silence vs unreachable/stale selector remains unresolved.
+- Technical evidence: docs/SEQ_HANDLE_CONFIG_13DB4.md, §29. VAB/SEQ progress remains 70.8%, overall 75.5%; denominator unchanged.
+- **Next:** prove selector-28 reachability by tracing selector input from callers; map the dispatch source of 0x80020E78. Do not reopen BA5F/BA64/BA70 or VAG-to-SSA.

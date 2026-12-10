@@ -1588,3 +1588,92 @@ This raw-data validation is bounded to the three VAB headers embedded as direct 
 **Correction to §§21, 24, 25 and 27:** earlier notes treated raw ProgramAttr+0x08 = FFFFFFFF as evidence that BA5F remained an unexplained signed reserved byte, and used “ProgramAttr ordinal” as shorthand for A1. That was incomplete. Raw +0x08 is a load-time placeholder; the VAB loader overwrites it with the dense ordinal. A1 is the physical slot, and BA5F is the compact ordinal. The corrected argument and index semantics above supersede those earlier provisional labels.
 
 **Next:** trace post-initialization writers for the runtime lookup views and determine their field layout. Do not reopen the now-resolved BA5F/BA64/BA70 relationship or the closed VAG-to-SSA chain.
+
+
+## 29. Static selector families mapped to their actual VAB handles and resources (2026-12-10)
+
+This section closes the resource/handle identity for all four selector-pair families from §27. It also checks the pairs against the actual raw ProgramAttr and ToneAttr regions in EPICA.BIN.
+
+### 29.1 Handle at 0x8006659C: mode selects VAB resources 420/421 or 13/14
+
+Function 0x80020C50 receives its mode in A0. When the saved mode at 0x8006659E differs, it allocates/reuses the two I/O buffers, loads a header resource and a body resource through 0x8001479C, then opens the VAB through 0x80013C58 with requested slot -1 (automatic handle allocation).
+
+The mode branches are explicit:
+- Mode 0 at 0x80020CBC–0x80020CC0 selects header resource ID 0x1A4 (420) and body resource ID 0x1A5 (421).
+- Mode 1 at 0x80020CD0–0x80020CD4 selects header resource ID 0x0D (13) and body resource ID 0x0E (14).
+- The returned VAB handle is written to halfword 0x8006659C at 0x80020D08; the selected mode is written to 0x8006659E at 0x80020D10.
+
+The two executable callers constrain the actual uses:
+- 0x8001759C calls 0x80020C50 with A0=1, selecting VAB 13/14.
+- 0x8002790C calls 0x80020C50 with A0=0, selecting VAB 420/421.
+
+Therefore the wrappers reading [0x8006659C] use the VAB selected by this mode state; this is not inferred from the selector contents.
+
+### 29.2 Independent startup handle at 0x800665B0: VAB resources 11/12
+
+The startup routine beginning at 0x80016E6C creates the other handle used by 0x8002124C:
+- At 0x80017008 it calls 0x8001479C with resource ID 11 in the delay slot and destination buffer [0x800665A4].
+- At 0x80017018 it loads resource ID 12 into the separate body buffer.
+- At 0x80017028 it calls 0x80013C58 with the two buffers and requested VAB slot -1.
+- The returned handle is stored to 0x800665B0 at 0x80017038.
+
+A whole-executable reference search finds one writer to 0x800665B0 (0x80017038) and one reader (0x800212A8). The 0x8002124C wrapper therefore always addresses the VAB opened from resources 11/12.
+
+### 29.3 Selector-family to VAB mapping
+
+Combining the wrapper handle reads in §25 with the loader calls above gives the concrete map:
+
+| Static pair base | Pair count | Wrapper/direct caller | Handle global | Loaded VAB header/body |
+|---:|---:|---|---:|---|
+| 0x8005AA5C | 24 | 0x80020D38 / JAL 0x80020DB8, mode 0 | 0x8006659C | 420 / 421 |
+| 0x8005AA8C | 34 | 0x80020D38 / JAL 0x80020E4C, mode 1 | 0x8006659C | 13 / 14 |
+| 0x8005AB18 | 7 | 0x80020E78 / JAL 0x80020EFC, mode 0 | 0x8006659C | 420 / 421 |
+| 0x8005AB68 | 8 | 0x8002124C / JAL 0x800212B8 | 0x800665B0 | 11 / 12 |
+
+For the special second call at 0x80020F30, the wrapper still uses handle 0x8006659C in mode 0, with physical ProgramAttr slot 0x17 and ToneAttr ordinal 1.
+
+### 29.4 ToneAttr table extent and VAG-size-table boundary
+
+The VAB loader at 0x8004D424 uses the selected 128-slot capacity to place ToneAttrBase immediately after the 128 physical ProgramAttr records:
+- ProgramAttrBase = VAB header + 0x20.
+- ProgramAttr capacity = 0x80 slots, each 0x10 bytes.
+- ToneAttrBase = ProgramAttrBase + 0x800 = VAB file offset 0x820.
+
+At 0x8004D638–0x8004D648, the loader reads header nPrograms (+0x12), shifts it left by 9 (multiplies by 0x200), and adds that extent to ToneAttrBase. This gives the following reserved ToneAttr-area lengths and VAG-size-table positions in the three raw VABs:
+
+| Resource | nPrograms | Reserved ToneAttr slots (nPrograms × 16) | ToneAttr-area bytes | VAG-size table file offset |
+|---:|---:|---:|---:|---:|
+| 11 | 5 | 80 | 0x0A00 | 0x1220 |
+| 13 | 24 | 384 | 0x3000 | 0x3820 |
+| 420 | 26 | 416 | 0x3400 | 0x3C20 |
+
+These offsets are computed from 0x820 + nPrograms*0x200 and match the resource layout: the raw resource lengths are 0x1420, 0x3A20 and 0x3E20 respectively. The header nTones field (+0x14) is a separate count (8, 40 and 32); it is not the reserved slot-area extent used by this loader calculation.
+
+### 29.5 Pair-to-record validation against the raw VABs
+
+For each pair (physical ProgramAttr slot p, local ToneAttr ordinal t), calculate the ProgramAttr dense ordinal by scanning physical slots in order and incrementing only when ProgramAttr+0 is nonzero. The ToneAttr record index is then 16*dense(p)+t, not 16*p+t. Its raw file position is 0x820 + 0x20*(16*dense(p)+t).
+
+The validation results are:
+- 0x8005AA5C against resource 420: all 24 rows select active ProgramAttr slots, t is below the slot's declared tone count, and the addressed ToneAttr records are populated. The last row uses physical slot 27, whose dense ordinal is 25; it selects ToneAttr record 400 at file offset 0x3A20, with VAG reference 25.
+- 0x8005AB18 against resource 420: all 7 rows select active ProgramAttr slots and populated, in-range ToneAttr records.
+- 0x8005AB68 against resource 11: all 8 rows select active ProgramAttr slots and populated, in-range ToneAttr records.
+- 0x8005AA8C against resource 13: all ProgramAttr physical slots referenced by the 34 rows are active. One row is exceptional: selector 28 is pair (11,1), while ProgramAttr slot 11 declares one ToneAttr. This pair addresses dense-program group 11, ToneAttr ordinal 1 (record 177, file offset 0x1E40). The record has key bounds +0x06/+0x07 = 0/0 and VAG reference +0x16 = 0. The regular tone 0 of the same program is record 176 (file offset 0x1E20), key bounds 0/0x78 and VAG reference 12.
+
+The selector-28 row is therefore a real, in-bounds reserved ToneAttr slot but not a declared active tone: the routine's VAG-reference check skips the subsequent 0x800497A4 allocation path when +0x16 is zero. It may be a deliberate silent/dummy mapping or an unreachable stale selector. The binary alone does not distinguish those explanations, so reachability remains open.
+
+### 29.6 Confirmed / open
+
+**Confirmed:**
+- Handle 0x8006659C is opened from 420/421 in mode 0 and 13/14 in mode 1.
+- Handle 0x800665B0 is opened from 11/12 at startup and has one writer and one reader.
+- All four static selector-pair families are now associated with their actual VAB headers/bodies.
+- ToneAttrBase is at VAB file offset 0x820; reserved ToneAttr area is nPrograms*0x200 bytes; the loader computes the VAG-size-table boundary accordingly.
+- The three pair families for resources 420 and 11 validate against active ProgramAttr slots and populated ToneAttr records.
+- One pair in the resource-13 family (selector 28 = 11/1) targets a reserved zero-VAG ToneAttr slot outside the declared one-tone count.
+
+**Open:**
+- Whether selector 28 is reachable in mode 1 or is a deliberate silent/dummy selector.
+- High-level names for the selector groups and fallback bytes beyond their exact call arguments.
+- The incoming dispatch path to wrapper 0x80020E78 remains unresolved.
+
+**Next:** trace the value that reaches the selector argument at the two callers of 0x80020D38 and the selector input to 0x80020E78; specifically establish selector-28 reachability. Keep the four VAB resource mappings, BA5F/BA64/BA70, and VAG-to-SSA chain closed unless new contradictory machine-code evidence appears.

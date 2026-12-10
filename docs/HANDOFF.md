@@ -4029,3 +4029,15 @@ This supersedes CP932_Russian_Font_Photoshop_Pack_FULLGRID.zip and every earlier
 - Corrected 0x8004D5FC delay-slot interpretation: SW 0x8004D600 executes for every physical ProgramAttr slot; ordinal counter increments only when ProgramAttr+0 is nonzero. Empty slots receive the current count as an unused +8 value; active slots get compact ordinals.
 - Technical source §§27–28. Progress remains 70.8% / 75.5%.
 - **Next:** compare the static pair families with the three VAB records and determine which VAB handle/mode each wrapper uses. Keep VAG-to-SSA closed.
+
+
+## 2026-12-10 durable resume point — selector arrays mapped to actual VAB resources
+
+- 0x80020C50 uses mode0 -> header/body 420/421 and mode1 -> 13/14; stores returned handle at 0x8006659C and mode at 0x8006659E. Callers 0x8002790C(mode0) and 0x8001759C(mode1) confirm.
+- Startup 0x80016E6C loads header/body 11/12, opens via 0x80013C58, stores handle at 0x800665B0. Single writer 0x80017038; sole reader 0x800212A8.
+- Pair table mapping: 0x8005AA5C -> 420/421; 0x8005AA8C -> 13/14; 0x8005AB18 -> 420/421; 0x8005AB68 -> 11/12.
+- ProgramAttr physical slot is compacted through loader-written +0x08; ToneAttr index = 16*denseProgramOrdinal + localToneOrdinal. ToneAttr area starts at VAB offset 0x820 and reserved length is nPrograms*0x200. VAG-size table starts at 0x1220/0x3820/0x3C20 for VAB resources 11/13/420.
+- Resource13 table selector28 is pair (11,1), despite ProgramAttr slot11 declaring one tone; reserved record177 has key bounds 0/0 and VAG ref0. Zero VAG ref skips VAG allocation, so it is dummy/silent or unreachable; exact intent/reachability open.
+- Resource420 and resource11 pair families validate against populated ToneAttr rows; selector arrays are recorded in §27 and validated in §29.
+- Evidence: docs/SEQ_HANDLE_CONFIG_13DB4.md §29. Progress 70.8% / 75.5%.
+- **Next:** trace the source of selector values at both callers of 0x80020D38 and the unknown dispatcher into 0x80020E78. Specifically establish whether selector28 can occur. Keep VAG-to-SSA closed.
