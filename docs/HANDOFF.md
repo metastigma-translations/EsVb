@@ -4051,3 +4051,14 @@ This supersedes CP932_Russian_Font_Photoshop_Pack_FULLGRID.zip and every earlier
 - Resource3 0x75B20 follows signed [SP+0x9C] >= 0x18; A0 becomes input-0x18, A1/A2=0x7F. Wrapper range demands original input 0x18..0x1E. The containing function zero-initializes SP+0x9C at 0x75690; later writes/reachability are open.
 - Evidence: technical doc §30. VAG-to-SSA and BA5F/64/70 mappings remain closed.
 - **Next:** find writer/source of resource0 cursor records and SP+0x9C; complete caller A0 census in resource1/3; determine if DSE mode1 selector28 is reachable. Do not reopen closed VAG-to-SSA.
+
+
+## 2026-12-10 durable resume point — overlay calls to 0x80020E78
+
+- Direct overlay callers: resource0 raw+0x1C62C/runtime 0x800883E4; resource3 raw+0x09D68/runtime 0x80075B20.
+- Resource3 path branches on SP+0x9C. The function 0x8007557C initializes it to zero and has no subsequent store; its >=24 route to E78 is unreachable for this caller.
+- Resource0 function 0x80088398 calls E78 with three bytes from a dynamic buffer: selector=P+C+0xEB65, A1=P+C+0xEB67, A2=P+C+0xEB68; P from global 0x8008FC8C; cursor C at P+0xEB52. It stores V0 into table P+0x18B6C indexed by P+C+0xEB69, then cursor +=6. Global pointer writer 0x8008943C. Runtime entry/value not proven.
+- E78 only works in VAB mode0, selector0..6, using AB18 seven-pair table, handle 0x8006659C, key 0x3C.
+- Two base-exe D38 callers always send selector29 from profile/template computation; mode1 selects VAB13 pair(3,1), populated ToneAttr record49. This does not settle selector28 globally because overlay D38 callers (especially resource1's 13 direct sites) remain open.
+- See docs/SEQ_HANDLE_CONFIG_13DB4.md §30. Progress 70.8% / 75.5%.
+- **Next:** trace resource0 pointer/buffer lifecycle and resource1 selector callsites. VAG-to-SSA and BA5F/BA64/BA70 remain closed.

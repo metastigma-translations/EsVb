@@ -4281,3 +4281,15 @@ New detail appended to docs/SEQ_HANDLE_CONFIG_13DB4.md.
 - Resource3 0x80075B20 is the upper branch of comparison signed [SP+0x9C] >= 0x18. Caller subtracts 0x18 and sends result to 20E78; selector 0..6 requires original value 0x18..0x1E. A1/A2 are both 0x7F. The containing function initializes SP+0x9C to zero at 0x80075690; later mutation/reachability is still open.
 - Full evidence: docs/SEQ_HANDLE_CONFIG_13DB4.md, §30. Progress remains 70.8% VAB/SEQ, 75.5% normalized aggregate; denominator unchanged.
 - **Next:** trace the resource0 event cursor-record producer and resource3 stack+0x9C source; enumerate remaining overlay A0 event-index sources and compare them against mode state, especially selector28.
+
+
+## 2026-12-10 overlay caller audit — 0x80020E78 and selector reachability
+
+- Extending the boot-EXE call census to code-bearing overlays 0–3 found direct JAL 0x80020E78 at resource0 raw+0x1C62C/runtime 0x800883E4 and resource3 raw+0x09D68/runtime 0x80075B20. No such site in resources1/2.
+- Resource3 call sits in function 0x8007557C; SP+0x9C is initialized to zero at 0x8007568C and has no later store in the function. Its >=24 branch to E78 is locally unreachable; values<24 route to D38.
+- Resource0 caller 0x80088398 reads pointer global 0x8008FC8C, cursor P+0xEB52, and calls E78 with A0/A1/A2 from bytes P+C+0xEB65/+0xEB67/+0xEB68. It stores V0 into P+0x18B6C indexed by byte P+C+0xEB69 and advances cursor by 6. Global pointer write observed at 0x8008943C. Runtime buffer format and outer entry remain open.
+- E78 only performs its 7-row 0x8005AB18 lookup when mode=0 and selector A0<7; uses handle 0x8006659C and key 0x3C.
+- Two boot-EXE calls to D38 (0x8001BE28/0x8001C140) always pass selector29; 16-row profile 0x80058D58 selects template offsets0/1/2/5, each byte0x1D. Under mode1 this is VAB13 pair(3,1), a valid populated ToneAttr record49 at file offset0xE40.
+- Selector28's VAB13 row(11,1) remains an in-bounds reserved ToneAttr record with VAGref0; it is not selected by those two boot-EXE calls, but resource-1 and other overlay D38 callers remain untraced. Global selector28 reachability open.
+- Technical proof: docs/SEQ_HANDLE_CONFIG_13DB4.md §30. VAB/SEQ progress remains 70.8%, overall 75.5%.
+- **Next:** trace global buffer 0x8008FC8C / resource0 helper entry, then resource1 D38 selectors/mode. Do not reopen closed VAG-to-SSA path.

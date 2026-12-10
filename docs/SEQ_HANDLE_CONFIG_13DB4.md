@@ -1334,7 +1334,7 @@ Wrapper 0x80020E78 reaches these only in mode [0x8006659E] == 0:
 - At 0x80020EFC, it requires selector A0 < 7; A0 = [0x8006659C], A1/A2 = bytes from [0x8005AB18 + 2*selector] and +1, A3 = 0x3C, stack arg5 = 0, and stack args 6/7 are sign-extended wrapper A1/A2.
 - At 0x80020F30, a second attribute lookup is performed only when the wrapper selector equals 3. A0 = [0x8006659C], A1 = 0x17, A2 = 1, A3 = 0x3C, stack arg5 = 0, and stack args 6/7 are the same sign-extended wrapper A1/A2.
 
-No direct JAL to 0x80020E78, nor a literal 32-bit pointer to it, was found in the executable image. Its incoming dispatch source is therefore still open; the two contained 0x80048974 call sites and their branch conditions are confirmed.
+The boot EXE itself contains no direct JAL or literal 32-bit pointer to 0x80020E78. A later census of the code-bearing overlays found two direct JAL sites, documented in §30. Their code-level argument sources are now known; the runtime entry/reachability boundaries are kept separate there.
 
 ### 25.5 Call site 0x800212B8
 
@@ -1674,7 +1674,7 @@ The selector-28 row is therefore a real, in-bounds reserved ToneAttr slot but no
 **Open:**
 - Whether selector 28 is reachable in mode 1 or is a deliberate silent/dummy selector.
 - High-level names for the selector groups and fallback bytes beyond their exact call arguments.
-- The incoming dispatch path to wrapper 0x80020E78 remains unresolved.
+- Two overlay JAL sites to wrapper 0x80020E78 are documented in §30. Resource 3's branch is locally unreachable because its selector variable remains zero; resource 0's containing function has no identified direct/pointer caller, so outer reachability remains open.
 
 **Next:** trace the value that reaches the selector argument at the two callers of 0x80020D38 and the selector input to 0x80020E78; specifically establish selector-28 reachability. Keep the four VAB resource mappings, BA5F/BA64/BA70, and VAG-to-SSA chain closed unless new contradictory machine-code evidence appears.
 
