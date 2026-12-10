@@ -1085,7 +1085,7 @@ Confirmed:
 Open:
 - Semantic role, if any, of ProgAtr reserved1's first byte as used by this game.
 - Why the selected VAG number's parity chooses ProgramAttr +0x0C or +0x0E.
-- What the ProgramAttr +0x0C/+0x0E values represent for this title; they are 0xFFFF for every active ProgramAttr record in resource 13 and are transformed by 0x8004E3D4 before writing SPU SSA.
+- Runtime role of ProgramAttr +0x0C/+0x0E is resolved in §22: the raw .VH contains 0xFFFF placeholders, but 0x8004D424 overwrites these entries with computed SPU sample-start addresses before the SSA path reads them.
 
 References:
 - VAB ToneAttr offset +0x16 (vag): https://psx-spx.consoledev.net/ps1/cdr/cdromfileformats/audio/
