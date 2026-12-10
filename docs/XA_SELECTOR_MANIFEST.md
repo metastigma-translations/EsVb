@@ -3752,3 +3752,10 @@ The new scanner `tools/japanese/scan_seq_command_tuples.py` validates the EPICA 
 | 56 | 1 |
 
 This supersedes the earlier first-slot-only opcode-3 census of 272 tuples: that count remains correct for slot 0, but slot 1 contributes another 195. The static scan counts stored tuples, not runtime executions; opcode-3 has the parent-state guard above, and the 34 static main families are not the complete optional-object domain. Do not assign song names from selector IDs.
+
+## Resource-1 optional/main union command tuple census — 2026-12-10
+The previous 34-family report covered only the main descriptor arrays. The 19 optional-template Q[0]/Q[1] keys are listed in the optional bridge section above; their union with the 34 main values is 38 unique primary-map code bytes. Four optional-only families (00, 02, 03, 2A) add raw pairs 109/10A, 10D/10E, 10F/110, 15D/15E.
+
+The full union has 18,828 records / 37,656 three-byte tuple slots. Opcode 1 occurs 3,224 times (2,808 first slot / 416 second slot); the DSE event-index parameter 0x1C occurs zero times. Opcode 3 occurs 525 times (305 first slot / 220 second slot), with 24 observed XA selector IDs, all valid in 0..56. The complete per-family table and histogram are in [SEQ_OPTIONAL_COMMAND_TUPLE_AUDIT_2026-12-10.md](SEQ_OPTIONAL_COMMAND_TUPLE_AUDIT_2026-12-10.md).
+
+Corrections: the former 272 opcode-3 total was only the first tuple position for the 34 main families; their full two-slot count is 467. Adding the four optional-only pairs contributes 58 more, yielding 525. Main families 0C and 2C each have two opcode-3 tuples in slot 1 even though slot 0 has none. This is a static corpus census, not proof every command executes or that no other dynamic family exists.
