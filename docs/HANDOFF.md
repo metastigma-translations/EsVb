@@ -3916,3 +3916,17 @@ This supersedes CP932_Russian_Font_Photoshop_Pack_FULLGRID.zip and every earlier
 - Therefore the guard is 0x8006A9BC, not 0x8007A9BC. This is separate from slot-base table 0x8006A9C8, queue flags 0x8006B770 and payload rows 0x8006B790.
 - Full instruction-level evidence: docs/SEQ_HANDLE_CONFIG_13DB4.md, §20.
 
+
+
+
+## 2026-12-10 durable resume point — VAB ToneAttr source and ADSR2 addend mapped
+
+- 0x8004D424 advances the VAB-backed pointer by 0x20 to Program Attributes, then by program_count*0x10 to Tone Attributes and stores the per-handle ToneAttr base in table 0x8006BA00+4*handle.
+- 0x8004D234 copies that ToneAttr base to scratch pointer 0x8006BA50. It separately copies the Program Attribute base to 0x8006BA44.
+- 0x80049A34 selects ToneAttrBase + ((s8[BA5F]*16 + s8[BA64])*0x20), reads +0x10 ADSR1 to row +0x08 and +0x12 ADSR2 to row +0x0A.
+- Before storing row +0x0A it adds u16[0x8006B9F8]. Queue flag 0x10 and §19 transfer this to SPU ADSR2.
+- 0x8006B9F8 is set to 0 by 0x8004A1E4 and to 2 by 0x8004A1F4. Init 0x8004A694 resets it to 0. Handler slot 10, function 0x80045494, selects 0 for argument a2<0x40 and 2 for a2>=0x40. Direct zero-setter calls also occur at 0x80045944 and 0x800479DC.
+- This is a proven VAB ADSR1/ADSR2 source. The program-side byte BA5F still needs its exact semantic name; the meaning of handler-slot-10 a2 and the reason for addend 2 remain open.
+- Full evidence: docs/SEQ_HANDLE_CONFIG_13DB4.md, §20. VAB/SEQ remains 70.8%, overall normalized aggregate 75.5%; denominator unchanged.
+- **Next:** trace the origin of BA5F / ProgramAttr+0x08 and the command contexts that pass a2 to handler slot 10.
+
