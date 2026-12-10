@@ -3999,3 +3999,19 @@ New evidence document: docs/SEQ_HANDLE_CONFIG_13DB4.md.
 New detail appended to docs/SEQ_HANDLE_CONFIG_13DB4.md.
 
 **Next:** trace upstream registration/indirect calls of 0x80013B3C/0x80013F50 and producers/consumers for per-index global tables used by 0x8004C474/0x8004CAEC.
+
+
+
+## 2026-12-10 SEQ follow-up — callback registration chain and multiple updater origins
+
+- Function-boundary correction: 0x80013B3C and 0x80013F50 are JAL instruction addresses, owned by callback 0x80013B18 and synchronous wrapper 0x80013F40, respectively.
+- Both verified initializer paths call 0x80042C80(0) before 0x80013B58. This makes the return from 0x80042C94 zero for the following 0x80047E24(5) case, which writes 50 to global 0x80062F98.
+- 0x80013B58 stores callback pointer 0x80013B18 at global 0x80062FA0 through setter 0x80047F74.
+- 0x80013C0C → 0x800476C4 → 0x80047494(1) uses the mode-50 path: 0x204CC0 / 50 = 42336, stored at slot-2 table entry +0x08; for the supplied a2=0x1000, slot entry +0x04 receives 0x0258 (600). The function then registers callback wrapper 0x80047750 with ID 6 through 0x80042160.
+- 0x80042160 resolves its actual function target through the runtime table pointer at 0x80062EA4, entry +0x08, then uses jalr. The API implementation and clock/time unit remain open.
+- 0x80047750 invokes callback pointer 0x80062FA0 on every other wrapper invocation, using latch 0x80062FAC. The callback 0x80013B18 then invokes 0x80043064 once; its optional call to 0x800345F0 is guarded by 0x80063ABC==1.
+- A separate route through 0x80013F40 always calls 0x80044854 then 0x80043064; five direct callers are 0x80012C38, 0x80017784, 0x8002A394, 0x8002AB3C, 0x8002E35C.
+- This partially resolves dispatch structure, not wall-clock cadence. The handler decrements +0xA0 once per dispatch. Do not label 42336, 600, 0x28 or 0x26 as frames, milliseconds, samples or seconds without the external API implementation.
+- Full evidence: docs/SEQ_HANDLE_CONFIG_13DB4.md.
+
+**Next:** identify the producer of runtime API table 0x80062EA4 (especially entry +0x08), trace outer scheduling for the five 0x80013F40 callers, and map producers/consumers of per-index tables 0x8007B770 / 0x8007B790 / 0x8007B792.
