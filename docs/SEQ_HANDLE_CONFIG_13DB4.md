@@ -611,7 +611,7 @@ Function 0x8004A204 has two direct base-EXE callers:
 - 0x800430A8, at the beginning of the normal traversal 0x80043064;
 - 0x8004A9AC, in a separate setup/reset path.
 
-At 0x80043064, global word 0x8007A9BC is checked first. If it already equals 1, the traversal branches around the queue consumer to 0x800432A4. Otherwise, it stores 1 to 0x8007A9BC and calls 0x8004A204. Thus the usual traversal consumes pending indexed actions before walking the allocated SEQ slots/subrecords, while the guard prevents re-entering this queue-consumption section.
+At 0x80043064, global word 0x8006A9BC is checked first. If it already equals 1, the traversal branches around the queue consumer to 0x800432A4. Otherwise, it stores 1 to 0x8006A9BC and calls 0x8004A204. Thus the usual traversal consumes pending indexed actions before walking the allocated SEQ slots/subrecords, while the guard prevents re-entering this queue-consumption section.
 
 The queue-consumer loop begins at 0x8004A460:
 - flag pointer starts at 0x8006B770;
@@ -929,4 +929,27 @@ Next:
 - trace the VAB-derived source record producers behind pointers 0x8006BA44 and 0x8006BA50 to identify the origin and interpretation of the source halfwords;
 - keep the confirmed queue destination mappings VOLL/VOLR/PITCH/SSA/ADSR1/ADSR2 closed;
 - continue any unrelated remaining producer paths without reopening the corrected queue transfer.
+
+
+
+
+## 20. Final effective-address correction for the SEQ queue re-entry guard (2026-12-10)
+
+The same signed-displacement issue that corrected the SPU queue arrays also affected the queue-consumer re-entry guard.
+
+At entry to 0x80043064:
+- 0x80043068: LUI $v0,0x8007 -> upper base 0x80070000.
+- 0x8004306C: LW $v0,-0x5644($v0) -> effective address 0x8006A9BC.
+- 0x80043098 compares the loaded word with 1 and bypasses the queue consumer at 0x800432A4 when equal.
+- 0x800430A0: LUI $at,0x8007.
+- 0x800430A4: SW $v1,-0x5644($at) -> writes 1 to 0x8006A9BC before calling 0x8004A204.
+- At the common exit, 0x8004329C/0x800432A0 store zero to the same effective address 0x8006A9BC.
+
+Therefore the correct re-entry guard is global word 0x8006A9BC, not 0x8007A9BC. This is a separate address from:
+- SEQ slot-base pointer array at 0x8006A9C8;
+- dense SPU queue flags at 0x8006B770;
+- SPU queue payload rows at 0x8006B790;
+- SPU hardware-base pointer variable at 0x800631E8, whose value is 0x1F801C00.
+
+The old 0x8007A9BC label in the queue-consumer description is superseded. No other queue or SPU pointer is changed by this correction.
 
