@@ -4447,3 +4447,6 @@ Detailed evidence and instructions: `docs/RUSSIAN_FONT_SUPPORT.md` §17 and `doc
 - Synthetic unit tests passed locally for both-slot extraction, signed opcode-3 validation and record-count enforcement. Full corpus scanner passed against the supplied original container. Python syntax compilation passed before publishing the scanner; a clean Windows/Linux CI run for this new scanner/test pair has not yet been added.
 - Git commits: scanner 835815a4ded702c50d313a21d8050dad894271de; tests 44287e42798b1bc871c38c7f46a32158ea2e8762; XA manifest da93a856081fcce9c6046b44e7a1ab1973eb0561; technical §34 509468ab3bc1ceb63ea67d5504f1f615c3516d76; handoff abefb4d2be975ac848d6df8c8681c04218ba64b2.
 - Next: enumerate optional-object code-byte records and map their companion resources through the same scanner; then determine runtime block reachability separately. Do not reopen closed VAG-to-SSA, VAB mappings, or the Russian font pipeline.
+
+- CI follow-up: added `.github/workflows/resource1-command-tuple-tests.yml` (Ubuntu + Windows, Python 3.11). Run 1 / [48633541361](https://github.com/metastigma-translations/EsVb/actions/runs/48633541361): Ubuntu job completed successfully; Windows job was still in progress at the last status poll. Do not mark the matrix green until the Windows result completes.
+- CI workflow commit: 39a87627219a51a70d535f2f06c57692dcfccf97.
