@@ -222,3 +222,86 @@ The tool validates the exact cursor boundary 0x1C89 and target bytes B9 63 1E 00
 - **Closed:** sequential parser cursor from 0x36 reaches 0x1C89 exactly; the closing B9 63 1E candidate is reached and dispatched as secondary selector-c/argument-0x1E.
 - **Open:** full transitive side effects of the slot-0 callees on record+0x1D; whether the 0x1E handler takes the repeat/rewind branch on this pass; behavior of the next pass from 0x33 when +0x1C=0 and +0x15=1; eventual repeat count/termination.
 - **Next:** audit the lower-level slot-0 call graph for writes to record+0x1D/+0x1C/+0x15; then emulate the first replay from cursor 0x33, especially the selector-0x06 alternate branch at 0x80044E78 onward. Do not claim a confirmed rewind until the current +0x1D value is proved.
+
+
+## 10. Slot-0 call-graph audit: the 2,716 mode-0x90 commands do not change the SEQ loop fields
+
+The earlier closing-handler note left the final record+0x1D value conditional because the 2,716 slot-0 calls between the first selector-0x06 command and the closing c/0x1E command had not yet been audited. That dependency is now closed for the traced slot-0 call graph.
+
+### Entry handler 0x80046A84
+
+- It computes the current subrecord pointer from table base 0x8006A9C8, slot index and 0xB0 record stride (0x80046ABC–0x80046AC8).
+- It reads the current record's index at +0x17, indexed parameter at +0x27+index, selector/state byte at +0x26, and indexed data at +0x37+index.
+- It chooses one of two audio leaf paths:
+  - normal path: calls 0x8004A9E4 at 0x80046B18;
+  - alternate/zero-or-mask path: calls 0x8004AF58 at 0x80046B40.
+- The current subrecord pointer is not passed in a0–a3; leaf arguments are scalar slot/index/value fields and stack arguments.
+
+### Normal leaf 0x8004A9E4
+
+- The function independently obtains the subrecord pointer from 0x8006A9C8 at 0x8004AA68–0x8004AA80, leaving it in callee-saved register $s21.
+- The only loads through $s21 are:
+  - lbu 0x17($s21) at 0x8004AAB0;
+  - lbu 0x17($s21) at 0x8004ADC4;
+  - lh 0x60($s21) at 0x8004AAC0 after deriving the indexed address.
+- There are no sb/sh/sw stores through $s21. The subrecord flag/counter bytes +0x15, +0x1C, +0x1D, +0x1E, +0x1F are not written.
+- The numerous stores through $s16 are to the audio scratch descriptor initialized in this function to fixed global address 0x8006BA5D, not the current subrecord.
+- Direct call edges are 0x8004D234, 0x8004CBA4, 0x800497A4, 0x80049A34, 0x8004B4B4, 0x8004B1F4 and 0x8004BB44; it can also enter 0x8004AF58.
+- These calls receive scalar values, pointers to local stack buffers, or audio scratch/global-state handles. The current subrecord pointer $s21 is not passed as an argument.
+
+### The only nested subrecord-table read: 0x8004BB44
+
+- 0x8004BB44 reconstructs a subrecord pointer from table base 0x8006A9C8 at 0x8004BC0C.
+- Through that pointer it reads +0x58 and +0x5A for audio scaling/calculation.
+- It performs no store through the reconstructed subrecord pointer and has no nested call that receives it.
+- Its stores target separate global audio state/lookup locations (including the 0x8006B2xx region), not the SEQ subrecord fields.
+
+### Alternate leaf 0x8004AF58
+
+- This path is selected when the original slot-0 callback argument is zero or its per-index flag test selects the alternate branch.
+- It does not reference subrecord table base 0x8006A9C8 and does not receive the current subrecord pointer.
+- It updates global/audio work state and calls 0x8004BA34, 0x8004BA74, and in one branch 0x8004A9E4 again. The recursive normal path has the same read-only $s21 behavior.
+- Thus both possible slot-0 leaf branches are covered; neither writes the current subrecord's +0x15/+0x1C/+0x1D/+0x1E/+0x1F fields.
+
+### Consequence for the closing c/0x1E command
+
+The sequence state before the 2,716 mode-0x90 commands was:
+- record+0x1D = 0x7F;
+- record+0x1C = 0;
+- record+0x15 = 1;
+- record+0x1E = 0;
+- record+0x1F = 0.
+
+The slot-0 call-graph audit establishes that none of those 2,716 callbacks changes these fields. Therefore, when the parser reaches B9 63 1E 00 at 0x1C89, the c/0x1E handler definitely sees record+0x1D = 0x7F and takes its >=0x7F branch at 0x800457B8–0x800457CC:
+- consumes helper byte 00 at 0x1C8C;
+- stores record+0x90 = 0 at 0x800457C4;
+- restores record+0 from saved record+8 = 0x33 at 0x800457CC.
+
+The cursor rewind to 0x33 is now confirmed, not conditional.
+
+## 11. First replay at 0x33: selector-0x06 alternate path falls through without changing the loop fields
+
+After the confirmed rewind, the parser starts again at 0x33 with cached mode B0 and state:
+(+0x15,+0x1C,+0x1D,+0x1E,+0x1F) = (1,0,0x7F,0,0).
+
+At 0x33, byte 06 dispatches under cached B0 mode to 0x80044DB4; argument 7F is read at 0x34.
+
+- The initial transition branch is bypassed because +0x1C != 1 (and +0x15 is 1).
+- At 0x80044E78, it tests record+0x1E == 2. The actual value is 0, so it branches to 0x80044FE4.
+- At 0x80044FE4, it tests record+0x1F == 2. The actual value is 0, so it branches to 0x800451BC.
+- The common tail 0x800451BC–0x800451D0 calls 0x80044144 at 0x800451C8, consumes byte 01 at 0x35, returns 10, and stores it in record+0x90 at 0x800451D0.
+- This alternate path does not write +0x15, +0x1C, +0x1D, +0x1E or +0x1F; the next input cursor is 0x36.
+
+The following mode-0x90 segment therefore begins with the same five loop fields. The 2,716 slot-0 callbacks again leave them unchanged; the closing c/0x1E command again takes the >=0x7F branch and rewinds to 0x33.
+
+### Bounded conclusion
+
+For the traced selector-0 resource 0x1A6, the internal sequence state forms a repeatable cycle:
+
+0x33 (cached-B0 selector 06) -> 0x36 (mode-90 stream) -> 0x1C89 (c/1E) -> 0x33.
+
+The cycle does not contain an internal counter decrement or a state transition that terminates it. The 0x06 alternate branch has two explicit exit/alternate gates: record+0x1E == 2 and record+0x1F == 2. Their producers and any external event that changes them remain open; do not conclude that the complete game process loops forever without checking those external state paths, reset/stop handlers and lifecycle code.
+
+### Next action
+
+Trace the producers of record+0x1E and record+0x1F, beginning with handlers 0x8004584C and 0x800458BC, then map their secondary-selector table entries and identify whether any other runtime path can set either field to 2 for this subrecord.

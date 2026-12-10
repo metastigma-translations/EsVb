@@ -3634,3 +3634,13 @@ This supersedes CP932_Russian_Font_Photoshop_Pack_FULLGRID.zip and every earlier
 - Commit 49bc8ec882b17e78c43d0fa5ca5dd0361fbe044d records the bounded mode-0x90 cursor walk, reproducible walker, and reached closing B9 63 1E command.
 - A fresh read of main confirmed that exact SHA.
 - Next: inspect the transitive slot-0 leaf callees reached through 0x80046A84 for writes to the current subrecord's +0x1D/+0x1C/+0x15 fields. This is required before deciding whether the closing c/0x1E command takes its >=0x7F cursor-rewind branch. Then emulate the first replay from cursor 0x33.
+
+
+## 2026-12-10 durable resume point — slot-0 call graph preserves SEQ loop fields; rewind is confirmed
+
+- For the 2,716 mode-0x90 calls in resource 0x1A6, 0x80046A84 selects 0x8004A9E4 or 0x8004AF58; neither path writes the current subrecord's +0x15/+0x1C/+0x1D/+0x1E/+0x1F.
+- Normal leaf 0x8004A9E4 uses its $s21 subrecord pointer for reads only (+0x17, +0x60); nested accessor 0x8004BB44 re-fetches a subrecord pointer but reads only +0x58/+0x5A; all stores go to audio scratch/global tables. Alternate leaf 0x8004AF58 does not reference the subrecord table and uses global audio helpers.
+- The closing c/1E at 0x1C89 therefore sees +0x1D=0x7F and definitely rewinds cursor to saved +8=0x33.
+- The first replay at 0x33 hits selector06 again. With +1E=0, branch 0x80044E78 skips; with +1F=0, branch 0x80044FE4 skips; common tail consumes helper 01 at 0x35 and returns cursor 0x36 without changing the loop fields.
+- Confirmed bounded internal cycle: 0x33 -> 0x36 -> 0x1C89 -> 0x33. This is not a process-wide infinite-loop claim; external handlers or lifecycle events may set +1E/+1F to 2.
+- Next: trace producers 0x8004584C and 0x800458BC for +0x1E/+0x1F, find their selector IDs and runtime callers, and search other loaded resources for those selector paths.

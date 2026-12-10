@@ -3833,3 +3833,29 @@ This confirms that the previously documented cross-handler field transition is e
 - Reproducer: tools/japanese/trace_seq_mode90.py; input resource SHA-256 3b6080079a8589bd92e540463d8f9b3a6d954334d59c7aec4792ba75551477d.
 - Next: audit slot-0 callees for writes to record+0x1D/+0x1C/+0x15; then follow the first replay from 0x33 and trace the selector-0x06 alternate branch at 0x80044E78 onward.
 
+
+
+## 2026-12-10 slot-0 side-effect audit — closing c/1E rewind is confirmed
+
+- 0x80046A84 computes the current subrecord pointer but passes only scalar slot/index/value arguments to either 0x8004A9E4 (normal path) or 0x8004AF58 (alternate path).
+- 0x8004A9E4 independently reconstructs the subrecord pointer in $s21; the only reads through $s21 are +0x17, indexed +0x60 and the repeated +0x17 read. It has no stores through $s21. Its $s16 writes target audio scratch address 0x8006BA5D. Direct calls take scalars, stack buffers or audio-global handles.
+- The only nested subrecord-table read in that call graph is 0x8004BB44: it reconstructs the table pointer at 0x8004BC0C, reads +0x58/+0x5A, and writes only separate global audio state. It has no subrecord-pointer stores.
+- 0x8004AF58 has no reference to table base 0x8006A9C8 and does not receive the current subrecord pointer. It calls global audio helpers 0x8004BA34 / 0x8004BA74 and may re-enter 0x8004A9E4, whose pointer-use behavior is as above.
+- Therefore the 2,716 slot-0 commands between cursor 0x36 and the final c/1E candidate do not modify current subrecord fields +0x15/+0x1C/+0x1D/+0x1E/+0x1F.
+
+The final c/1E handler consequently sees +0x1D=0x7F, definitely takes the >=0x7F path at 0x800457B8–0x800457CC, consumes helper 00 at 0x1C8C, stores +0x90=0, and restores the cursor from +8=0x33.
+
+### First replay and repeat cycle
+
+At cursor 0x33, cached-B0 selector 06 runs again with state (+15,+1C,+1D,+1E,+1F)=(1,0,0x7F,0,0).
+- 0x80044DB4 bypasses the initial (+1C==1 && +15==0) transition.
+- Branch 0x80044E78 sees +1E=0, not 2, and goes to 0x80044FE4.
+- Branch 0x80044FE4 sees +1F=0, not 2, and goes to 0x800451BC.
+- The tail consumes helper 01 at resource offset 0x35, stores return 10 at +0x90, leaves the loop fields unchanged and returns cursor 0x36.
+- The mode-0x90 parser segment repeats with the same fields; at its end, the c/1E handler again rewinds to 0x33.
+
+Thus the traced 0x1A6 SEQ subrecord has a confirmed internal repeat cycle 0x33 -> 0x36 -> 0x1C89 -> 0x33. It has no internally changing loop counter or terminal field in the cycle. This does not prove process-wide infinite playback: external updates, reset/stop paths or other handlers may set +0x1E or +0x1F to 2 and select the alternate 44DB4 paths. Those producers remain open.
+
+### Next action
+
+Trace the exact producers of subrecord +0x1E and +0x1F, starting at handlers 0x8004584C and 0x800458BC; establish their selector-table indices, branch conditions, and whether either is reachable from another loaded resource or external state transition.
