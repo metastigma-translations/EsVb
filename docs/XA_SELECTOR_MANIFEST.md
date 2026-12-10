@@ -3716,7 +3716,7 @@ The resource-1 interpreter does not have a separate three-byte stream. Each 32-b
 - At runtime VA 0x8006FC00, the interpreter sets the opcode cursor to record+0x1A and the third-byte cursor to record+0x1C.
 - Dispatch table at 0x8006BE7C maps opcode 1 to 0x8007036C and opcode 3 to 0x8006FC48.
 - Opcode 1 reads u8[cursor-1] and writes it to object+0x14B5 at 0x80070374. It reads u8[cursor]+1 and writes the countdown to object+0x14B6 at 0x80070388.
-- Opcode 3 reads s8[cursor-1] and calls 0x800212D0 with flags 1 at 0x8006FC60–0x8006FC68. It skips that call when the parent object's halfword +0x3A equals 2.
+- Opcode 3 reads s8[cursor-1] and calls 0x800212D0 with flags 1 at 0x8006FC60–0x8006FC68. It skips that call when the input descriptor D+0x3A equals 2.
 - Common tail 0x80070570–0x80070580 advances both cursors by 3 and repeats while the two-slot loop counter is below 2. Thus the two tuples are [record+0x1A,+0x1B,+0x1C] and [record+0x1D,+0x1E,+0x1F].
 
 The new scanner `tools/japanese/scan_seq_command_tuples.py` validates the EPICA directory, all 64 block offsets, every 0x40-byte header, record count, 32-byte stride, block boundary, and both opcode slots for the 34 static main code-byte families. It cross-checks each family against the record count already documented in the table above. Synthetic tests are in `tools/japanese/tests/test_seq_command_tuples.py`.
@@ -3769,3 +3769,11 @@ A separate state-driven path reads the current block header byte +2 at `0x8006F6
 Other directly observed F338 block arguments are 0, 1, 3, 4, 7, 24 and 25, in addition to the current-slot modes 5/6/41/42 and secondary block 32. The detailed branch gates, exact call sites, command-tuple census and transition-array writer boundary are in [SEQ_BLOCK_REACHABILITY_2026-12-10.md](SEQ_BLOCK_REACHABILITY_2026-12-10.md).
 
 The four transition lists at main-state offsets `0x14EE`, `0x14FE`, `0x150E`, and `0x151E` are zero-initialized with the `0x9B164)-byte state allocation. Resource-1 reads them through object+`0x14D8/+0x14DC` at three sites per pointer and only resets first entries A[0]=-1/B[0]=1 at `0x8007121C/28/34/40`. Boot's direct immediate-offset scan found no data stores to those regions. This negative result is bounded to direct boot references and resource-1 pointer references; higher entries remain open against generic or other-overlay writes.
+
+## Map-cell descriptor mode source is now proven — D+0x3A (2026-12-10)
+
+Resource-1's `lh(*(O+0)+0x3A)` reads **input descriptor D+0x3A**, not a parent-object halfword. Boot function `0x80017098` obtains the current ten-byte map-cell record from `0x80080F10`, reads its signed first byte, uses row-indexed lookup pointer `0x80059658 + 4*row_index`, and stores the resulting byte at D+0x3A (delay slot `0x80017194`).
+
+The exhaustive map census across all 56 boot descriptor rows confirms nonempty cell codes `0..6,8..11` (0xFF is empty; code 7 absent) and actual D+0x3A outputs 0/1/2/3 with counts 10,890 / 3,558 / 759 / 297. Values 2 and 3 are present in actual source maps. See `docs/SEQ_MAP_CELL_D3A_AUDIT_2026-12-10.md` and tool `tools/japanese/scan_map_cell_codes.py`.
+
+This closes the producer and static value-domain questions, not the semantic labels of 0..3 or the runtime coordinate selection path. Keep D+0x3A distinct from state arrays, resource-1 object fields at +0x14EE, and the unrelated structure that stores to +0x3A through global base 0x800665B8.
