@@ -4450,3 +4450,6 @@ Detailed evidence and instructions: `docs/RUSSIAN_FONT_SUPPORT.md` §17 and `doc
 
 - CI follow-up: added `.github/workflows/resource1-command-tuple-tests.yml` (Ubuntu + Windows, Python 3.11). Run 1 / [48633541361](https://github.com/metastigma-translations/EsVb/actions/runs/48633541361): Ubuntu job completed successfully; Windows job was still in progress at the last status poll. Do not mark the matrix green until the Windows result completes.
 - CI workflow commit: 39a87627219a51a70d535f2f06c57692dcfccf97.
+
+- CI final result: run 1 / [48633541361](https://github.com/metastigma-translations/EsVb/actions/runs/48633541361) completed successfully on both Ubuntu and Windows with Python 3.11. The earlier pending-Windows note above is superseded by this completed result.
+- Final documented HEAD after CI status update: 5952a1add6cbaee89ab8701391fcc87460600c42.
