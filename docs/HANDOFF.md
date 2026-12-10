@@ -3770,3 +3770,18 @@ This supersedes CP932_Russian_Font_Photoshop_Pack_FULLGRID.zip and every earlier
 - Commit 551323dd53ee42e12b76be06801e90e676e914a4 records the 0x800435E4 underflow exit, the two boundary-exhaustion exits, 0x8004C474 clamping/fan-out, and the still-open scheduler cadence.
 - A fresh read of main confirmed this exact SHA.
 - **Next:** identify indirect/callback registration and upstream invocation of wrappers 0x80013B3C and 0x80013F50; in parallel, trace descriptor writers/readers for global tables 0x8007B770 and 0x8007B790 used by 0x8004C474/0x8004CAEC.
+
+
+
+## 2026-12-10 durable resume point — registered SEQ updater callback and independent update route
+
+- Corrected function ownership: 0x80013B3C is the update-traversal JAL inside callback function 0x80013B18; 0x80013F50 is the update-traversal JAL inside wrapper function 0x80013F40. Neither call-site PC is a function entry.
+- Initialization paths at 0x80012B14 and 0x80012CAC call 0x80042C80(0) before invoking setup 0x80013B58. That stores zero to 0x80062F24; the following 0x80047E24(5) path therefore writes 50 to 0x80062F98.
+- 0x80013B58 installs callback 0x80013B18 through 0x80047F74; the callback pointer is held at 0x80062FA0.
+- From 0x80013C0C → 0x800476C4 → 0x80047494(1), the verified mode-50 path computes 0x204CC0 / 50 = 42336, writes it to slot index 2, field +0x08 (slot table base pointer at 0x80062FBC), writes 0x0258 to slot +0x04, and registers wrapper 0x80047750 through dynamic API-table thunk 0x80042160 with ID 6.
+- 0x80042160 calls the function pointer at *(u32*)0x80062EA4 + 0x08; that concrete runtime API target and its clock basis are not statically available in this EXE.
+- 0x80047750 alternates on global latch 0x80062FAC: one call sets it to 1; the next calls pointer 0x80062FA0 (0x80013B18) and clears the latch. Thus the installed callback is invoked on every other wrapper invocation. 0x80013B18 calls 0x80043064 once, optionally calling 0x800345F0 when latch 0x80063ABC==1.
+- Independent direct route: function 0x80013F40 calls 0x80044854 then 0x80043064, with five direct callers at 0x80012C38, 0x80017784, 0x8002A394, 0x8002AB3C, 0x8002E35C.
+- Therefore the bit-0x20 handler decrements +0xA0 once per handler dispatch, but aggregate cadence can be affected by both the alternating callback route and the independent direct route. Do not convert 42336, 600, 0x28 or 0x26 to a time unit.
+- Full instruction-level evidence and remaining unknowns: docs/SEQ_HANDLE_CONFIG_13DB4.md.
+- **Next:** trace the producer of runtime function table 0x80062EA4 and its +0x08 entry; follow all five 0x80013F40 callers outward; continue producers/consumers for 0x8007B770, 0x8007B790 and 0x8007B792.
