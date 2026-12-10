@@ -3758,18 +3758,18 @@ This supersedes CP932_Russian_Font_Photoshop_Pack_FULLGRID.zip and every earlier
 
 - 0x800435E4 decrements current subrecord +0xA0 once per handler dispatch. If the signed result is negative, it branches to 0x80043934, clears only +0x98 bit 0x20 and returns current +0x58/+0x5A via 0x8004C9F8.
 - Two additional terminal routes exist: if +0x58 and +0x5A are both nonpositive after adding +0x4C, it zeros the pair via 0x8004C474 then clears bit0x20 at 0x800437D0–0x800437DC; if +0x4A takes its negative terminal, it also zeros both and clears bit0x20 at 0x800438CC–0x800438DC.
-- Continuing path advances both +0x58/+0x5A by +0x4C and sends the pair to 0x8004C474. That setter stores/clamps the pair to <=0x7F and updates unnamed per-index arrays: halfwords at 0x8007B790+0x10*i and 0x8007B792+0x10*i; byte flags at 0x8007B770 + index. Active index mask 0x80062F58 and count byte 0x8006BA54 gate the loop; each active index passes through 0x8004CAEC.
+- Continuing path advances both +0x58/+0x5A by +0x4C and sends the pair to 0x8004C474. That setter stores/clamps the pair to <=0x7F and updates unnamed per-index arrays: halfwords at 0x8006B790+0x10*i and 0x8006B792+0x10*i; byte flags at 0x8006B770 + index. Active index mask 0x80062F58 and count byte 0x8006BA54 gate the loop; each active index passes through 0x8004CAEC.
 - Update traversal 0x80043064 is called directly by wrappers 0x80013B3C and 0x80013F50. First checks halfword latch 0x80063ABC (calls 0x800345F0 if 1), then always updates and clears the latch; second calls 0x80044854 then updates. No direct base-EXE JAL callers to these wrappers were found; upstream/indirect scheduling remains open.
 - Therefore 0x28/0x26 are proven countdown/update parameters with one decrement per invocation, but no real-time unit or call cadence has been proven.
 - Full evidence: docs/SEQ_HANDLE_CONFIG_13DB4.md.
-- **Next:** trace upstream registration/indirect invocations of 0x80013B3C/0x80013F50 and the descriptor/consumer chain behind global arrays 0x8007B770/0x8007B790.
+- **Next:** trace upstream registration/indirect invocations of 0x80013B3C/0x80013F50 and the descriptor/consumer chain behind global arrays 0x8006B770/0x8006B790.
 
 
 ### Verified Git checkpoint — bit-0x20 updater terminal paths — 2026-12-10
 
 - Commit 551323dd53ee42e12b76be06801e90e676e914a4 records the 0x800435E4 underflow exit, the two boundary-exhaustion exits, 0x8004C474 clamping/fan-out, and the still-open scheduler cadence.
 - A fresh read of main confirmed this exact SHA.
-- **Next:** identify indirect/callback registration and upstream invocation of wrappers 0x80013B3C and 0x80013F50; in parallel, trace descriptor writers/readers for global tables 0x8007B770 and 0x8007B790 used by 0x8004C474/0x8004CAEC.
+- **Next:** identify indirect/callback registration and upstream invocation of wrappers 0x80013B3C and 0x80013F50; in parallel, trace descriptor writers/readers for global tables 0x8006B770 and 0x8006B790 used by 0x8004C474/0x8004CAEC.
 
 
 
@@ -3784,7 +3784,7 @@ This supersedes CP932_Russian_Font_Photoshop_Pack_FULLGRID.zip and every earlier
 - Independent direct route: function 0x80013F40 calls 0x80044854 then 0x80043064, with five direct callers at 0x80012C38, 0x80017784, 0x8002A394, 0x8002AB3C, 0x8002E35C.
 - Therefore the bit-0x20 handler decrements +0xA0 once per handler dispatch, but aggregate cadence can be affected by both the alternating callback route and the independent direct route. Do not convert 42336, 600, 0x28 or 0x26 to a time unit.
 - Full instruction-level evidence and remaining unknowns: docs/SEQ_HANDLE_CONFIG_13DB4.md.
-- **Next:** trace the producer of runtime function table 0x80062EA4 and its +0x08 entry; follow all five 0x80013F40 callers outward; continue producers/consumers for 0x8007B770, 0x8007B790 and 0x8007B792.
+- **Next:** trace the producer of runtime function table 0x80062EA4 and its +0x08 entry; follow all five 0x80013F40 callers outward; continue producers/consumers for 0x8006B770, 0x8006B790 and 0x8006B792.
 
 
 
@@ -3800,7 +3800,7 @@ This supersedes CP932_Russian_Font_Photoshop_Pack_FULLGRID.zip and every earlier
 - Independent 0x80013F40 route has five direct call sites: 0x80012C38 (initialization), 0x80017784 (object/sequence setup), 0x8002A394 (handler 0x8002A34C), 0x8002AB3C (handler 0x8002AB00), and 0x8002E35C (state-machine handler 0x8002E340). Each call performs an additional 0x80043064 traversal. The latter three outer trigger conditions/cadence remain open; do not merge them into the fixed 50 Hz rate.
 - Full evidence: docs/SEQ_HANDLE_CONFIG_13DB4.md, §12.
 - Existing aggregate progress values remain as documented: VAB/SEQ 70.8%, normalized aggregate 75.5%. No denominator change was made; this checkpoint closes the registered Timer 2 subtask but does not close the independent call-context work.
-- **Next:** follow the three state/event owners outward (0x8002A34C, 0x8002AB00, 0x8002E340), identify any indirect registrations that invoke 0x8002AB00, and resume the descriptor/consumer chain for 0x8007B770 / 0x8007B790 / 0x8007B792.
+- **Next:** follow the three state/event owners outward (0x8002A34C, 0x8002AB00, 0x8002E340), identify any indirect registrations that invoke 0x8002AB00, and resume the descriptor/consumer chain for 0x8006B770 / 0x8006B790 / 0x8006B792.
 
 
 
@@ -3814,7 +3814,7 @@ This supersedes CP932_Russian_Font_Photoshop_Pack_FULLGRID.zip and every earlier
 - 0x80047750 calls stored callback 0x80013B18 every other IRQ; the latter calls 0x80043064 once. Timer 2 target 42336 under MODE 0x0258 (/8, target IRQ, repeat and reset-at-target) gives nominal 100 Hz IRQ / 50 Hz registered updater path.
 - 0x28 and 0x26 therefore equal 40/38 dispatches, or nominal 0.80/0.76 seconds under the regular Timer 2 path only. Five direct calls to 0x80013F40 can consume extra dispatches; no universal wall-clock lifetime is claimed.
 - Full machine-code evidence: docs/SEQ_HANDLE_CONFIG_13DB4.md, §13. No resource 476/477 rescanning was performed.
-- **Next:** follow outer state/event conditions for owners 0x8002A34C, 0x8002AB00 and 0x8002E340; then return to producers/consumers for 0x8007B770, 0x8007B790 and 0x8007B792.
+- **Next:** follow outer state/event conditions for owners 0x8002A34C, 0x8002AB00 and 0x8002E340; then return to producers/consumers for 0x8006B770, 0x8006B790 and 0x8006B792.
 
 
 
@@ -3829,17 +3829,17 @@ This supersedes CP932_Russian_Font_Photoshop_Pack_FULLGRID.zip and every earlier
 - Therefore the three previously unknown 0x80013F40 call sites are state/event-driven and can add SEQ traversals beyond the nominal 50 Hz Timer 2 route. Do not assign them fixed frequency or convert 0x28/0x26 into universal seconds.
 - Full evidence: docs/SEQ_HANDLE_CONFIG_13DB4.md, §14. No resource 476/477 re-analysis.
 - Existing progress stays VAB/SEQ 70.8%, normalized aggregate 75.5%; the denominator is unchanged.
-- **Next:** trace upstream registration/invocation paths for 0x800275A4 and 0x80028C94; then producers/consumers for 0x8007B770, 0x8007B790 and 0x8007B792.
+- **Next:** trace upstream registration/invocation paths for 0x800275A4 and 0x80028C94; then producers/consumers for 0x8006B770, 0x8006B790 and 0x8006B792.
 
 
 
 
 ## 2026-12-10 durable resume point — indexed SEQ queue stride corrected
 
-- Critical correction: flag array is dense. Flag address is 0x8007B770 + index (stride 1), not 0x8007B770 + 0x10*index. The old stride claim is replaced in the preceding handoff text.
-- The two output halfwords remain in 16-byte payload rows: 0x8007B790 + 0x10*index and 0x8007B792 + 0x10*index. Other row halfwords at +0x04/+0x06/+0x08/+0x0A are read by the consumer.
+- Critical correction: flag array is dense. Flag address is 0x8006B770 + index (stride 1), not 0x8006B770 + 0x10*index. The old stride claim is replaced in the preceding handoff text.
+- The two output halfwords remain in 16-byte payload rows: 0x8006B790 + 0x10*index and 0x8006B792 + 0x10*index. Other row halfwords at +0x04/+0x06/+0x08/+0x0A are read by the consumer.
 - 0x8004C474 computes both addresses separately: scaled index for payload writes, unscaled index for flag read/OR 0x03/write. Independent helpers 0x80049610 and 0x80049720 confirm the same layout and validate index < 24.
-- Main consumer 0x8004A204 scans 24 flag bytes from 0x8007B770 (stride 1) and 16-byte payload rows from 0x8007B790 (stride 0x10). It assembles a stack packet based on flag bits 0x01/0x04/0x08/0x10, calls 0x80050524 if action mask nonzero, then clears the selected flag byte.
+- Main consumer 0x8004A204 scans 24 flag bytes from 0x8006B770 (stride 1) and 16-byte payload rows from 0x8006B790 (stride 0x10). It assembles a stack packet based on flag bits 0x01/0x04/0x08/0x10, calls 0x80050524 if action mask nonzero, then clears the selected flag byte.
 - 0x80043064 normally invokes 0x8004A204 at 0x800430A8 before subrecord traversal; global reentry guard 0x8007A9BC bypasses the queue consumer when already set. 0x8004A9AC is the other direct caller of 0x8004A204.
 - 0x80050524 reads the packet and writes indexed values through [0x800631E8]=0x1F801C00, the SPU voice-register base. Proven row mappings are VOLL/VOLR, PITCH and SSA; the 0x10 flag's packet offsets remain unresolved.
 - Full evidence: docs/SEQ_HANDLE_CONFIG_13DB4.md, §15.
@@ -3852,7 +3852,7 @@ This supersedes CP932_Russian_Font_Photoshop_Pack_FULLGRID.zip and every earlier
 ## 2026-12-10 durable resume point — indexed queue identified as SPU voice-register updates
 
 - [0x800631E8] is initialized to 0x1F801C00, the PS1 SPU voice-register base. Function 0x80050524 uses index*0x10 from this pointer; the queue scans 24 indices, matching SPU voices 0..23.
-- Pending byte flags are 0x8007B770 + index (stride 1); per-voice payload rows begin at 0x8007B790 + 0x10*index (stride 0x10).
+- Pending byte flags are 0x8006B770 + index (stride 1); per-voice payload rows begin at 0x8006B790 + 0x10*index (stride 0x10).
 - Flag 0x01 with row +0/+2 passes two values through packet action mask 0x03 to SPU voice offsets +0/+2: VOLL/VOLR.
 - Flag 0x04 with row +4 passes action mask 0x10 to SPU voice offset +4: PITCH.
 - Flag 0x08 with row +6 passes action mask 0x80 through 0x8004E3D4; the helper converts the game-side address and writes SPU voice offset +6: SSA.
@@ -3861,4 +3861,20 @@ This supersedes CP932_Russian_Font_Photoshop_Pack_FULLGRID.zip and every earlier
 - Existing VAB/SEQ progress remains 70.8%, overall normalized aggregate 75.5%; no denominator change.
 
 **Next:** resolve the +0x3A/+0x3C versus +0x34/+0x36 packet offset discrepancy; compare all direct callers of 0x80050524 and map other writers of row +0x08/+0x0A.
+
+
+
+
+## 2026-12-10 correction — SPU queue effective addresses
+
+- Critical address correction: the SPU queue arrays are at 0x8006B770 and 0x8006B790, not 0x8007B770 / 0x8007B790. LUI 0x8007 plus signed displacements -0x4890/-0x4870/-0x486E resolves to 0x8006B770/0x8006B790/0x8006B792.
+- Queue consumer 0x8004A204 initializes flag pointer 0x8006B770 and row pointers 0x8006B790 + offsets 0/+2/+4/+6/+8/+A. Flags stride 1; each of 24 payload rows strides 0x10. The row extent is 0x8006B790..0x8006B90F.
+- SPU base pointer remains a separate location: [0x800631E8] = 0x1F801C00. The 0x10000 correction does not change the SPU hardware address.
+- Additional VOLL/VOLR writers: 0x8004B4B4 at call sites 0x80048C74/0x80049120/0x8004AECC writes row +0/+2 and ORs flag 0x03; a second branch writes +0/+2/+4 and ORs 0x07.
+- Additional PITCH writer: 0x8004C014 (called at 0x8004C288 from 0x8004C210, owner called at 0x80046654) writes row +4 and ORs flag 0x04.
+- 0x80049A34 (callers 0x80048C5C, 0x80049108, 0x8004AEB0) writes within row +6/+8/+A using literal 2*descriptor_halfword offsets and sets masks 0x08 / 0x30. Descriptor scale is not yet renamed as a voice index.
+- 0x80050524 action mask 0x2000 and 0x4000 both update SPU +0x0A (ADSR2); mask 0x8000 updates +0x08 (ADSR1). Producer 0x8004A204 still places row +8/+A at packet +0x3A/+0x3C, while consumer reads +0x34/+0x36. Do not infer successful ADSR transfer.
+- Full corrected calculations and writer addresses: docs/SEQ_HANDLE_CONFIG_13DB4.md, §17.
+- VAB/SEQ remains 70.8%, normalized aggregate 75.5%; denominator unchanged.
+- **Next:** trace descriptor sources at 0x8006BA6E/70/72/74 and reconcile the packet +0x3A/+0x3C versus +0x34/+0x36 mismatch.
 
