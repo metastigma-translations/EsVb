@@ -4207,3 +4207,14 @@ This supersedes CP932_Russian_Font_Photoshop_Pack_FULLGRID.zip and every earlier
 - This supersedes the previous first-slot-only XA census total of 272: that number is still the correct slot-0 subtotal, but the second slot adds 195. See docs/XA_SELECTOR_MANIFEST.md and docs/SEQ_HANDLE_CONFIG_13DB4.md §34.
 - Bounds: only 34 static main families are scanned, not optional objects; stored commands are not proof every block executes; opcode-3 has the +0x3A==2 skip guard. Selector 28 reachability is narrowed for this corpus but not globally closed.
 - Next: trace optional-object code-byte list through the 12 candidate records at descriptor+4 (marker +0x56, pointer +0x7C), enumerate those objects' command families, then classify opcode-1 event indices and continue the independent resource-3 command-pool path. Do not reopen closed VAG-to-SSA, VAB mappings, or the Russian font pipeline.
+
+## 2026-12-10 handoff — optional command families included in the tuple census
+
+- Correction to the previous “Next”: the optional-record bridge and its 19 map keys were already resolved in `XA_SELECTOR_MANIFEST.md` §“Optional-record bridge is now closed”. Do not repeat their producer analysis.
+- Combined the 34 main-list primary code bytes with the 19 optional-template keys. Their union is 38 unique values; four are optional-only: 00, 02, 03, 2A → resource pairs 109/10A, 10D/10E, 10F/110, 15D/15E.
+- Expanded `tools/japanese/scan_seq_command_tuples.py` to scan all 38 companion resources. Every resource passed validation of all 64 block offsets, headers, record counts, and boundaries.
+- Full original EPICA corpus: 18,828 command records / 37,656 tuple positions; opcode 1 = 3,224 (2,808 slot 0 / 416 slot 1); opcode 1 event parameter 0x1C = 0; opcode 3 = 525 (305 slot 0 / 220 slot 1). All opcode-3 operands fit selector IDs 0..56.
+- Four optional-only families add 2,051 records, 357 opcode-1 tuples and 58 opcode-3 tuples. Main families 0C and 2C each have two opcode-3 tuples in their second slot; their first-slot-only count remains zero.
+- Detailed audit and per-family table: `docs/SEQ_OPTIONAL_COMMAND_TUPLE_AUDIT_2026-12-10.md`. Technical summary: `docs/SEQ_HANDLE_CONFIG_13DB4.md` §35.
+- Bounds: these are all 38 values from the enumerated static main descriptors and 29 direct optional six-byte-template callsites. Indirect/dynamically synthesized values and runtime reachability of each block remain open. Stored tuples are not proof of execution; opcode 3 has its parent-object +0x3A == 2 skip guard.
+- Next evidence target: trace how interpreter block selectors reach `0x8006F338` (fixed IDs 3/4; command-derived IDs; per-object table at +0x14D8) and map reachability conditions over the 64 blocks. Keep block IDs distinct from XA selector IDs and DSE event indexes. Do not repeat optional-list construction, VAG-to-SSA, VAB mappings, or the completed Russian font pipeline.
