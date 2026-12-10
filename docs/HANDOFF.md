@@ -4329,3 +4329,13 @@ This supersedes CP932_Russian_Font_Photoshop_Pack_FULLGRID.zip and every earlier
 - Direct callers: `0x800326A0`, `0x80032964`, `0x80032B9C`, `0x80032F34`, `0x80033580`.
 - **Next:** trace `0x800336E0` from its entry and each branch: timer comparison, retry count limit, I_MASK masking, DMA2 stop, DPCR, GP1 reset sequence, and return values. Do not infer the physical duration represented by `0xF0` until Timer 1 mode/clock initialization is traced.
 
+
+
+## 2026-12-11 handoff — GPU timeout/recovery branch closed
+
+- `0x800336E0` is a GPU timeout checker/recovery routine, identified by its exact diagnostic `GPU timeout:que=%d,stat=%08x,chcr=%08x,madr=%08x`.
+- It compares Timer 1 delta to `0x8005C3B0`, increments `0x8005C3B4`, and recovers if the deadline expires or old count exceeds `0x000F0000`.
+- Recovery: save/mask I_MASK; clear `0x8005C3A0/3A4`; write `0x401` to DMA2 CHCR; set DPCR DMA2 enable bit; GP1(02h) acknowledge IRQ; GP1(01h) reset command buffer; restore I_MASK; return `-1`. Normal path returns `0`.
+- The GP1 writes are not a full GPU reset. Exact register values, instruction ranges, queue log arguments, and 11 direct callers are in audit §7.15.
+- **Next:** trace producers/consumers of `0x8005C39C`, `0x8005C3A0`, and `0x8005C3A4` (especially the six-bit queue difference in the timeout log); then inspect caller loops around the 11 `0x800336E0` callsites. Continue toward the remaining backend queue helper contracts and Timer 1 configuration.
+

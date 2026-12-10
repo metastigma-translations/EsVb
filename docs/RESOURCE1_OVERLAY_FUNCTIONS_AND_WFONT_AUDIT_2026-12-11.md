@@ -417,7 +417,7 @@ PS-X EXE file-to-VA mapping is `VA = 0x80010000 + (file_offset - 0x800)`.
 
 - Entry: `0x80032F10`, PS-X EXE file offset `0x23710`; return: `0x800331B8`, delay slot `0x800331BC`.
 - The DrawOTag wrapper supplies `a0=0x80032E74` (callback), `a1=OT tail`, `a2=0`, `a3=0`.
-- The method saves these as `s3=callback`, `s0=OT tail`, `s1=0`, and `s2=0`. It performs queue/availability checks and calls helpers `0x800336AC` and `0x800336E0`; their internal queue contracts remain open. It also calls `0x800422AC`, now identified as a 16-bit I_MASK read/replace helper (see §7.13).
+- The method saves these as `s3=callback`, `s0=OT tail`, `s1=0`, and `s2=0`. It initializes the shared timer window through `0x800336AC` (§7.14) and polls the GPU queue/recovery helper `0x800336E0` (§7.15). It also reaches the 16-bit I_MASK read/replace helper `0x800422AC` (§7.13) on its recovery branch.
 - At `0x80033010–0x80033018`, it sets `a0=s0` (the OT tail), calls `s3` through `jalr` at `0x80033014`, and sets `a1=s2=0` in the delay slot. The callback is therefore invoked with `(OT tail, 0)`.
 - The routine then continues its queue bookkeeping and returns a masked queue-index difference. The queue-slot state machine is still a separate open target; this is not treated as a software traversal of OT packet links.
 
@@ -443,7 +443,7 @@ The MMIO address/value interpretation matches the PlayStation GPU/DMA register d
 
 **Confirmed:** Resource-1 W_FONT sprite and texture-page packets are linked into the selected OT; Resource-1 submits the two OT objects through EXE `0x80035250`; `0x80031690` dispatches to static method `0x80032F10` with callback `0x80032E74`; the method calls that callback with the OT tail; and the callback programs GP1 plus DMA2 MADR/BCR/CHCR for GPU linked-list mode.
 
-**Still open:** internal contracts and synchronization within `0x800336AC`, `0x800336E0`, and the other queue helpers called by `0x80032F10`; the full lifecycle/priority policy of DPCR beyond the confirmed DMA2 enable-bit set; runtime values for OT depth and exact backing-buffer allocation; whether the alternating OT selector also controls display-buffer flipping; and the named UI screens/messages represented by the Resource-1 callsites. The I_MASK read/replace operation is documented in §7.13. GPU hardware, rather than an additional CPU-side packet walker at this point, consumes the linked list.
+**Still open:** queue-cursor producer/consumer semantics and synchronization across other queue helpers called by `0x80032F10`; the Timer 1 mode/clock calibration behind the `0xF0` delta; the full DPCR priority policy beyond enabling DMA2 in the recovery path; runtime values for OT depth and exact backing-buffer allocation; whether the alternating OT selector also controls display-buffer flipping; and the named UI screens/messages represented by the Resource-1 callsites. The I_MASK read/replace operation is documented in §7.13, the timer window in §7.14, and the GPU timeout/recovery branch in §7.15. GPU hardware, rather than an additional CPU-side packet walker at this point, consumes the linked list.
 
 
 
@@ -485,10 +485,55 @@ Resource-1's DrawOTag backend method calls `0x800336AC` before the queue path. T
 - For this negative argument, `0x80041F10` takes its direct-return path: it reads the pointer at global `0x80061DB0` (original data at file offset `0x525B0`) which equals `0x1F801110`, the PS1 Timer 1 COUNT register; obtains a stable counter sample; subtracts the low-16-bit baseline at global `0x80061DB4`; masks the result to 16 bits; and returns it in `v0`. The timer register identity and its H-blank clock source are documented by [PSX-SPX — Timers](https://psx-spx.consoledev.net/ps1/system/timers/).
 - `0x800336BC` adds `0xF0` to the returned 16-bit delta and `0x800336C4` stores the result at global `0x8005C3B0` (file offset `0x4CBB0`).
 - `0x800336CC` clears global `0x8005C3B4` (file offset `0x4CBB4`) to zero.
-- The consumer `0x800336E0` calls the same `0x80041F10(-1)` and compares its result with `0x8005C3B0`; it increments `0x8005C3B4` while the deadline has not expired, and enters its recovery branch when the deadline has passed or the count cap is exceeded. This identifies the stored value as a timer-delta threshold and the cleared value as the associated retry/iteration counter; the complete branch and recovery effects are detailed in §7.15.
+- The consumer `0x800336E0` calls the same `0x80041F10(-1)` and compares its result with `0x8005C3B0`; it increments `0x8005C3B4` while the deadline has not expired, and enters its GPU timeout/recovery branch when the deadline has passed or the count cap is exceeded. Exact branches, diagnostic arguments, register writes and return values are detailed in §7.15.
 - Direct EXE JAL callers of `0x800336AC` in the original image: `0x800326A0`, `0x80032964`, `0x80032B9C`, `0x80032F34`, and `0x80033580`.
 
 **Confirmed:** `0x800336AC` samples the Timer 1-based elapsed counter through `0x80041F10(-1)`, sets a deadline at current delta + `0xF0`, and resets the associated retry/iteration count to zero.
 
 **Open:** the exact unit/elapsed-time calibration of the Timer 1 delta (its counter source can be configured through Timer 1 mode); why callers share this timing state; and how each caller's work loop interacts with `0x800336E0`.
+
+
+
+### 7.15 0x800336E0 GPU timeout detection and recovery
+
+Function `0x800336E0` consumes the Timer 1 delta/deadline initialized by §7.14. Its own diagnostic string explicitly names the failure as a GPU timeout, and the recovery path stops DMA2, acknowledges the GPU IRQ, resets the GP0 command buffer, and restores the previous interrupt mask.
+
+#### 7.15.1 Deadline and retry-count checks
+
+- Entry `0x800336E0`, return `0x8003381C`, delay slot `0x80033820`; PS-X EXE file offset `0x23EE0`.
+- At `0x800336E8`, it calls `0x80041F10` with `a0=-1` supplied in the delay slot at `0x800336EC`.
+- It loads global `0x8005C3B0` at `0x800336F4`; `slt` at `0x800336FC` and branch `0x80033700` test whether the stored deadline is less than the current 16-bit Timer 1 delta. If so, it jumps directly to the recovery block at `0x80033734`.
+- If the time limit has not expired, it loads the pre-increment value from global `0x8005C3B4`, increments it, and stores the incremented value back at `0x80033720`.
+- The limit constant is `0x000F0000`: the `lui $2,0xF` at `0x80033724` forms that value, and `slt $2,$2,$4` at `0x80033728` checks whether the **old** counter value exceeds `0x000F0000`. If it does not, branch `0x8003372C` goes to the normal return block `0x80033810`; if it does, execution falls through to recovery. Thus the counter is a secondary bounded-poll guard, not a `0xF000` limit.
+- Normal path returns `v0=0` at `0x80033810`. Recovery path sets `v0=-1` in the delay slot of the jump at `0x8003380C`, then returns through the common epilogue. This matches direct callers that branch on nonzero as an error/recovery result.
+
+#### 7.15.2 Timeout diagnostic
+
+- Diagnostic format string: VA `0x80011F1C`, file offset `0x271C`: `GPU timeout:que=%d,stat=%08x,chcr=%08x,madr=%08x\n`.
+- Recovery code at `0x80033734–0x80033780` loads:
+  - queue/cursor difference: global `0x8005C39C` minus global `0x8005C3A0`, masked to 6 bits (`& 0x3F)) in the delay slot at `0x80033780`;
+  - GPU status: 32-bit read through global `0x8005C37C` → `0x1F801814`;
+  - DMA2 channel control: read through global `0x8005C388` → `0x1F8010A8`;
+  - DMA2 memory address: read through global `0x8005C380` → `0x1F8010A0`, saved at stack+0x10 as the fourth argument.
+- It calls the logger/formatting entry `0x80030310` at `0x8003377C` with the format string and these four values. This is direct evidence that the branch treats the condition as a GPU timeout and records the queue position, GPUSTAT, DMA2 CHCR and DMA2 MADR.
+
+#### 7.15.3 DMA/GPU recovery and interrupt-mask restoration
+
+1. At `0x80033784`, it calls `0x800422AC` with `a0=0`; §7.13 establishes that this saves the old I_MASK and writes zero to `0x1F801074`. The old mask is stored at global `0x8005C3AC` at `0x800337A0`.
+2. It clears global `0x8005C3A0`, then copies the resulting zero to global `0x8005C3A4`. These are queue-state words; their producer/consumer names remain open.
+3. It writes `0x00000401` to DMA2 CHCR via `0x8005C388` → `0x1F8010A8` at `0x800337B8`. This is a CHCR write, not a DPCR write.
+4. It reads DPCR via `0x8005C398` → `0x1F8010F0`, ORs `0x00000800`, and writes the result at `0x800337D4`. This sets the DMA2 enable bit while preserving the other current DPCR bits.
+5. It writes `0x02000000` to GP1 (`0x1F801814)) at `0x800337E4`: GP1(02h), acknowledge GPU IRQ1.
+6. It writes `0x01000000` to GP1 at `0x800337F4`: GP1(01h), reset command buffer / clear FIFO and CLUT cache. This is **not** GP1(00h) full GPU reset.
+7. At `0x80033800`, it reloads the saved I_MASK from `0x8005C3AC` and calls `0x800422AC` to restore it.
+
+The GP1 command meanings are cross-checked against [PSX-SPX — GPU Display Control Commands](https://psx-spx.consoledev.net/graphicsprocessingunitgpu/) and the [PS1 Wiki GP1 command table](https://psx.wiki/hardware/gpu/gp1/).
+
+#### 7.15.4 Direct callers and boundary
+
+An aligned-word scan of the original PS-X EXE finds eleven direct JAL callers of `0x800336E0`: `0x800326CC`, `0x80032A4C`, `0x80032C80`, `0x80032D2C`, `0x80032F44`, `0x80033598`, `0x800335CC`, `0x8003391C`, `0x80033A08`, `0x80033AFC`, and `0x80033C4C`.
+
+**Confirmed:** a Timer 1 delta past the stored limit or a retry counter already greater than `0x000F0000` triggers the diagnostic GPU-timeout branch; it logs queue/status/CHCR/MADR, saves and masks I_MASK, normalizes two queue-state words, writes DMA2 CHCR `0x401`, enables DMA2 in DPCR, acknowledges GPU IRQ1, resets the GPU command buffer, restores I_MASK, and returns `-1`. The non-timeout path returns zero.
+
+**Open:** meanings and writer/reader roles of queue-state globals `0x8005C39C`, `0x8005C3A0`, and `0x8005C3A4`; complete DPCR priority policy and other writers; Timer 1 mode/clock configuration and the physical duration represented by `0xF0`; caller-specific queue behavior and the remaining helper routines.
 

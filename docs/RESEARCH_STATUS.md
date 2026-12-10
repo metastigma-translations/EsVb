@@ -4585,3 +4585,14 @@ Detailed evidence and instructions: `docs/RUSSIAN_FONT_SUPPORT.md` §17 and `doc
 - Hardware timer identity checked against PSX-SPX Timer 1 documentation; detailed evidence in technical audit §7.14.
 - **Open:** exact timer unit/calibration and caller-level use of the shared deadline; full `0x800336E0` branch/recovery state and any other queue state fields.
 
+
+
+## 2026-12-11 checkpoint: 0x800336E0 GPU timeout recovery traced
+
+- Function `0x800336E0` samples the same Timer 1 delta used by `0x800336AC`; compares it against deadline global `0x8005C3B0`; and increments global `0x8005C3B4`. Timeout branch is taken when current delta exceeds the stored deadline or the old counter exceeds `0x000F0000` (not `0xF000)).
+- The diagnostic at VA `0x80011F1C` / file offset `0x271C` is exactly `GPU timeout:que=%d,stat=%08x,chcr=%08x,madr=%08x\n`. The call supplies queue difference `(0x8005C39C-0x8005C3A0)&0x3F`, GPUSTAT, DMA2 CHCR and DMA2 MADR.
+- Recovery masks interrupts with `0x800422AC(0)`, saves/restores I_MASK via `0x8005C3AC`, clears queue globals `0x8005C3A0` and `0x8005C3A4`, writes `0x401` to DMA2 CHCR (`0x1F8010A8`), ORs `0x800` into DPCR (`0x1F8010F0`), sends GP1(02h) acknowledge GPU IRQ, then GP1(01h) reset command buffer. It does **not** issue GP1(00h) full GPU reset.
+- Return values: healthy path `0`; recovery path `-1`. Direct JAL callers (11): `0x800326CC`, `0x80032A4C`, `0x80032C80`, `0x80032D2C`, `0x80032F44`, `0x80033598`, `0x800335CC`, `0x8003391C`, `0x80033A08`, `0x80033AFC`, `0x80033C4C`.
+- Technical evidence: audit §7.15; GP1 command identifiers cross-checked against PSX-SPX.
+- **Open:** queue-state meanings for globals `0x8005C39C/3A0/3A4`, Timer 1 setup/calibration, DPCR priority lifecycle, and caller-specific queue behavior.
+
