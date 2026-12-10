@@ -1,10 +1,10 @@
 #!/usr/bin/env python3
 """Audit both three-byte command slots in resource-1 32-byte records.
 
-Reads the 34 static main-object companion resources (n+1) listed in
-docs/XA_SELECTOR_MANIFEST.md. It follows each resource's third root word to
-its 64-entry block-offset table, validates every block/record boundary, then
-examines command slots at record offsets 0x1A and 0x1D.
+Reads the union of 34 static main-object families and 19 optional-template
+families (38 unique primary-map code bytes) documented in
+docs/XA_SELECTOR_MANIFEST.md. It validates each companion resource's 64-block
+table and every record boundary, then scans both command slots.
 """
 from __future__ import annotations
 
@@ -16,9 +16,11 @@ import struct
 from collections import Counter
 from pathlib import Path
 
-# (main-list code byte, first resource n, expected record count from manifest)
+# (primary-map code byte, first raw resource n, expected command-record count)
+# Union: 34 main descriptor values + the four optional-only values 00, 02, 03, 2A.
 CODE_FAMILIES = (
-    (0x01, 0x10B, 487), (0x04, 0x111, 525), (0x05, 0x113, 525),
+    (0x00, 0x109, 550), (0x01, 0x10B, 487), (0x02, 0x10D, 462),
+    (0x03, 0x10F, 525), (0x04, 0x111, 525), (0x05, 0x113, 525),
     (0x06, 0x115, 525), (0x07, 0x117, 525), (0x08, 0x119, 525),
     (0x09, 0x11B, 453), (0x0A, 0x11D, 465), (0x0B, 0x11F, 525),
     (0x0C, 0x121, 321), (0x0D, 0x123, 525), (0x0F, 0x127, 514),
@@ -28,7 +30,8 @@ CODE_FAMILIES = (
     (0x1B, 0x13F, 620), (0x1C, 0x141, 466), (0x1D, 0x143, 526),
     (0x1E, 0x145, 344), (0x1F, 0x147, 525), (0x20, 0x149, 525),
     (0x21, 0x14B, 526), (0x22, 0x14D, 528), (0x25, 0x153, 526),
-    (0x26, 0x155, 525), (0x2B, 0x15F, 525), (0x2C, 0x161, 321),
+    (0x26, 0x155, 525), (0x2A, 0x15D, 514),
+    (0x2B, 0x15F, 525), (0x2C, 0x161, 321),
     (0x2D, 0x163, 525),
 )
 BLOCKS = 64
