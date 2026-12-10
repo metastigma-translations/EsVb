@@ -4486,3 +4486,12 @@ Detailed evidence and instructions: `docs/RUSSIAN_FONT_SUPPORT.md` §17 and `doc
 - Full report: `docs/SEQ_MAP_CELL_D3A_AUDIT_2026-12-10.md`; technical §37. Commits: scanner `ef29f438ef40f2928a0930daa4f653b7945502fc`; tests `04a877132e5d75822740908bbcfb4097cd14bb0f`; CI filter `87153fcc6932607bf12e592c398bd8cc818c7d29`; audit report `6d08bdaf495a3b2a06a01a4bd58dad380eb6ef04`.
 - CI run [48639847470](https://github.com/metastigma-translations/EsVb/actions/runs/48639847470) passed on Windows and Ubuntu (Python 3.11).
 - Open: semantic names of descriptor modes 0..3 and the runtime writers/updaters of state coordinates +0x18C/+0x18E. The static audit proves only the actual map-cell code and output domains; it does not claim every cell becomes current.
+
+## 2026-12-10 persistence audit for the reported map-cell batch
+
+- Persisted: boot map load/copy path, type-6 EPICA resource decode via 0x800148FC, current cell pointer helper 0x80080F10, cell[0] signed lookup, boot pointer table 0x80059658, 56 descriptor rows, 12-byte per-row lookups, 10-byte cells at state+0x469C, full 56-row/19,060-cell census and D+0x3A histogram. See `SEQ_MAP_CELL_D3A_AUDIT_2026-12-10.md`, technical §37.
+- Persisted: D+0x3A's correct identity as input descriptor D+0x3A rather than a parent-object/header field; distinction from unrelated +0x3A store through 0x800665B8; resource-1 consumer branches and block/transition-array paths. See `SEQ_BLOCK_REACHABILITY_2026-12-10.md`, technical §§36–37.
+- Persisted: command tuple scan for 38 main/optional resource families, opcode 1/3/20 counts, map scanner implementation, regression tests and workflow; CI run 48639847470 passed Windows and Ubuntu.
+- Not yet explicitly persisted: the raw `boot.dis` line-range bookmark 7190–7470; detailed function-specific disassembly/call boundary/effects for 0x8006DF88 and 0x8006DDC4; the map/resource-6-specific role of 0x8006D010; and an explicit Resource-3 image attribution for runtime helper 0x80080F10. Do not label these as completed in the handoff yet.
+- Terminology boundary: lookup data is saved as a 56-pointer table of 12-byte row-specific arrays; `cellClass` is not yet a proven original engine symbol.
+- The complete 56-row corpus census was run against supplied original EXE/EPICA with recorded hashes. GitHub Actions tests synthetic parser/command fixtures; they do not bundle the original copyrighted game binaries.
