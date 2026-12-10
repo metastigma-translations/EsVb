@@ -380,3 +380,41 @@ The archived importer was executed against the supplied original archive, not ju
 - The original `EPICA.BIN` and original unpacked work directory were not modified.
 
 This proves the 12×13-to-26-byte ID5 insertion, outer repack and re-unpack validation on the actual original container. It does **not** validate the visual quality of the 16×15-to-12×13 reduction or in-game glyph appearance; the synthetic patterns were used only to test the insertion pipeline.
+
+
+## 16. 2026-12-10 runtime rendering audit — Cyrillic pen advance
+
+The original `SLPS_014.65` was disassembled directly. The Cyrillic path does **not** use zero-valued per-character metrics and does **not** overprint the letters. The relevant branch in `0x8001EDF4` assigns a fixed 12-pixel advance to all 66 target CP932 indices.
+
+### Confirmed instruction path
+
+1. `0x8001F1CC` reads the CP932 lead/trail pair and calls `0x8001EDF4`. For lead byte `0x84`, the resulting lookup index is 564–596 or 612–644.
+2. `0x8001EDF4` expands the 12×13 1bpp bitmap and writes the current pen coordinates into the next draw record:
+   - `0x8001EFF0–0x8001EFF8`: descriptor current X (`+0x18`) → draw record `+0`.
+   - `0x8001F000–0x8001F008`: descriptor current Y (`+0x1A`) → draw record `+2`.
+3. Advance selection is at `0x8001F00C–0x8001F074`. The branch-delay slots are material and must be read as MIPS delay slots:
+   - If descriptor `+0x20` is nonzero **and** lookup index is below 462, the delay slot at `0x8001F020` supplies advance 8.
+   - Otherwise, the code checks `index < 752` and, in the delay slot at `0x8001F02C`, checks `index < 280`.
+   - Only indices **below 280** branch to `0x8001F040` and read a variable advance byte from the relocated pointer at font header `+8`, indexed by the character index.
+   - Indices 280 and above take the fixed-width path at `0x8001F038–0x8001F03C`, whose delay slot sets `$t2 = 12`. Indices 752 and above also take this 12-pixel path.
+4. Descriptor `+0x2A` is then added to the chosen advance at `0x8001F074–0x8001F080`. Both actual ID5 renderer initializers set this field to zero:
+   - `0x800166D8`: `sh $zero, 42($a0)`.
+   - `0x800194B0`: `sh $zero, 42($a0)`.
+
+### Result for Russian
+
+All target indices are in the range 564–644. They are therefore above the variable-width threshold 279 and below 752. The selected advance is **12 + 0 = 12 pixels per Russian character**.
+
+This applies whether descriptor `+0x20` is zero or nonzero: the optional fixed-8 branch only applies below index 462, while every Russian target index is at least 564. Both observed ID5 renderer instances set `+0x20=0` in any case.
+
+The draw-record templates are initialized with width 12 and height 14 at `0x8001E784–0x8001E790`. Thus the sprite cell is 12 pixels wide and the pen advances exactly 12 pixels. Russian letters are **full-width/monospaced at the Japanese 12-pixel cell width**, not separated by an additional gap. At the observed 320-pixel text-line span, this corresponds to 26 complete 12-pixel cells per line before wrapping.
+
+### Consequence for the existing importer
+
+The existing bitmap-only importer is sufficient for horizontal placement. It must continue to preserve the relocated 280-byte variable-width table at `0xD418–0xD527`; the Russian indices do not read that table. There is no need to write per-letter advances into the secondary map or add a new width table for this CP932 block.
+
+The earlier possible interpretation that indices 564–644 read zero width bytes was a branch-direction error. The `index < 280` condition is evaluated in the delay slot of the preceding branch; it is the **only** condition that enters the variable-width load. Do not patch the zero bytes in the secondary map to solve spacing.
+
+### Verification boundary
+
+This is an instruction-level result from the supplied original executable and direct resource bytes. The synthetic EPICA repack test proves container/resource structure only; actual Cyrillic bitmap appearance, baseline, kerning-by-artwork, and line wrapping still require a game/emulator test once real glyph pixels are inserted. A proportional Russian font would require a separate renderer change; the current original-game path deliberately gives these CP932 indices a 12-pixel full-width advance.
