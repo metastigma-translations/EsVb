@@ -3978,3 +3978,13 @@ This supersedes CP932_Russian_Font_Photoshop_Pack_FULLGRID.zip and every earlier
 - 0x8004A9E4 stores the A1 value in BA70+0x13*i and A0 in BA64+0x13*i; therefore BA70=VAG number, BA64=ToneAttr ordinal.
 - Corrected technical proof: docs/SEQ_HANDLE_CONFIG_13DB4.md, §24. Progress remains 70.8% / 75.5%.
 - **Next:** prove ProgramAttr+0x08/BA5F's role and trace the 0x36-byte cache-row producer; then finish caller arguments for 0x80048974.
+
+
+## 2026-12-10 durable resume point — five VAB attribute-access calls mapped
+
+- All five direct JALs to 0x80048974 are mapped in §25: 0x80020DB8, 0x80020E4C, 0x80020EFC, 0x80020F30, 0x800212B8.
+- 0x80048974 consumes A0=VAB handle index, A1=ProgramAttr ordinal, A2=ToneAttr ordinal (stored BA64), A3=input key (stored BA5A); fifth stack arg is zero at every site; args6/7 feed further scalar calculations.
+- The callsite-specific lookup arrays and mode branches are documented in §25. 0x80020D38 callers 0x8001BE28/0x8001C140 both supply -1/-1 scalar overrides; 0x8002124C has numerous callers using a default value from 0x8006AB88 when its input is -1.
+- No direct incoming call or literal pointer to wrapper 0x80020E78 was found; keep its dispatcher unresolved.
+- Progress remains 70.8% VAB/SEQ and 75.5% normalized aggregate.
+- **Next:** identify lookup-table initializers and writer of 0x8006B260's 0x36-byte cache records; then test semantics of signed ProgramAttr+0x08 group offset. Do not reopen closed VAG-to-SSA.

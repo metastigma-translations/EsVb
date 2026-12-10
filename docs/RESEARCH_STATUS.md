@@ -4205,3 +4205,14 @@ New detail appended to docs/SEQ_HANDLE_CONFIG_13DB4.md.
 - The previous BA5F+i / BA5A+i description is superseded. Full proof: docs/SEQ_HANDLE_CONFIG_13DB4.md, §24 (corrected).
 - Progress unchanged: VAB/SEQ 70.8%, normalized aggregate 75.5%; denominator unchanged.
 - **Next:** identify semantics of ProgramAttr+0x08 / BA5F, trace producer of cached 0x36-byte rows, then map five direct 0x80048974 call sites. Do not reopen VAG-to-SSA.
+
+
+## 2026-12-10 SEQ follow-up — five 0x80048974 call sites mapped
+
+- Callee signature roles confirmed: A0 VAB handle index; A1 ProgramAttr ordinal (ProgramAttr base + 0x10*A1); A2 ToneAttr ordinal stored as BA64; A3 input key stored as BA5A. Caller stack arg5 is zero at all five direct JAL sites; args6/7 are passed through to the routine's scalar calculations.
+- Direct sites: 0x80020DB8 (lookup pair 0x8006AA5C+2*selector, key 0x3C); 0x80020E4C (pair 0x8006AA8C+2*selector, key byte 0x8006AAF4+selector, with -1 scalar fallback from 0x8006AAD0+selector); 0x80020EFC (pair 0x8006AB18+2*selector, key 0x3C); 0x80020F30 (constant ProgramAttr/ToneAttr ordinals 0x17/1, key 0x3C, only selector==3); 0x800212B8 (pair 0x8006AB68+2*selector, key byte 0x8006AB7C+selector).
+- Wrappers 0x80020D38 and 0x80020E78 use handle slot [0x8006659C]; wrapper 0x8002124C uses [0x800665B0]. All pass fifth stack arg zero.
+- 0x80020D38 is called at 0x8001BE28 and 0x8001C140; both pass selector from $23 and -1/-1 for scalar args. 0x8002124C has many callers (e.g. 0x8001A63C selector5, 0x8001ACC0 selector0, 0x8001AD94 selector2, 0x8001B070 selector0), passing -1 as override and letting its table supply the value.
+- No direct JAL or literal pointer occurrence for 0x80020E78 was found in the executable image; its incoming dispatch remains open.
+- Evidence: docs/SEQ_HANDLE_CONFIG_13DB4.md, §25. Progress unchanged at 70.8% VAB/SEQ and 75.5% normalized aggregate; denominator unchanged.
+- **Next:** trace producers for the lookup tables and 0x36-byte cache rows, then analyze ProgramAttr+0x08 semantics. Do not reopen VAG-to-SSA.

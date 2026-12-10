@@ -1289,3 +1289,77 @@ Section §23 remains a distinct reload route: 0x8004C014 copies byte +0x16 of it
 **Correction:** the preceding version of §24 incorrectly described BA5F and BA5A as arrays indexed by i. The machine code holds both source pointers constant during the loop. The correct formula is 16*s8[BA5F]+i, and the fixed input key is s8[BA5A].
 
 **Next:** trace ProgramAttr+0x08/BA5F semantics and the writers of the cached 0x36-byte records; then map each 0x80048974 caller. Do not reopen §22's closed VAG-to-SSA chain.
+
+
+## 25. Direct 0x80048974 callers: argument sources and dispatch modes (2026-12-10)
+
+A full text disassembly search finds five direct JAL sites to 0x80048974: 0x80020DB8, 0x80020E4C, 0x80020EFC, 0x80020F30 and 0x800212B8. Their argument roles are consistent with the routine body.
+
+### 25.1 Callee argument roles
+
+At 0x80048974:
+- A0 is passed to 0x8004D234 as the VAB handle index.
+- A1 is passed as the ProgramAttr ordinal; 0x8004D234 selects ProgramAttr record base + 0x10*A1.
+- A2 is stored at BA64 (0x80048A28) and is the selected ToneAttr ordinal / low-order record index.
+- A3 is stored at BA5A (0x80048A1C); 0x8004CBA4 compares this input key against ToneAttr+0x06/+0x07.
+- Caller stack argument 5 is loaded from caller SP+0x10, saved in $23, and stored at BA5B. All five direct call sites set it to zero.
+- Caller stack arguments 6 and 7 are loaded from caller SP+0x14/+0x18 into $16/$17. The routine uses them in its subsequent scaling/derived-field calculations; their semantic labels are not assigned here.
+
+This makes the first four arguments concrete: handle slot, ProgramAttr index, ToneAttr ordinal, and key byte. It does not infer a semantic name for the two trailing scalar arguments.
+
+### 25.2 Call site 0x80020DB8
+
+Wrapper 0x80020D38, branch when [0x8006659E] == 0 and selector A0 < 0x18:
+- A0 = halfword [0x8006659C] (handle slot).
+- A1/A2 = bytes at [0x8006AA5C + 2*selector] and +1.
+- A3 = 0x3C.
+- stack arg5 = 0; stack args 6/7 = sign-extended wrapper inputs A1/A2.
+
+The wrapper is called directly at 0x8001BE28 and 0x8001C140. Both call sites pass selector in A0 and -1/-1 in wrapper A1/A2. The selector at 0x8001BE28 is the value prepared in $23 at 0x8001BDEC; the equivalent $23 path is used at 0x8001C140.
+
+### 25.3 Call site 0x80020E4C
+
+The same wrapper 0x80020D38 has a second branch when [0x8006659E] == 1 and selector A0 < 0x22:
+- A0 = [0x8006659C].
+- A1/A2 = bytes from [0x8006AA8C + 2*selector] and +1.
+- A3 = byte [0x8006AAF4 + selector].
+- stack arg5 = 0.
+- stack args 6/7 = sign-extended wrapper inputs. If either is -1, the wrapper replaces that input with byte [0x8006AAD0 + selector] before the call.
+
+The two direct incoming calls to the wrapper remain 0x8001BE28 and 0x8001C140; this second call site is a mode-dependent branch within it.
+
+### 25.4 Call sites 0x80020EFC and 0x80020F30
+
+Wrapper 0x80020E78 reaches these only in mode [0x8006659E] == 0:
+- At 0x80020EFC, it requires selector A0 < 7; A0 = [0x8006659C], A1/A2 = bytes from [0x8006AB18 + 2*selector] and +1, A3 = 0x3C, stack arg5 = 0, and stack args 6/7 are sign-extended wrapper A1/A2.
+- At 0x80020F30, a second attribute lookup is performed only when the wrapper selector equals 3. A0 = [0x8006659C], A1 = 0x17, A2 = 1, A3 = 0x3C, stack arg5 = 0, and stack args 6/7 are the same sign-extended wrapper A1/A2.
+
+No direct JAL to 0x80020E78, nor a literal 32-bit pointer to it, was found in the executable image. Its incoming dispatch source is therefore still open; the two contained 0x80048974 call sites and their branch conditions are confirmed.
+
+### 25.5 Call site 0x800212B8
+
+Wrapper 0x8002124C calls 0x80048974 when selector A0 < 8:
+- A0 = halfword [0x800665B0] (handle slot).
+- A1/A2 = bytes from [0x8006AB68 + 2*selector] and +1.
+- A3 = byte [0x8006AB7C + selector].
+- stack arg5 = 0.
+- stack args 6/7 both equal the selected value in $8: wrapper A1 unless it is -1, in which case $8 is loaded from [0x8006AB88 + selector].
+
+This wrapper has numerous direct callers; examples include 0x8001A63C (selector 5, input -1), 0x8001ACC0 (selector 0, input -1), 0x8001AD94 (selector 2, input -1) and 0x8001B070 (selector 0, input -1). The caller-specific table values remain external runtime data and are not decoded by this argument trace.
+
+### 25.6 Confirmed / inferred / open
+
+**Confirmed:**
+- There are five direct JAL sites to 0x80048974 in the executable.
+- The argument roles are handle slot, ProgramAttr ordinal, ToneAttr ordinal, input key, followed by three stack arguments.
+- Every call site supplies zero as stack argument 5.
+- The exact constant and table-derived sources for A1/A2/A3 and the conditional paths are listed above.
+
+**Inferred, not named:** the two stack scalars are additional runtime controls consumed by 0x80048974; their source values are traced, but their high-level meaning is not.
+
+**Open:**
+- The incoming dispatch path for wrapper 0x80020E78.
+- Semantic names and initialization sources for the runtime lookup tables at 0x8006AA5C, 0x8006AA8C, 0x8006AAF4, 0x8006AAD0, 0x8006AB18, 0x8006AB68, 0x8006AB7C and 0x8006AB88.
+- The semantic meaning of stack arguments 6/7.
+
+**Next:** identify the data producers for the lookup tables and the 0x36-byte cache rows read by 0x8004C014; then inspect why ProgramAttr+0x08 is used as a signed group offset. Keep §§21–22's VAG header/sample-start/SSA mapping closed.
