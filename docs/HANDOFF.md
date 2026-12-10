@@ -3840,7 +3840,7 @@ This supersedes CP932_Russian_Font_Photoshop_Pack_FULLGRID.zip and every earlier
 - The two output halfwords remain in 16-byte payload rows: 0x8006B790 + 0x10*index and 0x8006B792 + 0x10*index. Other row halfwords at +0x04/+0x06/+0x08/+0x0A are read by the consumer.
 - 0x8004C474 computes both addresses separately: scaled index for payload writes, unscaled index for flag read/OR 0x03/write. Independent helpers 0x80049610 and 0x80049720 confirm the same layout and validate index < 24.
 - Main consumer 0x8004A204 scans 24 flag bytes from 0x8006B770 (stride 1) and 16-byte payload rows from 0x8006B790 (stride 0x10). It assembles a stack packet based on flag bits 0x01/0x04/0x08/0x10, calls 0x80050524 if action mask nonzero, then clears the selected flag byte.
-- 0x80043064 normally invokes 0x8004A204 at 0x800430A8 before subrecord traversal; global reentry guard 0x8007A9BC bypasses the queue consumer when already set. 0x8004A9AC is the other direct caller of 0x8004A204.
+- 0x80043064 normally invokes 0x8004A204 at 0x800430A8 before subrecord traversal; global reentry guard 0x8006A9BC bypasses the queue consumer when already set. 0x8004A9AC is the other direct caller of 0x8004A204.
 - 0x80050524 reads the packet and writes indexed values through [0x800631E8]=0x1F801C00, the SPU voice-register base. Proven row mappings are VOLL/VOLR, PITCH and SSA; the 0x10 flag's packet offsets remain unresolved.
 - Full evidence: docs/SEQ_HANDLE_CONFIG_13DB4.md, §15.
 - Existing VAB/SEQ progress remains 70.8%, overall normalized aggregate 75.5%; no denominator change.
@@ -3905,4 +3905,14 @@ This supersedes CP932_Russian_Font_Photoshop_Pack_FULLGRID.zip and every earlier
 - Therefore row +0x08/+0x0A are confirmed VAB-derived ADSR1/ADSR2 low-nibble values, and their queue transfer succeeds at the static-code level. Their source VAB record halfwords +0x10/+0x12 still need semantic tracing.
 - Full evidence: docs/SEQ_HANDLE_CONFIG_13DB4.md, §19. VAB/SEQ remains 70.8%, overall normalized aggregate 75.5%; denominator unchanged.
 - **Next:** trace the VAB-derived source records behind pointers 0x8006BA44/0x8006BA50 and determine the source meaning of row +0x08/+0x0A.
+
+
+
+
+## 2026-12-10 correction — SEQ queue re-entry guard effective address
+
+- Verified from 0x80043068/0x8004306C: LUI 0x8007 followed by LW -0x5644 resolves to 0x8006A9BC.
+- 0x800430A0/0x800430A4 writes 1 to that same address before calling 0x8004A204; exit 0x8004329C/0x800432A0 clears it.
+- Therefore the guard is 0x8006A9BC, not 0x8007A9BC. This is separate from slot-base table 0x8006A9C8, queue flags 0x8006B770 and payload rows 0x8006B790.
+- Full instruction-level evidence: docs/SEQ_HANDLE_CONFIG_13DB4.md, §20.
 
