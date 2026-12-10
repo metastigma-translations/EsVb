@@ -165,3 +165,85 @@ Closed: the bit-0x20 handler decrements +0xA0; clears bit 0x20 on negative +0xA0
 Open: scheduler/callback cadence of 0x80043064; names/units for +0x4A/+0x4C/+0x48/+0x58/+0x5A/+0x9C/+0xA0; meaning of derived arrays at 0x8007B770 and 0x8007B790.
 
 Next: trace the upstream registration and indirect invocations of 0x80013B3C/0x80013F50, and the per-index descriptor/table writers consumed by 0x8004C474/0x8004CAEC. Preserve numeric values and field offsets until dataflow proves names.
+
+
+
+## 11. Registered callback path and updater dispatch cadence (2026-12-10)
+
+Input executable used for this pass:
+- SLPS_014.65, PS-X EXE code load base 0x80010000, code size 0x54000.
+- SHA-256: c36a188db515e05cbd86a70b61e787276edfdbcc234e5783dffb7795ba24782a.
+- Resources 476/477 were not re-extracted, rescanned, or reinterpreted in this pass.
+
+### 11.1 Correct function boundaries
+
+The earlier wording that called 0x80013B3C and 0x80013F50 wrapper-function entries was imprecise. Both addresses are JAL instruction addresses inside their owning functions:
+
+- 0x80013B18 is the callback function entry. It checks signed halfword latch 0x80063ABC. If it equals 1, it calls 0x800345F0 at 0x80013B34; regardless of that branch, it calls update traversal 0x80043064 at 0x80013B3C. The delay slot at 0x80013B40 clears latch 0x80063ABC.
+- 0x80013F40 is the second update wrapper entry. It calls 0x80044854 at 0x80013F48, then calls 0x80043064 at 0x80013F50.
+- 0x80043064 still has exactly these two direct base-EXE JAL sites. The owning function for each site is now identified.
+
+### 11.2 Callback pointer installation
+
+Setup function 0x80013B58 has two direct callers, at 0x80012B84 and 0x80012D18. In both initialization paths:
+- the caller first invokes 0x80042C80(0) (0x80012B3C or 0x80012CD0), and 0x80042C80 stores zero to global halfword 0x80062F24;
+- the caller then invokes 0x80013B58 with a0=2, a1=4, a2=2;
+- 0x80013B58 calls 0x80047E24(5) and then passes callback address 0x80013B18 to 0x80047F74 (0x80013BD0, with the address formed in the delay slot at 0x80013BD4).
+
+Because 0x80047E24 reads the value returned by 0x80042C94, and the verified initialization has just set that value to zero, its case-5 path writes 50 to global 0x80062F98 (0x80047EA8–0x80047EC8). It also writes 50 to 0x8007A9B4.
+
+Setter 0x80047F74 uses global word 0x80062FA0 as the stored callback pointer. It compares the new pointer with the existing value and stores the new pointer when they differ (0x80047F74–0x80047F90). Therefore the callback installed by the verified setup path is 0x80013B18, not the interior call-site address 0x80013B3C.
+
+### 11.3 Scheduler registration path selected by mode 50
+
+0x80013C0C calls 0x800476C4; 0x800476C4 calls 0x80047494 with a0=1. One verified caller is 0x80017648, which is followed by the fixed-load routine 0x80017D3C. Other direct callers are 0x8002A32C, 0x8002AA88 and 0x8002E2E4.
+
+For the mode-50 state established above, 0x80047494 follows its <70 branch:
+- it reads 0x80062F98 as 50;
+- divides constant 0x00204CC0 by 50, yielding exactly 42336 (0xA560);
+- increments byte 0x80062FA9 from zero to one;
+- forms slot selector 0xF2000002 and calls 0x800477A4 with a1=42336, a2=0x1000;
+- 0x800477A4 masks the selector to its low halfword, so the selected slot index is 2. It stores 42336 at offset +0x08 of slot 2 in the table pointed to by global pointer 0x80062FBC. For this argument combination it writes 0x0258 (600) at that slot's +0x04 field. These are field values, not assigned time units.
+- 0x80047494 then selects callback wrapper address 0x80047750 and calls thunk 0x80042160 with a0=6, a1=0x80047750 (0x80047688–0x800476A0).
+
+Thunk 0x80042160 loads the runtime function-table pointer from global 0x80062EA4, reads the function pointer at table offset +0x08, and invokes it with jalr (0x80042160–0x80042188). Thus the registration call's observed arguments are ID 6 and callback 0x80047750, but the actual API implementation is supplied dynamically through 0x80062EA4; its name and clock basis are not present as a static target in this EXE.
+
+### 11.4 Alternating callback wrapper
+
+0x80047750 reads global word 0x80062FAC:
+- when it is zero, the function writes 1 and returns without calling the stored callback;
+- when it is nonzero, it loads the callback pointer from 0x80062FA0, calls it indirectly at 0x80047780, and clears 0x80062FAC in the jalr delay slot.
+
+Therefore 0x80047750 calls the installed 0x80013B18 on every other invocation of the registered wrapper, with phase determined by the current latch value. On each such callback, 0x80013B18 calls 0x80043064 exactly once; its optional 0x800345F0 call is controlled separately by latch 0x80063ABC.
+
+0x80047704 is a distinct alternative dispatcher: it optionally calls the pointer stored at 0x80062FA4, then calls the pointer at 0x80062FA0. It is not the callback selected by the verified mode-50 branch above.
+
+### 11.5 Independent synchronous update route
+
+The second owner function 0x80013F40 is not the registered 0x80047750 callback. It has five direct base-EXE callers:
+- 0x80012C38
+- 0x80017784
+- 0x8002A394
+- 0x8002AB3C
+- 0x8002E35C
+
+Each direct invocation executes 0x80044854 and then 0x80043064. These are additional update-traversal invocations independent of the alternating callback route. The exact upstream timing of those five caller contexts is not established by this trace.
+
+### 11.6 What is now established, and what remains open
+
+Established:
+- The callback stored at 0x80062FA0 is 0x80013B18.
+- The verified setup path configures slot index 2 with field +0x08 = 42336 and field +0x04 = 600, then registers wrapper 0x80047750 using API-table thunk ID 6.
+- The wrapper invokes 0x80013B18 on every other wrapper invocation; the callback calls 0x80043064 once.
+- A separate synchronous route through 0x80013F40 also calls 0x80043064, with five direct callers in the base EXE.
+- Consequently, updater field +0xA0 is decremented once per actual 0x800435E4 dispatch, but the total dispatch cadence can include both the registered callback route and the independent direct route.
+
+Still open:
+- The concrete runtime target behind *(u32*)0x80062EA4 + 0x08, including the exact timer/API implementation.
+- The clock/time unit represented by slot-2 fields +0x04 and +0x08, and the scheduling rate at which 0x80047750 is invoked.
+- The calling conditions and cadence of the five 0x80013F40 callers.
+- Semantic names/units for the previously listed subrecord fields and per-index output tables.
+
+Do not convert 42336, 600, 0x28 or 0x26 to frames, milliseconds, samples or seconds. The EXE proves stored numeric values and callback structure, but not the external API's time base. The values 0x28/0x26 remain updater parameters copied to +0x9C/+0xA0; their decrement count is the number of handler dispatches, not a proven wall-clock duration.
+
+**Next:** identify who populates the function table referenced by 0x80062EA4 (especially entry +0x08) and trace the five callers of 0x80013F40 to their outer scheduling/event contexts. In parallel, continue producer/consumer tracing for 0x8007B770, 0x8007B790 and 0x8007B792.
