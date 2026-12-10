@@ -2105,3 +2105,15 @@ Applying the exact row-specific lookup to all nonempty source cells yields D+0x3
 **Confirmed:** D+0x3A writer, row-pointer selection, current-cell calculation, map-resource source format and all static map-cell code/output domains. Existing resource-1 branch conditions must be read as D+0x3A: value 2 gates the opcode-3 sound call and several alternate paths; any nonzero value takes the transition-array reset branch.
 
 **Open:** semantic labels for numeric control values 0..3; which current-cell coordinate/state paths select each map cell at runtime; and whether a given value has the same high-level meaning in every resource-1 consumer. Do not call this field a parent object or invent semantic names.
+
+
+### 37.4 Overlay identity and related Resource-1 functions (2026-12-11)
+
+The runtime VA `0x80080F10` is confirmed as a **Resource-1 overlay** function, not a Resource-3 function. All four code overlays are mapped at the same fixed base `0x8006BDB8`; the overlay ID must accompany an address. In Resource 1, the helper is a 16-instruction leaf function at payload offset `0x15158` (absolute EPICA offset `0x3A958`) and computes the formula above. Resource 3 has a different instruction at that VA inside function `0x80080DBC`; Resource 2 has non-code bytes there. The exact byte comparison and Resource-1 internal caller list are in `docs/RESOURCE1_OVERLAY_FUNCTIONS_AND_WFONT_AUDIT_2026-12-11.md`.
+
+The same Resource-1 function/caller audit closes the other three outstanding address bookmarks:
+- `0x8006D010`: entry at payload offset `0x1258`, called from `0x8006CA70`; calls `0x8006DF88` and normalizes two descriptor table roots into the six global-block pointers at `G+0x1430..0x1438` and `G+0x3810..0x3818`.
+- `0x8006DF88`: entry at payload offset `0x21D0`, called from `0x8006D02C`; receives `G+0x130`. Its descriptor reads, helper call arguments, pointer store at `G+0x1F0`, and two-word node writes are documented instruction by instruction.
+- `0x8006DDC4`: entry at payload offset `0x200C`, called from `0x8006D1E4`; builds the descriptor at `G+0x240`, reads global `0x80066598` (W_FONT), and calls `0x80085EB8 → 0x80085FAC`. The latter relocates the first two offsets of the expanded resource-6 buffer. This also supersedes any EXE-only conclusion that W_FONT has no runtime reader.
+
+Source bookmark for the boot writer: `boot.dis:7190–7470`; exact call/lookup/store sequence is `boot.dis` lines 7239–7253. Full evidence and remaining semantic limits: `docs/RESOURCE1_OVERLAY_FUNCTIONS_AND_WFONT_AUDIT_2026-12-11.md`.
