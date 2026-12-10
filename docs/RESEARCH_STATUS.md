@@ -4143,3 +4143,17 @@ New detail appended to docs/SEQ_HANDLE_CONFIG_13DB4.md.
 - This replaces the earlier 0x8007A9BC label. The slot-base pointer array at 0x8006A9C8 is a different global.
 - Evidence: docs/SEQ_HANDLE_CONFIG_13DB4.md, §20.
 
+
+
+
+## 2026-12-10 SEQ follow-up — ToneAttr ADSR source and global ADSR2 adjustment
+
+- VAB parser 0x8004D424 advances from header+0x20 by program_count*0x10 to the ToneAttr region and stores the per-handle pointer in 0x8006BA00+4*handle. Helper 0x8004D234 loads it into scratch pointer 0x8006BA50.
+- 0x80049A34 indexes a 0x20-byte ToneAttr record using (s8[0x8006BA5F]*16 + s8[0x8006BA64])*0x20; source +0x10 is ADSR1 and +0x12 is ADSR2 according to the VAB layout.
+- VAB ADSR1 is stored to SPU queue row +0x08. VAB ADSR2 is read from +0x12, adjusted by global u16 0x8006B9F8, and stored to row +0x0A. §19 proves queue transfer to SPU ADSR1/ADSR2.
+- Global 0x8006B9F8 is written as zero by 0x8004A1E4 and as 2 by 0x8004A1F4. 0x8004A694 resets it to zero. Handler slot 10 (0x80045494) chooses zero when a2<0x40 and 2 when a2>=0x40; other direct zero-setter calls are at 0x80045944 and 0x800479DC.
+- Program-side byte BA5F (read from ProgramAttr+0x08 during 0x8004D234 setup) and the semantic meaning of handler slot 10's a2 parameter remain open. No name is assigned to addend 2 beyond its proven arithmetic behavior.
+- Full evidence: docs/SEQ_HANDLE_CONFIG_13DB4.md, §20. VAB/SEQ remains 70.8%, normalized aggregate 75.5%; denominator unchanged.
+
+**Next:** trace BA5F's source and identify the parser command contexts that feed a2 into handler slot 10.
+
