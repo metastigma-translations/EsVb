@@ -4685,3 +4685,16 @@ Detailed evidence and instructions: `docs/RUSSIAN_FONT_SUPPORT.md` §17 and `doc
 - 27 direct wrapper callers are listed in audit §7.21.2; individual argument values are still open.
 - Detailed branch/instruction map: audit §7.22.
 
+
+
+## 2026-12-11 checkpoint: DMA callback setter identified; +4 slot remains a BIOS-return anomaly
+
+- Table C2EA4+0x14 is positively initialized to 0x80042BAC by helper 0x800429E0.
+- Method 0x80042BAC is a SetDMACallback-style setter: callback table at C2EF8+4*channel; nonzero callback sets DICR bit 16+channel and master bit 23; zero callback clears slot and channel enable; returns previous pointer.
+- Handler 0x80042A2C dispatches completion flags for channels 0..6, acknowledges DICR and invokes callbacks. The loop bound is strictly <7.
+- Wrapper 0x800421C0 calls +0x14 with fixed channel 4; wrapper 0x800421F4 forwards caller args.
+- Wrapper 0x80042190 calls interface slot +4. Its 11 caller pairs use channel IDs 2, 3, 4 and callback/null values matching the DMA callback ABI, including GPU ring consumer callback 0x800331C0.
+- Critical anomaly: constructor writes A(72h) stub result to +4. BIOS docs define A(72h) as void _96_remove(), non-working due SysDeqIntRP bug. Immediately before A72, V0 is 0x80042BAC from helper 0x800429E0. If A72 preserves V0, +4 duplicates +0x14; this is an inference only, not a confirmed target. No other static +4 writer found in EXE/overlays/resources.
+- Direct caller also passes channel ID 7 with callback 0x8005254C (registered/removed via +0x14); hardware channel range and dispatcher cover only 0..6. Treat channel 7 as an open special/invalid index, not a real DMA channel.
+- Detailed audit §7.23; hardware register reference: PSX-SPX DMA channels/DICR.
+

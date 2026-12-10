@@ -788,5 +788,72 @@ The DrawSync wrapper 0x8003109C has 27 direct EXE JAL callsites, listed in §7.2
 
 **Confirmed:** a0=0 selects blocking wait with timer watchdog; a0!=0 selects one drain attempt plus status poll; both check the producer/consumer ring, DMA2 CHCR bit 24, and GPUSTAT bit 26; completion returns 0, pending returns nonzero, timeout returns -1 only through the blocking path.
 
-**Open:** argument values at individual DrawSync callsites and the API's caller-level synchronization policy; exact meaning of DMA2 CHCR bit 18 in the consumer; callbacks or state changes after DrawSync completion beyond queue-drained DrawSyncCallback; the separate function pointer installed at C2EA4+4.
+**Open:** argument values at individual DrawSync callsites and the API's caller-level synchronization policy; exact meaning of DMA2 CHCR bit 18 in the consumer; semantics of the A(72h) return stored in C2EA4+4 and whether the method pointer is in fact an alias of 0x80042BAC; why callers use DMA callback index 7 despite the hardware/dispatcher covering only channels 0..6.
+
+
+
+### 7.23 DMA interrupt callback table and the C2EA4+4 initialization anomaly
+
+This section separates the fully resolved DMA callback setter in interface slot +0x14 from the unresolved method pointer in slot +4. Both are called through wrappers in the 0x80042160–0x80042220 range, but only +0x14 has a statically established method target.
+
+#### 7.23.1 Constructor and interface table slot +0x14
+
+- The secondary interface object pointer is global C2EA4 at PS-X EXE file offset 0x536A4; its initial value is 0x80062E84.
+- Constructor 0x800422C4 calls helper 0x800429E0 and stores its V0 result to table+0x14 at 0x8004236C.
+- Helper 0x800429E0:
+  1. clears eight callback words at 0x80062EF8 using helper 0x80042C58 with count 8;
+  2. calls wrapper 0x80042160 with event number 3 and handler 0x80042A2C;
+  3. the wrapper dispatches through table slot +8 (method 0x8004256C); its delay slot clears DICR at 0x1F8010F4;
+  4. returns function address 0x80042BAC in V0 at 0x80042A14.
+- Thus table slot +0x14 is statically and positively identified as method 0x80042BAC. This is separate from slot +4.
+
+#### 7.23.2 Method 0x80042BAC: DMA channel callback setter
+
+- Entry 0x80042BAC; returns at 0x80042C50. Arguments: a0 = DMA channel index, a1 = callback pointer (zero removes callback).
+- Callback table base is 0x80062EF8; slot address is 0x80062EF8 + 4*channel.
+- It reads and retains the old callback pointer as the return value.
+- If the new callback is nonzero:
+  - stores it in the indexed callback slot;
+  - reads DICR through global 0x80062EF4 -> 0x1F8010F4;
+  - masks with 0x00FFFFFF, then sets bit 16+channel and bit 23 (master interrupt enable), and writes DICR back.
+- If the new callback is zero:
+  - clears the indexed callback slot;
+  - masks DICR with 0x00FFFFFF, sets bit 23, clears bit 16+channel, and writes it back.
+- It returns the previous callback pointer in V0.
+- The hardware register layout confirms DICR bits 16–22 are channel 0–6 interrupt enables, bit 23 is master enable, and bits 24–30 are per-channel completion flags. Hardware DMA channels are 0–6 only: 0 MDEC-in, 1 MDEC-out, 2 GPU, 3 CD-ROM, 4 SPU, 5 PIO, 6 OTC. References: [PSX-SPX DMA channels/DICR](https://psx-spx.consoledev.net/dmachannels/) and [PS1 Wiki DMA controller](https://psx.wiki/hardware/dma/).
+
+#### 7.23.3 Call argument shape through the separate +4 wrapper
+
+Wrapper 0x80042190 loads table slot +4 and calls it with incoming a0/a1 unchanged. Eleven direct callers were found; argument pairs are:
+
+| Callsite | a0 (channel/type) | a1 (callback) |
+|---|---:|---|
+| 0x80030F70 | 2 | 0 |
+| 0x8003303C | 2 | 0x800331C0 |
+| 0x8003326C | 2 | 0 |
+| 0x80033974 | 2 | 0x80033CDC |
+| 0x80033A60 | 2 | 0x80033CDC |
+| 0x80033B54 | 2 | 0x80033CDC |
+| 0x80033CA4 | 2 | 0x80033CDC |
+| 0x80033CEC | 2 | 0x800331C0 |
+| 0x8003E304 | 3 | incoming a0 |
+| 0x8004E5D0 | 4 | incoming a0 |
+| 0x8005352C | 3 | incoming a0 |
+
+This argument distribution is highly consistent with the DMA callback setter: the named hardware channels 2, 3, and 4 correspond to GPU, CD-ROM, and SPU. In particular, channel 2 is registered with the ring drain routine 0x800331C0 or its re-registration wrapper 0x80033CDC, and is explicitly unregistered with a null callback when switching queue modes.
+
+#### 7.23.4 Why slot +4 is still not statically resolved
+
+- Constructor 0x800422C4 calls BIOS stub 0x800427F8 at 0x80042370; the delay slot 0x8004237C stores returned V0 to table+4.
+- The stub is:
+  - 0x800427F8: addiu t2,zero,0xA0
+  - 0x800427FC: jr t2
+  - 0x80042800 (delay slot): addiu t1,zero,0x72
+  This is BIOS A(72h).
+- Immediately before calling that stub, helper 0x800429E0 returned V0 = 0x80042BAC; no PS-X EXE instruction between the helper return and the BIOS call overwrites V0. Therefore, if the BIOS A(72h) routine leaves V0 unchanged, slot+4 will become the same 0x80042BAC method already installed at +0x14.
+- However, A(72h) is documented as void _96_remove(void) and is explicitly listed as non-working because it calls the buggy SysDeqIntRP routine. A void BIOS call has no specified return value; the EXE's use of its V0 as a function pointer is therefore not guaranteed by the published API contract. References: [PSX-SPX BIOS CD-ROM functions](https://psx-spx.consoledev.net/dev/ps1/kernelbios/cdrom-functions/) and [BIOS function summary](https://psx-spx.consoledev.net/dev/ps1/kernelbios/function-summary/).
+- Aligned-word JAL and raw pointer scans of the original EXE, function-entry pointer/standard MIPS address-pair scans of overlays 0–3, and exact-byte scans of all 702 expanded EPICA resources found no additional store/reference that establishes another slot+4 target. The only statically found write is the V0 store at 0x8004237C.
+- **Confirmed:** slot+4 is initialized from A(72h)'s V0; its intended runtime value is not statically proven. The eleven callers pass arguments that match the SetDMACallback(channel,callback) ABI and channel IDs 2/3/4.
+- **Inferred, not confirmed:** slot+4 may alias 0x80042BAC because that address is the last defined EXE value in V0 before the void BIOS call. This explains the call patterns, but depends on the BIOS A(72h) implementation preserving V0.
+- **Open:** exact V0 behavior for A(72h) on the relevant BIOS revision; whether runtime code overwrites the table slot through an unobserved computed pointer; why channel index 7 is used by a separate direct +0x14 caller even though the hardware/dispatcher channel range is 0..6.
 

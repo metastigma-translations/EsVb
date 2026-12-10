@@ -4416,3 +4416,13 @@ This supersedes CP932_Russian_Font_Photoshop_Pack_FULLGRID.zip and every earlier
 - DrawSync(nonzero) is nonblocking: snapshots queue depth, tries one drain, then polls CHCR/GPUSTAT. Returns 0 when complete; nonzero when work is pending (initial depth, or 1 when queue is empty but GPUSTAT not ready).
 - Full instruction-level detail in audit §7.22.
 - **Next:** inspect 0x80042190(2,0) call chain and the initialization of C2EA4+4/+0x14, including why the constructor stores the result of BIOS A(72h) in the +4 callback slot.
+
+
+## 2026-12-11 handoff — DMA callback setter and unresolved A72 return in interface slot +4
+
+- Table +0x14 is 0x80042BAC (returned by 0x800429E0). This function installs/removes per-channel DMA callbacks in C2EF8 and changes DICR per-channel enable/master bits. Interrupt handler 0x80042A2C dispatches channels 0..6.
+- Wrapper 0x80042190 calls slot+4 with original channel/callback arguments. Its callsites use 2/GPU, 3/CD-ROM, 4/SPU and callback/null values, strongly matching SetDMACallback.
+- Only static initializer for slot+4 is 0x8004237C, storing V0 from BIOS A(72h). A72 is documented void _96_remove and broken due SysDeqIntRP. The previous call 0x800429E0 returned V0=0x80042BAC; if A72 leaves V0 untouched, slot+4 aliases +0x14. Keep this as inferred until BIOS runtime semantics are proved.
+- Channel 7 appears in one +0x14 caller but is outside the actual hardware channel and dispatch loop range 0..6; identify its purpose before assigning semantics.
+- **Next:** follow channel 7 registration and callback 0x8005254C, then inspect DICR dispatcher/event registration details and other interface methods. Revisit A72 behavior only with BIOS-level evidence; don't mark slot+4 confirmed from the matching call arguments alone.
+
