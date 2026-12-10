@@ -6,6 +6,12 @@ set "PY=py -3"
 py -3 --version >nul 2>nul
 if errorlevel 1 set "PY=python"
 
+%PY% -c "import sys; raise SystemExit(0 if sys.version_info >= (3,9) else 1)"
+if errorlevel 1 (
+  echo ERROR: нужен Python 3.9 или новее.
+  goto :fail
+)
+
 set "SHEET=tools\font\RU_66_GLYPHS_EDITED.bmp"
 set "METRICS=tools\font\RU_CP932_66_metrics.csv"
 if not "%~1"=="" set "SHEET=%~1"
