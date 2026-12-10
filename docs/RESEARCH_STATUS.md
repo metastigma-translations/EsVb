@@ -4453,3 +4453,14 @@ Detailed evidence and instructions: `docs/RUSSIAN_FONT_SUPPORT.md` §17 and `doc
 
 - CI final result: run 1 / [48633541361](https://github.com/metastigma-translations/EsVb/actions/runs/48633541361) completed successfully on both Ubuntu and Windows with Python 3.11. The earlier pending-Windows note above is superseded by this completed result.
 - Final documented HEAD after CI status update: 5952a1add6cbaee89ab8701391fcc87460600c42.
+
+## 2026-12-10 resource-1 optional command-family census completed
+
+- The optional-record bridge was already closed in the current repository: 29 direct calls to the 6-byte template helper produced 19 unique primary-map code keys, each with Q[0] == Q[1]. Their union with the 34 main-list values is 38 unique families; the optional-only additions are code 00 → pair 109/10A, 02 → 10D/10E, 03 → 10F/110, and 2A → 15D/15E.
+- Expanded `tools/japanese/scan_seq_command_tuples.py` to all 38 families and added a regression check that the four optional-only pairs remain included. New detailed report: `docs/SEQ_OPTIONAL_COMMAND_TUPLE_AUDIT_2026-12-10.md`.
+- Original EPICA.BIN SHA-256 `cc3ad5580d3705cf428abd9058a35ffab08f8f61a61d2399e48874c789b5236e`; validated all 2,432 blocks and 18,828 records / 37,656 three-byte tuples.
+- 3,224 opcode-1 tuples (2,808 slot 0 / 416 slot 1); DSE event-index byte 0x1C occurs zero times. 525 opcode-3 tuples (305 slot 0 / 220 slot 1); all operands fall in 0..56. The four optional-only families add 357 opcode-1 and 58 opcode-3 tuples.
+- Correction: 272 was only the first-slot opcode-3 count for 34 main families. Their two-slot total is 467; 38-family total including optional-only pairs is 525. Families 0C and 2C each have two opcode-3 tuples in the second slot.
+- This remains a static census for the values covered by the 34 main descriptors and 29 direct optional-template callsites. Dynamically generated values and state-driven block reachability remain open; the opcode-3 parent +0x3A == 2 suppression rule still applies.
+- New scanner commit: b69f67e702ddf9c363dcc14c3017011329dfe9d5; new optional-family regression test commit: 05f9aa0bcaa68c57c4c1bfa7a68d0c2948091861; audit report commit: 7a52b6db921c49c72f0e9c5be40170bf9a70bddd.
+- Next: trace runtime selection inputs to `0x8006F338` and establish which of 64 blocks can execute for each object state. Do not reopen optional-list producer, VAG-to-SSA, VAB, or font work.
