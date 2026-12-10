@@ -3992,7 +3992,7 @@ New evidence document: docs/SEQ_HANDLE_CONFIG_13DB4.md.
 - At entry to 0x800435E4, current record+0xA0 is decremented and stored (0x80043644–0x80043654). If the signed result is negative, the function branches to 0x80043934, clears only flag bit 0x20 in record+0x98 (AND with 0xFFFFFFDF), calls 0x8004C9F8 to fetch final +0x58/+0x5A values and returns.
 - There are additional active-boundary terminal branches: at 0x80043794/0x800437A8, if neither +0x58 nor +0x5A remains positive after adding +0x4C, the function calls 0x8004C474 with both values zero and then clears bit 0x20 at 0x800437D0–0x800437DC. The negative +0x4A path at 0x800438A4 likewise sets both boundaries to zero and clears bit 0x20 at 0x800438CC–0x800438DC.
 - On a continuing progression path, 0x80043878–0x80043898 adds +0x4C to both current boundaries and calls 0x8004C474(handle,index,new58,new5A,1).
-- 0x8004C474 writes caller a1/a2 into record+0x58/+0x5A at 0x8004C4D4–0x8004C4E8 and clamps each to 0x7F. It iterates up to signed global byte 0x8006BA54, selecting active indices via bitmask 0x80062F58; for each active index it calls 0x8004CAEC, derives two halfword outputs and stores them at 0x8007B790+0x10*i / 0x8007B792+0x10*i, then ORs bits 0x03 into byte 0x8007B770+0x10*i. These tables remain unnamed.
+- 0x8004C474 writes caller a1/a2 into record+0x58/+0x5A at 0x8004C4D4–0x8004C4E8 and clamps each to 0x7F. It iterates up to signed global byte 0x8006BA54, selecting active indices via bitmask 0x80062F58; for each active index it calls 0x8004CAEC, derives two halfword outputs and stores them at 0x8007B790+0x10*i / 0x8007B792+0x10*i, then ORs bits 0x03 into byte 0x8007B770 + index. These tables remain unnamed.
 - The 0x80043064 traversal has direct callers 0x80013B3C and 0x80013F50. 0x80013B3C conditionally calls 0x800345F0 if halfword 0x80063ABC==1, then calls the traversal and clears that latch. 0x80013F50 calls 0x80044854 and then the traversal. No direct base-EXE JAL callsites to these two wrappers were found; upstream scheduling/cadence remains unresolved.
 - Therefore 0x28/0x26 remain numeric updater countdown parameters. One dispatch decrements +0xA0, but its real-world time unit is still unknown.
 
@@ -4060,4 +4060,19 @@ New detail appended to docs/SEQ_HANDLE_CONFIG_13DB4.md.
 - Full evidence and instruction addresses: docs/SEQ_HANDLE_CONFIG_13DB4.md, §14. Existing VAB/SEQ progress remains 70.8% and normalized aggregate remains 75.5%; no denominator change.
 
 **Next:** trace outer registration/invocation of 0x800275A4 and 0x80028C94; then descriptor/output table producers and consumers for 0x8007B770, 0x8007B790 and 0x8007B792.
+
+
+
+
+## 2026-12-10 SEQ follow-up — dense indexed flags and queued payload rows
+
+- Corrected prior stride error: 0x8007B770 is a dense byte array indexed as 0x8007B770 + i (stride 1). It is not indexed with i*0x10.
+- Payload rows are separate: halfwords at 0x8007B790 + 0x10*i and 0x8007B792 + 0x10*i, with additional fields at row offsets +0x04/+0x06/+0x08/+0x0A.
+- 0x8004C474 uses the scaled index for payload writes and the unscaled index for flag byte OR 0x03. Independent writers 0x80049610 and 0x80049720 confirm both formulas and a 24-entry limit.
+- 0x8004A204 scans 24 dense flag bytes and corresponding 16-byte rows, tests masks 0x01/0x04/0x08/0x10, builds an action packet and sends it to 0x80050524; then clears the flag byte.
+- 0x80043064 invokes this queue consumer before the subrecord update traversal unless re-entry guard 0x8007A9BC is already set. A second direct caller is 0x8004A9AC.
+- 0x80050524 processes the packet and writes converted/indexed values through [0x800631E8]. Semantic names for the structure, bits and row fields remain open.
+- Detailed evidence: docs/SEQ_HANDLE_CONFIG_13DB4.md, §15. Existing VAB/SEQ remains 70.8% and normalized aggregate 75.5%; denominator unchanged.
+
+**Next:** trace readers/writers of the structure addressed by [0x800631E8] and map additional producers for the indexed payload fields and pending masks.
 
