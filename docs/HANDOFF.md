@@ -4240,3 +4240,26 @@ This supersedes CP932_Russian_Font_Photoshop_Pack_FULLGRID.zip and every earlier
 - CI run [48639847470](https://github.com/metastigma-translations/EsVb/actions/runs/48639847470) passed on Windows and Ubuntu, Python 3.11.
 - Bounds: this proves the static source map-cell domain and D+0x3A output domain. It does not name states 0..3 or prove which active coordinate cell is selected in every runtime path. Do not conflate D+0x3A with the unrelated +0x3A store through 0x800665B8.
 - Next: trace writers/initializers of state current-cell coordinates +0x18C/+0x18E and understand which runtime event changes the selected cell. Keep descriptor mode 0..3 separate from block IDs, XA selector IDs and opcode-1 DSE event indexes.
+
+## 2026-12-10 audit of the reported map-cell investigation batch
+
+### Recorded and verified in current main
+
+- Transition/block selection and its branch conditions: `docs/SEQ_BLOCK_REACHABILITY_2026-12-10.md`, technical `SEQ_HANDLE_CONFIG_13DB4.md` §36.
+- Exact identity and producer of the tested field: `lh(*(O+0)+0x3A)` is input descriptor `D+0x3A`, not a parent-object/header member. Boot function `0x80017098` reads current cell[0] through `0x80080F10`, selects a row-specific 12-byte lookup through the 56-pointer table at `0x80059658`, and stores the result at `0x80017194`.
+- Map loading/copying and LZSS resource path: boot `0x80017D3C` loads type-6 EPICA map resources through `0x800148FC`; `0x80017E10–0x80017E28` copies the header-plus-cell subrange to `state+0x4698`; cells start at `state+0x469C), stride 10. The current-cell coordinate expression and exact table/data bounds are in `docs/SEQ_MAP_CELL_D3A_AUDIT_2026-12-10.md`.
+- All 56 map descriptor rows, 24 unique resources, 19,060 cells, cell-code histogram/domain, empty marker, and row-specific output histogram are in that audit. Scanner: `tools/japanese/scan_map_cell_codes.py`.
+- Resource-1 consumers and branch effects of D+0x3A are listed in map audit §4 and technical §37. These include the value-2 branches, opcode-3 suppression, block-7 fallback, and transition-array reset/consume branch.
+- The previous parent-object interpretation and the unrelated `0x800665B8` +0x3A write are explicitly distinguished/corrected in the audit, technical section and status.
+- Resource-1 transition arrays, their zero-filled state allocation, pointer sources, first-entry writes and still-open higher-index writer boundary are in block-reachability report §4 and technical §36.
+- The 38-family two-slot command scan, optional-only pairs, opcode-20 census, synthetic tests and Windows/Linux CI are documented in the command tuple audit and workflow.
+
+### Not yet explicitly persisted from the reported batch
+
+- The exact `boot.dis` line-range reference `7190–7470` is not preserved as a source excerpt/citation range. The functional results and runtime addresses are documented; the raw line-range bookmark is not.
+- Function-specific analysis for `0x8006DF88` and `0x8006DDC4` is not present in the current map/resource-6 audit. `0x8006D010` appears in older resource-1 command-table initialization notes, but its resource-6 role is not documented here. Do not claim these three function investigations are durably recorded until their exact disassembly, call boundaries and effects are added.
+- The current map audit identifies `0x80080F10` by runtime VA and its current-cell-pointer behavior, but it does not explicitly establish that helper's ownership by Resource 3. Preserve that as an unresolved attribution until the overlay image/source is cited.
+- The lookup arrays are recorded structurally as 56 pointers to 12-byte row-specific lookup tables and their actual values. The semantic label `cellClass` is not adopted as a confirmed engine term; do not use it as an established symbol without further evidence.
+- CI run [48639847470](https://github.com/metastigma-translations/EsVb/actions/runs/48639847470) passed both Windows and Ubuntu. This CI runs the synthetic command/map parser regression tests. The complete 56-row map census was run against the original EXE/EPICA inputs and documented with their SHA-256 values; the original game binaries are not inputs to the GitHub Actions job.
+
+This audit is a persistence check only. It does not convert the remaining function/overlay/source-line gaps above into completed research.
