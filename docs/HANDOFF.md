@@ -3939,7 +3939,7 @@ This supersedes CP932_Russian_Font_Photoshop_Pack_FULLGRID.zip and every earlier
 - Decoded resource 13 is a 0x3A20-byte v7 VAB header. Program count 24, tone count 40, VAG count 32; ProgramAttr base +0x20; fixed 128*16 ProgramAttr area ends at +0x820; ToneAttr is +0x820 with 24*16*0x20 bytes; VAG size table starts +0x3820 and occupies +0x200.
 - Resource 14 body is 0x53460 bytes; together the pair totals 0x56D80, matching resource 13 header +0x0C.
 - 0x8004D234 copies selected ProgramAttr byte +0x08 to BA5F. Sony/Psy-Q ProgAtr layout lists +0x08..+0x0F as system-reserved. All 24 active ProgramAttr records in this resource have FF at +0x08; later code sign-extends that byte as -1. Keep BA5F unnamed.
-- Every active ProgramAttr row has +0x0C/+0x0E = 0xFFFF in resource 13; 0x80049A34 chooses between them based on VAG-number parity, then 0x8004E3D4 transforms the value before SPU SSA write. The reserved-field semantics remain open.
+- The raw resource-13 .VH has 0xFFFF at ProgramAttr +0x0C/+0x0E, but VAB loader 0x8004D424 overwrites these reserved2 halves with computed SPU sample-start addresses. ToneAttr.vag selects the correct pair half; see §22.
 - Full evidence: docs/SEQ_HANDLE_CONFIG_13DB4.md, §21. VAB/SEQ progress remains 70.8%, normalized aggregate 75.5%; no denominator change.
 - **Next:** trace BA5F/reserved ProgramAttr+0x08 and the reason VAG parity selects +0x0C/+0x0E.
 
