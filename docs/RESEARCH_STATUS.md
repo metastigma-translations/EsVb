@@ -4652,3 +4652,13 @@ Detailed evidence and instructions: `docs/RUSSIAN_FONT_SUPPORT.md` §17 and `doc
 - Confirmed structural label: C27C pending flag, C280 optional callback pointer. Inferred purpose: one-shot notification when the queue drains. Callback identity/signature and all writers of C280 remain open.
 - Detailed audit §7.19; no semantic names assigned to GPU lookup values or C274+2.
 
+
+
+## 2026-12-11 checkpoint: setup has a second indirect mode-1 GPU reset call
+
+- Global C26C points to static function table C22C. Relevant entries: +8=0x80032F10, +0x18=0x80032E74, +0x24=0x800331C0, +0x34=0x80033420.
+- Setup 0x80030D20 first calls 0x80033420 directly at 0x80030DC0 with incoming mode. After initializing C274, it loads table slot +0x34 and calls it indirectly at 0x80030E78 with a0=1.
+- This is a second mode-1 pass: clears ring indices, DMA2 CHCR/DPCR setup, GP1(02h) IRQ acknowledge and GP1(01h) command-buffer reset; no GP1(00h) full reset and no ring-memory memset.
+- Direct JAL xref count to 0x80033420 remains one; indirect call path is separately proven.
+- Detailed evidence: technical audit §7.20.
+

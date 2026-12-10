@@ -4387,3 +4387,12 @@ This supersedes CP932_Russian_Font_Photoshop_Pack_FULLGRID.zip and every earlier
 - Likely a one-shot queue-drained notification, but event identity and callback ABI remain inferred/open. Exact instruction evidence in audit §7.19.
 - **Next:** locate all C280 callback-pointer writers and inspect the callback's registration path; separately characterize C274+2/C274+1 and the GPU lookup halfword consumers.
 
+
+
+## 2026-12-11 handoff — indirect mode-1 reset pass found in graphics setup
+
+- C26C points to dispatch table C22C; slot +0x34 is 0x80033420. The same table provides DrawOTag method +8, GPU callback +0x18, and queue drain +0x24.
+- Setup 0x80030D20 calls 0x80033420 directly with its incoming mode, initializes C274, then calls the table's +0x34 entry indirectly at 0x80030E78 with a0=1.
+- Thus every setup pass includes a second mode-1 GPU/queue reset, after the optional full reset mode. Technical proof in §7.20.
+- **Next:** continue tracing C280 registration. The setter 0x80030FA4 has no direct JAL caller in EXE and no direct JAL target in overlays 0–3; inspect indirect dispatch/API exposure and all C274+2 state transitions.
+

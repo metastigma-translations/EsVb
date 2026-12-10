@@ -628,7 +628,7 @@ The system setup path `0x80030D20` invokes EXE helper `0x80033420` with its inco
   4. writes `0x01000000` to GP1 at `0x80033538`, GP1(01h) reset command buffer.
   This branch does not issue GP1(00h) full GPU reset and does not clear the 0x1800-byte queue storage.
 - At `0x80033544`, it restores the saved I_MASK from C3AC via `0x800422AC`. If `mode != 0`, it then calls helper `0x80033824` at `0x80033558`; that helper's GPU readback/TPage side effects are not semantically assigned here and remain a separate follow-up.
-- Direct JAL caller of `0x80033420` found in the original EXE: `0x80030DC0`. That call is inside setup routine `0x80030D20`, which is itself called directly from `0x80012BB4`, `0x80012BF4`, `0x80012D48`, and `0x80033FC4`.
+- Direct JAL caller of `0x80033420` found in the original EXE: `0x80030DC0`. In addition, the static dispatch table at `0x8005C22C` has `0x80033420` in slot +0x34; setup routine `0x80030D20` indirectly calls that slot at `0x80030E78` with a0=1 after initializing the C274 record. The parent setup routine is called directly from `0x80012BB4`, `0x80012BF4`, `0x80012D48`, and `0x80033FC4`.
 
 Hardware command meanings are cross-checked against [PSX-SPX — GPU Display Control Commands](https://psx-spx.consoledev.net/graphicsprocessingunitgpu/): GP1(00h) full GPU reset; GP1(01h) reset command buffer; GP1(02h) acknowledge GPU IRQ.
 
@@ -698,4 +698,25 @@ The 0x8005C274 auxiliary record is initialized by 0x80030D20 and participates in
 **Inferred:** C27C/C280 implement a one-shot auxiliary notification after the ring becomes empty. Their exact higher-level event name and calling convention are not assigned.
 
 **Open:** all writers/registrations of C280; the semantic reason C274+1 changes the producer path; meaning of C274+2; names and use of the two lookup halfwords; callback caller/callee ABI and which event it reports.
+
+
+
+### 7.20 Static dispatch-table call adds a second reset pass in setup
+
+The indirect caller of 0x80033420 is not an unknown runtime-only target. It is an entry in the static function table used by the DrawOTag/backend wrappers.
+
+- Global pointer 0x8005C26C (EXE file offset 0x4CA6C) contains 0x8005C22C.
+- The table begins at 0x8005C22C (file offset 0x4CA2C). Relevant entries from the original executable image:
+  - +0x08 = 0x80032F10 (queue/DrawOTag producer method);
+  - +0x18 = 0x80032E74 (GPU DMA callback);
+  - +0x24 = 0x800331C0 (queue drain/consumer);
+  - +0x34 = 0x80033420 (mode-dependent GPU reset routine).
+- The DrawOTag wrapper's method/callback extraction from this table is documented in §7.11. This section records the +0x34 consumer and its call context.
+- In setup function 0x80030D20, the first reset call is a direct JAL at 0x80030DC0, preserving the incoming mode argument. After the C274 status/flags and lookup halfwords are initialized, instructions 0x80030E64–0x80030E7C load the same dispatch object through global C26C, load table slot +0x34, and JALR the method at 0x80030E78. The delay slot supplies a0=1.
+- Therefore setup executes a second mode-1 reset pass through the table after its mode-dependent direct reset pass. By §7.17, mode 1 clears both queue indices, writes DMA2 CHCR 0x401, enables DMA2 in DPCR, acknowledges GPU IRQ1 through GP1(02h), and resets the GP0 command buffer with GP1(01h). It does not issue GP1(00h) full GPU reset or clear the 0x1800-byte ring memory.
+- Static direct-call census remains one JAL site (0x80030DC0); the second call is indirect through the statically initialized slot +0x34. Do not report the direct JAL count as the total number of call paths.
+
+**Confirmed:** table address and relevant entries; setup's indirect JALR through +0x34; fixed argument 1; position after C274 setup; second mode-1 DMA/GPU reset sequence.
+
+**Open:** any additional callers of this slot through other dynamic interface copies; semantic names of other table methods not yet traced.
 
