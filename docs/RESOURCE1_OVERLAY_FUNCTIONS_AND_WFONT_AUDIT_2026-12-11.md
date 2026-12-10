@@ -131,3 +131,82 @@ The first two offsets are positive, so the 0x80085FAC relocation branch is taken
 **Confirmed:** Resource-1 function boundaries and direct callers listed above; D010's two root-pointer normalization sets; DF88's traced argument and node writes; DDC4's W_FONT descriptor construction and call chain; resource-6 global consumption through Resource 1; 85FAC's two-offset relocation; Resource-1 ownership and dataflow of the map-cell helper at 0x80080F10; the relevant boot disassembly bookmark.
 
 **Open:** semantic labels for descriptor fields beyond the proved values; full meanings of callees 0x80034BA0, 0x80036530, 0x8003654C, and 0x800346C0; downstream use of W_FONT-derived structures and any actual draw/VRAM upload path; runtime writers for the cell coordinates and semantic names for D+0x3A values 0–3.
+
+
+## 7. W_FONT glyph decode, glyph cache, and VRAM upload path (2026-12-11)
+
+The earlier boundary in §4 ("downstream use ... remains open") is now narrowed: the Resource-1 overlay contains a directly traced W_FONT glyph reader, cache builder, string sequencer, and a VRAM upload routine. This closes the claim that resource 6 is only loaded/relocated; the actual text-glyph path is visible in the overlay. It still does not by itself identify every screen/UI caller or prove the origin/meaning of every string.
+
+### 7.1 Descriptor/cache allocation
+
+Resource-1 `0x80085EB8` allocates four descriptor-owned objects:
+- descriptor+0x30: fixed 0xC4-byte working/control structure;
+- descriptor+0x3C: `112 * s16[descriptor+4]` bytes;
+- descriptor+0x34: `44 * s16[descriptor+8]` bytes;
+- descriptor+0x38: `64 * s16[descriptor+6]` bytes.
+
+For the concrete descriptor built by `0x8006DDC4`, the arguments/fields are +4=0x39 (57), +6=4, +8=0x39 (57). Therefore:
+- glyph-byte pool at +0x3C is 112×57 = 6,384 bytes;
+- 44-byte records at +0x34 occupy 2,508 bytes;
+- 64-byte records at +0x38 occupy 256 bytes.
+
+`0x80085FAC` initializes the working structure. Its pointer at working+8 starts at descriptor+0x3C; its record/cache fields are initialized, and its final two source-resource-relative pointers are relocated at `0x8008611C–0x80086140`. This joins the W_FONT resource base and the 112-byte-per-glyph destination pool to the glyph decoder below.
+
+### 7.2 Character-to-glyph lookup and 26-byte bitmap expansion: 0x80086508
+
+- Function range: `0x80086508–0x800866A0`.
+- Resource-1 payload offset: `0x1A750`; absolute EPICA file offset: `0x3CF50`.
+- Direct callers in Resource 1: `0x8008674C` and `0x800867B0`, both from string parser/sequencer `0x800866A4`.
+
+Inputs are two unsigned bytes in a0/a1 and the descriptor in a2. The routine:
+1. Calls `0x8001ED68` with the two byte values; returned v0 is used as a 16-bit-table index.
+2. Reads the relocated table pointer from W_FONT resource+0 and the relocated bitmap-base pointer from resource+4.
+3. Loads glyph ID = `u16[table + 2*index]`.
+4. Locates bitmap = `bitmap_base + 26*glyph_id`.
+5. Reads 13 little-endian halfwords (26 source bytes). For each source halfword it extracts 8 pairs of low bits and writes one output byte as `bit0 | (bit1 << 4)`. Thus each source halfword emits 8 bytes; 13 iterations emit 104 bytes.
+6. Clears the next 8 bytes and advances the working cache pointer by 112 bytes. The 112-byte allocation stride is exact: 104 decoded bytes plus 8 cleared bytes.
+7. If descriptor halfword +0x1E bit 0 is set, it runs an additional 0x34-halfword post-processing pass over the cached result. The mode's semantic name is not assigned here.
+8. Copies descriptor +0x18/+0x1A metadata into the working record and advances its record pointer by 0x2C (44) bytes.
+
+This is direct proof that the W_FONT first two relocated pointers are consumed as a glyph-index table and glyph-bitmap base. The 26-byte source glyph is expanded into a fixed 112-byte cache cell; this is not an inference from the resource header alone.
+
+### 7.3 String sequencing and placement: 0x800866A4 → 0x80086A3C/0x80086A64
+
+- Parser/sequencer `0x800866A4`: range `0x800866A4–0x800868BC`; Resource-1 payload offset `0x1A8EC`; absolute EPICA offset `0x3D0EC`.
+- Entry wrapper `0x80086A3C`: range `0x80086A3C–0x80086A60`; payload offset `0x1AC84`; absolute EPICA offset `0x3D484`.
+- Layout/record builder `0x80086A64`: range `0x80086A64–0x80086B9C`; payload offset `0x1ACAC`; absolute EPICA offset `0x3D4AC`.
+
+`0x800866A4` walks a NUL-terminated byte string. For lead bytes whose `byte & 0xE0` is 0x80 or 0xE0, it reads a second byte; special pair `0x81 0x40` takes a spacing/position adjustment branch rather than calling the glyph decoder. Other two-byte pairs go to `0x80086508`. The single-byte route normalizes the byte and indexes the two adjacent byte tables based at `0x8006A8C8/0x8006A8C9`, then calls the same glyph decoder. ASCII space, line-feed, and control cases update layout state without creating a glyph. The routine returns the number of decoded glyphs/entries it accumulated. The exact character encoding name is not assigned solely from these branches.
+
+`0x80086A3C` sign-extends its second argument and tail-calls the internal layout worker `0x80086A64` with mode argument a3=0. `0x80086A64`:
+- selects a 44-byte layout record from descriptor+0x38 using the signed position/index argument;
+- takes the string pointer and descriptor as input;
+- points the 44-byte record at the working glyph/cache state;
+- calls `0x800866A4` to parse the string and populate glyph cache entries;
+- stores the returned glyph count/index in the working list;
+- when descriptor halfword +0x22 equals 1, calls the upload routine `0x8008638C`.
+
+Resource-1 call sites of wrapper `0x80086A3C` are `0x8006C840`, `0x8006C850`, `0x8006EC98`, `0x8006EDD8`, and `0x8006F054`. For the first two, the caller passes the string from its local table and position from object halfwords `+0x1768` or `+0x3B48`; all pass descriptor pointer G+0x240. These are concrete runtime users of the W_FONT-backed string path, though their individual UI/message semantic labels are not assigned here.
+
+### 7.4 Glyph atlas upload to VRAM: 0x8008638C
+
+- Function range: `0x8008638C–0x80086504`.
+- Resource-1 payload offset: `0x1A5D4`; absolute EPICA file offset: `0x3BDD4`.
+- Called directly by `0x80086A64` at `0x80086B70`, when descriptor halfword +0x22 is 1. `0x80086178` also registers `0x8008638C` through callback-registration helper `0x80012F94` at `0x8008634C–0x80086354`.
+
+The routine consumes the pending glyph/run list at working structure+0x14/+0x18 and reads the glyph pixel bytes from descriptor+0x3C. It groups adjacent glyph slots without crossing the 18-row boundary:
+- slot column = `floor(slot / 18)`;
+- slot row = `slot % 18`;
+- upload X = descriptor+0x0A + 4×column;
+- upload Y = descriptor+0x0C + 14×row;
+- RECT width = 4 (16-bit words);
+- RECT height = 14×the contiguous run length (clamped to the remaining rows in that 18-row column);
+- source advances by 112×run length bytes.
+
+It calls `0x80031348` with the rectangle and glyph-cache source pointer. The already-documented wrapper dispatches the graphics backend's LoadImage operation. The dimensions match the per-glyph cache stride exactly: 4 words × 2 bytes × 14 rows = 112 bytes. Therefore W_FONT's glyphs are not merely decoded in RAM: the overlay issues actual rectangular LoadImage uploads for their atlas cells. Keep this distinct from later draw-primitive submission/texture-page selection; the latter is not resolved by this audit.
+
+### 7.5 Revised conclusion
+
+**Confirmed:** Resource-1 reads W_FONT, uses its first relocated pointer as a 16-bit character/code-to-glyph-ID table, uses its second relocated pointer as the 26-byte-per-glyph bitmap base, expands each glyph to a 112-byte cache cell, sequences string bytes into glyph records, and uploads contiguous cached glyph runs with `LoadImage` rectangles. This is a real glyph-atlas preparation/upload path, not merely an allocated but unread resource.
+
+**Still open:** the semantic names of descriptor fields and the special descriptor +0x1E mode; the exact text encoding label; the mapping from the five call sites to individual screens/messages; and the later draw primitive submission/texture-page path that displays the uploaded glyphs.
