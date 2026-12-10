@@ -3627,3 +3627,10 @@ This supersedes CP932_Russian_Font_Photoshop_Pack_FULLGRID.zip and every earlier
 - Reproducer: tools/japanese/trace_seq_mode90.py.
 - **Next:** audit 0x80046A84's lower-level call graph for writes to the subrecord flag/counter bytes; then emulate the first replay from 0x33, including the selector-0x06 alternate branch.
 
+
+
+### Verified Git checkpoint — mode-0x90 cursor walk to closing selector-c — 2026-12-10
+
+- Commit 49bc8ec882b17e78c43d0fa5ca5dd0361fbe044d records the bounded mode-0x90 cursor walk, reproducible walker, and reached closing B9 63 1E command.
+- A fresh read of main confirmed that exact SHA.
+- Next: inspect the transitive slot-0 leaf callees reached through 0x80046A84 for writes to the current subrecord's +0x1D/+0x1C/+0x15 fields. This is required before deciding whether the closing c/0x1E command takes its >=0x7F cursor-rewind branch. Then emulate the first replay from cursor 0x33.
