@@ -4305,3 +4305,15 @@ New detail appended to docs/SEQ_HANDLE_CONFIG_13DB4.md.
 - This closes the producer route from indexed EPICA payload through 0x80081854 into the cursor-event reader. It does not identify semantic names for tuple bytes or prove which constructor selectors are chosen at runtime.
 - Full instruction-level evidence: docs/SEQ_HANDLE_CONFIG_13DB4.md, §31. VAB/SEQ progress remains 70.8%, normalized aggregate 75.5%; denominator unchanged.
 - **Next:** trace incoming dispatch/callers for constructor 0x800811E8 and actual selector values, parse the first partitions for selected resources, then finish the resource-1 event-index sources. Resource-3's stack+0x9C >=0x18 route remains locally unreachable; do not reopen closed VAG-to-SSA.
+
+
+## 2026-12-10 SEQ follow-up — resource-1 dynamic selector calculation bounded
+
+- Function 0x8009467C copies three code-template fragments to stack. The selector comes from SP+0x28+s8[0x80058D58+16*rowIndex+9]; row index is read from the selected object/subrecord +0x05.
+- The 24 extracted table row +9 displacements are 00,02,00,00,00,00,00,05,00,01,05,05,02,00,00,00,00,01,00,00,00,00,00,03.
+- Third copied fragment at resource-1 ELF VA 0x8007C548 / file offset0x11790 supplies stack bytes SP+0x28..+0x2D = 00 00 00 00 27 BD. Thus every in-range row produces selector0 or selector0xBD; none produces selector28.
+- D38 callsites 0x80094824 and 0x80094B3C in this function both pass the same $23; A1/A2=-1. The second call occurs without a write to $23 between them.
+- Therefore this particular dynamic resource-1 path cannot issue mode-1 selector28. Values 0xBD are rejected by D38's mode bounds; selector0 is a valid table entry.
+- Evidence: docs/SEQ_HANDLE_CONFIG_13DB4.md, §32. This conclusion is bounded to the 24-row table and these two callsites; global selector28 reachability remains open.
+- Progress remains 70.8% VAB/SEQ and 75.5% normalized aggregate; denominator unchanged.
+- **Next:** trace object-field rowIndex producer/range and remaining 11 resource-1 D38 callsites; parse resource-0 selector-selected first partitions.

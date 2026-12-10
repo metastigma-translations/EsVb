@@ -4074,3 +4074,14 @@ This supersedes CP932_Russian_Font_Photoshop_Pack_FULLGRID.zip and every earlier
 - Producer route is closed through the payload partition; runtime selector and tuple field semantics remain open.
 - Evidence: technical doc §31. Progress remains 70.8% VAB/SEQ, 75.5% normalized aggregate.
 - **Next:** find direct/indirect constructors/caller selector values, parse resource first partitions and map event bytes, and continue resource1 D38 selectors/mode. Resource3 >=0x18 E78 branch is locally unreachable; VAG-to-SSA remains closed.
+
+
+## 2026-12-10 durable resume point — resource-1 stack-template selector path bounded
+
+- In resource-1 function 0x8009467C, selector $23 = u8[SP+0x28+s8[0x80058D58+16*rowIndex+9]].
+- Row index is read from the selected object/subrecord +0x05. The 24 static table row+9 displacements are: 00 02 00 00 00 00 00 05 00 01 05 05 02 00 00 00 00 01 00 00 00 00 00 03.
+- The third stack template is copied from resource1 VA 0x8007C548 / ELF offset0x11790; bytes SP+0x28..+0x2D = 00 00 00 00 27 BD. So all in-range row indexes produce A0 selector0 or 0xBD, never 28.
+- D38 calls at resource1 0x80094824 and 0x80094B3C reuse the same $23; A1/A2=-1. 0xBD is rejected by wrapper bounds; selector0 is valid.
+- This excludes selector28 only for these two sites in 0x8009467C. Remaining resource1 D38 selectors/global selector28 remain open.
+- Evidence: technical doc §32. Progress remains 70.8% / 75.5%.
+- **Next:** establish rowIndex producer/range, trace the remaining 11 resource1 callsites, and parse resource0 cursor partitions. VAG-to-SSA stays closed.

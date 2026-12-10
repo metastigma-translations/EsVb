@@ -1812,3 +1812,65 @@ The first partition destination G+0xEB64 exactly matches the source region consu
 - Resource-1 D38 caller selector/mode values and global reachability of mode-1 selector28. Resource-3's >=0x18 branch to E78 is locally unreachable in the containing function, as confirmed in the latest caller audit.
 
 **Next:** trace incoming callers/values for constructor 0x800811E8, then parse only the first partitions of the selected EPICA resource IDs and identify the cursor record grammar. Continue resource-1 0x80020D38 selector/mode analysis. Do not reopen §22 VAG-to-SSA, §28 ProgramAttr ordinals, §29 bank mappings or §30 overlay call-site census without new contradictory evidence.
+
+
+## 32. Resource-1 dynamic DSE selector is restricted by a stack-template byte lookup (2026-12-10)
+
+This section traces the two resource-1 calls to 0x80020D38 inside function 0x8009467C. It resolves the selector calculation for this function only; it does not close the other resource-1 callsites or the global selector-28 question.
+
+### 32.1 Lookup index and signed displacement
+
+At 0x8009467C the function allocates a 0x58-byte stack frame and copies three short instruction templates from the resource-1 PT_LOAD image:
+- Source 0x8007C530, 8 bytes, copied to SP+0x10..SP+0x17 by LWL/LWR and SWL/SWR at 0x800946B8–0x800946D0.
+- Source 0x8007C538, 12 bytes, copied to SP+0x18..SP+0x23 at 0x800946E0–0x80094724.
+- Source 0x8007C548, 4 bytes plus two individual bytes, copied to SP+0x28..SP+0x2D at 0x80094728–0x8009474C.
+
+The third source fragment is exactly:
+`00 00 00 00 27 BD FF C8`
+at resource-1 ELF file offset 0x11790. After the copy, the six stack bytes SP+0x28..SP+0x2D are therefore:
+`00 00 00 00 27 BD`.
+
+The selector calculation then proceeds:
+- At 0x800947CC, it reads a byte from the selected object/subrecord pointer at +0x05.
+- At 0x800947D4, it shifts this byte left by four, selecting a 16-byte row.
+- Register $6 was initialized to 0x80058D58 at 0x80094774. This is a static base-EXE data table; its file offset is 0x49558.
+- At 0x800947DC, it sign-loads the byte at row+0x09 from this table.
+- At 0x800947E4, it adds that signed displacement to SP.
+- At 0x800947E8, it loads the selector byte from [SP + displacement + 0x28] into $23.
+
+The exact expression is:
+
+`selector = u8[SP + s8[0x80058D58 + 16*rowIndex + 9] + 0x28]`
+
+### 32.2 All observed row displacements and resulting selector bytes
+
+The 24 consecutive 16-byte rows at 0x80058D58 were extracted from the base EXE. Their signed byte +0x09 values are:
+
+`00 02 00 00 00 00 00 05 00 01 05 05 02 00 00 00 00 01 00 00 00 00 00 03`
+
+Every observed displacement is in {0,1,2,3,5}; there is no displacement 4. Applying these to the copied six-byte stack fragment yields:
+- displacement 0, 1, 2 or 3 → one of SP+0x28..SP+0x2B → byte 0x00;
+- displacement 5 → SP+0x2D → byte 0xBD.
+
+Therefore, for any row index in this 24-row table, the computed selector $23 is **0x00 or 0xBD**, never 0x1C (28). The 0xBD value is outside both accepted DSE-mode selector ranges in wrapper 0x80020D38 (mode 0: 0..0x17; mode 1: 0..0x21), so that branch returns -1 without creating a voice. Selector 0 is the valid event mapped by the static DSE pair table.
+
+### 32.3 The two D38 calls in this function
+
+- At 0x80094814, the function branches around the first sound call when object byte +0x1421 is nonzero. On the non-branch path, 0x80094824 calls 0x80020D38 with A0=$23 and A1=A2=-1 (A2 is set in the JAL delay slot).
+- A later call at 0x80094B3C also uses A0=$23 and A1=A2=-1. There is no intervening write to $23; the register is callee-saved and restored at function exit.
+- Both callsites therefore use the same restricted selector value produced by the table/template lookup above.
+
+### 32.4 Confirmed / open
+
+**Confirmed:**
+- Function 0x8009467C's selector is fetched from a 24-row static table at 0x80058D58 using row stride 0x10 and signed byte +0x09.
+- The selected displacement indexes a stack template copied from resource-1 address 0x8007C548; the stack fragment bytes at +0x28..+0x2D are 00 00 00 00 27 BD.
+- Across all 24 inspected rows, the selector resolves only to 0x00 or 0xBD; it cannot resolve to 0x1C.
+- Both resource-1 D38 callsites 0x80094824 and 0x80094B3C reuse this same $23 value.
+
+**Open:**
+- Whether the runtime row index selected from the object field at +0x05 is always within 0..23. The 24-row static table and every row in that range are verified; no upper-bound guard for this particular lookup has yet been documented.
+- The remaining 11 resource-1 D38 callsites and their object-field selectors.
+- Global reachability of mode-1 selector28 from other overlays/paths. This section excludes only the two D38 calls in function 0x8009467C.
+
+**Next:** map the two resource-1 object-field selector sources and finish the other 11 resource-1 D38 callers. In parallel inspect the first partitions loaded by resource-0 selector IDs. Do not reopen VAG-to-SSA, VAB table mappings or the already-resolved selector expression in this function.
