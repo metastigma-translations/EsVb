@@ -247,3 +247,125 @@ Still open:
 Do not convert 42336, 600, 0x28 or 0x26 to frames, milliseconds, samples or seconds. The EXE proves stored numeric values and callback structure, but not the external API's time base. The values 0x28/0x26 remain updater parameters copied to +0x9C/+0xA0; their decrement count is the number of handler dispatches, not a proven wall-clock duration.
 
 **Next:** identify who populates the function table referenced by 0x80062EA4 (especially entry +0x08) and trace the five callers of 0x80013F40 to their outer scheduling/event contexts. In parallel, continue producer/consumer tracing for 0x8007B770, 0x8007B790 and 0x8007B792.
+
+
+
+## 12. Hardware Timer 2 source and actual callback cadence (2026-12-10)
+
+This section supersedes the open item in §11.6 that described the implementation behind 0x80062EA4 as unknown. The implementation is present in the supplied base executable.
+
+### 12.1 Resolve the function table used by thunk 0x80042160
+
+The initialized data in SLPS_014.65 contains these exact words:
+
+| Address | Initial value |
+|---:|---:|
+| 0x80062EA4 | 0x80062E84 |
+| 0x80062E84 | 0x800127A0 |
+| 0x80062E88 | 0x00000000 |
+| 0x80062E8C | 0x8004256C |
+| 0x80062E90 | 0x800422C4 |
+| 0x80062E94 | 0x800426B4 |
+| 0x80062E98 | 0x00000000 |
+| 0x80062E9C | 0x80042754 |
+| 0x80062EA0 | 0x80061E1C |
+
+Thunk 0x80042160 loads [0x80062EA4], reads its +0x08 entry and uses JALR. The actual target is therefore 0x8004256C.
+
+Function 0x8004256C is an interrupt-callback registrar:
+- Computes callback-table entry 0x80061E20 + 4*ID.
+- Compares the existing pointer with the supplied callback; updates the entry and associated active-bit state when they differ.
+- For ID 6 it calls 0x80042120 with a0=2 and a1=(callback == NULL).
+- 0x80042120 executes the BIOS call convention with t2=0xC0 and t1=0x0A. This is BIOS C(0Ah), ChangeClearRCnt(2, flag).
+- A non-null callback therefore registers the game callback for root counter 2 and passes flag 0; clearing the callback passes flag 1. BIOS documentation defines this flag as controlling whether the kernel's timer IRQ handler automatically acknowledges the interrupt and immediately returns.
+
+The previously unknown dynamic target is now resolved: the call goes to in-game function 0x8004256C, which registers the callback and configures BIOS handling for Timer 2. It is not itself the function that writes the hardware timer's TARGET/MODE registers.
+
+### 12.2 Prove the hardware register block and Timer 2 configuration
+
+The initialized word at 0x80062FBC is 0x1F801100, the base address of the three PS1 root-counter register blocks.
+
+Function 0x800477A4 receives:
+- a0 = 0xF2000002 (root-counter event / slot selector 2);
+- a1 = 42336 (0xA560);
+- a2 = 0x1000.
+
+It takes the low halfword of a0, obtains index 2, and computes base + index*0x10. With base 0x1F801100, the addresses used are:
+- 0x1F801120: Timer 2 COUNT;
+- 0x1F801124: Timer 2 MODE;
+- 0x1F801128: Timer 2 TARGET.
+
+The write sequence is:
+1. Store zero to Timer 2 MODE at 0x1F801124. The hardware resets COUNT to zero when MODE is written.
+2. Store a1 = 0xA560 (42336) to Timer 2 TARGET at 0x1F801128.
+3. Build and store MODE = 0x0258 at 0x1F801124.
+
+MODE 0x0258 has these bits set:
+- bit 3, ZRET: reset COUNT when TARGET is reached;
+- bit 4, CMP: request an interrupt when COUNT reaches TARGET;
+- bit 6, REPT: repeat the target interrupt;
+- bit 9, PSCL: divide Timer 2's system-clock input by 8.
+
+The code's mode construction is independently consistent with the PS1 register specification: the Timer 2-specific branch starts from 0x0248, then ORs 0x0010 because the supplied 0x1000 flag requests target IRQ. No overflow IRQ bit 5 or toggle bit 7 is set.
+
+### 12.3 Timer period and registered callback frequency
+
+Nominal PS1 system clock: 33,868,800 Hz.
+
+Timer 2 input after PSCL divide-by-8:
+33,868,800 / 8 = 4,233,600 ticks/second.
+
+With ZRET enabled and TARGET = 42,336:
+4,233,600 / 42,336 = 100 target events/second.
+Therefore the configured Timer 2 target interval is nominally 0.010 seconds = 10 ms.
+
+The root-counter event selector 0xF2000002 corresponds to Timer 2 (IRQ6). The callback registered under internal ID 6 is associated by 0x8004256C with BIOS ChangeClearRCnt timer index 2, matching the hardware register block configured by 0x800477A4.
+
+Wrapper 0x80047750 is the callback installed for that event. It alternates:
+- first invocation: sets 0x80062FAC to 1 and returns;
+- next invocation: calls pointer 0x80062FA0 (0x80013B18) and clears 0x80062FAC in the JALR delay slot.
+
+Thus the registered callback 0x80013B18 runs once per two Timer 2 IRQs: nominally 50 calls/second, or 20 ms between calls. It invokes 0x80043064 once, so the bit-0x20 updater path reached through this regular Timer 2 callback receives one traversal every 20 ms.
+
+Conditional arithmetic, for this regular callback path only:
+- 0x28 = 40 updater dispatches = nominally 0.80 s;
+- 0x26 = 38 updater dispatches = nominally 0.76 s.
+
+These are not unconditional real-time lifetimes for every instance: the independent 0x80013F40 route below can add extra traversals. Keep the distinction between the regular registered callback cadence and total updater dispatch count.
+
+### 12.4 Independent direct update route: five call sites
+
+The other owner of an update-traversal JAL is function 0x80013F40. Each invocation calls 0x80044854 and then 0x80043064 once. It has five direct base-EXE call sites:
+
+| Call site | Immediate code context | Classification supported by this pass |
+|---:|---|---|
+| 0x80012C38 | 0x80012BE4 initialization path | Initialization/setup sequence |
+| 0x80017784 | 0x80017530 object/resource setup path | Object/sequence setup |
+| 0x8002A394 | Function 0x8002A34C, called from 0x80029C24 | Separate state/event handler; outer trigger not yet classified |
+| 0x8002AB3C | Function 0x8002AB00 | Separate state/event handler; no direct JAL caller of 0x8002AB00 found in the base EXE |
+| 0x8002E35C | Function 0x8002E340, reached from 0x8002E164 in the 0x8002E0E0 state loop | State-machine branch; not proven to be a fixed-rate callback |
+
+The first two contexts are initialization/setup paths. The last three belong to separate state/event handling paths. Their conditions and maximum invocation rates are not yet established. They must not be added as a fixed frequency to the Timer 2 rate.
+
+### 12.5 Updated conclusion and remaining work
+
+Closed for the registered callback route:
+- 0x80062EA4 -> 0x80062E84; the +0x08 API-table entry is 0x8004256C.
+- 0x8004256C registers callback ID 6 and calls BIOS C(0Ah) for Timer 2 (index 2).
+- 0x80062FBC initially points to 0x1F801100; 0x800477A4 programs Timer 2 COUNT/MODE/TARGET.
+- TARGET=42336, MODE=0x0258: Timer 2 generates a nominal 100 Hz target interrupt.
+- 0x80047750 invokes registered callback 0x80013B18 every other Timer 2 interrupt; this regular path calls 0x80043064 at nominal 50 Hz.
+
+Still open:
+- Trigger/cadence conditions for the five direct callers of 0x80013F40, especially the three state/event paths.
+- Whether any indirect caller or another scheduler path adds further invocations not visible in the direct-JAL census.
+- Semantic names/units for the subrecord fields and per-index output tables already listed in §§9–10.
+
+Do not state that all 0x800435E4 dispatches occur at 50 Hz. The exact statement is: the registered Timer 2 callback contributes one dispatch every 20 ms nominally; the independent 0x80013F40 route contributes additional dispatches when its owning code paths run. Consequently 0x28/0x26 correspond to 0.80/0.76 seconds only when counting solely the regular Timer 2 callback path, not as universal lifetimes.
+
+Hardware/API references:
+- PS1 Root Counter registers, Timer 2 /8 prescaler, ZRET/CMP/REPT/PSCL bits: https://psx-spx.consoledev.net/ps1/system/timers/
+- BIOS C(0Ah) ChangeClearRCnt(t,flag): https://psx-spx.consoledev.net/ps1/kernelbios/timer-functions/
+- Root Counter event F2000002 / Timer 2 IRQ6: https://psx.wiki/system/bios/events/
+- Nominal PS1 system clock 33.8688 MHz: https://www.psdevwiki.com/ps1/CPU
+
