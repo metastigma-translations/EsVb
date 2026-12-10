@@ -72,3 +72,30 @@ python -m unittest discover -s tools/font/tests -v
 ```
 
 The tests cover all 66 CP932 character/index pairs and sheet slots, required metric values/range, ID5 table insertion and secondary-bank preservation, exact two-byte EXE change, truncated BMP rejection, and detection of a modified/mixed source work directory. The end-to-end pack/unpack test is run separately against the supplied original EPICA/EXE files; the original commercial binaries are not stored in the repository.
+
+
+## Windows BAT workflow
+
+Place the original `EPICA.BIN` and `SLPS_014.65` in the repository root. Save your edited 176×120 BMP as:
+
+`tools/font/RU_66_GLYPHS_EDITED.bmp`
+
+Fill all 66 values in:
+
+`tools/font/RU_CP932_66_metrics.csv`
+
+Then use these scripts:
+
+1. `RUN_RU_FONT_TESTS.bat` — run the local regression suite.
+2. `PREPARE_RU_FONT.bat` — verify Python 3.9+, check the original EPICA LZSS data, extract the EPICA utility if necessary, and create `EPICA_work` if it does not exist. It never removes an existing work folder.
+3. `APPLY_RU_FONT.bat` — build the patched EPICA and EXE. It automatically calls PREPARE when `EPICA_work` is missing.
+
+The default output files are `EPICA_RU.BIN` and `SLPS_014.65_RU`. The output work/check folders are `EPICA_work_RU` and `EPICA_RU_check`. Existing outputs are never overwritten; rename previous results before rebuilding.
+
+Optional: pass a custom BMP and/or metrics CSV as the first and second arguments:
+
+```bat
+tools\font\APPLY_RU_FONT.bat "D:\Art\RU_66_GLYPHS_EDITED.bmp" "D:\Art\RU_CP932_66_metrics.csv"
+```
+
+All BAT files resolve repository paths from their own location, so they can be launched by double-click from Explorer or from a terminal.
