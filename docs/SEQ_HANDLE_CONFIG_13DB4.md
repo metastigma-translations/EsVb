@@ -465,3 +465,114 @@ References:
 - Timer 2 register block and /8 prescaler: https://psx-spx.consoledev.net/ps1/system/timers/
 - Nominal CPU/system clock: https://psx-spx.consoledev.net/ps1/pinouts/clk-pinouts/
 
+
+
+
+## 14. Outer state/event conditions for the additional updater routes (2026-12-10)
+
+This section extends §12–§13 by tracing the five direct 0x80013F40 call sites to the state logic that owns them. It also corrects the earlier shorthand that used 0x8002AB00 as a function entry.
+
+### 14.1 Route through 0x8002A34C
+
+Direct call chain:
+- 0x800275A4 contains the JAL at 0x80027848 to 0x80029BD8.
+- 0x80029BD8 calls 0x8002A34C at 0x80029C24.
+- 0x8002A34C calls 0x80013F40 at 0x8002A394, which in turn calls 0x80043064 once.
+
+The 0x80027848 call site is in the state-dispatch branch of 0x800275A4. The branch reaches this call when its local dispatch state is 3, the two compared saved values differ, and the current object's signed halfword at +0x08 is nonzero. The code tests +0x08 values 0x2A, 0x2E and 0x32 and adjusts local argument/flag values for those cases before the shared 0x80029BD8 call. Those three values are parameter-selection cases, not a proof that they are the only states capable of reaching 0x80029BD8.
+
+The five-call-site classification therefore becomes more precise:
+- 0x8002A394 is a state-dispatch completion path reached through 0x800275A4 -> 0x80029BD8 -> 0x8002A34C.
+- This remains event/state driven, not a fixed-rate timer callback.
+
+### 14.2 Correction: function entry is 0x8002AAFC, not 0x8002AB00
+
+The earlier report called the routine at 0x8002AB00 a function entry. The prologue actually begins at 0x8002AAFC; 0x8002AB00 is its second instruction.
+
+Confirmed direct chain:
+- 0x8002A808 calls 0x8002AAFC at 0x8002A8F0.
+- 0x8002AAFC loads the current object pointer from global 0x80066700.
+- It calls 0x8003109C(0), passes object+0x10 through 0x80013D64 and 0x80013E28, passes object+0x12 through 0x80013ED0, calls 0x80013F40 at 0x8002AB3C, then performs the object+0x18 call through 0x8001E5F0 and calls 0x80016044.
+- It clears global halfword 0x80063ABE before returning.
+
+The branch to 0x8002AAFC in owner 0x8002A808 is gated by both:
+- object halfword +0x14 == 0;
+- object halfword +0x0A == 1.
+
+When +0x14 is zero but +0x0A is not 1, the owner instead checks halfword +0x0C. If +0x0C is nonzero, it decrements and stores it. If that decrement reaches zero, it writes 1 to +0x0A and calls 0x80013DB4 with the object's handle at +0x10 and parameter 0x14. The loop then continues through its other state calls. On a later pass where +0x14 remains zero and +0x0A is 1, it takes the 0x8002AAFC terminal branch.
+
+Thus the 0x8002AB3C call to 0x80013F40 is part of the +0x0C countdown / +0x0A state transition flow, not a direct Timer 2 callback. The exact outer scheduling of the owner 0x8002A808 remains separate from the 50 Hz registered callback path.
+
+### 14.3 Five state codes that enter 0x8002E098
+
+The five direct JAL sites to 0x8002E098 are all in the handler selected through 0x80028C94:
+- 0x80028E08
+- 0x80028E30
+- 0x80028E88
+- 0x80028EBC
+- 0x80028EE4
+
+At 0x80028C94, the dispatcher takes the object's signed halfword +0x08, subtracts 2, bounds-checks the result against 0x36, and indexes a function-pointer table at 0x8001148C. Reading the actual 54-entry table maps these five target branches to the following input values:
+
+| Object +0x08 | Table target | Call to 0x8002E098 |
+|---:|---:|---:|
+| 0x16 | 0x80028DFC | 0x80028E08 |
+| 0x17 | 0x80028E24 | 0x80028E30 |
+| 0x28 | 0x80028E7C | 0x80028E88 |
+| 0x2B | 0x80028EB0 | 0x80028EBC |
+| 0x33 | 0x80028ED8 | 0x80028EE4 |
+
+Each branch ORs flags into byte +0x103 of the object before calling 0x8002E098:
+- four branches OR 0x03;
+- the 0x33 branch ORs 0x07.
+After 0x8002E098 returns, the respective branch calls 0x800893EC with selector-like first arguments 0, 1, 0, 0 or 2, then advances the object's +0x08 state to 0x63 through the common path. These numeric values are retained without assigning names to the flags or selector.
+
+### 14.4 Inner completion condition for 0x8002E340
+
+0x8002E098 is the owning routine for the state-loop branch that calls 0x8002E340:
+- it calls setup 0x8002E278;
+- loads the current object from global pointer 0x80066720;
+- initializes local comparison value s17=1;
+- enters the loop beginning at 0x8002E0E0.
+
+Within that loop:
+1. It calls 0x8002E1A0.
+2. It reads signed halfword object+0x0A. If nonzero, it skips the completion test.
+3. If +0x0A is zero, it compares signed halfword +0x06 with s17 (=1).
+4. Only when +0x0A==0 and +0x06==1 does it branch to 0x8002E164 and call 0x8002E340.
+5. Otherwise, nonzero +0x08 is decremented; when that decrement reaches zero, +0x06 is set to 1 and 0x800137B4 is called with (0,0x0C). The loop then executes its other state helpers and returns to 0x8002E0E0.
+
+Thus 0x8002E340 is a state-completion action inside the 0x8002E098 loop. It is not independently scheduled at 50 Hz. It calls 0x80013F40 once at 0x8002E35C, then performs its object completion calls and clears global halfword 0x80063ABE.
+
+### 14.5 Updated direct-route classification
+
+The three previously unclassified 0x80013F40 sites are now bounded as follows:
+
+| Call site | Owning function | Newly confirmed condition/context |
+|---:|---:|---|
+| 0x8002A394 | 0x8002A34C | Reached through 0x800275A4 -> 0x80029BD8; state-dispatch branch |
+| 0x8002AB3C | 0x8002AAFC | Owner branch requires object +0x14==0 and +0x0A==1; +0x0C countdown can set +0x0A=1 |
+| 0x8002E35C | 0x8002E340 | Owner loop 0x8002E098 reaches it when object +0x0A==0 and +0x06==1 |
+
+The other two direct 0x80013F40 sites remain the previously established setup paths:
+- 0x80012C38
+- 0x80017784
+
+No fixed dispatch rate is assigned to these additional state-driven calls. They can add 0x80043064 traversals outside the regular Timer 2 callback path, so the 0x28/0x26 nominal wall-clock conversions remain conditional on no additional traversals.
+
+### 14.6 Remaining work
+
+Closed in this pass:
+- Corrected function entry 0x8002AAFC versus interior instruction 0x8002AB00.
+- Established the +0x14/+0x0A gate and +0x0C countdown progression for that branch.
+- Mapped all five state codes which directly invoke 0x8002E098 through the actual table at 0x8001148C.
+- Established the inner +0x0A==0 / +0x06==1 transition that invokes 0x8002E340.
+- Bounded the 0x8002A34C call to its state-dispatch owner chain without claiming the three special +0x08 values are its sole callers.
+
+Still open:
+- The upstream event/loop cadence of owners 0x800275A4, 0x8002A808 and 0x80028C94.
+- The complete data/meaning of the object flags at +0x103 and the selector values passed to 0x800893EC.
+- Producers/consumers for per-index output arrays 0x8007B770, 0x8007B790 and 0x8007B792.
+
+**Next:** trace the registration/outer invocation path for 0x800275A4 and 0x80028C94, then trace the producers and consumers of 0x8007B770/0x8007B790/0x8007B792. Keep the Timer 2 route and independent state-driven update routes separate.
+
