@@ -262,4 +262,68 @@ The array roles are distinct and now explicitly separated:
 - descriptor+0x38: `64 * s16[descriptor+6]` bytes, addressed as 64-byte slot/state records. Function `0x8008690C` initializes one such record; `0x80086A64` selects it by signed index.
 - descriptor+0x34: `44 * s16[descriptor+8]` bytes, addressed as 44-byte per-string/layout records. The selected slot record's halfword +2 chooses the corresponding 44-byte record; `0x80086A64` points working+4 at it and fills its count/placement fields.
 
-**What this proves:** the W_FONT path does more than upload glyph pixels. The initializer links packet-tag words associated with the text records into an ordering-table chain, and the per-string records are connected to the OT head by the exact linked-list insertion primitive. This establishes ordering-table submission for the path. It does **not** yet assign a specific PS1 primitive type to the packet records or establish the final texture-page/draw semantics; those require tracing the downstream packet consumer/renderer. Do not call the packet a particular `SPRT`, `POLY_FT4`, or other structure until its command words and renderer path are verified.
+**What this proves:** the W_FONT path does more than upload glyph pixels. The initializer links packet-tag words associated with the text records into an ordering-table chain, and the per-string records are connected to the OT head by the exact linked-list insertion primitive. This establishes ordering-table submission for the path. The exact packet words and their initialization are further resolved in §7.8: the 20-byte packets are GP0 `0x64` textured-sprite (`SPRT`) packets, and the 8-byte packets are `DR_TPAGE` commands. The later OT consumer/display timing is outside this static call-chain proof.
+
+
+### 7.8 Exact GPU packet types, UV/CLUT, and texture-page setup
+
+This section follows the packet bytes initialized by `0x80085FAC` and populated/linked by `0x80086178`. It closes the packet-type ambiguity left in §7.7.
+
+#### 7.8.1 Two 20-byte GP0 0x64 sprite packets per 44-byte record
+
+For each 44-byte record at descriptor+0x34, initializer `0x80085FAC` creates two 20-byte packets whose tag-start addresses are:
+- record+0x04;
+- record+0x18 (24 decimal).
+
+The setup is split across helpers/caller stores:
+- `0x80033E90` writes tag length byte 4 at packet+3 and GP0 command byte `0x64` at packet+7.
+- The caller sets packet RGB bytes +4/+5/+6 to `0x80,0x80,0x80`.
+- The caller sets packet width halfword at +0x10 to 16 and height halfword at +0x12 to 14.
+- Later, `0x80086178` fills XY, UV, and CLUT fields for the selected packet.
+
+The resulting 20-byte layout is:
+
+| Packet offset | Field | Runtime source/value |
+|---:|---|---|
+| +0..+3 | OT tag | +3 length byte = 4; low 24 bits become previous OT link on insertion |
+| +4..+6 | RGB | 0x80, 0x80, 0x80 |
+| +7 | GP0 command | 0x64 |
+| +8..+9 | XY X | selected 44-byte layout record halfword +0 plus slot-record halfword +0x10 |
+| +10..+11 | XY Y | selected layout record halfword +2 plus slot-record halfword +0x12 |
+| +12 | U | 16 × floor(index/18) |
+| +13 | V | 14 × (index mod 18) |
+| +14..+15 | CLUT | slot/state record halfword +0x14 |
+| +16..+17 | width | 16 |
+| +18..+19 | height | 14 |
+
+GP0 command byte `0x64` is the variable-size textured rectangle/sprite command; with the 20-byte tag+command+XY+UV/CLUT+WH layout, these are `SPRT` packets. The two copies are separately initialized and one is selected at runtime by the value returned from `0x80034450`; do not assign a semantic name to that selector yet.
+
+The selected halfword at slot-record+2 is used both to select the corresponding 44-byte layout record and as the index for the atlas-cell coordinates:
+`U = 16*floor(index/18)`, `V = 14*(index mod 18)`.
+This gives 18 atlas rows per column. The CLUT value is copied from slot-record+0x14. The sprite rectangle is 16×14 pixels, matching the glyph tile dimensions and the 112-byte 4bpp cache cell (16×14 / 2 = 112).
+
+#### 7.8.2 Two 8-byte DR_TPAGE packets
+
+The 0xC4-byte working object contains two 8-byte command packets at working+0x9C and working+0xA4. During `0x80085FAC`:
+1. It calls `0x80033D40` with `a0=0`, `a1=1`, `a2=descriptor+0x0A`, `a3=descriptor+0x0C`. The helper packs the page parameter:
+   ```text
+   page = ((a0 & 3) << 7)
+        | ((a1 & 3) << 5)
+        | ((a3 & 0x100) >> 4)
+        | ((a2 & 0x3FF) >> 6)
+        | ((a3 & 0x200) << 2)
+   ```
+2. For the concrete descriptor created by `0x8006DDC4`, descriptor+0x0A=0x3C0 and descriptor+0x0C=0x100. The helper therefore returns `0x3F`.
+3. It calls `0x80033ED0` twice, once for each 8-byte packet, with `a1=0`, `a2=1`, and `a3=0x3F`. The helper sets tag length byte +3 to 1 and stores the command word:
+   `0xE1000200 | (a3 & 0x9FF) = 0xE100023F`.
+4. The two packets therefore each contain the GP0 `E1` draw-mode/texture-page command `0xE100023F`.
+
+For the computed page parameter `0x3F`, the packed page fields correspond to X page index 15 (VRAM X=960), Y page 1 (VRAM Y=256), ABR field 1, and depth field 0. Bit `0x200` is also present in the stored command because the caller passes `a2=1` to `0x80033ED0`. The command's exact stored value is **`0xE100023F`**, not `0xE100003F`; the latter would omit the helper's explicit 0x200 bit.
+
+`0x80086178` selects one of the two command packets using the same selector from `0x80034450`, computes its address as working+0x9C+8×selector, and inserts it into the OT with `0x80033DA0`. The sprite packet selected from the 44-byte record is inserted with the other call to the same OT helper. Thus the chosen `DR_TPAGE` packet and its `SPRT` packet are both linked to the supplied OT bucket/head.
+
+#### 7.8.3 Revised rendering-path conclusion
+
+**Confirmed from code:** W_FONT source table/bitmaps → 112-byte glyph cache cells → string/layout records → 16×14 GP0 0x64 SPRT packets with UV/CLUT/XY → selected GP0 E1 DR_TPAGE packet (`0xE100023F`) → both packet tags inserted into the ordering table.
+
+**Still open:** the semantic name and domain of the `0x80034450` selector; why two alternate sprite/TPage packets are maintained; the downstream OT traversal/display invocation and exact draw ordering; which named screens/messages correspond to each wrapper call site. The GPU packet type and the page bits are no longer open.
