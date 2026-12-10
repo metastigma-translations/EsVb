@@ -1027,3 +1027,70 @@ References for the VAB record layout:
 
 **Next:** trace producers of the program-side byte at 0x8006BA5F and its Program Attribute +0x08 source; identify which parser command contexts pass a2 to handler slot 10. Keep the 0/2 addend and its exact threshold as numeric behavior until that context supplies a proven name.
 
+
+
+
+## 21. ToneAttr VAG-number field and exact resource-13 VAB layout (2026-12-10)
+
+This section identifies the numeric value staged at scratch halfword 0x8006BA70 and records a byte-verified layout for the VAB header/body pair selected by the mode-1 setup path.
+
+### 21.1 0x8006BA70 is the selected ToneAttr VAG number
+
+The instruction path in 0x80048974 establishes the selected ToneAttr record pointer in v0:
+- 0x80048B0C–0x80048B18 forms the selected 0x20-byte ToneAttr record address from [0x8006BA50] and the signed program/tone index terms.
+- 0x80048B28 executes lhu a0,0x16(v0).
+- 0x80048B30 stores that halfword to scratch address 0x8006BA70 (sh a0,0x0E(s0), where s0=0x8006BA62).
+
+The VAB ToneAttr layout defines offset +0x16 as vag, the referenced VAG number (u16). This establishes 0x8006BA70 as the selected tone's VAG number, not an arbitrary selector. The same value is later read by 0x80049A34 at 0x80049AC8, tested for parity at 0x80049AD0, and used to choose ProgramAttr halfword +0x0C or +0x0E.
+
+### 21.2 Byte-verified structure of resource 13
+
+The decoded resource file resources/0013.bin is 14,880 bytes (0x3A20). Its header begins:
+- +0x00: 70 42 41 56 (VABp);
+- +0x04: version 7;
+- +0x0C: total VAB size 0x00056D80 (355,712);
+- +0x10: reserved 0xEEEE;
+- +0x12: program count 24;
+- +0x14: tone count 40;
+- +0x16: VAG count 32.
+
+With VAB version 7, the executable's capacity rule chooses 128 fixed ProgramAttr records (16 bytes each). The resulting offsets are:
+- header: 0x0000..0x001F;
+- ProgramAttr base: 0x0020;
+- ToneAttr base: 0x0820 (0x20 + 128*0x10);
+- VAG-size table base: 0x3820 (0x820 + 24*16*0x20);
+- end of header resource: 0x3A20 (0x3820 + 0x200).
+
+These offsets match the pointer arithmetic in 0x8004D424: it advances from header+0x20 by capacity*0x10 to the ToneAttr table, then advances the ToneAttr pointer by program_count*0x200 to the VAG-size table.
+
+Resource 14 is the paired VAB body. Its decoded size is 340,832 bytes (0x53460); adding it to the resource-13 header size gives 355,712 (0x56D80), exactly the total size recorded in resource-13 header +0x0C. The split header/body relationship is therefore consistent at the byte-count level as well as the runtime load path in 0x80020C50 / 0x80013C58.
+
+### 21.3 ProgramAttr +0x08 byte remains semantically open
+
+Function 0x8004D234 reads byte +0x08 from the selected 16-byte ProgramAttr record at 0x8004D2E0 and stores it in scratch byte 0x8006BA5F at 0x8004D2E8. Later, 0x80049A34 sign-extends BA5F and uses it in the ToneAttr record-index calculation:
+(s8[0x8006BA5F] * 16 + s8[0x8006BA64]) * 0x20.
+
+The standard ProgAtr definition labels its +0x08..+0x0F dword as system-reserved (reserved1), not as a named program/tone index. Direct inspection of all 24 active ProgramAttr records in resource 13 shows bytes +0x08..+0x0F are all FF FF FF FF FF FF FF FF; in particular the byte copied to BA5F is 0xFF, which the later signed-byte load interprets as -1.
+
+Do not rename BA5F as a program number or tone number from this evidence. The fact that it is read from the documented reserved area and is 0xFF in this VAB must remain explicit. Its role in the later index expression is confirmed; its semantic purpose is still open.
+
+### 21.4 Updated field conclusions
+
+Confirmed:
+- BA70 = selected VAB ToneAttr.vag (u16 at ToneAttr+0x16).
+- ToneAttr base pointer BA50 and 0x20 record stride are established by the VAB parser and the consumer's address calculation.
+- Resource 13 has a fixed v7 layout with ProgramAttr at +0x20, ToneAttr at +0x820 and VAG-size table at +0x3820; resource 14 is the matching body by the declared total size.
+- ProgramAttr+0x08 is copied to BA5F and treated as signed in the later ToneAttr address expression; for resource 13 its byte value is 0xFF.
+
+Open:
+- Semantic role, if any, of ProgAtr reserved1's first byte as used by this game.
+- Why the selected VAG number's parity chooses ProgramAttr +0x0C or +0x0E.
+- What the ProgramAttr +0x0C/+0x0E values represent for this title; they are 0xFFFF for every active ProgramAttr record in resource 13 and are transformed by 0x8004E3D4 before writing SPU SSA.
+
+References:
+- VAB ToneAttr offset +0x16 (vag): https://psx-spx.consoledev.net/ps1/cdr/cdromfileformats/audio/
+- Sony VAB header/program/tone table organization: https://psx.wiki/formats/vab/
+- Psy-Q Runtime Library Overview defines ProgAtr +0x08..+0x0F as system-reserved: https://psx.arthus.net/sdk/Psy-Q/DOCS/Libovr.pdf
+
+**Next:** trace the origin and use of ProgramAttr reserved1 byte BA5F, and establish why the VAG-number parity selects ProgramAttr +0x0C or +0x0E before address conversion to SPU SSA. Do not assign semantics to those fields until their source and consumer establish them.
+
