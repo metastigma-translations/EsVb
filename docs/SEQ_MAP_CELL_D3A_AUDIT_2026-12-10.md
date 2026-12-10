@@ -167,3 +167,18 @@ The descriptor field is consumed by multiple distinct resource-1 branches:
 The numeric states 0–3 are now fully grounded in actual map-cell source data. Their high-level semantic names are **not** assigned here. In particular, do not rename them “map type”, “cutscene”, “no audio”, or similar without tracing the call-specific behavior to a demonstrated game concept.
 
 The census covers every static descriptor row and every cell in its associated copied map. It does not claim that every map cell becomes the active cell at runtime; `0x80080F10` returns the one current cell selected by runtime coordinates. The input-domain and output-domain proof is exhaustive for the static map corpus.
+
+
+## 5. Overlay identity of current-cell helper (2026-12-11 correction)
+
+The helper at runtime VA `0x80080F10` is the Resource-1 overlay image (EPICA directory resource ID 1), loaded at fixed base `0x8006BDB8`. In that image it is a 16-instruction leaf function at payload offset `0x15158` (absolute EPICA file offset `0x3A958`). It reads the state pointer from global `0x80066628`, reads signed row `state+0x18E`, unsigned width `state+0x13BE`, signed column `state+0x18C`, and returns the address of the matching 10-byte cell record.
+
+This is now checked against all four raw overlay images, because each image shares the same virtual load base:
+- Resource 1: the described cell-pointer leaf routine is present at `0x80080F10`; Resource-1 internal direct callers include `0x800767C4`, `0x800768CC`, `0x8007BEEC`, and `0x80094534`.
+- Resource 3: `0x80080F10` is an `addu a0,a0,v0` instruction inside a routine beginning at `0x80080DBC`; it is not the cell-pointer helper.
+- Resource 2: the bytes at `0x80080F10` are `0C 00 FF 03`, not executable code for this helper.
+- Resource 0: the same VA is an instruction inside another routine (`move a0,s0`).
+
+The boot EXE's calls at `0x8001715C` and `0x80017190` resolve to the Resource-1 implementation in the map setup path. The source bookmark supplied for this sequence is `boot.dis:7190–7470`; the decisive instructions are lines 7239–7253 (VAs `0x8001715C–0x80017194`).
+
+The previous ownership ambiguity is closed: this map-cell pointer helper belongs to **Resource 1, not Resource 3**. The identical virtual address in another overlay is a different instruction stream. Full cross-overlay and function/caller evidence: `docs/RESOURCE1_OVERLAY_FUNCTIONS_AND_WFONT_AUDIT_2026-12-11.md`.
