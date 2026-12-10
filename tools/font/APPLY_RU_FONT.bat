@@ -27,7 +27,7 @@ if not exist "SLPS_014.65" (
 )
 if not exist "EPICA_work\manifest.json" (
   echo EPICA_work отсутствует. Запускаю подготовку...
-  call "tools\font\PREPARE_RU_FONT.bat"
+  call "tools\font\PREPARE_RU_FONT.bat" nopause
   if errorlevel 1 goto :fail
 )
 if not exist "tools\epica\epica_tool.py" (
