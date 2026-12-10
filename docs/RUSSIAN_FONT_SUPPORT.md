@@ -582,3 +582,16 @@ The synthetic 176×120 BMP and a temporary 66-entry metric CSV were used again; 
 advance_px is stored/read as an unsigned byte; the renderer does not impose a 12-pixel maximum. The tool therefore accepts 1..255 and rejects zero. For the common case of an 8-pixel visible drawing at the cell's left edge plus one empty pixel to the right, use advance_px=9. If the drawing occupies all 12 columns and one trailing pixel is required, advance_px=13 is technically supported. The visible ink width and side bearings still need to be chosen from the finished 12×13 artwork.
 
 **Still open:** final user-drawn 12×13 BMP, the 66 chosen advance values, and emulator/runtime tests with mixed Latin/Russian strings and line wrapping. The tool/renderer patch is ready for those inputs; synthetic test metrics must not be used as final letter widths.
+
+
+## 17.4 End-to-end test of advance greater than 12
+
+The tool was run once more with a synthetic metric of 13 at CP932 index 564 (А) and temporary values for the other 65 entries. This specifically confirms that the value is stored as a byte, not clamped to the 12-pixel sprite cell:
+
+- New ID5 byte at 0xD418 + 564 is exactly 13 after repack and re-unpack.
+- EPICA pack/unpack again verified all 702 resources; ID5 round-tripped byte-identically; outer size remained 46,120,960 bytes.
+- Test EPICA SHA-256: 16a31a7247161c3856f9ba83c8eaafc92de9201e3b7004ac29e5a8ec7fb94846.
+- Test ID5 SHA-256: 4de787aac4a1ee9added67c47b0d60200a375d881dfbd90e1687a9fe7a1408b9.
+- Patched EXE SHA-256 is unchanged: be8f9f20a97c46b5d1a1e51481acfca334e893a6c565b43b8e9b73c51a55b330.
+
+This is still a synthetic fixture, not a final Russian glyph/spacing choice.
