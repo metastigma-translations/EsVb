@@ -3609,3 +3609,10 @@ This supersedes CP932_Russian_Font_Photoshop_Pack_FULLGRID.zip and every earlier
 - Commit 2820c2c3b311f1258bf20ae0047ecc07ae282ee9 records the actual selector-0x06 execution in resource 0x1A6, the +0x1C/+0x1D/+0x15 field transition, scanner limitation, and exact next cursor.
 - A fresh read of main confirmed that exact SHA.
 - Next: continue sequential emulation at resource offset 0x36 (byte 0x99) through the 0x90 branch and subsequent handler calls, then test whether the closing selector-c candidate at 0x1C89 is actually reached.
+
+
+### Verified Git checkpoint — cached-B0 selector-0x06 execution — 2026-12-10
+
+- Commit 2820c2c3b311f1258bf20ae0047ecc07ae282ee9 records the actual selector-0x06 execution in resource 0x1A6, the +0x1C/+0x1D/+0x15 field transition, scanner limitation, and exact next cursor.
+- A fresh read of main confirmed that exact SHA. A separate handoff checkpoint follows this note.
+- Next: continue sequential emulation at resource offset 0x36 (byte 0x99), through the 0x90 mode path and following cached-mode commands, then test whether the closing selector-c candidate at 0x1C89 is actually reached.
