@@ -1,0 +1,25 @@
+name: Proportional Russian font patcher tests
+
+on:
+  push:
+    paths:
+      - 'tools/font/**'
+      - '.github/workflows/proportional-font-tests.yml'
+  pull_request:
+    paths:
+      - 'tools/font/**'
+      - '.github/workflows/proportional-font-tests.yml'
+  workflow_dispatch:
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - name: Run font patcher regression tests
+        run: python -m unittest discover -s tools/font/tests -v
