@@ -203,13 +203,13 @@ The routine consumes the pending glyph/run list at working structure+0x14/+0x18 
 - RECT height = 14×the contiguous run length (clamped to the remaining rows in that 18-row column);
 - source advances by 112×run length bytes.
 
-It calls `0x80031348` with the rectangle and glyph-cache source pointer. The already-documented wrapper dispatches the graphics backend's LoadImage operation. The dimensions match the per-glyph cache stride exactly: 4 words × 2 bytes × 14 rows = 112 bytes. Therefore W_FONT's glyphs are not merely decoded in RAM: the overlay issues actual rectangular LoadImage uploads for their atlas cells. Keep this distinct from later draw-primitive submission/texture-page selection; the latter is not resolved by this audit.
+It calls `0x80031348` with the rectangle and glyph-cache source pointer. The already-documented wrapper dispatches the graphics backend's LoadImage operation. The dimensions match the per-glyph cache stride exactly: 4 words × 2 bytes × 14 rows = 112 bytes. Therefore W_FONT's glyphs are not merely decoded in RAM: the overlay issues actual rectangular LoadImage uploads for their atlas cells. The separate ordering-table insertion path is established in §7.7; the exact packet primitive type and texture-page/draw semantics remain unresolved.
 
 ### 7.5 Revised conclusion
 
 **Confirmed:** Resource-1 reads W_FONT, uses its first relocated pointer as a 16-bit character/code-to-glyph-ID table, uses its second relocated pointer as the 26-byte-per-glyph bitmap base, expands each glyph to a 112-byte cache cell, sequences string bytes into glyph records, and uploads contiguous cached glyph runs with `LoadImage` rectangles. This is a real glyph-atlas preparation/upload path, not merely an allocated but unread resource.
 
-**Still open:** the semantic names of descriptor fields and the special descriptor +0x1E mode; the exact text encoding label; the mapping from the five call sites to individual screens/messages; and the later draw primitive submission/texture-page path that displays the uploaded glyphs.
+**Still open:** the semantic names of descriptor fields and the special descriptor +0x1E mode; the exact text encoding label; the mapping from the five call sites to individual screens/messages; and the exact GPU primitive type and texture-page/draw semantics downstream of the now-confirmed ordering-table insertion path (§7.7).
 
 
 ### 7.6 Byte-pair index arithmetic: PS-X EXE helper 0x8001ED68
@@ -255,8 +255,8 @@ old_tag  = *a1
 It preserves the high byte in both words, copies the previous bucket link into the packet tag's low 24 bits, then writes the packet-tag address into the bucket head's low 24 bits. This is the PS1 ordering-table linked-list insertion operation. The helper's boot-EXE file offset is `0x245A0`; Resource-1 calls it from its text initializer at `0x800862F0` and `0x8008633C`.
 
 Resource-1 text initializer `0x80086178` is called directly from `0x8006C9A0`. That caller supplies the same pointer derived as `*(parent+4)+4` to the earlier insertion at `0x8006C990` and then to `0x80086178`, with descriptor `G+0x240`. Inside `0x80086178`, the calls at `0x800862F0` and `0x8008633C` use the supplied bucket-head pointer as a0 and two separately computed packet-tag addresses as a1:
-- first tag pointer: 44-byte record base at descriptor+0x34, plus `44*slot_index`, plus `20*OT_subindex + 4`;
-- second tag pointer: working-object base at descriptor+0x30, plus `0x9C + 8*OT_subindex`.
+- first tag pointer: 44-byte record base at descriptor+0x34, plus `44*slot_index`, plus `20*selector_from_0x80034450 + 4`;
+- second tag pointer: working-object base at descriptor+0x30, plus `0x9C + 8*selector_from_0x80034450`.
 
 The array roles are distinct and now explicitly separated:
 - descriptor+0x38: `64 * s16[descriptor+6]` bytes, addressed as 64-byte slot/state records. Function `0x8008690C` initializes one such record; `0x80086A64` selects it by signed index.
