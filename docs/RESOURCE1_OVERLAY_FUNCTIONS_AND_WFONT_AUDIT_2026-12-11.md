@@ -435,7 +435,7 @@ PS-X EXE file-to-VA mapping is `VA = 0x80010000 + (file_offset - 0x800)`.
   3. Zero to DMA2 BCR (unused for linked-list mode).
   4. `0x01000401` to DMA2 CHCR (start, RAM-to-GPU, DMA2 linked-list mode).
 - A second direct call to the same callback exists at `0x8003291C`; its delay slot supplies `a0=0x80066790`. This is a separate static-list submission path and confirms that the callback is reusable outside the DrawOTag interface call.
-- The callback itself does not write DPCR. The DrawOTag queue helper `0x800336E0` contains a separate DPCR update at `0x800337B4–0x800337D4`: it writes `0x00000401` to the register at `0x1F8010F0`, then reads it back, ORs `0x00000800`, and writes it again. The exact call/branch context and whether the initial `0x401` is a full priority reconfiguration or a shared setup value still need to be described with the helper's complete entry/call graph; the DMA2 enable-bit write itself is confirmed.
+- The callback itself does not write DPCR. In queue helper `0x800336E0`, the code performs two distinct register operations: `0x800337B0` loads global `0x8005C388` → `0x1F8010A8` (DMA2 CHCR), and `0x800337B8` writes `0x00000401` to CHCR; separately, `0x800337C0` loads global `0x8005C398` → `0x1F8010F0` (DPCR), `0x800337C8` reads DPCR, `0x800337D0` ORs `0x00000800`, and `0x800337D4` writes it back. The DPCR operation sets bit 11 (DMA2 enable) and retains the other bits read from DPCR.
 
 The MMIO address/value interpretation matches the PlayStation GPU/DMA register definitions and the documented DMA2 linked-list send sequence: [PSX-SPX — sending the OT via DMA2 linked-list mode](https://psx-spx.consoledev.net/psx-spx.pdf#page=51), [DMA channel linked-list mode](https://psx-spx.consoledev.net/dev/ps1/system/dmachannels/). In particular, the reference sequence identifies GP1(04h)=`04000002h`, D2_MADR=OT list start, D2_BCR=0, and D2_CHCR=`01000401h`.
 
@@ -452,7 +452,7 @@ The MMIO address/value interpretation matches the PlayStation GPU/DMA register d
 A follow-up pass over the helper called by backend method `0x80032F10` found the DPCR write that is not present in the low-level GPU callback.
 
 - Register pointer global `0x8005C398` (EXE file offset `0x4CB98`) contains `0x1F8010F0`, the DMA control register (DPCR).
-- In helper `0x800336E0`, instructions `0x800337B0–0x800337D4` load that pointer, write `0x00000401` to DPCR, read the value back, OR `0x00000800`, and write the result. The second write therefore sets DPCR bit 11, the DMA channel-2 enable bit, while retaining the other bits read from DPCR.
+- In helper `0x800336E0`, the writes are distinct: `0x800337B8` writes `0x00000401` to DMA2 CHCR through global `0x8005C388` → `0x1F8010A8`; `0x800337C8` reads DPCR through global `0x8005C398` → `0x1F8010F0`, `0x800337D0` ORs `0x00000800`, and `0x800337D4` writes the result. Thus DPCR bit 11 (DMA2 enable) is set by the queue helper, but the `0x401` value belongs to CHCR, not DPCR.
 - This is consistent with the callback `0x80032E74` starting DMA2 through CHCR only after the queue/backend path has ensured the channel enable bit is set.
 - The callback itself remains a pure GP1/DMA2 MADR/BCR/CHCR setup path; do not attribute DPCR programming to it.
 - **Boundary:** the exact reason for the initial `0x401` write, the full priority policy for other DMA channels, and all other DPCR writers/initializers have not yet been exhaustively audited. The DMA2 enable-bit producer in this path is no longer open.
