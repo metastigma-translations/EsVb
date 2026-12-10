@@ -3968,3 +3968,13 @@ This supersedes CP932_Russian_Font_Photoshop_Pack_FULLGRID.zip and every earlier
 - Section §23's 0x8004C014 reloads BA64 from cached 0x36-byte records (stride 54); the producer of those records is still open, so do not equate their whole layout with ToneAttr.
 - Evidence: docs/SEQ_HANDLE_CONFIG_13DB4.md, §24. VAB/SEQ 70.8%, normalized aggregate 75.5%; denominator unchanged.
 - **Next:** trace ProgramAttr+0x08/BA5F and the cache-record producers; map five direct 0x80048974 callers. VAG-to-SSA §22 remains closed.
+
+
+## 2026-12-10 correction — ToneAttr scan uses constant BA5F and BA5A
+
+- At 0x8004CBA4, $8 points to BA5F and is not advanced; $10 points to BA58 and is not advanced. 0x8004CBD0 and 0x8004CBF4 therefore reuse fixed bytes s8[BA5F] and s8[BA5A] on every loop iteration.
+- Candidate ToneAttr index = **16*s8[BA5F] + i**; i is the zero-based ordinal. Input key = s8[BA5A]. The earlier BA5F+i and BA5A+i formulation is wrong and superseded.
+- ToneAttr+0x06/+0x07 are inclusive key limits in this comparison. On match, A1 receives ToneAttr+0x16 (VAG number) and A0 receives ordinal i.
+- 0x8004A9E4 stores the A1 value in BA70+0x13*i and A0 in BA64+0x13*i; therefore BA70=VAG number, BA64=ToneAttr ordinal.
+- Corrected technical proof: docs/SEQ_HANDLE_CONFIG_13DB4.md, §24. Progress remains 70.8% / 75.5%.
+- **Next:** prove ProgramAttr+0x08/BA5F's role and trace the 0x36-byte cache-row producer; then finish caller arguments for 0x80048974.
