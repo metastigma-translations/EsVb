@@ -538,3 +538,8 @@ Synthetic output hashes:
 - Patched EXE: be8f9f20a97c46b5d1a1e51481acfca334e893a6c565b43b8e9b73c51a55b330.
 
 **Validation boundary:** the renderer's proportional lookup path, resource layout, instruction patch and EPICA round-trip are structurally verified. The test did not use final Russian artwork or final widths, and no emulator/game rendering test has been performed. The next font step is simply to apply the completed 12×13 sheet and its 66 chosen advance values, then test mixed Latin/Russian strings and line wrapping. Do not restart the source crop/mapping investigation for this renderer task.
+
+
+### 17.2.1 Wrap guard remains tied to the 12-pixel draw cell
+
+The line-wrap check remains unchanged: after the pen has advanced, it checks whether another full 12-pixel draw quad fits before the right edge. This is separate from the per-letter advance. Keep the 12-pixel quad bound because the source bitmap and draw record remain 12 pixels wide; do not replace the wrap check with the current character's advance value.
