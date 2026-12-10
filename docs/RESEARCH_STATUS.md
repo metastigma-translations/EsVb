@@ -4084,11 +4084,11 @@ New detail appended to docs/SEQ_HANDLE_CONFIG_13DB4.md.
 - Initialized data at VA 0x800631E8 contains 0x1F801C00, the SPU voice-register base. The 0x80050524 consumer indexes it with 0x10*voice; 0x8004A204 processes 24 queue entries, matching voices 0..23.
 - The corrected pending byte array is 0x8006B770 + index (stride 1); payload rows are 0x8006B790 + 0x10*index (stride 0x10).
 - Queue flag 0x01 maps row +0/+2 to SPU VOLL/VOLR; flag 0x04 maps row +4 to PITCH; flag 0x08 maps row +6 through address conversion helper 0x8004E3D4 to SSA.
-- Flag 0x10 remains unresolved: 0x8004A204 writes payload to packet +0x3A/+0x3C, but 0x80050524 reads +0x34/+0x36 for action mask 0x2000/0x4000. ADSR semantics are not assigned.
+- Flag 0x10 is resolved: LUI 0x6 produces action mask 0x00060000; row +0x08/+0x0A are sent at packet +0x3A/+0x3C and written to SPU ADSR1/ADSR2 by 0x80050524.
 - Full address-level evidence: docs/SEQ_HANDLE_CONFIG_13DB4.md, §§15–16.
 - Existing VAB/SEQ progress remains 70.8%; normalized aggregate remains 75.5%. No denominator change.
 
-**Next:** resolve the packet offset discrepancy for flag 0x10, then trace other direct 0x80050524 callers and writers of payload-row offsets +0x08/+0x0A.
+**Next:** trace VAB-derived source record producers behind 0x8006BA44/0x8006BA50 to identify the source meaning of row +0x08/+0x0A.
 
 
 
@@ -4100,10 +4100,10 @@ New detail appended to docs/SEQ_HANDLE_CONFIG_13DB4.md.
 - 0x8004B4B4 provides additional paired-volume and volume+pitch writes (row +0/+2 with mask 0x03; row +0/+2/+4 with mask 0x07).
 - 0x8004C014 provides an additional row +4 PITCH write and pending bit 0x04.
 - 0x80049A34 writes row +6/+8/+A using 2*descriptor_halfword offsets and sets pending masks 0x08/0x30. Descriptor scale remains unresolved.
-- In 0x80050524, action mask 0x2000/0x4000 updates SPU +0x0A (ADSR2), while 0x8000 updates +0x08 (ADSR1). The queue's +0x3A/+0x3C vs consumer +0x34/+0x36 discrepancy remains open.
+- In 0x80050524, action mask 0x20000 and packet +0x3A update ADSR1 (+0x08); mask 0x40000 and packet +0x3C update ADSR2 (+0x0A). Queue flag 0x10 sets 0x00060000, so both ADSR transfers are confirmed.
 - Full evidence: docs/SEQ_HANDLE_CONFIG_13DB4.md, §17. Progress figures remain unchanged: VAB/SEQ 70.8%, normalized aggregate 75.5%.
 
-**Next:** trace descriptor halfwords 0x8006BA6E/70/72/74 and the mismatched ADSR packet fields.
+**Next:** trace VAB-derived records behind 0x8006BA44/0x8006BA50; resolved voice-index fields BA72/BA74 stay closed.
 
 
 
@@ -4114,8 +4114,22 @@ New detail appended to docs/SEQ_HANDLE_CONFIG_13DB4.md.
 - 0x80020D38 callers 0x8001BE28 and 0x8001C140 pass -1/-1 to be resolved from lookup table 0x8006AAD0; the resolved second byte is passed to 0x80048974 as arg7 and stored in BA72.
 - 0x80048974 calls 0x8004D234 with the current VAB handle/selector; 0x8004D234 installs the VAB-derived pointers at BA44 and BA50 after its handle/selector guards.
 - 0x80049A34 writes row +6 from [BA44] record +0x0C/+0x0E selected by BA70 parity, then sets flag0x08 at B770+BA72. It writes row +8/+A from [BA50] record +0x10/+0x12 (with additional [0x8006B9F8] added to +A), then ORs flag0x30 at B770+BA72.
-- The row +8/+A fields are proven VAB-derived but still unnamed. The queue's action-mask 0x6000 plus packet offsets +0x3A/+0x3C do not match the 0x80050524 branches: mask0x6000 reads +0x34/+0x36; +0x3A/+0x3C are read by masks0x20000/0x40000.
+- The row +8/+A fields are VAB-derived ADSR1/ADSR2 low-nibble inputs. Queue flag 0x10 sets 0x00060000 via LUI 0x6 and sends them at +0x3A/+0x3C to the matching mask0x20000/0x40000 branches.
 - Full evidence: docs/SEQ_HANDLE_CONFIG_13DB4.md, §18. VAB/SEQ remains 70.8%, normalized aggregate 75.5%, denominator unchanged.
 
 **Next:** trace producers for VAB-derived records behind BA44/BA50 and compare direct 0x80050524 call-site packet layouts.
+
+
+
+
+## 2026-12-10 correction — flag 0x10 queue-to-ADSR packet path confirmed
+
+- The queue producer at 0x8004A53C executes LUI 0x6, which sets 0x00060000, not 0x6000. It ORs this action mask when flag 0x10 is pending and places row +0x08/+0x0A at packet +0x3A/+0x3C.
+- Consumer 0x80050524 maps action bit 0x20000 and packet +0x3A to SPU voice +0x08 (ADSR1 low nibble); bit 0x40000 and packet +0x3C map to voice +0x0A (ADSR2 low nibble).
+- The two other direct 0x80050524 callers (0x80048474 at 0x8004855C and 0x8004A694 at 0x8004A90C) independently build action mask 0x00060093 and populate +0x3A/+0x3C. This confirms the queue packet convention.
+- Previous claims of a 0x6000 versus 0x60000 action-mask error and +0x3A/+0x3C versus +0x34/+0x36 offset mismatch are superseded. The +0x34/+0x36 fields are consumed by distinct bits 0x2000/0x4000.
+- Row +0x08/+0x0A are therefore confirmed VAB-derived ADSR1/ADSR2 low-nibble values transferred by the queue. The source VAB record halfwords +0x10/+0x12 remain semantically unclassified.
+- Full evidence: docs/SEQ_HANDLE_CONFIG_13DB4.md, §19. VAB/SEQ remains 70.8%; normalized aggregate 75.5%, denominator unchanged.
+
+**Next:** trace VAB-derived record producers behind 0x8006BA44/0x8006BA50 and identify the source meaning of the ADSR payload halfwords.
 
