@@ -4674,3 +4674,14 @@ Detailed evidence and instructions: `docs/RUSSIAN_FONT_SUPPORT.md` §17 and `doc
 - Bounded negative search: no direct JAL/raw pointer/standard MIPS address-pair reference to 0x80030E94, 0x80030EF0, 0x80030F94, or 0x80030FA4 in EXE or overlays 0–3; no exact function-entry pointer bytes in 702 expanded EPICA resources. C277 is read but no static store found in EXE/overlays; zero-init of C274 leaves it at zero on proven paths.
 - Technical report §7.21. Registration callers and external/dynamic use remain open.
 
+
+
+## 2026-12-11 checkpoint: DrawSync blocking and nonblocking paths resolved
+
+- Static dispatch: wrapper 0x8003109C calls DrawSync method 0x80033570 through table C22C+0x3C.
+- Argument zero: calls timer-window initializer 0x800336AC; repeatedly drains queue via 0x800331C0, checks timeout via 0x800336E0, waits for C39C=C3A0, DMA2 CHCR bit 24 clear, and GPUSTAT bit 26 set. Returns 0 on completion, -1 on timeout.
+- Nonzero argument: snapshots initial queue depth (C39C-C3A0)&0x3F, calls consumer once if nonempty, and polls DMA2 CHCR bit 24/GPUSTAT bit 26 without entering the timer loop. Returns 0 when queue empty and GPU ready; returns initial nonzero depth while queued/DMA work remains; returns 1 when queue is empty but GPUSTAT is not ready.
+- Therefore nonblocking convention is 0=complete, nonzero=pending; the nonzero value is not always literal depth because 1 is also a not-ready sentinel.
+- 27 direct wrapper callers are listed in audit §7.21.2; individual argument values are still open.
+- Detailed branch/instruction map: audit §7.22.
+

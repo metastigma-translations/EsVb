@@ -749,5 +749,44 @@ The short wrappers around the C274 record contain their own API diagnostic strin
 
 **Confirmed:** API labels are taken from the original executable's literal diagnostics; C275 is the graph-queue mode tested by the producer; C276 is the graph-debug level used by the rectangle checker; C280 is the DrawSyncCallback slot; C277 is the logged reverse byte; SetDispMask writes GP1(03h); DrawSync dispatches through the static interface table.
 
-**Open:** caller/registration path for SetGraphDebug, SetGraphQueue, and DrawSyncCallback setters; all non-static writers of C277; full 0x80033570 DrawSync wait semantics; exact policy of DrawSync callback invocation beyond the observed empty-queue drain path.
+**Open:** caller/registration path for SetGraphDebug, SetGraphQueue, and DrawSyncCallback setters; all non-static writers of C277; runtime call arguments at the 27 DrawSync sites; exact behavior of the auxiliary method installed at C2EA4+4 and the purpose of its setup-time BIOS A(72h) return; callback invocation arguments beyond the observed zero-argument drain call.
+
+
+
+### 7.22 DrawSync method 0x80033570: blocking wait and nonblocking status query
+
+The DrawSync wrapper at 0x8003109C dispatches through the static interface table C22C+0x3C to method 0x80033570. The argument selects a blocking wait or a nonblocking completion query.
+
+#### 7.22.1 Blocking form: a0 = 0
+
+- Entry 0x80033570; function range 0x80033570–0x800336A8 (PS-X EXE file offset 0x23570).
+- Calls 0x800336AC at 0x80033580 to initialize the Timer 1 deadline and retry counter.
+- Repeating loop:
+  1. calls queue consumer 0x800331C0 at 0x80033590;
+  2. calls GPU timeout/recovery check 0x800336E0 at 0x80033598;
+  3. a nonzero timeout result branches to the common exit at 0x8003369C, with delay-slot return value -1;
+  4. compares producer/write C39C and consumer/read C3A0; if they differ it loops to drain/timeout-check again;
+  5. after the ring becomes empty, reads DMA2 CHCR through C388 -> 0x1F8010A8 and tests busy bit 24 (mask 0x01000000); while DMA2 remains active, it repeats timeout checks;
+  6. reads GPUSTAT through C37C -> 0x1F801814 and tests bit 26 (mask 0x04000000); if the GPU is not ready to receive a GP0 command word, it loops to timeout-check again.
+- Successful completion sets v0=0 at 0x80033618 and returns via the common epilogue.
+- Therefore blocking DrawSync(0) drains software entries, waits for DMA2 to stop, waits for GPUSTAT ready, and returns 0; the shared timeout/recovery path returns -1.
+
+#### 7.22.2 Nonblocking form: a0 != 0
+
+- The function snapshots queue depth (C39C-C3A0)&0x3F into s0 at 0x80033638–0x8003363C.
+- If the initial depth is nonzero, calls consumer 0x800331C0 once at 0x80033648.
+- It then checks DMA2 CHCR bit 24. If active, the return value is the initial queue depth s0 (delay-slot move at 0x8003368C).
+- If DMA2 is inactive, it checks GPUSTAT bit 26:
+  - when bit 26 is set (GPU ready), it returns s0; if the initial queue depth was zero, the result is 0;
+  - when bit 26 is clear (GPU not ready), it returns s0 if s0 is nonzero, otherwise returns 1.
+- Thus the nonblocking status convention is **0 = complete/idle; nonzero = work still pending or GPU not ready**. The nonzero value is the original ring depth if that depth was nonzero, or 1 when the ring was empty but GPUSTAT was not ready. It does not enter the timer-based blocking loop.
+- The function's return is not a pure queue depth in every case: the value 1 is also the sentinel for "no queued entries, but GPUSTAT not ready".
+
+#### 7.22.3 Direct callers and confirmed boundary
+
+The DrawSync wrapper 0x8003109C has 27 direct EXE JAL callsites, listed in §7.21.2. The method is also called through the static interface table from other internal paths; caller-specific argument values have not yet been exhaustively classified.
+
+**Confirmed:** a0=0 selects blocking wait with timer watchdog; a0!=0 selects one drain attempt plus status poll; both check the producer/consumer ring, DMA2 CHCR bit 24, and GPUSTAT bit 26; completion returns 0, pending returns nonzero, timeout returns -1 only through the blocking path.
+
+**Open:** argument values at individual DrawSync callsites and the API's caller-level synchronization policy; exact meaning of DMA2 CHCR bit 18 in the consumer; callbacks or state changes after DrawSync completion beyond queue-drained DrawSyncCallback; the separate function pointer installed at C2EA4+4.
 

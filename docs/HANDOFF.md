@@ -4407,3 +4407,12 @@ This supersedes CP932_Russian_Font_Photoshop_Pack_FULLGRID.zip and every earlier
 - Setters/getter have no located static xrefs across EXE and overlays 0–3; exact-byte entry-pointer scan across all 702 EPICA resources also found none. Treat external/computed registration as open, not as impossible.
 - **Next:** trace 0x80033570 DrawSync wait implementation, then inspect how DrawSyncCallback is registered by any dynamic path and characterize 0x80042190(2,0) and its interface object.
 
+
+
+## 2026-12-11 handoff — DrawSync wait and poll contracts
+
+- DrawSync wrapper 0x8003109C uses backend method 0x80033570.
+- DrawSync(0) blocks: drains C39C/C3A0 ring, checks timeout 0x800336E0, waits for DMA2 CHCR bit24=0 and GPUSTAT bit26=1; returns 0 or timeout -1.
+- DrawSync(nonzero) is nonblocking: snapshots queue depth, tries one drain, then polls CHCR/GPUSTAT. Returns 0 when complete; nonzero when work is pending (initial depth, or 1 when queue is empty but GPUSTAT not ready).
+- Full instruction-level detail in audit §7.22.
+- **Next:** inspect 0x80042190(2,0) call chain and the initialization of C2EA4+4/+0x14, including why the constructor stores the result of BIOS A(72h) in the +4 callback slot.
