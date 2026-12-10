@@ -4226,3 +4226,13 @@ New detail appended to docs/SEQ_HANDLE_CONFIG_13DB4.md.
 - Confirmed: row+0x16 = cached zero-based ToneAttr ordinal; BA70 remains separate VAG number. The overall 0x36-byte row structure still has no full semantic name.
 - Full evidence: docs/SEQ_HANDLE_CONFIG_13DB4.md, §26. Progress unchanged: 70.8% VAB/SEQ, 75.5% normalized aggregate; denominator unchanged.
 - **Next:** trace the runtime attribute-pair lookup-table initializers and determine the exact legal meaning/range of ProgramAttr+0x08 / BA5F. Keep VAG-to-SSA closed.
+
+
+## 2026-12-10 SEQ follow-up — attribute lookup memory region confirmed runtime-initialized
+
+- 0x80044904 clears the interval [0x8006AA48,0x8006B248): 32 rows x 0x40 bytes, 16 zeroed dwords per row.
+- All attribute lookup bases from §25 (AA5C, AA8C, AAD0, AAF4, AB18, AB68, AB7C, AB88) fall inside that interval, with row/in-row offsets recorded in §27.
+- 0x80045640 reads the same region as [0x8006AA48 + 0x40*A0 + 4*A1] callback pointers after checking object subrecord +0x1B==0x28. This is a proven 32x16 word dispatch-table view; do not assume the different byte/halfword lookup views are callback pointers.
+- Since initialization zeros all those addresses, their later contents must come from runtime population or a bulk copy. No producer is assigned yet.
+- Full evidence: docs/SEQ_HANDLE_CONFIG_13DB4.md, §27. Progress remains 70.8% VAB/SEQ and 75.5% normalized aggregate; denominator unchanged.
+- **Next:** locate the post-init writer/bulk-copy path for this 0x800-byte interval and distinguish callback table population from ProgramAttr/ToneAttr lookup data.

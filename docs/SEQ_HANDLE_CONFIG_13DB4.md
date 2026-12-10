@@ -1418,3 +1418,57 @@ This resolves the apparent discrepancy in §23: its source is a runtime cache ro
 - Exact semantic name/range of ProgramAttr+0x08 (BA5F), despite its proven use as the signed high-order ToneAttr bank/group offset.
 
 **Next:** trace the initializers/data sources for the lookup tables and validate the legal values/meaning of ProgramAttr+0x08 against all active VAB program records. Do not reopen the now-closed BA64/BA70 distinction or VAG-to-SSA chain.
+
+
+## 27. Runtime lookup addresses lie inside the cleared 32x0x40 callback table (2026-12-10)
+
+Function 0x80044904 initializes SPU hardware and then clears a contiguous runtime table beginning at 0x8006AA48.
+
+### 27.1 Exact clear loop
+
+At 0x80044990–0x800449BC:
+- The base is formed as 0x8006AA48 (LUI 0x8007 plus signed displacement -0x55B8).
+- The outer counter is initialized to zero and runs while it is below 0x20.
+- For each outer row, the code sets the inner pointer to row+0x3C and executes 16 word stores of zero, stepping -4 in the branch delay slot. Therefore each row covers offsets +0x00,+0x04,...,+0x3C.
+- The row base advances by 0x40; there are exactly 32 rows.
+- Total cleared interval: [0x8006AA48, 0x8006B248), 0x800 bytes.
+
+### 27.2 Relationship to the attribute lookup addresses
+
+Every address used as a table base in §25 lies inside this clear interval:
+
+| Lookup base | Offset from 0x8006AA48 | 0x40-byte row | In-row offset |
+|---:|---:|---:|---:|
+| 0x8006AA5C | +0x14 | 0 | +0x14 |
+| 0x8006AA8C | +0x44 | 1 | +0x04 |
+| 0x8006AAD0 | +0x88 | 2 | +0x08 |
+| 0x8006AAF4 | +0xAC | 2 | +0x2C |
+| 0x8006AB18 | +0xD0 | 3 | +0x10 |
+| 0x8006AB68 | +0x120 | 4 | +0x00 |
+| 0x8006AB7C | +0x134 | 4 | +0x14 |
+| 0x8006AB88 | +0x140 | 5 | +0x00 |
+
+The read sites mapped in §25 therefore consume locations that are explicitly zeroed by this initialization pass. They are runtime state, not immutable literal tables embedded at those addresses.
+
+### 27.3 Dispatch-table read view
+
+Function 0x80045640 uses the same base as a two-dimensional word lookup:
+- It resolves a per-slot object pointer from [0x8006A9C8 + 4*A0].
+- It computes the object subrecord at pointer + 0xB0*A1 and checks byte +0x1B for 0x28.
+- For that mode, it loads the callback pointer from [0x8006AA48 + 0x40*A0 + 4*A1] and calls it with JALR when nonzero.
+
+This proves that the cleared interval also serves as a 32-row by 16-word callback dispatch table for this code path. It does not establish that each lookup byte/halfword read in §25 is itself a callback pointer; those reads use different element widths and index arithmetic.
+
+### 27.4 Evidence boundary
+
+**Confirmed:**
+- 0x80044904 clears 32 rows, each 0x40 bytes, at base 0x8006AA48; all eight §25 lookup bases fall inside this interval.
+- 0x80045640 reads 32x16 words from that base as indirect callback pointers in the 0x28 subrecord mode.
+- The §25 lookup locations are mutable runtime storage and their contents are zero after this clear loop.
+
+**Open:**
+- Which later routine(s) repopulate these lookup locations after initialization.
+- Whether the different byte/halfword lookup views are overlaid views of the callback table or are populated by a separate phase using the same storage.
+- The semantic labels and valid value ranges for the table fields, and the ProgramAttr+0x08 / BA5F signed offset.
+
+**Next:** find the post-initialization writer or bulk copy into the 0x8006AA48..0x8006B248 interval. Trace all paths that can set up callback pointers or populate the attribute lookup views, then test how these values relate to ProgramAttr+0x08. Do not equate the callback pointer view with the attribute lookup view without proof.

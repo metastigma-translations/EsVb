@@ -3998,3 +3998,13 @@ This supersedes CP932_Russian_Font_Photoshop_Pack_FULLGRID.zip and every earlier
 - Therefore §23's BA64 cache source is resolved: cache-row+0x16 is the zero-based ToneAttr ordinal; BA70 remains the distinct VAG number. Do not label the complete 0x36-byte structure beyond evidence.
 - Evidence: docs/SEQ_HANDLE_CONFIG_13DB4.md, §26. VAB/SEQ remains 70.8%, overall 75.5%.
 - **Next:** trace runtime lookup-table data initializers and validate ProgramAttr+0x08 / BA5F's signed group-offset range. §§21–22 remain closed.
+
+
+## 2026-12-10 durable resume point — lookup bases mapped inside runtime clear interval
+
+- 0x80044904 clears [0x8006AA48,0x8006B248), exactly 32 rows of 0x40 bytes (16 zeroed dwords per row).
+- Attribute lookup bases are inside this interval: AA5C=row0+14, AA8C=row1+04, AAD0=row2+08, AAF4=row2+2C, AB18=row3+10, AB68=row4+00, AB7C=row4+14, AB88=row5+00.
+- 0x80045640 uses the same base as a callback dispatch table [base+0x40*A0+4*A1] after subrecord mode byte +0x1B==0x28.
+- The attribute lookup views are mutable runtime memory, zeroed at init. Their post-init producer is still open; do not automatically label them callback pointers.
+- Evidence: docs/SEQ_HANDLE_CONFIG_13DB4.md, §27. Current progress remains 70.8% / 75.5%.
+- **Next:** trace post-init writer or bulk-copy source for [0x8006AA48,0x8006B248), then validate ProgramAttr+0x08/BA5F range. Keep VAG-to-SSA closed.
