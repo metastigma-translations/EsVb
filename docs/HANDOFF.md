@@ -4156,3 +4156,16 @@ This supersedes CP932_Russian_Font_Photoshop_Pack_FULLGRID.zip and every earlier
 - Next: use the user's completed 176×120 target BMP and chosen values in RU_CP932_66_metrics.csv; run apply_ru_font.py to produce a separate EPICA/EXE pair; then test strings with narrow/wide letters, mixed Latin/Cyrillic, and wrapping. Leave crop splitter and source-image geometry untouched.
 
 - Wrap-guard invariant: line layout still checks a full 12-pixel draw quad after applying the per-letter pen advance. Keep that 12px check; only the pen increment is proportional.
+
+
+## 2026-12-10 durable resume point — proportional Cyrillic patcher ready for final artwork and metrics
+
+- User handles recognition/placement/redrawing of the 66 letters. Assistant scope for this task is the renderer's horizontal advance mechanism. Do not restart crop-to-letter analysis or ask the user to assign source crop filenames.
+- The original 12×13 bitmap/draw cell is unchanged. The renderer moves the pen by the ID5 advance byte before the next glyph. For an 8-pixel visible drawing at x=0 plus one empty pixel at the right, set advance_px=9. Left bearing must also be counted: advance = left bearing + visible ink width + right bearing.
+- Current patcher: tools/font/apply_ru_font.py. It extends ID5 with 66 glyphs and a 752-byte advance table, changes only the threshold instruction at EXE file offset 0xF82C / VA 0x8001F02C, and rebuilds separate EPICA/EXE outputs.
+- The metric is a positive unsigned byte, 1..255; common font widths should generally stay near the original Latin values (4..12). Values greater than 12 are valid where additional side bearing is needed. The draw quad and wrap guard still use 12 pixels.
+- Hardened input validation checks all 702 original EPICA resource payloads and sidecar tails, original directory prefix, CP932 bytes/indexes, the 66 target sheet positions, BMP bounds and output path separation. Post-pack validation checks the new prefix against the built container, all 702 resource round-trips and the resource-10 tail.
+- Synthetic integration rerun passed: ID5 0xEF40 / SHA d26a0ad719cc67ef74a1c80dc1764fa0b903b65aac418281cf0f731818b99a5c; EPICA SHA 4f52204553aa6315c41c8cfc8becefed104a9104e05fe93df03e0d55a2d86aed; patched EXE SHA be8f9f20a97c46b5d1a1e51481acfca334e893a6c565b43b8e9b73c51a55b330. Only expanded resource ID5 differs; 702/702 and resource-10 tail FF verified. EXE differs in exactly two bytes at F82C/F82D.
+- Seven regression tests are committed at tools/font/tests/test_apply_ru_font.py. Workflow: .github/workflows/proportional-font-tests.yml. The first run passed; the follow-up run for the full unsigned-byte metric bound is expected from the latest tool/test commits. Check the latest workflow conclusion before reporting.
+- A deliberately corrupted copy of source resource 3 was rejected before output creation. The original EPICA and EXE are unchanged.
+- **Next:** when the user has completed the 176×120 BMP and chosen all 66 advance_px values, run the patcher against the original EPICA work directory and original SLPS_014.65, then test in emulator: narrow strings, wide strings, mixed Latin/Cyrillic, and line wrapping. No finished artwork or final advance values exist yet; synthetic fixtures are not usable in a real build.
