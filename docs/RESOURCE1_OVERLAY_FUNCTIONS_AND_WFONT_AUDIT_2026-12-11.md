@@ -466,11 +466,29 @@ The helper called by the DrawOTag queue path is not a GPU/DMA register helper. I
 - Function entry `0x800422AC`, PS-X EXE file offset `0x323AC`; leaf routine, no stack frame.
 - At `0x800422AC–0x800422B0`, it loads the dword pointer from global `0x80062EAC`. The original EXE data word is at file offset `0x536AC` and equals `0x1F801074`.
 - At `0x800422B8`, it reads an unsigned halfword from [pointer] into `v0`; at `0x800422BC` it returns, with delay slot `0x800422C0` storing incoming `a0` as a halfword to the same address. Therefore it returns the previous I_MASK value and replaces I_MASK with the caller-supplied low 16 bits. Do not describe this as an atomic exchange: it is a separate halfword load followed by a halfword store in the return delay slot.
-- PS1 hardware mapping identifies `0x1F801074` as I_MASK, a read/write interrupt-mask register. Reference: [PSX-SPX — Interrupts / I_MASK](https://psx-spx.consoledev.net/ps-1/system/interrupts/).
+- PS1 hardware mapping identifies `0x1F801074` as I_MASK, a read/write interrupt-mask register. Reference: [PSX-SPX — Interrupts / I_MASK](https://psx-spx.consoledev.net/ps1/system/interrupts/).
 - In `0x800336E0`, callsite `0x80033784` supplies `a0=0` in the delay slot at `0x80033788`. The returned previous mask is saved at global `0x8005C3AC` (store at `0x800337A0`). Before returning from the error/recovery path, callsite `0x80033800` reloads the saved value into `a0` from `0x8005C3AC` and calls `0x800422AC`, restoring the previous I_MASK.
 - A complete aligned-word JAL scan of the original PS-X EXE finds nine direct callers: `0x80032F7C`, `0x80033024`, `0x80033178`, `0x800331EC`, `0x80033378`, `0x80033430`, `0x80033544`, `0x80033784`, and `0x80033800`. This is a static direct-call census; computed/indirect references are not claimed absent.
 
 **Confirmed:** `0x800422AC` is an I_MASK read-and-replace leaf helper. In the DrawOTag queue recovery branch, setting I_MASK to zero is paired with saving the old value and restoring it after GPU/DPCR recovery writes.
 
 **Open:** the precise semantics and interrupt-state context of its other seven direct caller sites; whether other code uses the same helper by indirect or function-pointer dispatch.
+
+
+
+### 7.14 0x800336AC initializes the queue time window
+
+Resource-1's DrawOTag backend method calls `0x800336AC` before the queue path. This short helper initializes a timer-derived deadline and clears a shared count field.
+
+- Entry `0x800336AC`, return `0x800336D8`; PS-X EXE file offset `0x23EAC`.
+- At `0x800336B4`, it calls `0x80041F10`; delay slot `0x800336B8` passes `a0=-1`.
+- For this negative argument, `0x80041F10` takes its direct-return path: it reads the pointer at global `0x80061DB0` (original data at file offset `0x525B0`) which equals `0x1F801110`, the PS1 Timer 1 COUNT register; obtains a stable counter sample; subtracts the low-16-bit baseline at global `0x80061DB4`; masks the result to 16 bits; and returns it in `v0`. The timer register identity and its H-blank clock source are documented by [PSX-SPX — Timers](https://psx-spx.consoledev.net/ps1/system/timers/).
+- `0x800336BC` adds `0xF0` to the returned 16-bit delta and `0x800336C4` stores the result at global `0x8005C3B0` (file offset `0x4CBB0`).
+- `0x800336CC` clears global `0x8005C3B4` (file offset `0x4CBB4`) to zero.
+- The consumer `0x800336E0` calls the same `0x80041F10(-1)` and compares its result with `0x8005C3B0`; it increments `0x8005C3B4` while the deadline has not expired, and enters its recovery branch when the deadline has passed or the count cap is exceeded. This identifies the stored value as a timer-delta threshold and the cleared value as the associated retry/iteration counter; the complete branch and recovery effects are detailed in §7.15.
+- Direct EXE JAL callers of `0x800336AC` in the original image: `0x800326A0`, `0x80032964`, `0x80032B9C`, `0x80032F34`, and `0x80033580`.
+
+**Confirmed:** `0x800336AC` samples the Timer 1-based elapsed counter through `0x80041F10(-1)`, sets a deadline at current delta + `0xF0`, and resets the associated retry/iteration count to zero.
+
+**Open:** the exact unit/elapsed-time calibration of the Timer 1 delta (its counter source can be configured through Timer 1 mode); why callers share this timing state; and how each caller's work loop interacts with `0x800336E0`.
 

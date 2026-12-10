@@ -4575,3 +4575,13 @@ Detailed evidence and instructions: `docs/RUSSIAN_FONT_SUPPORT.md` §17 and `doc
 - Technical report: `docs/RESOURCE1_OVERLAY_FUNCTIONS_AND_WFONT_AUDIT_2026-12-11.md` §7.13. Hardware register identity cross-checked against PSX-SPX's I_MASK definition.
 - **Open:** the remaining internals of queue helpers `0x800336AC` and `0x800336E0`, other caller contexts of `0x800422AC`, and the complete DPCR priority policy.
 
+
+
+## 2026-12-11 checkpoint: 0x800336AC timer-window initializer traced
+
+- `0x800336AC` (PS-X EXE file offset `0x23EAC`) calls `0x80041F10(-1)`; this path reads the Timer 1 COUNT register via global `0x80061DB0` → `0x1F801110`, subtracts baseline global `0x80061DB4`, masks to 16 bits and returns the delta.
+- It adds `0xF0` and stores the result at global `0x8005C3B0`; it clears global `0x8005C3B4` to zero. Consumer `0x800336E0` compares the timer delta against the first field and increments the second before the recovery threshold, so they are a timer-delta deadline and retry/iteration counter structurally.
+- Direct JAL callers: `0x800326A0`, `0x80032964`, `0x80032B9C`, `0x80032F34`, `0x80033580`.
+- Hardware timer identity checked against PSX-SPX Timer 1 documentation; detailed evidence in technical audit §7.14.
+- **Open:** exact timer unit/calibration and caller-level use of the shared deadline; full `0x800336E0` branch/recovery state and any other queue state fields.
+

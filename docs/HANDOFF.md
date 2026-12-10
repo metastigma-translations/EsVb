@@ -4320,3 +4320,12 @@ This supersedes CP932_Russian_Font_Photoshop_Pack_FULLGRID.zip and every earlier
 - Technical proof and all nine direct JAL sites are in audit §7.13.
 - **Next:** analyze `0x800336AC` initialization and all incoming paths; then trace `0x800336E0` queue-full/recovery branch conditions and ring/slot globals. Continue with the remaining direct callers of `0x800422AC` after this queue path is understood.
 
+
+
+## 2026-12-11 handoff — queue timer-window initializer resolved
+
+- `0x800336AC` calls `0x80041F10(-1)`; the helper returns a low-16-bit delta from the saved baseline using Timer 1 COUNT at `0x1F801110`.
+- It stores `delta+0xF0` at global `0x8005C3B0` and clears `0x8005C3B4`. `0x800336E0` uses these as a timer-delta limit and retry/iteration count.
+- Direct callers: `0x800326A0`, `0x80032964`, `0x80032B9C`, `0x80032F34`, `0x80033580`.
+- **Next:** trace `0x800336E0` from its entry and each branch: timer comparison, retry count limit, I_MASK masking, DMA2 stop, DPCR, GP1 reset sequence, and return values. Do not infer the physical duration represented by `0xF0` until Timer 1 mode/clock initialization is traced.
+
