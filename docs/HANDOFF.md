@@ -3540,3 +3540,15 @@ This supersedes CP932_Russian_Font_Photoshop_Pack_FULLGRID.zip and every earlier
 - SEQ payload census, scanner, RESEARCH_STATUS and HANDOFF checkpoint committed as `b7094c3a1b187c5bc13263b9bfc10a08f32b7344`.
 - Fresh read of `main` confirmed it points to that exact SHA. Scanner path: `tools/japanese/scan_seq_selector_payloads.py`.
 - Next executable analysis action: trace handler `0x800456D4` (secondary selector `c`, slot 12) against the 25 observed occurrences, then check the remaining sequence-resource families before making any global reachability claim.
+
+
+## 2026-12-10 durable resume point — selector-c handler and field lifecycle
+
+- Latest code-dataflow checkpoint is to be committed from parent f700a96658c9ce1870cf96cb9edcb8e83cd65d26.
+- Confirmed: secondary selector 0x63 calls 0x800456D4 (slot 12); selector 0x06 calls 0x80044DB4 (slot 6). In both calls, the next stream byte is passed in a2.
+- 0x800456D4 argument 0x14 writes record+0x1B, sets record+0x1C=1, invokes 0x80044144, stores its return at +0x90, and saves cursor +0 to +8.
+- 0x800456D4 argument 0x1E reads/decrements record+0x1D, conditionally rewinds cursor +0 from +8, and clears record+0x15 on the observed terminal branches.
+- 0x80044DB4 selector-0x06 branch gates on record+0x1C==1 and record+0x15==0; it stores its input argument to record+0x1D, clears +0x1C, and sets +0x15=1.
+- Initializer 0x80046BD4 zeros +0x15, +0x1C, +0x1D; reset/update handler 0x80047914 clears them again.
+- The nine known pQES streams initialize command cursors at resource offsets 0x19 (eight resources) and 0x1A (resource 0x1B0). The initialized-interval raw scan finds 25 selector-c candidates but no selector-b or selector-0x06 candidates. A full command parser/emulator is still needed before treating every raw byte pattern as an executed command.
+- Next: inspect the audio selector lookup table and its literal callers (selectors 0 and 3) to identify other VAB/SEQ triplets; extend the validated scan to those additional streams, then emulate sequential command cursor alignment in one stream.

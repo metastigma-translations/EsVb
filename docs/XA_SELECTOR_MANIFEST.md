@@ -3532,3 +3532,64 @@ This correction supersedes the earlier sentence claiming that the SEQ call recei
 ### Consequence for the pending SEQ scan
 
 For selectors 0x08–0x10, the actual SEQ command stream to scan is the expanded triplet[0] resource beginning at its `pQES` offset +0x0C. The raw triplet[1] resource is a VAB body and must not be scanned as if it were the SEQ command stream. The opened VAB handle is runtime state, not an input buffer pointer.
+
+
+## 2026-12-10 checkpoint — SEQ selector-c handler dataflow and subrecord field lifecycle
+
+### Confirmed selector dispatch and handler arguments
+
+- In 0x80043D94, a control byte with high nibble 0xB0 enters the secondary-selector path. The dispatcher reads the following byte from the current record+0 cursor at 0x80043F1C, advances/stores the cursor at 0x80043F20–0x80043F24, loads the slot-4 pointer at 0x8006A938 (0x80043F2C), then calls it indirectly through 0x80044110.
+- Secondary dispatcher 0x80046684 reads one additional byte from record+0 at 0x800466D4, advances/stores the cursor at 0x800466D8–0x800466DC, and routes according to its incoming selector byte:
+  - selector 0x06 loads table entry 0x8006A940 (slot 6 / handler 0x80044DB4) at 0x8004679C–0x800467A0;
+  - selector 0x63 ('c') loads table entry 0x8006A958 (slot 12 / handler 0x800456D4) at 0x80046824–0x80046828.
+- Both indirect handlers are called at 0x8004685C; delay slot 0x80046860 moves the byte read by 0x800466D4 into a2. Therefore the byte immediately after the secondary selector is the handler's third argument. This is an instruction-level call-argument proof; it does not make every raw byte-pattern match a proven executed command.
+
+### Handler 0x800456D4 (slot 12 / selector 'c')
+
+The handler computes the subrecord address from the configured slot base (0x8006A9C8 + slot*4) and a 0xB0-byte subrecord stride (0x800456EC–0x80045720). It masks the incoming selector argument to one byte and branches:
+
+- Argument 0x14:
+  - 0x80045748: stores the input argument to record+0x1B;
+  - 0x80045750 (delay slot of the helper call at 0x8004574C): sets record+0x1C = 1;
+  - calls 0x80044144, stores its returned value at record+0x90 (0x80045758);
+  - saves the post-helper input cursor record+0 to record+8 (0x80045760).
+- Argument 0x1E:
+  - 0x80045764 reads record+0x1D; 0x80045770 stores the input argument to record+0x1B;
+  - if the counter is zero, it clears record+0x15 (0x8004577C), calls 0x80044144, and stores the result at record+0x90;
+  - if the counter is 1–126, it decrements record+0x1D (0x80045790), calls 0x80044144, stores the return at record+0x90, then:
+    - if the decremented counter remains nonzero, restores record+0 from the saved record+8 cursor (0x800457A4–0x800457AC);
+    - if it reached zero, clears record+0x15 (0x800457B4);
+  - if the counter is at least 127, it calls 0x80044144, sets record+0x90 = 0 (0x800457C4), and restores record+0 from record+8 (0x800457CC).
+- Other arguments store the input byte at record+0x1B, increment record+0x1F, call 0x80044144, and store the result at record+0x90 (0x800457D8–0x800457F4).
+
+### Cross-handler lifecycle of record+0x1C, +0x1D, and +0x15
+
+- The subrecord initializer 0x80046BD4 initializes record+0x15, record+0x1C, and record+0x1D to zero at 0x80046C44, 0x80046C60, and 0x80046C64.
+- Selector 0x06 maps to handler 0x80044DB4. In its branch at 0x80044E44–0x80044E74, it tests record+0x1C == 1 and record+0x15 == 0; only when both conditions hold does it:
+  - store its incoming selector argument to record+0x1D (0x80044E68);
+  - clear record+0x1C (0x80044E6C);
+  - set record+0x15 to the prior record+0x1C value (which is 1) in the branch delay slot at 0x80044E74;
+  - continue through the helper call at 0x800451C8, storing its return at record+0x90 (0x800451D0).
+- This gives a confirmed structural dataflow: selector-c argument 0x14 can set record+0x1C; a later selector-0x06 handler can transfer its argument into record+0x1D and move the two flag bytes from (1,0) to (0,1). Field semantics remain unnamed.
+- The reset/reinitialization path 0x80047914 clears record+0x1C at 0x80047A10 and 0x80047A34, clears record+0x1D at 0x80047A38, and clears record+0x15 at 0x80047A3C.
+- These are the confirmed writes in the traced SEQ-subrecord paths; similarly numbered offsets found in unrelated functions use different base objects and are not merged into this lifecycle.
+
+### Initialized pQES cursor and bounded byte-pattern census
+
+- The first-subrecord initializer 0x80046BD4 starts at the pQES header at resource offset 0x0C. Its observed pQES branch consumes a fixed 12-byte prefix/descriptor region through offset 0x17, then calls 0x80044144 at resource offset 0x18 to consume the initial 7-bit continuation value. The next input cursor is therefore 0x18 + encoded_varint_length.
+- Across the nine selectors 0x08–0x10, the initial encoded bytes and resulting first command-area cursor are:
+  - resource 0x1B0: E2 02, first cursor 0x1A;
+  - resources 0x1B2, 0x1B4, 0x1B8, 0x1BA, 0x1BC: one-byte initial values 1B, 1B, 1E, 1E, 1B, first cursor 0x19;
+  - resources 0x1B6, 0x1BE: 20, first cursor 0x19;
+  - resource 0x1C0: 4A, first cursor 0x19.
+- The updated reproducible scanner searches only from this initializer-derived cursor to the validated embedded pBAV boundary. It reports 25 raw 0xB? candidates, all followed by selector 0x63; there are zero raw selector-0x62 ('b') candidates and zero raw selector-0x06 candidates in these nine command areas.
+- The 25 raw c candidates are followed by helper bytes 00 or 01 for the argument-0x14 cases (helper return amounts 0 or 10); all nine argument-0x1E cases are followed by 00 (helper return amount 0). The scanner validates expanded sizes, SHA-256 values, pQES and pBAV signatures before scanning.
+- Evidence boundary: the raw candidates are within the command-area interval computed from the initializer, but a full sequential emulation of every preceding command/handler has not yet been done. Do not claim that every raw candidate is dynamically executed. The instruction-level dispatch and handler dataflow above are confirmed independently.
+
+### Updated open/closed ledger and next action
+
+- Closed: selector-c handler branch behavior; static field dataflow across handlers 0x800456D4 and 0x80044DB4; reset writes in 0x80047914; initial pQES cursor formula for the nine p-prefixed containers; zero b and zero 0x06 raw candidates within these nine initialized command areas.
+- Open: full sequential parser alignment/reachability of the 25 raw c candidates; meaning of record+0x15, +0x1B, +0x1C, +0x1D, +0x1F fields; whether other sequence-resource families carry selector b or 0x06.
+- Next: inspect the audio selector lookup table and all literal callers (including selectors 0 and 3) to identify additional VAB/SEQ resource triplets, then run the same boundary-validated census on those streams. After the corpus expands, emulate command cursor alignment for one sequence from its first command to the first c candidate before calling the raw candidates executed commands.
+
+Progress: this is a bounded handler/dataflow checkpoint, not a weighted project-completion increase.
