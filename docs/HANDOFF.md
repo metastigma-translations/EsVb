@@ -3816,3 +3816,18 @@ This supersedes CP932_Russian_Font_Photoshop_Pack_FULLGRID.zip and every earlier
 - Full machine-code evidence: docs/SEQ_HANDLE_CONFIG_13DB4.md, §13. No resource 476/477 rescanning was performed.
 - **Next:** follow outer state/event conditions for owners 0x8002A34C, 0x8002AB00 and 0x8002E340; then return to producers/consumers for 0x8007B770, 0x8007B790 and 0x8007B792.
 
+
+
+
+## 2026-12-10 durable resume point — three independent updater routes bounded by state conditions
+
+- The earlier shorthand 0x8002AB00 as a function entry is corrected: the actual routine begins at 0x8002AAFC; 0x8002AB00 is an interior instruction. Its direct caller is 0x8002A808 at 0x8002A8F0.
+- The 0x8002AAFC branch requires object halfword +0x14==0 and +0x0A==1. Before that, owner 0x8002A808 decrements +0x0C; when it reaches zero, it sets +0x0A=1 and calls 0x80013DB4(handle at +0x10, parameter 0x14). The following eligible pass calls 0x8002AAFC, which invokes 0x80013F40 once at 0x8002AB3C.
+- The route to 0x8002A34C is 0x800275A4 -> 0x80029BD8 -> 0x8002A34C -> 0x80013F40. The 0x800275A4 call site is a state-dispatch branch; values +0x08=0x2A/0x2E/0x32 adjust local arguments but are not claimed as the only possible inputs.
+- The five direct 0x8002E098 callers are in 0x80028C94's table dispatch. Exact object+0x08 values and branch entries: 0x16 -> 0x80028E08; 0x17 -> 0x80028E30; 0x28 -> 0x80028E88; 0x2B -> 0x80028EBC; 0x33 -> 0x80028EE4.
+- In the 0x8002E098 loop, 0x8002E340 runs only on the branch where object +0x0A==0 and +0x06==1. It calls 0x80013F40 once; the owner is a state-machine completion path, not a fixed-rate callback.
+- Therefore the three previously unknown 0x80013F40 call sites are state/event-driven and can add SEQ traversals beyond the nominal 50 Hz Timer 2 route. Do not assign them fixed frequency or convert 0x28/0x26 into universal seconds.
+- Full evidence: docs/SEQ_HANDLE_CONFIG_13DB4.md, §14. No resource 476/477 re-analysis.
+- Existing progress stays VAB/SEQ 70.8%, normalized aggregate 75.5%; the denominator is unchanged.
+- **Next:** trace upstream registration/invocation paths for 0x800275A4 and 0x80028C94; then producers/consumers for 0x8007B770, 0x8007B790 and 0x8007B792.
+
