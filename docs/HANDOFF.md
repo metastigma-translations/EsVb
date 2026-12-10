@@ -3802,3 +3802,17 @@ This supersedes CP932_Russian_Font_Photoshop_Pack_FULLGRID.zip and every earlier
 - Existing aggregate progress values remain as documented: VAB/SEQ 70.8%, normalized aggregate 75.5%. No denominator change was made; this checkpoint closes the registered Timer 2 subtask but does not close the independent call-context work.
 - **Next:** follow the three state/event owners outward (0x8002A34C, 0x8002AB00, 0x8002E340), identify any indirect registrations that invoke 0x8002AB00, and resume the descriptor/consumer chain for 0x8007B770 / 0x8007B790 / 0x8007B792.
 
+
+
+
+## 2026-12-10 durable resume point — IRQ-to-Timer-2 callback path closed
+
+- 0x800422C4 saves an exception-return context at 0x80061E54 and installs it through BIOS B(19h) HookEntryInt. The saved return path resumes at 0x8004232C after a completed exception and falls through to dispatcher 0x8004239C.
+- 0x8004239C reads callback-active bits at 0x80061E4C, I_STAT pointer [0x80062EA8]=0x1F801070, and I_MASK pointer [0x80062EAC]=0x1F801074. It intersects enabled+pending IRQ bits with the active callback bitmap, clears the selected pending bit and JALRs the callback at 0x80061E20+4*IRQ index.
+- 0x8004256C installs callback pointers at 0x80061E20+4*ID, sets the corresponding active bitmap and I_MASK bit, and for ID 6 calls BIOS C(0Ah) ChangeClearRCnt(2,0). Thus callback ID 6 is Timer 2 / IRQ bit 6.
+- 0x800422C4 installs the post-exception hook; 0x8004239C dispatches the Timer 2 callback once for each enabled/pending Timer 2 IRQ. Mode-50 setup passes 0x80047750 as ID-6 callback.
+- 0x80047750 calls stored callback 0x80013B18 every other IRQ; the latter calls 0x80043064 once. Timer 2 target 42336 under MODE 0x0258 (/8, target IRQ, repeat and reset-at-target) gives nominal 100 Hz IRQ / 50 Hz registered updater path.
+- 0x28 and 0x26 therefore equal 40/38 dispatches, or nominal 0.80/0.76 seconds under the regular Timer 2 path only. Five direct calls to 0x80013F40 can consume extra dispatches; no universal wall-clock lifetime is claimed.
+- Full machine-code evidence: docs/SEQ_HANDLE_CONFIG_13DB4.md, §13. No resource 476/477 rescanning was performed.
+- **Next:** follow outer state/event conditions for owners 0x8002A34C, 0x8002AB00 and 0x8002E340; then return to producers/consumers for 0x8007B770, 0x8007B790 and 0x8007B792.
+
