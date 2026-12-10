@@ -517,7 +517,7 @@ Committed files:
 - tools/font/RU_CP932_66_metrics.csv — 66-row template keyed by character and CP932 lookup index. Its advance_px cells are intentionally blank until final values are chosen.
 - tools/font/README_PROPORTIONAL_RU.md — build instructions and format.
 
-The existing tools/font/RU_CP932_66_insert_map.csv remains the glyph destination map. The metrics tool requires an explicit value 1–12 for every Russian letter; it refuses blank, duplicate/mismatched, or out-of-range values. advance_px is pen movement, not the ink bounding-box width or the 12-pixel sprite width. The artwork must leave suitable transparent columns when advances are narrower than 12; this renderer path has no independent per-glyph X-bearing field.
+The existing tools/font/RU_CP932_66_insert_map.csv remains the glyph destination map. The metrics tool requires an explicit positive unsigned-byte value 1–255 for every Russian letter; it refuses blank, duplicate/mismatched, or out-of-range values. The renderer loads one unsigned byte and does not clamp it to 12. advance_px is pen movement, not the ink bounding-box width or the 12-pixel sprite width. The artwork must leave suitable transparent columns when advances are narrower than 12; this renderer path has no independent per-glyph X-bearing field.
 
 ### End-to-end synthetic structural test
 
@@ -543,3 +543,42 @@ Synthetic output hashes:
 ### 17.2.1 Wrap guard remains tied to the 12-pixel draw cell
 
 The line-wrap check remains unchanged: after the pen has advanced, it checks whether another full 12-pixel draw quad fits before the right edge. This is separate from the per-letter advance. Keep the 12-pixel quad bound because the source bitmap and draw record remain 12 pixels wide; do not replace the wrap check with the current character's advance value.
+
+
+## 17.3 Second audit — input integrity, prefix validation and regression coverage (2026-12-10)
+
+A second audit hardened the committed patcher before treating it as ready for the user's finished glyph sheet.
+
+### Checks added to the tool
+
+- Verify that the unpacked work directory really belongs to the supplied original EPICA: all 702 resource IDs, all 702 original stored-payload SHA-256 values, all 702 decoded resource sizes/hashes, the 6,144-byte original directory prefix, and every stored sidecar tail are checked before any output is created.
+- Verify that every map row's Unicode character encodes to its declared CP932 pair, recompute its lookup index from the pair, and validate all 66 target sheet coordinates. This prevents a CSV row from silently sending one Russian letter to another character's lookup slot.
+- Reject truncated/overlapping BMP pixel arrays and invalid BMP headers before reading glyph pixels.
+- Verify after repack that the rebuilt directory prefix agrees with the actual output EPICA bytes, the 702 resource IDs and filenames remain in the expected order, all decoded resources round-trip, and sidecar mappings/tails survive.
+- Refuse output paths that collide or point inside the original work directory. On an error during pack/unpack, remove only the newly created temporary outputs; source inputs are not touched.
+
+**Prefix-check correction:** the first hardened verification attempt incorrectly compared the post-pack directory prefix to the original prefix. That must fail because the compressed ID5 size and directory entry change. The final check correctly validates the original prefix before packing, then compares the unpacked prefix to the first 6,144 bytes of the newly built EPICA. The corrected end-to-end rerun passes.
+
+### Re-run against the original binaries
+
+The synthetic 176×120 BMP and a temporary 66-entry metric CSV were used again; these are structural fixtures, not the final Russian artwork or final letter widths.
+
+- ID5: 0xE6B4 → 0xEF40, with header (0x18, 0x3818, 0xD418, 0xD708, 0xDB08, 0xEF40).
+- Original 280 Latin advances and the complete original secondary ID5 section remain byte-identical.
+- The rebuilt EPICA remains 46,120,960 bytes. The packer reports only resource 5 changed; the unpacked ID5 is byte-identical to the patched ID5; all 702 resources and the resource-10 tail byte (FF) match.
+- Patched EXE differs from the original in exactly two bytes: file offsets 0xF82C–0xF82D, 18 01 → F0 02. The remainder of the 346,112-byte EXE is unchanged.
+- Original input SHA-256 values remain unchanged: EPICA cc3ad5580d3705cf428abd9058a35ffab08f8f61a61d2399e48874c789b5236e; EXE c36a188db515e05cbd86a70b61e787276edfdbcc234e5783dffb7795ba24782a.
+- Synthetic outputs: EPICA 4f52204553aa6315c41c8cfc8becefed104a9104e05fe93df03e0d55a2d86aed; ID5 d26a0ad719cc67ef74a1c80dc1764fa0b903b65aac418281cf0f731818b99a5c; EXE be8f9f20a97c46b5d1a1e51481acfca334e893a6c565b43b8e9b73c51a55b330.
+
+### Regression suite
+
+- Added tools/font/tests/test_apply_ru_font.py and .github/workflows/proportional-font-tests.yml.
+- Seven tests cover the canonical 66-character CP932 map and target cells; explicit metric completeness/range; bitmap insertion and metric bytes; Latin metric and secondary-bank preservation; blank glyph rejection; exact EXE patch width; original work-directory tampering detection; and truncated BMP rejection.
+- GitHub Actions run 1 completed successfully on 2026-12-10: Proportional Russian font patcher tests. The run used Python 3.11 and completed the unittest step successfully: https://github.com/metastigma-translations/EsVb/actions/runs/48618323485.
+- A separate negative integration test changed resource 3 in a copied source work directory. The patcher stopped with “Resource 3: unpacked bytes do not match source manifest” before creating any output files.
+
+### Advance range clarification
+
+advance_px is stored/read as an unsigned byte; the renderer does not impose a 12-pixel maximum. The tool therefore accepts 1..255 and rejects zero. For the common case of an 8-pixel visible drawing at the cell's left edge plus one empty pixel to the right, use advance_px=9. If the drawing occupies all 12 columns and one trailing pixel is required, advance_px=13 is technically supported. The visible ink width and side bearings still need to be chosen from the finished 12×13 artwork.
+
+**Still open:** final user-drawn 12×13 BMP, the 66 chosen advance values, and emulator/runtime tests with mixed Latin/Russian strings and line wrapping. The tool/renderer patch is ready for those inputs; synthetic test metrics must not be used as final letter widths.
