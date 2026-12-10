@@ -4357,3 +4357,13 @@ This supersedes CP932_Russian_Font_Photoshop_Pack_FULLGRID.zip and every earlier
 - The queue base is outside the static EXE image and standard BSS is not declared in the header; the runtime allocator/owner is still unknown.
 - **Next:** investigate the auxiliary fast-path structure `0x8005C274–0x8005C280`, the CHCR bit-18 gate, and direct caller contexts; then trace Timer 1 COUNT baseline initialization and DPCR priority bits. Do not rederive the queue record or ring arithmetic.
 
+
+
+## 2026-12-11 handoff — 0x80033420 reset modes documented
+
+- `0x80033420` is a mode-dependent GPU/DMA reset path called from setup routine `0x80030D20`.
+- It always clears read/write queue indices under I_MASK. `a0&7` modes 0/5 trigger DMA2+DPCR setup, clear 0x100 bytes at `0x800667D8`, send GP1(00h) full GPU reset, and zero-fill the 0x1800-byte GPU queue ring at `0x800668E0`.
+- Modes 1/3 set up DMA2/DPCR and send GP1(02h) IRQ acknowledge plus GP1(01h) command-buffer reset. Modes 2/4/6/7 do not execute either hardware-reset branch.
+- Restores I_MASK via C3AC. Direct parent caller is `0x80030DC0`; the parent setup function has four known direct callers in boot/runtime init.
+- Full ranges/values in audit §7.17. **Next:** trace `0x80033824` post-reset readback/TPage code, then map `0x8005C274–0x8005C280` creation and its auxiliary callback lifecycle. Do not repeat the queue layout or timeout branch.
+

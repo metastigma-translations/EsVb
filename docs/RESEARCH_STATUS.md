@@ -4617,3 +4617,15 @@ Detailed evidence and instructions: `docs/RUSSIAN_FONT_SUPPORT.md` §17 and `doc
 - Correction to §7.15: timeout recovery sets both C3A0 and C39C to zero; C3A4 is producer's saved I_MASK. Details and evidence: technical audit §7.16.
 - **Open:** auxiliary gate structure `0x8005C274–0x8005C280`, CHCR bit-18 condition semantics, queue storage allocation owner, Timer 1 configuration, DPCR priority setup, and caller-specific queue usage.
 
+
+
+## 2026-12-11 checkpoint: mode-dependent GPU reset routine 0x80033420 traced
+
+- `0x80033420` clears the queue indices under I_MASK and dispatches on `a0&7`.
+- Modes 0 and 5: write DMA2 CHCR `0x401`; set DPCR bit `0x800`; zero-fill `0x800667D8` for `0x100` bytes; GP1(00h) full GPU reset; clear ring storage `0x800668E0` for `0x1800` bytes.
+- Modes 1 and 3: write CHCR `0x401`; set DPCR bit `0x800`; GP1(02h) acknowledge GPU IRQ; GP1(01h) reset command buffer. No GP1(00h) full reset or queue-buffer memset in this branch.
+- Modes 2,4,6,7: only index reset/I_MASK restoration; no GP1/DMA reset block.
+- Previous I_MASK is saved in C3AC and restored through `0x800422AC`. One direct caller at `0x80030DC0`; parent setup `0x80030D20` has direct callers `0x80012BB4`, `0x80012BF4`, `0x80012D48`, `0x80033FC4`.
+- Post-reset helper `0x80033824` is called when mode is nonzero; its readback/TPage side effects remain open.
+- Detailed instructions in technical audit §7.17. GP1 meanings cross-checked against PSX-SPX GPU command reference.
+

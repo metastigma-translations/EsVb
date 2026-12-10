@@ -600,5 +600,39 @@ The three I_MASK save slots are used in different code paths; do not treat C3A4/
 
 **Confirmed:** 64-slot ring arithmetic; 0x60-byte stride; callback/argument record; optional payload-copy path; 63 usable entries; producer and consumer index roles; modulo-64 increments; I_MASK critical sections; direct-submit and ring-enqueue paths; drain's callback dispatch and depth return.
 
-**Open:** runtime allocation/ownership of storage beginning at `0x800668E0`; names/semantics and lifecycle of auxiliary globals `0x8005C274–0x8005C280`; meaning of consumer's CHCR bit-18 gate; full call-context of other producers/consumers; how Timer 1's mode affects the deadline calibration.
+**Open:** runtime allocation/ownership of storage beginning at `0x800668E0` (the reset path clears its 0x1800-byte range but does not expose an allocator); names/semantics and lifecycle of auxiliary globals `0x8005C274–0x8005C280`; meaning of consumer's CHCR bit-18 gate; full call-context of other producers/consumers; how Timer 1's mode affects the deadline calibration. The mode-dependent GPU reset routine called from setup is documented in §7.17.
+
+
+
+### 7.17 0x80033420 mode-dependent DMA/GPU reset routine
+
+The system setup path `0x80030D20` invokes EXE helper `0x80033420` with its incoming mode value. This routine resets the shared queue indices under I_MASK, then selects one of three concrete hardware-reset behaviors from the low three bits of that argument.
+
+- Entry `0x80033420`, return `0x8003356C`; PS-X EXE file offset `0x23420`.
+- At `0x80033430`, it calls `0x800422AC(0)` and saves the previous I_MASK in global `0x8005C3AC` at `0x8003344C`.
+- It clears consumer/read index C3A0 at `0x80033438`, and copies that zero to producer/write index C39C at `0x80033458`.
+- Mode test is `mode = a0 & 7` at `0x8003345C`. The branch partition is:
+  - mode 0 or 5 → full-GPU-reset branch at `0x80033490`;
+  - mode 1 or 3 → GP1 command-buffer recovery branch at `0x800334F0`;
+  - modes 2, 4, 6, or 7 → neither hardware-reset block is executed; the helper restores I_MASK and proceeds to its final return/post-reset dispatch.
+- **Mode 0/5 branch**:
+  1. writes `0x00000401` to DMA2 CHCR through global C388 → `0x1F8010A8` at `0x8003349C`;
+  2. reads DPCR through C398 → `0x1F8010F0`, ORs `0x800`, writes it back at `0x800334BC`;
+  3. zero-fills `0x100` bytes at VA `0x800667D8` using memset helper `0x80033D04` (call at `0x800334CC));
+  4. writes zero to GP1 through C37C → `0x1F801814` in the delay slot at `0x800334D0`, i.e. GP1(00h), full GPU reset;
+  5. zero-fills the full queue-storage range `0x800668E0–0x800680DF` (size `0x1800`) through `0x80033D04` at `0x800334E0`.
+- **Mode 1/3 branch**:
+  1. writes `0x00000401` to DMA2 CHCR at `0x800334FC`;
+  2. ORs `0x800` into DPCR and stores at `0x80033518`;
+  3. writes `0x02000000` to GP1 at `0x80033528`, GP1(02h) acknowledge GPU IRQ1;
+  4. writes `0x01000000` to GP1 at `0x80033538`, GP1(01h) reset command buffer.
+  This branch does not issue GP1(00h) full GPU reset and does not clear the 0x1800-byte queue storage.
+- At `0x80033544`, it restores the saved I_MASK from C3AC via `0x800422AC`. If `mode != 0`, it then calls helper `0x80033824` at `0x80033558`; that helper's GPU readback/TPage side effects are not semantically assigned here and remain a separate follow-up.
+- Direct JAL caller of `0x80033420` found in the original EXE: `0x80030DC0`. That call is inside setup routine `0x80030D20`, which is itself called directly from `0x80012BB4`, `0x80012BF4`, `0x80012D48`, and `0x80033FC4`.
+
+Hardware command meanings are cross-checked against [PSX-SPX — GPU Display Control Commands](https://psx-spx.consoledev.net/graphicsprocessingunitgpu/): GP1(00h) full GPU reset; GP1(01h) reset command buffer; GP1(02h) acknowledge GPU IRQ.
+
+**Confirmed:** this is a distinct mode-driven reset/setup helper, not the timeout-only path in §7.15. Its mode 0/5 path issues a full GP1(00h) reset and clears ring memory; its mode 1/3 path only acknowledges IRQ and resets the GP0 command buffer after DMA2/DPCR setup; both clear queue indices and preserve/restore I_MASK.
+
+**Open:** semantic labels for the mode values as passed by higher-level callers; function `0x80033824` post-reset GPU readback/TPage behavior; complete owner/allocator of queue storage (only the zero-fill extent is proved); remaining initialization of auxiliary callback structure `0x8005C274–0x8005C280`.
 
