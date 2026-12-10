@@ -1,28 +1,18 @@
-# Photoshop font source-crop correction
+# Photoshop font crop geometry correction — full grid
 
-Date: 2026-12-10
+## 2026-12-10 correction — full 224-cell font chart restored
 
-The previous extraction was wrong and must not be used. It treated x=0..15 and x=112..119 as glyph columns, and cut the wide table at 16px vertical steps. The resulting crops sliced character strokes and sometimes combined adjacent line fragments.
+The previous 192-cell extraction was wrong. It incorrectly dropped the first wide column (x=0..15), dropped the first narrow column (x=112..119), and used a 15-pixel vertical pitch in the wide block. Both first columns are real glyph cells. Both blocks have a 16-pixel row pitch.
 
-Correct source attribution:
-- First uploaded image HEBh5... = pirate Russian.
-- Second uploaded image HEBh4... = English original.
+The complete 168×256 image is tiled into two exact regions:
+- Wide block: x=0..111, 7 columns × 16 rows, each 16×16. Crop x=16*c, y=16*r; c=0..6 and r=0..15. Total 112.
+- Narrow block: x=112..167, 7 columns × 16 rows, each 8×16. Crop x=112+8*c, y=16*r; c=0..6 and r=0..15. Total 112.
+- No rows or columns are excluded. Both first columns and all rows r00–r15 are present. Blank-looking cells remain in the manifest as reserved/empty positions.
 
-Correct source-cell geometry:
-- Wide block: x=16+16*c, y=15*r, c=0..5, r=0..15, cell 16×15; 96 cells.
-- Narrow block: x=120+8*c, y=16*r, c=0..5, r=0..15, cell 8×16; 96 cells.
-- x=0..15 and x=112..119 are gutter/separator strips, not glyph columns.
-- Total actual source cells: 192.
+Source attribution is unchanged: first uploaded image is pirate Russian; second is English original.
 
-Comparison rule: convert each crop to grayscale and count pixels where absolute RU-vs-EN difference is greater than 48. Results: 45 changed wide cells + 42 changed narrow cells = 87 changed cells; 3,192 pixels above threshold.
+Per-cell absolute grayscale difference >48: 53 wide + 43 narrow = 96 changed cells, 3,279 pixels. Full extraction contains 224 Russian crops and 224 corresponding English reference crops.
 
-The corrected Photoshop pack is CP932_Russian_Font_Photoshop_Pack_FIXED.zip. It includes corrected Russian/English crops, a 192-row manifest, contact sheets, a corrected grid overlay, the original ID5 atlas, CP932 insertion map, blank 176×120 BMP and post-Photoshop importer.
+Use only CP932_Russian_Font_Photoshop_Pack_FULLGRID.zip. SHA-256: a014cff7f890d1693e686431a66ba56d73ebf07f711d7f750309c616ad35f261. The archive has 2,770 entries and passed ZIP CRC validation. Every saved crop was checked pixel-for-pixel against the exact source image region.
 
-ZIP SHA-256: 65afbe4538a5c2867a547da2c6a43a4a9981d9345b2b86525d89f948a8c4bb1f.
-CRC validation passed; archive contains 2,886 entries.
-
-Important limits:
-- Crop coordinates are visual positions, not CP1251/CP932 code points.
-- The screenshots are antialiased display references, not original 1bpp bitmap records.
-- The 66 CP932 insertion targets and importer have not changed.
-- The importer was tested with synthetic glyphs; final artwork and in-game rendering are not yet tested.
+The earlier 192-cell pack and all prior grids are superseded. The CP932 66-target Photoshop sheet and importer are unchanged. Screenshot crop coordinates are visual locations, not character-code assignments. Actual artwork and in-game rendering remain untested.
