@@ -3559,3 +3559,19 @@ This supersedes CP932_Russian_Font_Photoshop_Pack_FULLGRID.zip and every earlier
 - Commit `37a78e86d537e48bf730622bb25bc43ff224933a` records the slot-12/slot-6 dataflow, initialized pQES command cursor, bounded candidate census, refreshed scanner and research status.
 - Fresh read of `main` confirmed that exact SHA. Scanner: `tools/japanese/scan_seq_selector_payloads.py`.
 - Next executable analysis step: read the actual 0x8005AB28 selector halfword table and trace all selector-0 and selector-3 literal callers of 0x800210C8, identify their triplet[0]/triplet[1] resource IDs, then validate any additional pQES/pBAV boundaries and include them in the command-area census.
+
+
+## 2026-12-10 durable resume point — selector 0/3 containers decoded; LZSS census extended to 14 streams
+
+- 0x800210C8 selector table at 0x8005AB28 returns [base, base+1, base+2]. Literal selector 0 at 0x8002ABBC resolves [0x1A6,0x1A7,0x1A8]; literal selector 3 at 0x8002A450 resolves [0x1AC,0x1AD,0x1AE]. The 55-row state descriptor table uses selectors 0x08..0x10.
+- The five early first-triplet containers 0x1A6, 0x1A8, 0x1AA, 0x1AC, 0x1AE were incorrectly marked raw by the previous EPICA tool preset. Their callers pass them to compressed loader 0x800148FC. Manual game-LZSS decode validates all five: output word0=3, pQES at +0x0C, pBAV at 4*dword[+4], output size 4*dword[+8], and full compressed input consumed.
+- The validated pQES/pBAV set now covers 14 unique containers 0x1A6..0x1C0 (even IDs). Across 200,300 bytes of initialized command intervals: 35 raw B-family candidates, all secondary selector 0x63; 21 carry argument 0x14, 14 carry 0x1E; no secondary selector 0x62 or 0x06 appears. This remains a raw-pattern census, not a full command interpreter.
+- EPICA unpacker updated to version 1.0.2: 61 LZSS presets, 641 raw. Self-test passed; no-edit rebuild matched original EPICA SHA-256 cc3ad5580d3705cf428abd9058a35ffab08f8f61a61d2399e48874c789b5236e.
+- Reproducible extended scanner: tools/japanese/scan_seq_selector_payloads.py.
+- **Next:** emulate one direct-call sequence's command stream sequentially. Start with selector 0 / resource 0x1A6: initialized cursor 0x19; first raw candidate B9 63 14 at resource offset 0x2F; last candidate at 0x1C89. Prove every intervening cursor advance from 0x80043B04 through 0x80043D94 / 0x80046684 and handler calls before describing either as executed.
+
+
+### Verified Git checkpoint — expanded selector-family LZSS correction — 2026-12-10
+
+- The next commit records the 14-resource census, updates the scanner, replaces the EPICA unpacker package with v1.0.2, and updates the three research documents.
+- After verification, the next concrete action is sequential parser emulation in resource 0x1A6, from cursor 0x19 to first candidate 0x2F, then to the second candidate 0x1C89.

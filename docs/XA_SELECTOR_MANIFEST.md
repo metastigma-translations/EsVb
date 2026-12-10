@@ -3593,3 +3593,100 @@ The handler computes the subrecord address from the configured slot base (0x8006
 - Next: inspect the audio selector lookup table and all literal callers (including selectors 0 and 3) to identify additional VAB/SEQ resource triplets, then run the same boundary-validated census on those streams. After the corpus expands, emulate command cursor alignment for one sequence from its first command to the first c candidate before calling the raw candidates executed commands.
 
 Progress: this is a bounded handler/dataflow checkpoint, not a weighted project-completion increase.
+
+
+## 2026-12-10 correction — early selector resources 0x1A6..0x1AE are compressed pQES/pBAV LZSS containers
+
+### Selector-table mapping and call-site evidence
+
+- 0x800210C8 indexes the halfword table at PS-X EXE VA 0x8005AB28 (file offset 0x4B328) by selector*2 and constructs [base, base+1, base+2] in 0x80066678, +2 and +4.
+- The first 17 table entries are:
+
+| Selector | Base | Returned triplet |
+|---:|---:|---|
+| 0x00 | 0x1A6 | 0x1A6, 0x1A7, 0x1A8 |
+| 0x01 | 0x1A8 | 0x1A8, 0x1A9, 0x1AA |
+| 0x02 | 0x1AA | 0x1AA, 0x1AB, 0x1AC |
+| 0x03 | 0x1AC | 0x1AC, 0x1AD, 0x1AE |
+| 0x04 | 0x1A6 | 0x1A6, 0x1A7, 0x1A8 |
+| 0x05 | 0x1A6 | 0x1A6, 0x1A7, 0x1A8 |
+| 0x06 | 0x1A6 | 0x1A6, 0x1A7, 0x1A8 |
+| 0x07 | 0x1AE | 0x1AE, 0x1AF, 0x1B0 |
+| 0x08 | 0x1B0 | 0x1B0, 0x1B1, 0x1B2 |
+| 0x09 | 0x1B2 | 0x1B2, 0x1B3, 0x1B4 |
+| 0x0A | 0x1B4 | 0x1B4, 0x1B5, 0x1B6 |
+| 0x0B | 0x1B6 | 0x1B6, 0x1B7, 0x1B8 |
+| 0x0C | 0x1B8 | 0x1B8, 0x1B9, 0x1BA |
+| 0x0D | 0x1BA | 0x1BA, 0x1BB, 0x1BC |
+| 0x0E | 0x1BC | 0x1BC, 0x1BD, 0x1BE |
+| 0x0F | 0x1BE | 0x1BE, 0x1BF, 0x1C0 |
+| 0x10 | 0x1C0 | 0x1C0, 0x1C1, 0x1C2 |
+
+- Complete direct callers remain the three already enumerated: 0x800185B8 passes a dynamic halfword from record+8; 0x8002A450 passes literal selector 3; 0x8002ABBC passes literal selector 0.
+- The 55-row static state descriptor table uses only selector values 0x08..0x10. Selectors 0x00 and 0x03 are separately proven by their literal call sites. Table entries 0x01, 0x02 and 0x07 are decoded here because they address this same resource family, but this census does not claim an independent runtime call site for each of those values.
+- At the literal selector-0 and selector-3 call sites, triplet[0] is passed to compressed loader 0x800148FC; triplet[1] is passed to raw loader 0x8001479C. The resulting pQES pointer and VAB handle are linked by 0x80013CC8. Triplet[2] is still written by 0x800210C8 but no static direct caller read has been found.
+
+### Correction to EPICA resource codec classification
+
+The unpacker previously left resource IDs 0x1A6, 0x1A8, 0x1AA, 0x1AC and 0x1AE marked raw. This was a false negative in the tool's automatic codec presets, not the game's runtime format: their actual first-triplet callers use 0x800148FC, the compressed-resource loader.
+
+All five stored payloads decode with the same game LZSS dictionary/token format and u32x4@0x08 expanded-length rule. Full compressed input is consumed; the decoded container has:
+- dword +0x00 = 3;
+- dword +0x04 = VAB header offset in 32-bit words;
+- dword +0x08 = total expanded length in 32-bit words;
+- pQES at +0x0C;
+- pBAV at 4*dword[+0x04].
+
+| Resource ID | Stored bytes | Expanded bytes | pBAV offset | Initial helper bytes at +0x18 | First command cursor |
+|---:|---:|---:|---:|---|---:|
+| 0x1A6 | 3,896 | 12,468 | 0x1C94 | 1B | 0x19 |
+| 0x1A8 | 6,139 | 16,156 | 0x26FC | 9A 01 | 0x1A |
+| 0x1AA | 5,784 | 16,076 | 0x28AC | 1B | 0x19 |
+| 0x1AC | 7,004 | 20,040 | 0x3828 | 4E | 0x19 |
+| 0x1AE | 7,604 | 20,292 | 0x3724 | 58 | 0x19 |
+
+These are the five newly classified resources. Together with the nine already decoded containers 0x1B0..0x1C0 (even IDs), the complete inspected set is 14 unique pQES/pBAV streams. Their combined original stored size is 106,008 bytes; combined expanded size is 283,532 bytes.
+
+### Expanded command-area byte-pattern census
+
+For all 14 streams, the scan starts at the initializer-derived command cursor (0x18 + length(initial 7-bit value)) and stops at the validated embedded pBAV offset.
+
+| Resource | Selector-table values mapping to resource | pBAV | Initial helper | Command start | Bytes scanned | Raw 0xB? candidates | b (0x62) | c (0x63) | 0x06 |
+|---:|---|---:|---|---:|---:|---:|---:|---:|---:|
+| 0x1A6 | 0, 4, 5, 6 | 0x1C94 | 1B | 0x19 | 7,291 | 2 | 0 | 2 | 0 |
+| 0x1A8 | 1 | 0x26FC | 9A 01 | 0x1A | 9,954 | 2 | 0 | 2 | 0 |
+| 0x1AA | 2 | 0x28AC | 1B | 0x19 | 10,387 | 2 | 0 | 2 | 0 |
+| 0x1AC | 3 | 0x3828 | 4E | 0x19 | 14,351 | 2 | 0 | 2 | 0 |
+| 0x1AE | 7 | 0x3724 | 58 | 0x19 | 14,091 | 2 | 0 | 2 | 0 |
+| 0x1B0 | 8 | 0x3CC8 | E2 02 | 0x1A | 15,534 | 2 | 0 | 2 | 0 |
+| 0x1B2 | 9 | 0x6488 | 1B | 0x19 | 25,711 | 2 | 0 | 2 | 0 |
+| 0x1B4 | 10 | 0x4C10 | 1B | 0x19 | 19,447 | 2 | 0 | 2 | 0 |
+| 0x1B6 | 11 | 0x5428 | 20 | 0x19 | 21,519 | 2 | 0 | 2 | 0 |
+| 0x1B8 | 12 | 0x2F3C | 1E | 0x19 | 12,067 | 2 | 0 | 2 | 0 |
+| 0x1BA | 13 | 0x42B8 | 1E | 0x19 | 17,055 | 9 | 0 | 9 | 0 |
+| 0x1BC | 14 | 0x3A34 | 1B | 0x19 | 14,875 | 2 | 0 | 2 | 0 |
+| 0x1BE | 15 | 0x2DC4 | 20 | 0x19 | 11,691 | 2 | 0 | 2 | 0 |
+| 0x1C0 | 16 | 0x18D0 | 4A | 0x19 | 6,327 | 2 | 0 | 2 | 0 |
+| **Total** | | | | | **200,300** | **35** | **0** | **35** | **0** |
+
+The 35 raw candidates have c as the secondary selector: 21 have handler argument 0x14, and 14 have argument 0x1E. The helper varint after those arguments decodes to 1 in 15 candidates and 0 in 20. Resource 0x1BA contributes nine candidates; the other 13 streams contribute two each.
+
+### Interpretation boundary
+
+- **Confirmed negative corpus result:** there is no raw 0xB? 0x62 sequence and no raw 0xB? 0x06 sequence in these 14 initialized pQES command intervals. This expanded known corpus provides no new candidate route to slot 28 and no selector-0x06 candidate.
+- **Not claimed:** this does not prove that the candidates are all executed commands, nor that slot 28 is globally unreachable. The sequential parser cursor has not yet been emulated through all preceding commands, and selectors/resources beyond 0x10 have not yet been scanned.
+- The c-handler branch/field effects are documented separately under the selector-c handler checkpoint. Do not assign new semantic names to the subrecord fields from these byte counts alone.
+
+### EPICA tool correction and validation
+
+- EPICA unpacker preset version 1.0.2 now marks all 14 even resource IDs 0x1A6..0x1C0 as LZSS u32x4@0x08 containers; other unproven resources remain raw.
+- Self-test: 61 LZSS resources; 416,520 stored bytes → 853,595 expanded bytes; all decoder/recompressor round-trips passed.
+- Full extraction: 702 resource entries; 61 LZSS decoded, 641 retained raw/stored.
+- No-edit pack with the original container as base was byte-identical to the input, SHA-256 cc3ad5580d3705cf428abd9058a35ffab08f8f61a61d2399e48874c789b5236e.
+- Updated archive: tools/EPICA_Unpacker.zip, CRC check passed. The previous preset's 56-resource count is superseded.
+
+### Next exact action
+
+Emulate the actual command cursor, not a byte-pattern search, in the smallest direct-call stream: selector 0x00, resource 0x1A6. Its initialized command cursor is 0x19; its first raw c candidate is B9 63 14 at resource offset 0x2F. Trace every byte consumption from 0x19 through that candidate using the parser at 0x80043B04, the B-family dispatch at 0x80043D94, the secondary dispatch at 0x80046684, and the selected handlers. This will establish whether the raw candidate at 0x2F is actually reached as a command and whether the selector-c field transition is exercised. Then repeat for the closing c candidate at 0x1C89, using the proven cursor after the preceding commands.
+
+**Progress:** this expands the validated corpus; no aggregate research percentage is changed without a defined new denominator.
