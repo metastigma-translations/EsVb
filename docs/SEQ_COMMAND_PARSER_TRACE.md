@@ -482,3 +482,20 @@ The actual 32-halfword selector table at 0x8005AB28 and the complete direct boot
 Thirteen additional table bases 0x1C2..0x1DA are genuine LZSS pQES/pBAV containers despite raw manifest labels. Their command-cursor walker reaches 40,440 parser items: c/14=11, c/1E=5, cached-B0 selector06=11, and no d/e/c-other producers. Ten raw B?63 pairs are false cached-mode-0x90 helper/command matches; only 16 are parser-dispatched c calls.
 
 The next table bases 0x1DC and 0x1DD are different: they are decoded LZSS resources with pQES at +0x0C but no pBAV signature. Their declared VAB offsets point to 0D 0A 0D 0A. Fixed loads at 0x80018630/0x80018644 place them at $23+0x8C3B4 and $23+0x913B4. The destination consumers remain Open.
+
+
+## 15. Fixed-loaded pQES-only streams 476/477 use the current VAB handle
+
+Resources 476 and 477 are loaded by 0x80017D3C into object+0x8C3B4 and object+0x913B4. Their actual consumer is 0x80017098, not 0x800134F8.
+
+The consumer uses the current primary subrecord's +0x1C8 byte to choose one of those two buffers. It reads dword[buffer+0], multiplies by four and calls 0x80013CC8 with sequence pointer buffer+4*dword[+0], signed global halfword 0x8006659C, and literal 1. Both files have dword[+0]=3, so their pQES pointer is +0x0C. The returned sequence handle is saved at object+0x13C8. The next 0x80013DB4 calls pass 0x28 or 0x26 according to the same +0x1C8 branch; these numeric parameters are not named.
+
+The VAB handle is populated separately: the 0x80017530 setup path calls 0x80020C50 with mode 1, which selects raw VAB resources 13/14, opens them through 0x80013C58 and writes the handle to 0x8006659C. The other direct 0x80020C50 caller uses mode 0 and resources 420/421; 0x8006659C is therefore a mutable current handle, not a fixed resource ID.
+
+Both 476 and 477 have pQES at +0x0C and no pBAV signature. Their initial helper at +0x1F is 01, command cursor +0x20. A sequential first-pass parse reaches:
+- 476: c/14 at 0x1933; cached-B0 selector06 / argument7F at 0x1937; c/1E at 0x431A. 5,285 parser items.
+- 477: c/14 at 0x1BD6; cached-B0 selector06 / argument7F at 0x1BDA; c/1E at 0x4DED. 5,991 parser items.
+
+The parser's unsupported 0x80 high-nibble controls consume one byte and leave cached mode unchanged: five such bytes occur in each stream. After c/1E, physical F0-/ markers appear at 0x431E and 0x4DF1 respectively, but their execution is not claimed because c/1E may rewind depending on +0x1D.
+
+Full evidence and reproducer: docs/SEQ_PQES_ONLY_FIXED_RESOURCES_476_477.md and tools/japanese/trace_seq_fixed_resources.py.

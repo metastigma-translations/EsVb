@@ -3934,3 +3934,38 @@ Resources 0x1DC and 0x1DD have manifest-verified LZSS-expanded outputs and pQES 
 Reproducer: tools/japanese/scan_seq_selector_table_tail.py. Detailed 32-entry table, static call-site boundary, resource rows, false raw patterns, hashes and limitations: docs/SEQ_SELECTOR_TABLE_TAIL_2026-12-10.md.
 
 **Next:** trace the data written by fixed loads 0x1DC/0x1DD into $23+0x8C3B4 and $23+0x913B4, beginning with the following call 0x800134F8 and auditing later reads. Do not assign semantic names before the use chain is confirmed.
+
+
+## 2026-12-10 correction — fixed-loaded pQES-only sequence streams 476/477
+
+The prior handoff incorrectly pointed to 0x800134F8 as the next consumer. That function is the allocator release/coalescing path; the actual sequence consumer occurs earlier in 0x80017098.
+
+### Resource-load and consumer chain
+
+- 0x80017D3C fixed-loads resource 476 (0x1DC) into object+0x8C3B4 via 0x800148FC at 0x80018630, and resource 477 (0x1DD) into object+0x913B4 via the same compressed loader at 0x80018644.
+- 0x80017098 computes the current primary subrecord from object+0x174 and tests its byte +0x1C8 at 0x800173D0–0x800173D8. Zero selects object+0x8C3B4; nonzero selects object+0x913B4.
+- Both branches read dword[buffer+0], multiply by four and pass buffer+4*dword[+0] as a0 to 0x80013CC8. Both resources have dword[+0]=3, so the pQES sequence pointer is buffer+0x0C.
+- The same call passes signed global halfword 0x8006659C as a1 and literal a2=1. The returned sequence handle is stored at object+0x13C8.
+- 0x80017098 then calls 0x80013DB4 on the new handle with numeric argument 0x28 if +0x1C8==0 or 0x26 if nonzero. Their meanings remain Open.
+- 0x8001B5DC is the only direct base-EXE JAL caller found for 0x80017098. It calls only when the preceding 0x8008DB4C result is zero; delay slot sets a0=0.
+
+### Separately opened VAB handle
+
+- Object setup function 0x80017530 calls 0x80020C50 with mode 1 at 0x8001759C.
+- The mode-1 branch of 0x80020C50 selects raw VAB resources 13 and 14, opens them through 0x80013C58, and stores the returned signed handle in global halfword 0x8006659C at 0x80020D08. The selected mode is written to 0x8006659E.
+- Another direct caller, 0x8002790C, calls 0x80020C50 with mode 0, which selects resources 420/421. Therefore 0x8006659C is a mutable current VAB handle; 0x80017098 uses its current value. The mode-1 call in 0x80017530 is the observed setup path for resources 13/14.
+- Thus 476/477 are pQES-only sequence streams linked to a separately opened VAB handle; they are not self-contained pQES/pBAV containers.
+
+### Expanded-resource and sequential-parser validation
+
+- Resource 476: 17,192 bytes; SHA-256 eaa3748b821d928244711d8441a3bdfc75ccbbec92d56af49b7aaccb81e8598b; pQES +0x0C; no pBAV anywhere; dword[+4]*4=0x4324 (bytes 0D 0A 0D 0A); initial helper +0x1F=01; command start 0x20.
+- Resource 477: 19,960 bytes; SHA-256 5867605f843c37f6583344d8dfe3357c656eb6675d7b95c2a23c2f5e3c36e0f2; pQES +0x0C; no pBAV anywhere; dword[+4]*4=0x4DF4 (bytes 0D 0A 0D 0A); initial helper +0x1F=01; command start 0x20.
+- Sequential first-pass walker reaches c/0x1E in both:
+  - 476: 5,285 parser items; 3,080 fresh-90; 2,190 cached-90; 7 fresh-C; 5 ignored one-byte 0x80-family controls; c/14 @0x1933; cached-B0 selector06/arg7F @0x1937; c/1E @0x431A.
+  - 477: 5,991 parser items; 3,702 fresh-90; 2,274 cached-90; 7 fresh-C; 5 ignored one-byte 0x80-family controls; c/14 @0x1BD6; cached-B0 selector06/arg7F @0x1BDA; c/1E @0x4DED.
+- The physical F0-/ bytes follow the first c/1E command at 0x431E (476) and 0x4DF1 (477), but c/1E may rewind according to +0x1D; the report does not claim these markers execute on the first pass.
+- dword[+4] is kept as a raw offset field. It is not the VAB pointer on this path; the executable explicitly uses dword[+0] to find the sequence pointer.
+
+New reproducer: tools/japanese/trace_seq_fixed_resources.py. Full byte/handler evidence and exact parser offsets: docs/SEQ_PQES_ONLY_FIXED_RESOURCES_476_477.md.
+
+Next: trace 0x80013DB4 and its callees for the sequence handles returned from 0x80013CC8; keep numeric modes 0x28/0x26 unnamed until their use is proven.

@@ -3719,3 +3719,16 @@ This supersedes CP932_Russian_Font_Photoshop_Pack_FULLGRID.zip and every earlier
 - Commit 40e52376e556adb68f306cab0df7db66df78adf7 records the complete 32-entry selector table, static caller domain, 13 additional LZSS pQES/pBAV resources, two pQES-only exceptions, updated research status/manifest/trace, and the reproducible table-tail scanner.
 - Fresh reads confirmed main points to this exact SHA; the scanner and selector-tail report are present on main.
 - **Next executable action:** trace consumers and later readers of fixed-load destinations $23+0x8C3B4 (resource 0x1DC) and $23+0x913B4 (resource 0x1DD), beginning with the call at 0x800134F8. Do not assign their semantic role until the dataflow supports it.
+
+
+## 2026-12-10 durable resume point — fixed-loaded pQES-only streams 476/477 traced
+
+- Corrected the stale next-action pointer: 0x800134F8 is allocator release/coalescing, not the consumer of resources 476/477.
+- 0x80017D3C loads resource 476 into object+0x8C3B4 at 0x80018630 and 477 into object+0x913B4 at 0x80018644.
+- Actual consumer 0x80017098 selects a buffer using current subrecord byte +0x1C8, computes buffer+4*dword[+0] (both word0=3 -> pQES +0x0C), and calls 0x80013CC8 with global signed VAB handle 0x8006659C and parameter/count 1. Returned handle is saved at object+0x13C8.
+- Setup path 0x80017530 calls 0x80020C50 mode1; that path opens VAB resources 13/14 and writes its handle to 0x8006659C at 0x80020D08. A separate mode0 caller at 0x8002790C opens resources 420/421, so 0x8006659C is a mutable current handle.
+- Resource 476: pQES-only, no pBAV, 17,192 bytes; 5,285 first-pass items; c/14 @0x1933, cached-B0 selector06/arg7F @0x1937, c/1E @0x431A; physical F0-/ at 0x431E.
+- Resource 477: pQES-only, no pBAV, 19,960 bytes; 5,991 first-pass items; c/14 @0x1BD6, cached-B0 selector06/arg7F @0x1BDA, c/1E @0x4DED; physical F0-/ at 0x4DF1.
+- The dword[+4] offsets point to CRLF CRLF, and are not used by 0x80017098. Do not call them VAB offsets.
+- Reproducer: tools/japanese/trace_seq_fixed_resources.py. Detailed report: docs/SEQ_PQES_ONLY_FIXED_RESOURCES_476_477.md.
+- **Next:** trace 0x80013DB4 and its callees for the sequence handles returned from 0x80013CC8. Preserve numeric arguments 0x28/0x26 until actual use gives them meaning.
