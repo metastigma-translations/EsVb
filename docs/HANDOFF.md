@@ -3712,3 +3712,10 @@ This supersedes CP932_Russian_Font_Photoshop_Pack_FULLGRID.zip and every earlier
 - Selector 0x1E/0x1F bases 0x1DC/0x1DD are expanded LZSS, pQES at +0x0C but have no pBAV signature; declared VAB offsets 0x4324/0x4DF4 point to CRLF bytes. EXE separately fixed-loads them at 0x80018630 and 0x80018644 into $23+0x8C3B4 and $23+0x913B4. Semantic roles remain Open.
 - Reproducer: tools/japanese/scan_seq_selector_table_tail.py. Full data: docs/SEQ_SELECTOR_TABLE_TAIL_2026-12-10.md.
 - **Next:** trace consumers of $23+0x8C3B4 and $23+0x913B4, starting at call 0x800134F8 after the two fixed resource loads. Establish field layout/use through actual reads before naming either payload.
+
+
+### Verified Git checkpoint — selector table tail / pQES resource validation — 2026-12-10
+
+- Commit 40e52376e556adb68f306cab0df7db66df78adf7 records the complete 32-entry selector table, static caller domain, 13 additional LZSS pQES/pBAV resources, two pQES-only exceptions, updated research status/manifest/trace, and the reproducible table-tail scanner.
+- Fresh reads confirmed main points to this exact SHA; the scanner and selector-tail report are present on main.
+- **Next executable action:** trace consumers and later readers of fixed-load destinations $23+0x8C3B4 (resource 0x1DC) and $23+0x913B4 (resource 0x1DD), beginning with the call at 0x800134F8. Do not assign their semantic role until the dataflow supports it.
