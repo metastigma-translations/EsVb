@@ -3521,3 +3521,15 @@ The new archive is CP932_Russian_Font_Photoshop_Pack_FULLGRID_WIDE15.zip.
 - SHA-256: b3562ead154805213b9a1d9ef66a240a48c51450950191d621a5184be491bb0b.
 
 This supersedes CP932_Russian_Font_Photoshop_Pack_FULLGRID.zip and every earlier geometry version. Only use the FULLGRID_WIDE15 archive. The CP932 66-letter target map and post-Photoshop importer are unchanged. Real Russian glyph artwork and in-game rendering are still pending.
+
+
+## 2026-12-10 durable resume point — nine pQES streams exclude selector 'b' / slot 28
+
+- Current verified research checkpoint: selectors 0x08–0x10, triplet[0] resources 0x1B0, 0x1B2, 0x1B4, 0x1B6, 0x1B8, 0x1BA, 0x1BC, 0x1BE, 0x1C0 were decoded from the supplied EPICA archive and scanned from pQES at resource offset 0x0C to the embedded pBAV header.
+- All nine container boundaries and decoded hashes were validated against EPICA_work/manifest.json.
+- The parser's slot-28 route requires 0xB? 0x62 ('b'), followed by argument 0x0B. None of the nine complete QES regions contains the pair 0xB? 0x62.
+- Exactly 25 0xB? introducers were found; all 25 are followed by 0x63 ('c'). Selector 0x0D contributes nine; each other selector contributes two.
+- This closes slot-28 reachability only for this nine-resource corpus, not globally.
+- Reproducible scanner: tools/japanese/scan_seq_selector_payloads.py.
+- **Next:** disassemble and trace secondary selector 'c' handler 0x800456D4 (slot 12), since it is the only secondary selector observed in these payloads. Preserve exact byte offsets, stores and cursor changes. After this, check other sequence-resource families before making any global reachability claim.
+- The immediately preceding documentation/tool checkpoint is recorded by commit 3a446442008cb4bc9fe262dcafecdfb19cb73df5. This SEQ census is to be committed as a separate checkpoint before continuing.

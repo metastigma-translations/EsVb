@@ -3550,3 +3550,71 @@ The new archive is CP932_Russian_Font_Photoshop_Pack_FULLGRID_WIDE15.zip.
 - SHA-256: b3562ead154805213b9a1d9ef66a240a48c51450950191d621a5184be491bb0b.
 
 This supersedes CP932_Russian_Font_Photoshop_Pack_FULLGRID.zip and every earlier geometry version. Only use the FULLGRID_WIDE15 archive. The CP932 66-letter target map and post-Photoshop importer are unchanged. Real Russian glyph artwork and in-game rendering are still pending.
+
+
+## 2026-12-10 SEQ payload census — selector 'b' / second-bank slot 28 absent from selectors 0x08–0x10
+
+### Confirmed parser route required for slot 28
+
+1. 0x80043D94 dispatches a control byte whose high nibble is 0xB0 to table slot 4 / 0x80046684.
+2. 0x80046684 consumes the immediately following byte as a secondary selector. Byte 0x62 ('b') routes to slot 11 / 0x800455D4.
+3. In its normal producer branch, 0x800455D4 stores the byte after selector 0x62 at subrecord record+0x1A (store at 0x80045690).
+4. The dynamic consumer uses record+0x1A as an index into the second-bank table based at 0x8006A96C. Index 11 selects table entry 0x8006A998, handler 0x80046214 (slot 28).
+
+Thus a slot-28 call from a SEQ payload requires the adjacent stream selector pair 0xB? 0x62; argument 0x0B is the index selecting slot 28.
+
+### Corpus and boundaries checked
+
+The original supplied archive was extracted and EPICA.BIN was unpacked with the repository's EPICA tool. The nine LZSS-expanded triplet[0] resources for selectors 0x08–0x10 were scanned:
+
+| Selector | Resource ID | pQES start | pBAV offset (exclusive end) | Bytes scanned | 0xB? introducers | b routes | c routes |
+|---:|---:|---:|---:|---:|---:|---:|---:|
+| 0x08 | 0x1B0 | 0x0C | 0x3CC8 | 15,548 | 2 | 0 | 2 |
+| 0x09 | 0x1B2 | 0x0C | 0x6488 | 25,724 | 2 | 0 | 2 |
+| 0x0A | 0x1B4 | 0x0C | 0x4C10 | 19,460 | 2 | 0 | 2 |
+| 0x0B | 0x1B6 | 0x0C | 0x5428 | 21,532 | 2 | 0 | 2 |
+| 0x0C | 0x1B8 | 0x0C | 0x2F3C | 12,080 | 2 | 0 | 2 |
+| 0x0D | 0x1BA | 0x0C | 0x42B8 | 17,068 | 9 | 0 | 9 |
+| 0x0E | 0x1BC | 0x0C | 0x3A34 | 14,888 | 2 | 0 | 2 |
+| 0x0F | 0x1BE | 0x0C | 0x2DC4 | 11,704 | 2 | 0 | 2 |
+| 0x10 | 0x1C0 | 0x0C | 0x18D0 | 6,340 | 2 | 0 | 2 |
+| **Total** | | | | **144,344** | **25** | **0** | **25** |
+
+All 25 occurrences of a 0xB? introducer are followed by 0x63 ('c'), never 0x62 ('b'). There are zero candidate b routes in the nine complete pQES-to-pBAV regions. Therefore none of these nine payloads can set record+0x1A through the selector-'b' producer, and slot 28 / 0x80046214 is not selected by this nine-resource corpus.
+
+Observed selector-c resource-relative offsets:
+- Resource 0x1B0: 0x15E9 (B0 63 14), 0x3CBF (B0 63 1E).
+- Resource 0x1B2: 0x0037 (B5 63 14), 0x647F (B9 63 1E).
+- Resource 0x1B4: 0x0032 (B9 63 14), 0x4C03 (B9 63 1E).
+- Resource 0x1B6: 0x0035 (B9 63 14), 0x5414 (B9 63 1E).
+- Resource 0x1B8: 0x0032 (B9 63 14), 0x2F33 (B9 63 1E).
+- Resource 0x1BA: 0x0020 (B9 63 14), 0x0024 (B0 63 14), 0x0028 (B1 63 14), 0x002C (B2 63 14), 0x0030 (B3 63 14), 0x0034 (B4 63 14), 0x0038 (B5 63 14), 0x0051 (B9 63 14), 0x42AC (B9 63 1E).
+- Resource 0x1BC: 0x0032 (B9 63 14), 0x3A2B (B9 63 1E).
+- Resource 0x1BE: 0x0038 (B9 63 14), 0x2DBB (B9 63 1E).
+- Resource 0x1C0: 0x0035 (B9 63 14), 0x18C0 (B9 63 1E).
+
+### Evidence boundary
+
+- **Confirmed negative result:** no 0xB? 0x62 byte pair exists anywhere in the nine scanned QES regions; this is stronger than merely not finding 0xB? 0x62 0x0B.
+- **Not claimed:** global unreachability. Other sequence resources outside selectors 0x08–0x10, malformed/runtime-generated data, or other producer paths have not been excluded.
+- The 25 observed c routes are actual byte-pair occurrences; their semantic effect is not assigned by this census.
+
+### Reproducibility
+
+New tool: tools/japanese/scan_seq_selector_payloads.py.
+
+Run after EPICA unpack:
+
+~~~powershell
+py -3 tools/japanese/scan_seq_selector_payloads.py --work EPICA_work --manifest EPICA_work/manifest.json --report SEQ_SELECTOR_SCAN.txt
+~~~
+
+The scanner validates all nine expanded payloads and their pQES/pBAV boundaries before counting the secondary selectors. It reports resource-relative offsets of all observed c routes.
+
+### Updated open/closed ledger and next action
+
+- **Closed for this corpus:** slot 28 cannot be reached by selector-'b' in any of the nine pQES resources selected by 0x08–0x10.
+- **Still open:** whether any other sequence resource contains selector 'b'; whether slot 28 is reached through any producer path outside the traced parser; meanings of the 25 selector-'c' commands and the subrecord fields they update.
+- **Next executable action:** trace handler 0x800456D4 (secondary selector 'c', table slot 12) because it is the only secondary selector observed in these nine loaded pQES payloads. Record exact input bytes, stores, branch conditions, and cursor advancement before assigning semantics.
+
+**Progress accounting:** this corpus-bounded slot-28 reachability question is closed. No aggregate project percentage is increased because it was not a separately weighted item in the established research denominator.
