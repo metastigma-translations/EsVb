@@ -4564,3 +4564,14 @@ Detailed evidence and instructions: `docs/RUSSIAN_FONT_SUPPORT.md` §17 and `doc
 
 
 - Correction to the initial DPCR note: `0x800337B8` writes `0x00000401` to DMA2 CHCR through global `0x8005C388` → `0x1F8010A8`, not DPCR. Separate global `0x8005C398` → `0x1F8010F0` is DPCR; `0x800336E0` reads it at `0x800337C8`, ORs `0x800` at `0x800337D0`, and writes back at `0x800337D4`. DMA2 enable bit 11 is therefore confirmed, but the former `0x401`-to-DPCR attribution was incorrect. The low-level callback `0x80032E74` does not itself write DPCR.
+
+
+## 2026-12-11 checkpoint: DrawOTag queue helper's interrupt-mask primitive resolved
+
+- EXE helper `0x800422AC` at file offset `0x323AC` loads pointer global `0x80062EAC`; original data at file offset `0x536AC` is `0x1F801074`, PS1 I_MASK.
+- It reads a halfword from I_MASK into `v0`, then stores incoming `a0` to I_MASK in the `jr ra` delay slot. It therefore returns the old mask and replaces the register with the caller's value. This is a load/store pair, not a single atomic exchange.
+- In `0x800336E0`, callsite `0x80033784` passes zero and saves the returned mask at global `0x8005C3AC`; callsite `0x80033800` reloads and restores the saved mask.
+- Direct EXE JAL callsites (nine): `0x80032F7C`, `0x80033024`, `0x80033178`, `0x800331EC`, `0x80033378`, `0x80033430`, `0x80033544`, `0x80033784`, `0x80033800`. Other caller contexts remain open.
+- Technical report: `docs/RESOURCE1_OVERLAY_FUNCTIONS_AND_WFONT_AUDIT_2026-12-11.md` §7.13. Hardware register identity cross-checked against PSX-SPX's I_MASK definition.
+- **Open:** the remaining internals of queue helpers `0x800336AC` and `0x800336E0`, other caller contexts of `0x800422AC`, and the complete DPCR priority policy.
+

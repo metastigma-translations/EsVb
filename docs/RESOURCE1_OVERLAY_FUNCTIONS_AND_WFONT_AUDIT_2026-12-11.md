@@ -397,7 +397,7 @@ The two DrawOTag calls go through `0x80035250 → 0x80031690 → (*(interface+8)
 
 **Confirmed:** binary selector 0/1 chooses one of two OT backing pointers; selected storage contains OT objects at offsets 0 and 0x4014; object+0x10 is computed as the last bucket/tag address from its base and depth exponent; Resource-1 links W_FONT SPRT and DR_TPAGE tags to the selected object's bucket head; Resource-1 invokes DrawOTag for both OT objects; the EXE wrapper calls the runtime graphics-backend DrawOTag method.
 
-**Open:** the runtime value of each OT depth/log field and full backing-buffer layout; why the selected storage contains two OT objects and the purpose of the +0x4014 split; the internal queue/synchronization semantics of backend helpers `0x800336AC`, `0x800336E0`, and `0x800422AC`; the complete lifecycle/priority semantics of the DMA2 DPCR update (the queue helper writes the enable bit, while the callback itself does not write DPCR); whether the selector also flips display buffers; and which named screens/messages correspond to each Resource-1 call site. The backend method target and the GPU DMA2 linked-list submission are no longer open.
+**Open:** the runtime value of each OT depth/log field and full backing-buffer layout; why the selected storage contains two OT objects and the purpose of the +0x4014 split; the internal queue/synchronization semantics of `0x800336AC` and `0x800336E0`; the complete lifecycle/priority semantics of DPCR beyond the confirmed DMA2 enable-bit set; whether the selector also flips display buffers; and which named screens/messages correspond to each Resource-1 call site. The I_MASK read/replace operation is documented in §7.13. The backend method target and GPU DMA2 linked-list submission are no longer open.
 
 
 ### 7.11 Concrete DrawOTag backend and GPU DMA2 linked-list submission
@@ -417,7 +417,7 @@ PS-X EXE file-to-VA mapping is `VA = 0x80010000 + (file_offset - 0x800)`.
 
 - Entry: `0x80032F10`, PS-X EXE file offset `0x23710`; return: `0x800331B8`, delay slot `0x800331BC`.
 - The DrawOTag wrapper supplies `a0=0x80032E74` (callback), `a1=OT tail`, `a2=0`, `a3=0`.
-- The method saves these as `s3=callback`, `s0=OT tail`, `s1=0`, and `s2=0`. It performs queue/availability checks and calls helper routines `0x800336AC`, `0x800336E0`, and `0x800422AC`; their exact contracts are not assigned here.
+- The method saves these as `s3=callback`, `s0=OT tail`, `s1=0`, and `s2=0`. It performs queue/availability checks and calls helpers `0x800336AC` and `0x800336E0`; their internal queue contracts remain open. It also calls `0x800422AC`, now identified as a 16-bit I_MASK read/replace helper (see §7.13).
 - At `0x80033010–0x80033018`, it sets `a0=s0` (the OT tail), calls `s3` through `jalr` at `0x80033014`, and sets `a1=s2=0` in the delay slot. The callback is therefore invoked with `(OT tail, 0)`.
 - The routine then continues its queue bookkeeping and returns a masked queue-index difference. The queue-slot state machine is still a separate open target; this is not treated as a software traversal of OT packet links.
 
@@ -443,7 +443,7 @@ The MMIO address/value interpretation matches the PlayStation GPU/DMA register d
 
 **Confirmed:** Resource-1 W_FONT sprite and texture-page packets are linked into the selected OT; Resource-1 submits the two OT objects through EXE `0x80035250`; `0x80031690` dispatches to static method `0x80032F10` with callback `0x80032E74`; the method calls that callback with the OT tail; and the callback programs GP1 plus DMA2 MADR/BCR/CHCR for GPU linked-list mode.
 
-**Still open:** helper contracts and queue synchronization inside `0x80032F10`; the full lifecycle and priority interpretation of the DPCR writes in `0x800336E0` (the `0x800` DMA2 enable bit is confirmed set); runtime values for OT depth and exact backing-buffer allocation; whether the alternating OT selector also controls display-buffer flipping; and the named UI screens/messages represented by the Resource-1 callsites. GPU hardware, rather than an additional CPU-side packet walker at this point, consumes the linked list.
+**Still open:** internal contracts and synchronization within `0x800336AC`, `0x800336E0`, and the other queue helpers called by `0x80032F10`; the full lifecycle/priority policy of DPCR beyond the confirmed DMA2 enable-bit set; runtime values for OT depth and exact backing-buffer allocation; whether the alternating OT selector also controls display-buffer flipping; and the named UI screens/messages represented by the Resource-1 callsites. The I_MASK read/replace operation is documented in §7.13. GPU hardware, rather than an additional CPU-side packet walker at this point, consumes the linked list.
 
 
 
@@ -456,4 +456,21 @@ A follow-up pass over the helper called by backend method `0x80032F10` found the
 - This is consistent with the callback `0x80032E74` starting DMA2 through CHCR only after the queue/backend path has ensured the channel enable bit is set.
 - The callback itself remains a pure GP1/DMA2 MADR/BCR/CHCR setup path; do not attribute DPCR programming to it.
 - **Boundary:** the exact reason for the initial `0x401` write, the full priority policy for other DMA channels, and all other DPCR writers/initializers have not yet been exhaustively audited. The DMA2 enable-bit producer in this path is no longer open.
+
+
+
+### 7.13 0x800422AC reads and replaces the PS1 I_MASK register
+
+The helper called by the DrawOTag queue path is not a GPU/DMA register helper. Its data pointer resolves to the PlayStation interrupt-mask register.
+
+- Function entry `0x800422AC`, PS-X EXE file offset `0x323AC`; leaf routine, no stack frame.
+- At `0x800422AC–0x800422B0`, it loads the dword pointer from global `0x80062EAC`. The original EXE data word is at file offset `0x536AC` and equals `0x1F801074`.
+- At `0x800422B8`, it reads an unsigned halfword from [pointer] into `v0`; at `0x800422BC` it returns, with delay slot `0x800422C0` storing incoming `a0` as a halfword to the same address. Therefore it returns the previous I_MASK value and replaces I_MASK with the caller-supplied low 16 bits. Do not describe this as an atomic exchange: it is a separate halfword load followed by a halfword store in the return delay slot.
+- PS1 hardware mapping identifies `0x1F801074` as I_MASK, a read/write interrupt-mask register. Reference: [PSX-SPX — Interrupts / I_MASK](https://psx-spx.consoledev.net/ps-1/system/interrupts/).
+- In `0x800336E0`, callsite `0x80033784` supplies `a0=0` in the delay slot at `0x80033788`. The returned previous mask is saved at global `0x8005C3AC` (store at `0x800337A0`). Before returning from the error/recovery path, callsite `0x80033800` reloads the saved value into `a0` from `0x8005C3AC` and calls `0x800422AC`, restoring the previous I_MASK.
+- A complete aligned-word JAL scan of the original PS-X EXE finds nine direct callers: `0x80032F7C`, `0x80033024`, `0x80033178`, `0x800331EC`, `0x80033378`, `0x80033430`, `0x80033544`, `0x80033784`, and `0x80033800`. This is a static direct-call census; computed/indirect references are not claimed absent.
+
+**Confirmed:** `0x800422AC` is an I_MASK read-and-replace leaf helper. In the DrawOTag queue recovery branch, setting I_MASK to zero is paired with saving the old value and restoring it after GPU/DPCR recovery writes.
+
+**Open:** the precise semantics and interrupt-state context of its other seven direct caller sites; whether other code uses the same helper by indirect or function-pointer dispatch.
 

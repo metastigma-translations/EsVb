@@ -4311,3 +4311,12 @@ This supersedes CP932_Russian_Font_Photoshop_Pack_FULLGRID.zip and every earlier
 
 
 - Correction: in `0x800336E0`, `0x800337B8` writes `0x401` to DMA2 CHCR (`0x1F8010A8`) via global `0x8005C388`; the separate DPCR pointer at `0x8005C398` points to `0x1F8010F0`, read at `0x800337C8`, ORed with `0x800` at `0x800337D0`, and written at `0x800337D4`. This still confirms DMA2 DPCR enable bit 11, but does not attribute CHCR's `0x401` value to DPCR.
+
+
+## 2026-12-11 handoff — I_MASK save/restore identified in DrawOTag queue recovery
+
+- `0x800422AC` is not a generic unknown helper: global `0x80062EAC` points to `0x1F801074` (I_MASK); the routine returns the old halfword and writes incoming `a0` back in its delay slot.
+- The `0x800336E0` recovery branch calls it with zero at `0x80033784`, stores the previous mask at `0x8005C3AC`, then restores the saved mask at `0x80033800`.
+- Technical proof and all nine direct JAL sites are in audit §7.13.
+- **Next:** analyze `0x800336AC` initialization and all incoming paths; then trace `0x800336E0` queue-full/recovery branch conditions and ring/slot globals. Continue with the remaining direct callers of `0x800422AC` after this queue path is understood.
+
