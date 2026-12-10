@@ -4341,3 +4341,13 @@ New detail appended to docs/SEQ_HANDLE_CONFIG_13DB4.md.
 - ID5 target is 12×13, not 16×15. The importer takes a 176×120 24-bit BMP sheet, 11×6 cells, 12×13 ink at each 16×20 pitch cell (origin +2,+2), thresholds white-on-black and packs 26 bytes per glyph. No automatic 16×15 resize exists.
 - Progress percentages unchanged: VAB/SEQ 70.8%, normalized aggregate 75.5%.
 - **Next:** preserve and decode the resource-1 three-byte stream feeding `+0x14B5`; separately prepare a per-character 16×15-to-12×13 adaptation map without modifying the source crop pipeline.
+
+
+## 2026-12-10 font importer executed against the original EPICA
+
+- Materialized the original `Epica Stella (Japan).zip`; extracted `EPICA.BIN` SHA matched the importer requirement `cc3ad5580d3705cf428abd9058a35ffab08f8f61a61d2399e48874c789b5236e`.
+- Re-ran the archived `apply_ru_glyphs.py` using a synthetic 176×120 BMP with 66 nonblank 12×13 patterns. ID5 expanded from `0xE6B4` to `0xED68` (within `0xF000`).
+- Repack succeeded; outer file remained 46,120,960 bytes; unpack of the output succeeded. All resource payloads matched the patched working directory and only expanded resource ID5 differed from the original. Re-unpacked ID5 matched patched ID5 byte-for-byte.
+- Synthetic output SHA-256: `a48a1a2d028cf3aee960cbca905e7570e975b6d18882c640d1df0f7fc3fa01c4`.
+- This validates the insertion/repack mechanics, not real glyph appearance. Source 16×15 art still needs adaptation to target 12×13 and an explicit source-crop-to-letter map.
+- Evidence: `docs/RUSSIAN_FONT_SUPPORT.md` §15.6. Source slicing remains unchanged.

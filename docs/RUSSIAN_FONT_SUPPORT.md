@@ -364,3 +364,19 @@ A separate 16×15-to-12×13 adapter can be added later without changing the sour
 ### 15.5 Verification boundary
 
 The package's importer passed the documented synthetic 66-glyph repack/re-unpack test. The actual Russian artwork has not yet been assembled into the 12×13 cells, the real edited sheet has not been imported, and no in-game rendering test has been performed. The successful synthetic test is structural validation only.
+
+
+### 15.6 Independent synthetic insertion test against the original container (2026-12-10)
+
+The archived importer was executed against the supplied original archive, not just inspected statically.
+
+- Original `EPICA.BIN` SHA-256 matched the importer's required source: `cc3ad5580d3705cf428abd9058a35ffab08f8f61a61d2399e48874c789b5236e`.
+- Its unpacked ID5 matched the required original SHA-256: `2be5c49f3f1be533aa1739197365db0f6ac1f4ee0798b9e4636cf808f4ad072d`.
+- A temporary 176×120 BMP containing 66 distinct nonblank synthetic 12×13 patterns was passed to `apply_ru_glyphs.py`.
+- The importer accepted all 66 target cells and enlarged ID5 from `0xE6B4` (59,060 bytes) to `0xED68` (60,776 bytes), within the existing `0xF000` allocation.
+- The repacked outer EPICA remained 46,120,960 bytes. The tool unpacked the rebuilt file again; all 702 resources matched their patched work-directory versions.
+- Comparing the expanded resource directories showed that **only `resources/0005.bin` changed**. ID5 after re-unpack was byte-identical to the patched ID5; no re-unpack mismatches were found.
+- Synthetic output container SHA-256: `a48a1a2d028cf3aee960cbca905e7570e975b6d18882c640d1df0f7fc3fa01c4`.
+- The original `EPICA.BIN` and original unpacked work directory were not modified.
+
+This proves the 12×13-to-26-byte ID5 insertion, outer repack and re-unpack validation on the actual original container. It does **not** validate the visual quality of the 16×15-to-12×13 reduction or in-game glyph appearance; the synthetic patterns were used only to test the insertion pipeline.

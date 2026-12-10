@@ -4106,3 +4106,14 @@ This supersedes CP932_Russian_Font_Photoshop_Pack_FULLGRID.zip and every earlier
 - The 16×15 references must be adapted/redrawn to 12×13 before placing in the montage. Existing CSV maps Russian letters to CP932 lookup indices/new glyph IDs, but does not map source crop filenames to letters. Source crop files remain unchanged.
 - Detail: `docs/RUSSIAN_FONT_SUPPORT.md` §15 and `docs/PHOTOSHOP_CROP_GEOMETRY_CORRECTION.md`.
 - **Next:** decode the remaining resource-1 three-byte stream for selector byte +0x14B5; prepare a separate target-cell adapter once the 66 source-cell-to-letter assignments are known. Do not alter source slicing.
+
+
+## 2026-12-10 synthetic ID5 importer round-trip verified on original EPICA
+
+- Original `EPICA.BIN` hash matched the importer. A synthetic 176×120 BMP with 66 nonblank 12×13 cells was accepted by the archived importer.
+- ID5 size changed `0xE6B4 → 0xED68`; output EPICA kept size 46,120,960 bytes.
+- Repacked container unpacked successfully. Every expanded resource matched its patched work directory; only resource ID5 differs from the original. Re-unpacked ID5 equals patched ID5 byte-for-byte.
+- Test output SHA-256: `a48a1a2d028cf3aee960cbca905e7570e975b6d18882c640d1df0f7fc3fa01c4`.
+- This closes the importer/EPICA repack path structurally. It does not complete real Russian glyph art or the 16×15-to-12×13 adaptation.
+- Source splitter remains untouched. Canonical crop package and target dimensions are recorded in `docs/RUSSIAN_FONT_SUPPORT.md` §15.
+- **Next:** create an independent target-cell adapter once each Russian letter has a confirmed source crop; keep source 16×15 PNGs unchanged.
