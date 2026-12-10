@@ -3575,3 +3575,10 @@ This supersedes CP932_Russian_Font_Photoshop_Pack_FULLGRID.zip and every earlier
 
 - The next commit records the 14-resource census, updates the scanner, replaces the EPICA unpacker package with v1.0.2, and updates the three research documents.
 - After verification, the next concrete action is sequential parser emulation in resource 0x1A6, from cursor 0x19 to first candidate 0x2F, then to the second candidate 0x1C89.
+
+
+### Verified Git checkpoint — expanded selector-family LZSS correction — 2026-12-10
+
+- Commit f5463bd8bae16fa2ddaf8f5b923c4f27a50a973a records the early five-resource decoder correction, 14-stream byte census, extended scanner, updated status/manifest, and EPICA tool v1.0.2.
+- A fresh read of main confirmed that exact SHA. EPICA self-test: 61 LZSS resources; 416,520 stored -> 853,595 expanded bytes. Full 702-resource extraction: 61 LZSS / 641 raw. No-edit rebuild is byte-identical to original EPICA.BIN.
+- **Next executable step:** sequentially emulate the selector-0 stream resource 0x1A6 from initialized cursor 0x19 to first raw c candidate B9 63 14 at 0x2F, then through the closing candidate at 0x1C89. Establish every command length and helper cursor move; do not treat byte patterns as executed until this is proven.
