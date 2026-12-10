@@ -3957,3 +3957,14 @@ This supersedes CP932_Russian_Font_Photoshop_Pack_FULLGRID.zip and every earlier
 - Full evidence: docs/SEQ_HANDLE_CONFIG_13DB4.md, §22. Existing VAB/SEQ progress remains 70.8%, overall normalized aggregate 75.5%; no denominator change.
 - **Next:** investigate ProgramAttr reserved1 byte +0x08 copied to BA5F and the indirect VAB attribute-access callers/arguments. Do not re-open the now-closed VAG-to-SSA mapping.
 
+
+
+## 2026-12-10 durable resume point — ToneAttr ordinal and VAG outputs separated
+
+- 0x8004A9E4 calls 0x8004CBA4 with A0=sp+0x90 (ordinal output list) and A1=sp+0x10 (VAG-number output list).
+- 0x8004CBA4 iterates the signed count in BA58; candidate ToneAttr index = 16*s8[BA5F+i]+i; input key s8[BA5A+i] must fall inclusively between ToneAttr+0x06 and +0x07.
+- Each match emits ToneAttr+0x16 to A1 and zero-based tone ordinal i to A0. 0x8004A9E4 stores A1 to BA70+0x13*i and A0 to BA64+0x13*i.
+- **BA64 = selected ToneAttr zone ordinal i; BA70 = VAG number.** These fields are separate. BA64 is the low-order component of the ToneAttr flattened index in 0x80048974; BA70 feeds the independent VAG-to-SSA path.
+- Section §23's 0x8004C014 reloads BA64 from cached 0x36-byte records (stride 54); the producer of those records is still open, so do not equate their whole layout with ToneAttr.
+- Evidence: docs/SEQ_HANDLE_CONFIG_13DB4.md, §24. VAB/SEQ 70.8%, normalized aggregate 75.5%; denominator unchanged.
+- **Next:** trace ProgramAttr+0x08/BA5F and the cache-record producers; map five direct 0x80048974 callers. VAG-to-SSA §22 remains closed.

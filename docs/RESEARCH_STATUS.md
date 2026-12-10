@@ -4184,3 +4184,13 @@ New detail appended to docs/SEQ_HANDLE_CONFIG_13DB4.md.
 
 **Next:** trace reserved1 byte ProgramAttr+0x08 -> BA5F and the source of the tone/program indices supplied to the indirect attribute-access path.
 
+
+
+## 2026-12-10 correction — BA64 is ToneAttr ordinal; BA70 is VAG number
+
+- Corrected the two parallel outputs of 0x8004CBA4: A0 points to the selected ToneAttr ordinal list (caller 0x8004A9E4 passes sp+0x90), while A1 points to the VAG-number list (delay slot at 0x8004AB8C supplies sp+0x10).
+- 0x8004CBA4 loops over signed ProgramAttr+0-derived count in BA58. For ordinal i it forms candidate ToneAttr index 16*s8[BA5F+i]+i, then tests input key s8[BA5A+i] against candidate ToneAttr bytes +0x06..+0x07 inclusively.
+- A match stores ToneAttr+0x16 (VAG number) in A1 and zero-based ordinal i in A0. 0x8004A9E4 copies A1 to BA70+0x13*i and A0 to BA64+0x13*i. Therefore BA64=i (ToneAttr zone ordinal), BA70=VAG number; the prior interchange is explicitly superseded.
+- 0x80048974 uses signed BA5F*16 + signed BA64 to flatten the ToneAttr bank/group and zone ordinal into the 0x20-byte ToneAttr table. BA70 remains separate for the VAG-to-SSA mapping closed in §22.
+- Evidence: docs/SEQ_HANDLE_CONFIG_13DB4.md, §24. VAB/SEQ progress remains 70.8%, normalized aggregate 75.5%; denominator unchanged.
+- **Next:** trace ProgramAttr+0x08 / BA5F semantics and producer of the cached 0x36-byte records read at 0x8004C014; map all five direct callers of 0x80048974. Do not reopen VAG-to-SSA.

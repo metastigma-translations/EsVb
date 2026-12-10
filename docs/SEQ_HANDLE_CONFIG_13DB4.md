@@ -1231,3 +1231,54 @@ Thus BA64 is confirmed as the signed low-order index component in the selected T
 - The higher-level caller contexts and supplied index arguments for all five direct calls to 0x80048974.
 
 **Next:** trace writers/initializers of the 0x36-byte records at 0x8006B260, especially offset +0x16, then map all five callers of 0x80048974 to their argument sources. Keep the VAG-to-SSA chain in §22 closed.
+
+
+## 24. BA64 is the ToneAttr zone ordinal; BA70 carries the VAG number (2026-12-10)
+
+This section resolves the semantic origin of BA64 at the attribute-selection path. It supplements §23: §23 documents a separate cached-record reload path through 0x8004C014; this section establishes what the selected value represents when 0x8004A9E4 constructs it.
+
+### 24.1 ToneAttr zone search in 0x8004CBA4
+
+Function 0x8004A9E4 calls 0x8004CBA4 at 0x8004AB88. The call's first argument is `sp+0x90`, and the delay-slot instruction supplies the second argument as `sp+0x10`. The two output arrays are therefore distinct:
+- `sp+0x90`: selected ToneAttr ordinal list;
+- `sp+0x10`: the matching ToneAttr VAG-number list.
+
+In 0x8004CBA4:
+- The signed loop bound is `s8[0x8006BA58]` (0x8004CBB4). 0x8004A9E4 sets BA58 at 0x8004AB3C from byte +0 of the selected ProgramAttr record.
+- For each zero-based ordinal `i` in $6, the routine sign-loads `s8[BA5F+i]` and builds the candidate ToneAttr index `16*s8[BA5F+i] + i` (0x8004CBC4–0x8004CBEC). It addresses the candidate through ToneAttr base [0x8006BA50] with a 0x20-byte record stride.
+- The input key value is `s8[BA5A+i]` (0x8004CBF4). The candidate is rejected only when the input is below ToneAttr+0x06 or above ToneAttr+0x07 (0x8004CBF0–0x8004CC14). The endpoints are inclusive.
+- On a match, it copies ToneAttr+0x16 to the second output list [A1+match_count] (0x8004CC30–0x8004CC38), while it copies the current zero-based ordinal `i` to the first output list [A0+match_count] (0x8004CC3C).
+
+The two arrays must not be conflated: the second result is the VAG number; the first result is the ToneAttr ordinal.
+
+### 24.2 Copy to BA70 and BA64 by 0x8004A9E4
+
+After the call, 0x8004A9E4 loops over the match count returned in V0:
+- At 0x8004AB B8–0x8004ABC0 (addresses 0x8004ABB8–0x8004ABC0), it loads `sp+0x10+i` and stores the result as a halfword at [BA70+0x13*i].
+- At 0x8004ABC8–0x8004ABE4, it loads `sp+0x90+i` and stores that byte at [BA64+0x13*i].
+
+Thus, for each selected zone, **BA64 receives the zero-based ToneAttr ordinal i**, while **BA70 receives ToneAttr+0x16 (the VAG-number reference)**. BA64 is not the VAG number.
+
+### 24.3 Why the distinction matters
+
+Function 0x80048974 sign-extends BA5F and BA64 and forms:
+`ToneAttrBase + ((s8[BA5F] * 16 + s8[BA64]) * 0x20)`.
+
+The high component is the per-program bank/group byte copied from ProgramAttr+0x08 by 0x8004D234; the low component is the zero-based ToneAttr zone ordinal selected by 0x8004CBA4. Together they address the matching 0x20-byte ToneAttr record. The separate BA70 VAG number is used by the already-closed VAG-to-SSA path in §22.
+
+Section §23 remains a distinct reload route: 0x8004C014 copies byte +0x16 of its 0x36-byte runtime record into BA64. The runtime record's producer and its relationship to the above selection cache still require tracing; do not assume that source is a raw ToneAttr record.
+
+### 24.4 Evidence boundary and next action
+
+**Confirmed:**
+- 0x8004CBA4 performs a ToneAttr zone match against input key byte `s8[BA5A+i]` and inclusive key limits at ToneAttr+0x06/+0x07.
+- It emits two parallel outputs: ToneAttr+0x16 (VAG number) and zero-based ordinal i.
+- 0x8004A9E4 stores the VAG-number output to BA70+0x13*i and the ordinal output to BA64+0x13*i.
+- BA64 is the low-order ToneAttr index component in the 0x80048974 flattened-index formula; BA70 is a different field.
+
+**Open:**
+- The semantic name/valid range of ProgramAttr+0x08 (BA5F) remains unproven from its producer; its use as the high-order bank/group component is confirmed.
+- The producer and complete role of the 0x36-byte cached records read by 0x8004C014 remain open.
+- The five direct 0x80048974 call sites still need their per-call argument sources mapped.
+
+**Next:** trace ProgramAttr+0x08/BA5F and the writers of the cached 0x36-byte records; then map each 0x80048974 caller. Do not reopen §22's closed VAG-to-SSA chain.
