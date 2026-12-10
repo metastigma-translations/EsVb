@@ -1,9 +1,11 @@
 import sys
+import struct
 import unittest
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 import scan_seq_command_tuples as scanner
+import scan_map_cell_codes as map_scanner
 
 
 def make_resource(op1_operand=0x1C, op3_operand=56):
@@ -72,6 +74,31 @@ class Resource1CommandTupleTests(unittest.TestCase):
         data[record + 0x1D:record + 0x20] = bytes((20, 0xFF, 1))
         with self.assertRaisesRegex(ValueError, "block ID -1 outside 0..63"):
             scanner.scan_companion(bytes(data), 0x0F, 0x128, 2)
+
+
+
+class MapCellCodeTests(unittest.TestCase):
+    def make_blob(self, codes, width):
+        data = bytearray(struct.pack("<HH", width, len(codes) // width))
+        for code in codes:
+            data.extend(bytes((code, 1, 2, 3, 4, 5, 6, 7, 8, 9)))
+        return bytes(data)
+
+    def test_parses_ten_byte_cells_and_empty_sentinel(self):
+        blob = self.make_blob([0, 4, 0xFF, 11], 2)
+        parsed = map_scanner.parse_cell_payload(blob)
+        self.assertEqual((parsed["width"], parsed["height"]), (2, 2))
+        self.assertEqual(parsed["codes"], [0, 4, 0xFF, 11])
+
+    def test_rejects_nonempty_cell_code_outside_lookup_table(self):
+        blob = self.make_blob([0, 12], 2)
+        with self.assertRaisesRegex(ValueError, "12-entry lookup"):
+            map_scanner.parse_cell_payload(blob)
+
+    def test_rejects_incorrect_cell_payload_extent(self):
+        blob = struct.pack("<HH", 2, 2) + bytes(39)
+        with self.assertRaisesRegex(ValueError, "map-cell size mismatch"):
+            map_scanner.parse_cell_payload(blob)
 
 
 if __name__ == "__main__":
