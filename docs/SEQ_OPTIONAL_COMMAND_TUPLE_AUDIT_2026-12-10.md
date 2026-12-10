@@ -95,3 +95,11 @@ No opcode-3 operand `0x1C` occurs in this corpus either. Do not equate opcode-1'
 - Zero occurrences of DSE event index `0x1C` are now confirmed across the 38 observed static main/optional families. This still does not prove global unreachability: dynamic command construction or a family not represented by these callsite-derived templates remains possible.
 - A stored tuple is not proof of execution. Opcode-3's resource-1 handler also skips its XA call when the parent object's halfword `+0x3A == 2`. Runtime block reachability and execution conditions remain separate questions.
 - No song, voice, or scene labels are inferred from numeric selector values.
+
+## Additional block-selector check — opcode 20
+
+The interpreter's one-based dispatch subtracts one from the stored opcode and indexes 36 pointers at resource-1 VA `0x8006BE7C`. Dispatch entry 19 (stored opcode 20) targets handler `0x8006FF48`. That handler loads the signed second byte of the current three-byte tuple and passes it to `0x8006F338` as a command-table block ID, with A2=1.
+
+The scanner was extended to retain opcode-20 tuples and validate their operands as signed block IDs in 0..63. The full 38-family scan finds **zero opcode-20 tuples** across 37,656 tuple positions. Therefore this explicit arbitrary-block command does not occur in the current static main/optional resource corpus. This does not exclude other dynamic sources or unenumerated overlays.
+
+Related state-driven path: header byte +2 = 1/2 selects current-slot mode 5/6; a per-slot descriptor halfword can add 36, producing mode 41/42. The lookup at `0x800975A8 + object+0x14B2` maps these relevant indices as 5→0, 6→0, 41→32, 42→0 for the opposite slot. Exact call sites and transition-array write limits are documented in `SEQ_BLOCK_REACHABILITY_2026-12-10.md`.
