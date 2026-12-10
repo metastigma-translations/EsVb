@@ -436,3 +436,40 @@ The 0x1A6 cycle contains c/0x14 at 0x2F, cached-B0 selector06 at 0x33, the mode-
 
 ### Next action
 Scan the 14 decoded pQES resources for selector 0x64/0x65 and selector 0x63 with other arguments, accounting for cached-B0 dispatch as well as fresh B-family introducers. Separate raw candidates from sequentially proven commands.
+
+
+## 13. Sequential counter-producer census across the 14 loaded selector resources
+
+A parser-cursor walker now covers all 14 unique pQES containers selected by table values 0x00..0x10. It follows fresh and cached modes through 0x80043D94 / 0x80043FB8, the secondary dispatcher 0x80046684, and helper 0x80044144. It validates pQES/pBAV and the expanded-size field, starts at initializer-derived cursor 0x20, and stops at the first actual c/0x1E terminal or F0 '/' marker.
+
+| Resource | Parser items | c/14 | c/1E | cached-B0 selector06 | d | e | c/other | Terminal |
+|---:|---:|---:|---:|---:|---:|---:|---:|---|
+| 0x1A6 | 2,724 | 1 | 1 | 1 | 0 | 0 | 0 | c/1E @ 0x1C89 |
+| 0x1A8 | 3,399 | 1 | 1 | 1 | 0 | 0 | 0 | c/1E @ 0x26F2 |
+| 0x1AA | 3,381 | 1 | 1 | 1 | 0 | 0 | 0 | c/1E @ 0x289E |
+| 0x1AC | 4,730 | 1 | 1 | 1 | 0 | 0 | 0 | c/1E @ 0x3817 |
+| 0x1AE | 5,390 | 1 | 1 | 1 | 0 | 0 | 0 | c/1E @ 0x371A |
+| 0x1B0 | 5,334 | 1 | 1 | 1 | 0 | 0 | 0 | c/1E @ 0x3CBF |
+| 0x1B2 | 9,026 | 1 | 0 | 1 | 0 | 0 | 0 | F0 / @ 0x6483 |
+| 0x1B4 | 6,605 | 1 | 0 | 1 | 0 | 0 | 0 | F0 / @ 0x4C0B |
+| 0x1B6 | 7,260 | 1 | 1 | 1 | 0 | 0 | 0 | c/1E @ 0x5414 |
+| 0x1B8 | 4,317 | 1 | 0 | 1 | 0 | 0 | 0 | F0 / @ 0x2F37 |
+| 0x1BA | 5,516 | 8 | 0 | 1 | 0 | 0 | 0 | F0 / @ 0x42B4 |
+| 0x1BC | 5,652 | 1 | 0 | 1 | 0 | 0 | 0 | F0 / @ 0x3A2F |
+| 0x1BE | 4,206 | 1 | 1 | 1 | 0 | 0 | 0 | c/1E @ 0x2DBB |
+| 0x1C0 | 2,199 | 1 | 1 | 1 | 0 | 0 | 0 | c/1E @ 0x18C0 |
+| **Total** | **69,739** | **21** | **9** | **14** | **0** | **0** | **0** | |
+
+No parser-reached selector d/0x64, selector e/0x65, or c command with another argument exists in these 14 first-pass paths. The +0x1E==2 and +0x1F==2 alternate gates in 0x80044DB4 therefore receive no increment from these loaded subrecord command streams. This is bounded to selector resources 0x00..0x10; it is not a global proof against external state writes or other selector families.
+
+### Correction: 35 raw B?63 pairs, only 30 parser-dispatched c calls
+
+Five raw matches at 0x1B2@0x647F, 0x1B4@0x4C03, 0x1B8@0x2F33, 0x1BA@0x42AC and 0x1BC@0x3A2B are consumed inside cached-mode-0x90 helper varints. At each location B9 63 is a continuation value, while 1E 00 is the next cached-90 command and its helper. These are not secondary selector-c calls. Executed secondary c calls total 30 (21 c/14 + 9 c/1E), not the former raw-match count 35.
+
+Nine resources terminate via c/1E; five terminate via F0 '/'. All 14 execute c/14 and cached-B0 selector06 argument7F before their terminal. Resource 0x1BA contains eight executed c/14 calls.
+
+Reproducer: tools/japanese/scan_seq_counter_producers.py. Detailed per-resource results: docs/SEQ_COUNTER_PRODUCER_SCAN.md.
+
+### Next action
+
+Inspect selector-table entries 0x11..0x1F from the actual executable table, identify their first triplet resource IDs and loader paths, then test each resource for codec, pQES and pBAV before including it in any SEQ corpus.

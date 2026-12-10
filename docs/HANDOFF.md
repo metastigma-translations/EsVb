@@ -3683,3 +3683,14 @@ This supersedes CP932_Russian_Font_Photoshop_Pack_FULLGRID.zip and every earlier
 - Secondary selector 0x63 ('c') with arguments other than 0x14/0x1E stores at +0x1B and increments +0x1F.
 - These are the concrete producers for the +0x1E==2 and +0x1F==2 branch gates in 0x80044DB4. The already-traced 0x1A6 cycle does not contain these producers.
 - Next: scan all 14 pQES streams for d/e and c/other-argument routes, including cached-B0 forms; distinguish raw candidates from sequentially proven calls.
+
+
+## 2026-12-10 durable resume point — 14-stream sequential counter-producer scan complete
+
+- Reproducer: tools/japanese/scan_seq_counter_producers.py, importing the validated game-LZSS loader from scan_seq_selector_payloads.py.
+- It follows actual fresh/cached parser modes from command cursor 0x20 and stops at the first c/0x1E or F0 '/' terminal per resource.
+- Across 14 resources / 69,739 parser items: c/14=21, c/1E=9, cached-B0 selector06=14; d=0, e=0, c-other=0. No parser-reached d/e/c-other producer increments +0x1E/+0x1F in these first-pass streams.
+- Corrected raw scan: of 35 raw B?63 pairs, only 30 are parser-dispatched c calls. Five false pairs are inside cached-90 helper varints: 1B2@647F, 1B4@4C03, 1B8@2F33, 1BA@42AC, 1BC@3A2B.
+- Nine resources terminate at executed c/1E; five at executed F0 '/'. All 14 execute c/14 and cached-B0 selector06/argument7F before their terminal.
+- Detailed offsets, per-resource counts and reproduction command: docs/SEQ_COUNTER_PRODUCER_SCAN.md. Result is bounded to selector resources 0x00..0x10 and does not exclude external state writes or other SEQ families.
+- **Next:** inspect selector-table entries 0x11..0x1F from the actual EXE table; identify their base resource IDs and literal/dynamic call paths, then inspect each selected first resource for codec, pQES, pBAV and runtime loader before scanning it.

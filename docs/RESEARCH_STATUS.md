@@ -3893,3 +3893,23 @@ Next: scan the 14 decoded pQES command areas for these producer routes with cach
 - The already-traced 0x1A6 repeat segment contains no d/e or c/other-argument producer. Other resource streams have not yet been exhaustively checked.
 
 Next: scan the 14 decoded pQES command areas for these producer routes with cached-B0 mode included, then sequentially verify candidate streams.
+
+
+## 2026-12-10 sequential SEQ counter-producer census — 14 parser-reached streams
+
+A reproducible sequential cursor walker now checks all 14 unique pQES first-triplet resources mapped by selector-table values 0x00..0x10. It starts at the corrected 0x20 command cursor, validates pQES, the expanded-size word and embedded pBAV boundary, then follows fresh/cached parser modes from 0x80043D94 / 0x80043FB8 through secondary dispatcher 0x80046684 and helper 0x80044144. Each stream stops at its actual first c/0x1E terminal or F0 '/' marker.
+
+**Confirmed counts across 69,739 parser items:** c/0x14 setup calls 21; c/0x1E terminal calls 9; cached-B0 selector-0x06 calls 14; selector d (0x64) 0; selector e (0x65) 0; selector c with arguments other than 0x14/0x1E 0. None of these 14 first-pass parser paths supplies the increments required for selector-0x06's alternate +0x1E==2 / +0x1F==2 gates. This is bounded to loaded selector resources 0x00..0x10 and does not exclude external writes or further resource families.
+
+**Correction to previous raw scan:** 35 raw adjacent B?63 pairs were counted previously, but only 30 are secondary selector-c commands reached by the parser (21 c/14 + 9 c/1E). Five are false raw matches inside cached-mode-0x90 helper varints:
+- 0x1B2 @ 0x647F
+- 0x1B4 @ 0x4C03
+- 0x1B8 @ 0x2F33
+- 0x1BA @ 0x42AC
+- 0x1BC @ 0x3A2B
+
+At each location B9 63 are continuation bytes of a helper value; 1E 00 is the next cached-90 command and its helper. The old raw count 35 is superseded as an executed-command count.
+
+Reproducer: tools/japanese/scan_seq_counter_producers.py. Detailed resource table and exact false-positive offsets: docs/SEQ_COUNTER_PRODUCER_SCAN.md.
+
+**Next:** inspect selector table entries 0x11..0x1F (the remaining 15 halfwords), map their actual base resource IDs and loader paths, then validate each first triplet's format/codec before extending the SEQ parser scan. Do not extrapolate pQES or LZSS from ID adjacency.
