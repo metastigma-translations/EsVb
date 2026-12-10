@@ -27,7 +27,7 @@ RESOURCE_SELECTORS = {
 }
 EARLY_RUNTIME_LZSS_IDS = {0x1A6, 0x1A8, 0x1AA, 0x1AC, 0x1AE}
 PQS_PREFIX = 0x0C
-INITIAL_DELTA = 0x18
+INITIAL_DELTA = 0x1F
 WINDOW_SIZE = 0x400
 WINDOW_MASK = WINDOW_SIZE - 1
 INITIAL_WRITE_POS = 0x3BE
@@ -221,8 +221,8 @@ def render_report(rows: list[dict]) -> str:
         "Selector table: PS-X EXE VA 0x8005AB28; returns [base, base+1, base+2].",
         "The first triplet resource is passed to 0x800148FC (compressed LZSS loader).",
         "The five early resources 0x1A6..0x1AE are LZSS-decoded here despite the manifest's raw/stored classification.",
-        "Initializer: 0x80046BD4 consumes the pQES setup and calls 0x80044144 at resource +0x18.",
-        "Search begins at +0x18 plus the initial 7-bit varint byte length.",
+        "Initializer: 0x80046BD4 consumes fields through resource +0x1E, then calls 0x80044144 at +0x1F.",
+        "Search begins at +0x1F plus the initial 7-bit varint byte length; all 14 validated cursors start at +0x20.",
         "B-family byte patterns are candidates only; full command-parser alignment is not emulated.",
         "Slot-28 selector route requires 0xB? 0x62 ('b'), then arg 0x0B.",
         "",

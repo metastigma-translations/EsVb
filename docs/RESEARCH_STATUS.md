@@ -3776,3 +3776,26 @@ The 35 raw candidates have c as the secondary selector: 21 have handler argument
 Emulate the actual command cursor, not a byte-pattern search, in the smallest direct-call stream: selector 0x00, resource 0x1A6. Its initialized command cursor is 0x19; its first raw c candidate is B9 63 14 at resource offset 0x2F. Trace every byte consumption from 0x19 through that candidate using the parser at 0x80043B04, the B-family dispatch at 0x80043D94, the secondary dispatch at 0x80046684, and the selected handlers. This will establish whether the raw candidate at 0x2F is actually reached as a command and whether the selector-c field transition is exercised. Then repeat for the closing c candidate at 0x1C89, using the proven cursor after the preceding commands.
 
 **Progress:** this expands the validated corpus; no aggregate research percentage is changed without a defined new denominator.
+
+
+## 2026-12-10 correction and confirmed sequential trace — pQES setup cursor is 0x20; first selector-c call executes
+
+The prior checkpoint used 0x18 as the initial 7-bit helper offset. Re-reading the complete initializer at 0x80046BD4 disproves that offset. For the 14 validated pQES containers:
+- pQES begins at resource offset 0x0C; byte +0x11 is zero, selecting the p initialization branch that advances to +0x14.
+- The initializer reads BE16 at +0x14..+0x15, BE24 at +0x16..+0x18, six descriptor bytes at +0x19..+0x1E, then calls 0x80044144 at +0x1F.
+- The initial 7-bit value is therefore at +0x1F, not +0x18; all 14 first command cursors are +0x20.
+- The scanner in tools/japanese/scan_seq_selector_payloads.py is corrected to INITIAL_DELTA=0x1F, validates byte +0x11==0, and scans from 0x20.
+- Recalculated command intervals total 200,204 bytes (the prior 200,300-byte count used the incorrect cursor); the 35 raw B-family candidate count remains unchanged: 35 secondary 0x63, zero 0x62 and zero 0x06.
+
+### Confirmed sequential execution in resource 0x1A6
+
+- Resource 0x1A6 decoded size 12,468; pBAV begins at 0x1C94.
+- Setup bytes: +0x14..15 = 01 E0 (480); +0x16..18 = 06 8A 1B (0x068A1B); descriptor +0x19..1E = 01 05 00 00 1C 75; initial helper at +0x1F = 01, return 10; command cursor 0x20.
+- Commands C9 00 00, C0 02 00, C1 03 00, C2 01 00, C3 04 39 at offsets 0x20, 0x23, 0x26, 0x29, 0x2C are read sequentially. The C-family path at 0x80043F38–0x80043F60 calls 0x80046B64; that handler writes operand to record+0x37+low_nibble and calls 0x80044144. The first four helpers return zero; the final 0x39 helper returns 570 and leaves cursor 0x2F.
+- The parser scheduler 0x80043A54 only changes the elapsed remainder while waiting; it does not change record+0. Thus the next eligible parser pass resumes at 0x2F.
+- At 0x2F, control B9 sets mode B0, nibble9; 0x30 selector 63 routes through 0x80046684; 0x31 argument 14 reaches 0x800456D4. That handler's argument-0x14 branch sets record+0x1B=0x14, record+0x1C=1, calls the helper at 0x32 (01 -> return10), stores record+0x90=10, and saves cursor 0x33 at record+8.
+- Confirmed: the B9 63 14 candidate at resource offset 0x2F is actually reached and dispatched by the game parser; it is not merely a raw byte-pattern false positive.
+
+For the default global timing rate of 60 (initialized by 0x80044904 at 0x800449C0), the 0x80046BD4 arithmetic yields record+0x54=187. The initial elapsed amount is 10; after C3 adds 570, the accumulator is 580, leaving 393. The scheduler subsequently reduces the stored remainder 393 -> 206 -> 19 without moving the stream cursor, then resumes at 0x2F. The timing threshold may be altered by other rate-setting paths; this numerical example is specifically the default-60 case.
+
+Next: continue sequential emulation in resource 0x1A6 from confirmed post-handler cursor 0x33, through the remaining commands to the closing raw candidate at 0x1C89. The other 34 raw c candidates remain unclassified until their sequential parser paths are proven.

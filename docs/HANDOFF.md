@@ -3582,3 +3582,13 @@ This supersedes CP932_Russian_Font_Photoshop_Pack_FULLGRID.zip and every earlier
 - Commit f5463bd8bae16fa2ddaf8f5b923c4f27a50a973a records the early five-resource decoder correction, 14-stream byte census, extended scanner, updated status/manifest, and EPICA tool v1.0.2.
 - A fresh read of main confirmed that exact SHA. EPICA self-test: 61 LZSS resources; 416,520 stored -> 853,595 expanded bytes. Full 702-resource extraction: 61 LZSS / 641 raw. No-edit rebuild is byte-identical to original EPICA.BIN.
 - **Next executable step:** sequentially emulate the selector-0 stream resource 0x1A6 from initialized cursor 0x19 to first raw c candidate B9 63 14 at 0x2F, then through the closing candidate at 0x1C89. Establish every command length and helper cursor move; do not treat byte patterns as executed until this is proven.
+
+
+## 2026-12-10 corrected command cursor and first executed selector-c route
+
+- Correction superseding the previous +0x18 initial-helper offset: initializer 0x80046BD4 reads pQES BE16 +0x14, BE24 +0x16, six descriptor bytes +0x19..+0x1E, then calls 0x80044144 at +0x1F. All 14 inspected streams have byte +0x11=0; their first command cursor is 0x20.
+- Updated scanner tools/japanese/scan_seq_selector_payloads.py: INITIAL_DELTA=0x1F; validates the pQES branch byte and scans from 0x20. Recalculated scan length 200,204 bytes; raw candidate count remains 35, all secondary 0x63, no 0x62/0x06.
+- Confirmed resource 0x1A6 sequential path: setup helper at 0x1F reads 01 -> 10; C-family commands at 0x20/23/26/29/2C consume C9 00 00, C0 02 00, C1 03 00, C2 01 00, C3 04 39. Handler 0x80046B64 processes them; last helper 39 returns 570, leaving cursor 0x2F.
+- The timing wrapper may defer the next parser pass but does not change record+0; on the next eligible pass the parser reads B9 63 14 at 0x2F..0x31. Secondary selector 63 routes to 0x800456D4, argument 14; helper byte at 0x32 is 01, returns 10, and cursor is saved as 0x33.
+- This proves the first raw selector-c candidate in resource 0x1A6 is an executed command, not a byte-pattern accident.
+- Next: continue emulating resource 0x1A6 from cursor 0x33 to the closing candidate at 0x1C89, recording exact byte consumption, timing accumulation and direct handler calls.

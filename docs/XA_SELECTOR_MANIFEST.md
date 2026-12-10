@@ -3690,3 +3690,12 @@ The 35 raw candidates have c as the secondary selector: 21 have handler argument
 Emulate the actual command cursor, not a byte-pattern search, in the smallest direct-call stream: selector 0x00, resource 0x1A6. Its initialized command cursor is 0x19; its first raw c candidate is B9 63 14 at resource offset 0x2F. Trace every byte consumption from 0x19 through that candidate using the parser at 0x80043B04, the B-family dispatch at 0x80043D94, the secondary dispatch at 0x80046684, and the selected handlers. This will establish whether the raw candidate at 0x2F is actually reached as a command and whether the selector-c field transition is exercised. Then repeat for the closing c candidate at 0x1C89, using the proven cursor after the preceding commands.
 
 **Progress:** this expands the validated corpus; no aggregate research percentage is changed without a defined new denominator.
+
+
+## 2026-12-10 correction — pQES initializer command cursor and first executed c-route
+
+The earlier scanner treated resource +0x18 as the initial 7-bit value. This is corrected by the full first-subrecord initializer 0x80046BD4: for the validated pQES variant, byte +0x11=0 selects the p branch; the input cursor advances to +0x14, reads BE16 +0x14..15, BE24 +0x16..18, consumes six descriptor bytes +0x19..1E, and only then calls 0x80044144 at +0x1F. The first command cursor is +0x1F + encoded_varint_length. All 14 streams in the 0x1A6..0x1C0 census have a one-byte varint at +0x1F, so every first command cursor is 0x20.
+
+The corrected census scans 200,204 bytes; it still finds 35 raw B-family candidates, all followed by selector 0x63, with no selector 0x62 or 0x06. The earlier 200,300-byte range is superseded.
+
+The sequential parser trace in docs/SEQ_COMMAND_PARSER_TRACE.md proves the first candidate in resource 0x1A6: five C-family commands consume through 0x2E, then the cursor is 0x2F; the next eligible parser pass reads B9 63 14, dispatches through 0x80046684 to 0x800456D4, consumes helper byte 01 at 0x32, and saves cursor 0x33. This is a confirmed executed command rather than a raw byte match.
