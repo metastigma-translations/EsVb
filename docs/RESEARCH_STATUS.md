@@ -3992,7 +3992,7 @@ New evidence document: docs/SEQ_HANDLE_CONFIG_13DB4.md.
 - At entry to 0x800435E4, current record+0xA0 is decremented and stored (0x80043644–0x80043654). If the signed result is negative, the function branches to 0x80043934, clears only flag bit 0x20 in record+0x98 (AND with 0xFFFFFFDF), calls 0x8004C9F8 to fetch final +0x58/+0x5A values and returns.
 - There are additional active-boundary terminal branches: at 0x80043794/0x800437A8, if neither +0x58 nor +0x5A remains positive after adding +0x4C, the function calls 0x8004C474 with both values zero and then clears bit 0x20 at 0x800437D0–0x800437DC. The negative +0x4A path at 0x800438A4 likewise sets both boundaries to zero and clears bit 0x20 at 0x800438CC–0x800438DC.
 - On a continuing progression path, 0x80043878–0x80043898 adds +0x4C to both current boundaries and calls 0x8004C474(handle,index,new58,new5A,1).
-- 0x8004C474 writes caller a1/a2 into record+0x58/+0x5A at 0x8004C4D4–0x8004C4E8 and clamps each to 0x7F. It iterates up to signed global byte 0x8006BA54, selecting active indices via bitmask 0x80062F58; for each active index it calls 0x8004CAEC, derives two halfword outputs and stores them at 0x8007B790+0x10*i / 0x8007B792+0x10*i, then ORs bits 0x03 into byte 0x8007B770 + index. These tables remain unnamed.
+- 0x8004C474 writes caller a1/a2 into record+0x58/+0x5A at 0x8004C4D4–0x8004C4E8 and clamps each to 0x7F. It iterates up to signed global byte 0x8006BA54, selecting active indices via bitmask 0x80062F58; for each active index it calls 0x8004CAEC, derives two halfword outputs and stores them at 0x8006B790+0x10*i / 0x8006B792+0x10*i, then ORs bits 0x03 into byte 0x8006B770 + index. These tables remain unnamed.
 - The 0x80043064 traversal has direct callers 0x80013B3C and 0x80013F50. 0x80013B3C conditionally calls 0x800345F0 if halfword 0x80063ABC==1, then calls the traversal and clears that latch. 0x80013F50 calls 0x80044854 and then the traversal. No direct base-EXE JAL callsites to these two wrappers were found; upstream scheduling/cadence remains unresolved.
 - Therefore 0x28/0x26 remain numeric updater countdown parameters. One dispatch decrements +0xA0, but its real-world time unit is still unknown.
 
@@ -4014,7 +4014,7 @@ New detail appended to docs/SEQ_HANDLE_CONFIG_13DB4.md.
 - This partially resolves dispatch structure, not wall-clock cadence. The handler decrements +0xA0 once per dispatch. Do not label 42336, 600, 0x28 or 0x26 as frames, milliseconds, samples or seconds without the external API implementation.
 - Full evidence: docs/SEQ_HANDLE_CONFIG_13DB4.md.
 
-**Next:** identify the producer of runtime API table 0x80062EA4 (especially entry +0x08), trace outer scheduling for the five 0x80013F40 callers, and map producers/consumers of per-index tables 0x8007B770 / 0x8007B790 / 0x8007B792.
+**Next:** identify the producer of runtime API table 0x80062EA4 (especially entry +0x08), trace outer scheduling for the five 0x80013F40 callers, and map producers/consumers of per-index tables 0x8006B770 / 0x8006B790 / 0x8006B792.
 
 
 
@@ -4059,15 +4059,15 @@ New detail appended to docs/SEQ_HANDLE_CONFIG_13DB4.md.
 - The three state-driven 0x80013F40 routes are additional SEQ update traversals, separate from the nominal 50 Hz registered Timer 2 route. Their outer invocation cadence remains open; 0x28/0x26 have no universal wall-clock duration.
 - Full evidence and instruction addresses: docs/SEQ_HANDLE_CONFIG_13DB4.md, §14. Existing VAB/SEQ progress remains 70.8% and normalized aggregate remains 75.5%; no denominator change.
 
-**Next:** trace outer registration/invocation of 0x800275A4 and 0x80028C94; then descriptor/output table producers and consumers for 0x8007B770, 0x8007B790 and 0x8007B792.
+**Next:** trace outer registration/invocation of 0x800275A4 and 0x80028C94; then descriptor/output table producers and consumers for 0x8006B770, 0x8006B790 and 0x8006B792.
 
 
 
 
 ## 2026-12-10 SEQ follow-up — dense indexed flags and queued payload rows
 
-- Corrected prior stride error: 0x8007B770 is a dense byte array indexed as 0x8007B770 + i (stride 1). It is not indexed with i*0x10.
-- Payload rows are separate: halfwords at 0x8007B790 + 0x10*i and 0x8007B792 + 0x10*i, with additional fields at row offsets +0x04/+0x06/+0x08/+0x0A.
+- Corrected prior stride error: 0x8006B770 is a dense byte array indexed as 0x8006B770 + i (stride 1). It is not indexed with i*0x10.
+- Payload rows are separate: halfwords at 0x8006B790 + 0x10*i and 0x8006B792 + 0x10*i, with additional fields at row offsets +0x04/+0x06/+0x08/+0x0A.
 - 0x8004C474 uses the scaled index for payload writes and the unscaled index for flag byte OR 0x03. Independent writers 0x80049610 and 0x80049720 confirm both formulas and a 24-entry limit.
 - 0x8004A204 scans 24 dense flag bytes and corresponding 16-byte rows, tests masks 0x01/0x04/0x08/0x10, builds an action packet and sends it to 0x80050524; then clears the flag byte.
 - 0x80043064 invokes this queue consumer before the subrecord update traversal unless re-entry guard 0x8007A9BC is already set. A second direct caller is 0x8004A9AC.
@@ -4082,11 +4082,26 @@ New detail appended to docs/SEQ_HANDLE_CONFIG_13DB4.md.
 ## 2026-12-10 SEQ follow-up — SPU voice-register mapping confirmed
 
 - Initialized data at VA 0x800631E8 contains 0x1F801C00, the SPU voice-register base. The 0x80050524 consumer indexes it with 0x10*voice; 0x8004A204 processes 24 queue entries, matching voices 0..23.
-- The corrected pending byte array is 0x8007B770 + index (stride 1); payload rows are 0x8007B790 + 0x10*index (stride 0x10).
+- The corrected pending byte array is 0x8006B770 + index (stride 1); payload rows are 0x8006B790 + 0x10*index (stride 0x10).
 - Queue flag 0x01 maps row +0/+2 to SPU VOLL/VOLR; flag 0x04 maps row +4 to PITCH; flag 0x08 maps row +6 through address conversion helper 0x8004E3D4 to SSA.
 - Flag 0x10 remains unresolved: 0x8004A204 writes payload to packet +0x3A/+0x3C, but 0x80050524 reads +0x34/+0x36 for action mask 0x2000/0x4000. ADSR semantics are not assigned.
 - Full address-level evidence: docs/SEQ_HANDLE_CONFIG_13DB4.md, §§15–16.
 - Existing VAB/SEQ progress remains 70.8%; normalized aggregate remains 75.5%. No denominator change.
 
 **Next:** resolve the packet offset discrepancy for flag 0x10, then trace other direct 0x80050524 callers and writers of payload-row offsets +0x08/+0x0A.
+
+
+
+
+## 2026-12-10 correction — SPU queue address arithmetic and additional producers
+
+- Corrected the 0x10000 effective-address error: MIPS LUI 0x8007 plus signed displacement -0x4890 is 0x8006B770; -0x4870 is 0x8006B790; -0x486E is 0x8006B792. The queue is therefore 0x8006Bxxx, not 0x8007Bxxx. Flag stride 1 and payload-row stride 0x10 remain unchanged.
+- 0x8004A204 initializes its flag pointer at 0x8006B770 and row pointers from 0x8006B790, scanning 24 rows. The separate SPU hardware pointer [0x800631E8] remains 0x1F801C00.
+- 0x8004B4B4 provides additional paired-volume and volume+pitch writes (row +0/+2 with mask 0x03; row +0/+2/+4 with mask 0x07).
+- 0x8004C014 provides an additional row +4 PITCH write and pending bit 0x04.
+- 0x80049A34 writes row +6/+8/+A using 2*descriptor_halfword offsets and sets pending masks 0x08/0x30. Descriptor scale remains unresolved.
+- In 0x80050524, action mask 0x2000/0x4000 updates SPU +0x0A (ADSR2), while 0x8000 updates +0x08 (ADSR1). The queue's +0x3A/+0x3C vs consumer +0x34/+0x36 discrepancy remains open.
+- Full evidence: docs/SEQ_HANDLE_CONFIG_13DB4.md, §17. Progress figures remain unchanged: VAB/SEQ 70.8%, normalized aggregate 75.5%.
+
+**Next:** trace descriptor halfwords 0x8006BA6E/70/72/74 and the mismatched ADSR packet fields.
 
