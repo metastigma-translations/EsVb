@@ -4015,3 +4015,19 @@ New detail appended to docs/SEQ_HANDLE_CONFIG_13DB4.md.
 - Full evidence: docs/SEQ_HANDLE_CONFIG_13DB4.md.
 
 **Next:** identify the producer of runtime API table 0x80062EA4 (especially entry +0x08), trace outer scheduling for the five 0x80013F40 callers, and map producers/consumers of per-index tables 0x8007B770 / 0x8007B790 / 0x8007B792.
+
+
+
+## 2026-12-10 SEQ follow-up — hardware Timer 2 cadence resolved for registered callback route
+
+- Resolved the previously unknown API-table target: global pointer 0x80062EA4 points to 0x80062E84; entry +0x08 is 0x8004256C. That function stores callback ID entries at 0x80061E20 + 4*ID and for ID 6 calls BIOS C(0Ah) ChangeClearRCnt(2, flag) through 0x80042120.
+- 0x80062FBC is initialized to 0x1F801100. Function 0x800477A4 programs root counter 2 using base + 2*0x10, writing TARGET 42336 (0xA560) and MODE 0x0258.
+- MODE bits: ZRET (3), target IRQ CMP (4), repeated IRQ REPT (6), Timer 2 prescaler /8 (9). With nominal PS1 system clock 33.8688 MHz, the counter receives 4.2336 MHz; 42336 counts per target interrupt gives nominal 100 Hz / 10 ms.
+- The registered 0x80047750 wrapper calls callback 0x80013B18 every other Timer 2 interrupt: nominally 50 Hz / 20 ms. That callback performs one 0x80043064 traversal, so the Timer 2 route contributes one updater dispatch per 20 ms.
+- Conditional only on the regular Timer 2 route, 0x28 dispatches take 0.80 s and 0x26 take 0.76 s. These are not universal sequence lifetimes because a separate 0x80013F40 path invokes 0x80043064 from five call sites.
+- The five direct 0x80013F40 call sites are 0x80012C38, 0x80017784, 0x8002A394, 0x8002AB3C, and 0x8002E35C. They occur in initialization/setup or separate state/event-handler contexts; the latter's exact trigger rates remain open and are not added to the 50 Hz periodic route.
+- Evidence and byte/address detail: docs/SEQ_HANDLE_CONFIG_13DB4.md, §12. BIOS and hardware references are linked in that section.
+- Existing VAB/SEQ progress remains 70.8%, and normalized aggregate remains 75.5%; the six-area denominator was not changed by this callback-cadence checkpoint.
+
+**Next:** identify the outer triggers/indirect registrations for 0x8002A34C, 0x8002AB00 and 0x8002E340, then resume global descriptor/output table tracing.
+
