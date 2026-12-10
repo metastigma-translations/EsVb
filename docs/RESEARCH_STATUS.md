@@ -748,8 +748,11 @@ The first word is positive (`0x18`) after expansion, so the relocation path in `
 - Startup routine `0x80016E6C` allocates a `0x7800`-byte output buffer, calls `0x800148FC` with resource ID 6, and stores the returned pointer at global `0x80066598` (`0x80016F08`).
 - The earlier xref search was restricted to the PS-X EXE image and therefore missed overlay reads. Resource-1 function `0x8006DDC4` loads global `0x80066598` at `0x8006DE14`, stores the pointer at descriptor+0 in the delay slot at `0x8006DE50`, and calls `0x80085EB8`.
 - Resource-1 `0x80085EB8` allocates working arrays then calls `0x80085FAC`. At `0x8008611C–0x80086140`, `0x80085FAC` reads resource dwords +0/+4 and relocates both offsets against the resource base. The original decoded resource-6 header is `[0x18, 0x3818, 0x6FF4, 0x6FF4, 0x6FF4, 0x6FF4]`; both first offsets are positive, so this relocation executes.
-- Resource 6 therefore has a confirmed runtime consumer in Resource 1. Its downstream semantic role (renderer path, exact glyph-table consumers, draw packet and VRAM upload) remains open; do not assign a specific screen/font role yet.
-- Full call/boundary/offset record: `docs/RESOURCE1_OVERLAY_FUNCTIONS_AND_WFONT_AUDIT_2026-12-11.md`.
+- Resource 1 then consumes both relocated pointers in `0x80086508`: it calls `0x8001ED68` for the two-byte input key, indexes the 16-bit glyph table, and reads the selected 26-byte bitmap. It expands 13 halfwords into 104 bytes, clears 8 bytes, and advances the cache pointer by 112 bytes.
+- `0x800866A4` sequences NUL-terminated string bytes and calls the glyph decoder; `0x80086A3C → 0x80086A64` builds position/layout records. Five direct Resource-1 wrapper call sites are `0x8006C840`, `0x8006C850`, `0x8006EC98`, `0x8006EDD8`, and `0x8006F054`.
+- `0x8008638C` groups pending glyphs and sends 4-word-wide, 14-row-per-glyph rectangles to `0x80031348` (LoadImage). Source stride 112 bytes matches 4 words × 2 bytes × 14 rows. The upload routine is also registered by `0x80086178` through `0x80012F94`.
+- Resource 6 / W_FONT therefore has a confirmed glyph lookup, bitmap decode/cache, string-sequencing, and VRAM atlas upload path. The later textured primitive/texture-page submission and named screen for each caller remain open. Keep this Resource-1/Resource-6 path separate from the EXE/Resource-5 text pipeline.
+- Full call/boundary/offset record: `docs/RESOURCE1_OVERLAY_FUNCTIONS_AND_WFONT_AUDIT_2026-12-11.md`, especially §7.
 
 ## Font table and bitmap layout
 
@@ -875,7 +878,7 @@ These FT4 findings do not resolve the primitive type or field meanings of the te
 ## Other font leads and unresolved items
 
 - The string `MFONT` occurs at main-container offset `0x1E64`. Nearby strings include `SPSB`, `SPDB_0`, `SPDB_1`, and `LOADBUF`. Its role is open.
-- Resource ID 6 / W_FONT is consumed by Resource-1 overlay function `0x8006DDC4` through `0x80085EB8 → 0x80085FAC`; the last helper relocates its first two resource-relative offsets. Downstream draw/VRAM semantics remain open; see `docs/RESOURCE1_OVERLAY_FUNCTIONS_AND_WFONT_AUDIT_2026-12-11.md`.
+- Resource ID 6 / W_FONT is consumed through Resource-1 `0x8006DDC4 → 0x80085EB8 → 0x80085FAC`; `0x80086508` reads its glyph map/bitmap and builds 112-byte cached glyph cells; `0x800866A4` sequences strings; `0x8008638C → 0x80031348` uploads atlas rectangles to VRAM. Later textured primitive submission and named screen uses remain open; see the technical audit §7.
 - This confirms an in-game Japanese glyph source for the traced two-byte text path. It does not prove that no separate text path uses BIOS functions.
 - BIOS function B(51h) / `Krom2RawAdd` has not been confirmed in the executable's call paths. Continue checking direct, indirect, and wrapper dispatches rather than claiming it is absent.
 - The CD-XA sidecar is present in the complete Library archive. Its header and sector coding byte have been inspected directly; the runtime playback consumer and scheduling remain open. Do not infer any additional format details from the filename or extension.
@@ -1122,7 +1125,7 @@ These FT4 findings do not resolve the primitive type or field meanings of the te
 5. Establish the primitive type and packet layout used by the text callback's `0x80016448` path; do not infer it from the separate `0x80016708` initializer.
 6. Decode the text renderer's 44-byte draw records and trace their actual UV, CLUT, and TPage fields to their sources. The confirmed FT4 TPage/CLUT values belong to the separate 40-byte graphics path, not to the text renderer.
 7. Determine whether the separate FT4 packet initializer `0x80016708` participates in text rendering; its call relationship is currently unproven.
-8. Resource ID 6 / `W_FONT` cross-overlay consumer is confirmed in Resource 1 (`0x8006DDC4 → 0x80085EB8 → 0x80085FAC`); continue tracing the derived structures to their exact table/glyph consumers and draw/VRAM upload. Do not retain the old EXE-only 'no consumer' conclusion.
+8. Resource ID 6 / W_FONT's glyph table, bitmap decoder, 112-byte cache cells, string sequencer, and LoadImage VRAM upload are confirmed in Resource 1. Continue with the later textured primitive/texture-page submission and identify which of the five callers correspond to each named screen/message. Do not re-open the disproved EXE-only 'no consumer' conclusion.
 9. Identify the role of `MFONT` and the optional secondary section in resource ID 5.
 10. [CLOSED 2026-12-09] LZSS source and destination indices wrap modulo 1 KiB per copied byte; exact instruction and output-length validation are recorded in the later checkpoint.
 11. Continue the BIOS B(51h) / `Krom2RawAdd` call-path search.
@@ -4516,3 +4519,16 @@ Detailed evidence and instructions: `docs/RUSSIAN_FONT_SUPPORT.md` §17 and `doc
 - Overlay alias correction: Resource-3's bytes at 0x80080F10 are an instruction inside a different function beginning 0x80080DBC; Resource-2's bytes there are non-code data. The map-cell helper is Resource 1, not Resource 3.
 - Detailed audit: `docs/RESOURCE1_OVERLAY_FUNCTIONS_AND_WFONT_AUDIT_2026-12-11.md`. Original input identity/hashes and function offsets are recorded there. The decoded resource-6 image has size `0x6FF4`, SHA-256 `a89563368059102fe8edd29567121afe7e3f0aa847f91512b1624902a24e7ba8`.
 - **Open:** semantic labels for D+0x3A values 0–3 and D descriptor fields; the downstream meaning and draw/VRAM use of W_FONT-derived structures; full semantics of helper callees 0x80034BA0, 0x80036530, 0x8003654C, and 0x800346C0.
+
+
+## 2026-12-11 checkpoint: W_FONT glyph decoder and VRAM uploader identified
+
+**Confirmed from the Resource-1 overlay bytes:**
+- DDC4's descriptor allocation is concrete: +0x30 = 0xC4-byte working object; +0x3C = 112×57 = 6,384-byte glyph pool; +0x34 = 44×57 = 2,508-byte record array; +0x38 = 64×4 = 256-byte record/cache array.
+- `0x80086508` uses W_FONT +0/+4 after relocation. The two-byte key goes through `0x8001ED68` to an index in the 7,168-entry halfword table; the result selects one 26-byte glyph bitmap. The routine expands 13 halfwords to 104 bytes (two 4-bit nibbles per output byte), zeros 8 bytes and increments the cache pointer by 112.
+- `0x800866A4` walks NUL-terminated strings and calls the glyph decoder; wrapper `0x80086A3C` enters layout builder `0x80086A64`. Calls to the wrapper are confirmed at `0x8006C840`, `0x8006C850`, `0x8006EC98`, `0x8006EDD8`, and `0x8006F054`.
+- `0x8008638C` consumes pending glyph runs and calls `0x80031348` (LoadImage) with VRAM rectangles width 4 words and height 14×run length; the source pointer advances by 112 bytes per glyph. The upload routine is registered by `0x80086178` through `0x80012F94`.
+- This proves W_FONT is used for glyph lookup, bitmap decoding/cache, string sequencing and VRAM atlas upload. Later textured primitive submission and mapping these callers to individual screens/messages remain open.
+- Detailed function bounds, code/payload/file offsets, input hashes, caller evidence and overlay-alias correction are in `docs/RESOURCE1_OVERLAY_FUNCTIONS_AND_WFONT_AUDIT_2026-12-11.md` §7.
+
+**Keep the two text paths separate:** the PS-X EXE / Resource-5 text path previously traced uses its own 84-byte cache cells and different upload routine. Do not merge its metadata into the Resource-1 / Resource-6 W_FONT records.
