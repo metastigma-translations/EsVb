@@ -595,3 +595,36 @@ The tool was run once more with a synthetic metric of 13 at CP932 index 564 (А)
 - Patched EXE SHA-256 is unchanged: be8f9f20a97c46b5d1a1e51481acfca334e893a6c565b43b8e9b73c51a55b330.
 
 This is still a synthetic fixture, not a final Russian glyph/spacing choice.
+
+
+## 17.5 Runtime-generated glyph shadow — original Japanese EXE evidence
+
+The Japanese ID5 source glyphs are 1bpp and contain no gray values. However, the original renderer adds a second-color drop shadow while expanding each glyph into its 4bpp runtime cache. Therefore the absence of gray pixels in the raw Japanese ID5 atlas does not mean the renderer lacks a shadow pass.
+
+### Confirmed instruction path
+
+1. At 0x8001EF10–0x8001EF40, each source 1bpp row is unpacked into two 4bpp pixels per byte. A set source bit becomes palette index 1; an unset bit becomes transparent index 0.
+2. At 0x8001EF9C, the routine tests bit 0 of descriptor field +0x1E. If set, it runs the secondary-pixel pass:
+   - It masks the foreground bit in each 4bpp nibble with 0x1111.
+   - It shifts the selected bits by 5, changing the pixel value from palette index 1 to index 2 and moving it one pixel to the right.
+   - Its destination pointer starts at the source cache address +6 bytes; one 12-pixel row is 6 bytes, so this places the shadow one row lower as well.
+   - The result is a one-pixel down/right shadow in palette index 2, stored in the cleared fourteenth row of the 84-byte cache slot.
+3. Both actual font descriptor initializers enable the pass:
+   - 0x8001669C loads value 1; store at 0x800166C8 is sh $a2,0x1E($a0).
+   - 0x80019474 loads value 1; store at 0x800194A0 is sh $a2,0x1E($a0).
+   Thus the shadow-generation flag is enabled in both observed renderer contexts of the original Japanese EXE.
+4. The four font color blocks are sourced from RAM VA 0x8005A9FC, which maps to PS-X EXE file offset 0x4B1FC. The palette data begins:
+   - set 0: 0000, 7BDE, 2529, 7BDE;
+   - set 1: 0000, 4A52, 18A5, 4A52;
+   - set 2: 0000, 0B5C, 010E, 0B5C;
+   - set 3: 0000, 01DC, 00EE, 01DC.
+   In PS1 RGB555, set 0 uses index 1 = (30,30,30) and index 2 = (9,9,9); set 1 uses index 1 = (18,18,18) and index 2 = (5,5,6). These are explicit light/dark grayscale pairs; the later sets provide darker tinted variants.
+
+### Consequence for the Russian glyph artwork
+
+- The proportional-width patch does not change descriptor +0x1E; the existing value 1 remains active. Newly inserted Russian glyphs pass through the same 1bpp-to-4bpp routine and receive the same generated index-2 shadow.
+- Do not paint the gray shadow into the 176×120 BMP. Supply the solid foreground glyph only (white on black). The importer thresholds pixels to 1bpp, and the renderer creates the shadow at runtime.
+- This is a one-pixel generated drop shadow, not a multi-pixel blur or antialias fringe. The exact tint depends on the selected font color block; the original Japanese EXE contains grayscale and tinted dark/light pairs.
+- No separate shadow-specific EXE patch is required for the Russian glyphs.
+
+Evidence boundary: the disassembly, enabled flags and source palette bytes are confirmed from the original Japanese SLPS_014.65. The resulting pixels have not yet been inspected in an emulator with the patched Russian glyph sheet; in-game visual confirmation remains part of the final runtime test.
