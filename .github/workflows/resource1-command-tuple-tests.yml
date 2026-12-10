@@ -4,11 +4,13 @@ on:
   push:
     paths:
       - "tools/japanese/scan_seq_command_tuples.py"
+      - "tools/japanese/scan_map_cell_codes.py"
       - "tools/japanese/tests/test_seq_command_tuples.py"
       - ".github/workflows/resource1-command-tuple-tests.yml"
   pull_request:
     paths:
       - "tools/japanese/scan_seq_command_tuples.py"
+      - "tools/japanese/scan_map_cell_codes.py"
       - "tools/japanese/tests/test_seq_command_tuples.py"
       - ".github/workflows/resource1-command-tuple-tests.yml"
   workflow_dispatch:
