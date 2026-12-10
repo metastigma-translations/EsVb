@@ -3763,3 +3763,10 @@ This supersedes CP932_Russian_Font_Photoshop_Pack_FULLGRID.zip and every earlier
 - Therefore 0x28/0x26 are proven countdown/update parameters with one decrement per invocation, but no real-time unit or call cadence has been proven.
 - Full evidence: docs/SEQ_HANDLE_CONFIG_13DB4.md.
 - **Next:** trace upstream registration/indirect invocations of 0x80013B3C/0x80013F50 and the descriptor/consumer chain behind global arrays 0x8007B770/0x8007B790.
+
+
+### Verified Git checkpoint — bit-0x20 updater terminal paths — 2026-12-10
+
+- Commit 551323dd53ee42e12b76be06801e90e676e914a4 records the 0x800435E4 underflow exit, the two boundary-exhaustion exits, 0x8004C474 clamping/fan-out, and the still-open scheduler cadence.
+- A fresh read of main confirmed this exact SHA.
+- **Next:** identify indirect/callback registration and upstream invocation of wrappers 0x80013B3C and 0x80013F50; in parallel, trace descriptor writers/readers for global tables 0x8007B770 and 0x8007B790 used by 0x8004C474/0x8004CAEC.
