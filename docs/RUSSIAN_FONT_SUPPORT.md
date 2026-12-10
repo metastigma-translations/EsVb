@@ -407,11 +407,11 @@ All target indices are in the range 564–644. They are therefore above the vari
 
 This applies whether descriptor `+0x20` is zero or nonzero: the optional fixed-8 branch only applies below index 462, while every Russian target index is at least 564. Both observed ID5 renderer instances set `+0x20=0` in any case.
 
-The draw-record templates are initialized with width 12 and height 14 at `0x8001E784–0x8001E790`. Thus the sprite cell is 12 pixels wide and the pen advances exactly 12 pixels. Russian letters are **full-width/monospaced at the Japanese 12-pixel cell width**, not separated by an additional gap. At the observed 320-pixel text-line span, this corresponds to 26 complete 12-pixel cells per line before wrapping.
+The draw-record templates are initialized with width 12 and height 14 at `0x8001E784–0x8001E790`. Thus the sprite cell is 12 pixels wide and the pen advances exactly 12 pixels. Russian letters are **full-width/monospaced at the Japanese 12-pixel cell width**, not separated by an additional renderer-added gap. The line-wrap check at `0x8001F08C–0x8001F0BC` compares the new pen X plus 12 against the right edge at descriptor `+0x26`; on overflow it restores the line origin from `+0x24` and increments Y by the line pitch at `+0x28`. Both initializers set that line pitch to 16 and set the right edge to the supplied start X plus 320 (`0x800166A8–0x800166D0`, `0x80019480–0x800194A8`). This gives 26 complete 12-pixel cells in each 320-pixel line, with 8 pixels unused at the end.
 
 ### Consequence for the existing importer
 
-The existing bitmap-only importer is sufficient for horizontal placement. It must continue to preserve the relocated 280-byte variable-width table at `0xD418–0xD527`; the Russian indices do not read that table. There is no need to write per-letter advances into the secondary map or add a new width table for this CP932 block.
+The existing bitmap-only importer is sufficient for horizontal placement. It must continue to preserve the relocated 280-byte variable-width table at `0xD418–0xD52F` (old `0xCD64–0xCE7B`); the Russian indices do not read that table. There is no need to write per-letter advances into the secondary map or add a new width table for this CP932 block.
 
 The earlier possible interpretation that indices 564–644 read zero width bytes was a branch-direction error. The `index < 280` condition is evaluated in the delay slot of the preceding branch; it is the **only** condition that enters the variable-width load. Do not patch the zero bytes in the secondary map to solve spacing.
 
