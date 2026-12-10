@@ -90,7 +90,7 @@ class ProportionalRussianFontTests(unittest.TestCase):
                 writer = csv.writer(f)
                 writer.writerow(("char", "lookup_index", "advance_px"))
                 for n, row in enumerate(self.map_rows):
-                    writer.writerow((row["char"], row["lookup_index"], 13 if n == 0 else 8))
+                    writer.writerow((row["char"], row["lookup_index"], 256 if n == 0 else 8))
             with self.assertRaises(ValueError):
                 patcher.load_advances(path, self.map_rows)
 
