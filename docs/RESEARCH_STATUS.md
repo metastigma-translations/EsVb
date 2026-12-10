@@ -4071,8 +4071,22 @@ New detail appended to docs/SEQ_HANDLE_CONFIG_13DB4.md.
 - 0x8004C474 uses the scaled index for payload writes and the unscaled index for flag byte OR 0x03. Independent writers 0x80049610 and 0x80049720 confirm both formulas and a 24-entry limit.
 - 0x8004A204 scans 24 dense flag bytes and corresponding 16-byte rows, tests masks 0x01/0x04/0x08/0x10, builds an action packet and sends it to 0x80050524; then clears the flag byte.
 - 0x80043064 invokes this queue consumer before the subrecord update traversal unless re-entry guard 0x8007A9BC is already set. A second direct caller is 0x8004A9AC.
-- 0x80050524 processes the packet and writes converted/indexed values through [0x800631E8]. Semantic names for the structure, bits and row fields remain open.
+- 0x80050524 writes through [0x800631E8]=0x1F801C00, the SPU voice-register base. VOLL/VOLR, PITCH and SSA are mapped; the 0x10 flag and +0x08/+0x0A row fields remain unresolved.
 - Detailed evidence: docs/SEQ_HANDLE_CONFIG_13DB4.md, §15. Existing VAB/SEQ remains 70.8% and normalized aggregate 75.5%; denominator unchanged.
 
 **Next:** trace readers/writers of the structure addressed by [0x800631E8] and map additional producers for the indexed payload fields and pending masks.
+
+
+
+
+## 2026-12-10 SEQ follow-up — SPU voice-register mapping confirmed
+
+- Initialized data at VA 0x800631E8 contains 0x1F801C00, the SPU voice-register base. The 0x80050524 consumer indexes it with 0x10*voice; 0x8004A204 processes 24 queue entries, matching voices 0..23.
+- The corrected pending byte array is 0x8007B770 + index (stride 1); payload rows are 0x8007B790 + 0x10*index (stride 0x10).
+- Queue flag 0x01 maps row +0/+2 to SPU VOLL/VOLR; flag 0x04 maps row +4 to PITCH; flag 0x08 maps row +6 through address conversion helper 0x8004E3D4 to SSA.
+- Flag 0x10 remains unresolved: 0x8004A204 writes payload to packet +0x3A/+0x3C, but 0x80050524 reads +0x34/+0x36 for action mask 0x2000/0x4000. ADSR semantics are not assigned.
+- Full address-level evidence: docs/SEQ_HANDLE_CONFIG_13DB4.md, §§15–16.
+- Existing VAB/SEQ progress remains 70.8%; normalized aggregate remains 75.5%. No denominator change.
+
+**Next:** resolve the packet offset discrepancy for flag 0x10, then trace other direct 0x80050524 callers and writers of payload-row offsets +0x08/+0x0A.
 
