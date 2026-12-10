@@ -3708,3 +3708,47 @@ The full 32-entry table and static direct-call domain are documented in docs/SEQ
 The 13 resources 0x1C2..0x1DA all decode from the manifest's raw/stored bytes using the verified game LZSS decoder and validate as kind-3 pQES/pBAV containers. Their sequential command walk totals 40,440 parser items; it finds 11 c/14, 5 c/1E, 11 cached-B0 selector06, and zero d/e/c-other counter producers. Ten raw B?63 byte pairs are parser-alignment false positives inside cached-0x90 helper/command bytes; the actual secondary-c call count is 16.
 
 Resources 0x1DC/0x1DD are manifest-decoded LZSS outputs with pQES at +0x0C but no pBAV signature anywhere; their declared VAB offsets land on CRLF. They are excluded from the pQES/pBAV corpus. Separate fixed loads at 0x80018630/0x80018644 write them to $23+0x8C3B4 and $23+0x913B4; those buffers remain semantically unassigned pending consumer tracing.
+
+## Resource-1 command tuple audit — both slots per record (2026-12-10)
+
+The resource-1 interpreter does not have a separate three-byte stream. Each 32-byte command record contains two three-byte tuples at offsets +0x1A and +0x1D.
+
+- At runtime VA 0x8006FC00, the interpreter sets the opcode cursor to record+0x1A and the third-byte cursor to record+0x1C.
+- Dispatch table at 0x8006BE7C maps opcode 1 to 0x8007036C and opcode 3 to 0x8006FC48.
+- Opcode 1 reads u8[cursor-1] and writes it to object+0x14B5 at 0x80070374. It reads u8[cursor]+1 and writes the countdown to object+0x14B6 at 0x80070388.
+- Opcode 3 reads s8[cursor-1] and calls 0x800212D0 with flags 1 at 0x8006FC60–0x8006FC68. It skips that call when the parent object's halfword +0x3A equals 2.
+- Common tail 0x80070570–0x80070580 advances both cursors by 3 and repeats while the two-slot loop counter is below 2. Thus the two tuples are [record+0x1A,+0x1B,+0x1C] and [record+0x1D,+0x1E,+0x1F].
+
+The new scanner `tools/japanese/scan_seq_command_tuples.py` validates the EPICA directory, all 64 block offsets, every 0x40-byte header, record count, 32-byte stride, block boundary, and both opcode slots for the 34 static main code-byte families. It cross-checks each family against the record count already documented in the table above. Synthetic tests are in `tools/japanese/tests/test_seq_command_tuples.py`.
+
+### Full two-slot static census
+
+- Original EPICA.BIN SHA-256: cc3ad5580d3705cf428abd9058a35ffab08f8f61a61d2399e48874c789b5236e.
+- 34 static main code-byte families; 16,777 records; 33,554 three-byte command slots.
+- Opcode 1: 2,867 tuples (slot 0: 2,505; slot 1: 362). The unsigned event-index byte written to +0x14B5 is never 0x1C in these tuples. This excludes selector 28 only from the enumerated static main command blocks; optional objects and any other runtime-generated path remain outside this census.
+- Opcode 3: 467 tuples (slot 0: 272; slot 1: 195). All signed operands are valid indices 0..56 in the 57-row XA selector table.
+
+| XA selector ID | Occurrences in opcode-3 tuples |
+|---:|---:|
+| 0 | 3 |
+| 3 | 31 |
+| 11 | 1 |
+| 14 | 53 |
+| 15 | 78 |
+| 16 | 2 |
+| 19 | 1 |
+| 23 | 25 |
+| 25 | 24 |
+| 30 | 49 |
+| 32 | 26 |
+| 33 | 4 |
+| 37 | 1 |
+| 41 | 54 |
+| 42 | 24 |
+| 44 | 64 |
+| 48 | 24 |
+| 49 | 1 |
+| 50 | 1 |
+| 56 | 1 |
+
+This supersedes the earlier first-slot-only opcode-3 census of 272 tuples: that count remains correct for slot 0, but slot 1 contributes another 195. The static scan counts stored tuples, not runtime executions; opcode-3 has the parent-state guard above, and the 34 static main families are not the complete optional-object domain. Do not assign song names from selector IDs.
