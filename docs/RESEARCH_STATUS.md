@@ -4157,3 +4157,16 @@ New detail appended to docs/SEQ_HANDLE_CONFIG_13DB4.md.
 
 **Next:** trace BA5F's source and identify the parser command contexts that feed a2 into handler slot 10.
 
+
+
+
+## 2026-12-10 SEQ follow-up — ToneAttr VAG-number field and VAB header/body layout
+
+- 0x80048B28 loads ToneAttr u16 +0x16 and 0x80048B30 stores it at 0x8006BA70. VAB ToneAttr +0x16 is vag, the VAG-number reference. 0x80049A34 uses its parity when selecting ProgramAttr +0x0C/+0x0E.
+- Resource 13 byte audit: 0x3A20 bytes, VAB version 7, program count 24, tone count 40, VAG count 32, total header+body size 0x56D80. ProgramAttr +0x20; ToneAttr +0x820; VAG size table +0x3820. Resource 14 is 0x53460 bytes and completes the declared 0x56D80 total.
+- 0x8004D234 copies ProgramAttr +0x08 to BA5F. This belongs to ProgAtr's system-reserved +0x08..+0x0F dword. In the 24 active records of resource 13, this byte is FF; later code sign-extends it as -1. Its semantic role stays open.
+- ProgramAttr +0x0C/+0x0E are FFFF in every active record of resource 13; their parity-based selection and subsequent 0x8004E3D4 transformation to SSA remain under investigation.
+- Full evidence and source offsets: docs/SEQ_HANDLE_CONFIG_13DB4.md, §21. Existing VAB/SEQ 70.8%, aggregate 75.5%; denominator unchanged.
+
+**Next:** trace BA5F and ProgramAttr reserved bytes, then determine the purpose of the VAG-parity-selected +0x0C/+0x0E fields.
+
