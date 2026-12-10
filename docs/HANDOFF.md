@@ -4339,3 +4339,10 @@ This supersedes CP932_Russian_Font_Photoshop_Pack_FULLGRID.zip and every earlier
 - The GP1 writes are not a full GPU reset. Exact register values, instruction ranges, queue log arguments, and 11 direct callers are in audit §7.15.
 - **Next:** trace producers/consumers of `0x8005C39C`, `0x8005C3A0`, and `0x8005C3A4` (especially the six-bit queue difference in the timeout log); then inspect caller loops around the 11 `0x800336E0` callsites. Continue toward the remaining backend queue helper contracts and Timer 1 configuration.
 
+
+
+## 2026-12-11 correction — timeout resets the producer and consumer indices
+
+- Exact disassembly shows `0x800336E0` zeroes `0x8005C3A0` (consumer index) at `0x8003378C`, and `0x8005C39C` (producer index) at `0x800337A8`.
+- `0x8005C3A4` is not copied from the zeroed index; it is the producer's saved I_MASK at `0x80032F90`, restored through `0x800422AC` at `0x80033024`.
+- The earlier sentence assigning C3A4 as the timeout-reset destination is superseded.

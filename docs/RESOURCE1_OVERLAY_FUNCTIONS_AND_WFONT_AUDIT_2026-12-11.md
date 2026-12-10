@@ -520,7 +520,7 @@ Function `0x800336E0` consumes the Timer 1 delta/deadline initialized by §7.14.
 #### 7.15.3 DMA/GPU recovery and interrupt-mask restoration
 
 1. At `0x80033784`, it calls `0x800422AC` with `a0=0`; §7.13 establishes that this saves the old I_MASK and writes zero to `0x1F801074`. The old mask is stored at global `0x8005C3AC` at `0x800337A0`.
-2. It clears global `0x8005C3A0`, then copies the resulting zero to global `0x8005C3A4`. These are queue-state words; their producer/consumer names remain open.
+2. It clears both queue indices: producer/write index `0x8005C39C` is set to zero at `0x800337A8`, and consumer/read index `0x8005C3A0` is set to zero at `0x8003378C`. Global `0x8005C3A4` is not a queue index; it stores the previous I_MASK in the producer's critical section (store at `0x80032F90`, restore through `0x800422AC` at `0x80033024`).
 3. It writes `0x00000401` to DMA2 CHCR via `0x8005C388` → `0x1F8010A8` at `0x800337B8`. This is a CHCR write, not a DPCR write.
 4. It reads DPCR via `0x8005C398` → `0x1F8010F0`, ORs `0x00000800`, and writes the result at `0x800337D4`. This sets the DMA2 enable bit while preserving the other current DPCR bits.
 5. It writes `0x02000000` to GP1 (`0x1F801814)) at `0x800337E4`: GP1(02h), acknowledge GPU IRQ1.

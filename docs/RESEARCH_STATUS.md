@@ -4596,3 +4596,10 @@ Detailed evidence and instructions: `docs/RUSSIAN_FONT_SUPPORT.md` §17 and `doc
 - Technical evidence: audit §7.15; GP1 command identifiers cross-checked against PSX-SPX.
 - **Open:** queue-state meanings for globals `0x8005C39C/3A0/3A4`, Timer 1 setup/calibration, DPCR priority lifecycle, and caller-specific queue behavior.
 
+
+
+## 2026-12-11 correction: GPU timeout recovery resets both ring indices
+
+- Rechecked the exact instructions in `0x800336E0`: `0x8003378C` stores zero to consumer/read index global `0x8005C3A0`; `0x800337A8` stores the same zero to producer/write index global `0x8005C39C`.
+- Correction: the prior audit statement that `0x8005C3A4` was reset is wrong. `0x8005C3A4` stores the old I_MASK from producer critical section `0x80032F7C` (write at `0x80032F90`, restore via `0x800422AC` at `0x80033024`).
+- This establishes timeout recovery resets the queue indices as a pair; the exact ring storage/entry layout is documented in the subsequent queue audit.
