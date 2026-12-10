@@ -179,11 +179,11 @@ This is direct proof that the W_FONT first two relocated pointers are consumed a
 `0x800866A4` walks a NUL-terminated byte string. For lead bytes whose `byte & 0xE0` is 0x80 or 0xE0, it reads a second byte; special pair `0x81 0x40` takes a spacing/position adjustment branch rather than calling the glyph decoder. Other two-byte pairs go to `0x80086508`. The single-byte route normalizes the byte and indexes the two adjacent byte tables based at `0x8006A8C8/0x8006A8C9`, then calls the same glyph decoder. ASCII space, line-feed, and control cases update layout state without creating a glyph. The routine returns the number of decoded glyphs/entries it accumulated. The exact character encoding name is not assigned solely from these branches.
 
 `0x80086A3C` sign-extends its second argument and tail-calls the internal layout worker `0x80086A64` with mode argument a3=0. `0x80086A64`:
-- selects a 44-byte layout record from descriptor+0x38 using the signed position/index argument;
-- takes the string pointer and descriptor as input;
-- points the 44-byte record at the working glyph/cache state;
-- calls `0x800866A4` to parse the string and populate glyph cache entries;
-- stores the returned glyph count/index in the working list;
+- selects a **64-byte slot/state record** from descriptor+0x38 using the signed position/index argument (`slot_record = *(descriptor+0x38) + 64*index`);
+- reads `lh[slot_record+2]` as an index into the separate **44-byte per-string/layout-record array** at descriptor+0x34 (`layout_record = *(descriptor+0x34) + 44*lh[slot_record+2]`);
+- points working-structure+4 at that 44-byte record;
+- takes the string pointer and descriptor as input, calls `0x800866A4` to parse the string and populate glyph-cache entries, then stores the returned glyph count/index in the working list;
+- updates the 44-byte record's length/placement fields from the slot record and descriptor coordinates;
 - when descriptor halfword +0x22 equals 1, calls the upload routine `0x8008638C`.
 
 Resource-1 call sites of wrapper `0x80086A3C` are `0x8006C840`, `0x8006C850`, `0x8006EC98`, `0x8006EDD8`, and `0x8006F054`. For the first two, the caller passes the string from its local table and position from object halfwords `+0x1768` or `+0x3B48`; all pass descriptor pointer G+0x240. These are concrete runtime users of the W_FONT-backed string path, though their individual UI/message semantic labels are not assigned here.
@@ -239,3 +239,27 @@ else:
 The constants are instruction-derived: `47 = 3*16-1`; when the second byte has bit 7 set, the routine multiplies this stride by four to obtain `188`, decrements the second byte by one, and adds the branch-specific base correction. A direct numeric cross-check is `lead=0x82, trail=0xA0 → 188 + 0xA0 - 0x41 = 283`, matching the previously documented lookup example for code pair `0x82A0`.
 
 This records the executable's exact index transform, **not an encoding-name assertion**. The parser accepts specific high-byte classes and handles `0x81 0x40` as a spacing control before calling the decoder; other input validity constraints and the semantic naming of the resulting code space are not assigned solely from this arithmetic. The returned index is multiplied by two and applied to the relocated 16-bit W_FONT table in Resource-1 `0x80086508`.
+
+
+### 7.7 Ordering-table insertion and the two record arrays
+
+The call at `0x80033DA0` is not a byte-swap helper. Its exact MIPS behavior, with `a0 = bucket_head_word*` and `a1 = packet_tag_word*`, is:
+
+```text
+old_head = *a0
+old_tag  = *a1
+*a1 = (old_tag  & 0xFF000000) | (old_head & 0x00FFFFFF)
+*a0 = (old_head & 0xFF000000) | (a1      & 0x00FFFFFF)
+```
+
+It preserves the high byte in both words, copies the previous bucket link into the packet tag's low 24 bits, then writes the packet-tag address into the bucket head's low 24 bits. This is the PS1 ordering-table linked-list insertion operation. The helper's boot-EXE file offset is `0x245A0`; Resource-1 calls it from its text initializer at `0x800862F0` and `0x8008633C`.
+
+Resource-1 text initializer `0x80086178` is called directly from `0x8006C9A0`. That caller supplies the same pointer derived as `*(parent+4)+4` to the earlier insertion at `0x8006C990` and then to `0x80086178`, with descriptor `G+0x240`. Inside `0x80086178`, the calls at `0x800862F0` and `0x8008633C` use the supplied bucket-head pointer as a0 and two separately computed packet-tag addresses as a1:
+- first tag pointer: 44-byte record base at descriptor+0x34, plus `44*slot_index`, plus `20*OT_subindex + 4`;
+- second tag pointer: working-object base at descriptor+0x30, plus `0x9C + 8*OT_subindex`.
+
+The array roles are distinct and now explicitly separated:
+- descriptor+0x38: `64 * s16[descriptor+6]` bytes, addressed as 64-byte slot/state records. Function `0x8008690C` initializes one such record; `0x80086A64` selects it by signed index.
+- descriptor+0x34: `44 * s16[descriptor+8]` bytes, addressed as 44-byte per-string/layout records. The selected slot record's halfword +2 chooses the corresponding 44-byte record; `0x80086A64` points working+4 at it and fills its count/placement fields.
+
+**What this proves:** the W_FONT path does more than upload glyph pixels. The initializer links packet-tag words associated with the text records into an ordering-table chain, and the per-string records are connected to the OT head by the exact linked-list insertion primitive. This establishes ordering-table submission for the path. It does **not** yet assign a specific PS1 primitive type to the packet records or establish the final texture-page/draw semantics; those require tracing the downstream packet consumer/renderer. Do not call the packet a particular `SPRT`, `POLY_FT4`, or other structure until its command words and renderer path are verified.
