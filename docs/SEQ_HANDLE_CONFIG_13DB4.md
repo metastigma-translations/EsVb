@@ -1736,8 +1736,79 @@ The containing function begins at 0x8007557C. It initializes [SP+0x9C] to zero a
 - Resource-3 call 0x80075B20 is selected by a signed input value at least 0x18; it maps the value down by 0x18 and calls wrapper selector 0..6, with A1/A2=0x7F.
 
 **Open:**
-- The producer and runtime contents of resource-0 object fields at +0xEB65..+0xEB69 and the pointer table at +0x18B6C.
+- The semantic names and runtime contents of resource-0 cursor bytes +0xEB65..+0xEB69 and pointer table +0x18B6C; their resource-load producer is traced in §31.
 - Whether resource-3 function 0x8007557C ever changes its initialized local [SP+0x9C] before the 0x18 threshold check.
 - The other overlay event-index producers and whether any path sends selector 28 to 0x80020D38 while DSE mode 1 is active.
 
-**Next:** trace the producer of the resource-0 cursor records and the resource-3 [SP+0x9C] value; then map each remaining overlay 0x80020D38 A0 source and the DSE mode at the call. Specifically test whether selector 28 is ever issued. Keep §§21–22's closed VAG-to-SSA chain fixed.
+**Next:** resource-0 cursor-record loading is traced in §31; the resource-3 [SP+0x9C]>=0x18 route is locally unreachable in its containing function (see the newer overlay caller audit in HANDOFF). Continue with resource-1 0x80020D38 selector/mode sources and global selector-28 reachability. Keep §§21–22's closed VAG-to-SSA chain fixed.
+
+
+## 31. Resource-0 cursor buffer is copied from an indexed EPICA payload (2026-12-10)
+
+This section closes the producer path for the cursor stream read by the resource-0 calls at 0x8008836C and 0x800883E4. The semantic names of individual event bytes, the runtime selector chosen by the constructor and the source of each runtime event remain separate open questions.
+
+### 31.1 Runtime object allocation and cursor address
+
+The resource-0 constructor begins at 0x800811E8:
+- It preserves constructor argument A0 in $21 (0x800811E8), so the argument is retained as the selector/index passed to the loader later.
+- It requests a 0x18BBC-byte object from 0x80081F78 at 0x80081218, passing allocator descriptor 0x8007C8D0.
+- The allocator checks the 32-entry table at 0x8008FC90 and allocates through 0x80013418 when a free entry is available.
+- It clears the returned object with 0x800300F0 (length 0x18BBC) at 0x80081230; the delay-slot store at 0x80081234 installs the pointer in [0x8008FC8C]. Call this object pointer G.
+
+The event cursor used by the reader is the halfword at G+0xEB52: the caller forms G+0x8000 and reads halfword +0x6B52. The first-partition destination is G+0xEB64. Therefore the event tuple addresses read by 0x80088398 are G+0xEB64+cursor+1/+3/+4/+5:
+- selector byte: G+0xEB65+cursor;
+- argument byte 1: G+0xEB67+cursor;
+- argument byte 2: G+0xEB68+cursor;
+- result-slot index: G+0xEB69+cursor.
+
+Function 0x80088398 passes the first three values to 0x80020E78, uses the fourth to select a pointer slot in G+0x18B6C, stores the returned value there, then advances the cursor by six. The adjacent 0x8008836C event reader calls 0x80020D38 and advances the same cursor by five.
+
+### 31.2 Selector-to-resource lookup and load mode
+
+The constructor calls 0x8008173C at 0x800812DC with the original constructor selector/index in A0. The loader:
+- allocates a 0x61000-byte work buffer through 0x80013418 (A0=0x61000, descriptor 0x8007C8F0);
+- if the selector is not -1, reads a signed mode byte from 0x8008F064+selector;
+- reads a signed halfword resource ID from 0x8008EF64+2*selector;
+- mode byte 0 calls raw resource loader 0x8001479C; nonzero calls compressed resource loader 0x800148FC;
+- passes the resulting work-buffer pointer to 0x80081854 at 0x800817D0.
+
+For selector -1, 0x8008173C uses the separate built-in descriptor at 0x8007C8F8 via helper 0x80015A98, then calls the same 0x80081854 parser. After that, it loads additional built-in sections using descriptors at 0x8007C914, 0x8007C93C and 0x8007C964 to G+0x1BC, G+0xEB64 and G+0xF764. This is a separate built-in/default path, not a row in the indexed resource table.
+
+The two selector tables are embedded in the resource-0 ELF PT_LOAD segment:
+- ID table base 0x8008EF64, ELF file offset 0x241AC; entries are read as signed BE16 halfwords.
+- mode table base 0x8008F064, ELF file offset 0x242AC; entries are signed bytes (zero=raw, nonzero=compressed).
+- The first six entries are: index0→RID0x1E2/mode1; index1→RID0x1E1/mode1; index2→RID0x1E4/mode1; index3→RID0x1E3/mode1; index4→RID0x1E6/mode0; index5→RID0x1E5/mode1.
+- The values are big-endian in the MIPS overlay image. The lookup tables are not part of the base EXE and are not the runtime callback table at 0x8006AA48.
+
+### 31.3 Four-offset partition parser and destination ownership
+
+Function 0x80081854 interprets the loaded work buffer as a block with four leading dword offsets. It uses byte-copy helper 0x800300B0:
+- source interval [buffer+offset0, buffer+offset1) → G+0xEB64;
+- [buffer+offset1, buffer+offset2) → G+0xF764;
+- [buffer+offset2, buffer+offset3) → G+0x1BC.
+
+It then treats buffer+offset3 as a nested descriptor. This is a separate destination object: pointer H is loaded from [0x8008FC78], not [0x8008FC8C]. It copies:
+- nested interval [nested+offset0, nested+offset1) → H+0xD9D4;
+- nested interval [nested+offset2, nested+offset3) → H+0xC8.
+
+Between those copies it calls 0x80013560 on the nested interval beginning at nested+offset1. It then invokes helper 0x80081100 on H+0xD8D8. Do not merge H's nested-section destinations with G's first three partitions.
+
+The first partition destination G+0xEB64 exactly matches the source region consumed by 0x80088398 / 0x800883E4. Thus the cursor-event bytes are copied from the selected EPICA resource; they are not generated by the key-on wrappers or synthesized by the cursor reader.
+
+### 31.4 Confirmed / inferred / open
+
+**Confirmed:**
+- G at [0x8008FC8C] is allocated as 0x18BBC bytes and cleared before use.
+- The constructor selector is passed to 0x8008173C at 0x800812DC.
+- resource_id = signed_BE16[0x8008EF64 + 2*selector].
+- load_mode = signed_byte[0x8008F064 + selector]; 0 selects raw loader 0x8001479C, nonzero selects compressed loader 0x800148FC.
+- 0x80081854 copies the first loaded partition into G+0xEB64, the exact base used by the cursor-event reader.
+- The other two top-level partitions go to G+0xF764 and G+0x1BC; the nested descriptor's sections go to separate object H=[0x8008FC78] at +0xD9D4 and +0xC8.
+
+**Open:**
+- Which callers/dispatch paths reach constructor 0x800811E8 and which selector/index they supply.
+- The semantic names and runtime values of cursor bytes +0xEB65..+0xEB69 and the result pointer table +0x18B6C.
+- Which resource IDs in the full 64-entry lookup are selected in actual states, and how the first partition's record grammar maps to audio/event names.
+- Resource-1 D38 caller selector/mode values and global reachability of mode-1 selector28. Resource-3's >=0x18 branch to E78 is locally unreachable in the containing function, as confirmed in the latest caller audit.
+
+**Next:** trace incoming callers/values for constructor 0x800811E8, then parse only the first partitions of the selected EPICA resource IDs and identify the cursor record grammar. Continue resource-1 0x80020D38 selector/mode analysis. Do not reopen §22 VAG-to-SSA, §28 ProgramAttr ordinals, §29 bank mappings or §30 overlay call-site census without new contradictory evidence.

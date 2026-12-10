@@ -4062,3 +4062,15 @@ This supersedes CP932_Russian_Font_Photoshop_Pack_FULLGRID.zip and every earlier
 - Two base-exe D38 callers always send selector29 from profile/template computation; mode1 selects VAB13 pair(3,1), populated ToneAttr record49. This does not settle selector28 globally because overlay D38 callers (especially resource1's 13 direct sites) remain open.
 - See docs/SEQ_HANDLE_CONFIG_13DB4.md §30. Progress 70.8% / 75.5%.
 - **Next:** trace resource0 pointer/buffer lifecycle and resource1 selector callsites. VAG-to-SSA and BA5F/BA64/BA70 remain closed.
+
+
+## 2026-12-10 durable resume point — resource-0 event cursor producer closed
+
+- Resource-0 object G=[0x8008FC8C] is allocated as 0x18BBC bytes by 0x800811E8 and zeroed before initialization.
+- Constructor A0 selector reaches 0x8008173C at 0x800812DC. It looks up signed BE16 resource ID in 0x8008EF64+2*selector and signed codec flag in 0x8008F064+selector; zero loads raw via 0x8001479C, nonzero compressed via 0x800148FC. Selector -1 uses static built-in descriptor 0x8007C8F8.
+- 0x80081854 copies first three resource partitions to G+0xEB64, G+0xF764 and G+0x1BC. The nested descriptor is separate and writes to H=[0x8008FC78] at +0xD9D4/+0xC8.
+- Cursor halfword is G+0xEB52. 0x80088398 reads G+0xEB64+cursor+1/+3/+4 as E78 args; reads +5 as pointer table index G+0x18B6C; stores returned value and advances +6. Adjacent D38 cursor reader advances +5.
+- Static table examples: selector0→RID0x1E2/compressed; selector1→0x1E1/compressed; selector2→0x1E4/compressed; selector3→0x1E3/compressed; selector4→0x1E6/raw; selector5→0x1E5/compressed. Exact source VMA/file offsets in §31.
+- Producer route is closed through the payload partition; runtime selector and tuple field semantics remain open.
+- Evidence: technical doc §31. Progress remains 70.8% VAB/SEQ, 75.5% normalized aggregate.
+- **Next:** find direct/indirect constructors/caller selector values, parse resource first partitions and map event bytes, and continue resource1 D38 selectors/mode. Resource3 >=0x18 E78 branch is locally unreachable; VAG-to-SSA remains closed.

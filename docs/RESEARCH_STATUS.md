@@ -4293,3 +4293,15 @@ New detail appended to docs/SEQ_HANDLE_CONFIG_13DB4.md.
 - Selector28's VAB13 row(11,1) remains an in-bounds reserved ToneAttr record with VAGref0; it is not selected by those two boot-EXE calls, but resource-1 and other overlay D38 callers remain untraced. Global selector28 reachability open.
 - Technical proof: docs/SEQ_HANDLE_CONFIG_13DB4.md §30. VAB/SEQ progress remains 70.8%, overall 75.5%.
 - **Next:** trace global buffer 0x8008FC8C / resource0 helper entry, then resource1 D38 selectors/mode. Do not reopen closed VAG-to-SSA path.
+
+
+## 2026-12-10 SEQ follow-up — resource-0 cursor event stream source traced
+
+- Resource-0 constructor 0x800811E8 preserves its selector/index in $21 and allocates main object G (0x18BBC bytes) via 0x80081F78/0x80013418. It clears G with 0x800300F0 and stores its pointer at 0x8008FC8C.
+- At 0x800812DC, the constructor passes that selector to 0x8008173C. The loader uses signed BE16[0x8008EF64+2*selector] as EPICA resource ID and signed byte[0x8008F064+selector] as codec mode: 0=raw loader 0x8001479C, nonzero=compressed loader 0x800148FC. Selector -1 is a separate built-in descriptor path at 0x8007C8F8.
+- 0x80081854 parses four dword offsets and copies the first three top-level intervals to G+0xEB64, G+0xF764 and G+0x1BC. The nested descriptor's two further intervals are copied to H+0xD9D4 and H+0xC8, where H=[0x8008FC78]; this H object is distinct from G=[0x8008FC8C].
+- The event cursor at G+0xEB52 indexes tuple bytes in the first partition G+0xEB64. Reader 0x80088398 sends bytes +1/+3/+4 to 0x80020E78, uses +5 to index result table G+0x18B6C, stores V0 there, and advances cursor by six. Neighbor 0x8008836C sends the tuple to 0x80020D38 and advances by five.
+- Table bases are in resource-0 ELF: BE16 resource IDs at 0x8008EF64/file+0x241AC; signed codec bytes at 0x8008F064/file+0x242AC. First examples: selector0→RID0x1E2/compressed, selector1→0x1E1/compressed, selector2→0x1E4/compressed, selector3→0x1E3/compressed, selector4→0x1E6/raw, selector5→0x1E5/compressed.
+- This closes the producer route from indexed EPICA payload through 0x80081854 into the cursor-event reader. It does not identify semantic names for tuple bytes or prove which constructor selectors are chosen at runtime.
+- Full instruction-level evidence: docs/SEQ_HANDLE_CONFIG_13DB4.md, §31. VAB/SEQ progress remains 70.8%, normalized aggregate 75.5%; denominator unchanged.
+- **Next:** trace incoming dispatch/callers for constructor 0x800811E8 and actual selector values, parse the first partitions for selected resources, then finish the resource-1 event-index sources. Resource-3's stack+0x9C >=0x18 route remains locally unreachable; do not reopen closed VAG-to-SSA.
