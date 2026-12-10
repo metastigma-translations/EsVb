@@ -1939,3 +1939,41 @@ This table is not the source of the other resource-1 dynamic selector:
 - The remaining resource-1 D38 selector sources outside these two dynamic paths are already classified as constants or the §32 stack-template result; global selector28 reachability still depends on the +0x14B5 stream path and the other overlay data.
 
 **Next:** trace the source buffer that feeds the $18 cursor in the 0x8006F53C command interpreter and parse the command records at the relevant opcode boundary. Keep this table-backed path and §32's stack-template selector bounded; do not reopen closed VAG-to-SSA or VAB slot mappings.
+
+## 34. Resource-1 opcode-1 three-byte tuple source resolved (2026-12-10)
+
+### 34.1 The apparent stream is the tail of each 32-byte command record
+
+At 0x8006FC00 the interpreter calculates the current 32-byte record from the command-table block and record index, then sets:
+- opcode cursor = record + 0x1A;
+- third-byte cursor = record + 0x1C.
+
+The loop counter starts at zero and the shared tail at 0x80070570 advances both cursors by three. It repeats while the counter is less than two. The two command tuples are therefore record bytes +0x1A..+0x1C and +0x1D..+0x1F. This is the same command record array already traced through object+0x11B0, block index +0x148A, and record index +0x1486; it is not a separate unknown stream buffer.
+
+### 34.2 Opcode 1 writes the DSE event selector
+
+The dispatch table at 0x8006BE7C has 36 entries. Opcode value 1 (the stored one-based opcode byte) dispatches to 0x8007036C:
+- 0x8007036C loads unsigned byte cursor-1, which is the second byte of the current three-byte tuple.
+- 0x80070374 stores that byte to object+0x14B5.
+- 0x80070378 loads unsigned byte cursor, the third tuple byte.
+- 0x80070380 adds one; the delay-slot store at 0x80070388 writes it to object+0x14B6.
+
+The separate reader at 0x800708E0 uses object+0x14B5 when the countdown at +0x14B6 expires and calls 0x80020D38. That wrapper is the previously traced DSE/VAB event dispatcher, not the XA selector routine.
+
+### 34.3 Two-slot scan across the 34 static main resource families
+
+Added `tools/japanese/scan_seq_command_tuples.py` and synthetic regression tests `tools/japanese/tests/test_seq_command_tuples.py`. The scanner verifies the EPICA directory, 64-entry command block table, all block boundaries and record counts, both three-byte slots, the 36-entry opcode range, and signed opcode-3 operands.
+
+Against original EPICA.BIN (SHA-256 `cc3ad5580d3705cf428abd9058a35ffab08f8f61a61d2399e48874c789b5236e`):
+- 34 static main code-byte families, 16,777 records, 33,554 command tuples.
+- Opcode 1: 2,867 tuples (2,505 in slot 0 and 362 in slot 1). The event-index byte 0x1C occurs zero times.
+- Opcode 3: 467 tuples (272 in slot 0 and 195 in slot 1). Every signed operand is within the 57-row XA selector map.
+- This corrects the former first-slot-only opcode-3 census: 272 was the slot-0 count, not the total across both tuple positions.
+
+The 0x1C absence is bounded to these 34 static main families. It does not yet exclude optional-object blocks or other paths. Opcode-3 execution is also conditional: handler 0x8006FC48 skips its selector call when the parent halfword +0x3A equals 2. Static counts are not runtime playback counts.
+
+### 34.4 Confirmed / open
+
+**Confirmed:** the +0x14B5 byte is supplied by the second byte of opcode-1 tuples in the already-known 32-byte command records; no separate stream producer is needed for this path. Its value is unsigned. The third tuple byte supplies countdown+1.
+
+**Open:** enumerate optional-object code-byte families and their command blocks; trace which of the 64 blocks are actually selected for each runtime state; classify opcode-1 event indices to DSE table entries without inventing track names. The global reachability of mode-1 selector 28 is not closed by the static-main scan alone.
