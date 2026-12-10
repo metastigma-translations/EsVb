@@ -3699,3 +3699,12 @@ The earlier scanner treated resource +0x18 as the initial 7-bit value. This is c
 The corrected census scans 200,204 bytes; it still finds 35 raw B-family candidates, all followed by selector 0x63, with no selector 0x62 or 0x06. The earlier 200,300-byte range is superseded.
 
 The sequential parser trace in docs/SEQ_COMMAND_PARSER_TRACE.md proves the first candidate in resource 0x1A6: five C-family commands consume through 0x2E, then the cursor is 0x2F; the next eligible parser pass reads B9 63 14, dispatches through 0x80046684 to 0x800456D4, consumes helper byte 01 at 0x32, and saves cursor 0x33. This is a confirmed executed command rather than a raw byte match.
+
+
+## 2026-12-10 selector table tail — entries 0x11..0x1F and pQES format checks
+
+The full 32-entry table and static direct-call domain are documented in docs/SEQ_SELECTOR_TABLE_TAIL_2026-12-10.md. The remaining selector entries map 0x11..0x1D to bases 0x1C2..0x1DA (even IDs), 0x1E to 0x1DC, and 0x1F to 0x1DD.
+
+The 13 resources 0x1C2..0x1DA all decode from the manifest's raw/stored bytes using the verified game LZSS decoder and validate as kind-3 pQES/pBAV containers. Their sequential command walk totals 40,440 parser items; it finds 11 c/14, 5 c/1E, 11 cached-B0 selector06, and zero d/e/c-other counter producers. Ten raw B?63 byte pairs are parser-alignment false positives inside cached-0x90 helper/command bytes; the actual secondary-c call count is 16.
+
+Resources 0x1DC/0x1DD are manifest-decoded LZSS outputs with pQES at +0x0C but no pBAV signature anywhere; their declared VAB offsets land on CRLF. They are excluded from the pQES/pBAV corpus. Separate fixed loads at 0x80018630/0x80018644 write them to $23+0x8C3B4 and $23+0x913B4; those buffers remain semantically unassigned pending consumer tracing.

@@ -3701,3 +3701,14 @@ This supersedes CP932_Russian_Font_Photoshop_Pack_FULLGRID.zip and every earlier
 - Commit cbe144112bef02f7396d39955479b768bc87d3df records the parser-cursor walker, the 14-resource counter-producer report, the correction of five raw B?63 false positives, and updates to SEQ trace/status/handoff.
 - Fresh reads confirmed main points to this exact SHA; the scanner and report paths are present on main.
 - **Next executable action:** inspect the actual selector table at 0x8005AB28 for values 0x11..0x1F, map their base resource IDs, then trace which paths actually pass those first-triplet resources to the compressed loader before assuming they share pQES/LZSS layout.
+
+
+## 2026-12-10 durable resume point — selector table 0x11..0x1F validated
+
+- Full 32-entry halfword table at 0x8005AB28 documented in docs/SEQ_SELECTOR_TABLE_TAIL_2026-12-10.md.
+- Base-EXE direct-JAL call sites to 0x800210C8: 0x800185B8 (dynamic row+8 selector), 0x8002A450 (literal 3), 0x8002ABBC (literal 0). The 55-row data source at 0x80057DAC/file 0x485AC contains only selectors 0x08..0x10. Do not state global unreachability; overlays/generated selector sources remain outside this particular static proof.
+- 13 additional IDs 0x1C2..0x1DA decode with the game LZSS codec despite raw manifest labels and validate as pQES/pBAV. Sequential walk: 40,440 items; c/14=11, c/1E=5, cached-B0/06=11, d=e=c-other=0.
+- Combined with the previous 14 structurally valid pQES/pBAV streams: 27 containers / 110,179 parser items; c/14=32, c/1E=14, cached-B0/06=25; no d/e/c-other producers. This is not a runtime-reachability claim for table-only selectors 0x11..0x1D.
+- Selector 0x1E/0x1F bases 0x1DC/0x1DD are expanded LZSS, pQES at +0x0C but have no pBAV signature; declared VAB offsets 0x4324/0x4DF4 point to CRLF bytes. EXE separately fixed-loads them at 0x80018630 and 0x80018644 into $23+0x8C3B4 and $23+0x913B4. Semantic roles remain Open.
+- Reproducer: tools/japanese/scan_seq_selector_table_tail.py. Full data: docs/SEQ_SELECTOR_TABLE_TAIL_2026-12-10.md.
+- **Next:** trace consumers of $23+0x8C3B4 and $23+0x913B4, starting at call 0x800134F8 after the two fixed resource loads. Establish field layout/use through actual reads before naming either payload.

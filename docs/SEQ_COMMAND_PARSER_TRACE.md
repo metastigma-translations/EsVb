@@ -473,3 +473,12 @@ Reproducer: tools/japanese/scan_seq_counter_producers.py. Detailed per-resource 
 ### Next action
 
 Inspect selector-table entries 0x11..0x1F from the actual executable table, identify their first triplet resource IDs and loader paths, then test each resource for codec, pQES and pBAV before including it in any SEQ corpus.
+
+
+## 14. Selector-table tail validation — resources 0x1C2..0x1DD
+
+The actual 32-halfword selector table at 0x8005AB28 and the complete direct boot-EXE call-site audit are recorded in docs/SEQ_SELECTOR_TABLE_TAIL_2026-12-10.md. The only three direct JAL callers are 0x800185B8 (row+8 dynamic), 0x8002A450 (literal3), and 0x8002ABBC (literal0). The 55-row dynamic source table uses selectors 0x08..0x10 only.
+
+Thirteen additional table bases 0x1C2..0x1DA are genuine LZSS pQES/pBAV containers despite raw manifest labels. Their command-cursor walker reaches 40,440 parser items: c/14=11, c/1E=5, cached-B0 selector06=11, and no d/e/c-other producers. Ten raw B?63 pairs are false cached-mode-0x90 helper/command matches; only 16 are parser-dispatched c calls.
+
+The next table bases 0x1DC and 0x1DD are different: they are decoded LZSS resources with pQES at +0x0C but no pBAV signature. Their declared VAB offsets point to 0D 0A 0D 0A. Fixed loads at 0x80018630/0x80018644 place them at $23+0x8C3B4 and $23+0x913B4. The destination consumers remain Open.

@@ -27,3 +27,4 @@ A commit is a checkpoint, **not** a stopping point. After every verified commit,
 - [Binary research status](docs/RESEARCH_STATUS.md)
 - [Current handoff](docs/HANDOFF.md)
 - [XA selector and resource manifest](docs/XA_SELECTOR_MANIFEST.md)
+- [SEQ selector table tail and resource validation](docs/SEQ_SELECTOR_TABLE_TAIL_2026-12-10.md)

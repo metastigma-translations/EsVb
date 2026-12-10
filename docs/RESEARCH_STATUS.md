@@ -3913,3 +3913,24 @@ At each location B9 63 are continuation bytes of a helper value; 1E 00 is the ne
 Reproducer: tools/japanese/scan_seq_counter_producers.py. Detailed resource table and exact false-positive offsets: docs/SEQ_COUNTER_PRODUCER_SCAN.md.
 
 **Next:** inspect selector table entries 0x11..0x1F (the remaining 15 halfwords), map their actual base resource IDs and loader paths, then validate each first triplet's format/codec before extending the SEQ parser scan. Do not extrapolate pQES or LZSS from ID adjacency.
+
+
+## 2026-12-10 selector-table tail and extended pQES resource validation
+
+### Confirmed selector table and caller domain
+
+The complete 32-halfword table at PS-X EXE VA 0x8005AB28 (file offset 0x4B328) is now documented in docs/SEQ_SELECTOR_TABLE_TAIL_2026-12-10.md. A direct-JAL scan of the supplied boot EXE finds three callers of 0x800210C8: dynamic selector at 0x800185B8, literal 3 at 0x8002A450, and literal 0 at 0x8002ABBC. The dynamic source is row+0x08 in the 55-row table at VA 0x80057DAC / file offset 0x485AC; all 55 rows use selectors 0x08..0x10 only (histogram 7,2,5,6,5,13,7,7,3). Thus no selector 0x11..0x1F occurs in that static row table. This is a boot-EXE static boundary, not global unreachability proof against overlays/generated values.
+
+### Confirmed additional pQES/pBAV containers
+
+Resources 0x1C2..0x1DA (13 even IDs) were marked raw by the manifest, but the runtime first-triplet loader is 0x800148FC. The verified game LZSS decoder consumed all stored bytes and produced valid u32x4 kind-3 containers for all 13: exact expanded length, pQES at +0x0C, pBAV at 4*dword[+4], +0x11=0, one-byte initial helper at +0x1F, first parser cursor +0x20. A sequential cursor walk through the existing parser grammar produced 40,440 parser items; c/14=11, c/1E=5, cached-B0 selector06=11, d=0, e=0, c-other=0. 26 raw B?63 patterns include 10 cached-0x90 alignment false positives; only 16 are parser-dispatched c calls.
+
+Combined with the previous 14 valid pQES/pBAV containers, the structural census now covers 27 distinct containers, 110,179 parser items, c/14=32, c/1E=14, cached-B0 selector06=25, and no parser-reached d/e/c-other producer in these first-subrecord passes. This is a structural/table-resource census; selectors 0x11..0x1D are not present in the 55-row dynamic caller table and are not thereby proven runtime reached.
+
+### Confirmed pQES-only exceptions at selector indices 0x1E and 0x1F
+
+Resources 0x1DC and 0x1DD have manifest-verified LZSS-expanded outputs and pQES at +0x0C, but no pBAV signature anywhere. Their declared VAB offsets (0x4324 and 0x4DF4) point at bytes 0D 0A 0D 0A. They are excluded from the pQES/pBAV parser corpus. The EXE separately fixed-loads 0x1DC at 0x80018630 to $23+0x8C3B4 and 0x1DD at 0x80018644 to $23+0x913B4; the consumer/meaning of those destinations remains Open.
+
+Reproducer: tools/japanese/scan_seq_selector_table_tail.py. Detailed 32-entry table, static call-site boundary, resource rows, false raw patterns, hashes and limitations: docs/SEQ_SELECTOR_TABLE_TAIL_2026-12-10.md.
+
+**Next:** trace the data written by fixed loads 0x1DC/0x1DD into $23+0x8C3B4 and $23+0x913B4, beginning with the following call 0x800134F8 and auditing later reads. Do not assign semantic names before the use chain is confirmed.
