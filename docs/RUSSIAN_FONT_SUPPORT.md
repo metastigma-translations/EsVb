@@ -290,3 +290,23 @@ Per-cell absolute grayscale difference >48: 53 wide + 43 narrow = 96 changed cel
 Use only CP932_Russian_Font_Photoshop_Pack_FULLGRID.zip. SHA-256: a014cff7f890d1693e686431a66ba56d73ebf07f711d7f750309c616ad35f261. The archive has 2,770 entries and passed ZIP CRC validation. Every saved crop was checked pixel-for-pixel against the exact source image region.
 
 The earlier 192-cell pack and all prior grids are superseded. The CP932 66-target Photoshop sheet and importer are unchanged. Screenshot crop coordinates are visual locations, not character-code assignments. Actual artwork and in-game rendering remain untested.
+
+## 2026-12-10 final geometry correction — wide crop is 16×15, row pitch is 16
+
+The previous FULLGRID pack still used 16×16 for the wide crop. The actual wide glyph crop is **16×15**, while the row pitch is **16px**. The narrow crop is **8×16**, also with a 16px row pitch. Do not confuse crop height with vertical pitch.
+
+Exact complete source grid (both screenshots are 168×256):
+- Wide: 7 columns × 16 rows; crop 16×15; x=16*c, y=16*r; the last scanline of each 16px pitch is excluded from the wide crop.
+- Narrow: 7 columns × 16 rows; crop 8×16; x=112+8*c, y=16*r.
+- Total: 112 wide + 112 narrow = 224 cells. No rows or columns are omitted.
+
+The new archive is CP932_Russian_Font_Photoshop_Pack_FULLGRID_WIDE15.zip.
+- Wide crop count: 112; each PNG is exactly 16×15.
+- Narrow crop count: 112; each PNG is exactly 8×16.
+- Matching English reference crops: 224.
+- All 448 saved Russian/English crops were compared pixel-for-pixel with their exact source coordinates.
+- At absolute grayscale difference >48: 52 wide + 43 narrow = 95 changed cells; 3,140 differing pixels.
+- ZIP: 2,770 entries; CRC validation passed.
+- SHA-256: b3562ead154805213b9a1d9ef66a240a48c51450950191d621a5184be491bb0b.
+
+This supersedes CP932_Russian_Font_Photoshop_Pack_FULLGRID.zip and every earlier geometry version. Only use the FULLGRID_WIDE15 archive. The CP932 66-letter target map and post-Photoshop importer are unchanged. Real Russian glyph artwork and in-game rendering are still pending.
