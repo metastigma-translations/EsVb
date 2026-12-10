@@ -4367,3 +4367,14 @@ New detail appended to docs/SEQ_HANDLE_CONFIG_13DB4.md.
 Proposed ID5 result after bitmap and width-table expansion: table start `0xD418`, secondary map `0xD708`, secondary bitmap `0xDB08`, resource end `0xEF40`, within the existing `0xF000` buffer by 0xC0 bytes. Header +0x0C/+0x10/+0x14 must be updated. Per-letter RU advances, importer changes, EXE patch, structural round-trip and emulator test remain open.
 
 Detailed evidence and instructions: `docs/RUSSIAN_FONT_SUPPORT.md` §17 and `docs/HANDOFF.md` latest durable resume point.
+
+
+## 2026-12-10 proportional Cyrillic metric-table dry run
+
+- Original ASCII `i` maps through the EXE remap table at VA `0x8005A8C8` to CP932 `82 89`; ID5 index 260 / glyph ID 93; metric byte at `0xCE68` is 4. Corrected the previous effective-address calculation: the LUI/ADDIU pair resolves to `0x8005A8C9`, not `0x8006A8C9`. The previous callback-table-overlap claim is withdrawn.
+- Original Latin widths verified from ID5: `i=4`, `I=8`, `A=10`, `a=8`, `m=12`. ID5's active advance table is 280 bytes at `0xCD64–0xCE7B`. Cyrillic indices 564–644 take the fixed 12px branch in the original executable.
+- Proposed proportional path: extend the advance table to 752 entries and change EXE instruction at VA `0x8001F02C` from immediate `0x0118` to `0x02F0`. Preserve original first 280 entries, default 280–751 to 12, supply measured RU advances at 564–644. This is a proposed patch, not yet applied to a game build.
+- Synthetic test passed against original EPICA: 66 nonblank placeholder glyphs and 752-entry metric table. Secondary section preserved byte-identically; new header `(0x18,0x3818,0xD418,0xD708,0xDB08,0xEF40)`; size `0xEF40`, 0xC0 bytes below allocation. EXE patch site bytes confirmed (`18 01 62 29` → test-copy `F0 02 62 29`).
+- EPICA repack/unpack: 702 resources verified, only ID5 changed, re-unpacked ID5 byte-identical; outer file remained 46,120,960 bytes. Test EPICA SHA `97eb0e054f39529f9f31bb252aff543598d219c5e86cdac59e194987c9826eee`; ID5 SHA `401eadde37da32d68ca65ed431744473a2f6c2ebc9fbd2bfdf70fcbb38fd04bb`.
+- This proves the proposed metric/resource layout is structurally compatible with the original container and buffer. It does not validate the temporary width values, actual glyph art or in-game rendering. The real 66 glyphs and their advance values are still open.
+- Details: `docs/RUSSIAN_FONT_SUPPORT.md` §17–17.1 and latest durable resume point in `docs/HANDOFF.md`.
