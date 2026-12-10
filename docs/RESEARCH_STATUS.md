@@ -878,7 +878,7 @@ These FT4 findings do not resolve the primitive type or field meanings of the te
 ## Other font leads and unresolved items
 
 - The string `MFONT` occurs at main-container offset `0x1E64`. Nearby strings include `SPSB`, `SPDB_0`, `SPDB_1`, and `LOADBUF`. Its role is open.
-- Resource ID 6 / W_FONT is consumed through Resource-1 `0x8006DDC4 → 0x80085EB8 → 0x80085FAC`; `0x80086508` reads its glyph map/bitmap and builds 112-byte cached glyph cells; `0x800866A4` sequences strings; `0x8008638C → 0x80031348` uploads atlas rectangles to VRAM. Later textured primitive submission and named screen uses remain open; see the technical audit §7.
+- Resource ID 6 / W_FONT is consumed through Resource-1 `0x8006DDC4 → 0x80085EB8 → 0x80085FAC`; `0x80086508` reads its glyph map/bitmap and builds 112-byte cache cells; `0x800866A4` sequences strings; `0x8008638C → 0x80031348` uploads atlas rectangles. The overlay also builds GP0 `0x64` SPRT packets and DR_TPAGE `0xE100023F`, links them into one of two selected OT backing sets, and calls the DrawOTag wrapper for both OTs. The runtime backend method itself and named screen uses remain open; see technical audit §§7.7–7.10.
 - This confirms an in-game Japanese glyph source for the traced two-byte text path. It does not prove that no separate text path uses BIOS functions.
 - BIOS function B(51h) / `Krom2RawAdd` has not been confirmed in the executable's call paths. Continue checking direct, indirect, and wrapper dispatches rather than claiming it is absent.
 - The CD-XA sidecar is present in the complete Library archive. Its header and sector coding byte have been inspected directly; the runtime playback consumer and scheduling remain open. Do not infer any additional format details from the filename or extension.
