@@ -3943,3 +3943,17 @@ This supersedes CP932_Russian_Font_Photoshop_Pack_FULLGRID.zip and every earlier
 - Full evidence: docs/SEQ_HANDLE_CONFIG_13DB4.md, §21. VAB/SEQ progress remains 70.8%, normalized aggregate 75.5%; no denominator change.
 - **Next:** trace BA5F/reserved ProgramAttr+0x08 and the reason VAG parity selects +0x0C/+0x0E.
 
+
+
+
+## 2026-12-10 durable resume point — VAB loader to SPU SSA mapping closed
+
+- 0x8004D424 parses the VAB VAG-size table after ToneAttr; for version >=5 each u16 size is multiplied by 8. The converted sizes are summed and passed to 0x8004E6F4 to obtain the SPU body base in ordinary load mode.
+- The loader then iterates VAG indices i=0..VAG_count-1, accumulates each converted VAG size, computes (SPU_body_base+cumulative_size)>>3, and stores that halfword in ProgramAttr row (i>>1) at +0x0C for even i or +0x0E for odd i.
+- ToneAttr.vag at +0x16 is 1-based. Therefore ProgramAttr[(vag-1)>>1].(+0x0C if vag odd else +0x0E) is the runtime SPU sample-start address for that tone's VAG.
+- This replaces the earlier runtime impression from raw .VH: ProgramAttr +0x0C/+0x0E are 0xFFFF in the original resource file but are overwritten by 0x8004D424 during VAB loading. They are runtime VAG-start address slots.
+- 0x80049A34 reads that slot and publishes it to voice queue row +0x06 with pending bit 0x08. Queue consumer 0x8004A204 and 0x80050524 pass it through 0x8004E3D4 to SPU voice SSA +0x06. VAG->SSA is now a closed end-to-end chain.
+- Resource 13 v7 VAG table is at +0x3820 and contains 32 sizes; total 40,258*8=322,064 bytes. Resource 14 body is 340,832 bytes. The loader's allocation sum is the VAG-size total; the remaining body bytes are not assigned a role here.
+- Full evidence: docs/SEQ_HANDLE_CONFIG_13DB4.md, §22. Existing VAB/SEQ progress remains 70.8%, overall normalized aggregate 75.5%; no denominator change.
+- **Next:** investigate ProgramAttr reserved1 byte +0x08 copied to BA5F and the indirect VAB attribute-access callers/arguments. Do not re-open the now-closed VAG-to-SSA mapping.
+
