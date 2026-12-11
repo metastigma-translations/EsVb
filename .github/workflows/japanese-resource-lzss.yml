@@ -1,0 +1,39 @@
+name: Japanese inner resource LZSS tests
+
+on:
+  push:
+    paths:
+      - "tools/epica/epica_tool.py"
+      - "tools/epica/unpack_resource_lzss.py"
+      - "tools/epica/tests/test_inner_resource_lzss.py"
+      - "tools/japanese/dump_lzss_dialogue.py"
+      - "tools/japanese/tests/test_lzss_dialogue_dump.py"
+      - ".github/workflows/japanese-resource-lzss.yml"
+  pull_request:
+    paths:
+      - "tools/epica/epica_tool.py"
+      - "tools/epica/unpack_resource_lzss.py"
+      - "tools/epica/tests/test_inner_resource_lzss.py"
+      - "tools/japanese/dump_lzss_dialogue.py"
+      - "tools/japanese/tests/test_lzss_dialogue_dump.py"
+      - ".github/workflows/japanese-resource-lzss.yml"
+  workflow_dispatch:
+
+jobs:
+  test:
+    name: ${{ matrix.os }} / Python ${{ matrix.python }}
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest]
+        python: ["3.11"]
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: ${{ matrix.python }}
+      - name: Test inner resource LZSS decoder
+        run: python -m unittest discover -s tools/epica/tests -v
+      - name: Test decompressed Japanese dialogue dumper
+        run: python -m unittest discover -s tools/japanese/tests -p "test_lzss_dialogue_dump.py" -v
