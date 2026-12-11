@@ -9289,3 +9289,13 @@ Local full-original integration was also rerun: one variable-length ID482 string
 - DICR dispatcher 0x80042A2C reads only callback slots0..6. EPICA stored-byte scan has no direct/literal pump reference (details §7.38).
 - **Open:** a BIOS/device/runtime software scheduler may still be calling the pump indirectly; no concrete dispatch edge has been found. Do not call it dead/unreachable.
 - **Next:** continue inspecting asynchronous BIOS event delivery/IRQ bridges outside the DICR table. Keep overall 75.5% and VAB/SEQ 70.8%; no glyph/font asset changes.
+
+
+## 2026-12-11 handoff — W_FONT/SCSFONT extraction saved
+
+- Verified original Library ZIP and extracted original `SLPS_014.65` and `EPICA.BIN`; exact hashes and ZIP provenance are in `docs/W_FONT_RAW_GLYPH_EXTRACTION_2026-12-11.md`.
+- Decoded EPICA resource 5 (SCSFONT) and resource 6 (W_FONT) using the existing EPICA 1.0.1 tool. Kept their metadata and render paths separate.
+- Generated and integrity-tested `EsVb_Font_Texture_Extract.zip` (24 files; SHA-256 `f01b5f3e958d06126fca029392a4f709207ba91d5d705402f5ed8c1aed20d902`). The archive contains raw banks, maps, glyph bitmaps, runtime 4bpp data and previews.
+- Commit containing the technical extraction note: `da04aff2c3860526eb0dbd50912f0b3fe7900006` (verified as `main`).
+- **Next action:** continue the five W_FONT wrapper caller traces. Resolve parent object/state types and identify the battle screen caller; extract actual battle strings/byte pairs and map those pairs through `0x8001ED68` to W_FONT lookup indices. Only then create a battle-specific subset; preserve original glyph IDs and table indices.
+- Overall progress remains 75.5%; VAB/SEQ 70.8%. No original game binary or source atlas was changed.
