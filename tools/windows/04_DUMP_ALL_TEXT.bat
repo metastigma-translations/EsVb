@@ -42,7 +42,7 @@ echo === Дамп C: nested LE32/LE16 ===
 %PY% "tools\japanese\jp_text_tool.py" dump-nested-le16-range --workdir "EPICA_work" --output-dir "dumps_C"
 if errorlevel 1 goto :fail
 echo === Дамп D: фрагменты смешанных японских скриптов ID481-487 ===
-%PY% "tools\\japanese\\dump_jp_fragments.py" --workdir "EPICA_work" --output-dir "dumps_D_fragments" --start 481 --end 487 --context-bytes 12
+%PY% "tools\japanese\dump_jp_fragments.py" --workdir "EPICA_work" --output-dir "dumps_D_fragments" --start 481 --end 487 --context-bytes 12
 if errorlevel 1 goto :fail
 echo OK: созданы dumps_A, dumps_B, dumps_C и dumps_D_fragments.
 echo D — только read-only кандидаты CP932, не готовые строки и не для вставки.
