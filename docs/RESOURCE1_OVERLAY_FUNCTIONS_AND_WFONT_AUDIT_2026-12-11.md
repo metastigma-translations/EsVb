@@ -1100,8 +1100,8 @@ The previously open indirect callback used by the directory path is now bounded 
 
 #### 7.30.1 Table scan and fallback installation
 
-- Function 0x800526A0 reads the table base from physical/virtual RAM address 0x80000150 and the record count from 0x80000154.
-- The loop computes the table end using an 80-byte (0x50) record stride. For each non-null record name at record+0, it calls 0x800405F0 to compare the record name against the current search/device name.
+- Function 0x800526A0 reads the BIOS Table-of-Tables DCB entry at address 0x00000150: the first dword at +0 is the runtime DCB-array base pointer, and the second dword at +4 (0x00000154) is the table size in bytes. It does **not** treat 0x00000154 as a record count.
+- The loop derives the record count from the byte size by dividing by 0x50 (the MIPS sequence uses multiply-high by 0xCCCCCCCD followed by a right shift of 6), then advances through 0x50-byte DCB records. For each non-null record name at record+0, it calls 0x800405F0 to compare the record name against the current search/device name. This agrees with the BIOS DCB layout: ten 0x50-byte entries, with the +0x34 dword holding the `firstfile2` callback pointer and +0x38 the `nextfile` pointer. Reference: https://psx-spx.consoledev.net/ps1/kernelbios/control-blocks/ ; Table-of-Tables entry: https://psx-spx.consoledev.net/ps1/kernelbios/memory-map/.
 - On the first matching record with a non-null dword at +0x34, it copies that dword into global 0x8007BCC8 at instruction 0x80052788 and takes the selected-entry path.
 - If the first pass does not find a matching record with a non-null +0x34 pointer, the second pass searches the entries again. When a matching record is found, the code stores fallback function VA 0x8005283C into that record's +0x34 field at 0x800527A0.
 - After this selection logic, function 0x800526A0 reaches BIOS B(42h) `firstfile2` via stub 0x80052940 at 0x80052818.
@@ -1117,3 +1117,6 @@ The previously open indirect callback used by the directory path is now bounded 
 **Confirmed:** table base 0x80000150, count field 0x80000154, 80-byte stride, +0x34 callback-pointer field, global bridge 0x8007BCC8, selected-entry load/store, fallback installation, and indirect call at 0x80052910.
 
 **Open:** identity and full contract of the callback target, semantic names of A0/A1/A2, the BIOS/device table initializer that populates the 0x80000150 table, and the independent invocation path for completion pump 0x8005254C.
+
+
+**Correction note:** the earlier wording “record count from 0x80000154” was wrong. 0x80000154 is the byte size stored in the second word of the BIOS Table-of-Tables entry; count is computed as size/0x50. 0x80000150 itself is the ToT entry address, not the DCB-array base. The DCB-array base is the value loaded from [0x00000150]. The direct code access scan found 0x80000150 reads at 0x8005270C, 0x800527B4, 0x8005288C and 0x80000154 reads at 0x800526FC, 0x800527A4, 0x8005287C; no writes to either ToT word were found in the EXE.

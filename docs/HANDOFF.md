@@ -4575,3 +4575,11 @@ Local full-original integration was also rerun: one variable-length ID482 string
 - Exact callback identity and argument names remain open. No semantic label is assigned to the function pointer without its runtime target.
 - **Next:** trace the initializer/populator for 0x80000150/0x80000154 and callback field +0x34; keep 0x8005254C's actual invocation path as a separate unresolved task.
 
+
+
+## 2026-12-11 handoff correction — DCB table-of-tables size field
+
+- Correction: 0x00000150 is the BIOS Table-of-Tables DCB entry. Its first dword is the DCB-array base pointer; 0x00000154 is the total byte size, **not** a count.
+- The EXE computes count = size / 0x50 and iterates DCB entries with 0x50 stride. The BIOS DCB schema identifies +0x34 as the firstfile2 pointer and +0x38 as nextfile.
+- This supersedes the earlier inaccurate phrase “record count from 0x80000154”. Raw EXE reads are documented in audit §7.30.
+- Next: identify the BIOS-populated DCB firstfile2 pointer and actual callback target/ABI; separately continue the unresolved completion-pump invocation search.

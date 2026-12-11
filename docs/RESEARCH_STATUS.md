@@ -4848,3 +4848,13 @@ The previous open item concerning the writer of `0x8006BCA8` is closed by the or
 - **Open:** callback target identity/ABI argument meanings and BIOS/device table initialization; completion pump 0x8005254C dispatch route remains unresolved.
 - Aggregate remains 75.5%; VAB/SEQ 70.8%. No denominator changes and no font/glyph assets changed.
 - **Next:** identify who populates 0x80000150/0x80000154 and the callback targets in record+0x34; then resume the separate completion-pump call-path search.
+
+
+## 2026-12-11 correction — BIOS DCB Table-of-Tables interpretation
+
+- Corrected audit §7.30: address 0x00000150 is the BIOS Table-of-Tables DCB entry, not the DCB array itself. Its first dword is the DCB-array base pointer; its second dword at 0x00000154 is total byte size, not count.
+- The EXE computes the DCB record count by dividing the size by 0x50 using multiply-high by 0xCCCCCCCD and shift-right 6, then walks records with a 0x50 stride. This matches the PSX BIOS DCB layout (ten 0x50-byte records) and DCB field +0x34 = firstfile2 callback, +0x38 = nextfile callback.
+- Raw original-EXE references: 0x8005270C/0x800527B4/0x8005288C read [0x150]; 0x800526FC/0x800527A4/0x8005287C read [0x154]. No EXE stores to either ToT word were found.
+- This explicitly retracts the previous wording that 0x80000154 stores a record count. The callback target and its A0/A1/A2 semantic names remain open.
+- Overall aggregate remains 75.5%; VAB/SEQ 70.8%. No glyph/font assets changed.
+- Next: trace the BIOS/device DCB initializer/runtime target for +0x34 and return statuses; keep the 0x8005254C call-path gap separate.
