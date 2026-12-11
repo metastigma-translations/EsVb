@@ -9299,3 +9299,12 @@ Local full-original integration was also rerun: one variable-length ID482 string
 - Commit containing the technical extraction note: `da04aff2c3860526eb0dbd50912f0b3fe7900006` (verified as `main`).
 - **Next action:** continue the five W_FONT wrapper caller traces. Resolve parent object/state types and identify the battle screen caller; extract actual battle strings/byte pairs and map those pairs through `0x8001ED68` to W_FONT lookup indices. Only then create a battle-specific subset; preserve original glyph IDs and table indices.
 - Overall progress remains 75.5%; VAB/SEQ 70.8%. No original game binary or source atlas was changed.
+
+
+## 2026-12-11 handoff — SCSFONT is confirmed English Latin bank; battle caller still open
+
+- Correction saved in `docs/SCSFONT_ASCII_LOOKUP_CORRECTION_2026-12-11.md`: all 52 A–Z/a–z resolve to nonzero SCSFONT glyph IDs; all 52 resolve to blank glyph ID 0 in W_FONT. This is based on the original EXE remap table at VA 0x8005A8C8 / file offset 0x4B0C8 and the original EPICA ID5/ID6 lookup tables.
+- Full 87-character comparison CSV: `ascii_font_lookup_comparison.csv`, SHA-256 `8506c728c14bf596f64b4d0e1ff9e2426f8ed2c8d51666027e2dce08d1074c85`.
+- Retract the earlier W_FONT-as-English-battle-font inference. W_FONT's Latin A–Z/a–z are blank through the standard ASCII route. SCSFONT is the confirmed English letter bank.
+- **Next:** trace EXE SCSFONT renderer calls into parent screen/state routines; find the battle-context path and references to labels such as HP/AP/TP, WEP/DEF/AGL/DEX/POW/BAS. Map the exact strings and calls to SCSFONT parser/glyph lookup; preserve Resource-6 W_FONT metadata separately.
+- Continue from latest main after commit verification. No source binary/assets modified.
