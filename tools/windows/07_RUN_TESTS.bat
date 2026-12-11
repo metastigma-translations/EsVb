@@ -11,9 +11,11 @@ if errorlevel 1 (
   pause
   exit /b 1
 )
+%PY% -m unittest discover -s "tools\epica\tests" -v
+if errorlevel 1 goto :fail
 %PY% -m unittest discover -s "tools\japanese\tests" -v
 if errorlevel 1 goto :fail
-echo OK: regression tests passed.
+echo OK: all EPICA and Japanese text tests passed.
 pause
 exit /b 0
 :fail
