@@ -4553,3 +4553,15 @@ Local full-original integration was also rerun: one variable-length ID482 string
 - Aggregate remains 75.5%; VAB/SEQ remains 70.8%. No glyph/font assets, atlases, or game binaries changed.
 - Next: classify public file-operation wrappers and trace the file-list/delete/format paths while maintaining a separate search for the pump's caller.
 
+
+
+## 2026-12-11 handoff — public Memory Card operation map verified from original EXE
+
+- Original `SLPS_014.65` re-extracted from the Library source archive; SHA-256 `c36a188db515e05cbd86a70b61e787276edfdbcc234e5783dffb7795ba24782a`.
+- BIOS wrapper stubs are documented in audit §7.29.1: B(32h) open at 0x80052630; B(33h) lseek at 0x80052640; B(34h) read at 0x80052650; B(35h) write at 0x80030D10; B(36h) close at 0x80052660; B(41h) format at 0x80052670; B(42h) firstfile2 at 0x80052940; B(43h) nextfile at 0x80052680; B(45h) erase at 0x80052690; A(ABh)/A(ACh) at 0x80052950/0x80052960.
+- Public request edges: 0x80015D64→0x800519B8 read; 0x80015DB4→0x80051BE0 write; 0x80015C6C→0x80052138 open/create probe; 0x80015CA8 and 0x80015D28→0x80051E08 directory enumeration; 0x80015C90→0x800522A4 erase; 0x80015C40→0x800523C0 format.
+- Directory enumeration calls firstfile2 through 0x800526A0→0x80052814→0x80052940 and subsequent B(43h) nextfile at 0x80051F48. Directory records are copied in 40-byte units; field meanings remain open.
+- **Open:** caller-visible return status semantics; global 0x8007BCC8 indirect entry callback; completion pump 0x8005254C invocation path.
+- **Next:** trace 0x8007BCC8 writer/consumer and classify public status returns. Continue a separate call-path search for 0x8005254C.
+- Progress remains 75.5% aggregate / 70.8% VAB-SEQ. No font/glyph work was performed.
+

@@ -1039,3 +1039,56 @@ A scan of the original EXE found eleven direct calls to enqueue helper 0x800529E
 
 The producer map confirms the LIFO stack is used by Memory Card status, read, and write operations, with orchestration callbacks enqueueing subordinate workers as they advance. It does not establish a separate invocation source for the outer pump 0x8005254C; that remains an explicit open item.
 
+
+
+### 7.29 Public Memory Card file API wrappers and directory operations
+
+This checkpoint maps the user-facing EXE wrappers to the internal asynchronous workers and BIOS file operations. All addresses below were decoded from the original `SLPS_014.65` in the supplied archive; its SHA-256 is `c36a188db515e05cbd86a70b61e787276edfdbcc234e5783dffb7795ba24782a`.
+
+#### 7.29.1 BIOS wrapper stubs
+
+The small MIPS stubs load BIOS table base A0h/B0h into T2, jump through T2, and place the BIOS function number in T1 in the JR delay slot:
+
+| EXE entry | BIOS call | Verified role |
+|---|---:|---|
+| 0x80052630 | B(32h) | `open(filename, accessmode)` |
+| 0x80052640 | B(33h) | `lseek(fd, offset, seektype)` |
+| 0x80052650 | B(34h) | `read(fd, dst, length)` |
+| 0x80030D10 | B(35h) | `write(fd, src, length)` |
+| 0x80052660 | B(36h) | `close(fd)` |
+| 0x80052670 | B(41h) | `format(devicename)` |
+| 0x80052940 | B(42h) | `firstfile2(filename, direntry)` |
+| 0x80052680 | B(43h) | `nextfile(direntry)` |
+| 0x80052690 | B(45h) | `erase(filename)` |
+| 0x80052950 | A(ABh) | `_card_info(port)` |
+| 0x80052960 | A(ACh) | `_card_load(port)` |
+
+The B-function names are cross-checked against the PSX BIOS file-function reference: https://psx-spx.consoledev.net/ps1/kernelbios/file-functions/ . The lower-level A(ABh/ACh) assignments are cross-checked against the BIOS memory-card reference: https://psx-spx.consoledev.net/ps1/kernelbios/ .
+
+#### 7.29.2 Public wrapper → worker edges
+
+Direct JAL sites in the original executable establish the following call graph:
+
+| Public EXE entry/callsite | Internal target | Confirmed operation |
+|---|---:|---|
+| 0x80015D64 | 0x800519B8 | submits file-read request |
+| 0x80015DB4 | 0x80051BE0 | submits file-write request |
+| 0x80015C58 → 0x80015C6C | 0x80052138 | file-open probe / optional create-mode retry |
+| 0x80015CA8 and 0x80015D28 | 0x80051E08 | directory enumeration |
+| 0x80015C84 → 0x80015C90 | 0x800522A4 | file deletion |
+| 0x80015C38 → 0x80015C40 | 0x800523C0 | device/file-system format request |
+
+- Read request 0x800519B8 stores request state 3, records the caller's filename/buffer/length/offset parameters in the C068 block, then enqueues orchestrator 0x80051AD8. The orchestrator queues the shared status worker 0x80051028, opens with B(32h) mode 0x8001, queues read worker 0x80051694, then closes with B(36h).
+- Write request 0x80051BE0 stores request state 4 and records the corresponding arguments, then queues orchestrator 0x80051D00. It follows the same open/close structure and queues write worker 0x80051880.
+- File-open probe 0x80052138 first attempts B(32h) with mode 0; if that does not return a valid descriptor, it retries with a mode formed as `(caller_arg << 16) | 0x0200`. Successful descriptors are closed using B(36h). The precise caller-visible meaning of all status values returned by this wrapper remains open.
+- Directory worker 0x80051E08 prepares a search entry using helper 0x800526A0, whose first-search path reaches B(42h) through helper 0x80052814/0x80052940. Subsequent entries are fetched through B(43h) at 0x80051F48. The worker copies 40-byte directory records into the caller's output buffer and updates the result count. The semantic names of all record fields remain open.
+- Delete worker 0x800522A4 calls B(45h) at 0x80052324, then checks the corresponding asynchronous completion/event state before returning.
+- Format worker 0x800523C0 calls B(41h) at 0x80052408 and checks the lower-level event group before returning.
+
+#### 7.29.3 Boundary and next trace
+
+**Confirmed:** all BIOS stub numbers in §7.29.1; direct public call edges in §7.29.2; read/write orchestrator and worker connections; firstfile2/nextfile directory enumeration; erase and format callsites.
+
+**Open:** all caller-visible status-code meanings for the public wrappers; semantic names and exact byte layout of the 40-byte directory record; how the special firstfile2 path installs/uses the indirect entry callback at global 0x8007BCC8; and the invocation path for completion pump 0x8005254C.
+
+A bounded code-pointer formation scan for 0x8005254C found only the registration argument at 0x80050F5C–0x80050F68. It found no direct JAL to 0x8005254C and no additional LUI+ADDIU/ORI code-pointer construction. The only hardware DICR dispatcher already identified (0x80042A2C) still processes indexes 0–6, while the request setup registers the pump at software slot 7. Do not claim that the DICR dispatcher invokes it.

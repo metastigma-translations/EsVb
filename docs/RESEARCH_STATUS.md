@@ -4825,3 +4825,15 @@ The previous open item concerning the writer of `0x8006BCA8` is closed by the or
 - Overall aggregate remains 75.5%; VAB/SEQ remains 70.8%. This checkpoint adds detail inside the existing asynchronous Memory Card task and does not change the weighted completion denominator.
 - No font/glyph files, texture atlases, or game binaries changed.
 - Next: trace the public callers of 0x800519B8/0x80051BE0 and the file-list/delete/format paths; continue the bounded search for 0x8005254C's actual dispatch route.
+
+
+## 2026-12-11 checkpoint — public Memory Card file operations
+
+- Re-extracted the original `SLPS_014.65` from the supplied `Epica Stella (Japan).zip`; SHA-256 verified as `c36a188db515e05cbd86a70b61e787276edfdbcc234e5783dffb7795ba24782a`.
+- Decoded BIOS stubs and confirmed B(32h/33h/34h/35h/36h), B(41h/42h/43h/45h), A(ABh), and A(ACh) wrappers at the exact addresses recorded in audit §7.29.1.
+- Mapped public call edges: 0x80015D64→read submitter 0x800519B8; 0x80015DB4→write submitter 0x80051BE0; 0x80015C6C→open/create probe 0x80052138; 0x80015CA8/0x80015D28→directory worker 0x80051E08; 0x80015C90→erase worker 0x800522A4; 0x80015C40→format worker 0x800523C0.
+- The directory worker uses B(42h) firstfile2 and B(43h) nextfile; it copies 40-byte entries to the caller. The erase/format workers call B(45h)/B(41h). Caller-visible status semantics and directory record fields remain open.
+- The Memory Card event and async-file findings in §7.27 are now cross-checked against the original executable, not only inherited documentation. The enqueue call map in §7.28 was also re-counted from raw JAL instructions: exactly eleven direct calls to 0x800529E0.
+- Overall aggregate remains 75.5%; VAB/SEQ remains 70.8%. No denominator changes.
+- No font/glyph assets, texture atlases, or game binaries were changed.
+- **Next:** trace global 0x8007BCC8 and the directory entry callback contract; map the public return statuses; independently continue the search for the runtime invocation source of 0x8005254C.
