@@ -9356,3 +9356,11 @@ Local full-original integration was also rerun: one variable-length ID482 string
 - Two calls (`0x8007A064`, `0x8007B97C`) use `%s` and fetch string pointers from the runtime table rooted at `0x8009763C`; `0x8007C5E0` passes an array element loaded by `lw a0,0(s2)`.
 - Additional formats and evidence are recorded in `docs/BATTLE_ASCII_RENDERER_CALLSITE_AUDIT_2026-12-12.md`. `NOW LOADING` is not counted as battle UI without screen-flow proof.
 - **Next:** trace the producer/writers of `0x8009763C`, recover the `s2` string pointer array used at `0x8007C5E0`, then establish screen state ownership. Keep dynamic strings open and avoid committing a guessed glyph map.
+
+
+## 2026-12-12 handoff — six dynamic battle stat labels decoded
+
+- Both `%s` sites `0x8007A064` and `0x8007B97C` select a pointer from Resource-1 table VA `0x8009763C` using a stack-derived offset.
+- Six exact table entries are now confirmed: `BAS`, `POW`, `DEX`, `AGL`, `DEF`, `WEP`; addresses/order are recorded in the battle ASCII renderer audit note.
+- This is a label list, not unit names. Keep the final Russian abbreviation choice open; don't derive Cyrillic glyphs from these English source abbreviations.
+- **Next:** recover the pointer array loaded through `lw a0,0(s2)` at `0x8007C5E0`, and determine its full set of strings.
