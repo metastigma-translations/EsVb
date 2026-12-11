@@ -5,6 +5,11 @@ chcp 65001 >nul
 set "PY=py -3"
 py -3 --version >nul 2>nul
 if errorlevel 1 set "PY=python"
+if not exist "tools\epica\unpack_resource_lzss.py" (
+  echo ERROR: не найден декодер внутреннего LZSS. Сначала выполни PREPARE_TOOLS.bat.
+  pause
+  exit /b 1
+)
 if not exist "tools\japanese\dump_lzss_dialogue.py" (
   echo ERROR: не найден дампер японского текста после LZSS.
   pause
