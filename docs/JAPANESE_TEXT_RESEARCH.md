@@ -472,113 +472,77 @@ The new archive is CP932_Russian_Font_Photoshop_Pack_FULLGRID_WIDE15.zip.
 - SHA-256: b3562ead154805213b9a1d9ef66a240a48c51450950191d621a5184be491bb0b.
 
 This supersedes CP932_Russian_Font_Photoshop_Pack_FULLGRID.zip and every earlier geometry version. Only use the FULLGRID_WIDE15 archive. The CP932 66-letter target map and post-Photoshop importer are unchanged. Real Russian glyph artwork and in-game rendering are still pending.
+## 13. Corrected checkpoint 2026-12-11 — resources 481–487 have inner LZSS
 
+### Correction of the previous raw classification
 
-## 13. Checkpoint 2026-12-11 — причина пропуска текстового семейства ID481–487
+The earlier conclusion that IDs481–487 were uncompressed raw resources was wrong. The EPICA container manifest's raw label only meant the outer container extractor had no matching outer codec preset. The payload itself contains a second, resource-level LZSS stream. The previous CP932 fragment scan was therefore operating on compressed LZSS tokens; its output was not a dialogue dump and is withdrawn.
 
-### Подтверждено на оригинальном EPICA.BIN
+ID482 confirms the missed layer directly. Its compressed payload begins:
 
-Оригинальный контейнер из предоставленного архива распакован повторно в чистый рабочий каталог через `epica_tool.py` версии 1.0.1. Проверены directory manifest и извлечённые файлы `resources/0481.bin`–`resources/0487.bin`.
+    02 2C BB C0 DC 02 00 00 C0 0A 00 00 00 8C 27 00 ...
 
-Все семь ресурсов имеют `codec: raw`; для каждого `stored_size == decoded_size`, а `stored_sha256 == decoded_sha256`. Следовательно, внешний LZSS-декодер к этой группе неприменим и не является причиной отсутствия текста. Размеры:
+Decoding the first four output bytes gives a dynamic header size of 0x2C. The decoded header contains ten ascending LE32 segment boundaries, with final boundary 0x41840. Decoding exactly to 0x41840 consumes the complete 176,823-byte compressed resource. The first Japanese text then appears at decoded offset 0x338.
 
-| ID | Размер (bytes) | SHA-256 |
-|---:|---:|---|
-| 481 | 174,533 | `344763576362a4cbc06a492fd60bbcae7731761918cdb5406319255cadfd0ef8` |
-| 482 | 176,823 | `d1cf8a5944e5928acb4ee5c3e5860f467f6a34bbf50cd515f33caef0d5ed2ed1` |
-| 483 | 129,670 | `1a956e01245d759b32e4ed391bf3aa1bfa8989368828016eafd0218a050fee85` |
-| 484 | 146,987 | `095a525315cdcb0b48dcec17680882a2334530ef24e5a7bdecd760be6fdbb903` |
-| 485 | 244,880 | `5e76aa2d1f6749eae41c01d24774a24befb2b4219e63a1c5016aa5e044ab4795` |
-| 486 | 134,453 | `a67d8958666cf1029688d4b52d576c2825958bfcf092a1b61749edde63a115f9` |
-| 487 | 171,109 | `d92c10420fe9a97b6a77478efa9bd67dc1173f20955b51c598d0603b2f97268f` |
+### Corrected resource LZSS detection
 
-### Почему действующий dumper не выдаёт записи
+Added tools/epica/unpack_resource_lzss.py. It does not depend on the initial compressed token bytes or a magic signature. It accepts a resource only if the decoded dynamic header is sane and self-consistent, all segment boundaries are strictly increasing, the last boundary is within a size limit, a full decode matches the header-only decode, and the LZSS decoder consumes every compressed byte exactly.
 
-Причина установлена на двух уровнях:
+On the supplied original Japanese EPICA.BIN, this strict test identifies **192 inner-LZSS resources**. The resource ID set is pinned in the helper as a regression guard. Their aggregate payload sizes are 22,493,242 compressed bytes and 30,603,556 decoded bytes.
 
-1. `tools/windows/04_DUMP_ALL_TEXT.bat` запускает только три валидатора/дампера: BE16 ID357–408, event-BE16 ID120–175 и вложенный LE32/LE16 набор из 26 ID. Диапазон 481–487 в этих вызовах отсутствует. `03_SCAN_JAPANESE.bat` выполняет отдельную инвентаризацию, но инвентаризация не создаёт редактируемые записи.
-2. Это не один из трёх поддерживаемых форматов. Для ID482 проверено:
-   - `parse_be16_prefixed_bank`: первые BE16 `0x022C` дают предполагаемую таблицу из 278 указателей; проверка отклоняет её с `pointer table is not strictly increasing`.
-   - `parse_event_be16_bank`: видит marker `0x022C`, тогда как формат B требует `0x0004`; отклоняет с `unexpected event header marker: 0x022c`.
-   - `parse_nested_le32_le16_bank`: первые четыре байта читаются как LE32 `0xC0BB2C02`, что превышает размер ресурса и отклоняется как `invalid outer directory byte count`.
+### Actual decoded output for 481–487
 
-Соседи 481–487 также не проходят текущие три парсера. Их первые BE16 равны соответственно `0x0228, 0x022C, 0x0220, 0x0230, 0x0240, 0x0220, 0x0230`; event-парсер отклоняет каждый по marker, вложенный LE32 — по неправдоподобному размеру директории, а обычный BE16-парсер — по нарушению строгого порядка указателей.
+| ID | Compressed bytes | Decoded bytes | Header | Segments | Japanese text runs | First decoded text |
+|---:|---:|---:|---:|---:|---:|---|
+| 481 | 174,533 | 201,792 | 0x28 | 9 | 95 | ランディ @ 0x266 |
+| 482 | 176,823 | 268,352 | 0x2C | 10 | 177 | レジーナ @ 0x338 |
+| 483 | 129,670 | 189,432 | 0x20 | 7 | 41 | フォークナー @ 0x1C2 |
+| 484 | 146,987 | 178,724 | 0x30 | 11 | 146 | ジュリエ @ 0x476 |
+| 485 | 244,880 | 376,012 | 0x40 | 15 | 253 | ランディ @ 0x770 |
+| 486 | 134,453 | 220,656 | 0x20 | 7 | 59 | フォークナー @ 0x1BE |
+| 487 | 171,109 | 306,016 | 0x30 | 11 | 121 | カモーシュ @ 0x18C |
+| **Total** | **1,178,456** | **1,632,220** | — | — | **892** | — |
 
-### Текст физически присутствует
+ID482 first decoded dialogue:
 
-Строгий сканер `strict_runs()` выделяет только непрерывные CP932-последовательности, разделённые любым байтом вне его токен-маски. По фактическим распакованным данным:
+    レジーナ
+    「災難だったね。
+    ジュリエ
+    「私はアバロン公国軍の
+    　ジュリエと申します。
+    レジーナ
+    「私はレジーナ。よろしくね！
+    ランディ
+    「アバロンって言うと王国と
+    　同盟を結んで帝国と戦ってる
 
-| ID | CP932-фрагментов | Максимум байт в одном фрагменте | Phrase-like runs |
-|---:|---:|---:|---:|
-| 481 | 6,459 | 19 | 0 |
-| 482 | 6,255 | 21 | 0 |
-| 483 | 3,905 | 20 | 0 |
-| 484 | 4,970 | 18 | 0 |
-| 485 | 7,749 | 18 | 2 |
-| 486 | 4,377 | 20 | 2 |
-| 487 | 5,948 | 19 | 0 |
+ID481 first decoded dialogue:
 
-Например, в ID482 по смещению `0x295` есть CP932-последовательность `90 5C 82 B5 82 DC 82 B7`, декодируемая как `申します`. На `0x24E` находится `83 8C 83 57 81 5B` (`レジー`). Между читаемыми фрагментами встречаются нулевые байты и другие управляющие/структурные значения; сканер разрывает последовательность на границах этих байтов. Число найденных фрагментов поэтому не является числом диалоговых строк.
+    ランディ
+    「いつまでたってもけいこばかり！
+    「俺も強くなった事だし
+    　もういいじゃないか！
 
-### Вывод и граница доказанного
+### Japanese dumper correction
 
-**Подтверждено:** ID481–487 — отдельное, пока не описанное семейство структурированных raw-ресурсов с CP932-текстом, перемешанным с бинарными/управляющими данными. Оно исключено из текущего режима dump не из-за ошибки распаковки или неправильной кодировки, а потому что для него нет парсера записей/команд. Текущий regex-сканер показывает фрагменты, но не восстанавливает сообщения.
+Added tools/japanese/dump_lzss_dialogue.py. It requires the postprocessed manifest and extracts CP932 strings only from fully decoded segments. It writes JSON/TXT and summary.csv. For the 481–487 set the output contains 892 Japanese strings. Running the option --all-resource-lzss on all 192 validated resources yields 16,349 Japanese text runs; all 192 resources contain at least one Japanese text run.
 
-**Пока открыто:** смысл заголовка `02 xx BB C0`, границы таблиц/сегментов, кодировка указателей, грамматика команд и правила склейки CP932-частей в полноценные строки. Наличие отдельных читаемых фрагментов не доказывает, что каждый фрагмент — самостоятельная строка. Вставку/пересборку ID481–487 не включать до восстановления указателей и команд и до no-op/round-trip теста.
+The штатный flow is now:
 
-**Следующий точный шаг:** сопоставить общие сигнатуры и границы структур в 481–487, проверить гипотезы о локальных таблицах смещений по фактическим целям, затем найти в PS-X EXE загрузчик/потребителей этой группы. Сохранять каждую подтверждённую структуру и тестовый пример до перехода к следующей.
+1. tools/windows/02_UNPACK_EPICA.bat runs the outer EPICA unpacker and then the new resource-level LZSS decoder.
+2. tools/windows/04_DUMP_ALL_TEXT.bat rechecks the second stage, runs the unchanged A/B/C pointer-bank workflows, and writes the actual dialogue dump to dumps_D_lzss_dialogue.
 
-## 14. Checkpoint 2026-12-11 — Japanese fragment dumper for IDs481–487 implemented
+The previous dump_jp_fragments.py / dumps_D_fragments route was removed. It must not be used or cited as a fix.
 
-### What was fixed
+### Verification
 
-The three verified pointer-bank formats remain unchanged. IDs481–487 are not added to BE16/event/nested pointer allowlists because their mixed script/control structure has not been decoded. Instead, a separate read-only CP932 fragment dumper was added:
+- Dynamic-header detection on the original EPICA work directory: 192 resources.
+- Decoded Japanese text output for IDs481–487: 892 strings.
+- All-192 text pass: 16,349 strings.
+- No-op pack of the full EPICA work directory: packer detected no changes and copied the original EPICA.BIN byte-for-byte; source and rebuilt SHA-256 both `cc3ad5580d3705cf428abd9058a35ffab08f8f61a61d2399e48874c789b5236e`.
+- New local tests: 2 resource-LZSS tests and 3 Japanese dialogue-dumper tests passed; the existing A/B/C Japanese pointer-bank tests also pass.
+- GitHub Actions workflow for Linux and Windows added for the new LZSS and dialogue-dump tests.
 
-- Source: \`tools/japanese/dump_jp_fragments.py\`.
-- Tests: \`tools/japanese/tests/test_fragment_script_dump.py\`.
-- Main BAT workflow: \`tools/windows/04_DUMP_ALL_TEXT.bat\` now creates \`dumps_D_fragments\` after the existing A/B/C dumps.
-- Preparation check: \`tools/windows/PREPARE_TOOLS.bat\` verifies that the fragment dumper is present.
-- CI: \`.github/workflows/japanese-fragment-dump.yml\` runs the new regression tests on Ubuntu and Windows.
+### Remaining open work
 
-### Actual run on the original Japanese EPICA resources
-
-Command:
-
-\`\`\`bat
-py -3 tools\\japanese\\dump_jp_fragments.py --workdir EPICA_work --output-dir dumps_D_fragments --start 481 --end 487 --context-bytes 12
-\`\`\`
-
-Results from the actual original resource files:
-
-| ID | All CP932 candidates | Exported by default | Likely | Possible | Weak / omitted |
-|---:|---:|---:|---:|---:|---:|
-| 481 | 28,526 | 1,324 | 1 | 1,323 | 27,202 |
-| 482 | 31,330 | 934 | 0 | 934 | 30,396 |
-| 483 | 18,401 | 860 | 1 | 859 | 17,541 |
-| 484 | 25,820 | 785 | 0 | 785 | 25,035 |
-| 485 | 40,362 | 1,526 | 0 | 1,526 | 38,836 |
-| 486 | 22,833 | 822 | 0 | 822 | 22,011 |
-| 487 | 29,956 | 1,219 | 0 | 1,219 | 28,737 |
-| **Total** | **197,228** | **7,470** | **2** | **7,468** | **189,758** |
-
-"Likely", "possible", and "weak" are heuristic candidate categories, not semantic proof that a fragment is dialogue. The default JSON/TXT includes non-weak candidates; the summary still reports the full candidate count. Pass \`--include-weak\` to export the short and half-width candidates too.
-
-### What each dump preserves
-
-Each resource produces a JSON and TXT file plus one \`summary.csv\` for the whole range. Every exported fragment has:
-- exact start/end offsets and byte length;
-- decoded CP932 candidate text and original raw HEX;
-- Hiragana/Katakana/Kanji/punctuation counts and heuristic category;
-- raw context before/after;
-- the exact bytes between it and the previous exported fragment.
-
-JSON also keeps source size and SHA-256. Bytes belonging to omitted weak candidates are folded into the following exported fragment's \`gap_before_hex\`; the final unconsumed bytes are in \`trailing_gap_hex\`. A regression test reconstructs the source exactly from these fields. This is intentionally a candidate viewer, not a string-table parser.
-
-### Validation
-
-- New fragment-dumper tests: **6/6 passed**.
-- Existing local Japanese dumper tests plus new tests: **18/18 passed**.
-- Actual source run: **7/7 resources processed**, 7,470 default-export candidates from 197,228 total CP932 candidates.
-- Resource 482 examples are found at their original offsets: \`0x295\` = \`申します\`, \`0x2CC\` = \`王国と\`, \`0x2D7\` = \`盟を結\`.
-
-**Remaining open:** command/control grammar, record boundaries, text-fragment joining, and executable consumers. No insertion or repacking is enabled for 481–487. The Japanese LZSS/resource decoding profile is unchanged.
+The inner LZSS layer and Japanese dialogue extraction are now decoded. The script command grammar and a safe reverse builder for changed text segments are not yet implemented. IDs481–487 remain read-only for insertion until command opcodes, non-text payloads, and pointer/segment update rules are understood. The existing A/B/C inserters were not changed.
