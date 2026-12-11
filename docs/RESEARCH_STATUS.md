@@ -5074,3 +5074,13 @@ The previous open item concerning the writer of `0x8006BCA8` is closed by the or
 - **Confirmed:** six dynamic stat labels. **Open:** selected ordering per UI mode and the separate string-pointer array at `0x8007C5E0`.
 - No game resources, original glyphs, or atlas pixels changed. Research percentage unchanged.
 - **Next:** trace the `s2` pointer array used at `0x8007C5E0`, then identify translation labels and their exact uppercase character union.
+
+
+## 2026-12-12 checkpoint — indirect AP/TP/HP array and percent output
+
+- The indirect call loop at 0x8007C5E0 iterates exactly three pointers beginning at Resource-1 VA 0x80097738: AP, TP, HP. It advances the pointer by four bytes and stops at count 3.
+- Renderer 0x80081060 explicitly turns %% into one literal percent byte; %2d%% therefore displays a percent sign. The ID7 ASCII % tile at codepoint 0x25, UV (40,184), is visibly nonblank and **must remain untouched**.
+- Exact pointer values, call-loop evidence and renderer branch addresses are in docs/BATTLE_ASCII_RENDERER_CALLSITE_AUDIT_2026-12-12.md.
+- **Open:** parent-state ownership of the wider caller groups, including the NOW LOADING call at 0x80079BF0; final Russian translation labels and resulting Cyrillic union remain to be established.
+- No EXE/EPICA/font/atlas pixels changed. Overall research percentage unchanged.
+- **Next:** map the parent function/state for 0x80079BF0 and the remaining renderer caller groups; then construct a translation-first string inventory with width constraints.
