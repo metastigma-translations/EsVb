@@ -5064,3 +5064,13 @@ The previous open item concerning the writer of `0x8006BCA8` is closed by the or
 - **Open:** decode the runtime pointer table, the `s2` string-pointer array, and the parent screen/state for all caller groups. The final glyph list remains deferred until the actual Russian text is known.
 - No EXE/EPICA/resource/glyph/atlas bytes changed. Overall research percentage unchanged.
 - **Next:** trace writes/initializers and consumers of `0x8009763C`, then recover the array passed at `0x8007C5E0`.
+
+
+## 2026-12-12 checkpoint — dynamic %s calls resolve to stat-label table
+
+- Runtime Resource-1 VA `0x8009763C` (overlay offset `0x2B884`) is a six-entry pointer table, not a character-name table.
+- Both dynamic `%s` renderer sites (`0x8007A064`, `0x8007B97C`) select from this table using caller stack-derived offsets.
+- Confirmed table values: `BAS`, `POW`, `DEX`, `AGL`, `DEF`, `WEP`. Their exact pointer addresses and order are documented in `docs/BATTLE_ASCII_RENDERER_CALLSITE_AUDIT_2026-12-12.md`.
+- **Confirmed:** six dynamic stat labels. **Open:** selected ordering per UI mode and the separate string-pointer array at `0x8007C5E0`.
+- No game resources, original glyphs, or atlas pixels changed. Research percentage unchanged.
+- **Next:** trace the `s2` pointer array used at `0x8007C5E0`, then identify translation labels and their exact uppercase character union.
