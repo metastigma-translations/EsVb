@@ -138,7 +138,7 @@ def insert_resources(workdir: Path, dump_dir: Path, output_workdir: Path, encodi
                 raise RuntimeError(f"ID{rid:03d}: rebuilt pointer/segment count differs")
             for expected, actual in zip(records, checked["records"]):
                 wanted = str(expected["translation"])
-                if actual["text"] != wanted:
+                if jp.encode_game_text(actual["text"], encoding) != jp.encode_game_text(wanted, encoding):
                     raise RuntimeError(f"ID{rid:03d} record {expected.get('index')}: inserted text mismatch")
             (output_workdir / "resources" / source.name).write_bytes(rebuilt)
             total += checked["pointer_count"]
@@ -169,7 +169,7 @@ def verify_resources(workdir: Path, dump_dir: Path, encoding: str = "cp932"):
             raise ValueError(f"ID{rid:03d}: pointer/segment count differs after pack/re-extract")
         for record, rebuilt in zip(expected["records"], actual["records"]):
             text = str(record.get("translation", record.get("text", "")))
-            if rebuilt["text"] != text:
+            if jp.encode_game_text(rebuilt["text"], encoding) != jp.encode_game_text(text, encoding):
                 raise ValueError(f"ID{rid:03d} record {record.get('index')}: packed translation mismatch")
             changed += text != str(record.get("text", ""))
         total += actual["pointer_count"]

@@ -11,6 +11,7 @@ for %%D in (dumps_A dumps_B dumps_C dumps_D_lzss_nested) do (
   if not exist "%%D" ( echo ERROR: нет %%D. Сначала сделай дампы. & pause & exit /b 1 )
 )
 if not exist "tools\japanese\lzss_nested_text.py" ( echo ERROR: нет адаптера существующего LE32/LE16 inserter. & pause & exit /b 1 )
+if not exist "tools\japanese\jp_text_tool.py" ( echo ERROR: сначала запусти PREPARE_TOOLS.bat. & pause & exit /b 1 )
 for %%D in (EPICA_work_A EPICA_work_AB EPICA_work_ABC EPICA_work_ABCD) do (
   if exist "%%D" ( echo ERROR: %%D уже существует; переименуй его. & pause & exit /b 1 )
 )
@@ -21,6 +22,8 @@ if errorlevel 1 (
   pause
   exit /b 1
 )
+%PY% "tools\japanese\patch_ascii_compat.py"
+if errorlevel 1 goto :fail
 echo === Вставка A: BE16 ID357-408 ===
 %PY% "tools\japanese\jp_text_tool.py" insert-be16-range --workdir "EPICA_work" --dump-dir "dumps_A" --output-workdir "EPICA_work_A" --start 357 --end 408
 if errorlevel 1 goto :fail

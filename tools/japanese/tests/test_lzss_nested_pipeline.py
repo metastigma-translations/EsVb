@@ -32,6 +32,24 @@ def make_nested_lzss_decoded():
 
 
 class InnerLzssNestedPipelineTests(unittest.TestCase):
+    def test_ascii_space_and_exclamation_map_to_existing_cp932_glyph_slots(self):
+        actual = pipeline.jp.encode_game_text("A B!")
+        self.assertEqual(actual, bytes.fromhex("41 81 40 42 81 49"))
+
+    def test_only_ascii_space_and_exclamation_are_remapped(self):
+        source = "A B!,.:;?-'()"
+        expected = "A　B！,.:;?-'()".encode("cp932")
+        self.assertEqual(pipeline.jp.encode_game_text(source), expected)
+
+    def test_cyrillic_and_ascii_punctuation_remain_supported(self):
+        source = "Ёж: всё готово! Регина"
+        expected = "Ёж:　всё　готово！　Регина".encode("cp932")
+        self.assertEqual(pipeline.jp.encode_game_text(source), expected)
+
+    def test_non_cp932_encoding_is_not_transformed(self):
+        source = "A B!"
+        self.assertEqual(pipeline.jp.encode_game_text(source, "utf-8"), source.encode("utf-8"))
+
     def setUp(self):
         self.temp = tempfile.TemporaryDirectory()
         self.root = Path(self.temp.name)
@@ -62,7 +80,7 @@ class InnerLzssNestedPipelineTests(unittest.TestCase):
         dump_path = dumps / "0482.json"
         dump = json.loads(dump_path.read_text(encoding="utf-8"))
         old_next = dump["records"][1]["relative_offset"]
-        translation = "LONGER TRANSLATED TEXT"
+        translation = "LONGER TRANSLATED! TEXT"
         dump["records"][0]["translation"] = translation
         dump_path.write_text(json.dumps(dump, ensure_ascii=False), encoding="utf-8")
 
@@ -72,9 +90,16 @@ class InnerLzssNestedPipelineTests(unittest.TestCase):
         self.assertEqual(report["changed_record_count"], 1)
         rebuilt = (inserted / "resources" / "0482.bin").read_bytes()
         parsed = pipeline.jp.parse_nested_le32_le16_bank(rebuilt)
-        self.assertEqual(parsed["records"][0]["text"], translation)
+        self.assertEqual(
+            pipeline.jp.encode_game_text(parsed["records"][0]["text"]),
+            pipeline.jp.encode_game_text(translation),
+        )
+        self.assertEqual(
+            pipeline.jp.encode_game_text(parsed["records"][0]["text"]),
+            bytes.fromhex("4c 4f 4e 47 45 52 81 40 54 52 41 4e 53 4c 41 54 45 44 81 49 81 40 54 45 58 54"),
+        )
         self.assertEqual(parsed["records"][1]["relative_offset"],
-                         old_next + len(translation.encode("cp932")) - 1)
+                         old_next + len(pipeline.jp.encode_game_text(translation)) - 1)
         self.assertEqual(rebuilt[parsed["outer_offsets"][1]:parsed["outer_offsets"][2]], b"OPAQUE-SEG")
 
         # A fresh unpack refreshes the decoded hash and LE32 boundary metadata.
@@ -113,7 +138,10 @@ class InnerLzssNestedPipelineTests(unittest.TestCase):
         self.assertEqual(report["changed_record_count"], 1)
         rebuilt = (inserted / "resources" / "0482.bin").read_bytes()
         parsed = pipeline.jp.parse_nested_le32_le16_bank(rebuilt)
-        self.assertEqual(parsed["records"][0]["text"], translation)
+        self.assertEqual(
+            pipeline.jp.encode_game_text(parsed["records"][0]["text"]),
+            pipeline.jp.encode_game_text(translation),
+        )
 
     def test_only_translation_field_may_be_changed(self):
         dumps = self.root / "dumps"

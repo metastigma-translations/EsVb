@@ -2,6 +2,9 @@
 setlocal
 cd /d "%~dp0..\.."
 chcp 65001 >nul
+set "PY=py -3"
+py -3 --version >nul 2>nul
+if errorlevel 1 set "PY=python"
 if exist "tools\epica\epica_tool.py" if exist "tools\japanese\jp_text_tool.py" goto :extract_done
 if not exist "tools\EPICA_Unpacker.zip" (
   echo ERROR: не найден tools\EPICA_Unpacker.zip.
@@ -22,6 +25,8 @@ if not exist "tools\epica\unpack_resource_lzss.py" goto :fail
 if not exist "tools\japanese\jp_text_tool.py" goto :fail
 if not exist "tools\japanese\dump_lzss_dialogue.py" goto :fail
 if not exist "tools\japanese\lzss_nested_text.py" goto :fail
+%PY% "tools\japanese\patch_ascii_compat.py"
+if errorlevel 1 goto :fail
 echo OK: EPICA tools, LZSS decode/recode и вложенный JP inserter готовы.
 pause
 exit /b 0
