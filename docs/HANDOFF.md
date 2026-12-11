@@ -9364,3 +9364,11 @@ Local full-original integration was also rerun: one variable-length ID482 string
 - Six exact table entries are now confirmed: `BAS`, `POW`, `DEX`, `AGL`, `DEF`, `WEP`; addresses/order are recorded in the battle ASCII renderer audit note.
 - This is a label list, not unit names. Keep the final Russian abbreviation choice open; don't derive Cyrillic glyphs from these English source abbreviations.
 - **Next:** recover the pointer array loaded through `lw a0,0(s2)` at `0x8007C5E0`, and determine its full set of strings.
+
+
+## 2026-12-12 handoff — preserve percent glyph and trace the loading call
+
+- The string-pointer loop at 0x8007C5E0 has exactly three values: AP, TP, HP (0x80097738/3C/40).
+- Renderer handling of %% emits one visible %; codepoint 0x25 uses a nonblank existing ID7 tile at UV (40,184). Preserve it.
+- The 52 direct-call inventory is complete for direct JALs. All discovered dynamic text sources are currently stat labels and AP/TP/HP, not names.
+- **Next:** inspect function/state ownership of 0x80079BF0 (NOW LOADING) and categorize the other callsite clusters; establish actual Russian translation strings/abbreviations before assigning Cyrillic tiles.
