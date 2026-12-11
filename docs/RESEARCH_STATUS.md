@@ -4746,3 +4746,23 @@ Next:
 1. Implement a separate alternate/ENG profile with the +0x24 output-size rule and optional single-zero tail.
 2. Add all 13 IDs to the profile's nested text path and emit JSON dumps for the 388 records.
 3. Trace the font/glyph map, then implement/test insertion only after its mapping is proven.
+
+
+## 2026-12-11 continuation — alternate ENG decode/dump tool verified on supplied files
+
+Implementation completed:
+- Added standalone \`tools/eng_lzss/eng_lzss_tool.py\` with \`decode\` and \`dump\` subcommands.
+- The separate ENG decoder reads output size from decompressed LE32 +0x24; validates the 0x28-byte outer directory and 9 segment boundaries; preserves one trailing 0x00 for IDs 494/506 as a separate tail.
+- The dumper extracts the existing nested LE32/LE16 format into byte-preserving JSON/TXT and summary CSV. Insertion remains disabled while the glyph table is unknown.
+- Added four unit tests and Windows BAT entry points 08/09. Added GitHub Actions workflow for ubuntu-latest and windows-latest using Python 3.11.
+
+Actual files supplied by the user:
+- Decoder compared each output to its paired .dec reference: **13/13 byte-identical**.
+- Dumped **13 resources / 388 records**.
+- Tail preservation: ID494 one byte 00; ID506 one byte 00.
+- Local tests: **4/4 passed**.
+- Independent no-op nested parser/builder verification remains **13/13 byte-identical**.
+
+Downloadable bundle produced in the working session: \`ENG_LZSS_DUMPS_AND_TOOL.zip\` (contains decoded .dec files, manifests, all 13 JSON/TXT dumps, CSV, Python tool, README and tests).
+
+Remaining open item: map the single-byte ASCII-range payloads to their actual font/glyph indices by analyzing the matching ENG font/TIM resources and the renderer's lookup table. Do not transliterate or insert translated strings before that map is proven. The Japanese EPICA profile remains unchanged and separate.
