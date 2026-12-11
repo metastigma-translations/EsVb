@@ -2,7 +2,7 @@
 setlocal
 cd /d "%~dp0..\.."
 chcp 65001 >nul
-if exist "tools\epica\epica_tool.py" if exist "tools\japanese\jp_text_tool.py" goto :ready
+if exist "tools\epica\epica_tool.py" if exist "tools\japanese\jp_text_tool.py" goto :extract_done
 if not exist "tools\EPICA_Unpacker.zip" (
   echo ERROR: не найден tools\EPICA_Unpacker.zip.
   pause
@@ -16,11 +16,12 @@ if not exist "tools\Japanese_Text_Tools_0.4.0.zip" (
 echo Извлечение исходников распаковщика и JP dumper/inserter...
 powershell -NoProfile -ExecutionPolicy Bypass -Command "$ErrorActionPreference='Stop'; Expand-Archive -LiteralPath 'tools\EPICA_Unpacker.zip' -DestinationPath '.' -Force; Expand-Archive -LiteralPath 'tools\Japanese_Text_Tools_0.4.0.zip' -DestinationPath '.' -Force"
 if errorlevel 1 goto :fail
-:ready
+:extract_done
 if not exist "tools\epica\epica_tool.py" goto :fail
+if not exist "tools\epica\unpack_resource_lzss.py" goto :fail
 if not exist "tools\japanese\jp_text_tool.py" goto :fail
-if not exist "tools\japanese\dump_jp_fragments.py" goto :fail
-echo OK: tools\epica, tools\japanese и fragment dumper готовы.
+if not exist "tools\japanese\dump_lzss_dialogue.py" goto :fail
+echo OK: outer EPICA tools, inner resource LZSS decoder и японский dialogue dumper готовы.
 pause
 exit /b 0
 :fail
