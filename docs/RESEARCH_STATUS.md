@@ -4720,3 +4720,29 @@ Detailed evidence and instructions: `docs/RUSSIAN_FONT_SUPPORT.md` §17 and `doc
 - Distinction: this proves the completion semantics of 0x8005254C, but not its invocation path. Hardware DICR dispatcher 0x80042A2C still loops only over channels0..6 and does not read callback slot7.
 - Detailed trace: technical audit §7.25. Open: producer/source of each four-word context, meanings of their fields/internal callbacks, callback's actual dispatch mechanism, and writer of optional user callback at 0x8006BCA8.
 
+
+
+## 2026-12-11 checkpoint — alternate ENG LZSS set and missing text-bank IDs
+
+A separate user-supplied archive, LZSS_FILES.7z, was analyzed. This is not the previously inspected Japanese EPICA.BIN build; keep the two profiles separate.
+
+Confirmed:
+- The archive contains 13 paired .lzss/.dec resources: IDs 482, 492, 494, 499, 500, 506, 513, 514, 521, 523, 525, 562 and 586.
+- The current LZSS decoder reproduces all 13 supplied .dec files byte-for-byte when the expanded size is read from LE32 at decompressed offset +0x24 (the final outer segment boundary).
+- IDs 494 and 506 each have one remaining 0x00 byte after the declared decoded output; preserve that as a tail.
+- All 13 decoded resources pass the existing nested LE32/LE16 parser and no-op builder. The result is 13/13 byte-identical rebuilds and 388 text records.
+- The default LZSS profile registers none of these IDs. The default nested-text allowlist contains 492 and 494 but omits the other 11.
+- Each first text segment contains single-byte ASCII-range payloads. The CP932 Japanese-run scanner detects zero Japanese runs within those segments, although the structured nested parser can read their NUL-terminated records.
+
+Root cause for the supplied set: the decompressor's resource-ID allowlist and the nested dumper's default resource-ID allowlist both omit relevant resources; additionally the Japanese scanner is not an ASCII/custom-glyph text detector. This is not a failure of the existing nested LE32/LE16 parser itself.
+
+Open:
+- The exact glyph/character mapping for the ASCII-range strings is not yet established. The raw bytes resemble a custom single-byte/glyph-slot representation; do not convert them to Cyrillic or English by guesswork.
+- These results belong to the separate supplied LZSS set. They do not prove that the Japanese EPICA.BIN input uses the same compression profile.
+
+Canonical evidence and all 13 compressed/decompressed SHA-256 values: docs/ENG_LZSS_TEXT_BANKS_2026-12-11.md.
+
+Next:
+1. Implement a separate alternate/ENG profile with the +0x24 output-size rule and optional single-zero tail.
+2. Add all 13 IDs to the profile's nested text path and emit JSON dumps for the 388 records.
+3. Trace the font/glyph map, then implement/test insertion only after its mapping is proven.
