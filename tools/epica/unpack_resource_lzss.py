@@ -16,7 +16,7 @@ Classification is accepted only when:
 
 For the supplied Japanese EPICA.BIN, exactly 192 resources satisfy all checks.
 The list is pinned as a regression guard. This tool does not interpret script
-commands and does not enable edits/insertion into these resources.
+commands, but the existing jp_text_tool.py nested LE32/LE16 inserter can rebuild their structured string banks and both pointer levels before epica_tool.py pack recompresses changed resources.
 """
 from __future__ import annotations
 
@@ -181,8 +181,7 @@ def process_workdir(workdir: Path, epica_script: Path, verify_only: bool = False
             entry["note"] = (
                 "Verified resource-level LZSS stream with a dynamic LE32 segment directory. "
                 "epica_tool.py pack can recompress edited payloads when the directory is valid; "
-                "variable-length text edits still require rebuilding segment boundaries and "
-                "dependent script offsets."
+                "the existing jp_text_tool.py nested LE32/LE16 builder rebuilds string-bank pointers and segment boundaries before inner LZSS recompression."
             )
             entry["stored_size"] = stored_size
             entry["stored_sha256"] = stored_hash
