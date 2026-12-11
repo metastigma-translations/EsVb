@@ -9267,3 +9267,15 @@ Local full-original integration was also rerun: one variable-length ID482 string
 - No slot-2 public format caller found so far. Overall remains 75.5%; VAB/SEQ remains 70.8%. No glyph/font assets changed.
 - **Next:** trace only evidenced UI state labels for these codes, check slot-2 access in any indirect helper, and continue the independent 0x8005254C invocation-source audit.
 
+
+
+## 2026-12-11 handoff — slot-7 dispatcher boundary and corrected EPICA resource count
+
+- Rechecked the DMA handler from the original EXE. DICR completion bits are extracted as `(DICR >> 24) & 0x7F`; callback invocation loop uses `s0 < 7` (0x80042A8C/0x80042A90). The later master-flag diagnostic loop also uses `s0 < 7` (0x80042B7C/0x80042B80). Neither consumes slot 7.
+- Setter 0x80042BAC computes callback slot base 0x80062EF8 + 4*A0. The Memory Card setup passes A0=7 and callback 0x8005254C, writing 0x80062F14 and enabling DICR bit23 (master enable); this is not a channel-completion bit. The actual invocation path remains open.
+- Re-parsed original EPICA.BIN (46,120,960 bytes, SHA-256 `cc3ad5580d3705cf428abd9058a35ffab08f8f61a61d2399e48874c789b5236e`): 768 directory slots; 702 payloads (IDs0–701); EOF marker ID702 offset=0x2BFC000 size=0; 65 empty slots IDs703–767. The previous “703 populated payloads” count mistakenly included the EOF marker.
+- All 702 stored payloads: no literal 0x8005254C pointer, no direct JAL/J target, and no standard LUI 0x8005 + ADDIU/ORI 0x254C pair. The existing JAL inventories 7/8/11 for targets 0x800212D0/0x8001433C/0x80014550 were revalidated.
+- **Boundary:** this is a negative scan of stored payload bytes; compressed payloads may hide decoded references, and arbitrary runtime-generated pointers remain possible. Do not declare the pump dead.
+- Progress remains 75.5% aggregate / 70.8% VAB-SEQ. No source binary, glyph, font, or atlas bytes changed.
+- **Next:** inspect other generic software callback/interrupt paths and dynamically decoded resources as possible independent invocation routes for 0x8005254C.
+

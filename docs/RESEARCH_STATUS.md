@@ -4953,3 +4953,22 @@ The previous open item concerning the writer of `0x8006BCA8` is closed by the or
 - Two direct callers 0x8002C6C4/0x8002F500 use return 0, return 1, and other values for state halfwords 0, 1, and error state 5 respectively.
 - Aggregate remains 75.5%; VAB/SEQ 70.8%; no denominator change. No font/glyph assets or game binaries modified.
 - **Next:** map exact UI meanings only where caller evidence exists; continue slot-2 and completion-pump scheduler searches separately.
+
+
+## 2026-12-11 checkpoint — EPICA payload count and DMA callback slot-7 dispatch boundary
+
+### 2026-12-11 correction — EPICA directory payload count and callback-7 cross-reference
+
+- Original `EPICA.BIN` was re-read directly from the supplied source archive; size is 46,120,960 bytes and SHA-256 is `cc3ad5580d3705cf428abd9058a35ffab08f8f61a61d2399e48874c789b5236e`.
+- The directory has 768 eight-byte slots. Exactly 702 entries (IDs 0–701) have nonzero payload size. ID 702 is a zero-size EOF marker whose offset equals the file length (`0x2BFC000)); IDs 703–767 are all-zero slots. The earlier “703 populated payloads” count incorrectly included the EOF marker; no payload bytes exist at ID 702.
+- Repeating the aligned-word xref census over all 702 nonempty payloads gives the documented 7 direct `JAL 0x800212D0`, 8 direct `JAL 0x8001433C`, and 11 direct `JAL 0x80014550` sites. It finds no direct `JAL` or `J` to `0x8005254C), and no literal little-endian pointer word `0x8005254C` in any of the 702 stored payloads.
+- Additional code-pointer-form scan found no `LUI reg,0x8005` followed within eight instructions by `ADDIU/ORI reg,reg,0x254C` in the stored payloads. This is a bounded pattern search, not proof against arbitrary runtime arithmetic or dynamically loaded function pointers.
+- Original EXE `SLPS_014.65` remains SHA-256 `c36a188db515e05cbd86a70b61e787276edfdbcc234e5783dffb7795ba24782a`. Fresh disassembly of DMA callback dispatcher `0x80042A2C` confirms:
+  - DICR channel-completion flags are extracted as `(DICR >> 24) & 0x7F` at 0x80042A5C–0x80042A60.
+  - Callback-table base is 0x80062EF8. The dispatch loop starts at channel 0 and checks `s0 < 7` at 0x80042A8C; branch 0x80042A90 exits the loop at channel 7. Thus only callback slots 0–6 are consumed.
+  - The subsequent DICR master-flag diagnostic loop also checks `s0 < 7` at 0x80042B7C–0x80042B80 and prints only slots 0–6; it is not a fallback callback invocation.
+  - Setter `0x80042BAC` computes slot `0x80062EF8 + 4*channel`. For channel 7 it writes slot `0x80062F14` and sets DICR bit 23, the master-enable bit, not a per-channel completion bit. The dispatcher has no read of slot 7.
+- **Confirmed:** index 7 is not dispatched by the only located DICR callback handler. The registration of `0x8005254C` via `SetDMACallback(7, ...)` therefore does not explain its invocation.
+- **Open:** a separate indirect/runtime scheduler for `0x8005254C` has still not been identified. No conclusion that the callback is dead or never called is made; the scan excludes only direct/static forms and the known DICR dispatcher.
+- Overall aggregate remains 75.5%; VAB/SEQ remains 70.8%. No denominator change and no glyph/font/atlas or game-binary changes.
+- **Next:** investigate the other event/interrupt registration paths and generic callback queues that might invoke the four-slot request pump independently of the DICR dispatcher. Keep the 0x8005254C call route explicitly open.

@@ -197,7 +197,7 @@ All three direct fixed-ID calls are in resource 1 and pass flags `1`. Their valu
 ## Container directory count correction — 2026-12-09
 
 - The `EPICA.BIN` directory begins at file offset `0x0000`; each entry is an 8-byte little-endian `(offset,size)` pair. The first resource payload begins at `0x1800`, so the directory contains `0x1800/8 = 768` slots (IDs 0–767).
-- Direct parsing confirms 703 entries have nonzero offset/size pairs and all remaining 65 slots (IDs 703–767) are zero. Every nonempty payload is 0x800-aligned and lies within the container file.
+- Direct parsing confirms 702 payload entries with nonzero sizes (IDs 0–701). Entry 702 is a separate EOF marker with offset equal to the container size (0x2BFC000) and size zero. The remaining 65 slots (IDs 703–767) are all zero. Every nonempty payload is 0x800-aligned and lies within the container file.
 - Resource ID 4 is a separate payload at offset `0x82800`, size `0x920`; `0x920/8 = 292` records. The phrase “292 records” belongs to the internal extent table stored in resource ID 4; it is not the total number of `EPICA.BIN` directory entries. Earlier status wording that called this a 292-entry resource index is corrected by this note.
 
 
@@ -205,14 +205,14 @@ All three direct fixed-ID calls are in resource 1 and pass flags `1`. Their valu
 
 ### Confirmed
 
-- Re-parsed the directory from file offset `0x0000`: 768 entries of 8 bytes each, with 703 populated IDs (0–702) and 65 all-zero slots (703–767). Every populated payload start is 0x800-aligned, so scanning each payload at 4-byte offsets covers aligned MIPS instruction locations.
-- Re-scanned every aligned 32-bit word in all 703 populated payloads, not merely the first 292 directory slots. The exact instruction word for `JAL 0x800212D0` (`0x0C0084B4`) occurs exactly seven times: resource 1 offsets `+0x03EAC`, `+0x18248`, `+0x18304`, `+0x19BDC`, `+0x19D28`; resource 3 offsets `+0x09BE4`, `+0x0F1AC`.
+- Re-parsed the directory from file offset `0x0000`: 768 entries of 8 bytes each, with 702 nonempty payload IDs (0–701), one EOF marker at ID 702 (offset `0x2BFC000`, size zero), and 65 all-zero slots (703–767). Every nonempty payload start is 0x800-aligned, so scanning each payload at 4-byte offsets covers aligned MIPS instruction locations.
+- Re-scanned every aligned 32-bit word in all 702 nonempty payloads, not merely the first 292 directory slots. The exact instruction word for `JAL 0x800212D0` (`0x0C0084B4`) occurs exactly seven times: resource 1 offsets `+0x03EAC`, `+0x18248`, `+0x18304`, `+0x19BDC`, `+0x19D28`; resource 3 offsets `+0x09BE4`, `+0x0F1AC`.
 - The same complete sweep finds exactly eight `JAL 0x8001433C` words and eleven `JAL 0x80014550` words, all in resources 0–3 at the caller offsets already listed in the handoff/status.
 - The sweep finds no direct `J 0x800212D0` word (`0x080084B4`) and no aligned literal pointer word `0x800212D0` in the populated payloads.
 
 ### Scope boundary
 
-- This confirms that the seven direct selector `JAL` sites and the 8/11 direct alternate-setup/stop `JAL` inventories are exhaustive across the 703 populated resource payloads at aligned instruction-word locations.
+- This confirms that the seven direct selector `JAL` sites and the 8/11 direct alternate-setup/stop `JAL` inventories are exhaustive across the 702 nonempty resource payloads at aligned instruction-word locations.
 - It does not rule out an indirect `jalr` path whose function address is assembled or loaded dynamically, nor does it replace a complete indirect call-graph analysis. Treat the direct-call census as exhaustive; keep indirect dispatch as a separate question.
 - This resolves the earlier count ambiguity: the 292 count is the number of 8-byte records inside resource ID 4, while the top-level `EPICA.BIN` directory has 768 slots.
 

@@ -1513,3 +1513,62 @@ Both callers treat return value 0 as the branch that writes the new file content
 **Confirmed:** read-existing/close branch returns 6; create-with-block-count branch returns 0; both direct creators request two blocks; create failure retry/result mapping; public format wrapper passes slot 1 and returns worker result; two format callers' 0/1/other state branches.
 
 **Open:** exact user-facing meanings of open/create codes 5 and 7 and normalized nonzero event results; whether the direct callers represent all file-create entry paths; any public format path for slot 2.
+
+
+### 7.38 Revalidated DICR callback dispatch bound and EPICA callback-pointer census
+
+#### 7.38.1 Original-executable DMA callback handler, full function boundary
+
+The original `SLPS_014.65` was re-read from the supplied archive (SHA-256 `c36a188db515e05cbd86a70b61e787276edfdbcc234e5783dffb7795ba24782a`). The DMA callback dispatcher is a bounded hardware-channel consumer:
+
+| VA | Instruction | Proven effect |
+|---|---|---|
+| 0x80042A5C | `srl v0,v0,24` | shifts DICR completion flags into low bits |
+| 0x80042A60 | `andi s1,v0,0x7F` | retains hardware channel completion bits 0–6 |
+| 0x80042A84 | `addu s0,zero,zero` | starts channel index at 0 |
+| 0x80042A8C | `slti v0,s0,7` | tests channel index below 7 |
+| 0x80042A90 | `beq v0,zero,0x80042AE4` | exits at index 7 |
+| 0x80042A98 | `andi v0,s1,1` | tests the current channel completion bit |
+| 0x80042ABC | `lw v0,0(s2)` | loads callback from current table slot |
+| 0x80042ACC | `jalr ra,v0` | invokes non-null callback |
+
+The table pointer is formed as `0x80062EF8` at 0x80042A78; each iteration advances the callback pointer by four bytes at 0x80042AD4. It therefore consumes only `0x80062EF8 + 4*n` for `n = 0..6`.
+
+After servicing completion bits, the diagnostic path checks DICR's master flag. Its print loop independently tests `s0 < 7` at 0x80042B7C–0x80042B80 and reads the same seven callback slots. It does not call slot 7.
+
+Setter 0x80042BAC has no range check: it computes `base + 4*A0`. Thus the registration at 0x80050F5C–0x80050F68 with A0=7 writes callback pointer 0x8005254C to slot address 0x80062F14. For this index the setter's enable calculation sets DICR bit 23 (master enable); bit 23 is not a hardware-channel completion bit. The dispatcher extracts completion bits 24–30 only and its loop bound is seven channels.
+
+**Confirmed:** the only located DICR callback consumer is bounded to indexes 0–6; slot 7 is written by the setter but not read by this consumer. This does not prove that no separate software scheduler calls the registered function.
+
+#### 7.38.2 Fresh full-container cross-reference against the original EPICA bytes
+
+Original container:
+- File size: 46,120,960 bytes.
+- SHA-256: `cc3ad5580d3705cf428abd9058a35ffab08f8f61a61d2399e48874c789b5236e`.
+- Directory: 768 slots; 702 nonempty payloads, IDs 0–701; EOF marker ID 702 with offset 0x2BFC000 and size zero; 65 zero slots IDs 703–767.
+
+The following scans were repeated over all 702 nonempty stored payload byte ranges:
+
+| Search target | Result |
+|---|---|
+| Literal LE32 pointer `0x8005254C` | 0 occurrences |
+| Direct `JAL 0x8005254C` | 0 |
+| Direct `J 0x8005254C` | 0 |
+| `LUI reg,0x8005` then within eight words `ADDIU/ORI reg,reg,0x254C` | 0 |
+| Direct `JAL 0x800212D0` | 7 (resource 1: five; resource 3: two) |
+| Direct `JAL 0x8001433C` | 8 |
+| Direct `JAL 0x80014550` | 11 |
+
+This also revalidates the older direct-call inventories in `docs/XA_SELECTOR_MANIFEST.md`. The no-pointer result is scoped to the stored bytes; a compressed payload could conceal a pointer after decoding, and this scan does not rule out code assembled through arbitrary arithmetic or runtime data.
+
+#### 7.38.3 Confirmed / open boundary
+
+**Confirmed:**
+- DICR hardware dispatcher `0x80042A2C` does not consume callback slot 7.
+- EPICA has 702 nonempty payloads plus a separate zero-size EOF marker at directory ID 702; the former 703-payload count is corrected.
+- No literal or direct static reference to `0x8005254C` was found in the 702 stored resource payloads.
+
+**Open:**
+- The actual caller/scheduler of `0x8005254C`, if any, remains unknown.
+- The full static callback/call graph across dynamically decoded resources and BIOS/runtime-populated tables is not closed. Do not equate absence of a direct stored pointer with proof of non-invocation.
+
