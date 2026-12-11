@@ -9201,3 +9201,14 @@ Local full-original integration was also rerun: one variable-length ID482 string
 - Combined event flags, application-level status names and C068+0 meaning remain open. The completion pump 0x8005254C call path is still unresolved.
 - **Next:** continue bounded caller-level status mapping and C068+0 ownership; separately search for actual dispatch of 0x8005254C. Do not change any font/glyph assets.
 
+
+
+## 2026-12-11 handoff — event-code normalization and public read/write status
+
+- 0x80052F74 and 0x80053040 reduce four callback flags using `(f0 + 2*f1 + 4*f2 + 8*f3) >> 1`, test the opposite event group, and clear their own four flags. For a single raised event, specs 0x0004/0x8000/0x0100/0x2000 produce reducer values 0/1/2/4.
+- Normalizer 0x800524F8 maps 0→0, 1→2, 2→1, 4→3; otherwise it returns input OR 0x8000. Keep high-level and low-level event-class meanings separate.
+- Seven direct callers and exact addresses are in audit §7.32.3; read/write/common workers store the normalized result in C068+4.
+- 0x80052028 waits on C068+8 when A0=0, copies C068+4 through A2 and C068+0 through A1, clears the completion flag, and returns 1. Public read 0x80015D40 and write 0x80015D90 return the copied C068+4 value.
+- Combined event flags, caller-facing status names, and C068+0 meaning remain open. The actual 0x8005254C invocation path remains unresolved.
+- **Next:** determine C068+0 semantics from all writers/callers; separately continue the bounded invocation-source search for 0x8005254C. Do not change glyph/font assets.
+

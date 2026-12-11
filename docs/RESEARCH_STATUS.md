@@ -4882,3 +4882,16 @@ The previous open item concerning the writer of `0x8006BCA8` is closed by the or
 - External cross-check for BIOS event classes/specs: https://psx.wiki/system/bios/events/ and https://psx-spx.consoledev.net/ps1/kernelbios/event-summary/.
 - Overall aggregate remains 75.5%; VAB/SEQ 70.8%. No denominator changes and no font/glyph assets changed.
 - **Next:** map the other public wrapper return codes and identify the C068+0 word's application-level role; keep 0x8005254C's scheduler gap separate.
+
+
+## 2026-12-11 checkpoint — Memory Card event normalization and public read/write status
+
+- 0x80052F74 reduces high-level flags as `(f0 + 2*f1 + 4*f2 + 8*f3) >> 1`; 0x80053040 does the same for low-level flags. Both TestEvent the opposite event group and clear their own flags.
+- For one raised flag: BIOS spec 0x0004→event code 0→normalized 0; 0x8000→1→2; 0x0100→2→1; 0x2000→4→3. This combines the event reducer and normalizer; it is not a direct raw-spec mapping. Simultaneous flags remain open.
+- 0x800524F8: A0=0→0; 1→2; 2→1; 4→3; all other values→A0|0x8000.
+- Exactly seven direct callers are listed in audit §7.32.3. Read/write/common workers store results in C068+4.
+- 0x80052028 with A0=0 waits for C068+8, copies C068+4 to A2 and C068+0 to A1, clears C068+8, and returns 1. No active/completed request returns -1.
+- Public read 0x80015D40 and write 0x80015D90 return the C068+4 value copied to stack+0x1C. This proves propagation at the wrapper boundary; caller-facing semantic names for every code remain open.
+- BIOS event cross-check: https://psx.wiki/system/bios/events/ and https://psx-spx.consoledev.net/ps1/kernelbios/event-summary/.
+- Overall aggregate remains 75.5%; VAB/SEQ 70.8%. No denominator change; no glyph/font assets changed.
+- **Next:** map other public return values and determine C068+0 semantics; keep the independent 0x8005254C invocation gap open.

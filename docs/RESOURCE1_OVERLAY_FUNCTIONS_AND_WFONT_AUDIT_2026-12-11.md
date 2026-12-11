@@ -1239,3 +1239,71 @@ A fresh aligned-instruction scan of the original `SLPS_014.65` found exactly sev
 **Confirmed:** event-flag order and arithmetic for both collectors; 0x800524F8's exact five-way mapping; all seven direct normalizer callsites; stores into C068+4; 0x80052028 wait/copy/clear behavior; direct public read/write return propagation.
 
 **Open:** application-level naming/handling for every numeric status across all public wrappers; combinations of simultaneously raised event flags; the full meaning of the separate C068+0 result word; and the runtime invocation path of completion pump 0x8005254C.
+
+
+### 7.32 Memory Card event-code reduction and public status propagation
+
+This section distinguishes BIOS event specs, the weighted flag result returned by event-group polling helpers, and the normalized application status stored in the shared C068 request block.
+
+#### 7.32.1 Event-group reduction
+
+High-level callback flags at 0x8007BD68, 0x8007BD6C, 0x8007BD70, and 0x8007BD74 correspond, in order, to BIOS specs 0x0004, 0x8000, 0x0100, and 0x2000.
+
+- 0x80052F74 waits until the sum of those flags is nonzero, computes `sum = f0 + (f1 << 1) + (f2 << 2) + (f3 << 3)`, calls B(0Bh) TestEvent for the four low-level handles at 0x8007BD58–0x8007BD64, clears its high-level flags, and returns `sum >> 1`.
+- 0x80053040 applies the same weights and arithmetic shift to low-level flags 0x8007BD78, 0x8007BD7C, 0x8007BD80, and 0x8007BD84; it tests the high-level handles at 0x8007BD48–0x8007BD54 and clears its low-level flags.
+- These functions return a compact code derived from a weighted flag set, not the original BIOS spec. The table below applies when exactly one flag is raised. Simultaneous flags are arithmetically combined; their independent semantic meaning is not established by this code alone.
+
+| One raised event flag | Weighted sum | Event helper return (`sum >> 1`) |
+|---|---:|---:|
+| spec 0x0004 | 1 | 0 |
+| spec 0x8000 | 2 | 1 |
+| spec 0x0100 | 4 | 2 |
+| spec 0x2000 | 8 | 4 |
+
+#### 7.32.2 Normalizer 0x800524F8
+
+The function at 0x800524F8 maps A0 to V0 exactly as follows:
+
+| A0 | V0 |
+|---:|---:|
+| 0 | 0 |
+| 1 | 2 |
+| 2 | 1 |
+| 4 | 3 |
+| Any other value | A0 OR 0x8000 |
+
+Instruction proof: the branch at 0x800524FC sends A0=1 to the result-2 path; 0x80052504 tests signed A0<2 (zero returns zero, other values in that range use A0|0x8000); 0x80052520 tests A0=2 and returns 1; 0x8005252C tests A0=4 and returns 3; fallback paths return A0|0x8000. The return is copied from V1 in the JR delay slot at 0x80052548.
+
+For one raised event flag, combining §§7.32.1 and 7.32.2 yields:
+
+| BIOS event spec | Event-group return | Normalized value |
+|---|---:|---:|
+| 0x0004 | 0 | 0 |
+| 0x8000 | 1 | 2 |
+| 0x0100 | 2 | 1 |
+| 0x2000 | 4 | 3 |
+
+Class remains significant: 0xF4000001 is the higher-level file/device event group; 0xF0000011 is the lower-level Memory Card hardware-I/O group. Do not label normalized value 3 as “card ejected” for the lower-level class, where spec 0x2000 is documented as a hardware I/O error. References: https://psx.wiki/system/bios/events/ ; https://psx-spx.consoledev.net/ps1/kernelbios/event-summary/ .
+
+#### 7.32.3 Callsites and storage
+
+A fresh aligned-instruction scan of the original `SLPS_014.65` found exactly seven direct JAL callsites to 0x800524F8: `0x800510FC`, `0x800511A8`, `0x80051430`, `0x80051794`, `0x80051928`, `0x80051EF4`, and `0x80052418`.
+
+- Common worker 0x80051028 uses it at 0x800510FC and 0x800511A8, storing results into C068+4 at 0x8005110C/0x800511B8.
+- State-result worker 0x80051430 stores V0 to C068+4 at 0x80051440.
+- Read worker 0x80051694 normalizes at 0x80051794 and stores C068+4 at 0x800517A4.
+- Write worker 0x80051880 normalizes at 0x80051928 and stores C068+4 at 0x80051938.
+- Directory worker 0x80051E08 collects low-level flags with 0x80053040 at 0x80051EEC, normalizes at 0x80051EF4, and branches on the result at 0x80051EFC. Its retry/error completion path calls 0x80052028 at 0x80051F1C.
+- Format worker 0x800523C0 collects low-level flags at 0x80052410 and normalizes at 0x80052418; the normalized value is returned from the worker.
+- Some normalizer callers supply explicit state/status values rather than a raw event-helper result. Do not equate every A0 value with an event spec.
+
+#### 7.32.4 Propagation to public read/write return values
+
+- Function 0x80052028 is the common completion/result accessor. With A0=0 it waits until C068+8 is nonzero, copies C068+4 to caller A2 (if non-null) and C068+0 to caller A1 (if non-null), clears C068+8, and returns 1. If there is no active or completed request it returns -1.
+- Public read wrapper 0x80015D40 calls submitter 0x800519B8 at 0x80015D64, then calls 0x80052028 at 0x80015D74 with A0=0 and A2=&stack+0x1C. It returns stack+0x1C at 0x80015D7C.
+- Public write wrapper 0x80015D90 similarly calls 0x80051BE0 at 0x80015DB4, calls 0x80052028 at 0x80015DC4 with A0=0/A2=&stack+0x1C, and returns that dword at 0x80015DCC.
+- Thus C068+4 is observably propagated as the public read/write wrapper's return value. The exact application-level names for every numeric status remain bounded by the event references and call paths.
+
+**Confirmed:** flag order and arithmetic for both collectors; exact 0x800524F8 mapping; seven direct normalizer callsites; C068+4 stores; 0x80052028 wait/copy/clear behavior; public read/write return propagation.
+
+**Open:** application-level naming/handling for every numeric status; simultaneous-event combinations; meaning of C068+0; and runtime invocation path for completion pump 0x8005254C.
