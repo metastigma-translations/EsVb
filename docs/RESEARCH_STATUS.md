@@ -4766,3 +4766,17 @@ Actual files supplied by the user:
 Downloadable bundle produced in the working session: \`ENG_LZSS_DUMPS_AND_TOOL.zip\` (contains decoded .dec files, manifests, all 13 JSON/TXT dumps, CSV, Python tool, README and tests).
 
 Remaining open item: map the single-byte ASCII-range payloads to their actual font/glyph indices by analyzing the matching ENG font/TIM resources and the renderer's lookup table. Do not transliterate or insert translated strings before that map is proven. The Japanese EPICA profile remains unchanged and separate.
+
+
+## 2026-12-11 continuation — readable Russian overlay for alternate ENG banks
+
+Follow-up to the 13-resource/388-record LZSS checkpoint:
+- Repeated coherent Russian phrases across IDs 482, 492, 494, 499, 500, 506, 513, 514, 521, 523, 525, 562 and 586 support a provisional single-byte ASCII-range-to-Cyrillic map.
+- The current map covers 100% of ASCII alphanumeric characters in the 388 records (0 unmapped ASCII alphanumeric values). Example: “Bz dolghz octahobits ^tix >olobope&ob ...” → “Вы должны остановить этих головорезов ...”.
+- Added tools/eng_lzss/ru_char_map_inferred.json and tools/eng_lzss/apply_ru_char_map.py. It creates a separate readable overlay; raw source text and raw hex remain in output. The original decoded resource bytes are not changed.
+- Updated 09_DUMP_ENG_TEXT.bat to create both ENG_DUMPS_RAW and mapped ENG_DUMPS. Unmapped punctuation/control marks are preserved.
+- Regression tests: 8/8 pass (four LZSS/parser tests and four mapping tests).
+
+Evidence level: **Inferred, high confidence at corpus-text level; Open at runtime glyph-table level.** The supplied TIM set contains a 168×256 4bpp atlas (file_0007.tim), but visual atlas inspection alone does not establish exact byte-to-glyph lookup or control-symbol semantics. No insertion or repacking is enabled.
+
+Next: locate the matching ENG executable or explicit glyph table, correlate the map with actual font glyphs and text-rendering code, and separate ordinary glyphs from control/style tokens before permitting insertion. This profile remains independent of the Japanese EPICA.BIN workflow.
