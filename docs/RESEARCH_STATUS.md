@@ -4919,3 +4919,14 @@ The previous open item concerning the writer of `0x8006BCA8` is closed by the or
 - **Open:** exact BIOS-selected FCB index, active runtime DCB firstfile pointer, and whether all target BIOS revisions exhibit the documented bug.
 - Overall aggregate remains 75.5%; VAB/SEQ 70.8%; denominator unchanged. No glyph/font assets, atlases, or game binaries modified.
 - **Next:** map remaining caller-visible directory/status results and continue the independent search for the actual invocation source of 0x8005254C.
+
+
+## 2026-12-11 checkpoint — single-entry directory existence probe
+
+- Confirmed from original EXE 0x80015CA8: it calls worker 0x80051E08 with A0=0, path as A1, a local DIRENTRY at A2, a local result-count pointer at A3, stack arg5=0, and stack arg6=1. The count word is initialized to zero.
+- After the worker returns, the wrapper replaces V0 with -1 only when exactly one result was returned. Thus -1 means “one matching file exists”; ordinary no-match success returns 0; a worker error is preserved when count is not one.
+- Exactly five direct callers: 0x8002BFB8, 0x8002C47C, 0x8002CE54, 0x8002DE18, 0x8002F2E0. All compare V0 to -1 and enter their 0x80015D40 file-read path only when the sentinel is present.
+- Path pointers: first three use 0x80011730; fourth 0x800118D4; fifth 0x800119E0. The associated reads request 0x180 bytes.
+- General forwarder 0x80015D00 has no direct JAL callers in the original executable scan.
+- Aggregate remains 75.5%; VAB/SEQ 70.8%; no denominator change. No font/glyph files, atlases, or game binaries modified.
+- **Next:** identify path string semantics and trace status returns through the public delete/format/list wrappers; keep the independent 0x8005254C invocation path open.

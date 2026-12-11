@@ -1400,3 +1400,45 @@ Reference: PSX-SPX, BIOS File Functions, `B(42h) firstfile2` notes: https://psx-
 **Open:**
 - The exact runtime FCB index chosen by the BIOS, the actual DCB firstfile function pointer for the active device, and whether every BIOS revision used by the game has the same firstfile2 defect. These require runtime/BIOS-version evidence and are not encoded as constants in the game EXE.
 
+
+
+### 7.35 Single-entry directory existence probe 0x80015CA8
+
+The wrapper at 0x80015CA8 is a specialized “does exactly one entry match?” probe built on the general directory worker 0x80051E08. Its return convention is intentionally different from the worker's ordinary success return.
+
+#### 7.35.1 Exact arguments and return construction
+
+At entry 0x80015CA8:
+- A0 (path) is copied to A1 for worker 0x80051E08.
+- A0 is set to zero.
+- A2 is set to a local 40-byte DIRENTRY buffer at SP+0x18.
+- A3 is set to the local result-count dword at SP+0x40; that dword is explicitly initialized to zero.
+- Stack argument 5 is zero; stack argument 6 is one. The worker therefore starts at index 0 and is asked for exactly one result.
+- After the worker returns, the wrapper reads the result count. If count equals 1, it overwrites V0 with -1; otherwise it preserves the worker's V0.
+
+Therefore, on the ordinary successful worker path:
+- One matching directory entry → result count 1 → wrapper returns **-1**.
+- No matching entry → result count 0 → wrapper returns **0**.
+- A worker error is preserved when the count is not 1.
+
+This is not the generic “enumerate files” return convention. It is an existence probe with the counterintuitive sentinel `-1 = one matching entry found`.
+
+#### 7.35.2 Direct callers
+
+The original `SLPS_014.65` contains exactly five direct JAL callers of 0x80015CA8:
+
+| Callsite | Path pointer passed | Following use |
+|---|---:|---|
+| 0x8002BFB8 | 0x80011730 | On -1, reads 0x180 bytes into object buffer |
+| 0x8002C47C | 0x80011730 | On -1, reads 0x180 bytes into object buffer |
+| 0x8002CE54 | 0x80011730 | On -1, reads 0x180 bytes into object buffer |
+| 0x8002DE18 | 0x800118D4 | On -1, reads 0x180 bytes into object buffer |
+| 0x8002F2E0 | 0x800119E0 | On -1, reads 0x180 bytes into object buffer |
+
+At all five callers, the immediate branch compares V0 against -1; only the -1 path enters the associated B(34h) read wrapper 0x80015D40. This independently confirms the sentinel interpretation from the callsites, not just from the callee.
+
+A direct aligned-word JAL scan found no callers of the general forwarding wrapper 0x80015D00. It remains a statically exposed forwarding entry but its call path, if any, is indirect or supplied by external code/data.
+
+**Confirmed:** 0x80015CA8 sets a one-result limit and returns -1 only when exactly one entry was copied; its five direct callers compare against -1 and then read the file. The no-entry path returns the worker's ordinary zero result when no error occurs.
+
+**Open:** application-level names/content of the three path strings and whether the general 0x80015D00 wrapper is reached indirectly.

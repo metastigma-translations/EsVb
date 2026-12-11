@@ -9235,3 +9235,13 @@ Local full-original integration was also rerun: one variable-length ID482 string
 - Progress remains 75.5% overall / 70.8% VAB-SEQ. No font/glyph files or atlases changed.
 - **Next:** continue status/return mapping and the independent bounded search for the completion pump scheduler.
 
+
+
+## 2026-12-11 handoff — one-result directory existence sentinel
+
+- 0x80015CA8 wraps 0x80051E08 with a local DIRENTRY, count pointer, start index 0 and max-result count 1. It returns -1 iff output count is exactly one; otherwise it preserves the worker's V0.
+- The five direct JAL callers are 0x8002BFB8, 0x8002C47C, 0x8002CE54, 0x8002DE18 and 0x8002F2E0. All branch on V0==-1 before reading 0x180 bytes via 0x80015D40.
+- Path pointers are 0x80011730 (first three callers), 0x800118D4, and 0x800119E0. These strings are not yet semantically named.
+- 0x80015D00 has no direct JAL caller in the original executable; keep its actual use open.
+- **Next:** resolve path strings and public delete/format/list return conventions; independently continue the search for the real invocation source of 0x8005254C. Progress remains 75.5% overall / 70.8% VAB-SEQ. No glyph/font assets changed.
+
