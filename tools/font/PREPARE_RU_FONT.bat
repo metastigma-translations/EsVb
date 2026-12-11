@@ -18,10 +18,10 @@ if not exist "tools\font\apply_ru_font.py" goto :fail
 if not exist "tools\font\RU_CP932_66_metrics.csv" goto :fail
 if not exist "tools\font\RU_CP932_66_insert_map.csv" goto :fail
 if not exist "tools\font\RU_88_GLYPHS_EDITED.bmp" (
-  if not exist "tools\font\RU_88_GLYPHS_EDITED.zip" goto :fail
-  echo Извлечение монтажного листа 88 глифов...
-  powershell -NoProfile -ExecutionPolicy Bypass -Command "$ErrorActionPreference='Stop'; Expand-Archive -LiteralPath 'tools\font\RU_88_GLYPHS_EDITED.zip' -DestinationPath 'tools\font' -Force"
-  if errorlevel 1 goto :fail
+  echo ERROR: не найден готовый монтажный лист 176x160:
+  echo tools\font\RU_88_GLYPHS_EDITED.bmp
+  echo Скопируй RU_88_GLYPHS_EDITED.bmp в эту папку и повтори запуск.
+  goto :fail
 )
 if not exist "tools\font\RU_CP932_punctuation_map.csv" goto :fail
 
