@@ -1102,21 +1102,62 @@ The previously open indirect callback used by the directory path is now bounded 
 
 - Function 0x800526A0 reads the BIOS Table-of-Tables DCB entry at address 0x00000150: the first dword at +0 is the runtime DCB-array base pointer, and the second dword at +4 (0x00000154) is the table size in bytes. It does **not** treat 0x00000154 as a record count.
 - The loop derives the record count from the byte size by dividing by 0x50 (the MIPS sequence uses multiply-high by 0xCCCCCCCD followed by a right shift of 6), then advances through 0x50-byte DCB records. For each non-null record name at record+0, it calls 0x800405F0 to compare the record name against the current search/device name. This agrees with the BIOS DCB layout: ten 0x50-byte entries, with the +0x34 dword holding the `firstfile2` callback pointer and +0x38 the `nextfile` pointer. Reference: https://psx-spx.consoledev.net/ps1/kernelbios/control-blocks/ ; Table-of-Tables entry: https://psx-spx.consoledev.net/ps1/kernelbios/memory-map/.
-- On the first matching record with a non-null dword at +0x34, it copies that dword into global 0x8007BCC8 at instruction 0x80052788 and takes the selected-entry path.
-- If the first pass does not find a matching record with a non-null +0x34 pointer, the second pass searches the entries again. When a matching record is found, the code stores fallback function VA 0x8005283C into that record's +0x34 field at 0x800527A0.
+- The comparison helper 0x800405F0 is a byte-string comparator: it returns zero when the two strings are equal and returns the differing-character subtraction when they are not. At 0x80052754, `bne v0,zero,0x80052780` therefore branches on a **non-equal** DCB name. That branch copies the current record's +0x34 dword into global 0x8007BCC8 at 0x80052788. Do not call this a matching-name record.
+- After the first pass, the second pass scans the DCB records again. Its comparison branch at 0x800527FC is also `bne v0,zero,0x80052794`; on the first **non-equal** record it stores fallback function VA 0x8005283C into record+0x34 in the delay slot at 0x800527A0. The comparison polarity is the same in both passes.
 - After this selection logic, function 0x800526A0 reaches BIOS B(42h) `firstfile2` via stub 0x80052940 at 0x80052818.
 
 #### 7.30.2 Dynamic call through the selected pointer
 
 - Function 0x8005283C reads global 0x8007BCC8 on entry into S3.
-- It traverses the same 80-byte table records, and when the requested record is found it copies S3 back to that record's +0x34 field at 0x800528E8.
+- It traverses the same 80-byte DCB records, applying the same comparator and non-equality branch. At the first non-equal record it copies saved S3 (the pointer previously retained in 0x8007BCC8) back to record+0x34 at 0x800528E8. This proves a temporary DCB +0x34 substitution/restoration around the callback invocation, but not which runtime DCB record is selected.
 - It then reloads the function pointer from global 0x8007BCC8 at 0x80052908 and calls it indirectly at 0x80052910 (`jalr ra,v0`), passing the preserved input values in A0, A1, and A2.
 - This is a confirmed device-record callback dispatch edge. The exact ABI-level semantic names of those three arguments, the BIOS/device routine identity stored in +0x34, and why the fallback 0x8005283C is needed remain open.
 - Static address scan of the EXE confirms the only direct code references to global 0x8007BCC8 are the load/store sites in this table-selection and callback-dispatch path. Runtime-populated device table entries are not contained in the PS-X EXE image and must not be guessed from this scan.
 
-**Confirmed:** table base 0x80000150, count field 0x80000154, 80-byte stride, +0x34 callback-pointer field, global bridge 0x8007BCC8, selected-entry load/store, fallback installation, and indirect call at 0x80052910.
+**Confirmed:** BIOS Table-of-Tables DCB pointer/size use, 0x50-byte stride, comparator return convention, non-equality branch polarity at both scan sites, +0x34 DCB firstfile slot, global bridge 0x8007BCC8, temporary pointer substitution/restoration, and indirect call at 0x80052910.
 
-**Open:** identity and full contract of the callback target, semantic names of A0/A1/A2, the BIOS/device table initializer that populates the 0x80000150 table, and the independent invocation path for completion pump 0x8005254C.
+**Open:** why the game deliberately selects the first DCB record whose name compares non-equal to the path-derived string; the actual runtime record/name and pointer value selected from BIOS-populated RAM; callback-target identity on the active BIOS revision; and the independent invocation path for completion pump 0x8005254C. The A0/A1/A2 callback shape is consistent with the BIOS DCB firstfile signature (FCB, path, DIRENTRY), but the selected target is not statically present in the EXE.
 
 
 **Correction note:** the earlier wording “record count from 0x80000154” was wrong. 0x80000154 is the byte size stored in the second word of the BIOS Table-of-Tables entry; count is computed as size/0x50. 0x80000150 itself is the ToT entry address, not the DCB-array base. The DCB-array base is the value loaded from [0x00000150]. The direct code access scan found 0x80000150 reads at 0x8005270C, 0x800527B4, 0x8005288C and 0x80000154 reads at 0x800526FC, 0x800527A4, 0x8005287C; no writes to either ToT word were found in the EXE.
+
+
+### 7.31 Memory Card initialization order and DIRENTRY layout
+
+#### 7.31.1 Initialization call chain in the game EXE
+
+The original binary calls the standard Memory Card initialization sequence from both startup paths:
+
+- Direct callers 0x80012B8C and 0x80012D20 call wrapper 0x80050EE0; each JAL delay slot sets A0=1.
+- 0x80050EE0 clears global state at 0x8007BC5C and clears the optional completion callback at 0x8007BCA8, then calls 0x80052B84.
+- 0x80052B84 calls, in order:
+  1. 0x80053194 — initialization wrapper whose call at 0x800531C8 invokes BIOS B(4Ah) `InitCARD2` through stub 0x80053264.
+  2. 0x80053200 — start wrapper whose call at 0x80053210 invokes BIOS B(4Bh) `StartCARD2` through stub 0x80053274.
+  3. 0x80053184 — BIOS A(70h) `_bu_init` through the A0-vector stub.
+- In 0x80053194, incoming A0 is first saved. After helper 0x8002FC1C, a zero result forces the InitCARD2 argument to zero; otherwise the original argument (1 at both observed startup callers) is passed through. The semantics of this gate remain open.
+- This is the documented sequence: initialize the Memory Card BIOS, start it, then initialize the Memory Card file system. Psy-Q documents that `_bu_init` is required before Memory Card file operations; PSX-SPX identifies B(4Ah), B(4Bh), and A(70h) as InitCARD2, StartCARD2, and _bu_init respectively. References: https://psx.arthus.net/sdk/Psy-Q/DOCS/LibRef47.pdf#page=176 ; https://psx-spx.consoledev.net/psx-spx.pdf#page=773.
+
+BIOS C(12h) `InstallDevices` runs during BIOS boot and initializes the FCB/DCB tables, adding the TTY, CD-ROM, and Memory Card device via the corresponding device-install routines. The BIOS reference identifies A(97h) as `AddMemCardDevice`. This is a BIOS boot path, not a writer found in the game's PS-X EXE. References: https://psx-spx.consoledev.net/dev/ps1/kernelbios/internal-boot-functions/ ; https://psx-spx.consoledev.net/ps1/kernelbios/more-internal-functions/.
+
+#### 7.31.2 DCB firstfile/nextfile slots versus BIOS functions
+
+The DCB schema assigns +0x34 to the `firstfile` function pointer and +0x38 to `nextfile`. The BIOS Memory Card device-function list identifies A(69h) as `dev_card_firstfile(fcb,path,direntry)` and A(6Ah) as `dev_card_nextfile(fcb,direntry)`. This establishes the slot semantics, but the EXE does not contain the runtime DCB contents; do not state that the exact active pointer value was read from the static binary. References: https://psx-spx.consoledev.net/ps1/kernelbios/control-blocks/ ; https://psx-spx.consoledev.net/ps1/kernelbios/function-summary/.
+
+#### 7.31.3 Exact 40-byte directory record copied by 0x80051E08
+
+Psy-Q's Kernel Library defines `DIRENTRY` as:
+
+| Offset | Size | Field |
+|---:|---:|---|
+| 0x00 | 20 | `name[20]` |
+| 0x14 | 4 | `attr` |
+| 0x18 | 4 | `size` |
+| 0x1C | 4 | `next` pointer |
+| 0x20 | 8 | `system[8]` |
+| | **40 (0x28)** | **Total** |
+
+The structure is documented in the Psy-Q Run-Time Library Reference, Kernel Library `DIRENTRY` definition. The 0x80051E08 copy loop copies exactly 40 bytes per record: 32 bytes in the 16-byte loop and an additional 8 bytes after it. This closes the field layout of the records copied to the caller; it does not assign application-specific meaning to the attribute bits or the eight reserved system bytes. Reference: https://psx.arthus.net/sdk/Psy-Q/DOCS/LibRef47.pdf#page=176.
+
+**Confirmed:** 0x80050EE0 initialization callsites; InitCARD2 → StartCARD2 → _bu_init order; A0 gate at 0x8002FC1C; BIOS DCB slot roles; SDK DIRENTRY field offsets and 40-byte copy.
+
+**Open:** the return-value semantics of the 0x8002FC1C gate; the exact runtime DCB record selected by the non-equality scan and its callback pointer; application-specific interpretation of DIRENTRY.attr/system; and 0x8005254C's actual scheduler/invocation path.

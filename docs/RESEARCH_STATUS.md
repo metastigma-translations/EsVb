@@ -4858,3 +4858,14 @@ The previous open item concerning the writer of `0x8006BCA8` is closed by the or
 - This explicitly retracts the previous wording that 0x80000154 stores a record count. The callback target and its A0/A1/A2 semantic names remain open.
 - Overall aggregate remains 75.5%; VAB/SEQ 70.8%. No glyph/font assets changed.
 - Next: trace the BIOS/device DCB initializer/runtime target for +0x34 and return statuses; keep the 0x8005254C call-path gap separate.
+
+
+## 2026-12-11 correction/checkpoint — DCB comparator polarity and Memory Card initialization
+
+- **Correction to §7.30:** original EXE helper 0x800405F0 returns zero for equal strings and a nonzero character difference for unequal strings. Both selection branches in 0x800526A0 (0x80052754 and 0x800527FC) branch on nonzero. The earlier wording “matching DCB record” was wrong and is retracted. The code selects the first non-equal DCB record in both passes; why this is correct for the runtime BIOS table remains open.
+- 0x8005283C reads the saved +0x34 pointer, finds the same first non-equal record, restores that record's +0x34 field, and then calls the saved pointer with A0/A1/A2 unchanged. This establishes temporary DCB pointer substitution/restoration, not the semantic identity of the runtime target.
+- Confirmed both direct callers of 0x80050EE0: 0x80012B8C and 0x80012D20, each passing A0=1 in the JAL delay slot. Its target 0x80052B84 performs InitCARD2 → StartCARD2 → _bu_init (0x80053194/B(4Ah), 0x80053200/B(4Bh), 0x80053184/A(70h)).
+- BIOS references establish DCB +0x34 = firstfile and +0x38 = nextfile; Memory Card device implementations are A(69h) dev_card_firstfile and A(6Ah) dev_card_nextfile. Runtime BIOS DCB contents are not embedded in the EXE.
+- 0x80051E08 copies a 40-byte record; Psy-Q DIRENTRY schema maps it to name[20], attr, size, next pointer, system[8]. Attribute bit meanings and the reserved bytes remain open.
+- Overall aggregate remains 75.5%; VAB/SEQ remains 70.8%. No denominator change. No glyph/font assets, atlases, or game binaries modified.
+- **Next:** resolve the non-equality DCB selection against BIOS runtime name/record order if a documented BIOS memory snapshot or implementation detail is available; map the caller-visible error/event values; keep the independent 0x8005254C invocation path open.

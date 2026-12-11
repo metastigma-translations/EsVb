@@ -4583,3 +4583,14 @@ Local full-original integration was also rerun: one variable-length ID482 string
 - The EXE computes count = size / 0x50 and iterates DCB entries with 0x50 stride. The BIOS DCB schema identifies +0x34 as the firstfile2 pointer and +0x38 as nextfile.
 - This supersedes the earlier inaccurate phrase “record count from 0x80000154”. Raw EXE reads are documented in audit §7.30.
 - Next: identify the BIOS-populated DCB firstfile2 pointer and actual callback target/ABI; separately continue the unresolved completion-pump invocation search.
+
+
+## 2026-12-11 handoff correction — DCB compare branch polarity; card init sequence
+
+- Retract the previous description of the DCB record selected by 0x800526A0 as a “matching” record. The original comparator 0x800405F0 returns zero for equality, while both branches at 0x80052754 and 0x800527FC test nonzero. The selected candidate is the first non-equal name in the DCB scan; its actual runtime identity and reason for this polarity remain open.
+- 0x8005283C restores the saved +0x34 pointer to that first non-equal record and calls it indirectly with A0/A1/A2 preserved. This is a temporary DCB callback substitution/trampoline; the actual target identity is not proven from the EXE.
+- Startup callers 0x80012B8C and 0x80012D20 enter 0x80050EE0 with A0=1. 0x80050EE0 calls 0x80052B84; that runs InitCARD2 (B4A) → StartCARD2 (B4B) → _bu_init (A70). At 0x80053194, helper 0x8002FC1C may force InitCARD2's A0 argument to zero; exact gate meaning open.
+- BIOS documentation assigns DCB +0x34/+0x38 to firstfile/nextfile, with Memory Card functions A69/A6A. Psy-Q DIRENTRY matches the exact 40-byte copies: name[20], attr, size, next pointer, system[8].
+- **Next:** do not assume a matched DCB; resolve runtime DCB order/name values or leave this boundary explicitly open. Continue caller-visible status mapping and separate 0x8005254C invocation-path research.
+- Aggregate remains 75.5%; VAB/SEQ remains 70.8%. No glyph/font files changed.
+
