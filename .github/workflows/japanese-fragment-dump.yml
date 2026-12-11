@@ -1,0 +1,31 @@
+name: Japanese mixed-script fragment dumper tests
+
+on:
+  push:
+    paths:
+      - "tools/japanese/dump_jp_fragments.py"
+      - "tools/japanese/tests/test_fragment_script_dump.py"
+      - ".github/workflows/japanese-fragment-dump.yml"
+  pull_request:
+    paths:
+      - "tools/japanese/dump_jp_fragments.py"
+      - "tools/japanese/tests/test_fragment_script_dump.py"
+      - ".github/workflows/japanese-fragment-dump.yml"
+  workflow_dispatch:
+
+jobs:
+  test:
+    name: ${{ matrix.os }} / Python ${{ matrix.python }}
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest]
+        python: ["3.11"]
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: ${{ matrix.python }}
+      - name: Run Japanese fragment dumper regression tests
+        run: python -m unittest discover -s tools/japanese/tests -p "test_fragment_script_dump.py" -v
