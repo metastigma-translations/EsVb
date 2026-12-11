@@ -9330,3 +9330,12 @@ Local full-original integration was also rerun: one variable-length ID482 string
 - v3 archive created and CRC-tested: `EsVb_Battle_ASCII_Font_Extract_v3.zip`, SHA-256 `56bf841b1d0cbd1bcbd7f550fda09d4a5ed6f449c4a890038600e518f42e2375`. Folder `battle_menu_subset` has 864 raw 4bpp bytes, CLUT, codepoint/UV/source offsets, string callsite CSV and previews. Previous exact 16-glyph HUD subset is retained separately.
 - Updated technical note §6 lists every direct string callsite and keeps screen semantics qualified.
 - **Next:** identify the parent dispatcher/state for the NAME/ATTACK/RANGE/HIT/TYPE/ABILITY callsites; trace more direct 0x80081060 callsites to see whether additional characters are required; keep the resource ID7 0x20–0x5F boundary explicit.
+
+
+## 2026-12-11 handoff — 30-glyph ASCII inventory includes LV:/ST: stat panel
+
+- Additional exact direct caller group: 0x8007C230 "LV:" (string 0x8006C28C); 0x8007C248 "ST:" (string 0x8006C290); 0x8007C264 "AP"; 0x8007C280 "TP"; 0x8007C29C "HP"; 0x8007C2C0/0x8007C2E0 "%3d/100"; 0x8007C300 "%3d/%3d".
+- Combined visible character set expanded from 27 to 30: SPACE, slash, colon, digits 0–9, uppercase A/B/C/E/G/H/I/K/L/M/N/P/R/S/T/V/Y.
+- v4 package CRC-test passed: `EsVb_Battle_ASCII_Font_Extract_v4.zip`, SHA-256 `1832821e88066b7320da37ce3fa8f871f7d44c1248635f5d9395d92697b2239d`, 101,318 bytes, 41 files. New `battle_status_subset` raw glyph set is 960 bytes.
+- Technical note §7 has exact callsite and source-string addresses; the top-level state dispatcher identity for this stat-panel group is still Open.
+- **Next:** resolve the screen/state parent and continue static string mapping for the remaining direct 0x80081060 callsites; keep ID7 row coverage/third-row source explicit.
