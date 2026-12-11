@@ -1307,3 +1307,53 @@ A fresh aligned-instruction scan of the original `SLPS_014.65` found exactly sev
 **Confirmed:** flag order and arithmetic for both collectors; exact 0x800524F8 mapping; seven direct normalizer callsites; C068+4 stores; 0x80052028 wait/copy/clear behavior; public read/write return propagation.
 
 **Open:** application-level naming/handling for every numeric status; simultaneous-event combinations; meaning of C068+0; and runtime invocation path for completion pump 0x8005254C.
+
+
+### 7.33 C068+0 is an active asynchronous-operation tag, not an error status
+
+C068+0 (global 0x8006BC68) has two linked roles: zero means that the shared Memory Card request slot is idle; a nonzero value prevents a second request from starting and identifies which asynchronous worker/request family is active. It is not the normalized error status; the latter is C068+4.
+
+#### 7.33.1 Lifecycle evidence
+
+- Initializer 0x80050F2C writes zero to C068+0, C068+4, and C068+8; it sets the open-file descriptor at C068+0x10 to -1.
+- Completion pump 0x8005254C, only after the four-entry callback stack becomes empty, copies C068+0 to 0x8006BCB8 and C068+4 to 0x8006BCBC, sets C068+8 to 1, then clears C068+0 and C068+4. If the optional completion callback at C068+0x40 is non-null, it receives the saved C068+0 value in A0 and saved C068+4 value in A1.
+- Wait/unregister routine 0x80050F7C spins while C068+0 is nonzero before unregistering software callback slot 7 and cleaning request resources.
+- Read submitter 0x800519B8 and write submitter 0x80051BE0 reject entry while C068+0 is nonzero. The open/create probe 0x80052138, delete worker 0x800522A4, and format worker 0x800523C0 also guard their operation against an already active shared request.
+
+This establishes C068+0 as the shared active-operation/tag word, while C068+4 is the normalized status and C068+8 is the completed-result flag.
+
+#### 7.33.2 All nonzero tags found in the original EXE
+
+The bounded scan of direct stores to C068+0 finds values 1 through 6. Each store occurs with the listed callback function being enqueued:
+
+| Tag | Store site | Callback enqueued | Role confirmed from callback body / caller |
+|---:|---:|---:|---|
+| 1 | 0x80050FEC | 0x80051028 | common Memory Card status/event worker; public caller 0x80015C20 |
+| 2 | 0x80051208 | 0x80051244 | table-driven Memory Card state worker; called through 0x800511E0 |
+| 3 | 0x80051A70 | 0x80051AD8 | read-operation orchestrator; public caller 0x80015D64 |
+| 4 | 0x80051C98 | 0x80051D00 | write-operation orchestrator; public caller 0x80015DB4 |
+| 5 | 0x80051650 | 0x80051694 | lower-level read worker; scheduled by helper 0x800515E0 |
+| 6 | 0x8005183C | 0x80051880 | lower-level write worker; scheduled by helper 0x800517D0 |
+
+Additional exact caller census:
+- 0x80050FC4 (tag 1) has one direct JAL caller: 0x80015C20.
+- 0x800511E0 (tag 2) has direct JAL callers: 0x80015BEC, 0x8005150C, 0x80051F1C, 0x80052208, and 0x8005233C.
+- 0x800519B8 (tag 3) is directly called at 0x80015D64.
+- 0x80051BE0 (tag 4) is directly called at 0x80015DB4.
+- The tag-5 and tag-6 stores occur in the enqueue helpers 0x800515E0 and 0x800517D0 respectively; their actual nested scheduling contexts are reached through the task-worker chain, not through direct JAL references to those helper entries.
+
+The numerical values are therefore confirmed request/worker tags by their stores and associated enqueues; do not rename tags 1, 2, 5, or 6 into higher-level application operations without additional evidence. The exact meanings of the user callback's A0 tag values remain bounded to this table.
+
+#### 7.33.3 Separation of fields
+
+| C068 field | Address | Established role |
+|---|---:|---|
+| +0x00 | 0x8006BC68 | zero = idle; nonzero = active request/worker tag 1–6 |
+| +0x04 | 0x8006BC6C | normalized completion/error status |
+| +0x08 | 0x8006BC70 | completion-ready flag consumed by 0x80052028 |
+| +0x10 | 0x8006BC78 | open file descriptor (initialized to -1) |
+| +0x40 | 0x8006BCA8 | optional completion callback pointer |
+
+**Confirmed:** all six nonzero tag store sites and their paired enqueue callback values; idle/busy guard behavior; tag/status/result-flag separation; tag and status copied by value to completion callback.
+
+**Open:** application-facing semantic names for callback tags 1, 2, 5, and 6; the precise external callback contract expected at C068+0x40; and the runtime invocation source for 0x8005254C.

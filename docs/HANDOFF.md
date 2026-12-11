@@ -9212,3 +9212,13 @@ Local full-original integration was also rerun: one variable-length ID482 string
 - Combined event flags, caller-facing status names, and C068+0 meaning remain open. The actual 0x8005254C invocation path remains unresolved.
 - **Next:** determine C068+0 semantics from all writers/callers; separately continue the bounded invocation-source search for 0x8005254C. Do not change glyph/font assets.
 
+
+
+## 2026-12-11 handoff — C068+0 active-operation tags mapped
+
+- C068+0 at 0x8006BC68 is not an error code. Zero means idle; nonzero prevents another shared Memory Card request from starting and identifies the callback/request family. C068+4 is the result status; C068+8 is completion-ready.
+- The original EXE writes nonzero tags 1..6 at exactly: 0x80050FEC (enqueue 0x80051028), 0x80051208 (enqueue 0x80051244), 0x80051A70 (enqueue 0x80051AD8), 0x80051C98 (enqueue 0x80051D00), 0x80051650 (enqueue 0x80051694), and 0x8005183C (enqueue 0x80051880).
+- 0x80050F7C waits for tag zero. Read/write and other public workers reject start while nonzero. Pump 0x8005254C passes saved tag and saved status values by value as callback A0/A1 before clearing the fields.
+- Tag semantics are bounded to the callback enqueue/body map in audit §7.33; do not invent higher-level names for tags 1,2,5,6.
+- **Next:** resolve application-level callback contracts and preserve the separate open question of who actually invokes 0x8005254C. No glyph/font assets changed.
+

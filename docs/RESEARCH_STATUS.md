@@ -4895,3 +4895,14 @@ The previous open item concerning the writer of `0x8006BCA8` is closed by the or
 - BIOS event cross-check: https://psx.wiki/system/bios/events/ and https://psx-spx.consoledev.net/ps1/kernelbios/event-summary/.
 - Overall aggregate remains 75.5%; VAB/SEQ 70.8%. No denominator change; no glyph/font assets changed.
 - **Next:** map other public return values and determine C068+0 semantics; keep the independent 0x8005254C invocation gap open.
+
+
+## 2026-12-11 checkpoint — C068+0 active-operation tag separated from result status
+
+- Confirmed C068+0 (0x8006BC68) is the shared async-request idle/busy discriminator. Initializer 0x80050F2C sets zero; 0x80050F7C waits until it becomes zero; read/write/open/delete/format entry points reject a competing request while it is nonzero.
+- A bounded direct-store scan of the original EXE finds six nonzero tags: 1 at 0x80050FEC → enqueue 0x80051028; 2 at 0x80051208 → enqueue 0x80051244; 3 at 0x80051A70 → enqueue 0x80051AD8; 4 at 0x80051C98 → enqueue 0x80051D00; 5 at 0x80051650 → enqueue 0x80051694; 6 at 0x8005183C → enqueue 0x80051880.
+- Direct callers: 0x80050FC4 from 0x80015C20; 0x800511E0 from 0x80015BEC/0x8005150C/0x80051F1C/0x80052208/0x8005233C; read submitter 0x800519B8 from 0x80015D64; write submitter 0x80051BE0 from 0x80015DB4. Tags 5/6 are set by nested worker enqueue helpers 0x800515E0/0x800517D0.
+- Completion pump 0x8005254C passes the saved C068+0 tag as completion callback A0 and the saved C068+4 normalized result as A1, then clears C068+0/+4 and sets C068+8.
+- Therefore C068+0 is not an error/status value: it is an active asynchronous-operation/worker tag. C068+4 is the separate result status.
+- Aggregate remains 75.5%; VAB/SEQ 70.8%; no denominator change and no glyph/font changes.
+- **Next:** continue identifying application contracts for tags/callbacks and search separately for the actual scheduler path to 0x8005254C.
