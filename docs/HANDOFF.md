@@ -4445,3 +4445,26 @@ This supersedes CP932_Russian_Font_Photoshop_Pack_FULLGRID.zip and every earlier
 - Hardware DMA dispatcher still does not read slot7; actual invocation route is not proven. The software task stack is distinct from the DMA callback table.
 - **Next:** trace producers/initializers of the four task contexts and user callback C0A8; then find the actual path that advances 0x8005254C and review the request setup/cleanup code around 0x80052BB4/52DCC.
 
+
+
+## 2026-12-11 handoff — alternate ENG LZSS resource set
+
+Analyze the user's supplied LZSS_FILES.7z archive, not the Japanese disc ZIP, for this workstream. Keep the two inputs/profiles separate.
+
+Confirmed from the 13 supplied .lzss/.dec pairs (IDs 482, 492, 494, 499, 500, 506, 513, 514, 521, 523, 525, 562, 586):
+- The existing EPICA LZSS token decoder produces the supplied .dec bytes exactly when the output size is read from the decompressed LE32 at +0x24. This field is the final outer segment boundary and equals the decompressed file length.
+- IDs 494 and 506 each leave one 0x00 byte after the declared decoded output; preserve that byte as a resource tail.
+- All decoded files have the same outer LE32 directory / eight-segment layout and a first segment containing an LE16 NUL-string pointer bank.
+- Existing parse_nested_le32_le16_bank() parses all 13 files; build_nested_le32_le16_bank() no-op rebuilds all 13 byte-identically. Total: 388 records.
+- Current LZSS built-in IDs omit all 13. Current NESTED_RESOURCE_IDS already includes 492/494 but omits the other 11.
+- The Japanese CP932 run detector finds zero Japanese runs in the first text segment because the records are ASCII-range single-byte payloads. Parser extraction itself works. Exact glyph mapping is still open; do not normalize/convert the bytes yet.
+
+Evidence: docs/ENG_LZSS_TEXT_BANKS_2026-12-11.md (all compressed/decompressed SHA-256 values, sizes, pointer counts, parser and no-op results).
+
+Next executable action:
+1. Implement a separate alternate/ENG profile (do not change the default Japanese profile): LZSS output-size field at +0x24; preserve one optional trailing 0x00 for IDs 494/506.
+2. Route all 13 IDs to nested LE32/LE16 dumping and emit 388 JSON records.
+3. Identify the ASCII-range glyph/character map from the matching font data before enabling any translation insertion.
+4. Add regression tests for all 13 pairs, decoded length, tail preservation, record count, and byte-identical no-op rebuilds.
+
+Do not stop after the documentation checkpoint. Continue with the decode-profile implementation, but preserve the exact distinction between the Japanese base and this alternate input.
