@@ -1,0 +1,53 @@
+callsite_va,format_or_input,dynamic_or_visible_output,classification
+0x80074214,%1d,numeric argument,unclassified direct caller
+0x800742D8,%1d,numeric argument,unclassified direct caller
+0x800760C0,%3d,numeric argument,unclassified direct caller
+0x800760E0,%3d,numeric argument,unclassified direct caller
+0x80076830,%2dH,height/altitude suffix,terrain-status display; H means altitude
+0x80076860,%2d%%,number plus percent,terrain attack advantage
+0x80076A70,HP,hit points label,character status
+0x80076AAC,%3d/%3d,numeric ratio,status values
+0x80077CB0,%3d/%3d,numeric ratio,status values
+0x80078E70,%2d/%2d,numeric ratio,battle status HUD
+0x80078ED0,AP,AP label,battle status HUD
+0x80078EE8,TP,TP label,original Japanese game label
+0x80078F00,HP,HP label,battle status HUD
+0x80078F20,%3d/100,numeric /100,battle status HUD
+0x80078F38,%3d/100,numeric /100,battle status HUD
+0x80078F58,%3d/%3d,numeric ratio,battle status HUD
+0x80079BF0,NOW LOADING,loading text,same renderer; battle association not confirmed
+0x8007A064,%s,"BAS, POW, DEX, AGL, DEF, WEP",dynamic stat-label table at 0x8009763C
+0x8007A08C,%2d,numeric argument,status value
+0x8007A258,AP,AP label,status panel
+0x8007A270,TP,TP label,status panel
+0x8007A288,HP,HP label,status panel
+0x8007A2BC,%3d/100,numeric /100,status panel
+0x8007A2DC,%3d/100,numeric /100,status panel
+0x8007A300,%3d/%3d,numeric ratio,status panel
+0x8007B97C,%s,"BAS, POW, DEX, AGL, DEF, WEP",same dynamic stat-label table at 0x8009763C
+0x8007B998,%2d,numeric argument,status value
+0x8007C230,LV:,level label,status panel
+0x8007C248,ST:,stone label,manual confirms ST is stone
+0x8007C264,AP,AP label,status panel
+0x8007C280,TP,TP label,status panel
+0x8007C29C,HP,HP label,status panel
+0x8007C2C0,%3d/100,numeric /100,status panel
+0x8007C2E0,%3d/100,numeric /100,status panel
+0x8007C300,%3d/%3d,numeric ratio,status panel
+0x8007C5E0,[s2] loop,"AP, TP, HP",exact 3-entry pointer array at 0x80097738
+0x8007C63C,%3d/100,numeric /100,status panel
+0x8007C65C,%3d/100,numeric /100,status panel
+0x8007C684,%3d/%3d,numeric ratio,status panel
+0x8007C6AC,LV,level label,status panel
+0x8007C6D4,%%,literal percent,renderer emits one visible %
+0x8007E474,NAME       AP  TP,list heading,attack list
+0x8007E498,%2d/%2d,numeric ratio,attack list
+0x8007E4B0,ATTACK,attack heading,attack details
+0x8007E4C8,RANGE,range heading,attack details
+0x8007E4E0,HIT,hit percentage heading,attack details
+0x8007E4F8,TYPE,type heading,attack details
+0x8007F270,NAME       AP  TP,list heading,skill list
+0x8007F294,%2d/%2d,numeric ratio,skill list
+0x8007F2AC,ABILITY,ability heading,skill details
+0x8007F2C4,RANGE,range heading,skill details
+0x8007F2DC,TYPE,type heading,skill details
