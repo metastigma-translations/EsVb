@@ -9256,3 +9256,14 @@ Local full-original integration was also rerun: one variable-length ID482 string
 - No direct JAL caller to 0x80015D00 was found.
 - **Next:** finish public erase/format status branch interpretation and slot-2 use audit; separately continue searching for the actual invocation path of 0x8005254C. Progress stays 75.5% / 70.8%; no glyph/font changes.
 
+
+
+## 2026-12-11 handoff — open/create and format result paths
+
+- Public 0x80015C58 invokes open/create worker 0x80052138 on port 0. First B(32h) open mode=1; if successful close and return 6 (existing file). If not, create using `(blocks<<16)|0x0200`; create succeeds → close and return 0.
+- Create failure waits/reduces event status: normalized 3 retries; 2 retries up to four attempts; zero becomes 5; other normalized results propagate; no-event/default returns 7. Exact UI meanings of 5/7 are open.
+- Direct creators 0x8002C820 and 0x8002F63C request two blocks and proceed to file writes only on return 0.
+- Format public wrapper 0x80015C38 passes port 0; worker 0x800523C0 calls B(41h), then returns low-level event result normalized by 0x800524F8. Direct callers 0x8002C6C4 and 0x8002F500 map result 0→state0, 1→state1, other→error state5.
+- No slot-2 public format caller found so far. Overall remains 75.5%; VAB/SEQ remains 70.8%. No glyph/font assets changed.
+- **Next:** trace only evidenced UI state labels for these codes, check slot-2 access in any indirect helper, and continue the independent 0x8005254C invocation-source audit.
+

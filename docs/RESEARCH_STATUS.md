@@ -4941,3 +4941,15 @@ The previous open item concerning the writer of `0x8006BCA8` is closed by the or
 - The string bytes are confirmed; semantic meaning of `SNEO` remains open. The general 0x80015D00 forwarding wrapper has no direct JAL callers.
 - Overall aggregate remains 75.5%; VAB/SEQ 70.8%; no denominator change. No font/glyph assets or game binaries modified.
 - **Next:** map delete/format result branches and any slot-2 callsites; keep the separate 0x8005254C scheduler gap open.
+
+
+## 2026-12-11 checkpoint — open-or-create and format public result mapping
+
+- 0x80015C58 calls 0x80052138 with port selector 0 (slot 1), filename, and requested block count.
+- 0x80052138 first attempts BIOS B(32h) open with mode 1. Success → B(36h) close → return 6 (existing file). On failure it retries B(32h) using `(blocks << 16) | 0x0200` (create). Create success → close → return 0 (new file created).
+- Two direct callers: 0x8002C820 (filename 0x80011730, blocks=2) and 0x8002F63C (filename 0x800119E0, blocks=2). Both write file contents only on return 0; nonzero enters alternate/error handling.
+- Failed create path: normalized event 3 retries creation; normalized 2 increments a bounded retry counter (four attempts); zero becomes 5; other normalized values propagate; no-event/default path returns 7. User-facing meanings of 5/7 and other event codes remain open.
+- Format wrapper 0x80015C38 supplies port 0 and returns worker 0x800523C0 result. Worker calls B(41h), gathers low-level event flags, and returns 0x800524F8-normalized value.
+- Two direct callers 0x8002C6C4/0x8002F500 use return 0, return 1, and other values for state halfwords 0, 1, and error state 5 respectively.
+- Aggregate remains 75.5%; VAB/SEQ 70.8%; no denominator change. No font/glyph assets or game binaries modified.
+- **Next:** map exact UI meanings only where caller evidence exists; continue slot-2 and completion-pump scheduler searches separately.

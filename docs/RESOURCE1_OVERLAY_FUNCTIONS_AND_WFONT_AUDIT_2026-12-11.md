@@ -1475,3 +1475,41 @@ The string's exact byte content and its use as the filename argument are confirm
 **Confirmed:** prefix constant `bu00:`; port-to-two-hex-digit transformation; FCB port values 00/10 for slot 1/slot 2; 0x800301D0 concatenates the filename; five existence-probe filename pointers and exact string bytes; 384-byte reads after the -1 sentinel.
 
 **Open:** the semantic identity of the filename `BISLPS-01465 SNEO`; actual use of slot 2 in the remaining public wrapper paths; and any indirect caller of 0x80015D00.
+
+
+### 7.37 Open-or-create and format return paths
+
+This checkpoint maps the direct return values from the public create/open and format wrappers to the exact branch behaviour in the original executable. Numeric values are recorded as code values; a semantic label is assigned only where the callee/caller proves it.
+
+#### 7.37.1 File open-or-create helper 0x80052138
+
+The public wrapper 0x80015C58 calls 0x80052138 with:
+- A0=0 as the Memory Card port selector (slot 1);
+- A1=filename;
+- A2=the requested allocation size in Memory Card blocks.
+
+The helper executes this sequence:
+
+1. Build `bu00:` + filename using 0x800525D4 and 0x800301D0.
+2. First call B(32h) `open` with access mode 1 (read-existing).
+   - If the returned descriptor is nonnegative, close it with B(36h) and return **6**.
+3. If the read-open fails, call B(32h) again with mode `(A2 << 16) | 0x0200`: bit 9 requests creation; upper 16 bits specify Memory Card allocation blocks.
+   - If creation succeeds, close the descriptor and return **0**.
+   - If it fails, wait for the lower-level event group and reduce/normalize its result. A normalized event value 3 re-enters the create attempt; value 2 increments a bounded retry counter (four attempts); zero is converted to **5**; otherwise the normalized value is returned unchanged. The separate no-event/default branch returns **7**.
+
+The two direct game callers demonstrate the requested allocation size:
+- 0x8002C820 calls `open-or-create(filename=0x80011730, blocks=2)`.
+- 0x8002F63C calls `open-or-create(filename=0x800119E0, blocks=2)`.
+
+Both callers treat return value 0 as the branch that writes the new file contents. A nonzero value takes an alternate/error branch. The observed return value 6 means the file already existed and was successfully opened/closed for the existence check; return 0 means the file was newly created and closed. Other values are the retry/error results above, not independently assigned user-facing names.
+
+#### 7.37.2 Format wrapper and caller state transitions
+
+- Public wrapper 0x80015C38 passes port selector A0=0 (slot 1) to format worker 0x800523C0 and returns its V0 unchanged.
+- Worker 0x800523C0 rejects a competing active Memory Card request with -1. Otherwise it builds the port path via 0x800525D4, clears pending events, calls BIOS B(41h) `format`, gathers the low-level event group with 0x80053040, then returns the exact normalized result from 0x800524F8. It does not apply an additional translation after that normalizer.
+- Direct callers are 0x8002C6C4 and 0x8002F500. Both route the result identically: result 0 sets the relevant state halfword to 0; result 1 stores 1; any other result enters the state-5 error path. This is the caller's observed state dispatch, not a claim that format succeeded for every code in either branch.
+- The BIOS B(41h) function's documented return is 1=success, 0=failure, but this EXE worker's returned V0 is the post-event normalizer result; it is not simply the BIOS B(41h) return register. Reference: https://psx-spx.consoledev.net/ps1/kernelbios/file-functions/.
+
+**Confirmed:** read-existing/close branch returns 6; create-with-block-count branch returns 0; both direct creators request two blocks; create failure retry/result mapping; public format wrapper passes slot 1 and returns worker result; two format callers' 0/1/other state branches.
+
+**Open:** exact user-facing meanings of open/create codes 5 and 7 and normalized nonzero event results; whether the direct callers represent all file-create entry paths; any public format path for slot 2.
