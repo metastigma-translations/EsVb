@@ -4585,14 +4585,14 @@ Local full-original integration was also rerun: one variable-length ID482 string
 - Next: identify the BIOS-populated DCB firstfile2 pointer and actual callback target/ABI; separately continue the unresolved completion-pump invocation search.
 
 
-## 2026-12-11 handoff correction — DCB compare branch polarity; card init sequence
+## 2026-12-11 handoff correction — DCB branch opcode re-read; matching firstfile trampoline
 
-- Retract the previous description of the DCB record selected by 0x800526A0 as a “matching” record. The original comparator 0x800405F0 returns zero for equality, while both branches at 0x80052754 and 0x800527FC test nonzero. The selected candidate is the first non-equal name in the DCB scan; its actual runtime identity and reason for this polarity remain open.
-- 0x8005283C restores the saved +0x34 pointer to that first non-equal record and calls it indirectly with A0/A1/A2 preserved. This is a temporary DCB callback substitution/trampoline; the actual target identity is not proven from the EXE.
-- Startup callers 0x80012B8C and 0x80012D20 enter 0x80050EE0 with A0=1. 0x80050EE0 calls 0x80052B84; that runs InitCARD2 (B4A) → StartCARD2 (B4B) → _bu_init (A70). At 0x80053194, helper 0x8002FC1C may force InitCARD2's A0 argument to zero; exact gate meaning open.
-- BIOS documentation assigns DCB +0x34/+0x38 to firstfile/nextfile, with Memory Card functions A69/A6A. Psy-Q DIRENTRY matches the exact 40-byte copies: name[20], attr, size, next pointer, system[8].
-- **Next:** do not assume a matched DCB; resolve runtime DCB order/name values or leave this boundary explicitly open. Continue caller-visible status mapping and separate 0x8005254C invocation-path research.
-- Aggregate remains 75.5%; VAB/SEQ remains 70.8%. No glyph/font files changed.
+- **Supersedes the previous non-equality interpretation.** The actual words at 0x80052754 and 0x800527FC are 0x1040000A and 0x1040FFE5, both BEQ zero. Helper 0x800405F0 returns zero for equal strings; therefore these two branches select the matching DCB name.
+- 0x800526A0 saves the matching record's +0x34 firstfile pointer to 0x8007BCC8, then in the second pass temporarily writes trampoline 0x8005283C into that same record's +0x34 slot before calling BIOS B(42h) firstfile2.
+- In 0x8005283C, branch word 0x14400003 at 0x800528DC is BNE: non-equal names continue the scan; equality restores the saved original +0x34 pointer at 0x800528E8. The trampoline then calls that original pointer at 0x80052910 with A0/A1/A2 preserved, after setting the FCB first dword to 1 if it was zero.
+- This is a temporary hook on the matching device DCB, not a fallback on a nonmatching record. Actual runtime DCB callback value is BIOS-populated and not a fixed EXE pointer; FCB first-dword semantics remain open.
+- InitCARD2 → StartCARD2 → _bu_init evidence remains valid at 0x80052B84; startup callers are 0x80012B8C and 0x80012D20 with A0=1.
+- **Next:** trace the FCB first-dword contract only if direct evidence is available; continue public status mapping and the independent 0x8005254C invocation-path search. Progress remains 75.5% overall / 70.8% VAB-SEQ. No glyph/font files changed.
 
 # Research handoff — 2026-12-08
 
@@ -9181,14 +9181,14 @@ Local full-original integration was also rerun: one variable-length ID482 string
 - Next: identify the BIOS-populated DCB firstfile2 pointer and actual callback target/ABI; separately continue the unresolved completion-pump invocation search.
 
 
-## 2026-12-11 handoff correction — DCB compare branch polarity; card init sequence
+## 2026-12-11 handoff correction — DCB branch opcode re-read; matching firstfile trampoline
 
-- Retract the previous description of the DCB record selected by 0x800526A0 as a “matching” record. The original comparator 0x800405F0 returns zero for equality, while both branches at 0x80052754 and 0x800527FC test nonzero. The selected candidate is the first non-equal name in the DCB scan; its actual runtime identity and reason for this polarity remain open.
-- 0x8005283C restores the saved +0x34 pointer to that first non-equal record and calls it indirectly with A0/A1/A2 preserved. This is a temporary DCB callback substitution/trampoline; the actual target identity is not proven from the EXE.
-- Startup callers 0x80012B8C and 0x80012D20 enter 0x80050EE0 with A0=1. 0x80050EE0 calls 0x80052B84; that runs InitCARD2 (B4A) → StartCARD2 (B4B) → _bu_init (A70). At 0x80053194, helper 0x8002FC1C may force InitCARD2's A0 argument to zero; exact gate meaning open.
-- BIOS documentation assigns DCB +0x34/+0x38 to firstfile/nextfile, with Memory Card functions A69/A6A. Psy-Q DIRENTRY matches the exact 40-byte copies: name[20], attr, size, next pointer, system[8].
-- **Next:** do not assume a matched DCB; resolve runtime DCB order/name values or leave this boundary explicitly open. Continue caller-visible status mapping and separate 0x8005254C invocation-path research.
-- Aggregate remains 75.5%; VAB/SEQ remains 70.8%. No glyph/font files changed.
+- **Supersedes the previous non-equality interpretation.** The actual words at 0x80052754 and 0x800527FC are 0x1040000A and 0x1040FFE5, both BEQ zero. Helper 0x800405F0 returns zero for equal strings; therefore these two branches select the matching DCB name.
+- 0x800526A0 saves the matching record's +0x34 firstfile pointer to 0x8007BCC8, then in the second pass temporarily writes trampoline 0x8005283C into that same record's +0x34 slot before calling BIOS B(42h) firstfile2.
+- In 0x8005283C, branch word 0x14400003 at 0x800528DC is BNE: non-equal names continue the scan; equality restores the saved original +0x34 pointer at 0x800528E8. The trampoline then calls that original pointer at 0x80052910 with A0/A1/A2 preserved, after setting the FCB first dword to 1 if it was zero.
+- This is a temporary hook on the matching device DCB, not a fallback on a nonmatching record. Actual runtime DCB callback value is BIOS-populated and not a fixed EXE pointer; FCB first-dword semantics remain open.
+- InitCARD2 → StartCARD2 → _bu_init evidence remains valid at 0x80052B84; startup callers are 0x80012B8C and 0x80012D20 with A0=1.
+- **Next:** trace the FCB first-dword contract only if direct evidence is available; continue public status mapping and the independent 0x8005254C invocation-path search. Progress remains 75.5% overall / 70.8% VAB-SEQ. No glyph/font files changed.
 
 
 

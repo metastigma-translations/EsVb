@@ -1094,33 +1094,30 @@ Direct JAL sites in the original executable establish the following call graph:
 A bounded code-pointer formation scan for 0x8005254C found only the registration argument at 0x80050F5C–0x80050F68. It found no direct JAL to 0x8005254C and no additional LUI+ADDIU/ORI code-pointer construction. The only hardware DICR dispatcher already identified (0x80042A2C) still processes indexes 0–6, while the request setup registers the pump at software slot 7. Do not claim that the DICR dispatcher invokes it.
 
 
-### 7.30 Directory callback field at 0x8007BCC8
+### 7.30 Directory DCB firstfile hook and trampoline at 0x8007BCC8
 
-The previously open indirect callback used by the directory path is now bounded to a concrete table field and call instruction. Do not assign a semantic callback name until the pointed-to BIOS/device function is identified.
+The directory enumeration path temporarily hooks the BIOS DCB `firstfile` function for the device named by the path prefix. This is a match-based trampoline, not a fallback for a nonmatching DCB record.
 
-#### 7.30.1 Table scan and fallback installation
+#### 7.30.1 Table scan and temporary hook installation
 
-- Function 0x800526A0 reads the BIOS Table-of-Tables DCB entry at address 0x00000150: the first dword at +0 is the runtime DCB-array base pointer, and the second dword at +4 (0x00000154) is the table size in bytes. It does **not** treat 0x00000154 as a record count.
-- The loop derives the record count from the byte size by dividing by 0x50 (the MIPS sequence uses multiply-high by 0xCCCCCCCD followed by a right shift of 6), then advances through 0x50-byte DCB records. For each non-null record name at record+0, it calls 0x800405F0 to compare the record name against the current search/device name. This agrees with the BIOS DCB layout: ten 0x50-byte entries, with the +0x34 dword holding the `firstfile2` callback pointer and +0x38 the `nextfile` pointer. Reference: https://psx-spx.consoledev.net/ps1/kernelbios/control-blocks/ ; Table-of-Tables entry: https://psx-spx.consoledev.net/ps1/kernelbios/memory-map/.
-- The comparison helper 0x800405F0 is a byte-string comparator: it returns zero when the two strings are equal and returns the differing-character subtraction when they are not. At 0x80052754, `bne v0,zero,0x80052780` therefore branches on a **non-equal** DCB name. That branch copies the current record's +0x34 dword into global 0x8007BCC8 at 0x80052788. Do not call this a matching-name record.
-- After the first pass, the second pass scans the DCB records again. Its comparison branch at 0x800527FC is also `bne v0,zero,0x80052794`; on the first **non-equal** record it stores fallback function VA 0x8005283C into record+0x34 in the delay slot at 0x800527A0. The comparison polarity is the same in both passes.
-- After this selection logic, function 0x800526A0 reaches BIOS B(42h) `firstfile2` via stub 0x80052940 at 0x80052818.
+- Function 0x800526A0 extracts the device prefix from the supplied path into global 0x8007BCD0 (stopping at the colon), then reads the BIOS Table-of-Tables DCB entry at address 0x00000150. Its first dword is the runtime DCB-array pointer; the second dword at 0x00000154 is the table byte size. The EXE computes count = size / 0x50 (multiply-high by 0xCCCCCCCD followed by a right shift of 6) and walks 0x50-byte DCB records.
+- For each record with a non-null name pointer at +0, the code calls 0x800405F0 with A0=record name and A1=the extracted device prefix. The helper is a byte-string comparator: it returns zero when strings are equal and returns a nonzero character difference when they are not.
+- At 0x80052754 the instruction word is `0x1040000A`, which decodes as `beq v0,zero,0x80052780`. Therefore the first pass branches on **equality**. At 0x80052780–0x80052788 it loads the matching record's +0x34 dword and saves it to global 0x8007BCC8. There is no separate null check of that +0x34 pointer in this block.
+- Finding an equal record sets the local found flag to 1 at 0x8005278C and enters a second DCB scan. At 0x800527FC the instruction word is `0x1040FFE5`, also `beq v0,zero,0x80052794`: the second pass selects the equal-name record. It loads wrapper VA 0x8005283C at 0x80052794–0x80052798 and writes that address into the matched record's +0x34 slot in the delay slot at 0x800527A0.
+- After installing the temporary hook, 0x800526A0 calls BIOS B(42h) `firstfile2` via stub 0x80052940 at 0x80052818. If the first scan finds no equal DCB name, the found flag remains zero and the function returns without entering the second scan or calling B(42h).
 
-#### 7.30.2 Dynamic call through the selected pointer
+The BIOS DCB schema assigns +0x34 to `firstfile` and +0x38 to `nextfile`; the BIOS Memory Card device routine is A(69h) `dev_card_firstfile`. References: https://psx-spx.consoledev.net/ps1/kernelbios/control-blocks/ ; https://psx-spx.consoledev.net/ps1/kernelbios/function-summary/ ; Table-of-Tables entry: https://psx-spx.consoledev.net/ps1/kernelbios/memory-map/.
 
-- Function 0x8005283C reads global 0x8007BCC8 on entry into S3.
-- It traverses the same 80-byte DCB records, applying the same comparator and non-equality branch. At the first non-equal record it copies saved S3 (the pointer previously retained in 0x8007BCC8) back to record+0x34 at 0x800528E8. This proves a temporary DCB +0x34 substitution/restoration around the callback invocation, but not which runtime DCB record is selected.
-- It then reloads the function pointer from global 0x8007BCC8 at 0x80052908 and calls it indirectly at 0x80052910 (`jalr ra,v0`), passing the preserved input values in A0, A1, and A2.
-- This is a confirmed device-record callback dispatch edge. The exact ABI-level semantic names of those three arguments, the BIOS/device routine identity stored in +0x34, and why the fallback 0x8005283C is needed remain open.
-- Static address scan of the EXE confirms the only direct code references to global 0x8007BCC8 are the load/store sites in this table-selection and callback-dispatch path. Runtime-populated device table entries are not contained in the PS-X EXE image and must not be guessed from this scan.
+#### 7.30.2 Trampoline restores and chains the original device callback
 
-**Confirmed:** BIOS Table-of-Tables DCB pointer/size use, 0x50-byte stride, comparator return convention, non-equality branch polarity at both scan sites, +0x34 DCB firstfile slot, global bridge 0x8007BCC8, temporary pointer substitution/restoration, and indirect call at 0x80052910.
+- Entry 0x8005283C receives A0/A1/A2 and preserves them in S2/S4/S5. If the first dword at the A0 structure is zero, 0x80052874–0x80052878 writes 1 there. The application-specific meaning of this FCB first word is not assigned yet.
+- It scans the same 0x50-byte DCB array and compares each non-null DCB name with the extracted device prefix. At 0x800528DC the word is `0x14400003`, decoding as `bne v0,zero,0x800528EC`. A nonzero comparator result continues the scan; equality falls through to the restore at 0x800528E8, which writes the saved original S3 pointer from 0x8007BCC8 back to the matching record's +0x34 slot.
+- It then reloads the saved original callback from 0x8007BCC8 at 0x80052908 and calls it indirectly at 0x80052910 (`jalr ra,v0`), passing the original A0/A1/A2 through (A2 is restored in the JALR delay slot).
+- Thus 0x8005283C is a temporary firstfile trampoline: it makes the FCB first dword nonzero if needed, restores the matched DCB's original +0x34 pointer, then chains the original firstfile callback. The runtime callback address is read from the BIOS-populated DCB and is not embedded as a fixed pointer in the game EXE.
 
-**Open:** why the game deliberately selects the first DCB record whose name compares non-equal to the path-derived string; the actual runtime record/name and pointer value selected from BIOS-populated RAM; callback-target identity on the active BIOS revision; and the independent invocation path for completion pump 0x8005254C. The A0/A1/A2 callback shape is consistent with the BIOS DCB firstfile signature (FCB, path, DIRENTRY), but the selected target is not statically present in the EXE.
+**Confirmed:** equality polarity at both selection branches and at the trampoline restore loop; saved pointer source 0x8007BCC8; temporary write of 0x8005283C to the matched DCB +0x34; restoration before indirect chaining; original A0/A1/A2 passed through.
 
-
-**Correction note:** the earlier wording “record count from 0x80000154” was wrong. 0x80000154 is the byte size stored in the second word of the BIOS Table-of-Tables entry; count is computed as size/0x50. 0x80000150 itself is the ToT entry address, not the DCB-array base. The DCB-array base is the value loaded from [0x00000150]. The direct code access scan found 0x80000150 reads at 0x8005270C, 0x800527B4, 0x8005288C and 0x80000154 reads at 0x800526FC, 0x800527A4, 0x8005287C; no writes to either ToT word were found in the EXE.
-
+**Open:** application meaning of the FCB first dword that is forced to 1; runtime value/identity of the original DCB firstfile pointer; BIOS DCB ordering/name values for the active device; and the independent invocation path for completion pump 0x8005254C.
 
 ### 7.31 Memory Card initialization order and DIRENTRY layout
 

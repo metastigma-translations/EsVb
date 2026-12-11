@@ -4860,15 +4860,16 @@ The previous open item concerning the writer of `0x8006BCA8` is closed by the or
 - Next: trace the BIOS/device DCB initializer/runtime target for +0x34 and return statuses; keep the 0x8005254C call-path gap separate.
 
 
-## 2026-12-11 correction/checkpoint — DCB comparator polarity and Memory Card initialization
+## 2026-12-11 correction — DCB branch opcode re-read; matching-device trampoline
 
-- **Correction to §7.30:** original EXE helper 0x800405F0 returns zero for equal strings and a nonzero character difference for unequal strings. Both selection branches in 0x800526A0 (0x80052754 and 0x800527FC) branch on nonzero. The earlier wording “matching DCB record” was wrong and is retracted. The code selects the first non-equal DCB record in both passes; why this is correct for the runtime BIOS table remains open.
-- 0x8005283C reads the saved +0x34 pointer, finds the same first non-equal record, restores that record's +0x34 field, and then calls the saved pointer with A0/A1/A2 unchanged. This establishes temporary DCB pointer substitution/restoration, not the semantic identity of the runtime target.
-- Confirmed both direct callers of 0x80050EE0: 0x80012B8C and 0x80012D20, each passing A0=1 in the JAL delay slot. Its target 0x80052B84 performs InitCARD2 → StartCARD2 → _bu_init (0x80053194/B(4Ah), 0x80053200/B(4Bh), 0x80053184/A(70h)).
-- BIOS references establish DCB +0x34 = firstfile and +0x38 = nextfile; Memory Card device implementations are A(69h) dev_card_firstfile and A(6Ah) dev_card_nextfile. Runtime BIOS DCB contents are not embedded in the EXE.
-- 0x80051E08 copies a 40-byte record; Psy-Q DIRENTRY schema maps it to name[20], attr, size, next pointer, system[8]. Attribute bit meanings and the reserved bytes remain open.
-- Overall aggregate remains 75.5%; VAB/SEQ remains 70.8%. No denominator change. No glyph/font assets, atlases, or game binaries modified.
-- **Next:** resolve the non-equality DCB selection against BIOS runtime name/record order if a documented BIOS memory snapshot or implementation detail is available; map the caller-visible error/event values; keep the independent 0x8005254C invocation path open.
+- **Supersedes the immediately preceding DCB comparator correction.** I had decoded the branch opcodes at 0x80052754 and 0x800527FC incorrectly as BNE. The original instruction words are 0x1040000A and 0x1040FFE5, both `beq v0,zero,target`. Since 0x800405F0 returns zero for equal strings, both passes select the equal DCB name, not a non-equal name.
+- In the first pass, 0x80052780–0x80052788 saves the matched record's +0x34 firstfile pointer to 0x8007BCC8. The local found flag is set at 0x8005278C. The second pass finds the same equal-name record and temporarily writes wrapper 0x8005283C to its +0x34 slot at 0x800527A0, then the code calls BIOS B(42h) firstfile2.
+- The trampoline 0x8005283C sets the first dword of the A0 FCB structure to 1 if it was zero. Its DCB comparison at 0x800528DC is word 0x14400003 = BNE, so it continues across non-equal names and restores the saved original +0x34 pointer at 0x800528E8 only on equality. It then invokes the saved pointer at 0x80052910 with original A0/A1/A2.
+- The accurate description is a temporary firstfile hook on the matching DCB, not a fallback installed on a nonmatching record. No actual runtime DCB callback address is embedded in the EXE; the pointer is read from the BIOS-populated record.
+- Earlier "first non-equal DCB" statements in the preceding status checkpoint and handoff note are explicitly retracted. The FCB first-dword meaning remains open.
+- The independent Memory Card initialization evidence remains valid: callers 0x80012B8C and 0x80012D20 enter 0x80050EE0 with A0=1; 0x80052B84 performs InitCARD2 → StartCARD2 → _bu_init.
+- Overall aggregate remains 75.5%; VAB/SEQ remains 70.8%. No denominator change and no glyph/font/atlas or game-binary changes.
+- **Next:** trace the FCB first-dword contract or leave it explicitly open; continue caller-visible status/event mapping and keep the independent 0x8005254C invocation path open.
 
 
 ## 2026-12-11 checkpoint — Memory Card event normalization and public read/write status
