@@ -21,12 +21,16 @@ if errorlevel 1 (
   pause
   exit /b 1
 )
+echo === Первый этап: внешний EPICA-контейнер ===
 %PY% "tools\epica\epica_tool.py" unpack "EPICA.BIN" -o "EPICA_work"
 if errorlevel 1 goto :fail
-echo OK: создана папка EPICA_work.
+echo === Второй этап: внутренние LZSS-ресурсы ===
+%PY% "tools\epica\unpack_resource_lzss.py" --workdir "EPICA_work" --epica-tool "tools\epica\epica_tool.py"
+if errorlevel 1 goto :fail
+echo OK: EPICA_work создан; внутренний LZSS распакован, manifest исправлен.
 pause
 exit /b 0
 :fail
-echo ERROR: распаковка не завершилась. EPICA.BIN не изменён.
+echo ERROR: распаковка не завершилась. Оригинальный EPICA.BIN не изменён.
 pause
 exit /b 1
