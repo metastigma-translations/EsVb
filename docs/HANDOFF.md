@@ -9348,3 +9348,11 @@ Local full-original integration was also rerun: one variable-length ID482 string
 - Current confirmed facts: Resource-1 base `0x8006BDB8`; renderer offset `0x152A8`; 52 aligned JAL xrefs. No glyphs/atlas rows, EXE, or EPICA bytes were modified.
 - **Next executable step:** recover the arguments/string pointer around all 52 calls; include `%s`-fed names and non-literal data; then connect callers to screen/state dispatchers. Prepare only uppercase Cyrillic characters present in the final translated strings. Lowercase is explicitly out of scope.
 - Do not assume the previous 30 visible ASCII glyphs are the whole screen inventory, and do not assign Cyrillic glyph slots until the full required character set is established.
+
+
+## 2026-12-12 handoff — follow dynamic strings before selecting Cyrillic cells
+
+- Latest confirmed main checkpoint includes technical audit of 52 direct JAL xrefs and first argument recovery.
+- Two calls (`0x8007A064`, `0x8007B97C`) use `%s` and fetch string pointers from the runtime table rooted at `0x8009763C`; `0x8007C5E0` passes an array element loaded by `lw a0,0(s2)`.
+- Additional formats and evidence are recorded in `docs/BATTLE_ASCII_RENDERER_CALLSITE_AUDIT_2026-12-12.md`. `NOW LOADING` is not counted as battle UI without screen-flow proof.
+- **Next:** trace the producer/writers of `0x8009763C`, recover the `s2` string pointer array used at `0x8007C5E0`, then establish screen state ownership. Keep dynamic strings open and avoid committing a guessed glyph map.
