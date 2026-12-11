@@ -5,17 +5,17 @@ chcp 65001 >nul
 set "PY=py -3"
 py -3 --version >nul 2>nul
 if errorlevel 1 set "PY=python"
-if not exist "tools\japanese\dump_jp_fragments.py" (
-  echo ERROR: не найден японский fragment dumper tools\japanese\dump_jp_fragments.py.
+if not exist "tools\japanese\dump_lzss_dialogue.py" (
+  echo ERROR: не найден дампер японского текста после LZSS.
   pause
   exit /b 1
 )
 if not exist "EPICA_work\manifest.json" (
-  echo ERROR: сначала распакуй EPICA.BIN.
+  echo ERROR: сначала распакуй EPICA.BIN через 02_UNPACK_EPICA.bat.
   pause
   exit /b 1
 )
-for %%D in (dumps_A dumps_B dumps_C dumps_D_fragments) do (
+for %%D in (dumps_A dumps_B dumps_C dumps_D_lzss_dialogue) do (
   if exist "%%D" (
     echo ERROR: папка %%D уже существует. Переименуй старые дампы.
     pause
@@ -28,6 +28,9 @@ if errorlevel 1 (
   pause
   exit /b 1
 )
+echo === Проверка внутреннего LZSS и manifest ===
+%PY% "tools\epica\unpack_resource_lzss.py" --workdir "EPICA_work" --epica-tool "tools\epica\epica_tool.py"
+if errorlevel 1 goto :fail
 echo === Проверка BE16: ID357-408 ===
 %PY% "tools\japanese\jp_text_tool.py" validate-be16 --workdir "EPICA_work" --start 357 --end 408
 if errorlevel 1 goto :fail
@@ -46,11 +49,11 @@ if errorlevel 1 goto :fail
 echo === Дамп C: nested LE32/LE16 ===
 %PY% "tools\japanese\jp_text_tool.py" dump-nested-le16-range --workdir "EPICA_work" --output-dir "dumps_C"
 if errorlevel 1 goto :fail
-echo === Дамп D: фрагменты смешанных японских скриптов ID481-487 ===
-%PY% "tools\japanese\dump_jp_fragments.py" --workdir "EPICA_work" --output-dir "dumps_D_fragments" --start 481 --end 487 --context-bytes 12
+echo === Дамп D: игровой текст после внутреннего LZSS, ID481-487 ===
+%PY% "tools\japanese\dump_lzss_dialogue.py" --workdir "EPICA_work" --output-dir "dumps_D_lzss_dialogue" --start 481 --end 487 --context-bytes 12
 if errorlevel 1 goto :fail
-echo OK: созданы dumps_A, dumps_B, dumps_C и dumps_D_fragments.
-echo D — только read-only кандидаты CP932, не готовые строки и не для вставки.
+echo OK: созданы dumps_A, dumps_B, dumps_C и dumps_D_lzss_dialogue.
+echo D содержит текст из распакованных игровых ресурсов, а не фрагменты сжатого потока.
 pause
 exit /b 0
 :fail
