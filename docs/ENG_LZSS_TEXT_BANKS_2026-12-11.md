@@ -2,21 +2,21 @@
 
 ## Scope and input
 
-This checkpoint analyzes the user-supplied \`LZSS_FILES.7z\` archive, not the Japanese disc archive previously inspected. Do not mix these hashes, compression registrations, or text conclusions with the Japanese EPICA.BIN build.
+This checkpoint analyzes the user-supplied `LZSS_FILES.7z` archive, not the Japanese disc archive previously inspected. Do not mix these hashes, compression registrations, or text conclusions with the Japanese EPICA.BIN build.
 
 The archive contains 13 matching compressed/decompressed resource pairs:
 
-\`0482, 0492, 0494, 0499, 0500, 0506, 0513, 0514, 0521, 0523, 0525, 0562, 0586\`.
+`0482, 0492, 0494, 0499, 0500, 0506, 0513, 0514, 0521, 0523, 0525, 0562, 0586`.
 
-The supplied \`.dec\` files are used as independent byte-for-byte reference outputs. The archive also contains TIM assets and a decompressor executable; those are not needed for the format checks below.
+The supplied `.dec` files are used as independent byte-for-byte reference outputs. The archive also contains TIM assets and a decompressor executable; those are not needed for the format checks below.
 
 ## Confirmed: existing LZSS decoder reproduces all 13 reference outputs
 
-The current EPICA LZSS decoder (LSB-first flags, 1024-byte zero-initialized dictionary, initial write cursor 0x3BE) reproduces every supplied \`.dec\` file exactly when the output size is read from the decompressed resource header:
+The current EPICA LZSS decoder (LSB-first flags, 1024-byte zero-initialized dictionary, initial write cursor 0x3BE) reproduces every supplied `.dec` file exactly when the output size is read from the decompressed resource header:
 
 - LE32 at decompressed offset 0x00 is 0x28 (the outer directory byte count).
 - LE32 at decompressed offset 0x24 is the final outer segment boundary and equals the exact decompressed file size.
-- Therefore the additional size rule required by this family is effectively \`u32@0x24\`; this is not a new LZSS codec.
+- Therefore the additional size rule required by this family is effectively `u32@0x24`; this is not a new LZSS codec.
 
 For IDs 0494 and 0506, one final 0x00 byte remains after decoding the declared output size. Preserve it as a compressed-resource tail rather than feeding it to the LZSS token decoder. The other 11 streams are consumed exactly.
 
@@ -40,30 +40,30 @@ Total: 3,071,308 decoded bytes and 388 structured text records.
 
 ## Confirmed: all 13 decoded resources use the existing nested LE32/LE16 format
 
-Every decoded resource passes the existing \`parse_nested_le32_le16_bank()\` function:
+Every decoded resource passes the existing `parse_nested_le32_le16_bank()` function:
 
 1. Outer LE32 directory size is 0x28.
 2. The nine LE32 boundaries are strictly increasing, start at/after 0x28, and the final boundary equals EOF. This defines eight segments.
 3. Segment 0 begins with an LE16 pointer table. The first pointer equals its table byte length.
 4. The LE16 pointers are strictly increasing and remain within segment 0.
 5. Every record has a NUL terminator before the next record boundary.
-6. Existing builder \`build_nested_le32_le16_bank()\` reconstructs each original \`.dec\` byte-for-byte. Result: **13/13 no-op rebuilds identical**, with all seven later/opaque segment payloads preserved.
+6. Existing builder `build_nested_le32_le16_bank()` reconstructs each original `.dec` byte-for-byte. Result: **13/13 no-op rebuilds identical**, with all seven later/opaque segment payloads preserved.
 
 ID0482 exact outer boundaries:
 
-\`0x270, 0x6F4, 0x23D4, 0x1D4EC, 0x1F10C, 0x240CC, 0x2A4E8, 0x2D450, 0x315D0\`.
+`0x270, 0x6F4, 0x23D4, 0x1D4EC, 0x1F10C, 0x240CC, 0x2A4E8, 0x2D450, 0x315D0`.
 
-Its first segment is \`0x270..0x6F4\`, length 0x484. The initial LE16 value is 0x002A, giving 21 pointers / 21 records. It is not the BE16-prefixed or event-BE16 family.
+Its first segment is `0x270..0x6F4`, length 0x484. The initial LE16 value is 0x002A, giving 21 pointers / 21 records. It is not the BE16-prefixed or event-BE16 family.
 
 ## Why the current dumper misses the supplied set
 
 There are two separate allowlists and one scanner assumption:
 
-1. The current \`epica_tool.py\` built-in LZSS table does not register any of these 13 IDs. It therefore preserves their compressed bytes as raw, so the text parser is given LZSS data rather than the decoded nested directory.
-2. The current \`NESTED_RESOURCE_IDS\` list contains IDs 492 and 494 from this set, but omits the other 11: 482, 499, 500, 506, 513, 514, 521, 523, 525, 562 and 586. Even if their decoded files are manually installed in the work directory, the default range command does not visit them.
+1. The current `epica_tool.py` built-in LZSS table does not register any of these 13 IDs. It therefore preserves their compressed bytes as raw, so the text parser is given LZSS data rather than the decoded nested directory.
+2. The current `NESTED_RESOURCE_IDS` list contains IDs 492 and 494 from this set, but omits the other 11: 482, 499, 500, 506, 513, 514, 521, 523, 525, 562 and 586. Even if their decoded files are manually installed in the work directory, the default range command does not visit them.
 3. The nested text segment records are all single-byte ASCII (all text characters are below 0x80). The Japanese scanner's CP932 run detector finds zero Japanese runs inside each first text segment. The structured parser can still read the byte strings because CP932 is ASCII-compatible, but it returns the original ASCII glyph-slot/transliteration bytes rather than a Japanese string.
 
-For ID0482 the first record begins with the literal byte sequence \`[actioh:\\nDa ladho, 0teu! Npi&hajte, _to\`. Other records contain similarly readable single-byte text. These examples resemble a custom single-byte/glyph-slot text mapping; the exact glyph-to-character map has **not** been proven here. Do not automatically convert these bytes to Cyrillic or ordinary English until the font/character mapping is identified.
+For ID0482 the first record begins with the literal byte sequence `[actioh:\\nDa ladho, 0teu! Npi&hajte, _to`. Other records contain similarly readable single-byte text. These examples resemble a custom single-byte/glyph-slot text mapping; the exact glyph-to-character map has **not** been proven here. Do not automatically convert these bytes to Cyrillic or ordinary English until the font/character mapping is identified.
 
 ## Safe implementation boundary
 
