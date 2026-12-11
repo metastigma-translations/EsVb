@@ -4803,3 +4803,13 @@ The previous open item concerning the writer of `0x8006BCA8` is closed by the or
 - Direct callers install `0x8003B654` at `0x8002A84C` and `0x8002ECC0` at `0x8002E0D0`. Calls at `0x8002A8F8`, `0x8002D414` and `0x8002E16C` pass zero to clear the slot.
 - Wrapper `0x80050E94` clears the slot and saves the old pointer at `0x8006BCC4`; `0x80050EB8` restores it. Initialization at `0x80050EE0` clears `0x8006BCA8`.
 - **Confirmed:** writer, clear path, save/restore path, and the two installed pointer values. **Open:** semantic identity/ownership of the callbacks and the actual invocation path to `0x8005254C`.
+
+
+## 2026-12-11 correction — asynchronous continuation-stack enqueue helper
+
+- Rechecked `0x800529E0` directly against the original `SLPS_014.65` (SHA-256 `c36a188db515e05cbd86a70b61e787276edfdbcc234e5783dffb7795ba24782a`).
+- **Correction:** for the newly allocated stack index `i`, the helper writes the incoming callback pointer only to `0x8006BD38 + 4*i`. It does not rewrite callback pointers in older active slots.
+- The helper clears all four dwords of only the new 16-byte context at `0x8006BCF8 + 0x10*i`, not merely its +0x0C word. The store at 0x80052A40 and delay-slot decrement at 0x80052A4C show the exact four-word loop.
+- The former description in technical audit §7.25.1 is corrected; no font/glyph assets or game binaries were changed.
+- **Progress:** overall reverse-engineering/documentation aggregate remains 75.5%; VAB/SEQ remains 70.8%. Denominators are unchanged; this is a correction to an existing callback-stack subtask, not a basis for changing the weighted aggregate.
+- **Next:** classify the 11 direct enqueue call sites and trace each callback's context-field reads/writes; then continue the independent search for the actual invocation path to `0x8005254C`.

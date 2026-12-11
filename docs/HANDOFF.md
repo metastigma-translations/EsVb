@@ -4529,3 +4529,13 @@ Local full-original integration was also rerun: one variable-length ID482 string
 - Correction to the previous handoff: 0x8005254C invokes the optional callback with the **values** loaded from 0x8006BCB8/0x8006BCBC as A0/A1, not with addresses of those words.
 - The hardware dispatcher still does not invoke slot 7, and no static invocation path to 0x8005254C has yet been proven.
 - **Next:** classify the internal task callbacks enqueued via 0x800529E0 and trace their context writes; continue the bounded invocation-path search for 0x8005254C.
+
+
+## 2026-12-11 handoff — corrected asynchronous continuation-stack enqueue helper
+
+- **Verified source:** original Japanese `SLPS_014.65`, SHA-256 `c36a188db515e05cbd86a70b61e787276edfdbcc234e5783dffb7795ba24782a`.
+- **Correction to audit §7.25.1:** `0x800529E0` writes the incoming function pointer only to the new callback slot `0x8006BD38 + 4*i`; it does not rewrite the lower active callback slots.
+- It zeroes all four dwords of only the new 16-byte context `0x8006BCF8 + 0x10*i`. The exact loop is 0x80052A40 with the pointer decrement in delay slot 0x80052A4C.
+- This retracts the prior inaccurate description of the callback-pointer loop. No glyph/font assets or game binaries were changed.
+- Overall research aggregate remains 75.5%; VAB/SEQ remains 70.8%.
+- **Next:** classify the 11 direct enqueue call sites and trace callback context fields; continue the bounded search for the runtime invocation path to `0x8005254C`.
