@@ -55,10 +55,10 @@ echo === Дамп C: nested LE32/LE16 ===
 %PY% "tools\japanese\jp_text_tool.py" dump-nested-le16-range --workdir "EPICA_work" --output-dir "dumps_C"
 if errorlevel 1 goto :fail
 echo === Дамп D: игровой текст после внутреннего LZSS, ID481-487 ===
-%PY% "tools\japanese\dump_lzss_dialogue.py" --workdir "EPICA_work" --output-dir "dumps_D_lzss_dialogue" --start 481 --end 487 --context-bytes 12
+%PY% "tools\japanese\dump_lzss_dialogue.py" --workdir "EPICA_work" --output-dir "dumps_D_lzss_dialogue" --all-resource-lzss --context-bytes 12
 if errorlevel 1 goto :fail
 echo OK: созданы dumps_A, dumps_B, dumps_C и dumps_D_lzss_dialogue.
-echo D содержит текст из распакованных игровых ресурсов, а не фрагменты сжатого потока.
+echo D содержит строки из всех 192 внутренних LZSS-ресурсов после декомпрессии.
 pause
 exit /b 0
 :fail
