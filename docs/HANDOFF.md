@@ -4476,3 +4476,6 @@ Output folders generated locally:
 Remaining open work: reverse the script command grammar and implement a safe segment-aware builder for edits. Do not enable insertion for 481–487 until control opcodes, non-text payloads, segment references and offset updates are understood.
 
 Next exact action: inspect the decoded ID481/482 segment bytes and trace the runtime loader/command interpreter in SLPS_014.65, correlate every command family with its segment boundaries, and document the first confirmed opcode/call chain. Preserve decoded no-op resources and current A/B/C insertions.
+## 2026-12-11 final scope update — standard dump covers all 192
+
+The standard `04_DUMP_ALL_TEXT.bat` now calls the inner-LZSS dialogue dumper with `--all-resource-lzss`. As a result, `dumps_D_lzss_dialogue` covers all 192 validated resources / 16,349 Japanese text runs. For just IDs481–487, use `--start 481 --end 487` / 892 runs. The current CI run for the resource-LZSS decoder/dialogue dumper passed on both Windows and Ubuntu, including the ASCII-safe console fix.
