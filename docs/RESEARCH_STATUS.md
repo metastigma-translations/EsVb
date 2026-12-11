@@ -4983,3 +4983,17 @@ The previous open item concerning the writer of `0x8006BCA8` is closed by the or
 - Together with §7.38, the boot DICR handler's only callback consumer stops at slot 6. This confirms the static entry/dispatch gap; it does not prove that no external/runtime scheduler exists.
 - Overall aggregate remains 75.5%; VAB/SEQ 70.8%. No denominator changes and no glyph/font/atlas or game-binary changes.
 - **Next:** inspect BIOS/device async completion delivery and any event/interrupt bridge outside the DICR table for a dynamic caller; leave pump reachability open until an actual dispatch edge is proven.
+
+
+## 2026-12-11 checkpoint — original W_FONT and SCSFONT raw banks extracted
+
+- Re-opened the library's original `Epica Stella (Japan).zip`; ZIP CRC validation passed. It contains `SLPS_014.65` (346,112 bytes), `EPICA.BIN` (46,120,960 bytes), `STELLA.XA`, and `SYSTEM.CNF`.
+- Source hashes: EXE `c36a188db515e05cbd86a70b61e787276edfdbcc234e5783dffb7795ba24782a`; EPICA `cc3ad5580d3705cf428abd9058a35ffab08f8f61a61d2399e48874c789b5236e`.
+- Used the verified EPICA 1.0.1 unpacker: 702 resource payloads extracted; 56 known LZSS entries decoded; IDs 5 and 6 were decoded with their documented size fields.
+- ID5 / SCSFONT: 59,060 bytes, 7,168-entry LE16 lookup, 1,470 primary 26-byte glyph records; separate Resource-5 path expands 12×13 source glyphs to 84-byte 12×14 cache cells.
+- ID6 / W_FONT: 28,660 bytes, 7,168-entry LE16 lookup, 550 primary 26-byte glyph records; Resource-1 decoder expands each to 112-byte 16×14 4bpp cache cells. Existing upload routine confirms 18 glyph rows per X-column; extracted atlas is 496×252.
+- Exported original resources, headers, lookup tables, bitmap banks, pixel dumps, runtime cache cells, packed W_FONT atlas, PNG previews, lookup-index CSVs, and SHA-256 manifest to `EsVb_Font_Texture_Extract.zip`. ZIP test passed; 24 files; archive SHA-256 `f01b5f3e958d06126fca029392a4f709207ba91d5d705402f5ed8c1aed20d902`.
+- **Confirmed:** EXE labels and loaders distinguish SCSFONT (resource 5) from W_FONT (resource 6); W_FONT's glyph decode, VRAM upload and OT submission path are already established in the Resource-1 audit.
+- **Inferred:** W_FONT is the likely candidate for the English font observed in battle, but its five wrapper callers have not yet been mapped to named screens.
+- **Open / next:** map Resource-1 W_FONT callsites `0x8006C840`, `0x8006C850`, `0x8006EC98`, `0x8006EDD8`, `0x8006F054` to parent screen/update routines; identify battle text source strings and actual lookup indices; then export a battle-only glyph subset without altering glyph IDs or original atlas order.
+- Aggregate research progress remains 75.5%; VAB/SEQ 70.8%. No progress denominator change. No original EXE, EPICA, glyph, font, or atlas bytes were modified.
