@@ -4869,3 +4869,16 @@ The previous open item concerning the writer of `0x8006BCA8` is closed by the or
 - 0x80051E08 copies a 40-byte record; Psy-Q DIRENTRY schema maps it to name[20], attr, size, next pointer, system[8]. Attribute bit meanings and the reserved bytes remain open.
 - Overall aggregate remains 75.5%; VAB/SEQ remains 70.8%. No denominator change. No glyph/font assets, atlases, or game binaries modified.
 - **Next:** resolve the non-equality DCB selection against BIOS runtime name/record order if a documented BIOS memory snapshot or implementation detail is available; map the caller-visible error/event values; keep the independent 0x8005254C invocation path open.
+
+
+## 2026-12-11 checkpoint — Memory Card event normalization and public read/write status
+
+- Original `SLPS_014.65` instruction trace: 0x80052F74 reduces high-level callback flags as `(f0 + 2*f1 + 4*f2 + 8*f3) >> 1`; 0x80053040 performs the same reduction for the low-level flags. Both test the opposite event-handle group and clear their own flags.
+- For one raised event flag, BIOS spec 0x0004→event code 0→normalized 0; 0x8000→1→2; 0x0100→2→1; 0x2000→4→3. This is a combined interpretation of the event reducer and normalizer; it is not a direct mapping of raw spec values. Multi-flag combinations remain semantically open.
+- Normalizer 0x800524F8 is confirmed: A0=0 returns 0; 1 returns 2; 2 returns 1; 4 returns 3; all other values return A0|0x8000.
+- Exact seven direct JAL callers: 0x800510FC, 0x800511A8, 0x80051430, 0x80051794, 0x80051928, 0x80051EF4, 0x80052418. Read/write worker and common status branches store normalized results in C068+4.
+- 0x80052028 with A0=0 waits for C068+8, copies C068+4 to A2 and C068+0 to A1, clears C068+8, returns 1. With no active/completed request it returns -1.
+- Public read 0x80015D40 and write 0x80015D90 call 0x80052028 and return the C068+4 value copied to stack+0x1C. This proves status propagation at the wrapper boundary; every numeric code's high-level application naming remains open.
+- External cross-check for BIOS event classes/specs: https://psx.wiki/system/bios/events/ and https://psx-spx.consoledev.net/ps1/kernelbios/event-summary/.
+- Overall aggregate remains 75.5%; VAB/SEQ 70.8%. No denominator changes and no font/glyph assets changed.
+- **Next:** map the other public wrapper return codes and identify the C068+0 word's application-level role; keep 0x8005254C's scheduler gap separate.
