@@ -4468,3 +4468,27 @@ Next executable action:
 4. Add regression tests for all 13 pairs, decoded length, tail preservation, record count, and byte-identical no-op rebuilds.
 
 Do not stop after the documentation checkpoint. Continue with the decode-profile implementation, but preserve the exact distinction between the Japanese base and this alternate input.
+
+
+## 2026-12-11 continuation — alternate ENG dumper implemented and exercised
+
+The previous next-action items for the alternate LZSS profile are now complete.
+
+Implemented under \`tools/eng_lzss/\`:
+- \`eng_lzss_tool.py decode\`: reads the expanded size from LE32 at decoded +0x24, validates the outer 0x28-byte directory and final segment boundary, and keeps the optional one-byte tail for IDs 494/506 separate.
+- \`eng_lzss_tool.py dump\`: extracts LE16 pointer-bank records from segment 0 into JSON/TXT and emits a CSV summary. Raw byte values are preserved; semantic glyph conversion and insertion are explicitly disabled.
+- \`tests/test_eng_lzss_tool.py\`: four regression tests for +0x24 size, tail handling, nested records, and bad outer EOF.
+- \`README_RU.md\`, Windows scripts \`08_DECODE_ENG_LZSS.bat\` and \`09_DUMP_ENG_TEXT.bat\`, plus \`.github/workflows/eng-lzss-tests.yml\` for Ubuntu/Windows Python 3.11 CI.
+
+Actual-input verification:
+- Re-ran the decoder against the 13 .lzss files in the user's LZSS_FILES.7z extraction, with the supplied .dec files as references. All 13 matched byte-for-byte.
+- Generated 13 decoded files and 13 JSON + 13 TXT dumps: 388 records total.
+- The one-byte compressed tails for ID494 and ID506 were written separately and verified.
+- Ran the new unit tests locally: 4/4 passed.
+- Re-ran the already-existing nested-bank no-op builder against all 13 supplied .dec resources: 13/13 byte-identical.
+
+Current boundary: the dumper is functional, but the strings are only a byte-preserving ASCII-range view. The font/glyph mapping that gives those byte values their displayed characters remains **Open**. No insertion or repack support is enabled for this alternate profile.
+
+Next exact action: inspect the matching ENG font/TIM assets and trace the text-rendering lookup to establish the single-byte glyph mapping. Once proven, add a read-only decode table and tests before considering insertion. Keep Japanese EPICA defaults separate.
+
+Latest implementation/documentation verification is recorded by the subsequent commits on main; check the current branch head before resuming.
