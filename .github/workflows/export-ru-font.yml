@@ -1,4 +1,4 @@
-name: Export Russian font inputs
+name: Export Russian EPICA build inputs
 on:
   push:
     branches:
@@ -7,17 +7,24 @@ on:
       - ".github/workflows/export-ru-font.yml"
 permissions:
   contents: read
-  actions: write
 jobs:
   export:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+      - run: |
+          set -eux
+          mkdir -p export/tools/japanese export/tools/epica export/tools/font
+          cp tools/font/RU_66_GLYPHS_EDITED.bmp tools/font/RU_CP932_66_metrics.csv tools/font/RU_CP932_66_insert_map.csv tools/font/apply_ru_font.py export/tools/font/
+          cp tools/japanese/lzss_nested_text.py export/tools/japanese/
+          cp tools/epica/epica_tool.py tools/epica/unpack_resource_lzss.py export/tools/epica/
+          unzip -j tools/Japanese_Text_Tools_0.4.0.zip '*/jp_text_tool.py' -d export/tools/japanese
+          cp tools/EPICA_Unpacker.zip export/
+          cp tools/Japanese_Text_Tools_0.4.0.zip export/
+          cd export
+          zip -qr ../EsVb_RU_BUILD_TOOLS.zip .
       - uses: actions/upload-artifact@v4
         with:
-          name: ru-font-inputs
-          path: |
-            tools/font/RU_66_GLYPHS_EDITED.bmp
-            tools/font/RU_CP932_66_metrics.csv
-            tools/font/RU_CP932_66_insert_map.csv
+          name: esvb-ru-build-tools
+          path: EsVb_RU_BUILD_TOOLS.zip
           if-no-files-found: error
