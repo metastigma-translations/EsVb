@@ -527,3 +527,12 @@ This supersedes CP932_Russian_Font_Photoshop_Pack_FULLGRID.zip and every earlier
 **Пока открыто:** смысл заголовка `02 xx BB C0`, границы таблиц/сегментов, кодировка указателей, грамматика команд и правила склейки CP932-частей в полноценные строки. Наличие отдельных читаемых фрагментов не доказывает, что каждый фрагмент — самостоятельная строка. Вставку/пересборку ID481–487 не включать до восстановления указателей и команд и до no-op/round-trip теста.
 
 **Следующий точный шаг:** сопоставить общие сигнатуры и границы структур в 481–487, проверить гипотезы о локальных таблицах смещений по фактическим целям, затем найти в PS-X EXE загрузчик/потребителей этой группы. Сохранять каждую подтверждённую структуру и тестовый пример до перехода к следующей.
+
+
+## Scope correction — 2026-12-11 (ENG input not present)
+
+The 2026-12-11 resource 481–487 inspection above was performed against the supplied archive named \`Epica Stella (Japan).zip\`. Its ZIP directory contains exactly four files: \`EPICA.BIN\`, \`SLPS_014.65\`, \`STELLA.XA\`, and \`SYSTEM.CNF\`. It is a Japanese input set. **The observations and parser rejection results above apply only to that Japanese EPICA.BIN. They do not establish the layout or the dumper failure for an ENG build.**
+
+The current EsVb Git tree does not contain an ENG image or extracted ENG resource files; original disc inputs are not committed. The requested ENG-side analysis is therefore **open / blocked on the correct input**. Do not copy offsets, hashes, header interpretation, CP932 fragments, or conclusions from the Japanese resources to ENG without rechecking the ENG bytes independently.
+
+Next exact action when ENG files are available: identify the matching ENG \`EPICA.BIN\` (or provide the extracted ENG resources 481–487 plus manifest), unpack/verify that build, then repeat header, pointer, text-fragment and consumer tracing against those ENG bytes only.
