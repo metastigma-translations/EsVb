@@ -79,3 +79,23 @@ For ID0482 the first record begins with the literal byte sequence `[actioh:\\nDa
 2. Wire all 13 resource IDs to the nested LE32/LE16 parser under that profile; generate JSON dumps for the 388 records.
 3. Trace the font/glyph mapping used by the text bytes and establish whether the ASCII-range values are transliteration codes or direct glyph slots.
 4. Only then enable edited insertion and full-container repacking for this profile.
+
+
+## Follow-up checkpoint 2026-12-11 — inferred one-byte Russian text view
+
+The 388 strings from the 13 decoded banks are not ordinary English and are not CP932 Japanese. A coherent Russian phrase pattern repeats across independent records/resources. A provisional ASCII-to-Cyrillic mapping was reconstructed from that corpus, without modifying original bytes.
+
+Confirmed corpus-level results:
+- The mapping covers every ASCII letter and digit encountered in all 388 records: the generated summary reports **0 unmapped ASCII alphanumeric characters**.
+- Example ID482 record:
+  - Raw: `Bz dolghz octahobits ^tix >olobope&ob noka ohi he hatbopili <olsve <ed!`
+  - Readable view: `Вы должны остановить этих головорезов пока они не натворили больше бед!`
+- Additional repeated phrases include `Hakoheu-to, Bave Beli_ectbo` → `Наконец-то, Ваше Величество` and `Npi&hajte, _to bc$ ^to o<y_ehie` → `Признайте, что всё это обучение`.
+- All 13 original byte banks remain unmodified. Raw text and per-record hex are retained in the raw JSON dumps; the mapped JSON adds separate `text_raw` / `text_decoded` fields. The TXT output shows both forms side by side.
+- The four LZSS/parser tests and four mapping tests pass: **8/8**.
+
+Mapping status: **Inferred — high confidence from repeated Russian lexical/contextual matches; not yet confirmed against the executable's runtime glyph lookup.** The supplied TIM set includes a 168×256 4bpp atlas in `file_0007.tim`, but atlas appearance alone does not establish the byte-to-glyph table or prove every punctuation/control token. Non-mapped punctuation and bracket/control marks are deliberately preserved. This readable text is an analysis overlay, not a byte-decoding or insertion format.
+
+The current Windows flow therefore creates both `ENG_DUMPS_RAW` and mapped `ENG_DUMPS`. Resource insertion/repacking for this profile remains disabled until the provisional mapping is correlated with the actual renderer/font lookup and tested against in-game output.
+
+Next exact action: obtain/locate the matching ENG executable or explicit glyph-index table, correlate representative mapped codes with the glyph bitmaps in `file_0007.tim`, and record which bytes are ordinary glyphs versus control/style commands. Do not patch resource bytes before that validation.
