@@ -1,0 +1,29 @@
+name: Alternate ENG LZSS tests
+
+on:
+  push:
+    paths:
+      - "tools/eng_lzss/**"
+      - ".github/workflows/eng-lzss-tests.yml"
+  pull_request:
+    paths:
+      - "tools/eng_lzss/**"
+      - ".github/workflows/eng-lzss-tests.yml"
+  workflow_dispatch:
+
+jobs:
+  test:
+    name: ${{ matrix.os }} / Python ${{ matrix.python }}
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest]
+        python: ["3.11"]
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: ${{ matrix.python }}
+      - name: Run alternate ENG LZSS regression tests
+        run: python -m unittest discover -s tools/eng_lzss/tests -v
