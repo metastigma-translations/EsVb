@@ -117,6 +117,7 @@ class ProportionalRussianFontTests(unittest.TestCase):
         self.assertLessEqual(len(patched), 0xF000)
         for index, advance in advances.items():
             self.assertEqual(patched[new_metric_start + index], advance)
+        self.assertEqual(patched[new_metric_start], 4, "U+3000 special-space metric must be 4px")
         glyph_base = value("OLD_METRICS_START", "PRIMARY_BITMAP_END")
         self.assertEqual(struct.unpack_from("<H", patched, glyph_base)[0], 1)
 
@@ -130,7 +131,7 @@ class ProportionalRussianFontTests(unittest.TestCase):
                     original, make_pixels(self.map_rows, ink=False), self.map_rows, advances
                 )
 
-    def test_exe_patch_changes_only_the_two_immediate_bytes(self):
+    def test_exe_patch_changes_metric_threshold_and_space_branch(self):
         exe_size = value("EXE_SIZE", "EXPECTED_EXE_SIZE")
         patch_offset = patcher.EXE_PATCH_OFFSET
         upper_offset = (
@@ -148,11 +149,14 @@ class ProportionalRussianFontTests(unittest.TestCase):
         original = bytearray(exe_size)
         original[patch_offset:patch_offset + 4] = old_ins
         original[upper_offset:upper_offset + 4] = upper_ins
+        space_offset = patcher.SPACE_PATCH_OFFSET
+        original[space_offset:space_offset + len(patcher.SPACE_PATCH_OLD)] = patcher.SPACE_PATCH_OLD
         sha_name = "EXE_SHA" if hasattr(patcher, "EXE_SHA") else "EXPECTED_EXE_SHA"
         with mock.patch.object(patcher, sha_name, sha(original)):
             patched = patcher.patch_exe(bytes(original))
         self.assertEqual(patched[patch_offset:patch_offset + 4], new_ins)
-        self.assertEqual(sum(a != b for a, b in zip(original, patched)), 2)
+        self.assertEqual(patched[space_offset:space_offset + len(patcher.SPACE_PATCH_NEW)], patcher.SPACE_PATCH_NEW)
+        self.assertEqual(sum(a != b for a, b in zip(original, patched)), 18)
 
     def test_workdir_validation_detects_mixed_or_modified_resources(self):
         with tempfile.TemporaryDirectory() as tmp:
