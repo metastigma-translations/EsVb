@@ -132,3 +132,35 @@ This establishes the dynamic `%s` content as a six-entry stat-label table, not a
 - Add `BAS`, `POW`, `DEX`, `AGL`, `DEF`, and `WEP` to the renderer's text inventory.
 - These are currently Japanese/English source abbreviations; their Russian equivalents are not selected here. The final glyph set must be based on the approved Russian abbreviations, not on the original Latin labels.
 - The second indirect source at `0x8007C5E0` remains unresolved.
+
+
+## Checkpoint 4: indirect three-label cycle and escaped percent are resolved
+
+### Three-label pointer array at 0x80097738
+
+The call at 0x8007C5E0 is inside the loop beginning at 0x8007C54C. The caller sets s2=0x80097738; after each renderer call, the delay slot increments s2 by four bytes; the loop counter stops after three iterations.
+
+The exact pointer array is:
+
+| Runtime address | Pointer value | String |
+|---:|---:|---|
+| 0x80097738 | 0x8006C03C | AP |
+| 0x8009773C | 0x8006C040 | TP |
+| 0x80097740 | 0x8006C044 | HP |
+
+This establishes that the indirect loop submits exactly three labels: AP, TP, HP. It is not a unit-name or arbitrary string list.
+
+### %% produces a visible percent character
+
+In renderer 0x80081060:
+- 0x800810CC compares the current input byte to ASCII % (0x25).
+- At 0x800810D8, it reads the next byte. If that byte is also %, the branch at 0x800810E0 reaches the ordinary-character copy at 0x80081220; the byte value retained in a2 is 0x25 and is appended to the output buffer.
+- Therefore format %2d%% emits the formatted number followed by one literal %. The standalone format %% at 0x8007C6D4 also emits one visible percent.
+
+The source ID7 tile for ASCII % is the codepoint 0x25 cell at UV (U=40,V=184); the palette-applied raw preview shows a nonblank percent glyph there. **That original tile must be preserved**, not assigned to a Cyrillic character.
+
+### Newly confirmed labels and current scope
+
+- The indirect label set at 0x8007C5E0 is exactly AP / TP / HP.
+- Literal percent is part of the visible glyph set due to the renderer's explicit %% behavior.
+- NOW LOADING remains a separate static renderer string at 0x80079BF0; its relationship to the battle state still needs parent-function/state tracing.
