@@ -19,7 +19,8 @@ if errorlevel 1 goto :fail
 :ready
 if not exist "tools\epica\epica_tool.py" goto :fail
 if not exist "tools\japanese\jp_text_tool.py" goto :fail
-echo OK: tools\epica и tools\japanese готовы.
+if not exist "tools\japanese\dump_jp_fragments.py" goto :fail
+echo OK: tools\epica, tools\japanese и fragment dumper готовы.
 pause
 exit /b 0
 :fail
