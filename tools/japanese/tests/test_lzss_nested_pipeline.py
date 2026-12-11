@@ -99,6 +99,22 @@ class InnerLzssNestedPipelineTests(unittest.TestCase):
         self.assertEqual(report["changed_record_count"], 0)
         self.assertEqual((inserted / "resources" / "0482.bin").read_bytes(), self.data)
 
+    def test_cyrillic_cp932_translation_survives_nested_insertion(self):
+        dumps = self.root / "dumps"
+        pipeline.dump_resources(self.work, dumps)
+        dump_path = dumps / "0482.json"
+        dump = json.loads(dump_path.read_text(encoding="utf-8"))
+        translation = "Ёж: всё готово. Регина"
+        self.assertEqual(translation.encode("cp932").decode("cp932"), translation)
+        dump["records"][0]["translation"] = translation
+        dump_path.write_text(json.dumps(dump, ensure_ascii=False), encoding="utf-8")
+        inserted = self.root / "inserted"
+        report = pipeline.insert_resources(self.work, dumps, inserted)
+        self.assertEqual(report["changed_record_count"], 1)
+        rebuilt = (inserted / "resources" / "0482.bin").read_bytes()
+        parsed = pipeline.jp.parse_nested_le32_le16_bank(rebuilt)
+        self.assertEqual(parsed["records"][0]["text"], translation)
+
     def test_only_translation_field_may_be_changed(self):
         dumps = self.root / "dumps"
         pipeline.dump_resources(self.work, dumps)

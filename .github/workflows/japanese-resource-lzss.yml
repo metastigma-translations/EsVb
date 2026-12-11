@@ -51,5 +51,7 @@ jobs:
         run: python -m unittest discover -s tools/epica/tests -v
       - name: Test decompressed Japanese dialogue dumper
         run: python -m unittest discover -s tools/japanese/tests -p "test_lzss_dialogue_dump.py" -v
+      - name: Test all 66 Russian CP932 letters
+        run: python -m unittest discover -s tools/japanese/tests -p "test_cyrillic_cp932.py" -v
       - name: Test nested text inserter pipeline
         run: python -m unittest discover -s tools/japanese/tests -p "test_lzss_nested_pipeline.py" -v
