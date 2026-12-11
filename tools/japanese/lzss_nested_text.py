@@ -103,13 +103,31 @@ def insert_resources(workdir: Path, dump_dir: Path, output_workdir: Path, encodi
             if dump.get("source_sha256") != sha256(original):
                 raise ValueError(f"ID{rid:03d}: dump SHA does not match decoded source; re-dump first")
             parsed = jp.parse_nested_le32_le16_bank(original, encoding)
-            if dump.get("pointer_count") != parsed["pointer_count"] or dump.get("outer_offsets") != parsed["outer_offsets"]:
-                raise ValueError(f"ID{rid:03d}: pointer/directory metadata was edited")
+            immutable_dump_fields = (
+                "format", "directory_bytes", "outer_offsets", "segment_count",
+                "pointer_width", "pointer_endian", "pointer_count", "table_size",
+                "encoding", "source_size", "source_sha256",
+            )
+            for field in immutable_dump_fields:
+                if dump.get(field) != parsed.get(field):
+                    raise ValueError(f"ID{rid:03d}: JSON metadata field {field} was edited")
             records = dump.get("records")
             if not isinstance(records, list) or len(records) != parsed["pointer_count"]:
                 raise ValueError(f"ID{rid:03d}: JSON record list/count mismatch")
-            for rec in records:
-                rec.setdefault("translation", rec.get("text", ""))
+            immutable_record_fields = (
+                "index", "relative_offset", "original_end", "text",
+                "raw_text_hex", "suffix_hex",
+            )
+            for index, (record, source_record) in enumerate(zip(records, parsed["records"])):
+                if not isinstance(record, dict):
+                    raise ValueError(f"ID{rid:03d}: record {index} is not a JSON object")
+                for field in immutable_record_fields:
+                    if record.get(field) != source_record.get(field):
+                        raise ValueError(
+                            f"ID{rid:03d} record {index}: immutable field {field} was edited; "
+                            "only translation may change"
+                        )
+                record.setdefault("translation", record.get("text", ""))
             changed = sum(str(r["translation"]) != str(r.get("text", "")) for r in records)
             changed_records += changed
             changed_resources += bool(changed)

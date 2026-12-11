@@ -99,6 +99,16 @@ class InnerLzssNestedPipelineTests(unittest.TestCase):
         self.assertEqual(report["changed_record_count"], 0)
         self.assertEqual((inserted / "resources" / "0482.bin").read_bytes(), self.data)
 
+    def test_only_translation_field_may_be_changed(self):
+        dumps = self.root / "dumps"
+        pipeline.dump_resources(self.work, dumps)
+        dump_path = dumps / "0482.json"
+        dump = json.loads(dump_path.read_text(encoding="utf-8"))
+        dump["records"][0]["suffix_hex"] = "00"
+        dump_path.write_text(json.dumps(dump), encoding="utf-8")
+        with self.assertRaisesRegex(ValueError, "immutable field suffix_hex"):
+            pipeline.insert_resources(self.work, dumps, self.root / "inserted")
+
 
 if __name__ == "__main__":
     unittest.main(verbosity=2)
