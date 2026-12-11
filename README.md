@@ -28,8 +28,9 @@ A commit is a checkpoint, **not** a stopping point. After every verified commit,
 - [Current handoff](docs/HANDOFF.md)
 - [XA selector and resource manifest](docs/XA_SELECTOR_MANIFEST.md)
 - [SEQ selector table tail and resource validation](docs/SEQ_SELECTOR_TABLE_TAIL_2026-12-10.md)
+## Japanese resource-level LZSS and dialogue dump
 
-## Japanese mixed-script resources
-
-- [ID481–487 fragment-dump research](docs/JP_FRAGMENT_DUMP_481_487_2026-12-11.md)
-- [Japanese text format research and dumper status](docs/JAPANESE_TEXT_RESEARCH.md)
+- [Corrected inner-LZSS format and recovered dialogue for IDs481–487](docs/JP_RESOURCE_LZSS_481_487_2026-12-11.md)
+- [Japanese text format research](docs/JAPANESE_TEXT_RESEARCH.md)
+- [Inner resource LZSS decoder](tools/epica/unpack_resource_lzss.py)
+- [Post-decompression Japanese dialogue dumper](tools/japanese/dump_lzss_dialogue.py)
