@@ -5009,3 +5009,16 @@ The previous open item concerning the writer of `0x8006BCA8` is closed by the or
 - **Open:** prove which SCSFONT callsites are the battle screen by tracing the draw-record renderer's parent functions and actual HP/AP/TP and WEP/DEF/AGL/DEX/POW/BAS label references. “Contains English” does not alone prove “used in battle.”
 - Full 87-character byte-pair/index/glyph comparison is exported to `ascii_font_lookup_comparison.csv`, SHA-256 `8506c728c14bf596f64b4d0e1ff9e2426f8ed2c8d51666027e2dce08d1074c85`; technical note `docs/SCSFONT_ASCII_LOOKUP_CORRECTION_2026-12-11.md`.
 - No original EXE, EPICA, font or atlas data changed. Overall progress denominator not changed.
+
+
+## 2026-12-11 checkpoint — battle HUD ASCII font identified in EPICA resource 7
+
+- The distinct English 8×8-style HUD sprite font is in EPICA resource ID7, not SCSFONT/ID5 or W_FONT/ID6.
+- Original resource 7 expands to 26,400 bytes (SHA-256 `f32cdcb9d0a7fe5a26557741f66faad4327255a44bfc146f2106eb4e597a2241`). The boot EXE loads ID7 at startup and calls its dual-RECT image uploader.
+- ID7 uploads two rectangles: palette block (896,250,64 words,6 rows), 768 bytes at resource+0x14; texture image (896,0,64 words,200 rows), 25,600 bytes at resource+0x320.
+- Resource-1 ASCII sprite initializer 0x80080F50 prepares 96 20-byte SPRT records in alternating banks, sets CLUT CBA 0x3F38 and 7×7 draw size; selected DR_TPAGE is 0xE100022E, a 4bpp page at VRAM X=896,Y=0. Both texture page and CLUT lie in ID7's upload rectangles.
+- Text renderer 0x80081060 maps visible ASCII byte c to i=c-0x20; U=(i%32)*8; V=184+(i//32)*8. The first two 8-pixel rows (0x20–0x5F) exist within ID7's 200-row upload. The third row 0x60–0x7F would be V=200–207 and is outside this RECT; do not infer its source yet.
+- State handler 0x8007858C (state-table entry 7) calls 0x80081060 with %2d/%2d at 0x80078E70, AP at 0x80078ED0, TP at 0x80078EE8, and HP at 0x80078F00. This directly confirms ID7's ASCII atlas is used by the battle status HUD.
+- Exact extraction archive: `EsVb_Battle_ASCII_Font_Extract.zip`, 61,447 bytes, 15 files, ZIP test passed, SHA-256 `d53f6ffa05fe5c964cd275a4db665c1d49980f8d633dc83a9baa1828d60869f0`. Includes raw ID7, image RECT, CLUT RECT, font slice 0x20–0x5F, selected 32-byte palette, previews, codepoint/UV map and manifest.
+- Technical details: `docs/BATTLE_HUD_ASCII_FONT_RESOURCE7_2026-12-11.md`.
+- **Open / next:** identify the source of the third ASCII row 0x60–0x7F and trace other non-battle uses of this renderer; emulator capture colour/transparency test remains open. No EXE/EPICA source bytes modified.
