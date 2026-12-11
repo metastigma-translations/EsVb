@@ -213,7 +213,7 @@ The combined three supported families contain **7,920 editable CP932 records** (
 ## 10. Limits and next research steps
 
 1. **CP932 already encodes Russian.** The 66 letters map to byte pairs `8440–8460`, `8470–847E` and `8480–8491`. The missing piece is the original ID5 glyph bitmap mapping; see `docs/RUSSIAN_FONT_SUPPORT.md`. Until ID5 is extended, the original renderer maps these characters to glyph 0. Do not use CP1251 or arbitrary byte substitutions.
-2. The three inserters support only IDs357–408, 120–175, and the 26 nested resources listed above. Other confirmed text families remain read-only.
+2. Inserters A/B/C cover IDs357–408, 120–175, and the 26 original nested resources. D now additionally supports 192 inner-LZSS resources (4,220 nested pointer records) via the existing nested LE32/LE16 builder. Other confirmed text families remain outside these inserters.
 3. Next executable research target: map pointer/index references to the static pools in `SLPS_014.65`, especially offsets `0x0ACC–0x0231C` and the glyph table around `0x4B0C8`.
 4. Then inspect ID0–3 resource pointer/index tables and the mixed formats in IDs413–418/480.
 5. Keep `STELLA.XA` outside the translation path until its XA sectors and any non-audio data channels are explicitly identified.
@@ -545,7 +545,7 @@ The previous dump_jp_fragments.py / dumps_D_fragments route was removed. It must
 
 ### Remaining open work
 
-The inner LZSS layer and Japanese dialogue extraction are now decoded. The script command grammar and a safe reverse builder for changed text segments are not yet implemented. IDs481–487 remain read-only for insertion until command opcodes, non-text payloads, and pointer/segment update rules are understood. The existing A/B/C inserters were not changed.
+The inner LZSS layer and Japanese dialogue extraction are decoded. Structured text banks in all 192 validated inner-LZSS resources are now editable through the existing nested LE32/LE16 parser/builder: its string pointers and segment directory are rebuilt before LZSS recompression. This path does not reinterpret opaque segments or require a complete script-opcode grammar. Other command-stream families outside these validated nested banks remain open for research.
 ### Standard workflow coverage update
 
 The final Windows `04_DUMP_ALL_TEXT.bat` now invokes `dump_lzss_dialogue.py --all-resource-lzss`; its `dumps_D_lzss_dialogue` output therefore covers all 192 resources passing the inner-LZSS checks. The measured result on the original Japanese image is 16,349 Japanese text runs. For a focused dump of 481–487 only, use `--start 481 --end 487`; that selection yields 892 runs.
@@ -570,3 +570,12 @@ The final Windows `04_DUMP_ALL_TEXT.bat` now invokes `dump_lzss_dialogue.py --al
 CP932-fragment dumper с 16 349 runs оставлен диагностическим. Редактировать нужно dumps_D_lzss_nested — 4 220 записей из действующих LE16 pointer-таблиц. Это устраняет ошибочную предыдущую инструкцию, будто 481–487 остаются read-only.
 
 Windows steps 04_DUMP_ALL_TEXT.bat, 05_INSERT_ALL_AND_PACK.bat, 06_VERIFY_TRANSLATED.bat и CI workflow подключены к этому порядку. Новые tests проверяют variable-length insert, inner pointer shift, preserved opaque segment, no-op byte equality и verification after simulated fresh manifest.
+
+
+### Current implementation checkpoint — commits and CI
+
+Implementation commit: 0ccd89ed46be7e90f42dfbe1f2fa86874d280dcf (adapter, tests, Windows dump/insert/verify BATs and CI integration). Documentation/handoff cleanup commit: 3dafe8175fb7210288e7977deb78660bc6ceeed2.
+
+GitHub Actions run 48690774546 completed successfully on ubuntu-latest and windows-latest. Each runner extracted jp_text_tool.py from the bundled Japanese tools archive, then passed the inner LZSS decoder tests, dialogue dump tests and nested inserter pipeline tests.
+
+Local full-original integration was also rerun: one variable-length ID482 string edit was inserted; the existing builder recalculated LE16 pointer and LE32 segment tables; the inner LZSS packer and outer EPICA pack completed; a fresh outer unpack + all-192 inner decode + verify reported resource_count=192, record_count=4220, verified_translated_records=1.

@@ -4747,7 +4747,7 @@ Safety/round-trip: no-op packing from the fully processed workdir reported no ch
 
 Local regression tests: 2 resource-LZSS tests, 3 dialogue-dumper tests, and all existing A/B/C pointer-bank tests passed. A Linux/Windows GitHub Actions workflow was added.
 
-Remaining open: command opcodes and complete mixed script grammar, and a safe reverse builder for edited segment text. IDs481–487 are now decoded/dumped but remain read-only for insertion until that grammar and update rules are understood.
+Remaining open: decode the complete command/opcode grammar in opaque script segments. Structured nested string-bank records in all 192 inner-LZSS resources are no longer read-only: the existing LE32/LE16 builder recalculates both pointer levels before LZSS recompression.
 
 Canonical details: `docs/JP_RESOURCE_LZSS_481_487_2026-12-11.md`; main format research: `docs/JAPANESE_TEXT_RESEARCH.md`.
 ## 2026-12-11 final workflow coverage — all 192 inner-LZSS resources
@@ -4774,3 +4774,12 @@ The final standard `tools/windows/04_DUMP_ALL_TEXT.bat` now passes `--all-resour
 CP932-fragment dumper с 16 349 runs оставлен диагностическим. Редактировать нужно dumps_D_lzss_nested — 4 220 записей из действующих LE16 pointer-таблиц. Это устраняет ошибочную предыдущую инструкцию, будто 481–487 остаются read-only.
 
 Windows steps 04_DUMP_ALL_TEXT.bat, 05_INSERT_ALL_AND_PACK.bat, 06_VERIFY_TRANSLATED.bat и CI workflow подключены к этому порядку. Новые tests проверяют variable-length insert, inner pointer shift, preserved opaque segment, no-op byte equality и verification after simulated fresh manifest.
+
+
+### Current implementation checkpoint — commits and CI
+
+Implementation commit: 0ccd89ed46be7e90f42dfbe1f2fa86874d280dcf (adapter, tests, Windows dump/insert/verify BATs and CI integration). Documentation/handoff cleanup commit: 3dafe8175fb7210288e7977deb78660bc6ceeed2.
+
+GitHub Actions run 48690774546 completed successfully on ubuntu-latest and windows-latest. Each runner extracted jp_text_tool.py from the bundled Japanese tools archive, then passed the inner LZSS decoder tests, dialogue dump tests and nested inserter pipeline tests.
+
+Local full-original integration was also rerun: one variable-length ID482 string edit was inserted; the existing builder recalculated LE16 pointer and LE32 segment tables; the inner LZSS packer and outer EPICA pack completed; a fresh outer unpack + all-192 inner decode + verify reported resource_count=192, record_count=4220, verified_translated_records=1.

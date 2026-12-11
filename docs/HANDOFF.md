@@ -4464,18 +4464,18 @@ Actual results on the supplied Japanese EPICA.BIN:
 - Resources 481–487 decode to 1,632,220 bytes and yield 892 Japanese text runs.
 - ID481 starts ランディ at decoded 0x266, followed by 「いつまでたってもけいこばかり！.
 - ID482 starts レジーナ at decoded 0x338, followed by 「災難だったね。 and the dialogue with ジュリエ.
-- Extended read-only text pass over all 192 validated resources yields 16,349 Japanese text runs.
+- Diagnostic CP932-fragment pass over all 192 validated resources yields 16,349 runs; these are not insertion records. The editable nested LE32/LE16 bank has 4,220 pointer-addressed records.
 - A no-op pack of the full postprocessed workdir copied the original EPICA.BIN byte-for-byte; source and rebuilt hash: cc3ad5580d3705cf428abd9058a35ffab08f8f61a61d2399e48874c789b5236e.
 - Local tests: 2 new resource-LZSS tests, 3 new dialogue-dumper tests, and existing A/B/C pointer bank tests all passed.
 
 Output folders generated locally:
 - EPICA_work_LZSS_FIXED: 702 resource workdir with all 192 inner-LZSS payloads decoded and manifest corrected.
 - JP_INNER_DIALOGUE_481_487_FIXED: JSON/TXT for 481–487, 892 text runs, summary.csv/json.
-- JP_DIALOGUE_ALL_INNER_LZSS: read-only output for all 192 resources, 16,349 text runs.
+- JP_DIALOGUE_ALL_INNER_LZSS: diagnostic CP932-fragment output for all 192 resources, 16,349 text runs. Editable structured output: dumps_D_lzss_nested, 4,220 records.
 
-Remaining open work: reverse the script command grammar and implement a safe segment-aware builder for edits. Do not enable insertion for 481–487 until control opcodes, non-text payloads, segment references and offset updates are understood.
+Remaining open work: decode the complete opcode/command semantics in opaque script segments. Insertion for the validated nested text banks is enabled: existing jp_text_tool.py recalculates LE16 string pointers and LE32 segment boundaries before the inner LZSS encoder runs.
 
-Next exact action: inspect the decoded ID481/482 segment bytes and trace the runtime loader/command interpreter in SLPS_014.65, correlate every command family with its segment boundaries, and document the first confirmed opcode/call chain. Preserve decoded no-op resources and current A/B/C insertions.
+Next exact action: continue tracing the command interpreter in SLPS_014.65 for non-string opaque segments, without regressing the completed D insertion route. Preserve the verified order: outer unpack → inner LZSS decode → nested LE32/LE16 builder → inner LZSS encode → outer pack → fresh unpack/decode/verify.
 ## 2026-12-11 final scope update — standard dump covers all 192
 
 The standard `04_DUMP_ALL_TEXT.bat` now calls the inner-LZSS dialogue dumper with `--all-resource-lzss`. As a result, `dumps_D_lzss_dialogue` covers all 192 validated resources / 16,349 Japanese text runs. For just IDs481–487, use `--start 481 --end 487` / 892 runs. The current CI run for the resource-LZSS decoder/dialogue dumper passed on both Windows and Ubuntu, including the ASCII-safe console fix.
@@ -4500,3 +4500,12 @@ The standard `04_DUMP_ALL_TEXT.bat` now calls the inner-LZSS dialogue dumper wit
 CP932-fragment dumper с 16 349 runs оставлен диагностическим. Редактировать нужно dumps_D_lzss_nested — 4 220 записей из действующих LE16 pointer-таблиц. Это устраняет ошибочную предыдущую инструкцию, будто 481–487 остаются read-only.
 
 Windows steps 04_DUMP_ALL_TEXT.bat, 05_INSERT_ALL_AND_PACK.bat, 06_VERIFY_TRANSLATED.bat и CI workflow подключены к этому порядку. Новые tests проверяют variable-length insert, inner pointer shift, preserved opaque segment, no-op byte equality и verification after simulated fresh manifest.
+
+
+### Current implementation checkpoint — commits and CI
+
+Implementation commit: 0ccd89ed46be7e90f42dfbe1f2fa86874d280dcf (adapter, tests, Windows dump/insert/verify BATs and CI integration). Documentation/handoff cleanup commit: 3dafe8175fb7210288e7977deb78660bc6ceeed2.
+
+GitHub Actions run 48690774546 completed successfully on ubuntu-latest and windows-latest. Each runner extracted jp_text_tool.py from the bundled Japanese tools archive, then passed the inner LZSS decoder tests, dialogue dump tests and nested inserter pipeline tests.
+
+Local full-original integration was also rerun: one variable-length ID482 string edit was inserted; the existing builder recalculated LE16 pointer and LE32 segment tables; the inner LZSS packer and outer EPICA pack completed; a fresh outer unpack + all-192 inner decode + verify reported resource_count=192, record_count=4220, verified_translated_records=1.
