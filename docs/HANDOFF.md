@@ -4509,3 +4509,13 @@ Implementation commit: 0ccd89ed46be7e90f42dfbe1f2fa86874d280dcf (adapter, tests,
 GitHub Actions run 48690774546 completed successfully on ubuntu-latest and windows-latest. Each runner extracted jp_text_tool.py from the bundled Japanese tools archive, then passed the inner LZSS decoder tests, dialogue dump tests and nested inserter pipeline tests.
 
 Local full-original integration was also rerun: one variable-length ID482 string edit was inserted; the existing builder recalculated LE16 pointer and LE32 segment tables; the inner LZSS packer and outer EPICA pack completed; a fresh outer unpack + all-192 inner decode + verify reported resource_count=192, record_count=4220, verified_translated_records=1.
+
+
+### 2026-12-11 — end-to-end русская строка после nested inserter
+
+Проведён полный тест на оригинальном EPICA.BIN. В JSON ID482 первая запись заменена с японского текста на `Регина\nДосадно вышло.`. CP932-строка занимает 39 байт вместо 25. Существующий jp_text_tool builder пересчитал LE16 указатели строк и LE32 границы сегментов; `epica_tool.py pack` пересжал только ресурс 482; повторные outer unpack + inner LZSS decode + verify восстановили строку дословно.
+
+Результат проверки: 192 resources / 4,220 records / verified_translated_records=1. Размер тестового контейнера 46,120,960; SHA-256 `09c7248c6ac9dd6cc8b8763b023658d3d29cbc5d4ae750828ca012b80e34b4d2`. Это data round-trip, не проверка вывода глифов на экране: ID5 bitmap/lookup patch остаётся отдельным пунктом.
+
+Строгий CP932 encoder отклоняет U+00AB/U+00BB (типографские русские кавычки-ёлочки); латинские кавычки/другая поддерживаемая пунктуация допустимы. 66 русских букв, включая Ё/ё, проходят кодирование.
+

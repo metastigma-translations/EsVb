@@ -628,3 +628,11 @@ The Japanese ID5 source glyphs are 1bpp and contain no gray values. However, the
 - No separate shadow-specific EXE patch is required for the Russian glyphs.
 
 Evidence boundary: the disassembly, enabled flags and source palette bytes are confirmed from the original Japanese SLPS_014.65. The resulting pixels have not yet been inspected in an emulator with the patched Russian glyph sheet; in-game visual confirmation remains part of the final runtime test.
+
+## 9. CP932 insertion verified through the inner-LZSS pipeline
+
+On the original EPICA.BIN, the structured D inserter was used to replace the first ID482 record with the test text `Регина\nДосадно вышло.`. The CP932 byte sequence was `8451847584738479847E84700A84448480848384708474847E8480208472848D848A847C84802E` (39 bytes versus 25 bytes for the original record). The existing nested builder recalculated the inner LE16 string pointers and outer LE32 segment boundaries; the inner LZSS packer recompressed the changed resource; outer unpack and inner decode then recovered the exact Russian string.
+
+Full post-pack verification: 192 inner-LZSS resources, 4,220 structured records, one translated record verified. Only resource 482 changed. Test output container size is 46,120,960 bytes; SHA-256 `09c7248c6ac9dd6cc8b8763b023658d3d29cbc5d4ae750828ca012b80e34b4d2`.
+
+Encoding limitation: CP932 encodes the 66 Cyrillic letters including Ё/ё, but not every typographic punctuation character. The trial with U+00AB `«` was correctly rejected by strict CP932 encoding; ASCII quotes/periods or already-supported game punctuation must be used unless another explicit mapping is implemented. Successful byte insertion does not mean Russian glyphs are rendered: the original ID5 lookup still maps these 66 indices to blank glyph 0 until the bitmap/lookup patch is applied.
