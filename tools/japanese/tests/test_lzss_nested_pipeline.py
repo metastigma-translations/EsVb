@@ -104,7 +104,7 @@ class InnerLzssNestedPipelineTests(unittest.TestCase):
         pipeline.dump_resources(self.work, dumps)
         dump_path = dumps / "0482.json"
         dump = json.loads(dump_path.read_text(encoding="utf-8"))
-        dump["records"][0]["suffix_hex"] = "00"
+        dump["records"][0]["suffix_hex"] = "0000"
         dump_path.write_text(json.dumps(dump), encoding="utf-8")
         with self.assertRaisesRegex(ValueError, "immutable field suffix_hex"):
             pipeline.insert_resources(self.work, dumps, self.root / "inserted")
