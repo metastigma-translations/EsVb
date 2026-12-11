@@ -103,3 +103,32 @@ A third indirect text source is confirmed at `0x8007C5E0`: the delay-slot-indepe
 - **Confirmed:** two `%s` callsites read their string pointers from a runtime table rooted at `0x8009763C`; one callsite passes an element of a pointer array; additional numeric/percent/HP formats above.
 - **Open:** exact contents of the dynamic strings, full pointer-array membership at `0x8007C5E0`, and which caller groups belong to the battle screen versus general UI.
 - Do not use the literal string `NOW LOADING` as evidence for a battle label. Do not count formatter tokens such as `%d` or `%s` as visible glyphs; inspect escaped percent behaviour separately.
+
+
+## Checkpoint 3: resolve the two `%s` sources to a six-label stat table
+
+The runtime table base used by both `%s` callsites is inside Resource 1:
+
+- Runtime VA: `0x8009763C`.
+- Resource-1-relative offset: `0x2B884` (base `0x8006BDB8`).
+- At callsite `0x8007A064`, code forms `0x8009763C + stack-derived offset`, loads the dword at that address into a1, and invokes the renderer with format `%s`.
+- At callsite `0x8007B97C`, the same base-plus-stack-offset pattern loads a1 for another `%s` call.
+
+The first six dwords at the table base are pointers to these exact Resource-1 strings:
+
+| Table offset | Pointer value | Resolved string |
+|---:|---:|---|
+| +0x00 | `0x8006BFCC` | `BAS` |
+| +0x04 | `0x8006BFC8` | `POW` |
+| +0x08 | `0x8006BFC4` | `DEX` |
+| +0x0C | `0x8006BFC0` | `AGL` |
+| +0x10 | `0x8006BFBC` | `DEF` |
+| +0x14 | `0x8006BFB8` | `WEP` |
+
+This establishes the dynamic `%s` content as a six-entry stat-label table, not a character-name table. The dynamic selector values and exact display order in each screen still depend on caller stack fields, but the complete set of values is now confirmed.
+
+### Updated inventory boundary
+
+- Add `BAS`, `POW`, `DEX`, `AGL`, `DEF`, and `WEP` to the renderer's text inventory.
+- These are currently Japanese/English source abbreviations; their Russian equivalents are not selected here. The final glyph set must be based on the approved Russian abbreviations, not on the original Latin labels.
+- The second indirect source at `0x8007C5E0` remains unresolved.
