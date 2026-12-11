@@ -5034,3 +5034,12 @@ The previous open item concerning the writer of `0x8006BCA8` is closed by the or
 - The exact text addresses, callsites and 27-glyph set are documented in `docs/BATTLE_HUD_ASCII_FONT_RESOURCE7_2026-12-11.md` §6.
 - **Open:** the dispatcher/state identity of the second menu/list caller group, additional strings rendered there, and source of third ASCII row 0x60–0x7F. Keep the second caller's battle/action-menu interpretation labelled Inferred until its parent dispatcher is identified.
 - No EXE/EPICA original data modified.
+
+
+## 2026-12-11 checkpoint — LV:/ST: status panel adds S, V and colon to ID7 ASCII inventory
+
+- New direct calls through Resource-1 renderer 0x80081060: 0x8007C230 -> string VA 0x8006C28C "LV:"; 0x8007C248 -> 0x8006C290 "ST:"; 0x8007C264 -> AP; 0x8007C280 -> TP; 0x8007C29C -> HP; 0x8007C2C0 and 0x8007C2E0 -> "%3d/100"; 0x8007C300 -> "%3d/%3d".
+- The combined proven visible set now has 30 unique glyphs: SPACE, slash, colon, digits 0–9, uppercase A/B/C/E/G/H/I/K/L/M/N/P/R/S/T/V/Y. The formatter's %d markers are not visible glyphs.
+- Generated and ZIP-tested `EsVb_Battle_ASCII_Font_Extract_v4.zip`: 101,318 bytes, 41 files, SHA-256 `1832821e88066b7320da37ce3fa8f871f7d44c1248635f5d9395d92697b2239d`. New `battle_status_subset` has 960 original packed 4bpp bytes, 30 glyphs, exact CLUT, UV/source map and direct string callsite CSV.
+- Technical note §7 records every additional VA/callsite and keeps dispatcher identity open. No original executable or EPICA bytes altered.
+- **Open / next:** identify the top-level dispatcher for the LV/ST group; trace remaining dynamic-string ASCII renderer callsites and confirm whether other font pages are loaded for lowercase or other symbols.
