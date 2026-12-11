@@ -1572,3 +1572,42 @@ This also revalidates the older direct-call inventories in `docs/XA_SELECTOR_MAN
 - The actual caller/scheduler of `0x8005254C`, if any, remains unknown.
 - The full static callback/call graph across dynamically decoded resources and BIOS/runtime-populated tables is not closed. Do not equate absence of a direct stored pointer with proof of non-invocation.
 
+
+
+
+### 7.39 Completion-pump direct call graph and scheduler boundary
+
+A fresh instruction scan of the original `SLPS_014.65` separates pump internals from its still-unidentified entry source.
+
+#### 7.39.1 Pump body and its internal call edges
+
+- `0x8005254C` first calls stack-empty test `0x80052AD4` at 0x80052554. If the stack is empty, it returns through 0x800525C4.
+- If work exists, it calls worker-step helper `0x80052A60` at 0x80052564, tests emptiness again with `0x80052AD4` at 0x8005256C, then either returns while work remains or marks the request complete.
+- Once the four-slot stack is empty it sets C068+8, copies C068+0 and C068+4 to 0x8006BCB8/BCBC, clears C068+0/+4, and optionally performs `jalr ra,a2` at 0x800525BC through the user completion callback stored at C068+0x40. This indirect call is the outgoing user callback, not an incoming call to the pump.
+- Direct JAL census in the original executable: `0x80052A60` has exactly one caller, 0x80052564; `0x80052AD4` has exactly two callers, 0x80052554 and 0x8005256C; `0x8005254C` itself has zero direct JAL callers.
+- The wait/unregister routine `0x80050F7C` only spins on C068+0 until it becomes zero, then calls the callback setter wrapper with channel/index 7 and NULL, followed by cleanup `0x80052DCC`. It does not step `0x80052A60` or directly call the pump.
+
+#### 7.39.2 The sole static entry-address construction
+
+Across the original EXE, the only standard MIPS address construction for function `0x8005254C` is:
+
+| VA | Instruction | Effect |
+|---|---|---|
+| 0x80050F5C | `lui a1,0x8005` | upper address half |
+| 0x80050F68 | `addiu a1,a1,0x254C` | completes 0x8005254C |
+| 0x80050F64 | `jal 0x800421F4` | installs the pointer through the interface +0x14 method |
+| 0x80050F60 | `addiu a0,zero,7` | selects callback-table index 7 |
+
+An aligned instruction scan found no direct `J` or `JAL` to 0x8005254C in the original EXE. The same address-pair scan found no other `LUI 0x8005` → `ADDIU/ORI +0x254C` formation. Across all 702 nonempty stored EPICA payloads, there are also no direct `J`/`JAL` references or literal LE32 pointer words for 0x8005254C (scope and compression boundary in §7.38.2).
+
+#### 7.39.3 Confirmed / open boundary
+
+**Confirmed:**
+- The task-step helper 0x80052A60 is only called directly from the pump.
+- The pump itself has no direct static caller in the boot EXE.
+- Its only statically found address construction is the `SetDMACallback(7,0x8005254C)` registration.
+- The registered slot 7 is not read by the known DICR handler (see §7.38.1).
+
+**Open:**
+- A separate runtime/software scheduler may still call the pump indirectly, but no concrete caller or dispatch table has been found.
+- It remains unproven whether this path is dynamically supplied by BIOS/device code, a runtime table, or whether the slot-7 registration is an ineffective/obsolete path. Do not label the pump unreachable or dead until the external/dynamic boundary is resolved.

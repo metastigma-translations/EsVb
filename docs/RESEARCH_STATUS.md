@@ -4972,3 +4972,14 @@ The previous open item concerning the writer of `0x8006BCA8` is closed by the or
 - **Open:** a separate indirect/runtime scheduler for `0x8005254C` has still not been identified. No conclusion that the callback is dead or never called is made; the scan excludes only direct/static forms and the known DICR dispatcher.
 - Overall aggregate remains 75.5%; VAB/SEQ remains 70.8%. No denominator change and no glyph/font/atlas or game-binary changes.
 - **Next:** investigate the other event/interrupt registration paths and generic callback queues that might invoke the four-slot request pump independently of the DICR dispatcher. Keep the 0x8005254C call route explicitly open.
+
+
+## 2026-12-11 checkpoint — completion pump has no static caller; task-step is pump-only
+
+- Re-read the original `SLPS_014.65` (SHA-256 `c36a188db515e05cbd86a70b61e787276edfdbcc234e5783dffb7795ba24782a`) around 0x8005254C. The pump calls `0x80052AD4` at 0x80052554, steps one task via `0x80052A60` at 0x80052564, and rechecks emptiness at 0x8005256C. On completion it clears C068+0/+4, sets C068+8, and optionally calls the external completion callback via JALR at 0x800525BC.
+- Full original-EXE direct-JAL scan: zero JAL callers of 0x8005254C; one JAL caller of 0x80052A60 (0x80052564); two JAL callers of 0x80052AD4 (0x80052554, 0x8005256C).
+- The only standard pointer construction for 0x8005254C in the EXE is 0x80050F5C `lui a1,0x8005` plus 0x80050F68 `addiu a1,a1,0x254C`, passed at 0x80050F64 through wrapper 0x800421F4 with A0=7.
+- 0x80050F7C is a wait loop on C068+0; after the tag becomes zero it unregisters slot 7 and cleans up. It does not call the pump or its step helper.
+- Together with §7.38, the boot DICR handler's only callback consumer stops at slot 6. This confirms the static entry/dispatch gap; it does not prove that no external/runtime scheduler exists.
+- Overall aggregate remains 75.5%; VAB/SEQ 70.8%. No denominator changes and no glyph/font/atlas or game-binary changes.
+- **Next:** inspect BIOS/device async completion delivery and any event/interrupt bridge outside the DICR table for a dynamic caller; leave pump reachability open until an actual dispatch edge is proven.

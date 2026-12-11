@@ -9279,3 +9279,13 @@ Local full-original integration was also rerun: one variable-length ID482 string
 - Progress remains 75.5% aggregate / 70.8% VAB-SEQ. No source binary, glyph, font, or atlas bytes changed.
 - **Next:** inspect other generic software callback/interrupt paths and dynamically decoded resources as possible independent invocation routes for 0x8005254C.
 
+
+
+## 2026-12-11 handoff — completion pump direct-call gap
+
+- `0x8005254C` internally calls stack-empty test `0x80052AD4` at 0x80052554, worker-step `0x80052A60` at 0x80052564, and tests emptiness again at 0x8005256C. The worker-step helper 0x80052A60 has no other direct JAL caller.
+- Original EXE scan: zero direct JAL/J callers of 0x8005254C; only one standard address pair constructs its pointer: 0x80050F5C LUI a1,0x8005 / 0x80050F68 ADDIU a1,a1,0x254C, passed through 0x800421F4 with A0=7 at 0x80050F64.
+- 0x80050F7C waits until C068+0 is zero, unregisters channel/index7 and cleans up; it does not invoke the pump.
+- DICR dispatcher 0x80042A2C reads only callback slots0..6. EPICA stored-byte scan has no direct/literal pump reference (details §7.38).
+- **Open:** a BIOS/device/runtime software scheduler may still be calling the pump indirectly; no concrete dispatch edge has been found. Do not call it dead/unreachable.
+- **Next:** continue inspecting asynchronous BIOS event delivery/IRQ bridges outside the DICR table. Keep overall 75.5% and VAB/SEQ 70.8%; no glyph/font asset changes.
