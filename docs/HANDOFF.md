@@ -9308,3 +9308,15 @@ Local full-original integration was also rerun: one variable-length ID482 string
 - Retract the earlier W_FONT-as-English-battle-font inference. W_FONT's Latin A–Z/a–z are blank through the standard ASCII route. SCSFONT is the confirmed English letter bank.
 - **Next:** trace EXE SCSFONT renderer calls into parent screen/state routines; find the battle-context path and references to labels such as HP/AP/TP, WEP/DEF/AGL/DEX/POW/BAS. Map the exact strings and calls to SCSFONT parser/glyph lookup; preserve Resource-6 W_FONT metadata separately.
 - Continue from latest main after commit verification. No source binary/assets modified.
+
+
+## 2026-12-11 handoff — battle HUD ASCII font source confirmed (EPICA ID7)
+
+- Direct state-7 caller evidence proves renderer 0x80081060 is used for %2d/%2d, AP, TP and HP in handler 0x8007858C (dispatch table entry 7 at EXE VA 0x80011210).
+- The renderer's selected page is DR_TPAGE 0xE100022E (4bpp, VRAM X=896/Y=0); selected CLUT is CBA 0x3F38 (VRAM X=896/Y=252). Both are covered by resource ID7's two startup LoadImage rectangles.
+- Resource7 image upload: (896,0,64 words,200 rows), 25,600 bytes. Palette upload: (896,250,64 words,6 rows), 768 bytes. Exact resource size 26,400 bytes.
+- Character map: U=((c-0x20)%32)*8; V=184+floor((c-0x20)/32)*8. First two ASCII rows 0x20–0x5F are verified from ID7. Third row 0x60–0x7F maps to V=200–207 outside the ID7 image RECT; source unresolved.
+- Exact archive is already generated and ZIP-tested: `EsVb_Battle_ASCII_Font_Extract.zip`, SHA-256 `d53f6ffa05fe5c964cd275a4db665c1d49980f8d633dc83a9baa1828d60869f0`. It includes original decoded resource 7, raw rectangles, 4bpp first-two-row font slice, CLUT, preview and codepoint mapping.
+- Full technical audit: `docs/BATTLE_HUD_ASCII_FONT_RESOURCE7_2026-12-11.md`.
+- Previous W_FONT-as-English hypothesis is superseded; SCSFONT remains the mapped general Latin glyph bank, but the explicit AP/TP/HP HUD path is this separate ID7 bitmap page.
+- **Next:** continue tracing the missing third row and any additional upload to VRAM X=896/Y=200; then enumerate other callsites of renderer 0x80081060 without conflating them with the state-7 HUD.
