@@ -5,6 +5,11 @@ chcp 65001 >nul
 set "PY=py -3"
 py -3 --version >nul 2>nul
 if errorlevel 1 set "PY=python"
+if not exist "tools\japanese\dump_jp_fragments.py" (
+  echo ERROR: не найден японский fragment dumper tools\japanese\dump_jp_fragments.py.
+  pause
+  exit /b 1
+)
 if not exist "EPICA_work\manifest.json" (
   echo ERROR: сначала распакуй EPICA.BIN.
   pause
