@@ -5022,3 +5022,15 @@ The previous open item concerning the writer of `0x8006BCA8` is closed by the or
 - Exact extraction archive: `EsVb_Battle_ASCII_Font_Extract.zip`, 61,447 bytes, 15 files, ZIP test passed, SHA-256 `d53f6ffa05fe5c964cd275a4db665c1d49980f8d633dc83a9baa1828d60869f0`. Includes raw ID7, image RECT, CLUT RECT, font slice 0x20–0x5F, selected 32-byte palette, previews, codepoint/UV map and manifest.
 - Technical details: `docs/BATTLE_HUD_ASCII_FONT_RESOURCE7_2026-12-11.md`.
 - **Open / next:** identify the source of the third ASCII row 0x60–0x7F and trace other non-battle uses of this renderer; emulator capture colour/transparency test remains open. No EXE/EPICA source bytes modified.
+
+
+## 2026-12-11 checkpoint — extended battle menu ASCII callsites and 27-glyph subset
+
+- Further direct xref analysis of Resource-1 ASCII renderer 0x80081060 found a second group of string callsites: 0x8007E474 -> "NAME       AP  TP"; 0x8007E4B0 -> "ATTACK"; 0x8007E4C8 -> "RANGE"; 0x8007E4E0 -> "HIT"; 0x8007E4F8 -> "TYPE"; 0x8007F270 -> "NAME       AP  TP"; 0x8007F2AC -> "ABILITY"; 0x8007F2C4 -> "RANGE"; 0x8007F2DC -> "TYPE".
+- Exact string VAs: NAME header 0x8006C350; ATTACK 0x8006C364; RANGE 0x8006C36C; HIT 0x8006C374; TYPE 0x8006C378; ABILITY 0x8006C3A8.
+- Combined with state-7 HUD strings AP/TP/HP and numeric format strings, proven visible glyphs comprise space, slash, digits 0–9, uppercase A/B/C/E/G/H/I/K/L/M/N/P/R/T/Y: 27 unique characters. %2d and %3d are formatter syntax, not displayed glyphs.
+- Generated exact 27-glyph subset: 864 bytes of native packed 4bpp glyphs (32 bytes each), plus exact CLUT 0x3F38, map CSV, callsite/string CSV, PNG previews and checksums.
+- Expanded archive `EsVb_Battle_ASCII_Font_Extract_v3.zip`: 86,575 bytes; 33 files; ZIP test passed; SHA-256 `56bf841b1d0cbd1bcbd7f550fda09d4a5ed6f449c4a890038600e518f42e2375`.
+- The exact text addresses, callsites and 27-glyph set are documented in `docs/BATTLE_HUD_ASCII_FONT_RESOURCE7_2026-12-11.md` §6.
+- **Open:** the dispatcher/state identity of the second menu/list caller group, additional strings rendered there, and source of third ASCII row 0x60–0x7F. Keep the second caller's battle/action-menu interpretation labelled Inferred until its parent dispatcher is identified.
+- No EXE/EPICA original data modified.
