@@ -10,7 +10,7 @@ The original executable already has an upper-bound check for 752 at file offset 
 
 ## ID5 extension
 
-The patcher preserves the original 280 English metric bytes, extends the table to 752 entries, defaults indices 280–751 to 12, and writes the 66 Cyrillic metrics by CP932 lookup index.
+The patcher preserves the original 280 English metric bytes, extends the table to 752 entries, defaults indices 280–751 to 12, and writes the 66 Cyrillic metrics by CP932 lookup index. It then applies 22 CP932 punctuation/spacing entries from `RU_CP932_punctuation_map.csv`, including a **4 px U+3000 space** and a **visible 4 px U+FF01 exclamation mark**. The bitmap sheet contains the 66 Russian glyph cells in rows 1–6 and punctuation/space cells in rows 7–8.
 
 | ID5 field | New value |
 |---|---:|
@@ -31,15 +31,16 @@ A draw record remains 12 pixels wide even when advance is smaller. Therefore tra
 
 ## Build command
 
-Use the original `EPICA.BIN`, original `SLPS_014.65`, the unpacked original EPICA work directory, the edited 176×120 24-bit BMP and `epica_tool.py`:
+Use the original `EPICA.BIN`, original `SLPS_014.65`, the unpacked original EPICA work directory, the edited 176×160 24-bit BMP and `epica_tool.py`:
 
 ```powershell
 python tools/font/apply_ru_font.py `
   --workdir EPICA_work `
   --base EPICA.BIN `
   --exe SLPS_014.65 `
-  --sheet RU_66_GLYPHS_EDITED.bmp `
+  --sheet RU_88_GLYPHS_EDITED.bmp `
   --metrics tools/font/RU_CP932_66_metrics.csv `
+  --punctuation-map tools/font/RU_CP932_punctuation_map.csv `
   --epica-tool epica_tool.py `
   --outdir EPICA_work_RU `
   --output EPICA_RU.BIN `
@@ -76,9 +77,11 @@ The tests cover all 66 CP932 character/index pairs and sheet slots, required met
 
 ## Windows BAT workflow
 
-Place the original `EPICA.BIN` and `SLPS_014.65` in the repository root. Save your edited 176×120 BMP as:
+The default font sheet is the 176×160 `RU_88_GLYPHS_EDITED.bmp`, packaged in `RU_88_GLYPHS_EDITED.zip`. `PREPARE_RU_FONT.bat` extracts it only when the BMP is absent, so an existing edited BMP is preserved. The patcher also reads `RU_CP932_punctuation_map.csv` to install the narrow space advance and visible exclamation bitmap.
 
-`tools/font/RU_66_GLYPHS_EDITED.bmp`
+Place the original `EPICA.BIN` and `SLPS_014.65` in the repository root. Save your edited 176×160 BMP as:
+
+`tools/font/RU_88_GLYPHS_EDITED.bmp`
 
 Fill all 66 values in:
 
@@ -95,7 +98,7 @@ The default output files are `EPICA_RU.BIN` and `SLPS_014.65_RU`. The output wor
 Optional: pass a custom BMP and/or metrics CSV as the first and second arguments:
 
 ```bat
-tools\font\APPLY_RU_FONT.bat "D:\Art\RU_66_GLYPHS_EDITED.bmp" "D:\Art\RU_CP932_66_metrics.csv"
+tools\font\APPLY_RU_FONT.bat "D:\Art\RU_88_GLYPHS_EDITED.bmp" "D:\Art\RU_CP932_66_metrics.csv"
 ```
 
 All BAT files resolve repository paths from their own location, so they can be launched by double-click from Explorer or from a terminal.

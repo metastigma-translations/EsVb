@@ -13,6 +13,7 @@ from unittest import mock
 FONT_DIR = Path(__file__).resolve().parents[1]
 PATCHER_PATH = FONT_DIR / "apply_ru_font.py"
 MAP_PATH = FONT_DIR / "RU_CP932_66_insert_map.csv"
+PUNCTUATION_MAP_PATH = FONT_DIR / "RU_CP932_punctuation_map.csv"
 
 spec = importlib.util.spec_from_file_location("apply_ru_font", PATCHER_PATH)
 patcher = importlib.util.module_from_spec(spec)
@@ -69,6 +70,7 @@ def make_bmp24() -> bytes:
 class ProportionalRussianFontTests(unittest.TestCase):
     def setUp(self):
         self.map_rows = patcher.load_map(MAP_PATH)
+        self.punctuation_rows = patcher.load_punctuation_map(PUNCTUATION_MAP_PATH)
 
     def test_cp932_map_contains_66_exact_slots_and_target_cells(self):
         self.assertEqual(len(self.map_rows), 66)
@@ -129,6 +131,36 @@ class ProportionalRussianFontTests(unittest.TestCase):
                 patcher.patch_id5(
                     original, make_pixels(self.map_rows, ink=False), self.map_rows, advances
                 )
+
+    def test_space_and_exclamation_get_proportional_advances_and_visible_bitmap(self):
+        original = make_fake_id5()
+        advances = {int(row["lookup_index"]): 8 for row in self.map_rows}
+        sha_name = "ID5_SHA" if hasattr(patcher, "ID5_SHA") else "EXPECTED_ID5_SHA"
+        with mock.patch.object(patcher, sha_name, sha(original)):
+            cyrillic_font = patcher.patch_id5(
+                original, make_pixels(self.map_rows), self.map_rows, advances
+            )
+
+        pixels = make_pixels(self.map_rows)
+        for row in self.punctuation_rows:
+            if row["char"] not in ("　", "―"):
+                x = int(row["sheet_col"]) * 16 + 2
+                y = int(row["sheet_row"]) * 20 + 2
+                pixels[y][x] = (255, 255, 255)
+
+        patched, glyph_count, metric_count, lookup_count = patcher.patch_punctuation(
+            cyrillic_font, pixels, self.punctuation_rows
+        )
+        metric_start = patcher.NEW_METRICS_START
+        self.assertEqual(patched[metric_start], 4)
+        self.assertEqual(patched[metric_start + 9], 4)
+        self.assertEqual(struct.unpack_from("<H", patched, 0x18)[0], 0)
+        self.assertEqual(struct.unpack_from("<H", patched, 0x18 + 2 * 9)[0], 9)
+        exclamation = next(row for row in self.punctuation_rows if row["char"] == "！")
+        start = 0x3818 + 9 * 26
+        self.assertEqual(patched[start:start + 26], patcher.glyph_bytes(pixels, exclamation))
+        self.assertGreater(sum(patched[start:start + 26]), 0)
+        self.assertEqual((glyph_count, metric_count, lookup_count), (20, 22, 1))
 
     def test_exe_patch_changes_only_the_two_immediate_bytes(self):
         exe_size = value("EXE_SIZE", "EXPECTED_EXE_SIZE")

@@ -1,0 +1,23 @@
+﻿char,label,unicode,cp932_hex,lookup_index,original_glyph_id,target_glyph_id,original_advance_px,advance_px,sheet_row,sheet_col,sheet_x,sheet_y
+　,space,U+3000,8140,0,0,0,12,4,6,0,2,122
+，,comma,U+FF0C,8143,3,3,3,12,4,6,1,18,122
+．,period,U+FF0E,8144,4,4,4,12,3,6,2,34,122
+・,middle_dot,U+30FB,8145,5,5,5,12,4,6,3,50,122
+：,colon,U+FF1A,8146,6,6,6,12,4,6,4,66,122
+；,semicolon,U+FF1B,8147,7,7,7,12,4,6,5,82,122
+？,question,U+FF1F,8148,8,8,8,12,7,6,6,98,122
+！,exclamation,U+FF01,8149,9,9,9,12,4,6,7,114,122
+／,slash,U+FF0F,815E,30,15,15,12,8,6,8,130,122
+…,ellipsis,U+2026,8163,35,18,18,12,9,6,9,146,122
+（,paren_left,U+FF08,8169,41,20,20,12,5,6,10,162,122
+）,paren_right,U+FF09,816A,42,21,21,12,5,7,0,2,142
+《,guillemet_left,U+300A,8173,51,26,26,12,9,7,1,18,142
+》,guillemet_right,U+300B,8174,52,27,27,12,9,7,2,34,142
+「,quote_left,U+300C,8175,53,28,28,12,6,7,3,50,142
+」,quote_right,U+300D,8176,54,29,29,12,6,7,4,66,142
+『,double_quote_left,U+300E,8177,55,30,30,12,7,7,5,82,142
+』,double_quote_right,U+300F,8178,56,31,31,12,7,7,6,98,142
+＋,plus,U+FF0B,817B,59,34,34,12,8,7,7,114,142
+－,hyphen,U+FF0D,817C,60,35,35,12,7,7,8,130,142
+％,percent,U+FF05,8193,82,43,43,12,9,7,9,146,142
+―,em_dash,U+2015,815C,28,0,14,12,9,7,10,162,142
