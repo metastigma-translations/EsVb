@@ -9320,3 +9320,13 @@ Local full-original integration was also rerun: one variable-length ID482 string
 - Full technical audit: `docs/BATTLE_HUD_ASCII_FONT_RESOURCE7_2026-12-11.md`.
 - Previous W_FONT-as-English hypothesis is superseded; SCSFONT remains the mapped general Latin glyph bank, but the explicit AP/TP/HP HUD path is this separate ID7 bitmap page.
 - **Next:** continue tracing the missing third row and any additional upload to VRAM X=896/Y=200; then enumerate other callsites of renderer 0x80081060 without conflating them with the state-7 HUD.
+
+
+## 2026-12-11 handoff — battle UI ASCII subset expanded to 27 confirmed characters
+
+- State-7 HUD callsites remain directly confirmed: %2d/%2d, AP, TP, HP, and three %3d/%3d outputs through 0x80081060 at 0x80078E70, 0x80078ED0, 0x80078EE8, 0x80078F00, 0x80078F20, 0x80078F38, 0x80078F58.
+- Additional same-renderer menu/list strings: NAME AP TP at 0x8007E474 and 0x8007F270; ATTACK at 0x8007E4B0; RANGE at 0x8007E4C8 and 0x8007F2C4; HIT at 0x8007E4E0; TYPE at 0x8007E4F8 and 0x8007F2DC; ABILITY at 0x8007F2AC.
+- Combined visible character subset proven so far: SPACE, slash, digits 0–9, uppercase A/B/C/E/G/H/I/K/L/M/N/P/R/T/Y (27 glyphs). Format tokens percent-d and percent-width are not visible glyphs.
+- v3 archive created and CRC-tested: `EsVb_Battle_ASCII_Font_Extract_v3.zip`, SHA-256 `56bf841b1d0cbd1bcbd7f550fda09d4a5ed6f449c4a890038600e518f42e2375`. Folder `battle_menu_subset` has 864 raw 4bpp bytes, CLUT, codepoint/UV/source offsets, string callsite CSV and previews. Previous exact 16-glyph HUD subset is retained separately.
+- Updated technical note §6 lists every direct string callsite and keeps screen semantics qualified.
+- **Next:** identify the parent dispatcher/state for the NAME/ATTACK/RANGE/HIT/TYPE/ABILITY callsites; trace more direct 0x80081060 callsites to see whether additional characters are required; keep the resource ID7 0x20–0x5F boundary explicit.
