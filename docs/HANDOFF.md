@@ -4444,23 +4444,35 @@ This supersedes CP932_Russian_Font_Photoshop_Pack_FULLGRID.zip and every earlier
 - Setup 0x80050F2C registers this pump at callback index7. Stop/wait 0x80050F7C waits for outer completion, unregisters slot7, then cleans request resources.
 - Hardware DMA dispatcher still does not read slot7; actual invocation route is not proven. The software task stack is distinct from the DMA callback table.
 - **Next:** trace producers/initializers of the four task contexts and user callback C0A8; then find the actual path that advances 0x8005254C and review the request setup/cleanup code around 0x80052BB4/52DCC.
-## 2026-12-11 handoff — Japanese mixed-script resources 481–487 now dumped
+## 2026-12-11 handoff — corrected inner LZSS layer and Japanese dialogue dump
 
-The user-requested task is the Japanese original EPICA.BIN, not the unrelated alternate ENG LZSS set. Resume from this Japanese workstream.
+**Resume from this Japanese task, not the unrelated ENG LZSS set and not the withdrawn CP932-fragment approach.**
 
-Confirmed:
-- IDs481–487 are raw at the outer EPICA layer; do not apply another external LZSS decode.
-- They do not match the three verified BE16/event-BE16/nested-LE32/LE16 pointer-table formats. Do not add them to existing pointer-bank allowlists.
-- Their byte streams contain CP932 fragments separated by other script/control bytes. The old phrase-oriented strict scanner and the 04 BAT omitted this family.
-- New standalone dumper tools/japanese/dump_jp_fragments.py reports CP932 candidates with offsets, raw HEX, context, gap bytes, source SHA-256 and confidence heuristic. It is read-only.
-- tools/windows/04_DUMP_ALL_TEXT.bat now adds dumps_D_fragments after existing A/B/C dumps. The old three pointer-bank dumps are unchanged.
-- Actual Japanese EPICA resources 481–487: 197,228 CP932 candidate runs; default output includes 7,470 non-weak candidates (2 heuristic-likely and 7,468 possible), while counting 189,758 weak candidates omitted. --include-weak exports all.
-- Byte-preservation test confirms that exported raw runs + gap bytes + trailing gap reconstruct each source file exactly.
-- Local Japanese test suite: 18/18 passed; new fragment-dumper tests: 6/6.
+Correction: resources 481–487 were incorrectly called raw. Their outer EPICA manifest said raw only because the original extractor did not recognize the resource-level compression layer. The resource bytes are inner LZSS-compressed. Do not scan the compressed payload for CP932 and do not use the removed dump_jp_fragments.py.
 
-Actual output generated locally: JP_DUMPS_481_487_FIXED (7 JSON, 7 TXT, summary.csv). Keep this output separate from existing A/B/C folders. No insertion or repacking is enabled for 481–487.
+Implemented and committed:
+- tools/epica/epica_tool.py is now present directly in the repository.
+- tools/epica/unpack_resource_lzss.py detects inner LZSS by decoded dynamic-header/segment-directory validation and exact input consumption, not compressed magic bytes. On the original Japanese EPICA.BIN it recognizes exactly 192 pinned IDs.
+- tools/japanese/dump_lzss_dialogue.py reads only resources that have the corrected inner-LZSS manifest metadata and extracts CP932 strings from the decoded segment ranges.
+- tools/windows/02_UNPACK_EPICA.bat now runs both outer EPICA extraction and inner resource LZSS decode.
+- tools/windows/04_DUMP_ALL_TEXT.bat re-runs/validates the inner pass, keeps A/B/C behavior unchanged, and creates dumps_D_lzss_dialogue for the new decoded dialogue range.
+- tools/windows/07_RUN_TESTS.bat runs tests for the inner codec helper and dialogue dumper.
+- .github/workflows/japanese-resource-lzss.yml runs the new test sets on Linux and Windows.
 
-Next:
-1. Trace the mixed command/control byte grammar in resources 481–487, starting with resource 482 and the context windows around its CP932 candidates.
-2. Identify the loader/interpreter consuming these IDs in SLPS_014.65.
-3. Only after boundaries and command semantics are proven, design record joining/editing. Keep the current fragment output read-only.
+Actual results on the supplied Japanese EPICA.BIN:
+- 192 resources pass dynamic header, ordered segment boundaries, full decode and exact compressed-input-consumption checks; 22,493,242 compressed bytes decode to 30,603,556 bytes.
+- Resources 481–487 decode to 1,632,220 bytes and yield 892 Japanese text runs.
+- ID481 starts ランディ at decoded 0x266, followed by 「いつまでたってもけいこばかり！.
+- ID482 starts レジーナ at decoded 0x338, followed by 「災難だったね。 and the dialogue with ジュリエ.
+- Extended read-only text pass over all 192 validated resources yields 16,349 Japanese text runs.
+- A no-op pack of the full postprocessed workdir copied the original EPICA.BIN byte-for-byte; source and rebuilt hash: cc3ad5580d3705cf428abd9058a35ffab08f8f61a61d2399e48874c789b5236e.
+- Local tests: 2 new resource-LZSS tests, 3 new dialogue-dumper tests, and existing A/B/C pointer bank tests all passed.
+
+Output folders generated locally:
+- EPICA_work_LZSS_FIXED: 702 resource workdir with all 192 inner-LZSS payloads decoded and manifest corrected.
+- JP_INNER_DIALOGUE_481_487_FIXED: JSON/TXT for 481–487, 892 text runs, summary.csv/json.
+- JP_DIALOGUE_ALL_INNER_LZSS: read-only output for all 192 resources, 16,349 text runs.
+
+Remaining open work: reverse the script command grammar and implement a safe segment-aware builder for edits. Do not enable insertion for 481–487 until control opcodes, non-text payloads, segment references and offset updates are understood.
+
+Next exact action: inspect the decoded ID481/482 segment bytes and trace the runtime loader/command interpreter in SLPS_014.65, correlate every command family with its segment boundaries, and document the first confirmed opcode/call chain. Preserve decoded no-op resources and current A/B/C insertions.
