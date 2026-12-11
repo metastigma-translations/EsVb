@@ -297,6 +297,54 @@ def patch_size_field(data: bytes, mode: str) -> bytes:
     return bytes(result)
 
 
+def validate_dynamic_header_resource(data: bytes) -> bytes:
+    """Validate an edited resource with its dynamic LE32 segment directory.
+
+    The first dword is the header byte size. Remaining dwords in that header
+    are strictly increasing segment end offsets; the last one must equal the
+    decoded resource length. This does not guess how to relocate script
+    pointers when a text edit changes the size of an earlier segment.
+    """
+    if len(data) < 0x14:
+        raise ValueError("dynamic-header resource is shorter than its minimum header")
+    header_size = read_u32(data, 0)
+    if not 0x14 <= header_size <= 0x100 or (header_size & 3):
+        raise ValueError(f"invalid dynamic header size: {header_size:#x}")
+    if header_size > len(data):
+        raise ValueError("dynamic header extends beyond the decoded resource")
+
+    boundaries = [read_u32(data, offset) for offset in range(4, header_size, 4)]
+    if len(boundaries) < 4:
+        raise ValueError("dynamic header has too few segment boundaries")
+
+    previous = header_size
+    for index, boundary in enumerate(boundaries):
+        if boundary <= previous or boundary > 0x02000000:
+            raise ValueError(
+                f"invalid segment boundary {index}: {boundary:#x} "
+                f"(previous={previous:#x})"
+            )
+        previous = boundary
+
+    if boundaries[-1] != len(data):
+        raise ValueError(
+            "dynamic-header final boundary does not match decoded resource size: "
+            f"{boundaries[-1]:#x} != {len(data):#x}; rebuild the segment directory "
+            "and dependent offsets before packing"
+        )
+    return data
+
+
+def encode_dynamic_lzss_resource(data: bytes) -> bytes:
+    """Compress a validated dynamic-header resource and verify full round-trip."""
+    prepared = validate_dynamic_header_resource(data)
+    payload = lzss_encode(prepared)
+    decoded, consumed = lzss_decode(payload, len(prepared))
+    if decoded != prepared or consumed != len(payload):
+        raise RuntimeError("dynamic-header LZSS encoder round-trip failed")
+    return payload
+
+
 class EpicaContainer:
     def __init__(self, path: Path):
         self.path = path
@@ -554,11 +602,14 @@ def cmd_pack(args: argparse.Namespace) -> int:
                 payload = working
             elif entry["codec"] == "lzss":
                 mode = entry.get("decode_mode") or "eof"
-                prepared = patch_size_field(working, mode)
-                payload = lzss_encode(prepared)
-                roundtrip, used = lzss_decode(payload, len(prepared))
-                if roundtrip != prepared or used != len(payload):
-                    raise RuntimeError(f"resource {rid}: internal LZSS encoder round-trip failed")
+                if mode == "dynamic-header-final-boundary":
+                    payload = encode_dynamic_lzss_resource(working)
+                else:
+                    prepared = patch_size_field(working, mode)
+                    payload = lzss_encode(prepared)
+                    roundtrip, used = lzss_decode(payload, len(prepared))
+                    if roundtrip != prepared or used != len(payload):
+                        raise RuntimeError(f"resource {rid}: internal LZSS encoder round-trip failed")
                 tail_name = entry.get("tail_file")
                 if tail_name:
                     tail_path = workdir / tail_name

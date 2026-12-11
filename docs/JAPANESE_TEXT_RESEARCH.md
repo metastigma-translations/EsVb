@@ -549,3 +549,11 @@ The inner LZSS layer and Japanese dialogue extraction are now decoded. The scrip
 ### Standard workflow coverage update
 
 The final Windows `04_DUMP_ALL_TEXT.bat` now invokes `dump_lzss_dialogue.py --all-resource-lzss`; its `dumps_D_lzss_dialogue` output therefore covers all 192 resources passing the inner-LZSS checks. The measured result on the original Japanese image is 16,349 Japanese text runs. For a focused dump of 481–487 only, use `--start 481 --end 487`; that selection yields 892 runs.
+
+### 2026-12-11 — обратное сжатие динамических LZSS-ресурсов
+
+В tools/epica/epica_tool.py добавлена обратная ветка для decode_mode=dynamic-header-final-boundary. После изменения decoded-файла packer валидирует размер динамического заголовка, все LE32 границы сегментов (строго возрастают; последняя равна длине файла), выполняет LZSS-сжатие и контрольное полное декодирование. Исходные сжатые payload неизменённых ресурсов переиспользуются побайтно.
+
+Проверен end-to-end настоящий EPICA.BIN: в ID482 заменены два байта первого CP932-глифа (レ → ユ) без изменения длины; pack собрал контейнер, после повторной внешней распаковки и декодирования внутреннего LZSS ID482 совпал с изменённым decoded-файлом побайтно. Изменился только ресурс 482; размер контейнера остался 46,120,960 байт.
+
+Добавлены тесты на повторное сжатие после правки равной длины, после изменения длины с обновлённой конечной границей и на отказ при устаревшей границе. Командная грамматика, перестройка сегментов при переводах другой длины и релокация внутренних указателей остаются отдельной незакрытой задачей; один лишь pack не делает text dumper inserter-ом.

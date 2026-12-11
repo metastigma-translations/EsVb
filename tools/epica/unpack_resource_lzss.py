@@ -179,9 +179,10 @@ def process_workdir(workdir: Path, epica_script: Path, verify_only: bool = False
             entry["codec"] = "lzss"
             entry["decode_mode"] = MODE_NAME
             entry["note"] = (
-                "Verified resource-level LZSS stream after outer EPICA extraction. "
-                "Decoded size is the final LE32 boundary in the dynamic header. "
-                "Script text is read-only until its command/segment inserter is implemented."
+                "Verified resource-level LZSS stream with a dynamic LE32 segment directory. "
+                "epica_tool.py pack can recompress edited payloads when the directory is valid; "
+                "variable-length text edits still require rebuilding segment boundaries and "
+                "dependent script offsets."
             )
             entry["stored_size"] = stored_size
             entry["stored_sha256"] = stored_hash
@@ -201,7 +202,8 @@ def process_workdir(workdir: Path, epica_script: Path, verify_only: bool = False
             "note": (
                 "EPICA container unpack is followed by a resource-level LZSS decode. "
                 "All listed resources passed dynamic-header, ascending-boundary, "
-                "exact-size and full-input-consumption checks."
+                "exact-size and full-input-consumption checks. The companion packer supports "
+                "recompression after edits when the dynamic segment directory is valid."
             ),
         }
         manifest_path.write_text(json.dumps(manifest, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")

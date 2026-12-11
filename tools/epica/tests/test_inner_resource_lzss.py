@@ -44,6 +44,28 @@ class InnerResourceLzssTests(unittest.TestCase):
         self.assertEqual(info["compressed_bytes_consumed"], len(packed))
         self.assertGreater(consumed_header, 0)
 
+    def test_dynamic_header_resource_can_be_recompressed_after_edit(self):
+        edited = bytearray(make_resource())
+        edited[0x22] ^= 0x01
+        packed = codec.encode_dynamic_lzss_resource(bytes(edited))
+        decoded, consumed = codec.lzss_decode(packed, len(edited))
+        self.assertEqual(decoded, bytes(edited))
+        self.assertEqual(consumed, len(packed))
+
+    def test_dynamic_header_resource_can_be_recompressed_after_segment_resize(self):
+        edited = bytearray(make_resource())
+        edited.extend(b"NEW TEXT")
+        struct.pack_into("<I", edited, 0x10, len(edited))
+        packed = codec.encode_dynamic_lzss_resource(bytes(edited))
+        decoded, consumed = codec.lzss_decode(packed, len(edited))
+        self.assertEqual(decoded, bytes(edited))
+        self.assertEqual(consumed, len(packed))
+
+    def test_dynamic_header_rejects_stale_final_boundary(self):
+        edited = make_resource() + b"extra"
+        with self.assertRaisesRegex(ValueError, "final boundary"):
+            codec.encode_dynamic_lzss_resource(edited)
+
     def test_invalid_resource_is_rejected(self):
         with self.assertRaises(ValueError):
             helper.probe_header_and_decode(b"not an inner LZSS stream", codec)

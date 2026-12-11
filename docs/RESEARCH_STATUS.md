@@ -4753,3 +4753,11 @@ Canonical details: `docs/JP_RESOURCE_LZSS_481_487_2026-12-11.md`; main format re
 ## 2026-12-11 final workflow coverage — all 192 inner-LZSS resources
 
 The final standard `tools/windows/04_DUMP_ALL_TEXT.bat` now passes `--all-resource-lzss` to `tools/japanese/dump_lzss_dialogue.py`. Its `dumps_D_lzss_dialogue` folder covers all 192 resources that passed dynamic-header/segment-boundary/exact-consumption checks, not just 481–487. The verified full pass contains 16,349 Japanese text runs; the requested 481–487 subset contains 892.
+
+### 2026-12-11 — обратное сжатие динамических LZSS-ресурсов
+
+В tools/epica/epica_tool.py добавлена обратная ветка для decode_mode=dynamic-header-final-boundary. После изменения decoded-файла packer валидирует размер динамического заголовка, все LE32 границы сегментов (строго возрастают; последняя равна длине файла), выполняет LZSS-сжатие и контрольное полное декодирование. Исходные сжатые payload неизменённых ресурсов переиспользуются побайтно.
+
+Проверен end-to-end настоящий EPICA.BIN: в ID482 заменены два байта первого CP932-глифа (レ → ユ) без изменения длины; pack собрал контейнер, после повторной внешней распаковки и декодирования внутреннего LZSS ID482 совпал с изменённым decoded-файлом побайтно. Изменился только ресурс 482; размер контейнера остался 46,120,960 байт.
+
+Добавлены тесты на повторное сжатие после правки равной длины, после изменения длины с обновлённой конечной границей и на отказ при устаревшей границе. Командная грамматика, перестройка сегментов при переводах другой длины и релокация внутренних указателей остаются отдельной незакрытой задачей; один лишь pack не делает text dumper inserter-ом.
