@@ -120,3 +120,32 @@ Expanded archive: `EsVb_Battle_ASCII_Font_Extract_v3.zip`
 **Inferred:** the NAME/AP/TP and ATTACK/RANGE/HIT/TYPE/ABILITY group belongs to a battle/action/status menu based on its labels and surrounding state/record fields.
 
 **Open:** identify the top-level dispatcher/state entry for the second group and finish enumerating any further strings submitted by that screen. Do not treat this 27-glyph set as a complete font for every screen or every possible battle message.
+
+
+## 7. Additional stat-panel labels LV: and ST:
+
+A further direct callsite pass found a third related status-panel group using the same 0x80081060 renderer and ID7 page/CLUT:
+
+| Renderer callsite | String address | Exact string |
+|---|---:|---|
+| 0x8007C230 | 0x8006C28C | LV: |
+| 0x8007C248 | 0x8006C290 | ST: |
+| 0x8007C264 | 0x8006C03C | AP |
+| 0x8007C280 | 0x8006C040 | TP |
+| 0x8007C29C | 0x8006C044 | HP |
+| 0x8007C2C0 | 0x8006C048 | %3d/100 |
+| 0x8007C2E0 | 0x8006C048 | %3d/100 |
+| 0x8007C300 | 0x8006BFE8 | %3d/%3d |
+
+This adds three visible characters to the previously confirmed menu/HUD set: uppercase S, uppercase V, and colon. The expanded visible codepoint set is now 30 unique characters: space, slash, colon, digits 0–9, and uppercase A/B/C/E/G/H/I/K/L/M/N/P/R/S/T/V/Y. The format token percent-d remains formatter syntax and does not render a percent or lowercase d.
+
+The state/dispatcher identity of this third stat-panel caller group is still open; the string and callsite data are confirmed but its semantic screen label is not being promoted to Confirmed.
+
+Latest focused package: `EsVb_Battle_ASCII_Font_Extract_v4.zip`
+- 101,318 bytes; 41 files; ZIP CRC test passed.
+- SHA-256: `1832821e88066b7320da37ce3fa8f871f7d44c1248635f5d9395d92697b2239d`.
+- Adds `battle_status_subset/`: 960 raw 4bpp bytes (30×32-byte tiles), exact 32-byte CLUT, source/index/UV CSV, 24 direct text-callsite strings, previews, README and manifest. Previous 16- and 27-glyph subsets and complete ID7 raw exports remain included.
+
+**Confirmed:** all eight callsite/string pairs above, exact text contents and the visible added glyphs S/V/colon.
+
+**Open:** identify the top-level dispatcher/state for this third status-panel group, finish mapping all direct renderer callers with dynamic string pointers, and establish whether any other texture resource supplies additional ASCII codes beyond the ID7 first two rows.
