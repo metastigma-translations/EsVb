@@ -1,0 +1,23 @@
+name: Export Russian font inputs
+on:
+  push:
+    branches:
+      - work/ru-village-dialogue-build
+    paths:
+      - ".github/workflows/export-ru-font.yml"
+permissions:
+  contents: read
+  actions: write
+jobs:
+  export:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ru-font-inputs
+          path: |
+            tools/font/RU_66_GLYPHS_EDITED.bmp
+            tools/font/RU_CP932_66_metrics.csv
+            tools/font/RU_CP932_66_insert_map.csv
+          if-no-files-found: error
