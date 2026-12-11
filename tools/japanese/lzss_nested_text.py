@@ -18,6 +18,11 @@ INNER_FORMAT = "EPICA resource LZSS / dynamic segment directory"
 def sha256(data: bytes) -> str:
     return hashlib.sha256(data).hexdigest()
 
+
+def normalize_font_punctuation(text: str) -> str:
+    """Map ASCII space/exclamation to the proportional CP932 font glyphs."""
+    return text.replace(" ", "\u3000").replace("!", "\uff01")
+
 def collect(workdir: Path, check_sha: bool = True):
     manifest_path = workdir / "manifest.json"
     if not manifest_path.is_file():
@@ -131,6 +136,13 @@ def insert_resources(workdir: Path, dump_dir: Path, output_workdir: Path, encodi
             changed = sum(str(r["translation"]) != str(r.get("text", "")) for r in records)
             changed_records += changed
             changed_resources += bool(changed)
+            # Normalize only edited translations. Untouched Japanese source strings
+            # retain their original byte sequence and spacing.
+            for record in records:
+                source_text = str(record.get("text", ""))
+                translation = str(record.get("translation", source_text))
+                if translation != source_text:
+                    record["translation"] = normalize_font_punctuation(translation)
             # Delegate pointer + segment-directory rebuilding to the existing inserter.
             rebuilt = jp.build_nested_le32_le16_bank(dump, original, encoding)
             checked = jp.parse_nested_le32_le16_bank(rebuilt, encoding)
@@ -169,6 +181,8 @@ def verify_resources(workdir: Path, dump_dir: Path, encoding: str = "cp932"):
             raise ValueError(f"ID{rid:03d}: pointer/segment count differs after pack/re-extract")
         for record, rebuilt in zip(expected["records"], actual["records"]):
             text = str(record.get("translation", record.get("text", "")))
+            if text != str(record.get("text", "")):
+                text = normalize_font_punctuation(text)
             if rebuilt["text"] != text:
                 raise ValueError(f"ID{rid:03d} record {record.get('index')}: packed translation mismatch")
             changed += text != str(record.get("text", ""))
