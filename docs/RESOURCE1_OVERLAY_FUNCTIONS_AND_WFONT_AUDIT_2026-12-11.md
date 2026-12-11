@@ -1442,3 +1442,36 @@ A direct aligned-word JAL scan found no callers of the general forwarding wrappe
 **Confirmed:** 0x80015CA8 sets a one-result limit and returns -1 only when exactly one entry was copied; its five direct callers compare against -1 and then read the file. The no-entry path returns the worker's ordinary zero result when no error occurs.
 
 **Open:** application-level names/content of the three path strings and whether the general 0x80015D00 wrapper is reached indirectly.
+
+
+### 7.36 Memory Card filename composition and port selector
+
+The directory/file workers do not receive a fully qualified `buXX:` path from their callers. They construct the device prefix from the port value, then append the supplied filename.
+
+#### 7.36.1 Prefix builder 0x800525D4
+
+- Entry 0x800525D4 receives the numeric port selector in A0 and a destination buffer in A1.
+- It copies six bytes from the NUL-terminated constant at VA 0x80012AF0, whose exact contents are `bu00:` followed by NUL, into the destination.
+- It converts the port selector into two uppercase hexadecimal ASCII digits and overwrites destination bytes +2/+3. The other prefix characters remain `bu` and `:`.
+- Therefore A0=0 produces `bu00:`; A0=0x10 produces `bu10:`. The BIOS FCB documentation identifies Memory Card port 0x00 as slot 1 and 0x10 as slot 2. Reference: https://psx-spx.consoledev.net/ps1/kernelbios/control-blocks/ .
+- Function 0x800301D0 then appends the supplied NUL-terminated filename to this prefix. It obtains both string lengths through helper 0x800302D0 and copies the second string at the end of the first; this is concatenation, not replacement.
+
+#### 7.36.2 Exact filenames used by the five existence probes
+
+The five callers of 0x80015CA8 documented in §7.35 pass these filename pointers:
+- 0x80011730, 0x800118D4, and 0x800119E0 each point to the exact NUL-terminated ASCII string `BISLPS-01465 SNEO` (bytes: `42 49 53 4C 50 53 2D 30 31 34 36 35 20 53 4E 45 4F 00`).
+- The first three existence checks use pointer 0x80011730; the fourth uses 0x800118D4; the fifth uses 0x800119E0.
+- Since 0x80015CA8 supplies A0=0 as the port selector, the actual constructed BIOS path for these checks is `bu00:BISLPS-01465 SNEO`.
+- After a -1 existence result, each of the five callers reads 0x180 (384) bytes through public wrapper 0x80015D40.
+
+The string's exact byte content and its use as the filename argument are confirmed. Its semantic expansion/meaning (including the `SNEO` suffix) is not inferred.
+
+#### 7.36.3 General listing wrapper 0x80015D00
+
+- This wrapper forwards the caller's filename, output entry buffer, output count pointer, and maximum-result value to worker 0x80051E08.
+- It sets the port selector A0=0 and the starting entry index (stack arg 5) to zero; its last stack argument is copied from caller A3.
+- No direct JAL caller of 0x80015D00 was found in the complete original EXE image. Its indirect/external use remains open.
+
+**Confirmed:** prefix constant `bu00:`; port-to-two-hex-digit transformation; FCB port values 00/10 for slot 1/slot 2; 0x800301D0 concatenates the filename; five existence-probe filename pointers and exact string bytes; 384-byte reads after the -1 sentinel.
+
+**Open:** the semantic identity of the filename `BISLPS-01465 SNEO`; actual use of slot 2 in the remaining public wrapper paths; and any indirect caller of 0x80015D00.

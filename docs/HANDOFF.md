@@ -9245,3 +9245,14 @@ Local full-original integration was also rerun: one variable-length ID482 string
 - 0x80015D00 has no direct JAL caller in the original executable; keep its actual use open.
 - **Next:** resolve path strings and public delete/format/list return conventions; independently continue the search for the real invocation source of 0x8005254C. Progress remains 75.5% overall / 70.8% VAB-SEQ. No glyph/font assets changed.
 
+
+
+## 2026-12-11 handoff — Memory Card path builder and exact save filename
+
+- 0x800525D4 builds a `buXX:` prefix: A0=0→`bu00:`, A0=0x10→`bu10:`; port 00 is slot 1 and 10 is slot 2 per BIOS FCB documentation.
+- The six-byte prefix template is the NUL-terminated string at 0x80012AF0: `bu00:`. Function 0x800301D0 concatenates it with the supplied filename (lengths from 0x800302D0).
+- All five single-entry existence probes pass one of three addresses (0x80011730, 0x800118D4, 0x800119E0) containing exact ASCII `BISLPS-01465 SNEO`. With A0=0, constructed BIOS path is `bu00:BISLPS-01465 SNEO`.
+- On the `0x80015CA8 == -1` path, callers read 0x180 bytes. String bytes are confirmed; the meaning of `SNEO` remains open.
+- No direct JAL caller to 0x80015D00 was found.
+- **Next:** finish public erase/format status branch interpretation and slot-2 use audit; separately continue searching for the actual invocation path of 0x8005254C. Progress stays 75.5% / 70.8%; no glyph/font changes.
+

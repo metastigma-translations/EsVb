@@ -4930,3 +4930,14 @@ The previous open item concerning the writer of `0x8006BCA8` is closed by the or
 - General forwarder 0x80015D00 has no direct JAL callers in the original executable scan.
 - Aggregate remains 75.5%; VAB/SEQ 70.8%; no denominator change. No font/glyph files, atlases, or game binaries modified.
 - **Next:** identify path string semantics and trace status returns through the public delete/format/list wrappers; keep the independent 0x8005254C invocation path open.
+
+
+## 2026-12-11 checkpoint — Memory Card path construction and save filename
+
+- Rechecked original EXE 0x800525D4: it copies the six-byte NUL-terminated `bu00:` template from VA 0x80012AF0 and replaces prefix bytes +2/+3 with two hexadecimal digits from A0. Port 0 → `bu00:`; port 0x10 → `bu10:`.
+- 0x800301D0 concatenates this prefix with the supplied NUL-terminated filename via two string-length calls to 0x800302D0.
+- The five 0x80015CA8 existence probes documented in §7.35 pass filename pointers at 0x80011730/0x800118D4/0x800119E0. All three address locations contain the exact same NUL-terminated ASCII bytes `BISLPS-01465 SNEO`.
+- A0=0 in the existence wrapper yields the actual path `bu00:BISLPS-01465 SNEO`; a found file returns -1, then the five callers read 0x180 (384) bytes with 0x80015D40.
+- The string bytes are confirmed; semantic meaning of `SNEO` remains open. The general 0x80015D00 forwarding wrapper has no direct JAL callers.
+- Overall aggregate remains 75.5%; VAB/SEQ 70.8%; no denominator change. No font/glyph assets or game binaries modified.
+- **Next:** map delete/format result branches and any slot-2 callsites; keep the separate 0x8005254C scheduler gap open.
