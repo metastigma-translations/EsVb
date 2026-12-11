@@ -4492,3 +4492,21 @@ Current boundary: the dumper is functional, but the strings are only a byte-pres
 Next exact action: inspect the matching ENG font/TIM assets and trace the text-rendering lookup to establish the single-byte glyph mapping. Once proven, add a read-only decode table and tests before considering insertion. Keep Japanese EPICA defaults separate.
 
 Latest implementation/documentation verification is recorded by the subsequent commits on main; check the current branch head before resuming.
+
+
+## 2026-12-11 handoff — provisional Russian text view added to alternate ENG dumps
+
+The prior handoff's raw-byte-only state has advanced:
+- The 13 decoded banks contain 388 NUL-terminated single-byte records. Repeated coherent Russian phrases support a provisional one-byte ASCII-to-Cyrillic mapping.
+- Current mapping is stored in tools/eng_lzss/ru_char_map_inferred.json. It maps every ASCII alphanumeric value encountered in the corpus (zero unmapped alphanumeric characters).
+- tools/eng_lzss/apply_ru_char_map.py emits a separate mapped view; raw text and per-record hex are retained. The source resource bytes are never edited.
+- Windows 09_DUMP_ENG_TEXT.bat now makes ENG_DUMPS_RAW and mapped ENG_DUMPS. All eight local tests pass.
+- A 168×256 4bpp TIM atlas file_0007.tim exists in the uploaded TIM set, but the exact mapping to runtime glyph indices and the semantics of punctuation/control markers are not yet proven.
+
+Do not state the mapping as runtime-confirmed. Treat it as **high-confidence inferred language mapping** only. The remaining proof is to locate the matching ENG executable / renderer or explicit glyph table and correlate representative ASCII codes to bitmaps/lookup indices in file_0007.tim.
+
+Next exact action:
+1. Inspect TIM file_0007's cell geometry and candidate glyph ordering, keeping its CLUT/index data.
+2. Locate a matching executable or renderer table for this ENG resource set. The user archive as currently supplied contains compressed/decompressed banks and TIM assets but no known matching PS-X EXE.
+3. Prove several distinctive codes from repeated words against glyph images or runtime lookup entries; identify any control/style characters separately.
+4. Only after that, define a reverse encoder and implement translation insertion. Keep Japanese default resource/compression lists separate, and do not repack this alternate profile before this validation.
