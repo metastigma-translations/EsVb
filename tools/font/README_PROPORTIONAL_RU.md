@@ -77,7 +77,7 @@ The tests cover all 66 CP932 character/index pairs and sheet slots, required met
 
 ## Windows BAT workflow
 
-The default font sheet is the 176×160 `RU_88_GLYPHS_EDITED.bmp`, packaged in `RU_88_GLYPHS_EDITED.zip`. `PREPARE_RU_FONT.bat` extracts it only when the BMP is absent, so an existing edited BMP is preserved. The patcher also reads `RU_CP932_punctuation_map.csv` to install the narrow space advance and visible exclamation bitmap.
+The font patcher requires the edited 176×160 `RU_88_GLYPHS_EDITED.bmp` in `tools/font/`. `PREPARE_RU_FONT.bat` checks for it and does not overwrite or replace an existing BMP. The patcher also reads `RU_CP932_punctuation_map.csv` to install the 4 px space advance and visible exclamation bitmap.
 
 Place the original `EPICA.BIN` and `SLPS_014.65` in the repository root. Save your edited 176×160 BMP as:
 
