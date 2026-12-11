@@ -966,3 +966,76 @@ At the empty-stack completion path, 0x8005254C copies the two request words into
 **Confirmed:** callback slot address and getter/setter behavior; previous-pointer return; both nonzero pointer values installed by static callsites; three static clear callsites; wrapper save/restore; direct initialization clear; by-value A0/A1 contract at the indirect callback.
 
 **Inferred/Open:** the intended semantic names of 0x8003B654 and 0x8002ECC0 and which outer operation owns each installation; runtime invocation route to 0x8005254C remains unresolved because the only located static address formation for that callback is still the registration argument at 0x80050F5C/0x80050F68, and the hardware DICR dispatcher still excludes index 7.
+
+
+### 7.27 Memory Card BIOS event layer and asynchronous file workers
+
+The original `SLPS_014.65` confirms that the asynchronous stack described in §7.25 belongs to the Memory Card file/device layer. The following is based on instruction-level tracing of the retail EXE, not only on imported SDK names.
+
+#### 7.27.1 Eight BIOS event descriptors created by 0x80052BB4
+
+The setup routine calls the wrapper at 0x8004DA64, which jumps to BIOS B(08h) `OpenEvent(class,spec,mode,func)`. It creates these eight event descriptors:
+
+| Handle global | Class | Spec | Mode | Callback |
+|---|---:|---:|---:|---:|
+| 0x8007BD48 | 0xF4000001 | 0x0004 | 0x1000 | 0x80052AE4 |
+| 0x8007BD4C | 0xF4000001 | 0x8000 | 0x1000 | 0x80052AF8 |
+| 0x8007BD50 | 0xF4000001 | 0x0100 | 0x1000 | 0x80052B0C |
+| 0x8007BD54 | 0xF4000001 | 0x2000 | 0x1000 | 0x80052B20 |
+| 0x8007BD58 | 0xF0000011 | 0x0004 | 0x1000 | 0x80052B34 |
+| 0x8007BD5C | 0xF0000011 | 0x8000 | 0x1000 | 0x80052B48 |
+| 0x8007BD60 | 0xF0000011 | 0x0100 | 0x1000 | 0x80052B5C |
+| 0x8007BD64 | 0xF0000011 | 0x2000 | 0x1000 | 0x80052B70 |
+
+Each returned descriptor is then passed to the wrapper at 0x8004DA74, which jumps to BIOS B(0Ch) `EnableEvent`. Class 0xF4000001 is the higher-level Memory Card file/device event class; 0xF0000011 is the lower-level Memory Card hardware-I/O event class. The BIOS event table documents mode 0x1000 as callback execution, and the class/spec meanings listed below. References: [PSX-SPX Event Functions](https://psx-spx.consoledev.net/ps1/kernelbios/event-functions/), [BIOS Event Summary](https://psx-spx.consoledev.net/ps1/kernelbios/event-summary/).
+
+- For class 0xF4000001, specs 0x0004, 0x0100, 0x2000, and 0x8000 denote success, busy, card eject/unformatted, and write/general error respectively.
+- For class 0xF0000011, the corresponding registered specs denote lower-level completion, busy, and I/O error results.
+- The eight callbacks at 0x80052AE4–0x80052B80 are deliberately tiny: each writes the value 1 to its matching flag word from 0x8007BD68 through 0x8007BD84, then returns zero. They do not call the four-entry task pump 0x8005254C.
+
+#### 7.27.2 Event polling and flag consumption
+
+- 0x80052E84 calls BIOS B(0Bh) `TestEvent` on all eight event handles and then clears all eight callback flag words at 0x8007BD68–0x8007BD84.
+- 0x80052F74 waits until at least one of the four high-level flags at 0x8007BD68, 0x8007BD6C, 0x8007BD70, or 0x8007BD74 is set. It then tests the four lower-level handles at 0x8007BD58–0x8007BD64 and clears the high-level flags.
+- 0x80053040 performs the complementary wait: it waits for one of the lower-level flags at 0x8007BD78–0x8007BD84, tests the four high-level handles at 0x8007BD48–0x8007BD54, and clears the lower-level flags.
+- 0x8005310C and 0x80053148 construct the four-bit values from the respective flag groups. The event callbacks set the individual bits; the polling routines consume/reset the flags. This explains why the workers use both the callback-written words and TestEvent handles.
+- The B(0Bh) return values in these cleanup/acknowledgement callsites are not used as the worker's status result; the status is derived from the callback flag words.
+
+#### 7.27.3 Asynchronous open/read/write state machines
+
+The file wrappers use BIOS B(32h) `open` with access mode 0x8001. Bit 15 is the documented asynchronous Memory Card access flag. BIOS documentation states that read/write continue at interrupt level and completion is reported through events. Reference: [PSX-SPX BIOS File Functions](https://psx-spx.consoledev.net/ps1/kernelbios/file-functions/) and [asynchronous Memory Card access](https://psx-spx.consoledev.net/psx-spx.pdf#page=772).
+
+- Read orchestration callback 0x80051AD8:
+  - state 0 enqueues the common event/card-status callback 0x80051028 and clears the read-operation counter at 0x80063948;
+  - state 10 opens the constructed `buXX:<filename>` path using B(32h), mode 0x8001, and stores the descriptor at 0x8006BC78 (C068+0x10); open failure is recorded as status 5 at C068+4;
+  - state 11 enqueues the read worker 0x80051694;
+  - state 20 closes the descriptor with B(36h) and sets it to -1.
+- Write orchestration callback 0x80051D00 mirrors this sequence, using counter 0x8006394C and write worker 0x80051880.
+- Read worker 0x80051694 uses B(33h) `lseek` with origin 0 and the requested offset at C068+0x14, then calls B(34h) `read(fd,buffer,length)`. It advances through its state machine while the relevant event callbacks arrive; the high-level event counter is bounded at four.
+- Write worker 0x80051880 uses the same seek pattern and calls B(35h) `write(fd,buffer,length)`; its corresponding low-level/high-level event counter is also bounded at four.
+- Both workers are stepped by the four-entry LIFO callback stack in §7.25. The read/write worker entry is not itself a hardware DMA callback.
+
+**Confirmed:** the exact eight OpenEvent class/spec/mode/callback tuples; EnableEvent callsites; eight one-store event callbacks; high/low flag groups and polling helpers; asynchronous open mode 0x8001; read and write state-machine callback linkage.
+
+**Open:** precise BIOS-specific immediate return semantics for repeated B(34h)/B(35h) calls in this particular async mode; exact ownership of the request words copied by 0x8005254C; and, most importantly, the runtime invocation path for 0x8005254C. Its only located direct registration remains `SetDMACallback(7,0x8005254C)` from 0x80050F5C–0x80050F68. The hardware DICR dispatcher at 0x80042A2C scans only indexes 0–6, so do not claim that it invokes index 7. The eight BIOS event callbacks listed above only set event flags and do not resolve this gap.
+
+### 7.28 Direct producer map for the four-entry callback stack
+
+A scan of the original EXE found eleven direct calls to enqueue helper 0x800529E0. The callback pointer is supplied in A0 at each callsite:
+
+| Enqueue callsite | Callback installed | Role established from its body |
+|---|---:|---|
+| 0x80050FF8 | 0x80051028 | common Memory Card/event-state worker |
+| 0x80051214 | 0x80051244 | state-table event/result worker |
+| 0x800512A4 | 0x80051028 | common Memory Card/event-state worker |
+| 0x80051664 | 0x80051694 | asynchronous read worker |
+| 0x80051850 | 0x80051880 | asynchronous write worker |
+| 0x80051A88 | 0x80051AD8 | open/read/close orchestration |
+| 0x80051B38 | 0x80051028 | nested common event-state worker |
+| 0x80051B90 | 0x80051694 | nested asynchronous read worker |
+| 0x80051CB0 | 0x80051D00 | open/write/close orchestration |
+| 0x80051D60 | 0x80051028 | nested common event-state worker |
+| 0x80051DB8 | 0x80051880 | nested asynchronous write worker |
+
+The producer map confirms the LIFO stack is used by Memory Card status, read, and write operations, with orchestration callbacks enqueueing subordinate workers as they advance. It does not establish a separate invocation source for the outer pump 0x8005254C; that remains an explicit open item.
+

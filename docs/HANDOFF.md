@@ -4539,3 +4539,17 @@ Local full-original integration was also rerun: one variable-length ID482 string
 - This retracts the prior inaccurate description of the callback-pointer loop. No glyph/font assets or game binaries were changed.
 - Overall research aggregate remains 75.5%; VAB/SEQ remains 70.8%.
 - **Next:** classify the 11 direct enqueue call sites and trace callback context fields; continue the bounded search for the runtime invocation path to `0x8005254C`.
+
+
+## 2026-12-11 handoff — Memory Card BIOS event layer
+
+- Original binary verified: `SLPS_014.65`, SHA-256 `c36a188db515e05cbd86a70b61e787276edfdbcc234e5783dffb7795ba24782a`.
+- 0x80052BB4 creates eight BIOS OpenEvent descriptors: four class 0xF4000001 (high-level Memory Card file/device events) and four class 0xF0000011 (low-level card I/O events); specs are 0x0004, 0x8000, 0x0100, and 0x2000; mode is 0x1000; each gets a dedicated event callback and is then enabled with B(0Ch).
+- Eight callbacks 0x80052AE4–0x80052B80 each set one flag word at 0x8007BD68–0x8007BD84. Polling helpers 0x80052F74/0x80053040 wait on the separate four-word groups and acknowledge/test the opposite group's event handles.
+- File read and write use B(32h) open with mode 0x8001 (asynchronous Memory Card access), then B(33h) lseek and B(34h)/B(35h) read/write; file descriptors are closed through B(36h).
+- Read chain: orchestrator 0x80051AD8 queues worker 0x80051694. Write chain: orchestrator 0x80051D00 queues worker 0x80051880. Their nested common status worker is 0x80051028.
+- All eleven direct enqueue callsites for 0x800529E0 are listed in audit §7.28.
+- **Still open:** actual invocation route of 0x8005254C. It is registered via SetDMACallback index 7, but hardware DICR dispatch at 0x80042A2C iterates only indexes 0–6. The eight new Memory Card event callbacks are different functions and only set event flags.
+- Aggregate remains 75.5%; VAB/SEQ remains 70.8%. No glyph/font assets, atlases, or game binaries changed.
+- Next: classify public file-operation wrappers and trace the file-list/delete/format paths while maintaining a separate search for the pump's caller.
+

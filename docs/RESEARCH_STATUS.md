@@ -4813,3 +4813,15 @@ The previous open item concerning the writer of `0x8006BCA8` is closed by the or
 - The former description in technical audit §7.25.1 is corrected; no font/glyph assets or game binaries were changed.
 - **Progress:** overall reverse-engineering/documentation aggregate remains 75.5%; VAB/SEQ remains 70.8%. Denominators are unchanged; this is a correction to an existing callback-stack subtask, not a basis for changing the weighted aggregate.
 - **Next:** classify the 11 direct enqueue call sites and trace each callback's context-field reads/writes; then continue the independent search for the actual invocation path to `0x8005254C`.
+
+
+## 2026-12-11 checkpoint — Memory Card event and async-file layer
+
+- Traced 0x80052BB4 directly: it opens eight BIOS events using B(08h), with four high-level class 0xF4000001 and four lower-level class 0xF0000011, each in callback mode 0x1000; then enables each with B(0Ch).
+- Confirmed the eight event callbacks at 0x80052AE4–0x80052B80 only set their corresponding flag words 0x8007BD68–0x8007BD84. The wait/consume helpers 0x80052F74 and 0x80053040 wait on the two four-flag groups and test the opposite event-handle group.
+- Confirmed B(32h) open uses mode 0x8001 in both file read and file write orchestration; this sets the documented bit-15 asynchronous Memory Card mode. Mapped the read path 0x80051AD8 → 0x80051694 and write path 0x80051D00 → 0x80051880, including B(33h), B(34h), B(35h), and B(36h).
+- Classified all eleven direct enqueue sites to 0x800529E0 in audit §7.28.
+- **Unresolved:** 0x8005254C is still registered through software callback index 7, while the only located DICR dispatcher loops 0–6. The eight BIOS event callbacks are not 0x8005254C and do not explain its invocation path.
+- Overall aggregate remains 75.5%; VAB/SEQ remains 70.8%. This checkpoint adds detail inside the existing asynchronous Memory Card task and does not change the weighted completion denominator.
+- No font/glyph files, texture atlases, or game binaries changed.
+- Next: trace the public callers of 0x800519B8/0x80051BE0 and the file-list/delete/format paths; continue the bounded search for 0x8005254C's actual dispatch route.
