@@ -5043,3 +5043,13 @@ The previous open item concerning the writer of `0x8006BCA8` is closed by the or
 - Generated and ZIP-tested `EsVb_Battle_ASCII_Font_Extract_v4.zip`: 101,318 bytes, 41 files, SHA-256 `1832821e88066b7320da37ce3fa8f871f7d44c1248635f5d9395d92697b2239d`. New `battle_status_subset` has 960 original packed 4bpp bytes, 30 glyphs, exact CLUT, UV/source map and direct string callsite CSV.
 - Technical note §7 records every additional VA/callsite and keeps dispatcher identity open. No original executable or EPICA bytes altered.
 - **Open / next:** identify the top-level dispatcher for the LV/ST group; trace remaining dynamic-string ASCII renderer callsites and confirm whether other font pages are loaded for lowercase or other symbols.
+
+
+## 2026-12-12 checkpoint — complete direct-call inventory for Resource-1 ASCII renderer
+
+- Re-scanned the complete decoded Resource-1 overlay (181,832 bytes; runtime base 0x8006BDB8) for aligned MIPS JAL instructions targeting renderer 0x80081060 (overlay offset 0x152A8).
+- Found **52 direct callsites**, not 24. The prior 24-entry string CSV and the 30-glyph inventory are therefore a confirmed subset, not a complete list of text emitted by this renderer.
+- Full address inventory and scan scope are committed in `docs/BATTLE_ASCII_RENDERER_CALLSITE_AUDIT_2026-12-12.md`.
+- **Confirmed:** all 52 direct-JAL addresses in Resource 1. **Open:** per-call argument/string recovery, dynamic %s inputs, parent screen/state identification, and final translated glyph inventory.
+- No game binary, resource, source glyph, or atlas data changed. Overall research percentage is unchanged; this is a new bounded renderer audit, not a denominator redefinition.
+- **Next:** inspect argument setup for each callsite and trace every dynamic string source before preparing the uppercase-only Cyrillic atlas.
