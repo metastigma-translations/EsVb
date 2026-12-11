@@ -4997,3 +4997,15 @@ The previous open item concerning the writer of `0x8006BCA8` is closed by the or
 - **Inferred:** W_FONT is the likely candidate for the English font observed in battle, but its five wrapper callers have not yet been mapped to named screens.
 - **Open / next:** map Resource-1 W_FONT callsites `0x8006C840`, `0x8006C850`, `0x8006EC98`, `0x8006EDD8`, `0x8006F054` to parent screen/update routines; identify battle text source strings and actual lookup indices; then export a battle-only glyph subset without altering glyph IDs or original atlas order.
 - Aggregate research progress remains 75.5%; VAB/SEQ 70.8%. No progress denominator change. No original EXE, EPICA, glyph, font, or atlas bytes were modified.
+
+
+## 2026-12-11 correction — ASCII lookup proves SCSFONT, not W_FONT, contains English letters
+
+- Re-read the original EXE's ASCII remap table at VA `0x8005A8C8`, file offset `0x4B0C8`. For printable ASCII `0x28–0x7E`, the index is byte minus 0x28; each pair resolves through the established CP932 pair-index arithmetic into the font lookup table.
+- Cross-checked all 87 mapped printable positions against original EPICA resources 5 and 6. SCSFONT: 87/87 nonzero glyph IDs. W_FONT: 7/87 nonzero. Across Latin letters A–Z/a–z specifically, SCSFONT: 52/52 nonzero; W_FONT: 0/52 (all glyph ID 0).
+- A–Z use CP932 pairs 82 60–82 79, lookup indices 220–245, SCSFONT glyph IDs 59–84. a–z use pairs 82 81–82 9A, lookup indices 252–277, SCSFONT IDs 85–110. Lowercase i: 82 89 → index 260 → SCSFONT ID93 (advance 4 at ID5 offset 0xCE68), W_FONT ID0.
+- The earlier handoff inference that W_FONT was likely the English battle font is withdrawn. It is not the English Latin bank through the standard ASCII remap route.
+- **Confirmed:** SCSFONT/ID5 contains the original English letters; W_FONT/ID6 does not contain mapped A–Z/a–z artwork.
+- **Open:** prove which SCSFONT callsites are the battle screen by tracing the draw-record renderer's parent functions and actual HP/AP/TP and WEP/DEF/AGL/DEX/POW/BAS label references. “Contains English” does not alone prove “used in battle.”
+- Full 87-character byte-pair/index/glyph comparison is exported to `ascii_font_lookup_comparison.csv`, SHA-256 `8506c728c14bf596f64b4d0e1ff9e2426f8ed2c8d51666027e2dce08d1074c85`; technical note `docs/SCSFONT_ASCII_LOOKUP_CORRECTION_2026-12-11.md`.
+- No original EXE, EPICA, font or atlas data changed. Overall progress denominator not changed.
