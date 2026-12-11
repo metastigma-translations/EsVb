@@ -5053,3 +5053,14 @@ The previous open item concerning the writer of `0x8006BCA8` is closed by the or
 - **Confirmed:** all 52 direct-JAL addresses in Resource 1. **Open:** per-call argument/string recovery, dynamic %s inputs, parent screen/state identification, and final translated glyph inventory.
 - No game binary, resource, source glyph, or atlas data changed. Overall research percentage is unchanged; this is a new bounded renderer audit, not a denominator redefinition.
 - **Next:** inspect argument setup for each callsite and trace every dynamic string source before preparing the uppercase-only Cyrillic atlas.
+
+
+## 2026-12-12 checkpoint — formatted and indirect text inputs identified
+
+- Recovered call arguments including MIPS delay slots. Two renderer calls (`0x8007A064`, `0x8007B97C`) pass literal `%s` formats with dynamic string pointers loaded from a table rooted at runtime VA `0x8009763C).
+- A third indirect source at `0x8007C5E0` loads a string pointer from `[s2]` and passes it directly to the renderer.
+- Newly recovered literal formats include `%1d`, `%3d`, `%2dH`, `%2d%%`, `HP`, `%3d/%3d`, and `%2d`; `NOW LOADING` is recorded but not treated as a battle label.
+- Exact instruction-level evidence and unresolved boundaries are in `docs/BATTLE_ASCII_RENDERER_CALLSITE_AUDIT_2026-12-12.md`.
+- **Open:** decode the runtime pointer table, the `s2` string-pointer array, and the parent screen/state for all caller groups. The final glyph list remains deferred until the actual Russian text is known.
+- No EXE/EPICA/resource/glyph/atlas bytes changed. Overall research percentage unchanged.
+- **Next:** trace writes/initializers and consumers of `0x8009763C`, then recover the array passed at `0x8007C5E0`.
