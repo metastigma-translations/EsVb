@@ -4719,16 +4719,34 @@ Detailed evidence and instructions: `docs/RUSSIAN_FONT_SUPPORT.md` §17 and `doc
 - 0x80050F2C registers 0x8005254C at software callback index7 after calling 0x80052BB4 to set up request resources; 0x80050F7C waits for request state to clear, unregisters index7, then calls cleanup 0x80052DCC.
 - Distinction: this proves the completion semantics of 0x8005254C, but not its invocation path. Hardware DICR dispatcher 0x80042A2C still loops only over channels0..6 and does not read callback slot7.
 - Detailed trace: technical audit §7.25. Open: producer/source of each four-word context, meanings of their fields/internal callbacks, callback's actual dispatch mechanism, and writer of optional user callback at 0x8006BCA8.
-## 2026-12-11 checkpoint — Japanese mixed-script dumper 481–487
+## 2026-12-11 checkpoint — corrected Japanese resource-level LZSS and dialogue dump
 
-Implemented a separate read-only CP932 fragment/script dumper for the Japanese original EPICA.BIN:
-- Added tools/japanese/dump_jp_fragments.py; it does not pretend resources 481–487 are any of the three known pointer-bank layouts.
-- Integrated the new dumper into tools/windows/04_DUMP_ALL_TEXT.bat as dumps_D_fragments, preserving existing A/B/C commands and output layouts.
-- PREPARE_TOOLS.bat now verifies the helper exists. Added six portable regression tests and a Windows/Linux GitHub Actions workflow.
-- Actual resources 481–487 produced 197,228 contiguous CP932 candidate runs. The default dump writes 7,470 non-weak candidate fragments and reports all 189,758 weak candidates in JSON/CSV counts; --include-weak exports them too.
-- Each candidate records absolute start/end offsets, raw HEX, CP932 text, character counts, confidence heuristic and context windows. Gap/trailing byte fields preserve the complete original byte stream; a regression test reconstructs the original from the dump.
-- New tests: 6/6 passed. Full local Japanese tools tests: 18/18 passed. Actual original resource run processed 7/7 resources.
+Previous IDs481–487-as-raw and CP932-fragment-only conclusions were wrong and are superseded. The `raw` value in the outer EPICA manifest meant only that the container-level extractor had not identified this second codec. These resource payloads contain an **inner LZSS stream**; fragment scanning before that decode was invalid for the user's task.
 
-Scope: this fixes visibility/inspection in the Japanese dumper. It does NOT decode the full script command grammar and does NOT enable text insertion for these resources. Their outer EPICA codec remains raw, and the known pointer-bank inserters remain unchanged.
+Added `tools/epica/unpack_resource_lzss.py`. It detects resource LZSS by decoded structure, not a byte signature: dynamic header size, self-consistent header, strictly ascending segment boundaries, reasonable final decoded size, identical header/full decode, and exact consumption of the entire compressed payload. On the original Japanese EPICA.BIN, the strict detector confirms 192 resources (22,493,242 compressed bytes → 30,603,556 decoded bytes).
 
-Next exact action: inspect the CP932-fragment context/gap patterns and trace the consumer of resource IDs 481–487 in SLPS_014.65 to recover command and message boundaries. Keep output read-only until this is proven.
+Added `tools/japanese/dump_lzss_dialogue.py`. It accepts only the corrected post-inner-LZSS manifest and extracts Japanese CP932 strings from decoded segment ranges. The 481–487 set yields 892 text runs:
+
+| ID | Decoded bytes | Strings | First text |
+|---:|---:|---:|---|
+| 481 | 201,792 | 95 | ランディ @ 0x266 |
+| 482 | 268,352 | 177 | レジーナ @ 0x338 |
+| 483 | 189,432 | 41 | フォークナー @ 0x1C2 |
+| 484 | 178,724 | 146 | ジュリエ @ 0x476 |
+| 485 | 376,012 | 253 | ランディ @ 0x770 |
+| 486 | 220,656 | 59 | フォークナー @ 0x1BE |
+| 487 | 306,016 | 121 | カモーシュ @ 0x18C |
+
+First dialogue from ID482 is now present: レジーナ / 「災難だったね。 / ジュリエ / 「私はアバロン公国軍の / ジュリエと申します。 ... ID481 begins ランディ / 「いつまでたってもけいこばかり！ ...
+
+All 192 validated inner-LZSS resources contain Japanese text runs in the extended read-only pass; total 16,349 strings.
+
+Windows workflow fixed: `02_UNPACK_EPICA.bat` performs outer unpack then inner-LZSS decode. `04_DUMP_ALL_TEXT.bat` revalidates the second stage, leaves existing A/B/C dumps intact, and creates `dumps_D_lzss_dialogue`. The previous incorrect fragment dumper and workflow have been removed from the repository.
+
+Safety/round-trip: no-op packing from the fully processed workdir reported no changes and copied the original EPICA.BIN byte-for-byte; both SHA-256 values are `cc3ad5580d3705cf428abd9058a35ffab08f8f61a61d2399e48874c789b5236e`.
+
+Local regression tests: 2 resource-LZSS tests, 3 dialogue-dumper tests, and all existing A/B/C pointer-bank tests passed. A Linux/Windows GitHub Actions workflow was added.
+
+Remaining open: command opcodes and complete mixed script grammar, and a safe reverse builder for edited segment text. IDs481–487 are now decoded/dumped but remain read-only for insertion until that grammar and update rules are understood.
+
+Canonical details: `docs/JP_RESOURCE_LZSS_481_487_2026-12-11.md`; main format research: `docs/JAPANESE_TEXT_RESEARCH.md`.
