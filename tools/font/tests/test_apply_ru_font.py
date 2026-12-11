@@ -133,7 +133,15 @@ class ProportionalRussianFontTests(unittest.TestCase):
                 )
 
     def test_space_and_exclamation_get_proportional_advances_and_visible_bitmap(self):
-        original = make_fake_id5()
+        original = bytearray(make_fake_id5())
+        # The original Japanese ID5 already maps its punctuation slots to
+        # their source glyph records; only the em-dash slot is intentionally blank.
+        for row in self.punctuation_rows:
+            struct.pack_into(
+                "<H", original, 0x18 + 2 * int(row["lookup_index"]),
+                int(row["original_glyph_id"])
+            )
+        original = bytes(original)
         advances = {int(row["lookup_index"]): 8 for row in self.map_rows}
         sha_name = "ID5_SHA" if hasattr(patcher, "ID5_SHA") else "EXPECTED_ID5_SHA"
         with mock.patch.object(patcher, sha_name, sha(original)):
