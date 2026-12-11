@@ -21,7 +21,8 @@ if not exist "tools\epica\epica_tool.py" goto :fail
 if not exist "tools\epica\unpack_resource_lzss.py" goto :fail
 if not exist "tools\japanese\jp_text_tool.py" goto :fail
 if not exist "tools\japanese\dump_lzss_dialogue.py" goto :fail
-echo OK: outer EPICA tools, inner resource LZSS decoder и японский dialogue dumper готовы.
+if not exist "tools\japanese\lzss_nested_text.py" goto :fail
+echo OK: EPICA tools, LZSS decode/recode и вложенный JP inserter готовы.
 pause
 exit /b 0
 :fail

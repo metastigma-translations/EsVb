@@ -1,0 +1,104 @@
+import importlib.util
+import json
+import shutil
+import struct
+import sys
+import tempfile
+import unittest
+from pathlib import Path
+
+TOOL_DIR = Path(__file__).resolve().parents[1]
+if str(TOOL_DIR) not in sys.path:
+    sys.path.insert(0, str(TOOL_DIR))
+spec = importlib.util.spec_from_file_location("lzss_nested_text", TOOL_DIR / "lzss_nested_text.py")
+if spec is None or spec.loader is None:
+    raise RuntimeError("cannot load lzss_nested_text.py")
+pipeline = importlib.util.module_from_spec(spec)
+sys.modules[spec.name] = pipeline
+spec.loader.exec_module(pipeline)
+
+
+def make_nested_lzss_decoded():
+    header_size = 0x14
+    segment0_start = 0x30
+    inner = struct.pack("<HH", 4, 6) + b"A\x00B\x00" + b"\x00" * 6
+    segment1 = b"OPAQUE-SEG"
+    segment2 = b"TAIL"
+    boundaries = [segment0_start, segment0_start + len(inner),
+                  segment0_start + len(inner) + len(segment1),
+                  segment0_start + len(inner) + len(segment1) + len(segment2)]
+    header = struct.pack("<I4I", header_size, *boundaries)
+    return header + b"\x00" * (segment0_start - header_size) + inner + segment1 + segment2
+
+
+class InnerLzssNestedPipelineTests(unittest.TestCase):
+    def setUp(self):
+        self.temp = tempfile.TemporaryDirectory()
+        self.root = Path(self.temp.name)
+        self.work = self.root / "work"
+        (self.work / "resources").mkdir(parents=True)
+        self.data = make_nested_lzss_decoded()
+        (self.work / "resources" / "0482.bin").write_bytes(self.data)
+        parsed = pipeline.jp.parse_nested_le32_le16_bank(self.data)
+        entry = {
+            "id": 482, "file": "resources/0482.bin", "codec": "lzss",
+            "decode_mode": pipeline.MODE,
+            "decoded_sha256": pipeline.sha256(self.data), "decoded_size": len(self.data),
+            "inner_lzss": {"format": pipeline.INNER_FORMAT, "header_size": 0x14,
+                           "segment_boundaries": parsed["outer_offsets"],
+                           "segment_count": len(parsed["outer_offsets"])},
+        }
+        manifest = {"format": "EPICA.BIN resource directory", "entries": [entry],
+                    "inner_lzss_postprocess": {"resource_count": 1}}
+        (self.work / "manifest.json").write_text(json.dumps(manifest), encoding="utf-8")
+
+    def tearDown(self):
+        self.temp.cleanup()
+
+    def test_existing_inserter_recalculates_both_pointer_levels_and_verifies(self):
+        dumps = self.root / "dumps"
+        summary = pipeline.dump_resources(self.work, dumps)
+        self.assertEqual((summary["resource_count"], summary["record_count"]), (1, 2))
+        dump_path = dumps / "0482.json"
+        dump = json.loads(dump_path.read_text(encoding="utf-8"))
+        old_next = dump["records"][1]["relative_offset"]
+        translation = "LONGER TRANSLATED TEXT"
+        dump["records"][0]["translation"] = translation
+        dump_path.write_text(json.dumps(dump, ensure_ascii=False), encoding="utf-8")
+
+        inserted = self.root / "inserted"
+        report = pipeline.insert_resources(self.work, dumps, inserted)
+        self.assertEqual(report["changed_resource_count"], 1)
+        self.assertEqual(report["changed_record_count"], 1)
+        rebuilt = (inserted / "resources" / "0482.bin").read_bytes()
+        parsed = pipeline.jp.parse_nested_le32_le16_bank(rebuilt)
+        self.assertEqual(parsed["records"][0]["text"], translation)
+        self.assertEqual(parsed["records"][1]["relative_offset"],
+                         old_next + len(translation.encode("cp932")) - 1)
+        self.assertEqual(rebuilt[parsed["outer_offsets"][1]:parsed["outer_offsets"][2]], b"OPAQUE-SEG")
+
+        # A fresh unpack refreshes the decoded hash and LE32 boundary metadata.
+        verify_work = self.root / "verify"
+        shutil.copytree(inserted, verify_work)
+        manifest_path = verify_work / "manifest.json"
+        manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
+        data = (verify_work / "resources" / "0482.bin").read_bytes()
+        current = pipeline.jp.parse_nested_le32_le16_bank(data)
+        manifest["entries"][0]["decoded_sha256"] = pipeline.sha256(data)
+        manifest["entries"][0]["decoded_size"] = len(data)
+        manifest["entries"][0]["inner_lzss"]["segment_boundaries"] = current["outer_offsets"]
+        manifest_path.write_text(json.dumps(manifest), encoding="utf-8")
+        verified = pipeline.verify_resources(verify_work, dumps)
+        self.assertEqual(verified["verified_translated_records"], 1)
+
+    def test_noop_rebuild_keeps_all_resource_bytes(self):
+        dumps = self.root / "dumps"
+        pipeline.dump_resources(self.work, dumps)
+        inserted = self.root / "inserted"
+        report = pipeline.insert_resources(self.work, dumps, inserted)
+        self.assertEqual(report["changed_record_count"], 0)
+        self.assertEqual((inserted / "resources" / "0482.bin").read_bytes(), self.data)
+
+
+if __name__ == "__main__":
+    unittest.main(verbosity=2)
