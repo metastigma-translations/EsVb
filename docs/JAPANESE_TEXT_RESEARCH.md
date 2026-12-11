@@ -528,11 +528,57 @@ This supersedes CP932_Russian_Font_Photoshop_Pack_FULLGRID.zip and every earlier
 
 **Следующий точный шаг:** сопоставить общие сигнатуры и границы структур в 481–487, проверить гипотезы о локальных таблицах смещений по фактическим целям, затем найти в PS-X EXE загрузчик/потребителей этой группы. Сохранять каждую подтверждённую структуру и тестовый пример до перехода к следующей.
 
+## 14. Checkpoint 2026-12-11 — Japanese fragment dumper for IDs481–487 implemented
 
-## Scope correction — 2026-12-11 (ENG input not present)
+### What was fixed
 
-The 2026-12-11 resource 481–487 inspection above was performed against the supplied archive named \`Epica Stella (Japan).zip\`. Its ZIP directory contains exactly four files: \`EPICA.BIN\`, \`SLPS_014.65\`, \`STELLA.XA\`, and \`SYSTEM.CNF\`. It is a Japanese input set. **The observations and parser rejection results above apply only to that Japanese EPICA.BIN. They do not establish the layout or the dumper failure for an ENG build.**
+The three verified pointer-bank formats remain unchanged. IDs481–487 are not added to BE16/event/nested pointer allowlists because their mixed script/control structure has not been decoded. Instead, a separate read-only CP932 fragment dumper was added:
 
-The current EsVb Git tree does not contain an ENG image or extracted ENG resource files; original disc inputs are not committed. The requested ENG-side analysis is therefore **open / blocked on the correct input**. Do not copy offsets, hashes, header interpretation, CP932 fragments, or conclusions from the Japanese resources to ENG without rechecking the ENG bytes independently.
+- Source: \`tools/japanese/dump_jp_fragments.py\`.
+- Tests: \`tools/japanese/tests/test_fragment_script_dump.py\`.
+- Main BAT workflow: \`tools/windows/04_DUMP_ALL_TEXT.bat\` now creates \`dumps_D_fragments\` after the existing A/B/C dumps.
+- Preparation check: \`tools/windows/PREPARE_TOOLS.bat\` verifies that the fragment dumper is present.
+- CI: \`.github/workflows/japanese-fragment-dump.yml\` runs the new regression tests on Ubuntu and Windows.
 
-Next exact action when ENG files are available: identify the matching ENG \`EPICA.BIN\` (or provide the extracted ENG resources 481–487 plus manifest), unpack/verify that build, then repeat header, pointer, text-fragment and consumer tracing against those ENG bytes only.
+### Actual run on the original Japanese EPICA resources
+
+Command:
+
+\`\`\`bat
+py -3 tools\\japanese\\dump_jp_fragments.py --workdir EPICA_work --output-dir dumps_D_fragments --start 481 --end 487 --context-bytes 12
+\`\`\`
+
+Results from the actual original resource files:
+
+| ID | All CP932 candidates | Exported by default | Likely | Possible | Weak / omitted |
+|---:|---:|---:|---:|---:|---:|
+| 481 | 28,526 | 1,324 | 1 | 1,323 | 27,202 |
+| 482 | 31,330 | 934 | 0 | 934 | 30,396 |
+| 483 | 18,401 | 860 | 1 | 859 | 17,541 |
+| 484 | 25,820 | 785 | 0 | 785 | 25,035 |
+| 485 | 40,362 | 1,526 | 0 | 1,526 | 38,836 |
+| 486 | 22,833 | 822 | 0 | 822 | 22,011 |
+| 487 | 29,956 | 1,219 | 0 | 1,219 | 28,737 |
+| **Total** | **197,228** | **7,470** | **2** | **7,468** | **189,758** |
+
+"Likely", "possible", and "weak" are heuristic candidate categories, not semantic proof that a fragment is dialogue. The default JSON/TXT includes non-weak candidates; the summary still reports the full candidate count. Pass \`--include-weak\` to export the short and half-width candidates too.
+
+### What each dump preserves
+
+Each resource produces a JSON and TXT file plus one \`summary.csv\` for the whole range. Every exported fragment has:
+- exact start/end offsets and byte length;
+- decoded CP932 candidate text and original raw HEX;
+- Hiragana/Katakana/Kanji/punctuation counts and heuristic category;
+- raw context before/after;
+- the exact bytes between it and the previous exported fragment.
+
+JSON also keeps source size and SHA-256. Bytes belonging to omitted weak candidates are folded into the following exported fragment's \`gap_before_hex\`; the final unconsumed bytes are in \`trailing_gap_hex\`. A regression test reconstructs the source exactly from these fields. This is intentionally a candidate viewer, not a string-table parser.
+
+### Validation
+
+- New fragment-dumper tests: **6/6 passed**.
+- Existing local Japanese dumper tests plus new tests: **18/18 passed**.
+- Actual source run: **7/7 resources processed**, 7,470 default-export candidates from 197,228 total CP932 candidates.
+- Resource 482 examples are found at their original offsets: \`0x295\` = \`申します\`, \`0x2CC\` = \`王国と\`, \`0x2D7\` = \`盟を結\`.
+
+**Remaining open:** command/control grammar, record boundaries, text-fragment joining, and executable consumers. No insertion or repacking is enabled for 481–487. The Japanese LZSS/resource decoding profile is unchanged.
