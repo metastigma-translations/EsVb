@@ -33,4 +33,6 @@ A commit is a checkpoint, **not** a stopping point. After every verified commit,
 - [Corrected inner-LZSS format and recovered dialogue for IDs481–487](docs/JP_RESOURCE_LZSS_481_487_2026-12-11.md)
 - [Japanese text format research](docs/JAPANESE_TEXT_RESEARCH.md)
 - [Inner resource LZSS decoder](tools/epica/unpack_resource_lzss.py)
-- [Post-decompression Japanese dialogue dumper](tools/japanese/dump_lzss_dialogue.py)
+- [Post-decompression Japanese dialogue dumper (diagnostics)](tools/japanese/dump_lzss_dialogue.py)
+- [Editable LE32/LE16 insertion for all 192 inner-LZSS resources](tools/japanese/lzss_nested_text.py)
+- [Inner-LZSS edit, pointer rebuild and repack workflow](tools/epica/README_RESOURCE_LZSS_RU.md)

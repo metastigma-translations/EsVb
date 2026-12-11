@@ -4761,3 +4761,16 @@ The final standard `tools/windows/04_DUMP_ALL_TEXT.bat` now passes `--all-resour
 Проверен end-to-end настоящий EPICA.BIN: в ID482 заменены два байта первого CP932-глифа (レ → ユ) без изменения длины; pack собрал контейнер, после повторной внешней распаковки и декодирования внутреннего LZSS ID482 совпал с изменённым decoded-файлом побайтно. Изменился только ресурс 482; размер контейнера остался 46,120,960 байт.
 
 Добавлены тесты на повторное сжатие после правки равной длины, после изменения длины с обновлённой конечной границей и на отказ при устаревшей границе. Командная грамматика, перестройка сегментов при переводах другой длины и релокация внутренних указателей остаются отдельной незакрытой задачей; один лишь pack не делает text dumper inserter-ом.
+
+
+### 2026-12-11 — применён существующий nested LE32/LE16 inserter к 192 внутренним LZSS-ресурсам
+
+Предыдущая пометка read-only была ошибочной. После декомпрессии внутреннего LZSS все 192 ресурса проходят существующий jp_text_tool.py nested parser; всего найдено 4 220 реальных NUL-terminated pointer-записей. Каждый no-op вызов build_nested_le32_le16_bank возвращает исходный decoded-файл байт-в-байт.
+
+Добавлен адаптер tools/japanese/lzss_nested_text.py: он создаёт редакторские JSON, делегирует пересборку jp_text_tool.py, проверяет SHA/metadata до вставки, сравнивает восстановленные строки, сохраняет остальные сегменты и выдаёт отчёт. В штатный Windows pipeline D добавлен после существующих A/B/C inserter и перед epica_tool.py pack.
+
+Подтверждён variable-length end-to-end тест на оригинальном EPICA.BIN: первая запись ID482 удлинена на 10 байт. Existing builder пересчитал последующее LE16-relative offset и все последующие LE32 segment ends; непрозрачные сегменты сохранились. epica_tool.py pack пересжал изменённый payload; повторные outer unpack + inner LZSS decode + verify подтвердили resource_count=192, record_count=4220, verified_translated_records=1. Изменён только ресурс 482.
+
+CP932-fragment dumper с 16 349 runs оставлен диагностическим. Редактировать нужно dumps_D_lzss_nested — 4 220 записей из действующих LE16 pointer-таблиц. Это устраняет ошибочную предыдущую инструкцию, будто 481–487 остаются read-only.
+
+Windows steps 04_DUMP_ALL_TEXT.bat, 05_INSERT_ALL_AND_PACK.bat, 06_VERIFY_TRANSLATED.bat и CI workflow подключены к этому порядку. Новые tests проверяют variable-length insert, inner pointer shift, preserved opaque segment, no-op byte equality и verification after simulated fresh manifest.
