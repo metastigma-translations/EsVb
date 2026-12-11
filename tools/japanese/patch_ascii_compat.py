@@ -78,7 +78,8 @@ def main() -> int:
         print(f"ERROR: {exc}", file=sys.stderr)
         return 2
     if patched != original:
-        TARGET.write_text(patched, encoding="utf-8", newline="\n")
+        with TARGET.open("w", encoding="utf-8", newline="\n") as handle:
+            handle.write(patched)
         print("OK: ASCII space -> CP932 8140; ASCII ! -> CP932 8149 (3 builders).")
     else:
         print("OK: ASCII space / ! compatibility patch already applied.")
