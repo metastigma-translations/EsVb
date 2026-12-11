@@ -20,7 +20,7 @@ EXE_SIZE = 346112
 
 INDICES = list(range(564, 597)) + list(range(612, 645))
 GLYPH_IDS = list(range(1470, 1536))
-SHEET_W, SHEET_H = 176, 160
+SHEET_W, SHEET_H = 176, 120
 GLYPH_W, GLYPH_H = 12, 13
 
 OLD_ID5_HEADER = (0x18, 0x3818, 0xCD64, 0xCE7C, 0xD27C, 0xE6B4)
@@ -149,129 +149,6 @@ def glyph_bytes(pixels, row):
     if not ink:
         raise ValueError(f"Glyph {row['char']} is blank.")
     return b"".join(packed)
-
-
-def load_punctuation_map(path: Path):
-    with path.open(newline="", encoding="utf-8-sig") as f:
-        rows = list(csv.DictReader(f))
-    if len(rows) != 22:
-        raise ValueError(f"Expected 22 punctuation/spacing rows, got {len(rows)}.")
-    seen_chars, seen_indices, seen_glyphs = set(), set(), set()
-    for n, row in enumerate(rows):
-        char = row["char"]
-        if char in seen_chars:
-            raise ValueError(f"Duplicate punctuation character: {char!r}.")
-        seen_chars.add(char)
-        try:
-            encoded = char.encode("cp932")
-            declared = bytes.fromhex(row["cp932_hex"])
-        except (UnicodeEncodeError, ValueError, KeyError) as exc:
-            raise ValueError(f"Invalid CP932 punctuation mapping for {char!r}.") from exc
-        if encoded != declared or len(encoded) != 2:
-            raise ValueError(f"CP932 bytes for {char!r} do not match the declared mapping.")
-        lead, trail = encoded
-        index = (lead - 0x81) * 188 + (trail - 0x40 - (1 if trail >= 0x80 else 0))
-        if index != int(row["lookup_index"]) or not 0 <= index < 280:
-            raise ValueError(f"CP932 lookup index mismatch/out of punctuation range for {char!r}.")
-        if index in seen_indices:
-            raise ValueError(f"Duplicate punctuation lookup index: {index}.")
-        seen_indices.add(index)
-        expected_row, expected_col = 6 + n // 11, n % 11
-        expected_x, expected_y = expected_col * 16 + 2, expected_row * 20 + 2
-        if (int(row["sheet_row"]), int(row["sheet_col"]), int(row["sheet_x"]), int(row["sheet_y"])) != (
-            expected_row, expected_col, expected_x, expected_y
-        ):
-            raise ValueError(f"Punctuation sheet cell mismatch for {char!r}.")
-        original_gid = int(row["original_glyph_id"])
-        target_gid = int(row["target_glyph_id"])
-        if not 0 <= original_gid < 1470 or not 0 <= target_gid < 1470:
-            raise ValueError(f"Punctuation glyph ID is outside the original glyph bank for {char!r}.")
-        if target_gid:
-            if target_gid in seen_glyphs:
-                raise ValueError(f"Duplicate target glyph ID: {target_gid}.")
-            seen_glyphs.add(target_gid)
-        advance = int(row["advance_px"])
-        if not 1 <= advance <= 12:
-            raise ValueError(f"advance_px for {char!r} must be 1..12, got {advance}.")
-        if int(row["original_advance_px"]) != 12:
-            raise ValueError(f"Unexpected source advance for {char!r}; expected the original 12px width.")
-        if char == "　":
-            if index != 0 or original_gid != 0 or target_gid != 0:
-                raise ValueError("The U+3000 space must use the blank glyph ID 0 at lookup index 0.")
-        elif original_gid == 0:
-            if char != "―" or target_gid != 14:
-                raise ValueError(f"Unexpected blank source slot for {char!r}.")
-    if "　" not in seen_chars:
-        raise ValueError("The punctuation map must include an explicit U+3000 space glyph.")
-    if len(seen_glyphs) != 21:
-        raise ValueError("Expected 21 distinct drawable punctuation glyph IDs plus blank space.")
-    return rows
-
-
-def patch_punctuation(font: bytes, pixels, rows):
-    if struct.unpack_from("<6I", font) != NEW_ID5_HEADER or len(font) != 0xEF40:
-        raise ValueError("Punctuation patch requires the verified 66-Cyrillic ID5 resource.")
-    patched = bytearray(font)
-    changed_glyphs = {}
-    changed_metrics = {}
-    changed_lookup = {}
-    for row in rows:
-        char = row["char"]
-        index = int(row["lookup_index"])
-        original_gid = int(row["original_glyph_id"])
-        target_gid = int(row["target_glyph_id"])
-        current_gid = struct.unpack_from("<H", patched, 0x18 + 2 * index)[0]
-        if current_gid != original_gid:
-            raise ValueError(
-                f"ID5 lookup {index} for {char!r} changed: expected {original_gid}, found {current_gid}."
-            )
-        if current_gid != target_gid:
-            if current_gid != 0 or char != "―" or target_gid != 14:
-                raise ValueError(f"Refusing unexpected glyph remap for {char!r}: {current_gid} -> {target_gid}.")
-            struct.pack_into("<H", patched, 0x18 + 2 * index, target_gid)
-            changed_lookup[index] = target_gid
-        if target_gid == 0:
-            # Glyph ID 0 is the engine's designated blank glyph; preserve its
-            # fallback bitmap and alter only the advance for U+3000 space.
-            x0 = int(row["sheet_col"]) * 16 + 2
-            y0 = int(row["sheet_row"]) * 20 + 2
-            if any(max(pixels[y0 + y][x0 + x]) >= 128 for y in range(GLYPH_H) for x in range(GLYPH_W)):
-                raise ValueError("The U+3000 space cell must remain completely blank.")
-        elif char == "―":
-            # U+2015 aliases the game's existing horizontal-bar bitmap (glyph 14),
-            # also used by CP932 index 27. Keep that original record untouched.
-            if target_gid != 14 or current_gid != 0:
-                raise ValueError("The em dash must alias the original glyph 14 from blank index 28.")
-        else:
-            record = glyph_bytes(pixels, row)
-            if target_gid in changed_glyphs and changed_glyphs[target_gid] != record:
-                raise ValueError(f"Shared glyph ID {target_gid} has conflicting bitmap cells.")
-            changed_glyphs[target_gid] = record
-            off = 0x3818 + target_gid * 26
-            patched[off:off + 26] = record
-        advance = int(row["advance_px"])
-        if index in changed_metrics:
-            raise ValueError(f"Duplicate advance index {index}.")
-        patched[NEW_METRICS_START + index] = advance
-        changed_metrics[index] = advance
-
-    # Verify that punctuation pixels fit inside their advances and the 66
-    # previously added Cyrillic glyph records remain untouched.
-    for row in rows:
-        index = int(row["lookup_index"])
-        if patched[NEW_METRICS_START + index] != int(row["advance_px"]):
-            raise AssertionError(f"Punctuation advance was not written for {row['char']!r}.")
-        gid = int(row["target_glyph_id"])
-        if row["char"] == "―":
-            old_record = font[0x3818 + gid * 26:0x3818 + (gid + 1) * 26]
-            new_record = patched[0x3818 + gid * 26:0x3818 + (gid + 1) * 26]
-            if new_record != old_record:
-                raise AssertionError("Original Japanese horizontal-bar glyph was modified by em-dash alias.")
-        elif gid and patched[0x3818 + gid * 26:0x3818 + (gid + 1) * 26] != changed_glyphs[gid]:
-            raise AssertionError(f"Punctuation bitmap was not written for {row['char']!r}.")
-    if len(patched) != len(font):
-        raise AssertionError("Punctuation patch unexpectedly changed the ID5 resource size.")
-    return bytes(patched), len(changed_glyphs), len(changed_metrics), len(changed_lookup)
 
 
 def patch_id5(original: bytes, pixels, glyph_map, advances):
@@ -443,11 +320,10 @@ def main():
     ap.add_argument("--workdir", required=True, help="Unpacked original EPICA work directory.")
     ap.add_argument("--base", required=True, help="Original EPICA.BIN.")
     ap.add_argument("--exe", required=True, help="Original SLPS_014.65.")
-    ap.add_argument("--sheet", required=True, help="Edited 176x160 24-bit BMP with Cyrillic and punctuation rows.")
-    ap.add_argument("--metrics", required=True, help="CSV with 66 explicit Cyrillic advance_px values.")
+    ap.add_argument("--sheet", required=True, help="Edited 176x120 24-bit BMP.")
+    ap.add_argument("--metrics", required=True, help="CSV with 66 explicit advance_px values.")
     ap.add_argument("--epica-tool", required=True, help="Path to epica_tool.py.")
-    ap.add_argument("--map", default=None, help="Optional Cyrillic glyph-map CSV.")
-    ap.add_argument("--punctuation-map", default=None, help="CP932 punctuation/space map with custom proportional advances.")
+    ap.add_argument("--map", default=None, help="Optional glyph-map CSV.")
     ap.add_argument("--outdir", default="EPICA_work_RU")
     ap.add_argument("--output", default="EPICA_RU.BIN")
     ap.add_argument("--checkdir", default="EPICA_RU_check")
@@ -459,10 +335,8 @@ def main():
     outdir, output, checkdir, out_exe = map(lambda x: Path(x).resolve(),
                                              (a.outdir, a.output, a.checkdir, a.out_exe))
     map_file = Path(a.map).resolve() if a.map else Path(__file__).with_name("RU_CP932_66_insert_map.csv")
-    punctuation_map_file = (Path(a.punctuation_map).resolve() if a.punctuation_map
-                            else Path(__file__).with_name("RU_CP932_punctuation_map.csv"))
     for p in (workdir / "manifest.json", workdir / "resources/0005.bin", base, exe,
-              sheet, metrics_file, epica_tool, map_file, punctuation_map_file):
+              sheet, metrics_file, epica_tool, map_file):
         if not p.is_file():
             raise FileNotFoundError(p)
     if any(p.exists() for p in (outdir, output, checkdir, out_exe)):
@@ -481,25 +355,18 @@ def main():
         for right in outputs[i + 1:]:
             if left == right or left.is_relative_to(right) or right.is_relative_to(left):
                 raise ValueError("Output paths must be distinct and must not contain one another.")
-    input_files = [base, exe, sheet, metrics_file, epica_tool, map_file, punctuation_map_file]
+    input_files = [base, exe, sheet, metrics_file, epica_tool, map_file]
     if any(out in input_files for out in outputs):
         raise ValueError("An output path aliases an input file.")
     exe_bytes = patch_exe(exe.read_bytes())
     glyph_map = load_map(map_file)
     advances = load_advances(metrics_file, glyph_map)
-    punctuation_map = load_punctuation_map(punctuation_map_file)
     pixels = read_bmp24(sheet)
     original_id5 = (workdir / "resources/0005.bin").read_bytes()
     patched_id5 = patch_id5(original_id5, pixels, glyph_map, advances)
-    patched_id5, punctuation_glyph_count, punctuation_metric_count, lookup_remap_count = patch_punctuation(
-        patched_id5, pixels, punctuation_map
-    )
 
     print(f"ID5 {len(original_id5):#x} -> {len(patched_id5):#x}; 752 advances at 0xD418.")
-    print(f"Added 66 Cyrillic glyphs + {punctuation_glyph_count} custom punctuation bitmaps, "
-          f"{punctuation_metric_count} proportional punctuation/space advances, "
-          f"{lookup_remap_count} new CP932 lookup mapping(s).")
-    print("Untouched CP932 metrics remain original; unused indices 280..751 default to 12.")
+    print("Original Latin metrics preserved; untouched indices 280..751 default to 12.")
     print("EXE 0xF82C: 0x0118 -> 0x02F0; only two instruction bytes change.")
     try:
         shutil.copytree(workdir, outdir)
@@ -508,13 +375,6 @@ def main():
                         "-o", str(output), "--base", str(base)], check=True)
         subprocess.run([sys.executable, str(epica_tool), "unpack", str(output),
                         "-o", str(checkdir)], check=True)
-        # EPICA's outer unpacker intentionally leaves the 192 nested resource
-        # LZSS streams compressed. Decode that layer before byte-for-byte checks.
-        inner_lzss_tool = epica_tool.with_name("unpack_resource_lzss.py")
-        if not inner_lzss_tool.is_file():
-            raise FileNotFoundError(f"inner LZSS verifier missing: {inner_lzss_tool}")
-        subprocess.run([sys.executable, str(inner_lzss_tool), "--workdir", str(checkdir),
-                        "--epica-tool", str(epica_tool)], check=True)
         if (checkdir / "resources/0005.bin").read_bytes() != patched_id5:
             raise RuntimeError("Re-unpacked ID5 is not byte-identical to the patch.")
         count = verify_resources(outdir, checkdir, output)
