@@ -4444,69 +4444,23 @@ This supersedes CP932_Russian_Font_Photoshop_Pack_FULLGRID.zip and every earlier
 - Setup 0x80050F2C registers this pump at callback index7. Stop/wait 0x80050F7C waits for outer completion, unregisters slot7, then cleans request resources.
 - Hardware DMA dispatcher still does not read slot7; actual invocation route is not proven. The software task stack is distinct from the DMA callback table.
 - **Next:** trace producers/initializers of the four task contexts and user callback C0A8; then find the actual path that advances 0x8005254C and review the request setup/cleanup code around 0x80052BB4/52DCC.
+## 2026-12-11 handoff — Japanese mixed-script resources 481–487 now dumped
 
+The user-requested task is the Japanese original EPICA.BIN, not the unrelated alternate ENG LZSS set. Resume from this Japanese workstream.
 
+Confirmed:
+- IDs481–487 are raw at the outer EPICA layer; do not apply another external LZSS decode.
+- They do not match the three verified BE16/event-BE16/nested-LE32/LE16 pointer-table formats. Do not add them to existing pointer-bank allowlists.
+- Their byte streams contain CP932 fragments separated by other script/control bytes. The old phrase-oriented strict scanner and the 04 BAT omitted this family.
+- New standalone dumper tools/japanese/dump_jp_fragments.py reports CP932 candidates with offsets, raw HEX, context, gap bytes, source SHA-256 and confidence heuristic. It is read-only.
+- tools/windows/04_DUMP_ALL_TEXT.bat now adds dumps_D_fragments after existing A/B/C dumps. The old three pointer-bank dumps are unchanged.
+- Actual Japanese EPICA resources 481–487: 197,228 CP932 candidate runs; default output includes 7,470 non-weak candidates (2 heuristic-likely and 7,468 possible), while counting 189,758 weak candidates omitted. --include-weak exports all.
+- Byte-preservation test confirms that exported raw runs + gap bytes + trailing gap reconstruct each source file exactly.
+- Local Japanese test suite: 18/18 passed; new fragment-dumper tests: 6/6.
 
-## 2026-12-11 handoff — alternate ENG LZSS resource set
+Actual output generated locally: JP_DUMPS_481_487_FIXED (7 JSON, 7 TXT, summary.csv). Keep this output separate from existing A/B/C folders. No insertion or repacking is enabled for 481–487.
 
-Analyze the user's supplied LZSS_FILES.7z archive, not the Japanese disc ZIP, for this workstream. Keep the two inputs/profiles separate.
-
-Confirmed from the 13 supplied .lzss/.dec pairs (IDs 482, 492, 494, 499, 500, 506, 513, 514, 521, 523, 525, 562, 586):
-- The existing EPICA LZSS token decoder produces the supplied .dec bytes exactly when the output size is read from the decompressed LE32 at +0x24. This field is the final outer segment boundary and equals the decompressed file length.
-- IDs 494 and 506 each leave one 0x00 byte after the declared decoded output; preserve that byte as a resource tail.
-- All decoded files have the same outer LE32 directory / eight-segment layout and a first segment containing an LE16 NUL-string pointer bank.
-- Existing parse_nested_le32_le16_bank() parses all 13 files; build_nested_le32_le16_bank() no-op rebuilds all 13 byte-identically. Total: 388 records.
-- Current LZSS built-in IDs omit all 13. Current NESTED_RESOURCE_IDS already includes 492/494 but omits the other 11.
-- The Japanese CP932 run detector finds zero Japanese runs in the first text segment because the records are ASCII-range single-byte payloads. Parser extraction itself works. Exact glyph mapping is still open; do not normalize/convert the bytes yet.
-
-Evidence: docs/ENG_LZSS_TEXT_BANKS_2026-12-11.md (all compressed/decompressed SHA-256 values, sizes, pointer counts, parser and no-op results).
-
-Next executable action:
-1. Implement a separate alternate/ENG profile (do not change the default Japanese profile): LZSS output-size field at +0x24; preserve one optional trailing 0x00 for IDs 494/506.
-2. Route all 13 IDs to nested LE32/LE16 dumping and emit 388 JSON records.
-3. Identify the ASCII-range glyph/character map from the matching font data before enabling any translation insertion.
-4. Add regression tests for all 13 pairs, decoded length, tail preservation, record count, and byte-identical no-op rebuilds.
-
-Do not stop after the documentation checkpoint. Continue with the decode-profile implementation, but preserve the exact distinction between the Japanese base and this alternate input.
-
-
-## 2026-12-11 continuation — alternate ENG dumper implemented and exercised
-
-The previous next-action items for the alternate LZSS profile are now complete.
-
-Implemented under \`tools/eng_lzss/\`:
-- \`eng_lzss_tool.py decode\`: reads the expanded size from LE32 at decoded +0x24, validates the outer 0x28-byte directory and final segment boundary, and keeps the optional one-byte tail for IDs 494/506 separate.
-- \`eng_lzss_tool.py dump\`: extracts LE16 pointer-bank records from segment 0 into JSON/TXT and emits a CSV summary. Raw byte values are preserved; semantic glyph conversion and insertion are explicitly disabled.
-- \`tests/test_eng_lzss_tool.py\`: four regression tests for +0x24 size, tail handling, nested records, and bad outer EOF.
-- \`README_RU.md\`, Windows scripts \`08_DECODE_ENG_LZSS.bat\` and \`09_DUMP_ENG_TEXT.bat\`, plus \`.github/workflows/eng-lzss-tests.yml\` for Ubuntu/Windows Python 3.11 CI.
-
-Actual-input verification:
-- Re-ran the decoder against the 13 .lzss files in the user's LZSS_FILES.7z extraction, with the supplied .dec files as references. All 13 matched byte-for-byte.
-- Generated 13 decoded files and 13 JSON + 13 TXT dumps: 388 records total.
-- The one-byte compressed tails for ID494 and ID506 were written separately and verified.
-- Ran the new unit tests locally: 4/4 passed.
-- Re-ran the already-existing nested-bank no-op builder against all 13 supplied .dec resources: 13/13 byte-identical.
-
-Current boundary: the dumper is functional, but the strings are only a byte-preserving ASCII-range view. The font/glyph mapping that gives those byte values their displayed characters remains **Open**. No insertion or repack support is enabled for this alternate profile.
-
-Next exact action: inspect the matching ENG font/TIM assets and trace the text-rendering lookup to establish the single-byte glyph mapping. Once proven, add a read-only decode table and tests before considering insertion. Keep Japanese EPICA defaults separate.
-
-Latest implementation/documentation verification is recorded by the subsequent commits on main; check the current branch head before resuming.
-
-
-## 2026-12-11 handoff — provisional Russian text view added to alternate ENG dumps
-
-The prior handoff's raw-byte-only state has advanced:
-- The 13 decoded banks contain 388 NUL-terminated single-byte records. Repeated coherent Russian phrases support a provisional one-byte ASCII-to-Cyrillic mapping.
-- Current mapping is stored in tools/eng_lzss/ru_char_map_inferred.json. It maps every ASCII alphanumeric value encountered in the corpus (zero unmapped alphanumeric characters).
-- tools/eng_lzss/apply_ru_char_map.py emits a separate mapped view; raw text and per-record hex are retained. The source resource bytes are never edited.
-- Windows 09_DUMP_ENG_TEXT.bat now makes ENG_DUMPS_RAW and mapped ENG_DUMPS. All eight local tests pass.
-- A 168×256 4bpp TIM atlas file_0007.tim exists in the uploaded TIM set, but the exact mapping to runtime glyph indices and the semantics of punctuation/control markers are not yet proven.
-
-Do not state the mapping as runtime-confirmed. Treat it as **high-confidence inferred language mapping** only. The remaining proof is to locate the matching ENG executable / renderer or explicit glyph table and correlate representative ASCII codes to bitmaps/lookup indices in file_0007.tim.
-
-Next exact action:
-1. Inspect TIM file_0007's cell geometry and candidate glyph ordering, keeping its CLUT/index data.
-2. Locate a matching executable or renderer table for this ENG resource set. The user archive as currently supplied contains compressed/decompressed banks and TIM assets but no known matching PS-X EXE.
-3. Prove several distinctive codes from repeated words against glyph images or runtime lookup entries; identify any control/style characters separately.
-4. Only after that, define a reverse encoder and implement translation insertion. Keep Japanese default resource/compression lists separate, and do not repack this alternate profile before this validation.
+Next:
+1. Trace the mixed command/control byte grammar in resources 481–487, starting with resource 482 and the context windows around its CP932 candidates.
+2. Identify the loader/interpreter consuming these IDs in SLPS_014.65.
+3. Only after boundaries and command semantics are proven, design record joining/editing. Keep the current fragment output read-only.
