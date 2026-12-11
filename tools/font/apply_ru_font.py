@@ -21,7 +21,6 @@ EXE_SIZE = 346112
 INDICES = list(range(564, 597)) + list(range(612, 645))
 GLYPH_IDS = list(range(1470, 1536))
 SHEET_W, SHEET_H = 176, 160
-SUPPORTED_SHEET_HEIGHTS = (120, 160)
 GLYPH_W, GLYPH_H = 12, 13
 
 OLD_ID5_HEADER = (0x18, 0x3818, 0xCD64, 0xCE7C, 0xD27C, 0xE6B4)
@@ -35,11 +34,6 @@ EXE_OLD = bytes.fromhex("18 01 62 29")  # slti $v0,$t3,0x118
 EXE_NEW = bytes.fromhex("F0 02 62 29")  # slti $v0,$t3,0x2F0
 EXE_UPPER_OFFSET = 0xF824
 EXE_UPPER_EXPECTED = bytes.fromhex("F0 02 62 29")  # already checks index < 752
-
-# CP932 0x8140 (U+3000) bypasses the glyph renderer. Read ID5 metric[0] instead of fixed 8/12px.
-SPACE_PATCH_OFFSET = 0xFA64  # VA 0x8001F264; PS-X EXE header is 0x800 bytes
-SPACE_PATCH_OLD = bytes.fromhex("20 00 22 86 00 00 00 00 02 00 40 14 08 00 07 24 0C 00 07 24")
-SPACE_PATCH_NEW = bytes.fromhex("00 00 28 8E 08 00 28 8D 00 00 07 91 9E 7C 00 08 00 00 00 00")
 
 
 def sha(data: bytes) -> str:
@@ -57,19 +51,17 @@ def read_bmp24(path: Path):
     width, signed_height = struct.unpack_from("<ii", data, 18)
     planes, bpp = struct.unpack_from("<HH", data, 26)
     compression = struct.unpack_from("<I", data, 30)[0]
-    sheet_height = abs(signed_height)
-    if width != SHEET_W or sheet_height not in SUPPORTED_SHEET_HEIGHTS or signed_height == 0:
-        allowed = " or ".join(str(h) for h in SUPPORTED_SHEET_HEIGHTS)
-        raise ValueError(f"Expected {SHEET_W}x({allowed}) BMP, got {width}x{sheet_height}.")
+    if (width, abs(signed_height)) != (SHEET_W, SHEET_H) or signed_height == 0:
+        raise ValueError(f"Expected {SHEET_W}x{SHEET_H} BMP, got {width}x{abs(signed_height)}.")
     if planes != 1 or bpp != 24 or compression != 0:
         raise ValueError("Expected BMP BI_RGB, 24 bits per pixel.")
     if pixel_off < 14 + dib_size:
         raise ValueError("BMP pixel array overlaps its DIB header.")
     stride = ((width * 3 + 3) // 4) * 4
-    if pixel_off + stride * sheet_height > len(data):
+    if pixel_off + stride * SHEET_H > len(data):
         raise ValueError("BMP pixel array is truncated.")
     rows = []
-    for y in range(sheet_height):
+    for y in range(SHEET_H):
         sy = y if signed_height < 0 else SHEET_H - 1 - y
         off = pixel_off + sy * stride
         row = []
@@ -299,8 +291,6 @@ def patch_id5(original: bytes, pixels, glyph_map, advances):
     metrics[:280] = original[OLD_METRICS_START:OLD_SECONDARY]
     for index, value in advances.items():
         metrics[index] = value
-    # The 0x8140 special-space path now reads this entry for its pen advance.
-    metrics[0] = 4
 
     patched = bytearray(original[:OLD_METRICS_START] + records + bytes(metrics) + original[OLD_SECONDARY:])
     for row in glyph_map:
@@ -335,21 +325,13 @@ def patch_exe(original: bytes):
         raise ValueError("Unexpected original metric-threshold instruction.")
     if original[EXE_UPPER_OFFSET:EXE_UPPER_OFFSET + 4] != EXE_UPPER_EXPECTED:
         raise ValueError("Existing upper-bound check at 0xF824 is not index < 752.")
-    if original[SPACE_PATCH_OFFSET:SPACE_PATCH_OFFSET + len(SPACE_PATCH_OLD)] != SPACE_PATCH_OLD:
-        raise ValueError("Unexpected original U+3000 space-advance branch at EXE offset 0xFA64.")
     patched = bytearray(original)
     patched[EXE_PATCH_OFFSET:EXE_PATCH_OFFSET + 4] = EXE_NEW
-    patched[SPACE_PATCH_OFFSET:SPACE_PATCH_OFFSET + len(SPACE_PATCH_NEW)] = SPACE_PATCH_NEW
     result = bytes(patched)
-    allowed = set(range(EXE_PATCH_OFFSET, EXE_PATCH_OFFSET + 4))
-    allowed.update(range(SPACE_PATCH_OFFSET, SPACE_PATCH_OFFSET + len(SPACE_PATCH_NEW)))
-    changed = {i for i, (a, b) in enumerate(zip(original, result)) if a != b}
-    if len(changed) != 18 or not changed.issubset(allowed):
-        raise AssertionError(f"Unexpected EXE patch footprint: {len(changed)} changed bytes.")
-    if result[EXE_PATCH_OFFSET:EXE_PATCH_OFFSET + 4] != EXE_NEW:
-        raise AssertionError("Metric threshold patch verification failed.")
-    if result[SPACE_PATCH_OFFSET:SPACE_PATCH_OFFSET + len(SPACE_PATCH_NEW)] != SPACE_PATCH_NEW:
-        raise AssertionError("U+3000 variable-advance patch verification failed.")
+    if sum(a != b for a, b in zip(original, result)) != 2:
+        raise AssertionError("Expected exactly two changed EXE bytes.")
+    if result[:EXE_PATCH_OFFSET] != original[:EXE_PATCH_OFFSET] or result[EXE_PATCH_OFFSET + 4:] != original[EXE_PATCH_OFFSET + 4:]:
+        raise AssertionError("EXE bytes outside the single threshold instruction changed.")
     return result
 
 
@@ -461,7 +443,7 @@ def main():
     ap.add_argument("--workdir", required=True, help="Unpacked original EPICA work directory.")
     ap.add_argument("--base", required=True, help="Original EPICA.BIN.")
     ap.add_argument("--exe", required=True, help="Original SLPS_014.65.")
-    ap.add_argument("--sheet", required=True, help="Edited 176x120 (66 glyphs) or 176x160 (88 glyphs) 24-bit BMP.")
+    ap.add_argument("--sheet", required=True, help="Edited 176x160 24-bit BMP with Cyrillic and punctuation rows.")
     ap.add_argument("--metrics", required=True, help="CSV with 66 explicit Cyrillic advance_px values.")
     ap.add_argument("--epica-tool", required=True, help="Path to epica_tool.py.")
     ap.add_argument("--map", default=None, help="Optional Cyrillic glyph-map CSV.")
@@ -477,12 +459,10 @@ def main():
     outdir, output, checkdir, out_exe = map(lambda x: Path(x).resolve(),
                                              (a.outdir, a.output, a.checkdir, a.out_exe))
     map_file = Path(a.map).resolve() if a.map else Path(__file__).with_name("RU_CP932_66_insert_map.csv")
-    punctuation_map_file = Path(a.punctuation_map).resolve() if a.punctuation_map else None
-    required_inputs = [workdir / "manifest.json", workdir / "resources/0005.bin", base, exe,
-                       sheet, metrics_file, epica_tool, map_file]
-    if punctuation_map_file is not None:
-        required_inputs.append(punctuation_map_file)
-    for p in required_inputs:
+    punctuation_map_file = (Path(a.punctuation_map).resolve() if a.punctuation_map
+                            else Path(__file__).with_name("RU_CP932_punctuation_map.csv"))
+    for p in (workdir / "manifest.json", workdir / "resources/0005.bin", base, exe,
+              sheet, metrics_file, epica_tool, map_file, punctuation_map_file):
         if not p.is_file():
             raise FileNotFoundError(p)
     if any(p.exists() for p in (outdir, output, checkdir, out_exe)):
@@ -501,32 +481,26 @@ def main():
         for right in outputs[i + 1:]:
             if left == right or left.is_relative_to(right) or right.is_relative_to(left):
                 raise ValueError("Output paths must be distinct and must not contain one another.")
-    input_files = [base, exe, sheet, metrics_file, epica_tool, map_file]
-    if punctuation_map_file is not None:
-        input_files.append(punctuation_map_file)
+    input_files = [base, exe, sheet, metrics_file, epica_tool, map_file, punctuation_map_file]
     if any(out in input_files for out in outputs):
         raise ValueError("An output path aliases an input file.")
     exe_bytes = patch_exe(exe.read_bytes())
     glyph_map = load_map(map_file)
     advances = load_advances(metrics_file, glyph_map)
-    punctuation_map = load_punctuation_map(punctuation_map_file) if punctuation_map_file else []
+    punctuation_map = load_punctuation_map(punctuation_map_file)
     pixels = read_bmp24(sheet)
     original_id5 = (workdir / "resources/0005.bin").read_bytes()
     patched_id5 = patch_id5(original_id5, pixels, glyph_map, advances)
-    if punctuation_map:
-        patched_id5, punctuation_glyph_count, punctuation_metric_count, lookup_remap_count = patch_punctuation(
-            patched_id5, pixels, punctuation_map
-        )
-    else:
-        punctuation_glyph_count = punctuation_metric_count = lookup_remap_count = 0
+    patched_id5, punctuation_glyph_count, punctuation_metric_count, lookup_remap_count = patch_punctuation(
+        patched_id5, pixels, punctuation_map
+    )
 
     print(f"ID5 {len(original_id5):#x} -> {len(patched_id5):#x}; 752 advances at 0xD418.")
     print(f"Added 66 Cyrillic glyphs + {punctuation_glyph_count} custom punctuation bitmaps, "
           f"{punctuation_metric_count} proportional punctuation/space advances, "
           f"{lookup_remap_count} new CP932 lookup mapping(s).")
     print("Untouched CP932 metrics remain original; unused indices 280..751 default to 12.")
-    print("EXE 0xF82C: metric threshold 280 -> 752.")
-    print("EXE 0xFA64: U+3000 space now reads ID5 metric[0] instead of fixed 8/12px.")
+    print("EXE 0xF82C: 0x0118 -> 0x02F0; only two instruction bytes change.")
     try:
         shutil.copytree(workdir, outdir)
         (outdir / "resources/0005.bin").write_bytes(patched_id5)
