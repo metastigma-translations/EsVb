@@ -85,3 +85,38 @@ The PNG preview applies the exact CLUT. The raw binary exports preserve original
 **Open:** source of ASCII 0x60–0x7F row at V=200–207 (not in ID7's image RECT); exact runtime colour/transparency interaction under the selected CLUT is represented directly in the palette-applied preview but not yet tested by an emulator capture; additional non-battle callsites that use other ASCII subsets/page states.
 
 Next: trace the third ASCII row and any other texture pages loaded at the same VRAM coordinates; keep this ID7 battle-HUD source independent from SCSFONT and W_FONT.
+
+
+## 6. Additional Resource-1 menu/list strings using the same ASCII renderer
+
+A second group of direct calls to 0x80081060 uses uppercase menu/status strings stored in the same Resource-1 image. These calls use the same ID7 page/CLUT path; their exact text is confirmed from the ELF data and their callsite pointer calculations. The top-level state dispatcher identity for this second group has not yet been established, so it is recorded separately from the directly confirmed state-7 HUD.
+
+| Renderer callsite | String address | Exact string |
+|---|---:|---|
+| 0x8007E474 | 0x8006C350 | NAME       AP  TP |
+| 0x8007E4B0 | 0x8006C364 | ATTACK |
+| 0x8007E4C8 | 0x8006C36C | RANGE |
+| 0x8007E4E0 | 0x8006C374 | HIT |
+| 0x8007E4F8 | 0x8006C378 | TYPE |
+| 0x8007F270 | 0x8006C350 | NAME       AP  TP |
+| 0x8007F2AC | 0x8006C3A8 | ABILITY |
+| 0x8007F2C4 | 0x8006C36C | RANGE |
+| 0x8007F2DC | 0x8006C378 | TYPE |
+
+Together with state-7 HUD strings, the currently proven visible glyph set across the battle-status and related menu/list labels is 27 unique ASCII characters:
+- space and slash;
+- decimal digits 0–9;
+- uppercase A, B, C, E, G, H, I, K, L, M, N, P, R, T, Y.
+
+The formatter tokens %2d and %3d are consumed as formatting commands and are not displayed as percent/d glyphs. The 27-cell raw subset is 864 bytes (27×32 bytes) in original 4bpp tile order. Its CSV preserves each original codepoint, UV coordinate, byte offset in ID7, and offset within the subset.
+
+Expanded archive: `EsVb_Battle_ASCII_Font_Extract_v3.zip`
+- 86,575 bytes; 33 files; ZIP CRC test passed.
+- SHA-256: `56bf841b1d0cbd1bcbd7f550fda09d4a5ed6f449c4a890038600e518f42e2375`.
+- Adds `battle_menu_subset/` with the 27-glyph raw set, exact CLUT, codepoint/UV map, callsite/string inventory, preview sheets, README and manifest; retains the original full ID7 extraction and the 16-glyph state-7 HUD-only subset.
+
+**Confirmed:** all listed direct string callsites, string contents, shared renderer address 0x80081060, and glyph UV positions in ID7.
+
+**Inferred:** the NAME/AP/TP and ATTACK/RANGE/HIT/TYPE/ABILITY group belongs to a battle/action/status menu based on its labels and surrounding state/record fields.
+
+**Open:** identify the top-level dispatcher/state entry for the second group and finish enumerating any further strings submitted by that screen. Do not treat this 27-glyph set as a complete font for every screen or every possible battle message.
