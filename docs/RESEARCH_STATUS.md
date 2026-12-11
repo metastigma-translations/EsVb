@@ -4750,3 +4750,6 @@ Local regression tests: 2 resource-LZSS tests, 3 dialogue-dumper tests, and all 
 Remaining open: command opcodes and complete mixed script grammar, and a safe reverse builder for edited segment text. IDs481–487 are now decoded/dumped but remain read-only for insertion until that grammar and update rules are understood.
 
 Canonical details: `docs/JP_RESOURCE_LZSS_481_487_2026-12-11.md`; main format research: `docs/JAPANESE_TEXT_RESEARCH.md`.
+## 2026-12-11 final workflow coverage — all 192 inner-LZSS resources
+
+The final standard `tools/windows/04_DUMP_ALL_TEXT.bat` now passes `--all-resource-lzss` to `tools/japanese/dump_lzss_dialogue.py`. Its `dumps_D_lzss_dialogue` folder covers all 192 resources that passed dynamic-header/segment-boundary/exact-consumption checks, not just 481–487. The verified full pass contains 16,349 Japanese text runs; the requested 481–487 subset contains 892.
