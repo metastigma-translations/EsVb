@@ -4440,10 +4440,10 @@ This supersedes CP932_Russian_Font_Photoshop_Pack_FULLGRID.zip and every earlier
 ## 2026-12-11 handoff — asynchronous request completion pump decoded
 
 - 0x8005254C pumps a separate four-slot LIFO task stack (counter 0x80063950; function table 0x8006BD38; 16-byte contexts at 0x8006BCF8). 0x80052A60 advances one callback; nonzero result pops the slot.
-- Once the stack is empty, 0x8005254C sets C068+8, copies C068+0/+4 to 0x8006BCB8/BCBC, clears source fields, and calls optional completion callback at 0x8006BCA8 with pointers to the copies.
+- Once the stack is empty, 0x8005254C sets C068+8, copies C068+0/+4 to 0x8006BCB8/BCBC, clears source fields, and calls optional completion callback at 0x8006BCA8 with the two copied **values** in A0/A1 (not pointers to the copy words).
 - Setup 0x80050F2C registers this pump at callback index7. Stop/wait 0x80050F7C waits for outer completion, unregisters slot7, then cleans request resources.
 - Hardware DMA dispatcher still does not read slot7; actual invocation route is not proven. The software task stack is distinct from the DMA callback table.
-- **Next:** trace producers/initializers of the four task contexts and user callback C0A8; then find the actual path that advances 0x8005254C and review the request setup/cleanup code around 0x80052BB4/52DCC.
+- **Next:** trace the callback functions enqueued into the four task slots and their writes to the 16-byte contexts; separately continue searching for the actual invocation path to 0x8005254C. The optional user-callback setter is now confirmed in audit §7.26.
 ## 2026-12-11 handoff — corrected inner LZSS layer and Japanese dialogue dump
 
 **Resume from this Japanese task, not the unrelated ENG LZSS set and not the withdrawn CP932-fragment approach.**
@@ -4519,3 +4519,13 @@ Local full-original integration was also rerun: one variable-length ID482 string
 
 Строгий CP932 encoder отклоняет U+00AB/U+00BB (типографские русские кавычки-ёлочки); латинские кавычки/другая поддерживаемая пунктуация допустимы. 66 русских букв, включая Ё/ё, проходят кодирование.
 
+
+
+## 2026-12-11 handoff — optional async completion callback setter found
+
+- **Confirmed:** EXE function 0x80052014 implements a getter/setter for C068+0x40 at 0x8006BCA8: it loads and returns the previous pointer in V0, then stores incoming A0 in its delay slot.
+- Direct callers 0x8002A84C and 0x8002E0D0 install pointers 0x8003B654 and 0x8002ECC0; 0x8002A8F8, 0x8002D414 and 0x8002E16C clear the slot. These are pointer-value observations; the semantic identity of the two callbacks remains open.
+- 0x80050E94 temporarily clears the slot and saves the previous pointer at 0x8006BCC4; 0x80050EB8 restores it through 0x80052014. Initialization 0x80050EE0 also clears 0x8006BCA8.
+- Correction to the previous handoff: 0x8005254C invokes the optional callback with the **values** loaded from 0x8006BCB8/0x8006BCBC as A0/A1, not with addresses of those words.
+- The hardware dispatcher still does not invoke slot 7, and no static invocation path to 0x8005254C has yet been proven.
+- **Next:** classify the internal task callbacks enqueued via 0x800529E0 and trace their context writes; continue the bounded invocation-path search for 0x8005254C.

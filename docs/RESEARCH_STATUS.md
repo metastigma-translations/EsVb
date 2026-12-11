@@ -4715,10 +4715,10 @@ Detailed evidence and instructions: `docs/RUSSIAN_FONT_SUPPORT.md` §17 and `doc
 
 - 0x8005254C is a completion pump, not a hardware DMA channel handler. It checks a separate work stack driven by global 0x80063950.
 - Four callback pointers at 0x8006BD38; four 0x10-byte task contexts at 0x8006BCF8. Counter starts at -1; enqueue helper 0x800529E0 caps active slots at four and initializes their callback pointers. Step helper 0x80052A60 invokes one indexed callback with its 16-byte context and pops the index only when the callback returns nonzero.
-- 0x8005254C steps one callback per invocation. When the work stack becomes empty, it sets C068+8 (0x8006BC70), copies C068+0/+4 to 0x8006BCB8/+0xBC, clears the original fields, and optionally invokes user callback 0x8006BCA8 with pointers to those two copied words.
+- 0x8005254C steps one callback per invocation. When the work stack becomes empty, it sets C068+8 (0x8006BC70), copies C068+0/+4 to 0x8006BCB8/+0xBC, clears the original fields, and optionally invokes user callback 0x8006BCA8 with the two copied **values** in A0/A1 (not with pointers to the storage words).
 - 0x80050F2C registers 0x8005254C at software callback index7 after calling 0x80052BB4 to set up request resources; 0x80050F7C waits for request state to clear, unregisters index7, then calls cleanup 0x80052DCC.
 - Distinction: this proves the completion semantics of 0x8005254C, but not its invocation path. Hardware DICR dispatcher 0x80042A2C still loops only over channels0..6 and does not read callback slot7.
-- Detailed trace: technical audit §7.25. Open: producer/source of each four-word context, meanings of their fields/internal callbacks, callback's actual dispatch mechanism, and writer of optional user callback at 0x8006BCA8.
+- Detailed trace: technical audit §§7.25–7.26. Open: producer/source of each four-word context, meanings of their fields/internal callbacks, and callback's actual dispatch mechanism. The setter/writer for 0x8006BCA8 is now confirmed.
 ## 2026-12-11 checkpoint — corrected Japanese resource-level LZSS and dialogue dump
 
 Previous IDs481–487-as-raw and CP932-fragment-only conclusions were wrong and are superseded. The `raw` value in the outer EPICA manifest meant only that the container-level extractor had not identified this second codec. These resource payloads contain an **inner LZSS stream**; fragment scanning before that decode was invalid for the user's task.
@@ -4793,3 +4793,13 @@ Local full-original integration was also rerun: one variable-length ID482 string
 
 Строгий CP932 encoder отклоняет U+00AB/U+00BB (типографские русские кавычки-ёлочки); латинские кавычки/другая поддерживаемая пунктуация допустимы. 66 русских букв, включая Ё/ё, проходят кодирование.
 
+
+
+## 2026-12-11 checkpoint — C068+0x40 optional completion callback setter confirmed
+
+The previous open item concerning the writer of `0x8006BCA8` is closed by the original EXE disassembly (technical audit §7.26):
+
+- `0x80052014` reads the previous callback pointer from `0x8006BCA8` into V0 and stores incoming A0 to that slot in the JR delay slot. Its contract is therefore a getter/setter returning the previous value.
+- Direct callers install `0x8003B654` at `0x8002A84C` and `0x8002ECC0` at `0x8002E0D0`. Calls at `0x8002A8F8`, `0x8002D414` and `0x8002E16C` pass zero to clear the slot.
+- Wrapper `0x80050E94` clears the slot and saves the old pointer at `0x8006BCC4`; `0x80050EB8` restores it. Initialization at `0x80050EE0` clears `0x8006BCA8`.
+- **Confirmed:** writer, clear path, save/restore path, and the two installed pointer values. **Open:** semantic identity/ownership of the callbacks and the actual invocation path to `0x8005254C`.

@@ -903,7 +903,7 @@ The function registered by the asynchronous request setup at software callback s
   - copies 0x8006BC6C (C068+4) to 0x8006BCBC;
   - clears C068+0 and C068+4;
   - reads user completion callback pointer at 0x8006BCA8;
-  - if nonzero, calls it indirectly with A0 = address 0x8006BCB8 and A1 = address 0x8006BCBC.
+  - if nonzero, loads the values stored at 0x8006BCB8 and 0x8006BCBC and passes those values in A0 and A1, respectively (not the addresses of the storage words).
 - This is a completion-notification pump: one internal work callback is advanced per invocation, and the outer async operation is marked complete only after the four-slot stack is empty. The outer user callback is optional.
 
 #### 7.25.3 Relationship to software callback slot 7
@@ -913,7 +913,55 @@ The function registered by the asynchronous request setup at software callback s
 - The callback function's work is now established as asynchronous stack pumping and completion notification. However, the only hardware DMA dispatcher located so far processes indexes 0..6 and does not read DMA callback slot 7 (§7.24).
 - Consequently, the callback's semantic role is clear, but the path that actually invokes it is still unresolved. Do not claim that the hardware DICR dispatcher calls it. This keeps the slot+4 A(72h) method-pointer anomaly and software index-7 anomaly distinct.
 
-**Confirmed:** four-entry callback stack addresses and stride; counter semantics; enqueue limit of four; callback-step return convention; 0x8005254C's empty-stack completion path, state transfers, and optional user callback arguments.
+**Confirmed:** four-entry callback stack addresses and stride; counter semantics; enqueue limit of four; callback-step return convention; 0x8005254C's empty-stack completion path, state transfers, the by-value optional callback arguments, and the getter/setter and static writers for the optional callback slot (see §7.26).
 
-**Open:** writer/producer of each 16-byte task context and exact meanings of its four words; what the internal callback functions do; the runtime path that invokes 0x8005254C despite the hardware DMA dispatcher excluding slot 7; which outer caller installs the optional callback at 0x8006BCA8.
+**Open:** writer/producer of each 16-byte task context beyond the enqueuer's zero-initialization and exact meanings of its four words; what the internal callback functions do; the runtime path that invokes 0x8005254C despite the hardware DMA dispatcher excluding slot 7; semantic ownership of the callbacks installed in the optional slot.
 
+
+
+### 7.26 Optional completion callback slot C068+0x40: getter/setter 0x80052014
+
+This section resolves the previous open question about who writes the optional completion callback pointer consumed by 0x8005254C. All addresses below refer to the original Japanese PS-X EXE, loaded at 0x80010000.
+
+#### 7.26.1 Exact getter/setter contract
+
+Function entry 0x80052014 consists of:
+
+| VA | Instruction | Effect |
+|---|---|---|
+| 0x80052014 | `lui v1,0x8007` | forms the 0x80070000 high half |
+| 0x80052018 | `addiu v1,v1,-17304` | v1 = 0x8006BC68 (C068 base) |
+| 0x8005201C | `lw v0,0x40(v1)` | loads previous callback pointer from 0x8006BCA8 |
+| 0x80052020 | `jr ra` | returns |
+| 0x80052024 | `sw a0,0x40(v1)` | delay slot: stores incoming A0 as the new pointer |
+
+Thus 0x80052014 is a getter/setter: A0=0 clears the callback slot; A0=nonzero installs a function pointer; V0 returns the previous pointer. This confirms that C068+0x40 / 0x8006BCA8 is a callback storage slot, not merely an unlocated global read by the completion pump.
+
+#### 7.26.2 Static callers and lifecycle
+
+Direct JAL references to 0x80052014 in the original EXE establish these callsites:
+
+| Callsite | A0 value | Effect |
+|---|---:|---|
+| 0x8002A84C | 0x8003B654 | installs pointer 0x8003B654 |
+| 0x8002A8F8 | 0 | clears slot |
+| 0x8002D414 | 0 | clears slot |
+| 0x8002E0D0 | 0x8002ECC0 | installs pointer 0x8002ECC0 |
+| 0x8002E16C | 0 | clears slot |
+| 0x80050E9C | 0 | wrapper 0x80050E94 clears and saves old V0 at 0x8006BCC4 |
+| 0x80050EC8 | value loaded from 0x8006BCC4 | wrapper 0x80050EB8 restores saved pointer |
+
+Additional lifecycle evidence:
+
+- At 0x80050EF4 the initializer calls 0x80052B84; its delay slot at 0x80050EF8 stores zero directly to 0x8006BCA8.
+- Wrapper 0x80050E94 calls 0x80052014 with A0=0 and saves the returned previous pointer to 0x8006BCC4.
+- Wrapper 0x80050EB8 loads the saved pointer from 0x8006BCC4 and passes it back through 0x80052014, restoring the prior callback.
+- The two nonzero installed pointer values above are confirmed from their LUI+ADDIU argument construction. Their callback semantics and the outer object/lifecycle that owns them are not assigned without tracing those targets.
+
+#### 7.26.3 Corrected argument contract in completion pump 0x8005254C
+
+At the empty-stack completion path, 0x8005254C copies the two request words into 0x8006BCB8 and 0x8006BCBC, then loads the optional callback pointer from 0x8006BCA8. The call sequence loads the word at 0x8006BCB8 into A0 and the word at 0x8006BCBC into A1 before the indirect call. Therefore the callback receives the **two copied values**, not pointers to those words. This corrects the former statement in §7.25.2 and earlier handoff/status text that described pointer arguments.
+
+**Confirmed:** callback slot address and getter/setter behavior; previous-pointer return; both nonzero pointer values installed by static callsites; three static clear callsites; wrapper save/restore; direct initialization clear; by-value A0/A1 contract at the indirect callback.
+
+**Inferred/Open:** the intended semantic names of 0x8003B654 and 0x8002ECC0 and which outer operation owns each installation; runtime invocation route to 0x8005254C remains unresolved because the only located static address formation for that callback is still the registration argument at 0x80050F5C/0x80050F68, and the hardware DICR dispatcher still excludes index 7.
