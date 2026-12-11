@@ -28,3 +28,9 @@ A commit is a checkpoint, **not** a stopping point. After every verified commit,
 - [Current handoff](docs/HANDOFF.md)
 - [XA selector and resource manifest](docs/XA_SELECTOR_MANIFEST.md)
 - [SEQ selector table tail and resource validation](docs/SEQ_SELECTOR_TABLE_TAIL_2026-12-10.md)
+
+
+## Alternate ENG resource set
+
+- [ENG LZSS resource/text-bank audit](docs/ENG_LZSS_TEXT_BANKS_2026-12-11.md)
+- [Standalone alternate LZSS decoder and dumper](tools/eng_lzss/README_RU.md)
