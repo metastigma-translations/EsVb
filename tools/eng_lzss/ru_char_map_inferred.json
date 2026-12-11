@@ -1,0 +1,16 @@
+{
+  "map_id": "alternate-eng-russian-single-byte-inferred-v1",
+  "status": "inferred-high-confidence; not yet verified against the runtime glyph lookup",
+  "description": "Single-byte game text values to Cyrillic characters. The mapping is inferred from repeated coherent Russian words and phrases across the 13 supplied resources. All unmapped punctuation/control markers are preserved byte-for-byte.",
+  "mapping": {
+    "a":"а","b":"в","c":"с","d":"д","e":"е","f":"ф","g":"ж","h":"н","i":"и","j":"й","k":"к","l":"л","m":"м","n":"п","o":"о","p":"р","q":"ю","r":"я","s":"ь","t":"т","u":"ц","v":"ш","w":"щ","x":"х","y":"у","z":"ы",
+    "A":"А","B":"В","C":"С","D":"Д","E":"Е","F":"Ф","G":"Ж","H":"Н","I":"И","J":"Й","K":"К","L":"Л","M":"М","N":"П","O":"Э","P":"Р","Q":"Ю","R":"Я","S":"Ь","T":"Т","U":"Ц","V":"Ш","W":"Щ","X":"Х","Y":"У","Z":"Ы",
+    "&":"з","<":"б",">":"г","$":"ё","^":"э","_":"ч","0":"О","3":"З","4":"Ч"
+  },
+  "preserve_unmapped": true,
+  "examples": [
+    {"raw":"Bz dolghz octahobits ^tix >olobope&ob noka ohi he hatbopili <olsve <ed!","decoded":"Вы должны остановить этих головорезов пока они не натворили больше бед!"},
+    {"raw":"Npi&hajte, _to bc$ ^to o<y_ehie","decoded":"Признайте, что всё это обучение"},
+    {"raw":"Hakoheu-to, Bave Beli_ectbo","decoded":"Наконец-то, Ваше Величество"}
+  ]
+}
