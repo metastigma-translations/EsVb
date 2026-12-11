@@ -5,6 +5,16 @@ chcp 65001 >nul
 set "PY=py -3"
 py -3 --version >nul 2>nul
 if errorlevel 1 set "PY=python"
+if not exist "tools\epica\epica_tool.py" (
+  echo ERROR: не найден tools\epica\epica_tool.py. Сначала выполни PREPARE_TOOLS.bat.
+  pause
+  exit /b 1
+)
+if not exist "tools\epica\unpack_resource_lzss.py" (
+  echo ERROR: не найден декодер внутренних LZSS-ресурсов.
+  pause
+  exit /b 1
+)
 if not exist "EPICA.BIN" (
   echo ERROR: положи оригинальный EPICA.BIN в корень комплекта.
   pause
