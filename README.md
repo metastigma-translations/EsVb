@@ -29,8 +29,7 @@ A commit is a checkpoint, **not** a stopping point. After every verified commit,
 - [XA selector and resource manifest](docs/XA_SELECTOR_MANIFEST.md)
 - [SEQ selector table tail and resource validation](docs/SEQ_SELECTOR_TABLE_TAIL_2026-12-10.md)
 
+## Japanese mixed-script resources
 
-## Alternate ENG resource set
-
-- [ENG LZSS resource/text-bank audit](docs/ENG_LZSS_TEXT_BANKS_2026-12-11.md)
-- [Standalone alternate LZSS decoder and dumper](tools/eng_lzss/README_RU.md)
+- [ID481–487 fragment-dump research](docs/JP_FRAGMENT_DUMP_481_487_2026-12-11.md)
+- [Japanese text format research and dumper status](docs/JAPANESE_TEXT_RESEARCH.md)
