@@ -9339,3 +9339,12 @@ Local full-original integration was also rerun: one variable-length ID482 string
 - v4 package CRC-test passed: `EsVb_Battle_ASCII_Font_Extract_v4.zip`, SHA-256 `1832821e88066b7320da37ce3fa8f871f7d44c1248635f5d9395d92697b2239d`, 101,318 bytes, 41 files. New `battle_status_subset` raw glyph set is 960 bytes.
 - Technical note §7 has exact callsite and source-string addresses; the top-level state dispatcher identity for this stat-panel group is still Open.
 - **Next:** resolve the screen/state parent and continue static string mapping for the remaining direct 0x80081060 callsites; keep ID7 row coverage/third-row source explicit.
+
+
+## 2026-12-12 handoff — enumerate every battle ASCII renderer input before drawing
+
+- Verified main after the initial audit checkpoint: `432b681057f2a6f349849b2f43f19f8f37d1c439` (technical note); latest main after status checkpoint is to be verified below.
+- Fresh full-overlay scan found 52 direct calls from Resource 1 to `0x80081060`; the previous 24-call list is incomplete. Exact addresses and scan method are in `docs/BATTLE_ASCII_RENDERER_CALLSITE_AUDIT_2026-12-12.md`.
+- Current confirmed facts: Resource-1 base `0x8006BDB8`; renderer offset `0x152A8`; 52 aligned JAL xrefs. No glyphs/atlas rows, EXE, or EPICA bytes were modified.
+- **Next executable step:** recover the arguments/string pointer around all 52 calls; include `%s`-fed names and non-literal data; then connect callers to screen/state dispatchers. Prepare only uppercase Cyrillic characters present in the final translated strings. Lowercase is explicitly out of scope.
+- Do not assume the previous 30 visible ASCII glyphs are the whole screen inventory, and do not assign Cyrillic glyph slots until the full required character set is established.
