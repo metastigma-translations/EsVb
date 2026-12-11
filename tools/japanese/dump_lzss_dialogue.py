@@ -148,7 +148,7 @@ def dump_resources(workdir: Path, output_dir: Path, ids: list[int], include_weak
         total_runs += len(runs)
         total_weak += weak_count
         if runs:
-            print(f"ID{rid:03d}: {len(runs):,} Japanese text runs; first={runs[0]['text']!r} @0x{runs[0]['offset']:X}")
+            print(f"ID{rid:03d}: {len(runs):,} Japanese text runs; first_offset=0x{runs[0]['offset']:X}")
         else:
             print(f"ID{rid:03d}: no Japanese text runs")
     with (output_dir / "summary.csv").open("w", encoding="utf-8-sig", newline="") as handle:
