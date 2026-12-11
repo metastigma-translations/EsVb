@@ -4837,3 +4837,14 @@ The previous open item concerning the writer of `0x8006BCA8` is closed by the or
 - Overall aggregate remains 75.5%; VAB/SEQ remains 70.8%. No denominator changes.
 - No font/glyph assets, texture atlases, or game binaries were changed.
 - **Next:** trace global 0x8007BCC8 and the directory entry callback contract; map the public return statuses; independently continue the search for the runtime invocation source of 0x8005254C.
+
+
+## 2026-12-11 checkpoint — directory callback field and indirect dispatch
+
+- Original EXE code at 0x800526A0/0x8005283C now maps global 0x8007BCC8 to a callback pointer copied from a device-table record at +0x34.
+- Table base is 0x80000150, count is 0x80000154, and records are stepped by 0x50 bytes. The table-selection routine compares record names through 0x800405F0.
+- A matching non-null callback field is loaded to 0x8007BCC8 at 0x80052788. If no matching callback is found in the first pass, fallback function 0x8005283C is installed in record+0x34 at 0x800527A0.
+- The callback trampoline 0x8005283C copies the selected pointer back to the record at 0x800528E8 and performs the indirect call at 0x80052910 with A0/A1/A2 preserved from its caller.
+- **Open:** callback target identity/ABI argument meanings and BIOS/device table initialization; completion pump 0x8005254C dispatch route remains unresolved.
+- Aggregate remains 75.5%; VAB/SEQ 70.8%. No denominator changes and no font/glyph assets changed.
+- **Next:** identify who populates 0x80000150/0x80000154 and the callback targets in record+0x34; then resume the separate completion-pump call-path search.

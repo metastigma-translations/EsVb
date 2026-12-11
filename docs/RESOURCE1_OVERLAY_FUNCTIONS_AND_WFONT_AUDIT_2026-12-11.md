@@ -1092,3 +1092,28 @@ Direct JAL sites in the original executable establish the following call graph:
 **Open:** all caller-visible status-code meanings for the public wrappers; semantic names and exact byte layout of the 40-byte directory record; how the special firstfile2 path installs/uses the indirect entry callback at global 0x8007BCC8; and the invocation path for completion pump 0x8005254C.
 
 A bounded code-pointer formation scan for 0x8005254C found only the registration argument at 0x80050F5C–0x80050F68. It found no direct JAL to 0x8005254C and no additional LUI+ADDIU/ORI code-pointer construction. The only hardware DICR dispatcher already identified (0x80042A2C) still processes indexes 0–6, while the request setup registers the pump at software slot 7. Do not claim that the DICR dispatcher invokes it.
+
+
+### 7.30 Directory callback field at 0x8007BCC8
+
+The previously open indirect callback used by the directory path is now bounded to a concrete table field and call instruction. Do not assign a semantic callback name until the pointed-to BIOS/device function is identified.
+
+#### 7.30.1 Table scan and fallback installation
+
+- Function 0x800526A0 reads the table base from physical/virtual RAM address 0x80000150 and the record count from 0x80000154.
+- The loop computes the table end using an 80-byte (0x50) record stride. For each non-null record name at record+0, it calls 0x800405F0 to compare the record name against the current search/device name.
+- On the first matching record with a non-null dword at +0x34, it copies that dword into global 0x8007BCC8 at instruction 0x80052788 and takes the selected-entry path.
+- If the first pass does not find a matching record with a non-null +0x34 pointer, the second pass searches the entries again. When a matching record is found, the code stores fallback function VA 0x8005283C into that record's +0x34 field at 0x800527A0.
+- After this selection logic, function 0x800526A0 reaches BIOS B(42h) `firstfile2` via stub 0x80052940 at 0x80052818.
+
+#### 7.30.2 Dynamic call through the selected pointer
+
+- Function 0x8005283C reads global 0x8007BCC8 on entry into S3.
+- It traverses the same 80-byte table records, and when the requested record is found it copies S3 back to that record's +0x34 field at 0x800528E8.
+- It then reloads the function pointer from global 0x8007BCC8 at 0x80052908 and calls it indirectly at 0x80052910 (`jalr ra,v0`), passing the preserved input values in A0, A1, and A2.
+- This is a confirmed device-record callback dispatch edge. The exact ABI-level semantic names of those three arguments, the BIOS/device routine identity stored in +0x34, and why the fallback 0x8005283C is needed remain open.
+- Static address scan of the EXE confirms the only direct code references to global 0x8007BCC8 are the load/store sites in this table-selection and callback-dispatch path. Runtime-populated device table entries are not contained in the PS-X EXE image and must not be guessed from this scan.
+
+**Confirmed:** table base 0x80000150, count field 0x80000154, 80-byte stride, +0x34 callback-pointer field, global bridge 0x8007BCC8, selected-entry load/store, fallback installation, and indirect call at 0x80052910.
+
+**Open:** identity and full contract of the callback target, semantic names of A0/A1/A2, the BIOS/device table initializer that populates the 0x80000150 table, and the independent invocation path for completion pump 0x8005254C.

@@ -4565,3 +4565,13 @@ Local full-original integration was also rerun: one variable-length ID482 string
 - **Next:** trace 0x8007BCC8 writer/consumer and classify public status returns. Continue a separate call-path search for 0x8005254C.
 - Progress remains 75.5% aggregate / 70.8% VAB-SEQ. No font/glyph work was performed.
 
+
+
+## 2026-12-11 handoff — directory callback dispatch traced to device-record +0x34
+
+- 0x800526A0 scans 80-byte entries at base 0x80000150; count comes from 0x80000154. A match with non-null record+0x34 copies that callback pointer to global 0x8007BCC8 at 0x80052788.
+- If no matching pointer is found, 0x8005283C is installed as fallback in record+0x34 at 0x800527A0.
+- 0x8005283C reads 0x8007BCC8, updates the matched record's +0x34 field at 0x800528E8, then performs `jalr ra,v0` at 0x80052910 with A0/A1/A2 passed through.
+- Exact callback identity and argument names remain open. No semantic label is assigned to the function pointer without its runtime target.
+- **Next:** trace the initializer/populator for 0x80000150/0x80000154 and callback field +0x34; keep 0x8005254C's actual invocation path as a separate unresolved task.
+
