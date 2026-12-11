@@ -4866,7 +4866,7 @@ The previous open item concerning the writer of `0x8006BCA8` is closed by the or
 - In the first pass, 0x80052780–0x80052788 saves the matched record's +0x34 firstfile pointer to 0x8007BCC8. The local found flag is set at 0x8005278C. The second pass finds the same equal-name record and temporarily writes wrapper 0x8005283C to its +0x34 slot at 0x800527A0, then the code calls BIOS B(42h) firstfile2.
 - The trampoline 0x8005283C sets the first dword of the A0 FCB structure to 1 if it was zero. Its DCB comparison at 0x800528DC is word 0x14400003 = BNE, so it continues across non-equal names and restores the saved original +0x34 pointer at 0x800528E8 only on equality. It then invokes the saved pointer at 0x80052910 with original A0/A1/A2.
 - The accurate description is a temporary firstfile hook on the matching DCB, not a fallback installed on a nonmatching record. No actual runtime DCB callback address is embedded in the EXE; the pointer is read from the BIOS-populated record.
-- Earlier "first non-equal DCB" statements in the preceding status checkpoint and handoff note are explicitly retracted. The FCB first-dword meaning remains open.
+- Earlier "first non-equal DCB" statements in the preceding status checkpoint and handoff note are explicitly retracted. The FCB+0 status field is identified; the purpose of the conditional write is inferred as a firstfile2 FCB-allocation workaround (audit §7.34).
 - The independent Memory Card initialization evidence remains valid: callers 0x80012B8C and 0x80012D20 enter 0x80050EE0 with A0=1; 0x80052B84 performs InitCARD2 → StartCARD2 → _bu_init.
 - Overall aggregate remains 75.5%; VAB/SEQ remains 70.8%. No denominator change and no glyph/font/atlas or game-binary changes.
 - **Next:** trace the FCB first-dword contract or leave it explicitly open; continue caller-visible status/event mapping and keep the independent 0x8005254C invocation path open.
@@ -4907,3 +4907,15 @@ The previous open item concerning the writer of `0x8006BCA8` is closed by the or
 - Therefore C068+0 is not an error/status value: it is an active asynchronous-operation/worker tag. C068+4 is the separate result status.
 - Aggregate remains 75.5%; VAB/SEQ 70.8%; no denominator change and no glyph/font changes.
 - **Next:** continue identifying application contracts for tags/callbacks and search separately for the actual scheduler path to 0x8005254C.
+
+
+## 2026-12-11 checkpoint — FCB status and firstfile2 allocation workaround
+
+- Rechecked the original `SLPS_014.65` (SHA-256 `c36a188db515e05cbd86a70b61e787276edfdbcc234e5783dffb7795ba24782a`) at 0x8005283C–0x80052878. It reads `*(A0+0)`; if zero, it writes 1; if nonzero, it leaves the value unchanged.
+- PSX-SPX BIOS FCB schema identifies FCB+0 as `status`: 0 = free; nonzero = access mode. Read mode is value 1. This resolves the field meaning; the earlier “FCB first-dword meaning remains open” wording is superseded.
+- PSX-SPX documents that BIOS B(42h) `firstfile2` selects a free search FCB but fails to mark it allocated, and retains that search FCB for later `nextfile` calls even if another operation could claim it.
+- **Confirmed:** game trampoline conditionally marks the FCB status 1 before chaining the original DCB firstfile function.
+- **Inferred:** this is a workaround for the documented firstfile2 FCB-allocation bug, reserving the search FCB during enumeration. The code proves the write; the programmer's intent is not stated in the binary.
+- **Open:** exact BIOS-selected FCB index, active runtime DCB firstfile pointer, and whether all target BIOS revisions exhibit the documented bug.
+- Overall aggregate remains 75.5%; VAB/SEQ 70.8%; denominator unchanged. No glyph/font assets, atlases, or game binaries modified.
+- **Next:** map remaining caller-visible directory/status results and continue the independent search for the actual invocation source of 0x8005254C.

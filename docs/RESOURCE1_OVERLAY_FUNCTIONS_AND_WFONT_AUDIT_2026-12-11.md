@@ -1117,7 +1117,7 @@ The BIOS DCB schema assigns +0x34 to `firstfile` and +0x38 to `nextfile`; the BI
 
 **Confirmed:** equality polarity at both selection branches and at the trampoline restore loop; saved pointer source 0x8007BCC8; temporary write of 0x8005283C to the matched DCB +0x34; restoration before indirect chaining; original A0/A1/A2 passed through.
 
-**Open:** application meaning of the FCB first dword that is forced to 1; runtime value/identity of the original DCB firstfile pointer; BIOS DCB ordering/name values for the active device; and the independent invocation path for completion pump 0x8005254C.
+**Open:** runtime value/identity of the original DCB firstfile pointer and the BIOS DCB name/order for the active device; plus the independent invocation path for completion pump 0x8005254C. The FCB+0 status field and its conditional 0→1 change are established in §7.34; the anti-reuse purpose of that write is an inference from the documented BIOS firstfile2 bug.
 
 ### 7.31 Memory Card initialization order and DIRENTRY layout
 
@@ -1354,3 +1354,49 @@ The numerical values are therefore confirmed request/worker tags by their stores
 **Confirmed:** all six nonzero tag store sites and their paired enqueue callback values; idle/busy guard behavior; tag/status/result-flag separation; tag and status copied by value to completion callback.
 
 **Open:** application-facing semantic names for callback tags 1, 2, 5, and 6; the precise external callback contract expected at C068+0x40; and the runtime invocation source for 0x8005254C.
+
+
+### 7.34 FCB status repair in the Memory Card firstfile trampoline
+
+This closes the structural meaning of the first dword read and conditionally written by trampoline 0x8005283C. It does **not** make the intention of the original game programmer a confirmed fact.
+
+#### 7.34.1 FCB field identification
+
+The code at the entry of 0x8005283C performs:
+
+| VA | Instruction | Effect |
+|---|---|---|
+| 0x80052864 | `lw v0,0(s2)` | read FCB+0 |
+| 0x8005286C | `bne v0,zero,0x8005287c` | leave any nonzero status unchanged |
+| 0x80052874 | `addiu v0,zero,1` | prepare status/access mode = 1 |
+| 0x80052878 | `sw v0,0(s2)` | write 1 to FCB+0 only if it was zero |
+
+The BIOS FCB schema identifies offset +0 as `status`: zero means a free FCB; any nonzero value is the access mode. Offset +0x04 is the device port number for Memory Card FCBs. The FCB array contains sixteen records of 0x2C bytes each. Reference: PSX-SPX, BIOS Control Blocks: https://psx-spx.consoledev.net/ps1/kernelbios/control-blocks/ .
+
+Thus the instruction-level fact is **confirmed**: the trampoline changes a free FCB to status/access mode 1 and leaves an already allocated FCB unchanged. The ordinary open access-mode definition uses bit 0 for read and bit 1 for write; the trampoline's literal value 1 is the read-mode value. Reference: PSX-SPX, BIOS File Functions: https://psx-spx.consoledev.net/ps1/kernelbios/file-functions/ .
+
+#### 7.34.2 Relation to the documented firstfile2 FCB bug
+
+The PSX-SPX BIOS documentation records a specific `firstfile2/nextfile` defect:
+
+- On the first `firstfile2` call, the BIOS searches for a free FCB and uses it as the search FCB.
+- It does not mark that FCB as allocated.
+- It remembers the selected search FCB; subsequent searches may continue using the same FCB without checking whether another file operation has since claimed it.
+- Therefore another file function can accidentally allocate/use the same still-free FCB during directory enumeration.
+
+Reference: PSX-SPX, BIOS File Functions, `B(42h) firstfile2` notes: https://psx-spx.consoledev.net/ps1/kernelbios/file-functions/ . The same defect is summarized in the PlayStation Wiki BIOS File I/O reference: https://psx.wiki/system/bios/file-io/ .
+
+#### 7.34.3 Confirmed fact versus inferred purpose
+
+**Confirmed from the original EXE:**
+- DCB+0x34 for the path-selected device is temporarily replaced by trampoline 0x8005283C during B(42h) `firstfile2`.
+- The trampoline receives the FCB pointer in A0, reads FCB+0, and writes status/access mode 1 only when it was zero.
+- It restores the original DCB+0x34 pointer and chains that original device `firstfile` callback with the same A0/A1/A2 arguments.
+
+**Inferred from the documented BIOS defect:**
+- The conditional 0→1 write is a workaround that reserves the `firstfile2` search FCB so normal file operations do not mistake it for a free FCB while a directory search is active. The code action matches the BIOS bug exactly, but the EXE contains no explanatory symbol/comment proving programmer intent.
+- The write uses the BIOS read access mode value (1), which makes the FCB non-free while preserving the original firstfile call.
+
+**Open:**
+- The exact runtime FCB index chosen by the BIOS, the actual DCB firstfile function pointer for the active device, and whether every BIOS revision used by the game has the same firstfile2 defect. These require runtime/BIOS-version evidence and are not encoded as constants in the game EXE.
+

@@ -4590,7 +4590,7 @@ Local full-original integration was also rerun: one variable-length ID482 string
 - **Supersedes the previous non-equality interpretation.** The actual words at 0x80052754 and 0x800527FC are 0x1040000A and 0x1040FFE5, both BEQ zero. Helper 0x800405F0 returns zero for equal strings; therefore these two branches select the matching DCB name.
 - 0x800526A0 saves the matching record's +0x34 firstfile pointer to 0x8007BCC8, then in the second pass temporarily writes trampoline 0x8005283C into that same record's +0x34 slot before calling BIOS B(42h) firstfile2.
 - In 0x8005283C, branch word 0x14400003 at 0x800528DC is BNE: non-equal names continue the scan; equality restores the saved original +0x34 pointer at 0x800528E8. The trampoline then calls that original pointer at 0x80052910 with A0/A1/A2 preserved, after setting the FCB first dword to 1 if it was zero.
-- This is a temporary hook on the matching device DCB, not a fallback on a nonmatching record. Actual runtime DCB callback value is BIOS-populated and not a fixed EXE pointer; FCB first-dword semantics remain open.
+- This is a temporary hook on the matching device DCB, not a fallback on a nonmatching record. Actual runtime DCB callback value is BIOS-populated and not a fixed EXE pointer; FCB+0 is identified as status; the conditional write's anti-reuse purpose is inferred in audit §7.34.
 - InitCARD2 → StartCARD2 → _bu_init evidence remains valid at 0x80052B84; startup callers are 0x80012B8C and 0x80012D20 with A0=1.
 - **Next:** trace the FCB first-dword contract only if direct evidence is available; continue public status mapping and the independent 0x8005254C invocation-path search. Progress remains 75.5% overall / 70.8% VAB-SEQ. No glyph/font files changed.
 
@@ -9186,7 +9186,7 @@ Local full-original integration was also rerun: one variable-length ID482 string
 - **Supersedes the previous non-equality interpretation.** The actual words at 0x80052754 and 0x800527FC are 0x1040000A and 0x1040FFE5, both BEQ zero. Helper 0x800405F0 returns zero for equal strings; therefore these two branches select the matching DCB name.
 - 0x800526A0 saves the matching record's +0x34 firstfile pointer to 0x8007BCC8, then in the second pass temporarily writes trampoline 0x8005283C into that same record's +0x34 slot before calling BIOS B(42h) firstfile2.
 - In 0x8005283C, branch word 0x14400003 at 0x800528DC is BNE: non-equal names continue the scan; equality restores the saved original +0x34 pointer at 0x800528E8. The trampoline then calls that original pointer at 0x80052910 with A0/A1/A2 preserved, after setting the FCB first dword to 1 if it was zero.
-- This is a temporary hook on the matching device DCB, not a fallback on a nonmatching record. Actual runtime DCB callback value is BIOS-populated and not a fixed EXE pointer; FCB first-dword semantics remain open.
+- This is a temporary hook on the matching device DCB, not a fallback on a nonmatching record. Actual runtime DCB callback value is BIOS-populated and not a fixed EXE pointer; FCB+0 is identified as status; the conditional write's anti-reuse purpose is inferred in audit §7.34.
 - InitCARD2 → StartCARD2 → _bu_init evidence remains valid at 0x80052B84; startup callers are 0x80012B8C and 0x80012D20 with A0=1.
 - **Next:** trace the FCB first-dword contract only if direct evidence is available; continue public status mapping and the independent 0x8005254C invocation-path search. Progress remains 75.5% overall / 70.8% VAB-SEQ. No glyph/font files changed.
 
@@ -9221,4 +9221,17 @@ Local full-original integration was also rerun: one variable-length ID482 string
 - 0x80050F7C waits for tag zero. Read/write and other public workers reject start while nonzero. Pump 0x8005254C passes saved tag and saved status values by value as callback A0/A1 before clearing the fields.
 - Tag semantics are bounded to the callback enqueue/body map in audit §7.33; do not invent higher-level names for tags 1,2,5,6.
 - **Next:** resolve application-level callback contracts and preserve the separate open question of who actually invokes 0x8005254C. No glyph/font assets changed.
+
+
+
+## 2026-12-11 handoff — FCB status and firstfile2 workaround
+
+- Original EXE 0x80052864 reads the FCB's first dword; 0x8005286C leaves any nonzero value unchanged, otherwise 0x80052874/0x80052878 writes status/access mode 1.
+- BIOS FCB schema: +0 is status (0=free, nonzero=access mode); access value 1 is read mode. FCB records are 0x2C bytes. Source: https://psx-spx.consoledev.net/ps1/kernelbios/control-blocks/.
+- BIOS firstfile2 bug: it selects a free FCB for its search but does not mark it allocated, then retains that FCB for subsequent nextfile operations. Other file operations can accidentally reuse it. Source: https://psx-spx.consoledev.net/ps1/kernelbios/file-functions/.
+- **Confirmed:** trampoline 0x8005283C marks a zero-status search FCB as status 1 before restoring and chaining the original DCB+0x34 firstfile callback.
+- **Inferred:** the conditional write reserves the search FCB to avoid collision with concurrent file operations. This is strongly consistent with the documented BIOS bug; the binary does not state the intent in a comment/symbol.
+- **Open:** exact runtime FCB index, actual active DCB firstfile pointer, BIOS-revision behavior, and the separate 0x8005254C invocation path.
+- Progress remains 75.5% overall / 70.8% VAB-SEQ. No font/glyph files or atlases changed.
+- **Next:** continue status/return mapping and the independent bounded search for the completion pump scheduler.
 
