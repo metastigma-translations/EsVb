@@ -9372,3 +9372,15 @@ Local full-original integration was also rerun: one variable-length ID482 string
 - Renderer handling of %% emits one visible %; codepoint 0x25 uses a nonblank existing ID7 tile at UV (40,184). Preserve it.
 - The 52 direct-call inventory is complete for direct JALs. All discovered dynamic text sources are currently stat labels and AP/TP/HP, not names.
 - **Next:** inspect function/state ownership of 0x80079BF0 (NOW LOADING) and categorize the other callsite clusters; establish actual Russian translation strings/abbreviations before assigning Cyrillic tiles.
+
+
+## 2026-12-12 handoff — Russian uppercase Resource-7 atlas draft
+
+- Latest main was verified after status update: 9e9479e0f5c46a73d8afb5a94a95a3fe15283ade.
+- All 52 direct JAL calls to Resource-1 renderer 0x80081060 are listed in tools/font/BATTLE_ASCII_RENDERER_CALLS.csv. The only %s data is the six-entry stat-label table BAS/POW/DEX/AGL/DEF/WEP; the separate indirect loop is AP/TP/HP. %% emits the existing percent glyph.
+- Translation draft is in tools/font/BATTLE_RU_TRANSLATION_DRAFT.csv. Current selected glyph union is exactly 20 uppercase letters: А В Г Д Е Ж З И К Л М Н О П Р С Т У Щ Я.
+- Byte map is tools/font/BATTLE_RU_GLYPH_MAP.csv. It assigns only free printable ASCII tile IDs; do not encode these strings as CP1251. The builder is tools/font/build_battle_ru_atlas.py.
+- Atlas technical details and source references: docs/BATTLE_RU_UPPERCASE_ATLAS_DRAFT_2026-12-12.md. Draft Resource-7 SHA-256: 35f6e496c37218c1a7a27058e6281454acc3fb85ca5d2fd5b54c0c059ae656bf.
+- The atlas binary and visual previews are prepared as a separate user artifact. Original files remain untouched; EPICA has not been repacked and EXE/Resource-1 strings have not been patched.
+- Translation is not yet approved: specifically AP→ОД, HP→ОЖ, TP→ТП, ST→КАМ, H→В, HIT→ПОП and menu headings should be checked against the user's chosen glossary and rendered width. ST is Stone per the manual; H is terrain altitude. NOW LOADING shares the renderer but is not battle-only confirmed.
+- Next: run the committed builder against original 0007.bin, compare output hash to the draft package, then integrate only after wording is settled. Preserve format tokens and all original active ASCII. Pack/unpack Resource 1 and Resource 7 with the existing EPICA tool and verify every untouched resource byte-for-byte before emulator testing.
