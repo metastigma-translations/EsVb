@@ -10,7 +10,7 @@ if not exist "EPICA_work\manifest.json" (
   pause
   exit /b 1
 )
-for %%D in (dumps_A dumps_B dumps_C) do (
+for %%D in (dumps_A dumps_B dumps_C dumps_D_fragments) do (
   if exist "%%D" (
     echo ERROR: папка %%D уже существует. Переименуй старые дампы.
     pause
@@ -41,7 +41,11 @@ if errorlevel 1 goto :fail
 echo === Дамп C: nested LE32/LE16 ===
 %PY% "tools\japanese\jp_text_tool.py" dump-nested-le16-range --workdir "EPICA_work" --output-dir "dumps_C"
 if errorlevel 1 goto :fail
-echo OK: созданы dumps_A, dumps_B, dumps_C. Редактируй только translation.
+echo === Дамп D: фрагменты смешанных японских скриптов ID481-487 ===
+%PY% "tools\\japanese\\dump_jp_fragments.py" --workdir "EPICA_work" --output-dir "dumps_D_fragments" --start 481 --end 487 --context-bytes 12
+if errorlevel 1 goto :fail
+echo OK: созданы dumps_A, dumps_B, dumps_C и dumps_D_fragments.
+echo D — только read-only кандидаты CP932, не готовые строки и не для вставки.
 pause
 exit /b 0
 :fail
