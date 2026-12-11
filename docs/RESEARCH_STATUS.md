@@ -5084,3 +5084,18 @@ The previous open item concerning the writer of `0x8006BCA8` is closed by the or
 - **Open:** parent-state ownership of the wider caller groups, including the NOW LOADING call at 0x80079BF0; final Russian translation labels and resulting Cyrillic union remain to be established.
 - No EXE/EPICA/font/atlas pixels changed. Overall research percentage unchanged.
 - **Next:** map the parent function/state for 0x80079BF0 and the remaining renderer caller groups; then construct a translation-first string inventory with width constraints.
+
+
+## 2026-12-12 checkpoint — uppercase Russian Resource-7 atlas draft prepared
+
+- Completed a full direct-call audit of Resource-1 ASCII renderer 0x80081060: 52 direct JAL callsites; a scan of all 703 unpacked resources found those matching instructions only in Resource 1.
+- Resolved dynamic text sources: %s selects BAS/POW/DEX/AGL/DEF/WEP from six pointers at 0x8009763C; the indirect loop at 0x8007C5E0 iterates exactly AP/TP/HP at 0x80097738. %% emits one visible percent; original % tile is preserved.
+- Recovered source text strings and formats into tools/font/BATTLE_ASCII_RENDERER_CALLS.csv; proposed Russian translations into tools/font/BATTLE_RU_TRANSLATION_DRAFT.csv.
+- Built a separate uppercase-only Resource-7 draft with 20 required letters: А В Г Д Е Ж З И К Л М Н О П Р С Т У Щ Я. No lowercase and no Ё are needed in the current draft. Exact one-byte IDs and UV positions are in tools/font/BATTLE_RU_GLYPH_MAP.csv.
+- Custom game-text aliases use unused printable ASCII IDs; CP1251 C0–FF must not be written directly into this renderer's strings. The 20 assigned IDs were verified unused by the complete recovered text/format inventory.
+- Added deterministic builder tools/font/build_battle_ru_atlas.py, which rejects any source ID7 other than the verified original SHA-256 and preserves all non-target 4bpp nibbles.
+- Draft Resource-7 binary: 26,400 bytes; SHA-256 35f6e496c37218c1a7a27058e6281454acc3fb85ca5d2fd5b54c0c059ae656bf. The target footprint is 20×32=640 bytes; 423 byte values / 718 4bpp nibbles differ. All nibbles outside target cells were verified unchanged.
+- Translation terms remain draft/unapproved. ST is identified as Stone and H as terrain altitude from the English manual; the proposed abbreviations (КАМ, В, ОД, ОЖ, ТП, ПОП etc.) need in-game width/appearance review. NOW LOADING uses the same renderer but is not confirmed as battle-only.
+- No source EXE, original EPICA, original ID7, Resource 1, code path, or translation strings were patched. No EPICA repack or emulator test was performed.
+- Technical record: docs/BATTLE_RU_UPPERCASE_ATLAS_DRAFT_2026-12-12.md. Overall research percentage unchanged; do not change unrelated aggregate/VAB-SEQ metrics.
+- Next: review/approve translation wording, then patch translated Resource-1 byte strings using the custom map; preserve formats, pack Resource 1 and Resource 7, round-trip verify, and test rendered layouts in emulator.
