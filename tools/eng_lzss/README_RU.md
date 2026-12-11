@@ -6,10 +6,10 @@
 
 После извлечения архива с файлами LZSS_FILES выполни из корня репозитория:
 
-\`\`\`bat
+```bat
 py -3 tools\eng_lzss\eng_lzss_tool.py decode LZSS_FILES -o ENG_DECODED --reference-dir LZSS_FILES
 py -3 tools\eng_lzss\eng_lzss_tool.py dump ENG_DECODED -o ENG_DUMPS
-\`\`\`
+```
 
 Первая команда декодирует .lzss и сверяет результат с соседним .dec, если он имеется. Вторая создаёт JSON и TXT для текстовых записей и сводный CSV.
 
