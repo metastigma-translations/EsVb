@@ -546,3 +546,6 @@ The previous dump_jp_fragments.py / dumps_D_fragments route was removed. It must
 ### Remaining open work
 
 The inner LZSS layer and Japanese dialogue extraction are now decoded. The script command grammar and a safe reverse builder for changed text segments are not yet implemented. IDs481–487 remain read-only for insertion until command opcodes, non-text payloads, and pointer/segment update rules are understood. The existing A/B/C inserters were not changed.
+### Standard workflow coverage update
+
+The final Windows `04_DUMP_ALL_TEXT.bat` now invokes `dump_lzss_dialogue.py --all-resource-lzss`; its `dumps_D_lzss_dialogue` output therefore covers all 192 resources passing the inner-LZSS checks. The measured result on the original Japanese image is 16,349 Japanese text runs. For a focused dump of 481–487 only, use `--start 481 --end 487`; that selection yields 892 runs.
