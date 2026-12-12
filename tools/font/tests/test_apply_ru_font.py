@@ -182,7 +182,7 @@ class ProportionalRussianFontTests(unittest.TestCase):
 
         pixels = make_pixels(self.map_rows)
         for row in self.punctuation_rows:
-            if row["char"] not in ("　", "―"):
+            if row["char"] != "　":
                 x = int(row["sheet_col"]) * 16 + 2
                 y = int(row["sheet_row"]) * 20 + 2
                 pixels[y][x] = (255, 255, 255)
@@ -199,7 +199,16 @@ class ProportionalRussianFontTests(unittest.TestCase):
         start = 0x3818 + 9 * 26
         self.assertEqual(patched[start:start + 26], patcher.glyph_bytes(pixels, exclamation))
         self.assertGreater(sum(patched[start:start + 26]), 0)
-        self.assertEqual((glyph_count, metric_count, lookup_count), (20, 22, 1))
+
+        # The supplied BMP cell at row 7 / col 10 is the short 6px dash.
+        # It must replace the old long Japanese horizontal-bar art in GID 14.
+        dash = next(row for row in self.punctuation_rows if row["char"] == "―")
+        dash_start = 0x3818 + 14 * 26
+        self.assertEqual((int(dash["sheet_row"]), int(dash["sheet_col"])), (7, 10))
+        self.assertEqual(patched[dash_start:dash_start + 26], patcher.glyph_bytes(pixels, dash))
+        self.assertNotEqual(patched[dash_start:dash_start + 26], cyrillic_font[dash_start:dash_start + 26])
+
+        self.assertEqual((glyph_count, metric_count, lookup_count), (21, 22, 1))
 
     def test_exe_patch_changes_only_the_two_immediate_bytes(self):
         exe_size = value("EXE_SIZE", "EXPECTED_EXE_SIZE")
