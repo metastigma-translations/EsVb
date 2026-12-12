@@ -3,22 +3,10 @@ name: Package complete Russian font build kit
 on:
   push:
     paths:
-      - "tools/font/apply_ru_font.py"
-      - "tools/font/patch_epica_dash_bitmap.py"
-      - "tools/font/patch_epica_marker_slots.py"
-      - "tools/font/patch_ru_exe.py"
-      - "tools/font/*.bat"
-      - "tools/font/*.csv"
-      - "tools/font/RU_88_GLYPHS_EDITED.bmp"
-      - "tools/font/README_PROPORTIONAL_RU.md"
-      - "tools/font/START_HERE_RU.txt"
-      - "tools/font/tests/**"
-      - "tools/japanese/patch_ascii_compat.py"
-      - "tools/japanese/lzss_nested_text.py"
-      - "tools/japanese/tests/test_ascii_compat.py"
-      - "tools/japanese/tests/test_lzss_nested_pipeline.py"
+      - "tools/font/**"
+      - "tools/epica/**"
+      - "tools/japanese/**"
       - "tools/windows/**"
-      - "tools/EPICA_Unpacker.zip"
       - "tools/Japanese_Text_Tools_0.4.0.zip"
       - "docs/RUSSIAN_FONT_SUPPORT.md"
       - ".github/workflows/package-russian-font-kit.yml"
@@ -32,45 +20,126 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: "3.11"
+
+      - name: Validate and extract Japanese text tool archive
+        shell: bash
+        run: |
+          set -euo pipefail
+          python - <<'PY'
+          from pathlib import Path, PurePosixPath
+          from zipfile import ZipFile
+
+          archive = Path("tools/Japanese_Text_Tools_0.4.0.zip")
+          with ZipFile(archive) as zf:
+              damaged = zf.testzip()
+              if damaged:
+                  raise SystemExit(f"Japanese tools ZIP CRC error: {damaged}")
+              matches = [n for n in zf.namelist()
+                         if PurePosixPath(n.replace("\\\\", "/")).name == "jp_text_tool.py"]
+              if len(matches) != 1:
+                  raise SystemExit(f"Expected exactly one jp_text_tool.py in archive, found: {matches}")
+              target = Path("tools/japanese/jp_text_tool.py")
+              target.parent.mkdir(parents=True, exist_ok=True)
+              target.write_bytes(zf.read(matches[0]))
+              print(f"ZIP OK: {len(zf.namelist())} entries; extracted {matches[0]} -> {target}")
+          PY
+          python tools/japanese/patch_ascii_compat.py
+
+      - name: Verify the two original font BAT files
+        shell: bash
+        run: |
+          set -euo pipefail
+          python - <<'PY'
+          from pathlib import Path
+          folder = Path("tools/font")
+          bats = sorted(p.name for p in folder.glob("*.bat"))
+          expected = ["APPLY_RU_FONT.bat", "PREPARE_RU_FONT.bat"]
+          if bats != expected:
+              raise SystemExit(f"Expected exactly {expected}, found {bats}")
+          for name in expected:
+              data = (folder / name).read_bytes()
+              if b"\\r\\n" not in data or data.replace(b"\\r\\n", b"").find(b"\\n") >= 0:
+                  raise SystemExit(f"{name}: Windows CRLF line endings are missing or mixed")
+              print(f"CRLF OK: {name} ({data.count(b'\\r\\n')} lines)")
+          PY
+
+      - name: Build verified EPICA texture helper
+        run: python tools/epica/build_epica_texture_tool.py
+
       - name: Run font patcher tests
         run: python -m unittest discover -s tools/font/tests -v
-      - name: Run punctuation encoder tests
-        run: python -m unittest discover -s tools/japanese/tests -p "test_ascii_compat.py" -v
+
+      - name: Run EPICA unpacker and texture tests
+        run: python -m unittest discover -s tools/epica/tests -v
+
+      - name: Run all Japanese text and nested-LZSS tests
+        run: python -m unittest discover -s tools/japanese/tests -v
+
       - name: Check Python source syntax
+        shell: bash
         run: |
-          python -m py_compile tools/font/apply_ru_font.py
-          python -m py_compile tools/font/patch_epica_dash_bitmap.py
-          python -m py_compile tools/font/patch_epica_marker_slots.py
-          python -m py_compile tools/font/patch_ru_exe.py
-          python -m py_compile tools/japanese/patch_ascii_compat.py
-      - name: Assemble complete build kit
+          set -euo pipefail
+          python - <<'PY'
+          from pathlib import Path
+          import py_compile
+          roots = [Path("tools/font"), Path("tools/epica"), Path("tools/japanese"), Path("tools/windows")]
+          files = sorted(p for root in roots for p in root.rglob("*.py"))
+          for path in files:
+              py_compile.compile(str(path), doraise=True)
+          print(f"Python syntax OK: {len(files)} source files")
+          PY
+
+      - name: Assemble and verify complete build kit
         shell: bash
         run: |
           set -euo pipefail
           ROOT="dist/EsVb_RU_FULL_BUILD_KIT"
-          mkdir -p "$ROOT/tools/font/tests" "$ROOT/tools/japanese/tests" "$ROOT/tools/windows" "$ROOT/tools" "$ROOT/docs"
-          cp tools/font/apply_ru_font.py "$ROOT/tools/font/"
-          cp tools/font/patch_epica_dash_bitmap.py "$ROOT/tools/font/"
-          cp tools/font/patch_epica_marker_slots.py "$ROOT/tools/font/"
-          cp tools/font/patch_ru_exe.py "$ROOT/tools/font/"
-          cp tools/font/APPLY_RU_FONT.bat "$ROOT/tools/font/"
-          cp tools/font/PREPARE_RU_FONT.bat "$ROOT/tools/font/"
-          cp tools/font/RU_88_GLYPHS_EDITED.bmp "$ROOT/tools/font/"
-          cp tools/font/RU_CP932_66_insert_map.csv "$ROOT/tools/font/"
-          cp tools/font/RU_CP932_88_metrics.csv "$ROOT/tools/font/"
-          cp tools/font/RU_CP932_punctuation_map.csv "$ROOT/tools/font/"
-          cp tools/font/README_PROPORTIONAL_RU.md "$ROOT/tools/font/"
-          cp tools/font/tests/test_apply_ru_font.py "$ROOT/tools/font/tests/"
-          cp tools/japanese/patch_ascii_compat.py "$ROOT/tools/japanese/"
-          cp tools/japanese/lzss_nested_text.py "$ROOT/tools/japanese/"
-          cp tools/japanese/tests/test_ascii_compat.py "$ROOT/tools/japanese/tests/"
-          cp tools/japanese/tests/test_lzss_nested_pipeline.py "$ROOT/tools/japanese/tests/"
-          cp tools/windows/*.bat "$ROOT/tools/windows/"
-          cp tools/windows/README_RU.md "$ROOT/tools/windows/"
-          cp tools/EPICA_Unpacker.zip tools/Japanese_Text_Tools_0.4.0.zip "$ROOT/tools/"
+          mkdir -p "$ROOT/tools" "$ROOT/docs"
+          cp -R tools/font "$ROOT/tools/"
+          cp -R tools/epica "$ROOT/tools/"
+          cp -R tools/japanese "$ROOT/tools/"
+          cp -R tools/windows "$ROOT/tools/"
+          cp tools/Japanese_Text_Tools_0.4.0.zip "$ROOT/tools/"
           cp docs/RUSSIAN_FONT_SUPPORT.md "$ROOT/docs/"
-          cp tools/font/START_HERE_RU.txt "$ROOT/"
-          sha256sum "$ROOT/tools/font/RU_88_GLYPHS_EDITED.bmp" > "$ROOT/tools/font/RU_88_GLYPHS_EDITED.bmp.sha256"
+
+          python - <<'PY'
+          from pathlib import Path
+          import csv, hashlib, struct
+          root = Path("dist/EsVb_RU_FULL_BUILD_KIT")
+          font = root / "tools/font"
+          bats = sorted(p.name for p in font.glob("*.bat"))
+          if bats != ["APPLY_RU_FONT.bat", "PREPARE_RU_FONT.bat"]:
+              raise SystemExit(f"Unexpected font BAT set: {bats}")
+          for name in bats:
+              data = (font / name).read_bytes()
+              if b"\\r\\n" not in data or data.replace(b"\\r\\n", b"").find(b"\\n") >= 0:
+                  raise SystemExit(f"Invalid Windows line endings in {name}")
+          epica_tool = root / "tools/epica/epica_tool.py"
+          inner_lzss = root / "tools/epica/unpack_resource_lzss.py"
+          jp_tool = root / "tools/japanese/jp_text_tool.py"
+          if not all(p.is_file() for p in (epica_tool, inner_lzss, jp_tool)):
+              raise SystemExit("Missing a directly bundled EPICA or Japanese source tool")
+          metrics = list(csv.DictReader((font / "RU_CP932_88_metrics.csv").open(encoding="utf-8-sig", newline="")))
+          if len(metrics) != 88:
+              raise SystemExit(f"Expected 88 metrics rows, got {len(metrics)}")
+          bmp = (font / "RU_88_GLYPHS_EDITED.bmp").read_bytes()
+          if bmp[:2] != b"BM" or struct.unpack_from("<ii", bmp, 18) != (176, 160) or struct.unpack_from("<H", bmp, 28)[0] != 24:
+              raise SystemExit("BMP header is not the expected 176x160x24 source sheet")
+          bmp_sha = hashlib.sha256(bmp).hexdigest()
+          (font / "RU_88_GLYPHS_EDITED.bmp.sha256").write_text(
+              f"{bmp_sha}  RU_88_GLYPHS_EDITED.bmp\\n", encoding="ascii")
+          if (root / "tools/EPICA_Unpacker.zip").exists():
+              raise SystemExit("Corrupt EPICA_Unpacker.zip must not be included")
+          guide = (font / "START_HERE_RU.txt").read_text(encoding="utf-8")
+          if "ровно два" not in guide.lower() and "РЕАЛЬНО ДВА" not in guide:
+              raise SystemExit("START_HERE guide does not state the two-BAT workflow")
+          print(f"Build kit OK: {sum(1 for p in root.rglob('*') if p.is_file())} files")
+          print(f"Font BATs: {bats}")
+          print(f"BMP SHA-256: {bmp_sha}")
+          print(f"88 metrics rows: {len(metrics)}")
+          print("EPICA source unpacker and Japanese inserter are bundled directly.")
+          PY
+
       - name: Upload full build kit
         uses: actions/upload-artifact@v4
         with:
@@ -78,3 +147,51 @@ jobs:
           path: dist/EsVb_RU_FULL_BUILD_KIT/
           if-no-files-found: error
           retention-days: 30
+
+  windows-smoke:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+
+      - name: Test Windows PREPARE_TOOLS ZIP extraction and marker install
+        shell: pwsh
+        run: |
+          $out = & cmd.exe /d /c 'tools\windows\PREPARE_TOOLS.bat <NUL' 2>&1
+          $code = $LASTEXITCODE
+          $out | ForEach-Object { Write-Host $_ }
+          if ($code -ne 0) { throw "PREPARE_TOOLS.bat failed with exit code $code" }
+          if (!(Test-Path 'tools\japanese\jp_text_tool.py')) { throw 'jp_text_tool.py was not extracted' }
+          if ($out -match 'is not recognized|The system cannot find the path specified') {
+            throw 'CMD parsed a broken command or path'
+          }
+
+      - name: Test the two font BAT files parse correctly under CMD
+        shell: pwsh
+        run: |
+          $fontBats = @(Get-ChildItem 'tools\font' -Filter '*.bat' | ForEach-Object { $_.Name } | Sort-Object)
+          $expected = @('APPLY_RU_FONT.bat', 'PREPARE_RU_FONT.bat')
+          if (Compare-Object $expected $fontBats) { throw "Unexpected font BAT set: $fontBats" }
+          foreach ($name in $expected) {
+            $bytes = [IO.File]::ReadAllBytes((Join-Path 'tools\font' $name))
+            $crlf = 0
+            $bareLf = 0
+            for ($i = 0; $i -lt $bytes.Length; $i++) {
+              if ($bytes[$i] -eq 10) {
+                if ($i -gt 0 -and $bytes[$i-1] -eq 13) { $crlf++ } else { $bareLf++ }
+              }
+            }
+            if ($crlf -eq 0 -or $bareLf -ne 0) { throw "$name has invalid line endings" }
+            $output = & cmd.exe /d /c "tools\font\$name <NUL" 2>&1
+            $exitCode = $LASTEXITCODE
+            $joined = ($output | Out-String)
+            if ($joined -match 'is not recognized|The system cannot find the path specified') {
+              throw "$name was split into invalid CMD commands"
+            }
+            if ($exitCode -ne 1 -or $joined -notmatch 'ERROR:') {
+              throw "$name did not stop cleanly at the expected missing original EPICA.BIN guard"
+            }
+            Write-Host "$name CMD parse OK; CRLF=$crlf"
+          }
