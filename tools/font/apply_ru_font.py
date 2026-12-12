@@ -541,6 +541,7 @@ def main():
     ap.add_argument("--output", default="EPICA_RU.BIN")
     ap.add_argument("--checkdir", default="EPICA_RU_check")
     ap.add_argument("--out-exe", default="SLPS_014.65_RU")
+    ap.add_argument("--overlay-only", action="store_true", help="prepare the patched ID5 and EXE for parallel merge by 05_INSERT_ALL_AND_PACK.bat; defer EPICA packing")
     a = ap.parse_args()
 
     workdir, base, exe = Path(a.workdir).resolve(), Path(a.base).resolve(), Path(a.exe).resolve()
@@ -554,7 +555,8 @@ def main():
               sheet, metrics_file, epica_tool, map_file, punctuation_map_file):
         if not p.is_file():
             raise FileNotFoundError(p)
-    if any(p.exists() for p in (outdir, output, checkdir, out_exe)):
+    output_paths = (outdir, out_exe) if a.overlay_only else (outdir, output, checkdir, out_exe)
+    if any(p.exists() for p in output_paths):
         raise FileExistsError("An output path exists; choose new names. Originals are never overwritten.")
     manifest = json.loads((workdir / "manifest.json").read_text(encoding="utf-8"))
     base_bytes = base.read_bytes()
@@ -596,6 +598,34 @@ def main():
     try:
         shutil.copytree(workdir, outdir)
         (outdir / "resources/0005.bin").write_bytes(patched_id5)
+        if a.overlay_only:
+            # This marker is written last. The text inserter waits for it before
+            # merging ID5, so it can never consume a partially-written overlay.
+            out_exe.write_bytes(exe_bytes)
+            overlay_manifest = {
+                "format": "EsVb Russian font overlay",
+                "version": 1,
+                "resource_id": 5,
+                "source_epica_sha256": sha(base_bytes),
+                "source_id5_sha256": ID5_SHA,
+                "patched_id5_sha256": sha(patched_id5),
+                "patched_exe_sha256": sha(exe_bytes),
+                "sheet_sha256": sha(sheet.read_bytes()),
+                "metrics_sha256": sha(metrics_file.read_bytes()),
+            }
+            (outdir / "ru_font_patch.json").write_text(
+                json.dumps(overlay_manifest, ensure_ascii=False, indent=2) + "\n",
+                encoding="utf-8",
+            )
+            print("SUCCESS: Russian ID5 overlay and patched EXE are ready.")
+            print(f"Overlay: {outdir / 'resources/0005.bin'}")
+            print(f"Ready marker: {outdir / 'ru_font_patch.json'}")
+            print("EPICA packing is deferred; 05_INSERT_ALL_AND_PACK.bat merges this ID5 into the translated resource tree.")
+            print(f"ID5 SHA-256: {sha(patched_id5)}")
+            print(f"EXE SHA-256: {sha(exe_bytes)}")
+            print("Original EPICA, EXE and source work directory were not modified.")
+            return
+
         subprocess.run([sys.executable, str(epica_tool), "pack", str(outdir),
                         "-o", str(output), "--base", str(base)], check=True)
         subprocess.run([sys.executable, str(epica_tool), "unpack", str(output),
@@ -608,9 +638,9 @@ def main():
         # All output paths were proven absent above, so cleanup cannot remove user data.
         if outdir.exists():
             shutil.rmtree(outdir)
-        if checkdir.exists():
+        if not a.overlay_only and checkdir.exists():
             shutil.rmtree(checkdir)
-        for partial in (output, out_exe):
+        for partial in ((out_exe,) if a.overlay_only else (output, out_exe)):
             if partial.exists():
                 partial.unlink()
         raise
