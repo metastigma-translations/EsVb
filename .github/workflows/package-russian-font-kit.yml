@@ -84,6 +84,18 @@ jobs:
           cp -R tools/windows "$ROOT/tools/"
           cp docs/RUSSIAN_FONT_SUPPORT.md "$ROOT/docs/"
 
+          # Normalize all delivered Windows command scripts to CRLF.
+          python - <<'PY'
+          from pathlib import Path
+          root = Path("dist/EsVb_RU_FULL_BUILD_KIT")
+          bats = sorted(root.rglob("*.bat"))
+          for path in bats:
+              raw = path.read_bytes()
+              normalized = raw.replace(b"\\r\\n", b"\\n").replace(b"\\r", b"\\n")
+              path.write_bytes(normalized.replace(b"\\n", b"\\r\\n"))
+          print(f"Normalized Windows line endings in {len(bats)} BAT files")
+          PY
+
           python - <<'PY'
           from pathlib import Path
           import csv, hashlib, struct
@@ -92,10 +104,11 @@ jobs:
           bats = sorted(p.name for p in font.glob("*.bat"))
           if bats != ["APPLY_RU_FONT.bat", "PREPARE_RU_FONT.bat"]:
               raise SystemExit(f"Unexpected font BAT set: {bats}")
-          for name in bats:
-              data = (font / name).read_bytes()
+          all_bats = sorted(root.rglob("*.bat"))
+          for path in all_bats:
+              data = path.read_bytes()
               if b"\\r\\n" not in data or data.replace(b"\\r\\n", b"").find(b"\\n") >= 0:
-                  raise SystemExit(f"Invalid Windows line endings in {name}")
+                  raise SystemExit(f"Invalid Windows line endings in {path.relative_to(root)}")
           epica_tool = root / "tools/epica/epica_tool.py"
           inner_lzss = root / "tools/epica/unpack_resource_lzss.py"
           jp_tool = root / "tools/japanese/jp_text_tool.py"
@@ -120,6 +133,7 @@ jobs:
               raise SystemExit("START_HERE guide does not state the two-BAT workflow")
           print(f"Build kit OK: {sum(1 for p in root.rglob('*') if p.is_file())} files")
           print(f"Font BATs: {bats}")
+          print(f"All BATs with valid CRLF: {len(all_bats)}")
           print(f"BMP SHA-256: {bmp_sha}")
           print(f"88 metrics rows: {len(metrics)}")
           print("EPICA source unpacker and Japanese inserter are bundled directly.")
