@@ -636,3 +636,16 @@ On the original EPICA.BIN, the structured D inserter was used to replace the fir
 Full post-pack verification: 192 inner-LZSS resources, 4,220 structured records, one translated record verified. Only resource 482 changed. Test output container size is 46,120,960 bytes; SHA-256 `09c7248c6ac9dd6cc8b8763b023658d3d29cbc5d4ae750828ca012b80e34b4d2`.
 
 Encoding limitation: CP932 encodes the 66 Cyrillic letters including Ё/ё, but not every typographic punctuation character. The trial with U+00AB `«` was correctly rejected by strict CP932 encoding; ASCII quotes/periods or already-supported game punctuation must be used unless another explicit mapping is implemented. Successful byte insertion does not mean Russian glyphs are rendered: the original ID5 lookup still maps these 66 indices to blank glyph 0 until the bitmap/lookup patch is applied.
+
+
+## 18. 2026-12-12 correction — independent custom punctuation paths
+
+The previous V15 EXE changed only the metric-threshold instruction at file offset `0xF82C`. It left the original ASCII single-byte remap table unchanged, so literal ASCII hyphen `-` continued to resolve through the original CP932 `81 7C` entry. The corrected EXE also changes table entry 5 at PS-X file offset `0x4B0D2` from `81 7C` to `84 B2`. This is a separate two-byte data edit; four EXE bytes change in total including the metric threshold.
+
+The em dash is emitted by the text packer as `84 B4`. Its target lookup is 679 → GID 14, advance 6. The ASCII hyphen marker is lookup 677 → GID 35, advance 3.
+
+The 88-row metrics file includes both 66 Cyrillic metrics and 22 custom marker aliases at indices 658–679. The previous font patcher did not consume those additional rows. The corrected full font builder reads the 88-row CSV and writes the marker aliases/advances. A separate `PATCH_EPICA_MARKER_SLOTS.bat` performs only this ID5 table update against an already assembled extended EPICA: it does not read or modify the BMP, and it preserves all other resources. This allows the earlier BMP-to-ID5 glyph artwork stage and the later lookup-alias stage to remain independent.
+
+A separate `PATCH_RU_EXE.bat` modifies only the original executable. The text packer has a separate compatibility patch that converts ordinary readable punctuation in editable translations into internal marker pairs at build time. The three outputs are independent: EPICA/resource table, EXE lookup dispatch, and packed text-bank bytes.
+
+Static regression tests cover marker values, custom lookup entries/advances, the two EXE byte ranges and the 22-character text encoder. Runtime game rendering still needs to be tested with the user's own assembled EPICA and the new EXE.
