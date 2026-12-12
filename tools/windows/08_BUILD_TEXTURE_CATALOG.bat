@@ -1,21 +1,21 @@
 @echo off
 setlocal
-cd /d "%~dp0..\\.."
+cd /d "%~dp0..\.."
 chcp 65001 >nul
 set "PY=py -3"
 py -3 --version >nul 2>nul
 if errorlevel 1 set "PY=python"
-if not exist "tools\\epica\\build_epica_texture_tool.py" (
-  echo ERROR: missing tools\\epica\\build_epica_texture_tool.py
+if not exist "tools\epica\build_epica_texture_tool.py" (
+  echo ERROR: missing tools\epica\build_epica_texture_tool.py
   pause
   exit /b 1
 )
-if not exist "tools\\epica\\epica_tool.py" (
-  echo ERROR: missing tools\\epica\\epica_tool.py
+if not exist "tools\epica\epica_tool.py" (
+  echo ERROR: missing tools\epica\epica_tool.py
   pause
   exit /b 1
 )
-if not exist "EPICA_work\\manifest.json" (
+if not exist "EPICA_work\manifest.json" (
   echo ERROR: run 02_UNPACK_EPICA.bat first
   pause
   exit /b 1
@@ -33,18 +33,18 @@ if errorlevel 1 (
   exit /b 1
 )
 echo === Verify/rebuild P2-aware graphics tool and golden fixture ===
-%PY% "tools\\epica\\build_epica_texture_tool.py"
+%PY% "tools\epica\build_epica_texture_tool.py"
 if errorlevel 1 goto :fail
 echo === Build complete 702-resource / 213-TIM / 39-image-set catalog ===
-%PY% "tools\\epica\\epica_texture_tool.pyz" prepare --workdir "EPICA_work" --epica-tool "tools\\epica\\epica_tool.py"
+%PY% "tools\epica\epica_texture_tool.pyz" prepare --workdir "EPICA_work" --epica-tool "tools\epica\epica_tool.py"
 if errorlevel 1 goto :fail
 echo === Export all standard TIM images ===
-%PY% "tools\\epica\\epica_texture_tool.pyz" export --workdir "EPICA_work" --outdir "EPICA_TEXTURES"
+%PY% "tools\epica\epica_texture_tool.pyz" export --workdir "EPICA_work" --outdir "EPICA_TEXTURES"
 if errorlevel 1 goto :fail
 echo === Export custom P0/P1/P2 graphics: 39 CLUT / 624 root tiles / 1092 P2 ===
-%PY% "tools\\epica\\epica_texture_tool.pyz" graphics-export --workdir "EPICA_work" --outdir "EPICA_GRAPHICS"
+%PY% "tools\epica\epica_texture_tool.pyz" graphics-export --workdir "EPICA_work" --outdir "EPICA_GRAPHICS"
 if errorlevel 1 goto :fail
-echo OK: catalogs in EPICA_work\\catalog; exports in EPICA_TEXTURES and EPICA_GRAPHICS.
+echo OK: catalogs in EPICA_work\catalog; exports in EPICA_TEXTURES and EPICA_GRAPHICS.
 pause
 exit /b 0
 :fail
