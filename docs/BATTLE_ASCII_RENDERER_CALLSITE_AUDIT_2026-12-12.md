@@ -210,3 +210,44 @@ The call at `0x80079BF0` is inside function entry `0x8007915C`:
 **Open:** the state-table/indirect-dispatch route that invokes `0x8007915C`, and the screen ownership of the remaining ten function groups. The known state-table entry `0x8007858C` must not be used to assume that the following function is state entry 8 without dispatch evidence.
 
 No Resource 1, Resource 7, original glyph, font, atlas, EXE, translated string, or EPICA container was modified in this checkpoint.
+
+
+## Checkpoint 6: selection fields are record indices, not state numbers
+
+### Executable address mapping used for this checkpoint
+
+The original PS-X EXE header was read before disassembly: text destination is `0x80010000`, text size is `0x54000`, and the 0x800-byte PS-X EXE header precedes the loaded text. The file offset for a code VA is therefore `0x800 + (VA - 0x80010000)`. Resource 1 remains separately mapped at `0x8006BDB8`.
+
+### Confirmed object allocation
+
+The global pointer at `0x80066628` is written in the initialization path at `0x80017530`:
+- `0x800175A4`–`0x800175B4`: request size `0x9B164`; call allocator `0x80013418` with descriptor/metadata pointer `0x80011174` in the delay slot.
+- `0x800175B8`: move returned pointer to `a0`; `0x800175C0` sets `a1=0x9B164`.
+- `0x800175C8`: call `0x800300F0`; this routine zero-fills the requested number of bytes and returns the original pointer.
+- Delay slot `0x800175CC`: store the pointer into global `0x80066628`.
+
+This establishes the source and initialization of the shared object used by Resource-1 functions in the renderer audit.
+
+### The two fields represent selected-record indices
+
+**Candidate/pending index — `object+0x178`:**
+- In EXE routine `0x8001AF04`, `s0) is loaded from global `0x80066628`, and `s1) receives the return value of `0x80080F10`.
+- At `0x8001B078`, the routine reads signed byte `s1+3` and compares it with the current `object+0x174`.
+- On the changed-selection path, the same byte is read at `0x8001B0CC`, sign-extended at `0x8001B0D8`–`0x8001B0DC`, then written as a halfword to `object+0x178) at `0x8001B0E0`.
+- The exact semantic label of the input structure's byte 3 remains open, but the code path makes it the candidate index stored in `+0x178`.
+
+**Current/committed index — `object+0x174`:**
+- In the EXE path beginning at `0x8001D4B8`, `s2) is the global object and `s0) begins at `object+0x1A2`.
+- The routine scans at most 32 entries. For each entry it calculates `object + index*0x84` and inspects fields including offsets `0x1C6`, `0x1BE`, and `0x1C2`.
+- On the selected-entry path, `0x8001D570` stores the chosen `s0) to `object+0x174`; `0x8001D574) immediately reads it and calls `0x80017C64` with that index. The delay slot at `0x8001D57C` stores the same chosen value back to `object+0x1A2`.
+
+**Consumption and record stride:**
+- Resource-1 function `0x8007915C` reads `object+0x174` and `object+0x178` at `0x80079194) and `0x80079198`. If they differ, it passes `object+0x178` as `a0` to `0x80017C64` at `0x800791B4`.
+- In `0x80017C64`, the index is multiplied by `0x84` (`(index<<5)+index), then `<<2`); the resulting record base is used to read the pointer at object offset `0x1B8), then a field at `+0x10).
+- Independent confirmation in Resource-1 function `0x8007C83C`: it reads `object+0x174` at `0x8007C88C` and `object+0x17A` at `0x8007C8A8`. Both values are independently multiplied by `0x84` and used to address two entries from the object array beginning at `+0x1A8).
+
+**Confirmed:** `+0x174`, `+0x178`, and `+0x17A` are used as record indices into per-entry structures with stride `0x84` (132 bytes). `+0x174` is written by the selected-entry scan; `+0x178` is populated from the current input structure and used as a pending/candidate index by the update function. These are not screen-state numbers.  
+**Inferred:** `+0x174` is the current selection and `+0x178` the newly requested selection; their exact UI labels and the record type still need confirmation.  
+**Open:** identify the record structure semantics and trace the upstream owner of `0x80080F10`; map the true state/screen dispatcher separately.
+
+No font, glyph, atlas, Resource 1/7, translated string, EXE, or EPICA payload was modified.

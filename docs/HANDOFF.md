@@ -9396,3 +9396,16 @@ Local full-original integration was also rerun: one variable-length ID482 string
 - User constraint for this continuation: **do not touch glyphs**. Do not run or integrate the uppercase atlas builder; do not change Resource 1, Resource 7, SCSFONT/W_FONT, atlas pixels, or translated text. Keep the existing atlas work as an unapproved, separate draft.
 - Current aggregate remains 75.5%; VAB/SEQ remains 70.8%. No denominator change.
 - **Next executable analysis:** inspect the common state-manager path that reads the shared object at `0x80066628` and dispatches the rendering/update handlers; compare the entry/argument conventions of `0x8007858C`, `0x8007915C`, and `0x8007B02C`.
+
+
+## 2026-12-12 handoff — record-selection field semantics
+
+- Latest verified parent: `39b3714408bd8afa496205c4bf2afef7f8ae1260`.
+- The EXE mapping for this checkpoint accounts for its 0x800-byte header (text at `0x80010000`, size `0x54000)); do not use raw file offsets as runtime addresses without applying the header offset.
+- **Confirmed:** global object pointer `0x80066628) is allocated in the init path at `0x80017530` (size `0x9B164`), zero-filled, then stored at `0x800175CC`.
+- **Confirmed:** `object+0x174` is a selected/current record index set by the scan near `0x8001D4B8` at `0x8001D570`; the scan handles up to 32 records with stride `0x84`.
+- **Confirmed:** `object+0x178` is the candidate index copied from byte 3 of the structure returned by `0x80080F10` in input handler `0x8001AF04` at `0x8001B0E0`.
+- **Confirmed:** Resource-1 function `0x8007915C` compares these fields and, when changed, calls `0x80017C64` with the candidate index. That helper uses the same 132-byte stride. Resource-1 function `0x8007C83C` independently indexes two records using `+0x174` and `+0x17A`.
+- This rules out interpreting `+0x174/+0x178` as state numbers. The semantic names of the records and the exact UI role remain open.
+- **Next executable analysis:** trace `0x80080F10` to its owning structure/producer; enumerate every writer/reader of `+0x174`, `+0x178`, `+0x17A`, and `+0x1A2`; then trace the actual state/screen dispatch independently.
+- User constraint remains absolute for this work: **do not touch glyphs, fonts, atlases, Resource 1/7, EXE, or translated strings**. Document/reverse-engineering work only.

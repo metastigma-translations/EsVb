@@ -5111,3 +5111,16 @@ The previous open item concerning the writer of `0x8006BCA8` is closed by the or
 - Working constraint for this continuation: do not alter glyphs, fonts, atlases, Resource 1/7, or translated strings. The committed uppercase-atlas draft remains an unapproved separate artifact and is not being integrated.
 - Aggregate research progress remains **75.5%**; VAB/SEQ remains **70.8%**. No denominator change: this checkpoint refines the existing renderer audit only.
 - No original game binary, resource payload, font, glyph, atlas, or EPICA container was changed.
+
+
+## 2026-12-12 checkpoint — object selection fields are record indices
+
+- Correctly mapped the original PS-X EXE after its 0x800-byte header: text destination `0x80010000`, text size `0x54000`; file offset = `0x800 + (VA - 0x80010000)`.
+- **Confirmed:** initializer path `0x80017530` requests a `0x9B164)-byte object from allocator `0x80013418`, zero-fills it through `0x800300F0`, and writes its pointer to global `0x80066628` in the delay slot at `0x800175CC`.
+- **Confirmed:** EXE input handler `0x8001AF04` obtains a structure from `0x80080F10`; its signed byte at offset 3 is written to global-object halfword `+0x178` at `0x8001B0E0` on the changed-selection path.
+- **Confirmed:** the selected-entry scan around `0x8001D4B8` iterates up to 32 entries, computes entry addresses with stride `0x84), and writes the chosen index to global-object `+0x174` at `0x8001D570). It then passes that index to `0x80017C64`.
+- **Confirmed:** Resource-1 function `0x8007915C` compares `+0x174) with `+0x178`; on mismatch it passes `+0x178) to `0x80017C64`. That helper scales the index by 132 bytes before reading an entry via object offset `+0x1B8).
+- **Independent confirmation:** Resource-1 function `0x8007C83C` uses `+0x174) and `+0x17A) as two separate indices, each scaled by 132 bytes to address entries from object offset `+0x1A8).
+- **Conclusion:** these fields are record-selection indices, not state numbers. Current vs candidate/pending is the supported interpretation; the exact record type and UI label are still open.
+- **Next:** trace the source and semantics of `0x80080F10`, build the writer/reader map for `+0x174/+0x178/+0x17A), then return to the independent state/screen-dispatch route for the 11 renderer-owner functions.
+- User constraint remains: do not touch glyphs, fonts, atlases, Resource 1/7, EXE, or translated strings. Research aggregate remains **75.5%**; VAB/SEQ remains **70.8%**. No denominator change.
