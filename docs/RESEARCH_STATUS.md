@@ -5099,3 +5099,15 @@ The previous open item concerning the writer of `0x8006BCA8` is closed by the or
 - No source EXE, original EPICA, original ID7, Resource 1, code path, or translation strings were patched. No EPICA repack or emulator test was performed.
 - Technical record: docs/BATTLE_RU_UPPERCASE_ATLAS_DRAFT_2026-12-12.md. Overall research percentage unchanged; do not change unrelated aggregate/VAB-SEQ metrics.
 - Next: review/approve translation wording, then patch translated Resource-1 byte strings using the custom map; preserve formats, pack Resource 1 and Resource 7, round-trip verify, and test rendered layouts in emulator.
+
+
+## 2026-12-12 checkpoint — Resource-1 ASCII caller-function grouping
+
+- Revalidated the supplied original archive and extracted original Resource 1. Original EPICA.BIN SHA-256: `cc3ad5580d3705cf428abd9058a35ffab08f8f61a61d2399e48874c789b5236e`; original SLPS_014.65 SHA-256: `c36a188db515e05cbd86a70b61e787276edfdbcc234e5783dffb7795ba24782a`.
+- Mapped all 52 direct JAL callsites to Resource-1 ASCII renderer `0x80081060` into 11 containing functions using MIPS stack-frame prologues and saved-RA evidence. Full addresses, frame sizes and text groups are recorded in `docs/BATTLE_ASCII_RENDERER_CALLSITE_AUDIT_2026-12-12.md`.
+- **Confirmed:** `NOW LOADING` at `0x80079BF0` belongs to function `0x8007915C`, which also emits the dynamic stat labels and AP/TP/HP/status values. Its literal pointer is `0x8006C138`. The string is not proven to be battle-only.
+- **Confirmed:** the two dynamic `%s` stat-label calls are in different functions: `0x8007915C` and `0x8007B02C`. The LV/ST and AP/TP/HP groups, indirect AP/TP/HP loop, attack details and skill details also have separate code owners.
+- **Open:** map the 11 owner functions to state-table entries and named screen/state handlers; first trace the indirect dispatch path for `0x8007915C`. Do not infer state index 8 from adjacency to `0x8007858C`.
+- Working constraint for this continuation: do not alter glyphs, fonts, atlases, Resource 1/7, or translated strings. The committed uppercase-atlas draft remains an unapproved separate artifact and is not being integrated.
+- Aggregate research progress remains **75.5%**; VAB/SEQ remains **70.8%**. No denominator change: this checkpoint refines the existing renderer audit only.
+- No original game binary, resource payload, font, glyph, atlas, or EPICA container was changed.

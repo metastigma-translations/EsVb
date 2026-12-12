@@ -164,3 +164,49 @@ The source ID7 tile for ASCII % is the codepoint 0x25 cell at UV (U=40,V=184); t
 - The indirect label set at 0x8007C5E0 is exactly AP / TP / HP.
 - Literal percent is part of the visible glyph set due to the renderer's explicit %% behavior.
 - NOW LOADING remains a separate static renderer string at 0x80079BF0; its relationship to the battle state still needs parent-function/state tracing.
+
+
+## Checkpoint 5: all 52 direct renderer calls grouped by owning Resource-1 function
+
+Source revalidation:
+- The supplied original archive passed ZIP CRC validation.
+- Original EPICA.BIN: 46,120,960 bytes, SHA-256 `cc3ad5580d3705cf428abd9058a35ffab08f8f61a61d2399e48874c789b5236e`.
+- Original SLPS_014.65: 346,112 bytes, SHA-256 `c36a188db515e05cbd86a70b61e787276edfdbcc234e5783dffb7795ba24782a`.
+- Resource 1 was decoded to 181,832 bytes and mapped at runtime VA base `0x8006BDB8`.
+
+### Method and limits
+
+For each of the 52 already-confirmed direct JALs to `0x80081060`, its containing code function was assigned from the nearest preceding MIPS stack-frame prologue. The prologue evidence is `addiu sp,sp,-N` plus a save of `ra` at `N-4(sp)`; the function entry is the first instruction after the preceding function's return (two functions have one or two entry setup instructions before the stack allocation). This groups callers by code owner; it does not, by itself, name the UI screen or prove the route by which a state dispatcher invokes the function.
+
+### Complete caller grouping
+
+| Function entry | Stack frame | Direct renderer callsites | Recovered text family |
+|---|---:|---|---|
+| `0x80073F74` | 128 | `0x80074214`, `0x800742D8` | `%1d` |
+| `0x800751EC` | 176 | `0x800760C0`, `0x800760E0` | `%3d` |
+| `0x8007619C` | 88 | `0x80076830`, `0x80076860`, `0x80076A70`, `0x80076AAC` | `%2dH`, `%2d%%`, `HP`, `%3d/%3d` |
+| `0x8007791C` | 24 | `0x80077CB0` | `%3d/%3d` |
+| `0x8007858C` | 4,096 | `0x80078E70`, `0x80078ED0`, `0x80078EE8`, `0x80078F00`, `0x80078F20`, `0x80078F38`, `0x80078F58` | battle HUD: ratio, AP/TP/HP, percentages |
+| `0x8007915C` | 2,432 | `0x80079BF0`, `0x8007A064`, `0x8007A08C`, `0x8007A258`, `0x8007A270`, `0x8007A288`, `0x8007A2BC`, `0x8007A2DC`, `0x8007A300` | `NOW LOADING`, dynamic stat labels, AP/TP/HP and numeric values |
+| `0x8007B02C` | 2,224 | `0x8007B97C`, `0x8007B998` | second use of dynamic stat-label table; `%2d` |
+| `0x8007BEBC` | 144 | `0x8007C230`, `0x8007C248`, `0x8007C264`, `0x8007C280`, `0x8007C29C`, `0x8007C2C0`, `0x8007C2E0`, `0x8007C300` | LV/ST, AP/TP/HP and numeric values |
+| `0x8007C54C` | 56 | `0x8007C5E0`, `0x8007C63C`, `0x8007C65C`, `0x8007C684`, `0x8007C6AC`, `0x8007C6D4` | AP/TP/HP pointer loop, numeric values, LV and literal percent |
+| `0x8007DC90` | 144 | `0x8007E474`, `0x8007E498`, `0x8007E4B0`, `0x8007E4C8`, `0x8007E4E0`, `0x8007E4F8` | attack-list header and ATTACK/RANGE/HIT/TYPE details |
+| `0x8007EAE0` | 152 | `0x8007F270`, `0x8007F294`, `0x8007F2AC`, `0x8007F2C4`, `0x8007F2DC` | skill-list header and ABILITY/RANGE/TYPE details |
+
+The groups sum to all 52 direct callsites; no direct callsite is left unassigned.
+
+### Specific result: NOW LOADING is not an isolated battle-only caller
+
+The call at `0x80079BF0` is inside function entry `0x8007915C`:
+- `0x80079154` is the preceding function's `jr ra`; `0x80079158` is its delay-slot NOP.
+- The next function starts at `0x8007915C` (`lui v0,0x8006`), loads the shared object pointer from `0x80066628` at `0x80079160`, allocates a `0x980`-byte frame at `0x80079164`, and saves RA at `0x80079168`.
+- The string argument for the renderer call is VA `0x8006C138`: `lui a0,0x8007` at `0x80079BEC`, followed by `addiu a0,a0,-0x3EC8` in the JAL delay slot at `0x80079BF4`.
+- The same function contains the dynamic `%s` stat-label call at `0x8007A064` (the six-entry table at `0x8009763C)), plus AP/TP/HP calls at `0x8007A258`, `0x8007A270`, and `0x8007A288`, followed by value formats through `0x8007A300`.
+- The function restores RA at `0x8007A718`, restores the frame at `0x8007A740`, and returns at `0x8007A744`.
+
+**Confirmed:** `NOW LOADING` and the listed stat/status text are emitted by the same containing function.  
+**Inferred only:** the loading label belongs to a shared loading/status phase; the enclosing function's exact screen identity is not yet established.  
+**Open:** the state-table/indirect-dispatch route that invokes `0x8007915C`, and the screen ownership of the remaining ten function groups. The known state-table entry `0x8007858C` must not be used to assume that the following function is state entry 8 without dispatch evidence.
+
+No Resource 1, Resource 7, original glyph, font, atlas, EXE, translated string, or EPICA container was modified in this checkpoint.

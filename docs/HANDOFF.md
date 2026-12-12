@@ -9384,3 +9384,15 @@ Local full-original integration was also rerun: one variable-length ID482 string
 - The atlas binary and visual previews are prepared as a separate user artifact. Original files remain untouched; EPICA has not been repacked and EXE/Resource-1 strings have not been patched.
 - Translation is not yet approved: specifically AP→ОД, HP→ОЖ, TP→ТП, ST→КАМ, H→В, HIT→ПОП and menu headings should be checked against the user's chosen glossary and rendered width. ST is Stone per the manual; H is terrain altitude. NOW LOADING shares the renderer but is not battle-only confirmed.
 - Next: run the committed builder against original 0007.bin, compare output hash to the draft package, then integrate only after wording is settled. Preserve format tokens and all original active ASCII. Pack/unpack Resource 1 and Resource 7 with the existing EPICA tool and verify every untouched resource byte-for-byte before emulator testing.
+
+
+## 2026-12-12 handoff — Resource-1 renderer caller-function groups
+
+- Verified pre-checkpoint `main`: `3089d5982cd31b800945dae773a44d247f5e91c7`. The caller-function grouping checkpoint is committed immediately after this parent; record the returned SHA after verifying `main`.
+- Original source revalidated from the Library archive: EPICA.BIN `cc3ad5580d3705cf428abd9058a35ffab08f8f61a61d2399e48874c789b5236e`; SLPS_014.65 `c36a188db515e05cbd86a70b61e787276edfdbcc234e5783dffb7795ba24782a`.
+- **Confirmed:** all 52 direct calls to `0x80081060` now have a containing function owner; they form 11 groups. See the latest Checkpoint 5 in `docs/BATTLE_ASCII_RENDERER_CALLSITE_AUDIT_2026-12-12.md`.
+- **Confirmed:** `0x80079BF0` ("NOW LOADING", string VA `0x8006C138`) is inside function `0x8007915C`, alongside stat-label table output and AP/TP/HP/status values. It remains unproven as battle-only text.
+- **Open / next:** trace the state-table or indirect dispatch path into `0x8007915C`; then map the other ten function entries to named states/screens. Do not assume `0x8007915C` is state-table entry 8 merely because the previously identified entry `0x8007858C` precedes it in the overlay.
+- User constraint for this continuation: **do not touch glyphs**. Do not run or integrate the uppercase atlas builder; do not change Resource 1, Resource 7, SCSFONT/W_FONT, atlas pixels, or translated text. Keep the existing atlas work as an unapproved, separate draft.
+- Current aggregate remains 75.5%; VAB/SEQ remains 70.8%. No denominator change.
+- **Next executable analysis:** inspect the common state-manager path that reads the shared object at `0x80066628` and dispatches the rendering/update handlers; compare the entry/argument conventions of `0x8007858C`, `0x8007915C`, and `0x8007B02C`.
