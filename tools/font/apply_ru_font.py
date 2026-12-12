@@ -44,8 +44,10 @@ EXE_ASCII_HYPHEN_NEW = bytes.fromhex("84 B2")
 MARKER_SLOT_START = 658
 MARKER_SLOT_CHARS = (" ", ",", ".", "・", ":", ";", "?", "!", "/", "…",
                      "(", ")", "«", "»", "「", "」", "『", "』", "+", "-", "%", "—")
-# ASCII space at lookup 658 is deliberately blank; advance_px supplies its spacing.
-MARKER_SLOT_GLYPHS = (0, 3, 4, 5, 6, 7, 8, 21, 15, 18, 20, 9,
+# ASCII space deliberately reuses GID 437; its bitmap is cleared from the marked BMP cell.
+# Keep the marker aliases consistent with the normal punctuation table: ! -> 9 and ) -> 21.
+MARKER_SPACE_GLYPH_ID = 437
+MARKER_SLOT_GLYPHS = (437, 3, 4, 5, 6, 7, 8, 9, 15, 18, 20, 21,
                       26, 27, 28, 29, 30, 31, 34, 35, 43, 14)
 
 
@@ -175,12 +177,56 @@ def load_marker_slots(path: Path):
     return markers
 
 
-def patch_marker_slots(font: bytes, rows):
-    """Install custom 0x84 0x9F..0xB4 aliases; ASCII space intentionally maps to blank GID 0."""
+def blank_glyph_bytes(pixels, row) -> bytes:
+    """Return a zeroed 12x13 record only when the BMP's designated space cell is empty."""
+    x0 = int(row["sheet_col"]) * 16 + 2
+    y0 = int(row["sheet_row"]) * 20 + 2
+    for y in range(GLYPH_H):
+        for x in range(GLYPH_W):
+            if max(pixels[y0 + y][x0 + x]) >= 128:
+                raise ValueError(
+                    f"Designated blank space cell at BMP row {row['sheet_row']}, "
+                    f"column {row['sheet_col']} is not empty."
+                )
+    return bytes(GLYPH_H * 2)
+
+
+def patch_marker_slots(font: bytes, rows, pixels, punctuation_rows):
+    """Install custom marker lookups and copy the BMP's marked blank cell into GID 437."""
     if struct.unpack_from("<6I", font) != NEW_ID5_HEADER or len(font) != 0xEF40:
         raise ValueError("Custom marker patch requires the verified extended ID5 resource.")
+
+    space_markers = [row for row in rows if row["char"] == " "]
+    space_sources = [row for row in punctuation_rows if row["char"] == "　"]
+    if len(space_markers) != 1 or len(space_sources) != 1:
+        raise ValueError("Expected one ASCII-space marker and one designated U+3000 blank BMP cell.")
+    space_marker = space_markers[0]
+    space_source = space_sources[0]
+    if (int(space_marker["lookup_index"]), int(space_marker["target_glyph_id"]),
+            int(space_marker["advance_px"])) != (MARKER_SLOT_START, MARKER_SPACE_GLYPH_ID, 2):
+        raise ValueError("ASCII space must map lookup 658 to GID 437 with advance 2.")
+    if (int(space_source["lookup_index"]), int(space_source["target_glyph_id"]),
+            int(space_source["sheet_row"]), int(space_source["sheet_col"])) != (0, 0, 6, 0):
+        raise ValueError("ASCII space must use the marked empty BMP cell at row 6 / column 0.")
+
+    # Ensure custom ! and ) aliases share the same bitmap IDs as the regular punctuation map.
+    for marker_char, source_char, expected_gid in (("!", "！", 9), (")", "）", 21)):
+        marker = [row for row in rows if row["char"] == marker_char]
+        source = [row for row in punctuation_rows if row["char"] == source_char]
+        if (len(marker) != 1 or len(source) != 1
+                or int(marker[0]["target_glyph_id"]) != expected_gid
+                or int(source[0]["target_glyph_id"]) != expected_gid):
+            raise ValueError(f"Custom {marker_char!r} alias does not match the standard punctuation GID.")
+
+    # The cell is intentionally blank. Write its all-zero bitmap to the existing
+    # reserved alias GID 437; do not redirect the alias to GID 0 (which is artwork).
+    blank_record = blank_glyph_bytes(pixels, space_source)
     patched = bytearray(font)
     changed_lookup = 0
+    glyph_start = 0x3818 + MARKER_SPACE_GLYPH_ID * 26
+    original_glyph_bank = bytes(patched[0x3818:NEW_METRICS_START])
+    patched[glyph_start:glyph_start + 26] = blank_record
+
     for row in rows:
         index = int(row["lookup_index"])
         glyph_id = int(row["target_glyph_id"])
@@ -193,6 +239,7 @@ def patch_marker_slots(font: bytes, rows):
             struct.pack_into("<H", patched, 0x18 + 2 * index, glyph_id)
             changed_lookup += 1
         patched[NEW_METRICS_START + index] = int(row["advance_px"])
+
     for row in rows:
         index = int(row["lookup_index"])
         glyph_id = int(row["target_glyph_id"])
@@ -200,6 +247,16 @@ def patch_marker_slots(font: bytes, rows):
             raise AssertionError(f"Custom marker lookup {index} was not written.")
         if patched[NEW_METRICS_START + index] != int(row["advance_px"]):
             raise AssertionError(f"Custom marker advance {index} was not written.")
+
+    expected_bank = bytearray(original_glyph_bank)
+    bank_offset = MARKER_SPACE_GLYPH_ID * 26
+    expected_bank[bank_offset:bank_offset + 26] = blank_record
+    if patched[0x3818:NEW_METRICS_START] != bytes(expected_bank):
+        raise AssertionError("Marker patch changed a glyph bitmap outside the reserved GID 437 space slot.")
+    if patched[glyph_start:glyph_start + 26] != bytes(26):
+        raise AssertionError("GID 437 does not contain the blank bitmap from the designated BMP cell.")
+    if len(patched) != len(font) or struct.unpack_from("<6I", patched) != NEW_ID5_HEADER:
+        raise AssertionError("Marker patch unexpectedly changed the ID5 layout or resource size.")
     return bytes(patched), changed_lookup
 
 
@@ -587,12 +644,15 @@ def main():
     patched_id5, punctuation_glyph_count, punctuation_metric_count, lookup_remap_count = patch_punctuation(
         patched_id5, pixels, punctuation_map
     )
-    patched_id5, marker_lookup_count = patch_marker_slots(patched_id5, marker_slots)
+    patched_id5, marker_lookup_count = patch_marker_slots(
+        patched_id5, marker_slots, pixels, punctuation_map
+    )
 
     print(f"ID5 {len(original_id5):#x} -> {len(patched_id5):#x}; 752 advances at 0xD418.")
     print(f"Added 66 Cyrillic glyphs + {punctuation_glyph_count} standard punctuation bitmaps, "
           f"{punctuation_metric_count} standard punctuation/space advances.")
     print(f"Added {len(marker_slots)} custom 0x84 marker aliases; {marker_lookup_count} lookup entries remapped.")
+    print("ASCII space: lookup 658 -> GID 437; blank bitmap copied from BMP row 6 / column 0.")
     print("Custom ASCII '-' uses lookup 677 -> GID 35 (advance 3); em dash uses 679 -> GID 14 (advance 6).")
     print("Original Latin metrics preserved; untouched indices 280..751 default to 12.")
     print("EXE: metric threshold 280 -> 752 and ASCII '-' remap 81 7C -> 84 B2 (4 bytes total).")

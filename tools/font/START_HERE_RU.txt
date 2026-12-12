@@ -88,6 +88,12 @@ BMP только читается. Патчер не меняет ни одно�
   ASCII дефис "-" : 84 B2 -> lookup 677 -> GID 35, advance 3, BMP row 7 / col 8.
   Тире "—"       : 84 B4 -> lookup 679 -> GID 14, advance 6, BMP row 7 / col 10.
 
+ПРОВЕРЕННЫЕ СООТВЕТСТВИЯ (ШРИФТ):
+  ASCII-пробел: 84 9F -> lookup 658 -> GID 437, advance 2.
+  Пустой bitmap берётся из BMP U+3000 row 6 / col 0; очищается только GID 437.
+  "!": lookup 665 -> GID 9; ")": lookup 669 -> GID 21.
+  GID 0 не использовать для ASCII-пробела.
+
 ПРЕДУПРЕЖДЕНИЯ:
   - Не запускай PREPARE_RU_FONT.bat и APPLY_RU_FONT.bat вместо текстовой сборки:
     они отвечают только за подготовку/патч шрифта.

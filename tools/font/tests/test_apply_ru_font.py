@@ -103,12 +103,20 @@ class ProportionalRussianFontTests(unittest.TestCase):
             with self.assertRaises(ValueError):
                 patcher.load_advances(path, self.map_rows)
 
-    def test_custom_ascii_space_hyphen_and_em_dash_routes(self):
+    def test_custom_ascii_space_punctuation_hyphen_and_em_dash_routes(self):
         by_char = {row["char"]: row for row in self.marker_rows}
         self.assertEqual(
             (int(by_char[" "]["lookup_index"]), int(by_char[" "]["target_glyph_id"]),
              int(by_char[" "]["advance_px"])),
-            (658, 0, 2),
+            (658, 437, 2),
+        )
+        self.assertEqual(
+            (int(by_char["!"]["lookup_index"]), int(by_char["!"]["target_glyph_id"])),
+            (665, 9),
+        )
+        self.assertEqual(
+            (int(by_char[")"]["lookup_index"]), int(by_char[")"]["target_glyph_id"])),
+            (669, 21),
         )
         self.assertEqual(
             (int(by_char["-"]["lookup_index"]), int(by_char["-"]["target_glyph_id"]),
@@ -121,22 +129,74 @@ class ProportionalRussianFontTests(unittest.TestCase):
             (679, 14, 6),
         )
 
-    def test_custom_marker_patch_writes_lookup_ids_and_advances(self):
+    def test_custom_marker_patch_writes_blank_space_cell_and_preserves_other_glyphs(self):
         font = bytearray(0xEF40)
         struct.pack_into("<6I", font, 0, *patcher.NEW_ID5_HEADER)
-        # GID 437 is a Japanese bitmap. A space alias must not reference or alter it.
+        pixels = patcher.read_bmp24(FONT_DIR / "RU_88_GLYPHS_EDITED.bmp")
+        space_source = next(row for row in self.punctuation_rows if row["char"] == "　")
+        self.assertEqual((int(space_source["sheet_row"]), int(space_source["sheet_col"])), (6, 0))
+
+        # GID 0 contains artwork and GID 437 is the intentionally reserved ASCII-space slot.
+        gid0_start = 0x3818
+        gid9_start = 0x3818 + 9 * 26
+        gid21_start = 0x3818 + 21 * 26
         gid437_start = 0x3818 + 437 * 26
-        gid437_record = bytes(range(26))
+        gid0_record = bytes(range(1, 27))
+        gid9_record = bytes([0x19] * 26)
+        gid21_record = bytes([0x29] * 26)
+        gid437_record = bytes(range(26, 0, -1))
+        font[gid0_start:gid0_start + 26] = gid0_record
+        font[gid9_start:gid9_start + 26] = gid9_record
+        font[gid21_start:gid21_start + 26] = gid21_record
         font[gid437_start:gid437_start + 26] = gid437_record
-        patched, remapped = patcher.patch_marker_slots(bytes(font), self.marker_rows)
-        self.assertEqual(remapped, 21)  # 22 aliases, but the blank space entry needs no GID remap.
+        original = bytes(font)
+
+        patched, remapped = patcher.patch_marker_slots(
+            original, self.marker_rows, pixels, self.punctuation_rows
+        )
+        self.assertEqual(remapped, 22)
+        self.assertEqual(len(patched), len(original))
+        self.assertEqual(struct.unpack_from("<6I", patched, 0), patcher.NEW_ID5_HEADER)
+
         for row in self.marker_rows:
             index = int(row["lookup_index"])
-            self.assertEqual(struct.unpack_from("<H", patched, 0x18 + 2 * index)[0],
-                             int(row["target_glyph_id"]))
-            self.assertEqual(patched[patcher.NEW_METRICS_START + index], int(row["advance_px"]))
-        self.assertEqual(struct.unpack_from("<H", patched, 0x18 + 2 * 658)[0], 0)
-        self.assertEqual(patched[gid437_start:gid437_start + 26], gid437_record)
+            self.assertEqual(
+                struct.unpack_from("<H", patched, 0x18 + 2 * index)[0],
+                int(row["target_glyph_id"]),
+            )
+            self.assertEqual(
+                patched[patcher.NEW_METRICS_START + index],
+                int(row["advance_px"]),
+            )
+
+        self.assertEqual(struct.unpack_from("<H", patched, 0x18 + 2 * 658)[0], 437)
+        self.assertEqual(struct.unpack_from("<H", patched, 0x18 + 2 * 665)[0], 9)
+        self.assertEqual(struct.unpack_from("<H", patched, 0x18 + 2 * 669)[0], 21)
+        self.assertEqual(patched[gid0_start:gid0_start + 26], gid0_record)
+        self.assertEqual(patched[gid9_start:gid9_start + 26], gid9_record)
+        self.assertEqual(patched[gid21_start:gid21_start + 26], gid21_record)
+        self.assertEqual(patched[gid437_start:gid437_start + 26], bytes(26))
+
+        # The marker stage writes no bitmap except the designated GID 437 space slot.
+        original_bank = original[0x3818:patcher.NEW_METRICS_START]
+        expected_bank = bytearray(original_bank)
+        relative = 437 * 26
+        expected_bank[relative:relative + 26] = bytes(26)
+        self.assertEqual(
+            patched[0x3818:patcher.NEW_METRICS_START],
+            bytes(expected_bank),
+        )
+
+    def test_marker_patch_rejects_nonblank_designated_bmp_cell(self):
+        font = bytearray(0xEF40)
+        struct.pack_into("<6I", font, 0, *patcher.NEW_ID5_HEADER)
+        pixels = patcher.read_bmp24(FONT_DIR / "RU_88_GLYPHS_EDITED.bmp")
+        pixels = [list(row) for row in pixels]
+        pixels[6 * 20 + 2][2] = (255, 255, 255)
+        with self.assertRaisesRegex(ValueError, "is not empty"):
+            patcher.patch_marker_slots(
+                bytes(font), self.marker_rows, pixels, self.punctuation_rows
+            )
 
     def test_isolated_dash_bitmap_repair_changes_only_gid14(self):
         font = bytearray(0xEF40)
@@ -227,6 +287,12 @@ class ProportionalRussianFontTests(unittest.TestCase):
         start = 0x3818 + 9 * 26
         self.assertEqual(patched[start:start + 26], patcher.glyph_bytes(pixels, exclamation))
         self.assertGreater(sum(patched[start:start + 26]), 0)
+        right_paren = next(row for row in self.punctuation_rows if row["char"] == "）")
+        right_paren_start = 0x3818 + 21 * 26
+        self.assertEqual(
+            patched[right_paren_start:right_paren_start + 26],
+            patcher.glyph_bytes(pixels, right_paren),
+        )
 
         # The supplied BMP cell at row 7 / col 10 is the short 6px dash.
         # It must replace the old long Japanese horizontal-bar art in GID 14.

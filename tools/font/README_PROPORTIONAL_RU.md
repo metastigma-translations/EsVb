@@ -105,11 +105,15 @@ tools\font\APPLY_RU_FONT.bat "D:\Art\RU_88_GLYPHS_EDITED.bmp" "D:\Art\RU_CP932_8
 All BAT files resolve repository paths from their own location, so they can be launched by double-click from Explorer or from a terminal.
 
 
-## ASCII space alias
+## ASCII space alias and punctuation marker glyphs
 
-The ordinary ASCII space is encoded by the text tools as custom CP932 alias `84 9F` (lookup 658). It must resolve to the engine's blank glyph **GID 0** with `advance_px=2`. Do not point it at a Japanese bitmap: the renderer still draws a 12×13 glyph cell even though the pen advances only 2 pixels, so a nonblank target visibly overlaps following text.
+The ordinary ASCII space is encoded by the text tools as custom CP932 alias `84 9F` (lookup 658). It maps to **GID 437**, with `advance_px=2`. The patcher copies the all-zero 12×13 bitmap from the explicitly designated blank cell in `RU_88_GLYPHS_EDITED.bmp`: the U+3000 row in `RU_CP932_punctuation_map.csv`, **row 6 / column 0**. It validates that the marked cell is empty before clearing GID 437.
 
-This is separate from ideographic space U+3000 (`81 40`, lookup 0), which also uses blank GID 0 but keeps its independently configured 4 px advance. Neither mapping requires changing the glyph atlas.
+Do not redirect ASCII space to GID 0: GID 0 contains visible artwork. The original GID 437 bitmap is deliberately replaced with the blank cell because the marker table already reserves GID 437 for ASCII space. This does not append another glyph or move the ID5 metric/secondary sections; ID5 remains `0xEF40`, with the existing header offsets unchanged.
+
+The marker aliases for punctuation must match the regular punctuation map: **`!` → GID 9** and **`)` → GID 21**. Their custom lookup indices are 665 and 669. The existing punctuation pass writes the corresponding BMP artwork to those two GIDs; the custom marker pass only installs aliases/advances and clears the reserved space bitmap at GID 437.
+
+The ideographic space U+3000 (`81 40`, lookup 0) remains a separate CP932 path and keeps its existing 4 px advance. Its blank BMP cell is shared as the source for clearing the custom ASCII-space GID 437.
 
 ## Glyph shadow
 
@@ -135,4 +139,4 @@ The BMP contains two different short horizontal glyphs in separate cells:
 
 The previous `patch_punctuation()` implementation aliased CP932 lookup 28 to GID 14 but skipped writing the BMP cell for that glyph. This left the original Japanese long horizontal-bar bitmap in GID 14. The importer now writes the actual row 7 / column 10 cell into GID 14. The unit test verifies that its 26-byte glyph record comes from that BMP cell and differs from the original GID 14.
 
-For a previously assembled EPICA, the same bitmap/lookup repair functions are available as Python modules (`patch_epica_dash_bitmap.py` and `patch_epica_marker_slots.py`) for scripted maintenance. They have no additional BAT wrappers. The supported end-user full build remains the two-file PREPARE/APPLY sequence above.
+For a previously assembled EPICA, the same bitmap/lookup repair functions are available as Python modules (`patch_epica_dash_bitmap.py` and `patch_epica_marker_slots.py`) for scripted maintenance. The marker-slot helper also reads the designated blank cell from the BMP; they have no additional BAT wrappers. The supported end-user full build remains the two-file PREPARE/APPLY sequence above.

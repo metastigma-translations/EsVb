@@ -65,18 +65,18 @@
 э,642,5,cyrillic,1533
 ю,643,8,cyrillic,1534
 я,644,5,cyrillic,1535
- ,658,2,space,0
+ ,658,2,space,437
 ",",659,2,comma,3
 .,660,2,period,4
 ・,661,4,middle_dot,5
 :,662,2,colon,6
 ;,663,2,semicolon,7
 ?,664,6,question,8
-!,665,2,exclamation,21
+!,665,2,exclamation,9
 /,666,8,slash,15
 …,667,9,ellipsis,18
 (,668,5,paren_left,20
-),669,5,paren_right,9
+),669,5,paren_right,21
 «,670,8,guillemet_left,26
 »,671,8,guillemet_right,27
 「,672,6,quote_left,28
