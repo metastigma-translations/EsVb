@@ -21,28 +21,9 @@ jobs:
         with:
           python-version: "3.11"
 
-      - name: Validate and extract Japanese text tool archive
-        shell: bash
+      - name: Validate and extract Japanese text tool source
         run: |
-          set -euo pipefail
-          python - <<'PY'
-          from pathlib import Path, PurePosixPath
-          from zipfile import ZipFile
-
-          archive = Path("tools/Japanese_Text_Tools_0.4.0.zip")
-          with ZipFile(archive) as zf:
-              damaged = zf.testzip()
-              if damaged:
-                  raise SystemExit(f"Japanese tools ZIP CRC error: {damaged}")
-              matches = [n for n in zf.namelist()
-                         if PurePosixPath(n.replace("\\\\", "/")).name == "jp_text_tool.py"]
-              if len(matches) != 1:
-                  raise SystemExit(f"Expected exactly one jp_text_tool.py in archive, found: {matches}")
-              target = Path("tools/japanese/jp_text_tool.py")
-              target.parent.mkdir(parents=True, exist_ok=True)
-              target.write_bytes(zf.read(matches[0]))
-              print(f"ZIP OK: {len(zf.namelist())} entries; extracted {matches[0]} -> {target}")
-          PY
+          python tools/japanese/extract_jp_text_tool.py --archive tools/Japanese_Text_Tools_0.4.0.zip --output tools/japanese/jp_text_tool.py
           python tools/japanese/patch_ascii_compat.py
 
       - name: Verify the two original font BAT files
@@ -99,8 +80,8 @@ jobs:
           cp -R tools/font "$ROOT/tools/"
           cp -R tools/epica "$ROOT/tools/"
           cp -R tools/japanese "$ROOT/tools/"
+          rm -f "$ROOT/tools/japanese/extract_jp_text_tool.py"
           cp -R tools/windows "$ROOT/tools/"
-          cp tools/Japanese_Text_Tools_0.4.0.zip "$ROOT/tools/"
           cp docs/RUSSIAN_FONT_SUPPORT.md "$ROOT/docs/"
 
           python - <<'PY'
@@ -123,6 +104,9 @@ jobs:
           metrics = list(csv.DictReader((font / "RU_CP932_88_metrics.csv").open(encoding="utf-8-sig", newline="")))
           if len(metrics) != 88:
               raise SystemExit(f"Expected 88 metrics rows, got {len(metrics)}")
+          nested_archives = sorted(str(p.relative_to(root)) for p in root.rglob("*.zip"))
+          if nested_archives:
+              raise SystemExit(f"Build kit must be self-contained; nested ZIPs found: {nested_archives}")
           bmp = (font / "RU_88_GLYPHS_EDITED.bmp").read_bytes()
           if bmp[:2] != b"BM" or struct.unpack_from("<ii", bmp, 18) != (176, 160) or struct.unpack_from("<H", bmp, 28)[0] != 24:
               raise SystemExit("BMP header is not the expected 176x160x24 source sheet")
@@ -157,19 +141,20 @@ jobs:
         with:
           python-version: "3.11"
 
-      - name: Test Windows PREPARE_TOOLS ZIP extraction and marker install
+      - name: Test Windows PREPARE_TOOLS and Japanese marker install
         shell: pwsh
         run: |
-          $out = & cmd.exe /d /c 'tools\windows\PREPARE_TOOLS.bat <NUL' 2>&1
+          python tools/japanese/extract_jp_text_tool.py --archive tools/Japanese_Text_Tools_0.4.0.zip --output tools/japanese/jp_text_tool.py
+          $out = & cmd.exe /d /s /c '"tools\windows\PREPARE_TOOLS.bat" <NUL' 2>&1
           $code = $LASTEXITCODE
           $out | ForEach-Object { Write-Host $_ }
           if ($code -ne 0) { throw "PREPARE_TOOLS.bat failed with exit code $code" }
-          if (!(Test-Path 'tools\japanese\jp_text_tool.py')) { throw 'jp_text_tool.py was not extracted' }
-          if ($out -match 'is not recognized|The system cannot find the path specified') {
-            throw 'CMD parsed a broken command or path'
+          if (!(Test-Path 'tools\japanese\jp_text_tool.py')) { throw 'jp_text_tool.py is missing at its final path' }
+          if ($out -match 'is not recognized|The system cannot find the path specified|Expand-Archive') {
+            throw 'CMD parsed a broken command/path or tried to run an archive extractor'
           }
 
-      - name: Test the two font BAT files parse correctly under CMD
+      - name: Test the two original font BAT files under CMD
         shell: pwsh
         run: |
           $fontBats = @(Get-ChildItem 'tools\font' -Filter '*.bat' | ForEach-Object { $_.Name } | Sort-Object)
@@ -185,14 +170,14 @@ jobs:
               }
             }
             if ($crlf -eq 0 -or $bareLf -ne 0) { throw "$name has invalid line endings" }
-            $output = & cmd.exe /d /c "tools\font\$name <NUL" 2>&1
+            $output = & cmd.exe /d /s /c ('"' + (Join-Path 'tools\font' $name) + '" <NUL') 2>&1
             $exitCode = $LASTEXITCODE
             $joined = ($output | Out-String)
-            if ($joined -match 'is not recognized|The system cannot find the path specified') {
-              throw "$name was split into invalid CMD commands"
+            if ($joined -match 'is not recognized|The system cannot find the path specified|Expand-Archive') {
+              throw "$name was split into invalid CMD commands or tried to expand an archive"
             }
             if ($exitCode -ne 1 -or $joined -notmatch 'ERROR:') {
-              throw "$name did not stop cleanly at the expected missing original EPICA.BIN guard"
+              throw "$name did not stop cleanly at the expected missing original EPICA.BIN guard (exit=$exitCode)"
             }
             Write-Host "$name CMD parse OK; CRLF=$crlf"
           }
