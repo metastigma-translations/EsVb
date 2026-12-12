@@ -119,3 +119,15 @@ The EXE-only patcher operates on the original `SLPS_014.65` and creates a separa
 - Em dash `—`: text packer emits `84 B4` → lookup 679 → GID 14, advance 6.
 
 The BMP-to-ID5 artwork import, the existing-EPICA marker-table update, the EXE patch, and the text-bank encoder are separate operations and outputs.
+
+
+## 2026-12-12 dash artwork correction
+
+The BMP contains two different short horizontal glyphs in separate cells:
+
+- ASCII hyphen marker `-`: custom slot 677 → GID 35, advance 3; artwork is BMP row 7 / column 8.
+- Em-dash marker `—`: custom slot 679 → GID 14, advance 6; its artwork is BMP row 7 / column 10.
+
+The previous `patch_punctuation()` implementation aliased CP932 lookup 28 to GID 14 but intentionally skipped writing the BMP cell for that glyph. This left the original Japanese long horizontal-bar bitmap in GID 14. The importer now writes the actual row 7 / column 10 cell into GID 14. The unit test verifies that its 26-byte glyph record comes from that BMP cell and differs from the original GID 14.
+
+For a previously assembled EPICA with the extended ID5 layout, use `PATCH_EPICA_DASH_BITMAP.bat` to replace only GID 14 from the current BMP. It creates a new EPICA and verifies all 702 resources; the source EPICA and BMP are not modified. It does not change lookup aliases or advances. Use `PATCH_EPICA_MARKER_SLOTS.bat` separately only when the 22 custom aliases/metrics have not yet been applied.
