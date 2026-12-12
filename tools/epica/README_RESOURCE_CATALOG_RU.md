@@ -29,7 +29,7 @@ ID9/10 — известные raw custom startup graphics, а не внешни�
 py -3 tools\epica\build_epica_texture_tool.py
 ```
 
-Сборщик конкатенирует Base64-фрагменты, проверяет SHA-256/размер/ZIP CRC, затем пишет `epica_texture_tool.pyz`, извлекает Python-модуль для просмотра и восстанавливает тестовый decoded Resource176 fixture.
+Сборщик проверяет исходный Base64 ZIP по SHA-256/размеру/CRC, затем применяет проверенный каталоговый фикс и собирает новый `epica_texture_tool.pyz` с отдельной SHA-256-проверкой. ID9/ID10 остаются видимыми в отчёте как исключённые TIM-сигнатуры, но не попадают в стандартный TIM-каталог: runtime loader подтверждает их custom startup descriptor/data. Ожидаемое число внешних LZSS — 73, не 75. После этого извлекается Python-модуль и восстанавливается golden Resource176 fixture.
 
 ## Полный каталог
 
