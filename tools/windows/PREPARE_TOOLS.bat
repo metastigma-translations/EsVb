@@ -18,8 +18,8 @@ if not exist "tools\japanese\jp_text_tool.py" (
     echo ERROR: не найден tools\Japanese_Text_Tools_0.4.0.zip.
     goto :fail
   )
-  echo Извлечение только японских текстовых инструментов...
-  powershell -NoProfile -ExecutionPolicy Bypass -Command "$ErrorActionPreference='Stop'; Expand-Archive -LiteralPath 'tools\Japanese_Text_Tools_0.4.0.zip' -DestinationPath '.' -Force"
+  echo Проверка и извлечение японского текстового inserter...
+  %PY% "tools\japanese\extract_jp_text_tool.py" --archive "tools\Japanese_Text_Tools_0.4.0.zip" --output "tools\japanese\jp_text_tool.py"
   if errorlevel 1 goto :fail
 )
 :extract_done
