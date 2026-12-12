@@ -612,6 +612,8 @@ def main():
                 "patched_exe_sha256": sha(exe_bytes),
                 "sheet_sha256": sha(sheet.read_bytes()),
                 "metrics_sha256": sha(metrics_file.read_bytes()),
+                "glyph_map_sha256": sha(map_file.read_bytes()),
+                "punctuation_map_sha256": sha(punctuation_map_file.read_bytes()),
             }
             (outdir / "ru_font_patch.json").write_text(
                 json.dumps(overlay_manifest, ensure_ascii=False, indent=2) + "\n",
