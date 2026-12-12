@@ -6,18 +6,19 @@
 
 ## Порядок
 
-1. `PREPARE_TOOLS.bat` — подготовить/проверить исходники двух инструментов.
+1. `PREPARE_TOOLS.bat` — проверить исходники EPICA и японского inserter, установить кодировщик 22 маркеров.
 2. `00_CHECK_PYTHON.bat` — проверка Python 3.9+.
 3. `01_TEST_ORIGINAL_EPICA.bat` — проверка известных LZSS-ресурсов.
-4. `02_UNPACK_EPICA.bat` — проверка и сборка P2-aware инструмента, распаковка 75 внешних LZSS-профилей, 192 внутренних LZSS-ресурсов и полный каталог 702 ресурсов / 213 TIM / 39 image-set.
-5. `03_SCAN_JAPANESE.bat` — общий инвентарь текста в `jp_inventory`.
-6. `04_DUMP_ALL_TEXT.bat` — дамп A/B/C, диагностический `dumps_D_lzss_dialogue` и редактируемый `dumps_D_lzss_nested`.
-7. Отредактировать только поле `translation` в JSON A/B/C и, главное, в `dumps_D_lzss_nested`.
-8. `05_INSERT_ALL_AND_PACK.bat` — вставляет A/B/C, затем применяет nested LE32/LE16 builder к D, пересчитывает указатели/границы, сжимает изменённые LZSS-ресурсы и собирает `EPICA_TRANSLATED.BIN`.
-9. `06_VERIFY_TRANSLATED.bat` — повторно распаковывает контейнер, декодирует 192 внутренних LZSS-ресурса и проверяет все записи D вместе с таблицами A/B/C.
-10. `07_RUN_TESTS.bat` — запускает регрессионные тесты.
+4. `02_UNPACK_EPICA.bat` — внешний unpack, второй уровень LZSS и каталог 702 ресурсов / 213 TIM / 39 image-set.
+5. `03_SCAN_JAPANESE.bat` и `04_DUMP_ALL_TEXT.bat` — инвентарь и дампы A/B/C/D.
+6. Отредактировать только поле `translation` в A/B/C и `dumps_D_lzss_nested`.
+7. При необходимости отредактировать текстуры после `08_BUILD_TEXTURE_CATALOG.bat` и импортировать их в отдельные ветки (см. раздел о текстурах ниже).
+8. Для общей сборки **сначала** запусти `tools\font\APPLY_RU_FONT.bat` в первом окне CMD, затем сразу `05_INSERT_ALL_AND_PACK.bat` во втором окне. Они выполняются параллельно: шрифтовой патчер готовит только ID5 и EXE, а inserter объединяет текстурные ветки и вставляет A/B/C/D. Перед финальной упаковкой 05 дожидается готового ID5 и заменяет им только ресурс 0005.
+9. Результат — один `EPICA_TRANSLATED.BIN` (текст + импортированные текстуры + ID5) и `SLPS_014.65_RU` (патченный EXE).
+10. `06_VERIFY_TRANSLATED.bat` повторно распаковывает результат, декодирует внутренний LZSS, побайтно сверяет все 702 ресурса, затем проверяет указатели и строки A/B/C/D.
+11. `07_RUN_TESTS.bat` — регрессионные тесты.
 
-Запускай BAT по порядку. Все рабочие каталоги создаются относительно корня репозитория. Существующие результаты не удаляются и не перезаписываются: переименуй их перед повторным запуском.
+Не запускай 05 без APPLY_RU_FONT: финальная упаковка ожидает готовый контрольный файл ID5. Оригинальные EPICA.BIN/SLPS_014.65 не изменяются. Существующие результаты не удаляются и не перезаписываются: переименуй их перед повторным запуском.
 
 ## Редактирование JSON
 
@@ -64,7 +65,13 @@
 
 После `02_UNPACK_EPICA.bat` в `EPICA_work\catalog` находятся CSV/JSON каталоги всех 702 ID и всех 213 стандартных TIM. Запусти `08_BUILD_TEXTURE_CATALOG.bat`, чтобы экспортировать TIM в `EPICA_TEXTURES`. Нужен Pillow. Экспорт сохраняет точные image/CLUT блоки и индексные PNG для 4/8bpp. См. `docs/EPICA_RESOURCE_CATALOG.md` и `tools/epica/README_RESOURCE_CATALOG_RU.md`.
 
-Изменение текстуры выполняется same-size импортом в новую рабочую папку, затем обычным `epica_tool.py pack`. Все неизменённые stored-пayloads берутся из оригинального контейнера. 435 ресурсов без доказанного профиля остаются Open, а не объявляются несжатыми.
+Изменение стандартных TIM выполняется same-size импортом в отдельную ветку:
+```bat
+py -3 tools\epica\epica_texture_tool.pyz import --workdir EPICA_work --texture-dir EPICA_TEXTURES --output-workdir EPICA_work_TEXTURES
+```
+Все неизменённые stored-пayloads берутся из оригинального контейнера. 435 ресурсов без доказанного профиля остаются Open, а не объявляются несжатыми.
+
+**Не упаковывай текстуры отдельным EPICA-файлом**, если нужен единый результат. Оставь импортированные рабочие папки `EPICA_work_TEXTURES` и/или `EPICA_work_GRAPHICS`; обновлённый `05_INSERT_ALL_AND_PACK.bat` подхватит их. Если присутствуют обе ветки, `merge_texture_workdirs.py` выполнит трёхстороннее слияние изменений относительно `EPICA_work`. Изменения разных байтов одного ресурса объединяются; разные изменения одного и того же байта или пересечение с ресурсами текстовых дампов остановят сборку до упаковки. Это предотвращает молчаливую потерю текстуры или текста.
 
 
 ## Экспорт custom graphics EPICA 176–214
@@ -78,11 +85,12 @@
 
 P2 цветность/CLUT/TPAGE не доказаны — превью из P2 не строится, и нельзя подменять эти блоки индексной 4bpp картинкой. При импорте P2 кодируется обратно custom LZW-подобным codec, и пересобираются 29 offsets в каждой P2 таблице. P0/P1 geometry пока read-only.
 
-Команды:
+Команды экспорта и импорта:
 ```bat
 py -3 tools\epica\epica_texture_tool.pyz graphics-export --workdir EPICA_work --outdir EPICA_GRAPHICS
 py -3 tools\epica\epica_texture_tool.pyz graphics-import --workdir EPICA_work --graphics-dir EPICA_GRAPHICS --output-workdir EPICA_work_GRAPHICS
-py -3 tools\epica\epica_tool.py pack EPICA_work_GRAPHICS -o EPICA_GRAPHICS.BIN --base EPICA.BIN
 ```
+
+После импорта не запускай отдельную упаковку `EPICA_GRAPHICS.BIN`: финальный `05_INSERT_ALL_AND_PACK.bat` объединит эту ветку с TIM (если они тоже импортированы), переводом и русским ID5.
 
 Проверенный round-trip на оригинале: в ID176 изменён один root tile, одно значение CLUT и один P2 block; после pack/unpack все 702 ресурса совпали с подготовленной рабочей папкой, а в контейнере изменился только ID176. Исходный EPICA.BIN не модифицировался.
