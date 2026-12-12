@@ -282,3 +282,52 @@ EXE routine `0x8001C950` iterates the cell array at a 10-byte stride and clears 
 **Next:** trace the code that populates the 10-byte cell records during stage setup and the code that changes their occupant index after a unit moves. Keep this separate from the UI state/screen dispatch investigation.
 
 No glyph, font, atlas, Resource 1/7, translated string, original EXE, or EPICA payload was modified.
+
+
+## Checkpoint 8: map-cell occupancy initialization and placement writers
+
+### The stage map template is loaded through the runtime LZSS path
+
+The original stored Resource 16 is `resources/0016.bin`:
+- Stored size: 49,357 bytes; SHA-256 `79100e32c8e317c65f467fa6e1212b0bcddda70871b4a2a1691b3808e6b6b8dd`.
+- Runtime loader `0x800148FC` starts the decompressor through `0x80015388` and feeds the input to the bit/token decoder at `0x800153C8`; this is the LZSS-style window decoder (scratch window initialized at `0x1F800000)).
+- Decoding the complete stored file with the existing research decoder consumes all 49,357 bytes and produces 57,132 bytes; decoded SHA-256 `a9deb4b595bba0b28c792d3a9b24e4d7c1b3a7cee1b15a830147973206f7dfcc`.
+- Decoded header dwords at offsets `+8` and `+12` are `0x350E` and `0x2BD`. The stage loader at `0x80017D3C` uses these as word offset and word count for a copy to `object+0x4698): source `decoded + 0x350E*4 = decoded+0xD438`, length `0x2BD*4 = 0xAF4`.
+- This copied block begins with dimensions `20 × 14`, followed by exactly 280 cell records of 10 bytes each (`4 + 20*14*10 = 2804`). In the decoded template all 280 cell-record byte-`+3` values are zero.
+
+The current unpack manifest classifies Resource 16 as `raw` because its auto-classifier did not decode it. That is not how the game loads it: the executable's Resource-16 loader route enters the LZSS decoder above. Keep this as a tooling/classification discrepancy; no packer/manifest modification was made here.
+
+### Stage setup overwrites the template occupancy field
+
+EXE function `0x80019B7C` is called by setup routine `0x80029050`. It calls `0x80017530`, tests the stage/setup field at input structure `+0x38`, and both branches call `0x80083B88` followed by `0x8001A654`. One branch then calls `0x8001D48C`; the other calls `0x800951E0`, runs `0x8001A654`, and commits the selected unit through `0x80017C64`.
+
+In `0x8001A654`:
+1. It reads map width from `object+0x13BE` and height from `object+0x13C0`.
+2. The nested loops visit every map cell. They compute `y*width+x`, multiply by the 10-byte cell stride, and store `0xFF` at `object + 0x469F + cellIndex*10` — exactly cell-record byte `+3`. Thus the template's zeroes in that byte are not used as final occupancy values.
+3. It then loops over all 32 unit slots from `object+0x1A8`, stepping by `0x84` bytes. A slot passes the population predicate only when its byte at record `+0x1E` is less than 16.
+4. For each passing slot it reads X from unit record `+0x30`, Y from `+0x31`, computes `y*width+x`, and writes the slot number (loop index 0–31) into that cell's byte `+3`.
+
+**Confirmed:** after loading the map template, the game resets every cell's occupant byte to `-1` and rebuilds occupancy from qualifying unit records and their `(+0x30,+0x31)` coordinates. The zero byte in the original Resource-16 template is therefore only a pre-initialization value.  
+**Not claimed:** the precise semantic name of unit-record byte `+0x1E); only the `<16` acceptance predicate is established.
+
+### Later placement into an empty cell
+
+Resource-1 helper `0x80094C14` has a direct caller at `0x8009353C`. The caller passes:
+- `a0`: unit-slot ID;
+- `a1`: base X from the placement/event record byte `+1`;
+- `a2`: base Y from the same record byte `+2`.
+
+The helper tests up to 85 candidate offsets, rejects cells outside the map dimensions, and accepts a candidate only if both cell byte `+3` and byte `+0` are `-1`. On success it sets unit-record byte `+0x1C6` to 16, writes unit coordinates to `+0x1D8/+0x1D9`, and writes the unit-slot ID to the chosen map cell's byte `+3` (store at `0x80094CEC`).
+
+A separate movement/update path at `0x80093750` also calculates a cell from the unit's coordinates and writes the active slot ID into cell byte `+3` at `0x800937A4). The reset/repopulation path and later movement/placement path are therefore distinct writers of the same occupant-index byte.
+
+### Result and next
+
+The previously open writer question for map-cell byte `+3` is closed:
+- Stage initialization writer: `0x8001A654` (clear all to `-1`, then populate from the 32 unit records).
+- Empty-cell placement writer: `0x80094C14` (85-cell candidate search, with unit coords and record flag updates).
+- Movement/update writer: `0x800937A4` (writes the moving unit slot to the computed target cell).
+
+Next, map the byte-`+0` availability predicate and identify which state/action routes enter the placement/movement helpers. Separately continue the state/screen ownership mapping for the 11 ASCII-renderer owner functions. Do not edit the manifest or decoder merely because Resource 16's current auto-classification says `raw`; first audit every resource using this runtime loader family.
+
+No original game file, Resource 1/7/16, EXE, translated string, font, glyph, atlas, or EPICA container was modified.

@@ -9420,3 +9420,16 @@ Local full-original integration was also rerun: one variable-length ID482 string
 - **Important:** clearing at `0x8001C950` writes relative to shifted base `object+0x46A1`, resetting cell bytes `+5/+7/+8/+9`; it does not populate cell byte `+3`. Do not cite that routine as the occupant-index writer.
 - Next: find writers/initializers of cell byte `+3` during stage load and unit movement; identify the rest of the 10-byte cell schema; then separately trace UI state/screen dispatch into the 11 renderer functions.
 - **No glyph changes or binary/atlas modifications.** Continue research/documentation only. Aggregate remains 75.5%; VAB/SEQ 70.8%.
+
+
+## 2026-12-12 handoff — map occupancy writer found
+
+- Latest verified parent: `eb157c5a49de89895e2a8bb28501f67f30e5f047`.
+- **Resource 16:** game loader `0x800148FC` invokes the LZSS path (`0x80015388`, `0x800153C8`), although the current auto-unpack manifest labels `0016.bin` raw/unclassified. Stored 49,357 bytes; full decode to 57,132 bytes, all source consumed. Decoded map block at `0xD438), length `0xAF4`, is 20×14 + 280 ten-byte cell records.
+- Runtime map loader `0x80017D3C` copies that template to `object+0x4698`. Its template byte `cell+3` is zero for all cells, but this is overwritten.
+- **Occupancy initialization is now solved:** `0x80019B7C` (called from `0x80029050`) invokes `0x8001A654` in both setup branches. `0x8001A654` writes `-1` into every map cell byte `+3), then re-populates it from qualifying unit slots (32 records, stride `0x84`, `record[+0x1E] < 16`), using unit coordinates `+0x30=X), `+0x31=Y`. The unit slot index is written as the occupant ID.
+- Later writer: `0x80094C14` from caller `0x8009353C` checks up to 85 candidate cells and writes the selected slot ID to byte `+3); also updates unit coordinates `+0x1D8/+0x1D9). Movement/update path writes the moving unit ID to target byte `+3) at `0x800937A4`.
+- This closes the missing occupant-byte writer question. Do not mistake zeros in Resource-16 template for the runtime occupancy state.
+- Still open: exact semantic name of unit-record byte `+0x1E) (only observed predicate <16 is confirmed); meaning of cell byte `+0); state/action caller paths for placement/movement; the separate UI screen/state dispatcher for the 11 ASCII renderer functions.
+- Codec discrepancy should be recorded, not silently fixed: manifest currently says raw/unclassified, but game runtime executes the LZSS decoder. First audit all resources using this loader family before changing tooling.
+- Continue documentation/reverse engineering only. No font/glyph/atlas/translated strings, Resource 1/7/16, PS-X EXE, or EPICA payload edits. Aggregate remains 75.5%, VAB/SEQ 70.8%.

@@ -5136,3 +5136,17 @@ The previous open item concerning the writer of `0x8006BCA8` is closed by the or
 - **Conclusion:** `object+0x174) is the current selected unit slot, `object+0x178) is the pending candidate from the cell under the current cursor, and `cell+3) stores that unit slot ID (negative means no selectable unit). The writer/populator of this cell byte remains open.
 - **Next:** trace the population and movement update paths that write cell byte `+3`; identify other 10-byte cell fields; then resume the still-separate state/screen dispatch mapping for the 11 renderer-owner functions.
 - User constraint remains: do not change glyphs, fonts, atlases, Resource 1/7, translated text, or original EXE. Aggregate research remains **75.5%**; VAB/SEQ remains **70.8%**; no denominator change.
+
+
+## 2026-12-12 checkpoint — map occupancy initialization and writers
+
+- **Runtime codec verified:** Resource 16 is passed through EXE loader `0x800148FC`, which initializes the LZSS state at `0x80015388` and processes the stream through `0x800153C8`. The existing unpack manifest marks `resources/0016.bin` as raw/unclassified, but that is an auto-classification limitation; no manifest/tool edit was made.
+- Resource 16 stored size/hash: 49,357 / `79100e32c8e317c65f467fa6e1212b0bcddda70871b4a2a1691b3808e6b6b8dd`. Full decode consumed all bytes, output 57,132 / `a9deb4b595bba0b28c792d3a9b24e4d7c1b3a7cee1b15a830147973206f7dfcc`.
+- **Confirmed:** stage loader `0x80017D3C` copies Resource-16 block at decoded offset `0xD438`, length `0xAF4`, to `object+0x4698`. It contains dimensions 20×14 and 280 ten-byte cells; template byte `+3` is zero in all cells.
+- **Confirmed:** stage setup routine `0x80019B7C`, called from `0x80029050`, calls `0x8001A654` on both branches. `0x8001A654` clears every map-cell byte `+3` to `-1`, then loops through 32 unit records (stride 132 bytes), accepts records where byte `+0x1E < 16`, and writes the slot index at each record's `(+0x30,+0x31)` coordinates.
+- This explains the template's all-zero byte-`+3` values: they are overwritten during runtime scene initialization and do not represent occupied cells.
+- **Confirmed later placement writer:** `0x80094C14`, called at `0x8009353C`, accepts a unit-slot ID and a base X/Y pair, searches up to 85 candidate offsets, checks bounds and that both cell byte `+3` and byte `+0` equal `-1`, then writes the unit ID to byte `+3` and stores resolved coordinates in unit-record `+0x1D8/+0x1D9`.
+- **Confirmed movement/update writer:** `0x800937A4` stores the moving unit-slot ID to the computed target cell's byte `+3`.
+- The occupant byte `+3) writer is no longer open. The meaning of unit record byte `+0x1E) remains deliberately limited to its observed `<16` predicate; cell byte `+0` availability semantics also remain open.
+- **Next:** trace cell byte `+0` and the caller/action routes into `0x80094C14` / `0x800937A4`; continue the separate state/screen dispatch mapping for the 11 renderer-owner functions. Do not edit codec tools or manifest until the whole Resource-16 loader family is audited.
+- No font/glyph/atlas/translation or original binary/resource content changed. Aggregate research remains **75.5%**; VAB/SEQ **70.8%**, no denominator change.
