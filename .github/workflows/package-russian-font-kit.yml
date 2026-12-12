@@ -81,6 +81,7 @@ jobs:
           rm -f "$ROOT/tools/japanese/extract_jp_text_tool.py"
           cp -R tools/windows "$ROOT/tools/"
           cp docs/RUSSIAN_FONT_SUPPORT.md "$ROOT/docs/"
+          cp tools/font/START_HERE_RU.txt "$ROOT/START_HERE_RU.txt"
 
           # Normalize all delivered Windows command scripts to CRLF.
           python - <<'PY'
