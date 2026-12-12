@@ -60,7 +60,8 @@ jobs:
               data = (folder / name).read_bytes()
               if b"\\r\\n" not in data or data.replace(b"\\r\\n", b"").find(b"\\n") >= 0:
                   raise SystemExit(f"{name}: Windows CRLF line endings are missing or mixed")
-              print(f"CRLF OK: {name} ({data.count(b'\\r\\n')} lines)")
+              line_count = data.count(b"\\r\\n")
+              print(f"CRLF OK: {name} ({line_count} lines)")
           PY
 
       - name: Build verified EPICA texture helper
