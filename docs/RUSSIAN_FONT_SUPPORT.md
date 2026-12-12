@@ -646,7 +646,7 @@ The em dash is emitted by the text packer as `84 B4`. Its target lookup is 679 â
 
 The 88-row metrics file includes both 66 Cyrillic metrics and 22 custom marker aliases at indices 658â€“679. The previous font patcher did not consume those additional rows. The corrected full font builder reads the 88-row CSV and writes the marker aliases/advances. A separate `patch_epica_marker_slots.py` performs only this ID5 table update against an already assembled extended EPICA: it does not read or modify the BMP, and it preserves all other resources. This allows the earlier BMP-to-ID5 glyph artwork stage and the later lookup-alias stage to remain independent.
 
-A separate `patch_ru_exe.py` modifies only the original executable. The text packer has a separate compatibility patch that converts ordinary readable punctuation in editable translations into internal marker pairs at build time. The three outputs are independent: EPICA/resource table, EXE lookup dispatch, and packed text-bank bytes.
+A separate `patch_ru_exe.py` modifies only the original executable. The text packer has a separate compatibility patch that converts ordinary readable punctuation in editable translations into internal marker pairs at build time. The implementation layers are built independently to avoid input-tree collisions, then the final assembly merges the font's ID5 resource into the translated/textured EPICA container. The EXE lookup patch remains a separate required output; the packed text-bank bytes are produced by the text inserters.
 
 Static regression tests cover marker values, custom lookup entries/advances, the two EXE byte ranges and the 22-character text encoder. Runtime game rendering still needs to be tested with the user's own assembled EPICA and the new EXE.
 
