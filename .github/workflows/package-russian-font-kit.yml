@@ -11,6 +11,7 @@ on:
       - "tools/font/*.csv"
       - "tools/font/RU_88_GLYPHS_EDITED.bmp"
       - "tools/font/README_PROPORTIONAL_RU.md"
+      - "tools/font/START_HERE_RU.txt"
       - "tools/font/tests/**"
       - "tools/japanese/patch_ascii_compat.py"
       - "tools/japanese/lzss_nested_text.py"
