@@ -9450,3 +9450,16 @@ Local full-original integration was also rerun: one variable-length ID482 string
 - Offline unpacker labels Resource16 raw/unclassified, but executable runtime uses the LZSS loader path. Keep this discrepancy visible until whole loader family is audited.
 - **Next:** map CLUT group usage/material selection and cell bytes +0/+1/+2. Avoid conflating this resource's graphics with its cell table.
 - No binary or visual asset edits; no glyph changes. Aggregate remains 75.5%; VAB/SEQ 70.8%.
+
+
+## 2026-12-12 handoff — EPICA resource inventory / compression scan
+
+- Verified parent `main`: `a1a632cabe425331d44d4f4b160153d7a55eaa5f`.
+- Original EPICA source SHA-256: `cc3ad5580d3705cf428abd9058a35ffab08f8f61a61d2399e48874c789b5236e`; 702 active resources.
+- **Confirmed outer LZSS count is now 75**, not the previous 56: original 56 + Resource16 + 18 pQES/pBAV entries. Missing pQES IDs: 422, 424, 426, 428, 430, 450, 452, 454, 456, 458, 460, 462, 464, 466, 468, 470, 472, 474. Strict `u32x4@0x08` decoding consumes each full stored payload and produces pQES at +0x0C and pBAV later in the output. The previous "raw" note based on pQES at input +0x0D is superseded for codec classification; keep EXE route cross-reference open.
+- Resource16 is another confirmed outer LZSS entry (EOF profile), 49,357 → 57,132 bytes.
+- 192 inner dynamic-header LZSS resource IDs remain confirmed. Total resource IDs containing LZSS = 267. 435 remaining resource IDs are still unclassified, not declared uncompressed.
+- Standard TIM parser found 213 images across 213 resource IDs (211 8bpp, 2 4bpp). IDs/families detailed in `docs/EPICA_COMPRESSION_AUDIT_2026-12-12.md`.
+- IDs 9/10 and 176–214 are not standard TIMs but are loader-identified graphics/image inputs; their structures need a different parser. Do not ignore them.
+- Next: update built-in outer codec presets and tests for the 19 missing resources (16 plus 18 pQES streams); write the resource/TIM catalogue with exact offsets, CLUTs and pixel block layout; add safe binary/indexed image export/reimport; then audit IDs 9/10 and the 176–214 format.
+- Do not touch font, glyphs, atlases, or translation. No original resource/container was modified.

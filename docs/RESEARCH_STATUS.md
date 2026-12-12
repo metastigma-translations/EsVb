@@ -5173,3 +5173,17 @@ The previous open item concerning the writer of `0x8006BCA8` is closed by the or
 - Full byte-range layout and instruction evidence are in `docs/RESOURCE16_STAGE_MAP_FORMAT_2026-12-12.md`.
 - Next: identify how the 21 CLUTs are partitioned/selected by map materials and map the meanings of cell bytes `+0/+1/+2); maintain distinction between stored TIM/CLUT/image data and the runtime map-cell table.
 - No source binary/resource/font/glyph/atlas/translation changed. Aggregate research remains 75.5%; VAB/SEQ 70.8%, no denominator change.
+
+
+## 2026-12-12 EPICA inventory scan — expanded compression and TIM findings
+
+- Revalidated original EPICA.BIN: 46,120,960 bytes; SHA-256 `cc3ad5580d3705cf428abd9058a35ffab08f8f61a61d2399e48874c789b5236e`; 702 active resource IDs.
+- **New confirmed codec finding:** the outer LZSS inventory is 75 entries, not 56. Added discovery of ID16 (EOF LZSS; 49,357 → 57,132 bytes) and 18 further `u32x4@0x08` LZSS pQES/pBAV resources: 422, 424, 426, 428, 430, and 450–474 even IDs. Each strictly decodes to pQES at decoded offset 0x0C, pBAV later in the output, and consumes the entire stored input.
+- The previous description of these 18 pQES entries as raw is superseded for the codec profile. The stored bytes visibly contain `pQES` at +0x0D, but that is not proof of an uncompressed resource; the strict LZSS decode restores the structured header/signatures. The exact EXE loader route for the 18 newly reclassified entries remains to be cross-referenced separately.
+- The 27-resource pQES/pBAV LZSS group is the complete even-ID sequence 422–474, step 2. The old profile included only 9 entries (432–448).
+- A strict dynamic-header probe continues to validate the 192 inner-LZSS resources. Total resource IDs known to contain at least one LZSS layer is now 267 (75 outer + 192 inner; disjoint groups).
+- A structurally validated TIM scan found 213 standard TIM images in 213 resource IDs: 211 8bpp and 2 4bpp. Families: 7–8; 16 (TIM embedded at +0x18); odd IDs 265–355 (46); 478; 481–590 (110 inner-LZSS resources); 647–699 (53 inner-LZSS resources).
+- Resources 9/10 and IDs 176–214 are not standard TIM according to the signature/size parser; 9/10 are startup image-upload inputs and 176–214 are the compressed graphics/image-set family. Do not equate absence of TIM magic with absence of graphics.
+- Generic EOF-only decompression generated hundreds of false candidates and is explicitly not considered sufficient classification. Remaining 435 IDs after the known two LZSS layers remain unclassified pending loader/format review.
+- Detailed record: `docs/EPICA_COMPRESSION_AUDIT_2026-12-12.md`. Next: update outer codec presets, add the TIM catalogue/export/import workflow, then decode the 39 image-set entries and startup descriptors.
+- No original EPICA payload, EXE, Resource 1/7/16, font/glyph/atlas, or translation was modified.
