@@ -14,6 +14,7 @@ FONT_DIR = Path(__file__).resolve().parents[1]
 PATCHER_PATH = FONT_DIR / "apply_ru_font.py"
 MAP_PATH = FONT_DIR / "RU_CP932_66_insert_map.csv"
 PUNCTUATION_MAP_PATH = FONT_DIR / "RU_CP932_punctuation_map.csv"
+METRICS_88_PATH = FONT_DIR / "RU_CP932_88_metrics.csv"
 
 spec = importlib.util.spec_from_file_location("apply_ru_font", PATCHER_PATH)
 patcher = importlib.util.module_from_spec(spec)
@@ -71,6 +72,7 @@ class ProportionalRussianFontTests(unittest.TestCase):
     def setUp(self):
         self.map_rows = patcher.load_map(MAP_PATH)
         self.punctuation_rows = patcher.load_punctuation_map(PUNCTUATION_MAP_PATH)
+        self.marker_rows = patcher.load_marker_slots(METRICS_88_PATH)
 
     def test_cp932_map_contains_66_exact_slots_and_target_cells(self):
         self.assertEqual(len(self.map_rows), 66)
@@ -78,23 +80,52 @@ class ProportionalRussianFontTests(unittest.TestCase):
         self.assertEqual(indexes, value("INDICES", "EXPECTED_INDICES"))
         self.assertEqual(len({row["char"] for row in self.map_rows}), 66)
 
-    def test_advance_csv_requires_all_66_explicit_values(self):
+    def test_88_metrics_csv_supplies_all_cyrillic_advances_and_marker_slots(self):
         with tempfile.TemporaryDirectory() as tmp:
             path = Path(tmp) / "metrics.csv"
+            with METRICS_88_PATH.open(encoding="utf-8-sig", newline="") as handle:
+                rows = list(csv.DictReader(handle))
+            self.assertEqual(len(rows), 88)
             with path.open("w", newline="", encoding="utf-8") as f:
-                writer = csv.writer(f)
-                writer.writerow(("char", "lookup_index", "advance_px"))
-                for n, row in enumerate(self.map_rows):
-                    writer.writerow((row["char"], row["lookup_index"], 13 if n == 0 else 4 + (n % 9)))
+                writer = csv.DictWriter(f, fieldnames=rows[0].keys())
+                writer.writeheader()
+                writer.writerows(rows)
             advances = patcher.load_advances(path, self.map_rows)
+            markers = patcher.load_marker_slots(path)
             self.assertEqual(len(advances), 66)
+            self.assertEqual(len(markers), 22)
+            invalid = [dict(row) for row in rows]
+            next(row for row in invalid if row["char"] == "А")["advance_px"] = "256"
             with path.open("w", newline="", encoding="utf-8") as f:
-                writer = csv.writer(f)
-                writer.writerow(("char", "lookup_index", "advance_px"))
-                for n, row in enumerate(self.map_rows):
-                    writer.writerow((row["char"], row["lookup_index"], 256 if n == 0 else 8))
+                writer = csv.DictWriter(f, fieldnames=invalid[0].keys())
+                writer.writeheader()
+                writer.writerows(invalid)
             with self.assertRaises(ValueError):
                 patcher.load_advances(path, self.map_rows)
+
+    def test_custom_ascii_hyphen_and_em_dash_routes(self):
+        by_char = {row["char"]: row for row in self.marker_rows}
+        self.assertEqual(
+            (int(by_char["-"]["lookup_index"]), int(by_char["-"]["target_glyph_id"]),
+             int(by_char["-"]["advance_px"])),
+            (677, 35, 3),
+        )
+        self.assertEqual(
+            (int(by_char["—"]["lookup_index"]), int(by_char["—"]["target_glyph_id"]),
+             int(by_char["—"]["advance_px"])),
+            (679, 14, 6),
+        )
+
+    def test_custom_marker_patch_writes_lookup_ids_and_advances(self):
+        font = bytearray(0xEF40)
+        struct.pack_into("<6I", font, 0, *patcher.NEW_ID5_HEADER)
+        patched, remapped = patcher.patch_marker_slots(bytes(font), self.marker_rows)
+        self.assertEqual(remapped, 22)
+        for row in self.marker_rows:
+            index = int(row["lookup_index"])
+            self.assertEqual(struct.unpack_from("<H", patched, 0x18 + 2 * index)[0],
+                             int(row["target_glyph_id"]))
+            self.assertEqual(patched[patcher.NEW_METRICS_START + index], int(row["advance_px"]))
 
     def test_id5_extension_preserves_latin_metrics_and_secondary_bank(self):
         original = make_fake_id5()
@@ -188,11 +219,16 @@ class ProportionalRussianFontTests(unittest.TestCase):
         original = bytearray(exe_size)
         original[patch_offset:patch_offset + 4] = old_ins
         original[upper_offset:upper_offset + 4] = upper_ins
+        original[patcher.EXE_ASCII_HYPHEN_OFFSET:patcher.EXE_ASCII_HYPHEN_OFFSET + 2] = patcher.EXE_ASCII_HYPHEN_OLD
         sha_name = "EXE_SHA" if hasattr(patcher, "EXE_SHA") else "EXPECTED_EXE_SHA"
         with mock.patch.object(patcher, sha_name, sha(original)):
             patched = patcher.patch_exe(bytes(original))
         self.assertEqual(patched[patch_offset:patch_offset + 4], new_ins)
-        self.assertEqual(sum(a != b for a, b in zip(original, patched)), 2)
+        self.assertEqual(
+            patched[patcher.EXE_ASCII_HYPHEN_OFFSET:patcher.EXE_ASCII_HYPHEN_OFFSET + 2],
+            bytes.fromhex("84 B2"),
+        )
+        self.assertEqual(sum(a != b for a, b in zip(original, patched)), 4)
 
     def test_workdir_validation_detects_mixed_or_modified_resources(self):
         with tempfile.TemporaryDirectory() as tmp:
