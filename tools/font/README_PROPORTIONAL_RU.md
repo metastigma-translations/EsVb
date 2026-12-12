@@ -29,26 +29,26 @@ Edit `RU_CP932_88_metrics.csv`. Fill all 66 `advance_px` fields with positive in
 
 A draw record remains 12 pixels wide even when advance is smaller. Therefore transparent right-side pixels in the artwork matter. There is no separate per-glyph X-bearing field in this renderer path; choose the advance together with the placement of ink inside the 12-pixel cell.
 
-## Build command
+## Font overlay command for the unified build
 
-Use the original `EPICA.BIN`, original `SLPS_014.65`, the unpacked original EPICA work directory, the edited 176×160 24-bit BMP and `epica_tool.py`:
+The parallel build uses the original `EPICA.BIN`, original `SLPS_014.65`, the original unpacked `EPICA_work`, the edited 176×160 24-bit BMP and the CSV maps:
 
 ```powershell
 python tools/font/apply_ru_font.py `
   --workdir EPICA_work `
   --base EPICA.BIN `
   --exe SLPS_014.65 `
-  --sheet RU_88_GLYPHS_EDITED.bmp `
+  --sheet tools/font/RU_88_GLYPHS_EDITED.bmp `
   --metrics tools/font/RU_CP932_88_metrics.csv `
   --punctuation-map tools/font/RU_CP932_punctuation_map.csv `
-  --epica-tool epica_tool.py `
+  --epica-tool tools/epica/epica_tool.py `
+  --map tools/font/RU_CP932_66_insert_map.csv `
   --outdir EPICA_work_RU `
-  --output EPICA_RU.BIN `
-  --checkdir EPICA_RU_check `
-  --out-exe SLPS_014.65_RU
+  --out-exe SLPS_014.65_RU `
+  --overlay-only
 ```
 
-The patcher refuses non-original inputs, occupied CP932 target entries, blank glyphs, missing/out-of-range advances and existing output paths. It produces separate EPICA and EXE files, unpacks the rebuilt EPICA, verifies ID5 byte-for-byte, and compares all 702 active resources including sidecar tails. Original files are never overwritten.
+In `--overlay-only` mode the patcher writes a separate font work tree containing the completed ID5 and a SHA-256 completion manifest; it also writes `SLPS_014.65_RU`. It deliberately does **not** pack a separate `EPICA_RU.BIN`. The text/texture build later merges only ID5 from this overlay into the final translated work tree.
 
 ## Validation boundary
 
@@ -89,12 +89,12 @@ Fill all 66 values in:
 
 Then use these scripts:
 
-1. `PREPARE_RU_FONT.bat` — verify Python 3.9+, check the original EPICA using the source tool already present in `tools/epica/`, and create `EPICA_work` if it does not exist. It does not extract any EPICA ZIP and never removes an existing work folder.
-2. `APPLY_RU_FONT.bat` — build the patched EPICA and EXE from the BMP and 88-row metrics. It automatically calls PREPARE when `EPICA_work` is missing.
+1. `PREPARE_RU_FONT.bat` — verify Python 3.9+, check the original EPICA using the source tool in `tools/epica/`, and create `EPICA_work` if it does not exist. It does not extract any EPICA ZIP and never removes an existing work folder.
+2. For the unified game build, start `APPLY_RU_FONT.bat` in one CMD window, then start `tools/windows/05_INSERT_ALL_AND_PACK.bat` in a second CMD window. They run in parallel. APPLY prepares `EPICA_work_RU` as a font-only ID5 overlay and `SLPS_014.65_RU`; 05 merges any imported TIM/P0/P1/P2 changes, inserts the text, waits for the overlay, merges ID5 and packs one `EPICA_TRANSLATED.BIN`.
 
 The font workflow intentionally has exactly these two BAT files. Run regression tests with `python -m unittest discover -s tools/font/tests -v`.
 
-The default output files are `EPICA_RU.BIN` and `SLPS_014.65_RU`. The output work/check folders are `EPICA_work_RU` and `EPICA_RU_check`. Existing outputs are never overwritten; rename previous results before rebuilding.
+The final outputs are `EPICA_TRANSLATED.BIN` and `SLPS_014.65_RU`. `EPICA_work_RU` is an intermediate overlay, not a separately playable EPICA. Existing outputs are never overwritten; rename previous results before rebuilding.
 
 Optional: pass a custom BMP and/or metrics CSV as the first and second arguments:
 
@@ -110,16 +110,14 @@ All BAT files resolve repository paths from their own location, so they can be l
 Do not draw a gray shadow into the edited BMP. The original Japanese EXE creates the drop shadow at runtime while expanding each 1bpp glyph into its 4bpp cache. Both font descriptor initializers set the shadow flag at descriptor +0x1E to 1. The renderer adds a second-color pixel one position right and one row down; the font palettes contain light/dark grayscale pairs (and tinted pairs for other text colors). The Russian glyphs automatically use this existing path. Draw only the solid foreground glyph on black. This is a one-pixel generated shadow, not a blur or antialias fringe. See docs/RUSSIAN_FONT_SUPPORT.md §17.5 for addresses and byte evidence.
 
 
-## Independent outputs: EPICA, EXE and text banks
+## Separate build layers, one final EPICA
 
-For an already assembled EPICA, do not rerun the BMP import. The existing glyph pixels remain in its ID5. The optional repair helper `patch_epica_marker_slots.py` can write those aliases and advances into an already assembled EPICA through the Python API; there is no separate BAT wrapper.
-
-The EXE-only patcher operates on the original `SLPS_014.65` and creates a separate EXE. It does not open EPICA, the 88-row CSV or any BMP. The text-bank encoder emits the custom marker pairs while packing dialogue.
+The font, text and texture tools work on separate intermediate trees so that they can run without overwriting each other's inputs. The final assembly is not separate: `05_INSERT_ALL_AND_PACK.bat` merges the edited textures, inserted text and ID5 into one `EPICA_TRANSLATED.BIN`. The EXE patch remains a separate required output, `SLPS_014.65_RU`.
 
 - ASCII hyphen `-`: EXE single-byte remap → `84 B2` → lookup 677 → GID 35, advance 3.
 - Em dash `—`: text packer emits `84 B4` → lookup 679 → GID 14, advance 6.
 
-The BMP-to-ID5 artwork import, the existing-EPICA marker-table update, the EXE patch, and the text-bank encoder are separate operations and outputs.
+Do not ship or use `EPICA_RU.BIN` as a substitute for the unified build: it would omit the translated text and separately imported textures.
 
 
 ## 2026-12-12 dash artwork correction
