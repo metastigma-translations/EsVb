@@ -127,6 +127,23 @@ class ProportionalRussianFontTests(unittest.TestCase):
                              int(row["target_glyph_id"]))
             self.assertEqual(patched[patcher.NEW_METRICS_START + index], int(row["advance_px"]))
 
+    def test_isolated_dash_bitmap_repair_changes_only_gid14(self):
+        font = bytearray(0xEF40)
+        struct.pack_into("<6I", font, 0, *patcher.NEW_ID5_HEADER)
+        gid14_start = 0x3818 + 14 * 26
+        font[gid14_start:gid14_start + 26] = bytes([0xAA] * 26)
+        pixels = make_pixels(self.punctuation_rows)
+        dash = next(row for row in self.punctuation_rows if row["char"] == "―")
+        x = int(dash["sheet_col"]) * 16 + 2
+        y = int(dash["sheet_row"]) * 20 + 2
+        pixels[y][x] = (255, 255, 255)
+
+        patched, changed = patcher.patch_dash_bitmap(bytes(font), pixels, self.punctuation_rows)
+        self.assertTrue(changed)
+        self.assertEqual(patched[gid14_start:gid14_start + 26], patcher.glyph_bytes(pixels, dash))
+        self.assertEqual(patched[:gid14_start], bytes(font[:gid14_start]))
+        self.assertEqual(patched[gid14_start + 26:], bytes(font[gid14_start + 26:]))
+
     def test_id5_extension_preserves_latin_metrics_and_secondary_bank(self):
         original = make_fake_id5()
         sha_name = "ID5_SHA" if hasattr(patcher, "ID5_SHA") else "EXPECTED_ID5_SHA"
