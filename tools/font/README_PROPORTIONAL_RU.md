@@ -6,7 +6,7 @@ The ID5 draw cell stays **12×13**. The patch changes only the horizontal pen ad
 
 In the original glyph routine at VA `0x8001EDF4`, the advance table base comes from ID5 header `+0x08`. The original executable reads that table only for CP932 lookup indices below 280. Russian letters use indices 564–596 and 612–644, so they currently take the fixed advance of 12.
 
-The original executable already has an upper-bound check for 752 at file offset `0xF824`. The patch changes the lower metric threshold at file offset `0xF82C` / VA `0x8001F02C` from `0x0118` (280) to `0x02F0` (752). The new instruction bytes are `F0 02 62 29` instead of `18 01 62 29`.
+The original executable already has an upper-bound check for 752 at file offset `0xF824`. The patch changes the lower metric threshold at file offset `0xF82C` / VA `0x8001F02C` from `0x0118` (280) to `0x02F0` (752). It also redirects ASCII `-` through the single-byte remap table at `0x4B0D2`, replacing `81 7C` with `84 B2` (lookup 677 → GID 35). The em dash is packed as `84 B4` (lookup 679 → GID 14). Four EXE bytes change in total.
 
 ## ID5 extension
 
@@ -25,7 +25,7 @@ The relocated secondary block is copied byte-for-byte. The expanded resource fit
 
 ## Set per-letter advances
 
-Edit `RU_CP932_66_metrics.csv`. Fill all 66 `advance_px` fields with positive integers from 1 through 255. The renderer loads this metric as an unsigned byte and does not clamp it to 12. Normal letter values will usually stay near the original Latin range (4–12), but a value of 13 is valid when a full 12-pixel ink width needs one trailing blank pixel. This is the pen movement to the next glyph origin, not the visible ink width and not the 12-pixel bitmap-cell width.
+Edit `RU_CP932_88_metrics.csv`. Fill all 66 `advance_px` fields with positive integers from 1 through 255. The renderer loads this metric as an unsigned byte and does not clamp it to 12. Normal letter values will usually stay near the original Latin range (4–12), but a value of 13 is valid when a full 12-pixel ink width needs one trailing blank pixel. This is the pen movement to the next glyph origin, not the visible ink width and not the 12-pixel bitmap-cell width.
 
 A draw record remains 12 pixels wide even when advance is smaller. Therefore transparent right-side pixels in the artwork matter. There is no separate per-glyph X-bearing field in this renderer path; choose the advance together with the placement of ink inside the 12-pixel cell.
 
@@ -39,7 +39,7 @@ python tools/font/apply_ru_font.py `
   --base EPICA.BIN `
   --exe SLPS_014.65 `
   --sheet RU_88_GLYPHS_EDITED.bmp `
-  --metrics tools/font/RU_CP932_66_metrics.csv `
+  --metrics tools/font/RU_CP932_88_metrics.csv `
   --punctuation-map tools/font/RU_CP932_punctuation_map.csv `
   --epica-tool epica_tool.py `
   --outdir EPICA_work_RU `
@@ -85,7 +85,7 @@ Place the original `EPICA.BIN` and `SLPS_014.65` in the repository root. Save yo
 
 Fill all 66 values in:
 
-`tools/font/RU_CP932_66_metrics.csv`
+`tools/font/RU_CP932_88_metrics.csv`
 
 Then use these scripts:
 
@@ -98,7 +98,7 @@ The default output files are `EPICA_RU.BIN` and `SLPS_014.65_RU`. The output wor
 Optional: pass a custom BMP and/or metrics CSV as the first and second arguments:
 
 ```bat
-tools\font\APPLY_RU_FONT.bat "D:\Art\RU_88_GLYPHS_EDITED.bmp" "D:\Art\RU_CP932_66_metrics.csv"
+tools\font\APPLY_RU_FONT.bat "D:\Art\RU_88_GLYPHS_EDITED.bmp" "D:\Art\RU_CP932_88_metrics.csv"
 ```
 
 All BAT files resolve repository paths from their own location, so they can be launched by double-click from Explorer or from a terminal.
@@ -107,3 +107,15 @@ All BAT files resolve repository paths from their own location, so they can be l
 ## Glyph shadow
 
 Do not draw a gray shadow into the edited BMP. The original Japanese EXE creates the drop shadow at runtime while expanding each 1bpp glyph into its 4bpp cache. Both font descriptor initializers set the shadow flag at descriptor +0x1E to 1. The renderer adds a second-color pixel one position right and one row down; the font palettes contain light/dark grayscale pairs (and tinted pairs for other text colors). The Russian glyphs automatically use this existing path. Draw only the solid foreground glyph on black. This is a one-pixel generated shadow, not a blur or antialias fringe. See docs/RUSSIAN_FONT_SUPPORT.md §17.5 for addresses and byte evidence.
+
+
+## Independent outputs: EPICA, EXE and text banks
+
+For an already assembled EPICA, do not rerun the BMP import. The existing glyph pixels remain in its ID5. Use `PATCH_EPICA_MARKER_SLOTS.bat` only if that EPICA lacks the 22 custom lookup aliases: it writes those aliases and advances from the 88-row CSV into ID5, without opening the BMP or replacing any glyph pixels. All other EPICA resources are preserved.
+
+The EXE-only patcher operates on the original `SLPS_014.65` and creates a separate EXE. It does not open EPICA, the 88-row CSV or any BMP. The text-bank encoder emits the custom marker pairs while packing dialogue.
+
+- ASCII hyphen `-`: EXE single-byte remap → `84 B2` → lookup 677 → GID 35, advance 3.
+- Em dash `—`: text packer emits `84 B4` → lookup 679 → GID 14, advance 6.
+
+The BMP-to-ID5 artwork import, the existing-EPICA marker-table update, the EXE patch, and the text-bank encoder are separate operations and outputs.
