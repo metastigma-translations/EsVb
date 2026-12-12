@@ -92,6 +92,29 @@ class EpicaTextureToolTests(unittest.TestCase):
         data, offset, _ = self.make_tim()
         self.assertIsNone(TX.parse_tim(data[:-1], offset))
 
+    def test_custom_startup_ids_9_and_10_are_not_standard_tim_catalog_entries(self):
+        data, _offset, _raw_image = self.make_tim()
+        entry = {"id": 9, "file": "resources/0009.bin"}
+        standard, excluded = TX.catalog_tims_for_resource(9, data, entry)
+        self.assertEqual(standard, [])
+        self.assertEqual(len(excluded), 1)
+        self.assertEqual(excluded[0]["bpp"], 4)
+
+        entry = {"id": 10, "file": "resources/0010.bin"}
+        standard, excluded = TX.catalog_tims_for_resource(10, data, entry)
+        self.assertEqual(standard, [])
+        self.assertEqual(len(excluded), 1)
+
+        entry = {"id": 7, "file": "resources/0007.bin"}
+        standard, excluded = TX.catalog_tims_for_resource(7, data, entry)
+        self.assertEqual(len(standard), 1)
+        self.assertEqual(excluded, [])
+
+    def test_outer_lzss_catalog_expectation_matches_runtime_profiles(self):
+        self.assertEqual(TX.EXPECTED_OUTER_LZSS_COUNT, len(EP.BUILTIN_SPECS))
+        self.assertEqual(TX.EXPECTED_OUTER_LZSS_COUNT, 73)
+        self.assertEqual(TX.EXPECTED_TIM_COUNT, 213)
+
     def test_p2_golden_stream_and_exact_encoder_match(self):
         data = (FIXTURES / "id176_decoded.bin").read_bytes()
         self.assertEqual(len(data), 8548)
