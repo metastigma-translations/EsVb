@@ -5187,3 +5187,16 @@ The previous open item concerning the writer of `0x8006BCA8` is closed by the or
 - Generic EOF-only decompression generated hundreds of false candidates and is explicitly not considered sufficient classification. Remaining 435 IDs after the known two LZSS layers remain unclassified pending loader/format review.
 - Detailed record: `docs/EPICA_COMPRESSION_AUDIT_2026-12-12.md`. Next: update outer codec presets, add the TIM catalogue/export/import workflow, then decode the 39 image-set entries and startup descriptors.
 - No original EPICA payload, EXE, Resource 1/7/16, font/glyph/atlas, or translation was modified.
+
+
+## 2026-12-12 checkpoint — resource-wide EPICA inventory and TIM-aware packer
+
+- **Outer LZSS:** tool v1.1.0 now contains 75 verified profiles (IDs 5/6, 7–10, 16, 176–214, even 422–474, and 476/477).
+- **Inner LZSS:** 192 strict dynamic-header resources. Together 267 different resource IDs contain an LZSS layer. The remaining 435 are explicitly Open/unclassified, not declared uncompressed.
+- **TIM:** 213 standard TIMs detected in 213 resource IDs (211 8bpp, 2 4bpp). Complete per-ID and per-TIM catalogues are generated as CSV/JSON in `EPICA_work/catalog/`.
+- **Tools:** new importable/runnable `tools/epica/epica_texture_tool.pyz` implements `prepare`, `export`, and `import`. Export retains exact image/CLUT bytes and emits indexed PNGs/previews. Import checks resource hashes, offsets, geometry and fixed block sizes; writes to a new workdir. Existing packer recompresses changed resources and reuses untouched stored bytes.
+- **Round-trip proof on original EPICA:** edited a 4bpp TIM in ID8 and embedded 8bpp TIM in ID481; after pack/unpack/inner decode, all 702 decoded resource files matched the edited workdir; only outer IDs8/481 changed. Original EPICA.BIN unchanged.
+- **Windows / CI:** `02_UNPACK_EPICA.bat` now performs external + inner decode and catalogue; `08_BUILD_TEXTURE_CATALOG.bat` exports all TIM. CI installs Pillow and runs TIM/codec regression tests.
+- **Open work:** custom graphics format ID176–214 and startup ID9/10; runtime material/CLUT selection; cell schema +0/+1/+2; format and compression review of remaining 435 resources.
+- Full guide: `tools/epica/README_RESOURCE_CATALOG_RU.md`; journal: `docs/EPICA_RESOURCE_CATALOG.md`.
+- No game payload, EXE, font, glyph, font atlas or translated string changed.

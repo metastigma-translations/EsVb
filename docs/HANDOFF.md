@@ -9463,3 +9463,14 @@ Local full-original integration was also rerun: one variable-length ID482 string
 - IDs 9/10 and 176–214 are not standard TIMs but are loader-identified graphics/image inputs; their structures need a different parser. Do not ignore them.
 - Next: update built-in outer codec presets and tests for the 19 missing resources (16 plus 18 pQES streams); write the resource/TIM catalogue with exact offsets, CLUTs and pixel block layout; add safe binary/indexed image export/reimport; then audit IDs 9/10 and the 176–214 format.
 - Do not touch font, glyphs, atlases, or translation. No original resource/container was modified.
+
+
+## 2026-12-12 handoff — EPICA full resource inventory and texture-aware workflow
+
+- Verified parent `main`: `acb525ed91035951283ccbb40a903b210fea14e7`.
+- Updated `epica_tool.py` v1.1.0: 75 verified outer-LZSS profiles. Inner dynamic-header LZSS: 192 resources. Total 267 resource IDs with a confirmed LZSS layer; 435 remain Open, not proven raw.
+- New `epica_texture_tool.pyz`: full 702-resource and 213-TIM CSV/JSON catalogue, exact TIM image/CLUT export, indexed PNG/previews, same-size hash/offset/geometry checked import to a new workdir.
+- A real original-container round-trip edited ID8 (4bpp TIM) and ID481 (embedded inner-LZSS 8bpp TIM). Pack/re-unpack/inner decode matched all 702 payload files; only IDs8/481 changed. Original archive unchanged.
+- Windows BAT: `02_UNPACK_EPICA.bat` performs both decode layers and catalogue; `08_BUILD_TEXTURE_CATALOG.bat` exports TIMs. CI now covers the texture tool.
+- Next: parse custom graphics-set IDs176–214 and startup 9/10; trace texture→material and CLUT selection; continue strict compression/container audit over 435 Open resources.
+- Do not touch fonts, glyphs, atlases, or translation.

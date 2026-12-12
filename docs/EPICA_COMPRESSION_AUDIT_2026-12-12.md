@@ -94,3 +94,19 @@ A test that simply decodes arbitrary entries in EOF mode returned hundreds of ou
 2. Extend the unpacker tools with a resource-wide TIM catalogue, indexed pixel/CLUT exports and safe same-size reimport, including TIMs embedded inside inner-LZSS resources.
 3. Parse the 39-resource image-set family 176–214 and startup descriptors 9/10.
 4. Continue searching the remaining 435 unclassified payloads using loader/callsite evidence and strict signature/boundary tests; do not accept EOF decode alone.
+
+
+## 2026-12-12 tooling checkpoint — 75 outer-LZSS profiles and TIM texture pipeline
+
+The first catalogue/export/import deliverable is now implemented and verified:
+- Outer EPICA LZSS tool profile: 75 resources, including Resource16 and all 27 even-ID pQES/pBAV members 422–474.
+- The second-stage scanner validates the pinned 192 dynamic-header inner-LZSS resources.
+- `epica_texture_tool.pyz prepare` produces machine-readable inventory for all 702 resource IDs and all 213 standard TIMs; `export` writes exact image/CLUT blocks and PNG index/previews; `import` makes same-size changes to a new workdir only.
+- Real original-container test edited one 4bpp TIM in ID8 and one embedded 8bpp TIM in ID481. After pack, outer unpack and inner decode, all 702 resource payload files matched the prepared workdir; only entries 8 and 481 changed. Original EPICA.BIN stayed unchanged.
+- Windows BAT and CI regression tests now cover the catalogue, all 75 profiles, strict inner LZSS, 4bpp packing, TIM offsets and truncated blocks.
+
+Remaining research:
+1. Parse the custom graphics/image-set format in IDs176–214 and startup descriptors/data 9/10 (not standard TIM).
+2. Map runtime texture/material records to TIM IDs and identify the actually selected CLUT for each draw.
+3. Identify cell bytes +0/+1/+2 in Resource16 and their connection to map materials.
+4. Continue auditing all 435 resources without a proven codec/format. Preserve Open status until a loader path, exact size/boundary and reproducible decode/parse are demonstrated.
