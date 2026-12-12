@@ -644,9 +644,9 @@ The previous V15 EXE changed only the metric-threshold instruction at file offse
 
 The em dash is emitted by the text packer as `84 B4`. Its target lookup is 679 → GID 14, advance 6. The ASCII hyphen marker is lookup 677 → GID 35, advance 3.
 
-The 88-row metrics file includes both 66 Cyrillic metrics and 22 custom marker aliases at indices 658–679. The previous font patcher did not consume those additional rows. The corrected full font builder reads the 88-row CSV and writes the marker aliases/advances. A separate `PATCH_EPICA_MARKER_SLOTS.bat` performs only this ID5 table update against an already assembled extended EPICA: it does not read or modify the BMP, and it preserves all other resources. This allows the earlier BMP-to-ID5 glyph artwork stage and the later lookup-alias stage to remain independent.
+The 88-row metrics file includes both 66 Cyrillic metrics and 22 custom marker aliases at indices 658–679. The previous font patcher did not consume those additional rows. The corrected full font builder reads the 88-row CSV and writes the marker aliases/advances. A separate `patch_epica_marker_slots.py` performs only this ID5 table update against an already assembled extended EPICA: it does not read or modify the BMP, and it preserves all other resources. This allows the earlier BMP-to-ID5 glyph artwork stage and the later lookup-alias stage to remain independent.
 
-A separate `PATCH_RU_EXE.bat` modifies only the original executable. The text packer has a separate compatibility patch that converts ordinary readable punctuation in editable translations into internal marker pairs at build time. The three outputs are independent: EPICA/resource table, EXE lookup dispatch, and packed text-bank bytes.
+A separate `patch_ru_exe.py` modifies only the original executable. The text packer has a separate compatibility patch that converts ordinary readable punctuation in editable translations into internal marker pairs at build time. The three outputs are independent: EPICA/resource table, EXE lookup dispatch, and packed text-bank bytes.
 
 Static regression tests cover marker values, custom lookup entries/advances, the two EXE byte ranges and the 22-character text encoder. Runtime game rendering still needs to be tested with the user's own assembled EPICA and the new EXE.
 
@@ -660,6 +660,6 @@ The correction writes the row 7 / column 10 bitmap into primary glyph GID 14. Th
 - ASCII hyphen `-`: EXE single-byte table → CP932 pair `84 B2` → lookup 677 → GID 35; advance 3; BMP row 7 / column 8.
 - Em dash `—`: text packer → CP932 pair `84 B4` → lookup 679 → GID 14; advance 6; BMP row 7 / column 10.
 
-The full BMP importer now writes GID 14 from the specified cell. The new `patch_dash_bitmap()` operation provides a repair path for an already assembled EPICA whose ID5 has the expanded header: it changes only the 26-byte bitmap record for GID 14, checks the exact source cell, and preserves every other ID5 byte. `PATCH_EPICA_DASH_BITMAP.bat` runs this operation through EPICA unpack/pack/unpack and verifies all 702 resources. The original EPICA and BMP are never overwritten.
+The full BMP importer now writes GID 14 from the specified cell. The new `patch_dash_bitmap()` operation provides a repair path for an already assembled EPICA whose ID5 has the expanded header: it changes only the 26-byte bitmap record for GID 14, checks the exact source cell, and preserves every other ID5 byte. `patch_epica_dash_bitmap.py` runs this operation through EPICA unpack/pack/unpack and verifies all 702 resources. The original EPICA and BMP are never overwritten.
 
 The regression suite now checks that GID 14's bitmap bytes equal the record extracted from the BMP's row 7 / column 10 cell and are not equal to the old GID 14 bytes. CI passes on Linux and Windows.
