@@ -27,7 +27,24 @@ For the raw ID9/ID10 data, the parser reads:
 4. Four 16-bit values at `+0x0C..+0x13`.
 5. Four more 16-bit values at the referenced table.
 
-The parser's field access and relative addressing are established; the higher-level semantic meaning of these values is not yet proven. Do not label them as coordinates, dimensions, CLUT data, or pixel counts until the downstream renderer path is fully traced.
+## Confirmed RECT interpretation
+
+The consumer chain gives the four-u16 groups a more specific interpretation than a generic descriptor:
+
+- `0x80013560` parses the descriptor with `0x80035330`, then calls `0x80031348` once for the first four-u16 group and, when flag bit 3 is set, a second time for the inline group.
+- `0x80031348` passes the literal string at `0x80011E68` to `0x80031104`. That string is **`LoadImage`**.
+- `0x80031104` checks the four signed halfwords as a `RECT`: x, y, w, h. Its diagnostic strings are `%s:bad RECT` at `0x80011E2C` and `(%d,%d)-(%d,%d)\\n` at `0x80011E38`.
+
+The wrapper overwrites the first two halfwords of each parsed rectangle with caller-supplied x/y values before validation. Therefore the resource's first two stored values are not necessarily the final VRAM destination coordinates. The last two values are the rectangle's width and height.
+
+| Resource | First RECT w×h (relative table) | Second RECT w×h (inline) |
+|---|---:|---:|
+| ID9 | `0x03F4 × 0x0100` = 1012×256 | `0x0010 × 0x0001` = 16×1 |
+| ID10 | `0x0380 × 0x0060` = 896×96 | `0x0100 × 0x0001` = 256×1 |
+
+The second rectangle's 16×1 and 256×1 sizes match the conventional 16-entry and 256-entry PS1 palette/CLUT line sizes. This makes a CLUT upload the leading interpretation for the second RECT, but the code traced so far establishes only a `LoadImage` RECT validation path; it does not yet prove which source bytes are uploaded or that this rectangle is specifically a CLUT. The first rectangle is a likely larger image transfer region, but its source buffer and actual transfer call remain to be traced.
+
+These resources are descriptor/metadata streams, not self-contained bitmap payloads: the stored sizes (1,600 and 2,592 bytes) are far smaller than the areas described by the first RECTs. Do not export the RECT dimensions as image sizes or try to decode the raw descriptor bytes as pixels.
 
 ## Values in the original EPICA.BIN
 
