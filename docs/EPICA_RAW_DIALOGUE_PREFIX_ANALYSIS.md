@@ -153,3 +153,86 @@ Do not re-run the exhaustive scan of IDs 120–175, the pointer-table validation
 - This checkpoint is intended to be added to that branch; it does not claim that PR #1 is merged.
 - No changes were made to the original EPICA.BIN, SLPS_014.65, fonts, glyphs, atlases, or translation content during the prefix analysis.
 - Do not silently fold the separate pending outer-LZSS inventory audit into this raw-dialogue change.
+
+
+## 7. Runtime trace checkpoint 2 — prefix field effects (2026-12-12)
+
+This section supersedes earlier guesses about the three prefix bytes. The pointer-table parser body has been reconstructed, but its active caller is still not established.
+
+### 7.1 Parser-like routine at 0x80094300 — body verified, reachability unproven
+
+Overlay ID1 is loaded with .text at 0x8006BDC0. Its routine at 0x80094300 performs the following operations:
+
+1. Loads the context pointer from global 0x80066628.
+2. Uses the dialogue-bank base context + 0x963B4.
+3. Reads the BE u16 at bank +2 (pointer-table offset).
+4. Selects a BE u16 pointer entry using argument a1 (index multiplied by 2).
+5. Adds the signed BE pointer to the table base to obtain the record base.
+6. Sets text pointer to record +3.
+7. Stores that pointer at the selected display-slot field context + slot*0x38 + 0x14AC.
+8. Calls main-EXE helper 0x800205A8 to initialize the associated text/display structure.
+9. Reads prefix bytes 0, 1, 2 separately and applies the effects described below.
+
+For ID120, this code's pointer arithmetic is consistent with the previously parsed resource layout: the pointer table is at resource+0xE6, and the target record starts at resource+0x1A2; the text body follows the prefix at +3.
+
+**Reachability warning:** no direct JAL to 0x80094300 and no literal absolute pointer 0x80094300 was found in the main EXE, ID1 code, or scanned raw/decoded resource payloads. ID1 itself contains no jalr instruction. Thus the routine body is valid parser-like code, but its active caller has not been found. Do not yet claim this is the routine used by normal gameplay; it may be an unreferenced/legacy path or be reached through a runtime registration mechanism not yet identified.
+
+### 7.2 Prefix byte 0 — passed to a no-op return stub
+
+At 0x800943C4, the first byte is loaded from record+0 into a1, then jal 0x800775CC is executed.
+
+0x800775CC is the instruction jr $ra at the end of another function, with a nop delay slot. Entering there immediately returns to the caller. No state or memory is modified, and the first-byte argument is not consumed.
+
+Therefore, **on this routine path, prefix byte 0 currently has no demonstrated runtime effect**. Earlier text-based correlations (exclamation, pause, surprise, etc.) remain unproven and must not be used as translation metadata.
+
+### 7.3 Prefix byte 1 — selects a horizontal layout variant
+
+At 0x800943D0, byte 1 is compared with 1:
+- when byte 1 is 1, a0 = 0x14;
+- otherwise, a0 = 0x3C.
+
+0x80020734 stores this value at +0x10 in a 0x40-byte display/actor subrecord selected by the halfword index at context-slot + 0x14B4; it stores zero at +0x12. The exact meaning of this +0x10 field remains unidentified.
+
+The same byte controls bit 1 of a per-slot word at context + slot*2 + 0x123A:
+- byte 1 = 0 -> bit 1 is set;
+- byte 1 = 1 -> bit 1 is clear.
+
+The bit-1 readers in ID1 are 0x80092C0C and 0x80092CD8. Both write textured GPU quad vertices. The values prove a 40-pixel horizontal layout shift:
+
+| byte 1 | bit 1 | small quad X | large quad X bounds |
+|---:|---:|---:|---:|
+| 1 | clear | 0x11E (286) | 0x38..0x130 (56..304) |
+| 0 | set | 0xF6 (246) | 0x10..0x108 (16..264) |
+
+The small quad's X origin and the large quad's left/right bounds all move left by exactly 40 pixels when byte 1 changes from 1 to 0. This supports describing byte 1 as a **horizontal layout selector for these graphics primitives**. It does not yet prove which speaker portrait, arrow, or UI object the small quad represents. Avoid assigning left/right speaker semantics until the texture and caller context are identified.
+
+### 7.4 Prefix byte 2 — sets bit 0, reader not found
+
+At 0x800943FC, byte 2 is tested:
+- byte 2 = 0 -> bit 0 of context + slot*2 + 0x123A is set;
+- byte 2 != 0 -> bit 0 remains clear.
+
+The other writer, at 0x800943F8, first clears the word. The only confirmed readers of 0x123A inside ID1 are the two operations in section 7.3, and both mask only bit 1 (andi ..., 2). The main EXE also has no confirmed access to the context field at this offset. A whole-payload scan found an isolated instruction-shaped byte pattern in raw ID100, but no valid surrounding code or data-flow to the dialogue context; it is not evidence of a bit-0 reader.
+
+Therefore bit 0's purpose remains unknown. Do not label it as speaker visibility, portrait enablement, voice, or text mode.
+
+### 7.5 The interpreter calls to 0x800942F8 are not proof of dialogue parsing
+
+The bytecode interpreter starts at 0x80092E64 and dispatches opcodes through table 0x8006C46C. Five sites call 0x800942F8:
+
+- 0x80093010
+- 0x80093088
+- 0x80093900
+- 0x80093978
+- 0x80093C80
+
+These are calls to the final two instructions of a pointer-arithmetic helper beginning at 0x80094294. The tail computes a return value in v0, but at each call site the following instructions overwrite v0 with the script-cursor pointer before using the result. The tail has no memory side effects. These calls therefore do **not** establish an active path from the interpreter to a dialogue record or to 0x80094300.
+
+Keep the interpreter (0x80092E64) and the parser-like routine (0x80094300) as separate subsystems until a real call/data-flow edge is found.
+
+## 8. Next tracing target after checkpoint 2
+
+1. Establish whether 0x80094300 is reached dynamically at all. Search initialization/registration paths for a computed overlay-relative entry (ID1 base + 0x28540) and inspect any callback tables populated at runtime. If no such path exists, classify it as unreferenced/legacy code rather than the live parser.
+2. Trace the text/display slot field written at context + slot*0x38 + 0x14AC, starting with consumers of that field and the established helper 0x800205A8, then follow into the CP932 renderer 0x80020050 / 0x8001F1CC.
+3. Continue searching for a true bit-0 reader outside ID1, but only accept instructions with a demonstrated base/context pointer and data flow from the 0x123A slot word.
+4. Do not repeat the raw resource scan, pointer-table checks, prefix frequency counts, or the already rejected addresses in section 4. Do not promote the text-only byte-0 emotion hypothesis.
