@@ -112,7 +112,7 @@ Do not draw a gray shadow into the edited BMP. The original Japanese EXE creates
 
 ## Independent outputs: EPICA, EXE and text banks
 
-For an already assembled EPICA, do not rerun the BMP import. The existing glyph pixels remain in its ID5. Use `PATCH_EPICA_MARKER_SLOTS.bat` only if that EPICA lacks the 22 custom lookup aliases: it writes those aliases and advances from the 88-row CSV into ID5, without opening the BMP or replacing any glyph pixels. All other EPICA resources are preserved.
+For an already assembled EPICA, do not rerun the BMP import. The existing glyph pixels remain in its ID5. The optional repair helper `patch_epica_marker_slots.py` can write those aliases and advances into an already assembled EPICA through the Python API; there is no separate BAT wrapper.
 
 The EXE-only patcher operates on the original `SLPS_014.65` and creates a separate EXE. It does not open EPICA, the 88-row CSV or any BMP. The text-bank encoder emits the custom marker pairs while packing dialogue.
 
