@@ -68,7 +68,7 @@ class MergeTextureWorkdirsTests(unittest.TestCase):
             base_container.write_bytes(source)
             report = merge.merge_workdirs(base, tim, graphics, output, base_container)
 
-            self.assertEqual((output / "resources/0000.bin").read_bytes(), bytes((0xA1, 1, 2, 3)))
+            self.assertEqual((output / "resources/0000.bin").read_bytes(), bytes((0xA1, 0xB2, 2, 3)))
             self.assertEqual((output / "resources/0001.bin").read_bytes(), b"GFX1")
             self.assertEqual((output / "resources/0002.bin").read_bytes(), b"TIM2")
             self.assertEqual(report["merged_resource_ids"], [0, 1, 2])
