@@ -2,6 +2,13 @@
 setlocal
 cd /d "%~dp0..\.."
 chcp 65001 >nul
+if exist "EPICA_FONT_BUILD_RUNNING.txt" (
+  echo ERROR: APPLY_RU_FONT.bat уже запущен в другом окне.
+  pause
+  exit /b 1
+)
+del "EPICA_FONT_BUILD_FAILED.txt" >nul 2>nul
+> "EPICA_FONT_BUILD_RUNNING.txt" echo Russian font overlay build is running
 set "PY=py -3"
 py -3 --version >nul 2>nul
 if errorlevel 1 set "PY=python"
@@ -77,6 +84,8 @@ echo   SLPS_014.65_RU                  — EXE с таблицей 752 метр�
 echo EPICA_TRANSLATED.BIN здесь не собирается: его соберёт 05_INSERT_ALL_AND_PACK.bat,
 echo совместив текст, текстуры и ID5 в одном контейнере.
 echo Оригинальные EPICA.BIN и SLPS_014.65 не изменялись.
+del "EPICA_FONT_BUILD_RUNNING.txt" >nul 2>nul
+del "EPICA_FONT_BUILD_FAILED.txt" >nul 2>nul
 pause
 exit /b 0
 
@@ -84,5 +93,7 @@ exit /b 0
 echo.
 echo ОШИБКА сборки. Проверь сообщения выше.
 echo Патчер не перезаписывает исходные файлы или существующие результаты.
+del "EPICA_FONT_BUILD_RUNNING.txt" >nul 2>nul
+> "EPICA_FONT_BUILD_FAILED.txt" echo APPLY_RU_FONT.bat failed. Read the console output.
 pause
 exit /b 1
