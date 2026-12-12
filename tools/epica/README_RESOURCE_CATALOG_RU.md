@@ -46,13 +46,19 @@ py -3 tools\epica\epica_texture_tool.pyz prepare --workdir EPICA_work --epica-to
 - `geometry_catalog.csv` — P0 records и P1 tuples; `p1_group_catalog.csv` — 709 groups.
 - `graphics_catalog.csv/json` — 39 CLUT + 624 root tiles + 1 092 decoded P2 blocks.
 
-## Экспорт стандартных TIM
+## Экспорт и импорт стандартных TIM
 
 ```bat
 py -3 tools\epica\epica_texture_tool.pyz export --workdir EPICA_work --outdir EPICA_TEXTURES
 ```
 
 Экспортируются исходные image/CLUT blocks и PNG previews. PNG для 4/8bpp индексные; первая палитра используется только в preview, runtime CLUT selection ещё исследуется.
+
+После редактирования импортируй изменённые TIM в отдельную ветку:
+```bat
+py -3 tools\epica\epica_texture_tool.pyz import --workdir EPICA_work --texture-dir EPICA_TEXTURES --output-workdir EPICA_work_TEXTURES
+```
+Импорт сохраняет исходный манифест и заменяет только same-size TIM image/CLUT blocks. Не упаковывай эту ветку отдельно, если требуется единая сборка с переводом и русским шрифтом.
 
 ## Экспорт custom P0/P1/P2
 
@@ -62,14 +68,22 @@ py -3 tools\epica\epica_texture_tool.pyz graphics-export --workdir EPICA_work --
 
 Каждый resource ID176–214 экспортируется как 16 root tiles, CLUT, 28 decoded P2 tiles и metadata. Root tiles — 24×24 4bpp; для них выдаются indexed PNG и preview с CLUT того же ресурса. P2 — raw `decoded_data.bin` ровно 288 байт; P2 colour depth/CBA/TPAGE пока Open, поэтому preview/PNG не создаются. P0/P1 geometry в catalogue есть, но экспорт только для чтения.
 
-## Импорт custom graphics и упаковка
+## Импорт custom graphics и единая сборка
 
 ```bat
 py -3 tools\epica\epica_texture_tool.pyz graphics-import --workdir EPICA_work --graphics-dir EPICA_GRAPHICS --output-workdir EPICA_work_GRAPHICS
-py -3 tools\epica\epica_tool.py pack EPICA_work_GRAPHICS -o EPICA_GRAPHICS.BIN --base EPICA.BIN
 ```
 
-Проверяются original resource hashes и metadata identity. Root CLUT/root tiles заменяются без изменения размера. P2 import принимает decoded raw 288-byte block, кодирует его custom LZW-like способом и пересобирает 29 relative offsets, auxiliary size и total word count. Все 28 блоков после сборки повторно парсятся/декодируются. P0/P1 править запрещено.
+Проверяются original resource hashes и metadata identity. Root CLUT/root tiles заменяются без изменения размера. P2 import принимает decoded raw 288-byte block, кодирует его custom LZW-like способом и пересобирает 29 relative offsets, auxiliary size и total word count. Все 28 блоков после сборки повторно парсятся/декодируются. P0/P1 geometry остаётся read-only.
+
+Для общей сборки оставь `EPICA_work_TEXTURES` и/или `EPICA_work_GRAPHICS` рядом с исходной `EPICA_work`. Обновлённый `tools\\windows\\05_INSERT_ALL_AND_PACK.bat`:
+1. объединяет обе импортированные текстурные ветки с оригинальной рабочей базой;
+2. проверяет пересечения текстурных изменений с ресурсами текстовых дампов;
+3. вставляет A/B/C/D;
+4. ждёт готовый overlay ID5 от параллельно запущенного `tools\\font\\APPLY_RU_FONT.bat`;
+5. заменяет только ресурс 0005 и собирает один `EPICA_TRANSLATED.BIN`.
+
+`merge_texture_workdirs.py` выполняет трёхстороннее слияние. Изменения разных байтов одного ресурса могут объединяться; конфликтующие изменения одного байта или ресурс переменной длины, изменённый одновременно в обеих ветках, блокируют слияние. Это намеренный отказ от небезопасной потери данных. После упаковки `06_VERIFY_TRANSLATED.bat` сверяет побайтно все 702 ресурса, включая TIM, P0/P1/P2 и ID5.
 
 ## Проверка на оригинальном EPICA
 
