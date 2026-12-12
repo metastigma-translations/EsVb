@@ -299,10 +299,9 @@ def patch_punctuation(font: bytes, pixels, rows):
             y0 = int(row["sheet_row"]) * 20 + 2
             if any(max(pixels[y0 + y][x0 + x]) >= 128 for y in range(GLYPH_H) for x in range(GLYPH_W)):
                 raise ValueError("The U+3000 space cell must remain completely blank.")
-        elif char == "―":
-            if target_gid != 14 or current_gid != 0:
-                raise ValueError("The em dash must alias the original glyph 14 from blank index 28.")
         else:
+            if char == "―" and (target_gid != 14 or current_gid != 0):
+                raise ValueError("The short dash cell must populate GID 14 from blank lookup index 28.")
             record = glyph_bytes(pixels, row)
             if target_gid in changed_glyphs and changed_glyphs[target_gid] != record:
                 raise ValueError(f"Shared glyph ID {target_gid} has conflicting bitmap cells.")
@@ -320,11 +319,7 @@ def patch_punctuation(font: bytes, pixels, rows):
         if patched[NEW_METRICS_START + index] != int(row["advance_px"]):
             raise AssertionError(f"Punctuation advance was not written for {row['char']!r}.")
         glyph_id = int(row["target_glyph_id"])
-        if row["char"] == "―":
-            start = 0x3818 + glyph_id * 26
-            if patched[start:start + 26] != font[start:start + 26]:
-                raise AssertionError("Original horizontal-bar glyph was modified by em-dash alias.")
-        elif glyph_id:
+        if glyph_id:
             start = 0x3818 + glyph_id * 26
             if patched[start:start + 26] != changed_glyphs[glyph_id]:
                 raise AssertionError(f"Punctuation bitmap was not written for {row['char']!r}.")
