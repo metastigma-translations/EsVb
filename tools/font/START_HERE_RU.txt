@@ -43,8 +43,8 @@ BMP — исходный файл из репозитория. Сборщик е
   4. После успешной подготовки запусти tools\font\APPLY_RU_FONT.bat.
      Он читает BMP + 88-строчную таблицу, собирает ID5/EPICA и патчит EXE.
   5. Отдельно запусти tools\windows\PREPARE_TOOLS.bat для текстового конвейера.
-     Он проверяет исходный tools\epica и извлекает только Japanese_Text_Tools
-     при отсутствии tools\japanese\jp_text_tool.py.
+     Он только проверяет инструменты в tools\epica и tools\japanese;
+     никакие архивы не распаковывает.
 
 СОЗДАВАЕМЫЕ РЕЗУЛЬТАТЫ:
   EPICA_RU.BIN
@@ -67,6 +67,7 @@ BMP — исходный файл из репозитория. Сборщик е
   python -m unittest discover -s tools\epica\tests -v
   python -m unittest discover -s tools\japanese\tests -v
 
-Комплект содержит исходный BMP, 88 метрик, карты, Python-инструменты,
-два font BAT, существующие Windows BAT, инструкции и Japanese archive.
+Комплект — один самодостаточный ZIP: исходный BMP, 88 метрик, карты,
+Python-инструменты уже в tools\epica и tools\japanese, два font BAT,
+существующие Windows BAT и инструкции. Вложенных ZIP-архивов нет.
 Оригинальные EPICA.BIN и SLPS_014.65 в архив не включены.
