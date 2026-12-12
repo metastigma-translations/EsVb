@@ -113,6 +113,18 @@ def merge_font_overlay(
         raise ValueError("font overlay ID5 does not match its completion manifest")
     if not patched_exe.is_file() or overlay.get("patched_exe_sha256") != sha(patched_exe.read_bytes()):
         raise ValueError("patched SLPS_014.65 is missing or does not match the font overlay manifest")
+    asset_specs = (
+        ("sheet_path", "sheet_sha256", "glyph BMP"),
+        ("metrics_path", "metrics_sha256", "88-row metrics CSV"),
+        ("glyph_map_path", "glyph_map_sha256", "66-glyph CP932 map"),
+        ("punctuation_map_path", "punctuation_map_sha256", "punctuation map"),
+    )
+    for path_key, hash_key, label in asset_specs:
+        asset_path = Path(str(overlay.get(path_key, "")))
+        if not asset_path.is_file():
+            raise FileNotFoundError(f"{label} recorded by APPLY_RU_FONT is missing: {asset_path}")
+        if overlay.get(hash_key) != sha(asset_path.read_bytes()):
+            raise ValueError(f"{label} changed after APPLY_RU_FONT; rebuild the font overlay")
 
     merge_marker = translated_workdir / "ru_font_merge.json"
     if merge_marker.exists():
