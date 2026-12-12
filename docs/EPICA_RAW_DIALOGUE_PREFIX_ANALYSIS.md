@@ -236,3 +236,84 @@ Keep the interpreter (0x80092E64) and the parser-like routine (0x80094300) as se
 2. Trace the text/display slot field written at context + slot*0x38 + 0x14AC, starting with consumers of that field and the established helper 0x800205A8, then follow into the CP932 renderer 0x80020050 / 0x8001F1CC.
 3. Continue searching for a true bit-0 reader outside ID1, but only accept instructions with a demonstrated base/context pointer and data flow from the 0x123A slot word.
 4. Do not repeat the raw resource scan, pointer-table checks, prefix frequency counts, or the already rejected addresses in section 4. Do not promote the text-only byte-0 emotion hypothesis.
+
+## 9. Runtime trace checkpoint 3 — reachability corrections and false callback path (2026-12-12)
+
+This section corrects the earlier tentative description of the scene interpreter wrapper and closes the main-EXE task scheduler as an unrelated graphics path. Treat this section as the current control-flow status.
+
+### 9.1 Critical correction: wrapper 0x800926D4 does not invoke interpreter 0x80092E64
+
+The previous interpretation that wrapper 0x800926D4 obtains an event-cursor result from helper 0x80094294 and then enters the interpreter at 0x80092E64 was incorrect.
+
+Exact instruction behavior:
+
+- At 0x800926F8, the wrapper executes JAL 0x8009428C. But 0x8009428C is the jr $ra epilogue instruction of the preceding lookup function. The preceding instruction at 0x80094288 (move v0,$7) is skipped by a call to 0x8009428C. The delay slot at 0x80094290 restores the stack pointer. Thus this call does not return the lookup result expected by the previous interpretation.
+- At 0x8009274C, the wrapper executes JAL 0x80092E5C. But 0x80092E5C is also only jr $ra; its delay slot at 0x80092E60 is nop. This returns directly to the wrapper. It does not enter the interpreter prologue at 0x80092E64.
+- Consequently, the current evidence does not show wrapper 0x800926D4 invoking 0x80092E64, nor does it provide a valid event cursor to that interpreter.
+
+The interpreter body at 0x80092E64 and its 41-entry opcode table at 0x8006C46C still exist in ID1, but their live entry path remains unknown. Do not describe the wrapper as their caller.
+
+### 9.2 Pointer resolver 0x80094294 and parser-like routine 0x80094300 remain unreferenced candidates
+
+- 0x80094294 is a real two-level BE pointer resolver using the bank at context + 0x963B4.
+- Calls to 0x800942F8 enter only its final jr $ra plus delay-slot addu v0,a2,v0. At the five observed opcode call sites (0x80093010, 0x80093088, 0x80093900, 0x80093978, 0x80093C80), the returned v0 is overwritten before being used as a record pointer. These calls therefore do not establish an active bank lookup.
+- 0x80094300 has no found direct JAL/J caller, no found absolute function-pointer entry, and no jalr dispatcher within ID1 that targets it. Its body parses the type-4 bank correctly, but it is not proven to be called in normal gameplay.
+- A scan of the main EXE and available raw/expanded EPICA resources found no direct J/JAL target or obvious LUI+ORI/ADDIU construction for 0x80094300, 0x80094294, 0x800926D4 or 0x80092E64. This is a bounded static scan, not proof that no runtime-generated callback can exist.
+
+Keep the status as: parser-like code body verified; runtime reachability not established.
+
+### 9.3 Task dispatcher 0x8001EA90 is a graphics-object update path, not a proven dialogue callback registry
+
+Main EXE function 0x8001E880 iterates 0x40-byte render/object records. It reads a callback pointer from each record +0x38 and, when nonzero, calls it with the argument at +0x3C via jalr at 0x8001EA90. The same routine builds/submits textured GPU geometry for each object.
+
+There are 11 direct calls to 0x8001E880 from the main EXE:
+- 0x80019D2C
+- 0x8002A224
+- 0x8002A9D8
+- 0x8002B538
+- 0x8002B5C4
+- 0x8002D580
+- 0x8002DBD0
+- 0x8002DCB8
+- 0x8002E244
+- 0x8002EB24
+- 0x8002EC28
+
+Call-site arguments point to the engine's object/render lists (including context + 0x142C in the 0x80019D2C path and global display-list structures in the other paths). No call site or callback record has been connected to the type-4 bank or parser-like routine 0x80094300. This dispatcher is therefore closed as a false lead for the present dialogue-parser search; do not revisit it unless a concrete callback record or function-pointer data-flow link emerges.
+
+### 9.4 Confirmed resource-bank preload remains separate from the missing runtime consumer
+
+Stage setup function 0x80017D3C selects a row from the 56-entry table at 0x80057DAC. The row is 0x1C bytes; field +0x0A carries the raw-dialogue resource ID 120–175. At 0x80017EF0–0x80017F00 the code:
+- forms destination context + 0x963B4;
+- reads the resource ID from row + 0x0A;
+- calls raw loader 0x8001479C with that ID and destination.
+
+This is direct proof that the raw dialogue bank is loaded without the outer LZSS loader. It does not identify the later consumer of the bank.
+
+Other row fields:
+- +0x0C is a count used to build a temporary list of object descriptors from the pointer at +0x10 (records have 12-byte stride).
+- +0x14 is a second count used with the pointer at +0x18 to build a separate placement/descriptor list.
+These loops sort/prepare stage object data and should not be mistaken for dialogue-record traversal.
+
+### 9.5 Current investigation state and exact continuation
+
+Confirmed:
+1. Raw dialogue resources 120–175 are loaded to context + 0x963B4 by stage setup.
+2. Candidate ID1 routine 0x80094300 uses that bank, resolves the two-level BE pointer table, sets text pointer to record +3, and reads all three prefix bytes.
+3. If this candidate routine executes, byte 1 controls a 40-pixel horizontal layout shift through bit 1 of the slot word at context + slot*2 + 0x123A; exact left/right speaker semantics are not yet established.
+4. In that same candidate path, byte 2 sets bit 0 of that slot word, but no reader of bit 0 is known.
+5. Byte 0 is passed to 0x800775CC, which is an immediate return stub; no effect is demonstrated on this path.
+
+Not confirmed:
+- Whether 0x80094300 executes at all in normal gameplay.
+- Which live function obtains dialogue record indices from event/scenario data.
+- Any runtime consumer for bit 0 at context + slot*2 + 0x123A.
+- The semantic meaning of byte 0.
+
+Next steps:
+1. Trace writes to and reads from the text pointer slots at context + slot*0x38 + 0x14AC across main EXE and all candidate code modules; distinguish static UI text assignments from raw-bank-derived pointers.
+2. Trace the consumer path through main text updater 0x800201D4 and CP932 renderer 0x8001F1CC backward to find who assigns its text pointer.
+3. Search for references to dialogue bank data using the already established global context base and 0x963B4, but do not assume the parser-like routine is active.
+4. If no caller/data-flow to 0x80094300 is found after the above, classify it as orphaned/legacy parser code and continue to locate the active consumer independently.
+5. Do not repeat the already completed raw-resource scan, pointer-table validation, prefix statistics, the rejected addresses from sections 4 and 7, or the graphics-object task-dispatcher branch in this section.
+
