@@ -4,10 +4,14 @@ on:
   push:
     paths:
       - 'tools/font/**'
+      - 'tools/japanese/patch_ascii_compat.py'
+      - 'tools/japanese/tests/test_ascii_compat.py'
       - '.github/workflows/proportional-font-tests.yml'
   pull_request:
     paths:
       - 'tools/font/**'
+      - 'tools/japanese/patch_ascii_compat.py'
+      - 'tools/japanese/tests/test_ascii_compat.py'
       - '.github/workflows/proportional-font-tests.yml'
   workflow_dispatch:
 
