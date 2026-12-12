@@ -84,3 +84,15 @@ One 4bpp TIM in ID8 and one embedded 8bpp TIM in inner-LZSS ID481 were modified 
 5. Keep unproven format classifications Open; do not treat lack of TIM or LZSS signature as proof of plain raw data.
 
 Fonts, glyphs, font atlases and translated strings were not changed.
+
+
+## Update: IDs176–214 custom graphics format decoded
+
+The earlier catalogue row “custom inner format Open” is superseded. These 39 outer-LZSS resources have validated P0/P1/P2 structures:
+- Root image: 16-entry 4bpp CLUT + sixteen 24×24 4bpp tiles.
+- P0: 1,084 three-byte records across156 subregions.
+- P1: 709 group entries, 2,934 geometry tuples; P0 expansion visits4,510 tuples.
+- P2: 28 custom LZW-like compressed images per resource; 1,092 total. Each decodes to288 bytes (6×24 VRAM words), full compressed interval consumed.
+- 1,318 expanded P1 tuple visits use P2; unique selected indexes0–23;24–27 not selected by this corpus.
+- P2 colour depth/CBA/TPAGE remains Open. Do not treat P2 as 4bpp based solely on root path.
+See docs/EPICA_GRAPHICS_IMAGE_SET_176_214.md. Tool integration (parser/export/import/round-trip) is the next task.

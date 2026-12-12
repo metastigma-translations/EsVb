@@ -9474,3 +9474,14 @@ Local full-original integration was also rerun: one variable-length ID482 string
 - Windows BAT: `02_UNPACK_EPICA.bat` performs both decode layers and catalogue; `08_BUILD_TEXTURE_CATALOG.bat` exports TIMs. CI now covers the texture tool.
 - Next: parse custom graphics-set IDs176–214 and startup 9/10; trace texture→material and CLUT selection; continue strict compression/container audit over 435 Open resources.
 - Do not touch fonts, glyphs, atlases, or translation.
+
+
+## 2026-12-12 handoff — 176–214 custom graphics set is parsed, P2 LZW decoded
+
+- Latest parent main: 758fd905c8defc0929a17a10c0bb56b97e25e848.
+- Correction: family IDs176–214 are not wholly Open. Full P0/P1/P2 structures and custom P2 decoder were previously proven in docs/XA_SELECTOR_MANIFEST.md; consolidated record now in docs/EPICA_GRAPHICS_IMAGE_SET_176_214.md.
+- 39 resources, each with a 16-entry 4bpp CLUT strip, 16 root 4bpp 24×24 tiles, P0/P1 geometry tables and 28 P2 compressed tile intervals.
+- Totals: 39 CLUTs,624 root tiles,1092 P2 blocks; P0 1084 records; P1 709 group descriptors/2934 tuples; P0-expanded4510 tuples and1318 P2 references. P2 indices0–23 used;24–27 currently unreferenced.
+- Base decoder 0x80015604 is custom LZW-like, 9-bit input code width for all original streams; all1092 blocks expand to288 bytes and consume full compressed intervals (32–212 bytes). P2 is 6×24 upload but its colour depth/CBA/TPAGE is Open.
+- Next: add parser, P2 decoder+encoder, export root CLUTs/4bpp tiles and P2 raw decoded blocks. Import root blocks fixed-size; P2 import must re-encode and rebuild 29 relative offsets and size fields. Do full repack/re-unpack before marking safe.
+- Still continue unknown resource audit (435 IDs), and startup IDs9/10. No glyph/font/translation changes.

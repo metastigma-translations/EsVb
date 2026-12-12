@@ -5200,3 +5200,17 @@ The previous open item concerning the writer of `0x8006BCA8` is closed by the or
 - **Open work:** custom graphics format ID176–214 and startup ID9/10; runtime material/CLUT selection; cell schema +0/+1/+2; format and compression review of remaining 435 resources.
 - Full guide: `tools/epica/README_RESOURCE_CATALOG_RU.md`; journal: `docs/EPICA_RESOURCE_CATALOG.md`.
 - No game payload, EXE, font, glyph, font atlas or translated string changed.
+
+
+## 2026-12-12 checkpoint — custom image-set family 176–214 is structurally decoded
+
+- **Correction to earlier summary:** the custom format in IDs176–214 is no longer wholly Open. Existing instruction-level analysis in docs/XA_SELECTOR_MANIFEST.md proves the P0/P1/P2 format and the LZW-like P2 decoder. This checkpoint carries those findings into the EPICA inventory journal; it does not claim all visual semantics are solved.
+- All 39 outer-LZSS resources have root headers, P0/P1/P2 pointers and bounded substructures validated. Root image section length is 0x1220: one 16-entry 4bpp CLUT strip (32B) plus sixteen 288B 6×24 root tiles.
+- Root strip is conclusively a per-resource CLUT: its uploaded 16×1 RECT exactly matches the CBA computed by the FT4 renderer. Root TPAGE TPF=0 confirms 4bpp for root tile selectors0–15.
+- P0 contains 156 four-way subregions and 1,084 three-byte records. P1 has 709 group descriptors and 2,934 four-byte geometry tuples; P0-expanded traversal visits 4,510 tuples. P0 byte0 selects P1 group; byte1>>1 is helper pass count; byte2 XORs object flag O+0x49 (all observed values zero).
+- P1 tuple byte3 <16 selects one of 16 root 4bpp tiles; byte3 >=16 selects P2 tile index byte3-16. 1,318 expanded tuple visits take the P2 path, and all 24 indices0–23 occur; four P2 directory slots24–27 are currently unreferenced.
+- Each resource has 28 P2 compressed intervals, 1,092 total. Base decoder 0x80015604 is custom LZW-like, separate from LZSS. Every block decodes exactly to 288B and consumes the entire compressed interval (32–212B). Output corresponds to a 6×24 LoadImage rectangle.
+- **Open:** P2 CBA/TPAGE/colour depth and final draw-state; do not transfer the root 4bpp assumption to P2. P0/P1 record high-level semantics and visual asset names also remain partly open.
+- Total family-level graphics structures in IDs176–214: 39 CLUT strips +624 root tiles +1092 P2 tiles =1,755 records. Across the whole EPICA archive, additionally 213 standard TIMs are catalogued (1,968 graphic subresources by these categories; do not call them all unique textures).
+- New detailed doc: docs/EPICA_GRAPHICS_IMAGE_SET_176_214.md. Next: implement P0/P1/P2 parser/export and the custom LZW encoder for safe same-size imports; after round-trip proof extend the catalogue. Continue audit of 435 other IDs.
+- No original resource, PS-X EXE, fonts, glyphs, atlases or translated strings were modified.
