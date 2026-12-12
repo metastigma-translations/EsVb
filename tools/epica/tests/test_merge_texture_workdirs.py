@@ -96,6 +96,29 @@ class MergeTextureWorkdirsTests(unittest.TestCase):
                 merge.merge_workdirs(base, tim, graphics, output, base_container)
             self.assertFalse(output.exists())
 
+    def test_texture_edit_overlapping_a_text_dump_is_rejected_before_output(self):
+        with tempfile.TemporaryDirectory() as temp:
+            root = Path(temp)
+            source = b"synthetic original EPICA"
+            base = root / "EPICA_work"
+            tim = root / "EPICA_work_TEXTURES"
+            output = root / "EPICA_work_TEXTURES_GRAPHICS"
+            dumps = root / "dumps_A"
+            base.mkdir()
+            self.make_workdir(base, sha(source))
+            shutil.copytree(base, tim)
+            changed = bytearray((tim / "resources/0357.bin").read_bytes())
+            changed[0] ^= 0xFF
+            (tim / "resources/0357.bin").write_bytes(changed)
+            dumps.mkdir()
+            (dumps / "0357.json").write_text("{}", encoding="utf-8")
+            base_container = root / "EPICA.BIN"
+            base_container.write_bytes(source)
+
+            with self.assertRaisesRegex(ValueError, "overlap text-inserter"):
+                merge.merge_workdirs(base, tim, None, output, base_container, [dumps])
+            self.assertFalse(output.exists())
+
     def test_variable_length_collision_is_rejected(self):
         base = b"abcd"
         tim = b"abcde"
