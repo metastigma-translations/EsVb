@@ -35,6 +35,18 @@ EXE_NEW = bytes.fromhex("F0 02 62 29")  # slti $v0,$t3,0x2F0
 EXE_UPPER_OFFSET = 0xF824
 EXE_UPPER_EXPECTED = bytes.fromhex("F0 02 62 29")  # already checks index < 752
 
+# ASCII '-' (0x2D) uses entry 5 in the single-byte CP932 remap table.
+# Redirect it from full-width CP932 81 7C to custom marker 84 B2 (lookup 677).
+EXE_ASCII_HYPHEN_OFFSET = 0x4B0D2
+EXE_ASCII_HYPHEN_OLD = bytes.fromhex("81 7C")
+EXE_ASCII_HYPHEN_NEW = bytes.fromhex("84 B2")
+
+MARKER_SLOT_START = 658
+MARKER_SLOT_CHARS = (" ", ",", ".", "・", ":", ";", "?", "!", "/", "…",
+                     "(", ")", "«", "»", "「", "」", "『", "』", "+", "-", "%", "—")
+MARKER_SLOT_GLYPHS = (437, 3, 4, 5, 6, 7, 8, 21, 15, 18, 20, 9,
+                      26, 27, 28, 29, 30, 31, 34, 35, 43, 14)
+
 
 def sha(data: bytes) -> str:
     return hashlib.sha256(data).hexdigest()
@@ -110,28 +122,84 @@ def load_map(path: Path):
     return rows
 
 
-def load_advances(path: Path, glyph_map):
+def load_metrics_rows(path: Path):
     with path.open(newline="", encoding="utf-8-sig") as f:
         rows = list(csv.DictReader(f))
-    if len(rows) != 66:
-        raise ValueError(f"Expected 66 advance rows, got {len(rows)}.")
-    by_char = {r["char"]: r for r in rows}
+    if len(rows) != 88:
+        raise ValueError(f"Expected the exact 88-row metrics table, got {len(rows)}.")
+    required = {"char", "lookup_index", "advance_px", "group", "target_glyph_id"}
+    if not rows or not required.issubset(rows[0]):
+        raise ValueError("88-row metrics CSV is missing required columns.")
+    return rows
+
+
+def load_advances(path: Path, glyph_map):
+    rows = load_metrics_rows(path)
+    cyrillic_rows = [r for r in rows if r["group"].strip() == "cyrillic"]
+    by_char = {r["char"]: r for r in cyrillic_rows}
     if len(by_char) != 66 or set(by_char) != {r["char"] for r in glyph_map}:
-        raise ValueError("Advance CSV must contain each of the 66 mapped characters exactly once.")
+        raise ValueError("88-row metrics CSV must contain each of the 66 mapped Cyrillic characters exactly once.")
     result = {}
     for g in glyph_map:
         metric = by_char[g["char"]]
         index = int(metric["lookup_index"])
-        if index != int(g["lookup_index"]):
-            raise ValueError(f"Lookup index mismatch for {g['char']}.")
+        if index != int(g["lookup_index"]) or int(metric["target_glyph_id"]) != int(g["new_glyph_id"]):
+            raise ValueError(f"Lookup/glyph ID mismatch for {g['char']}.")
         raw = metric.get("advance_px", "").strip()
         if not raw:
-            raise ValueError(f"advance_px is blank for {g['char']}; enter all 66 values.")
+            raise ValueError(f"advance_px is blank for {g['char']}; enter all 88 values.")
         value = int(raw, 10)
         if not 1 <= value <= 255:
             raise ValueError(f"advance_px for {g['char']} must fit an unsigned byte (1..255), got {value}.")
         result[index] = value
     return result
+
+
+def load_marker_slots(path: Path):
+    rows = load_metrics_rows(path)
+    markers = [r for r in rows if r["group"].strip() != "cyrillic"]
+    markers.sort(key=lambda r: int(r["lookup_index"]))
+    if len(markers) != 22:
+        raise ValueError(f"Expected 22 custom punctuation marker rows, got {len(markers)}.")
+    for n, row in enumerate(markers):
+        index = int(row["lookup_index"])
+        glyph_id = int(row["target_glyph_id"])
+        if (row["char"] != MARKER_SLOT_CHARS[n]
+                or index != MARKER_SLOT_START + n
+                or glyph_id != MARKER_SLOT_GLYPHS[n]):
+            raise ValueError(f"Custom marker map mismatch at slot {MARKER_SLOT_START + n}.")
+        advance = int(row["advance_px"])
+        if not 1 <= advance <= 255:
+            raise ValueError(f"advance_px for custom marker {row['char']!r} must be 1..255.")
+    return markers
+
+
+def patch_marker_slots(font: bytes, rows):
+    """Populate the 22 custom 0x84 0x9F..0xB4 aliases in the extended ID5."""
+    if struct.unpack_from("<6I", font) != NEW_ID5_HEADER or len(font) != 0xEF40:
+        raise ValueError("Custom marker patch requires the verified extended ID5 resource.")
+    patched = bytearray(font)
+    changed_lookup = 0
+    for row in rows:
+        index = int(row["lookup_index"])
+        glyph_id = int(row["target_glyph_id"])
+        current = struct.unpack_from("<H", patched, 0x18 + 2 * index)[0]
+        if current not in (0, glyph_id):
+            raise ValueError(
+                f"ID5 custom marker lookup {index} is occupied by unexpected glyph {current}; refusing overwrite."
+            )
+        if current != glyph_id:
+            struct.pack_into("<H", patched, 0x18 + 2 * index, glyph_id)
+            changed_lookup += 1
+        patched[NEW_METRICS_START + index] = int(row["advance_px"])
+    for row in rows:
+        index = int(row["lookup_index"])
+        glyph_id = int(row["target_glyph_id"])
+        if struct.unpack_from("<H", patched, 0x18 + 2 * index)[0] != glyph_id:
+            raise AssertionError(f"Custom marker lookup {index} was not written.")
+        if patched[NEW_METRICS_START + index] != int(row["advance_px"]):
+            raise AssertionError(f"Custom marker advance {index} was not written.")
+    return bytes(patched), changed_lookup
 
 
 def glyph_bytes(pixels, row):
@@ -316,13 +384,22 @@ def patch_exe(original: bytes):
         raise ValueError("Unexpected original metric-threshold instruction.")
     if original[EXE_UPPER_OFFSET:EXE_UPPER_OFFSET + 4] != EXE_UPPER_EXPECTED:
         raise ValueError("Existing upper-bound check at 0xF824 is not index < 752.")
+    if original[EXE_ASCII_HYPHEN_OFFSET:EXE_ASCII_HYPHEN_OFFSET + 2] != EXE_ASCII_HYPHEN_OLD:
+        raise ValueError("Unexpected ASCII '-' remap pair at 0x4B0D2; refusing to patch a different table.")
     patched = bytearray(original)
     patched[EXE_PATCH_OFFSET:EXE_PATCH_OFFSET + 4] = EXE_NEW
+    patched[EXE_ASCII_HYPHEN_OFFSET:EXE_ASCII_HYPHEN_OFFSET + 2] = EXE_ASCII_HYPHEN_NEW
     result = bytes(patched)
-    if sum(a != b for a, b in zip(original, result)) != 2:
-        raise AssertionError("Expected exactly two changed EXE bytes.")
-    if result[:EXE_PATCH_OFFSET] != original[:EXE_PATCH_OFFSET] or result[EXE_PATCH_OFFSET + 4:] != original[EXE_PATCH_OFFSET + 4:]:
-        raise AssertionError("EXE bytes outside the single threshold instruction changed.")
+    if sum(a != b for a, b in zip(original, result)) != 4:
+        raise AssertionError("Expected exactly four changed EXE bytes: metric threshold + ASCII '-' pair.")
+    changed_ranges = sorted(((EXE_PATCH_OFFSET, 4), (EXE_ASCII_HYPHEN_OFFSET, 2)))
+    cursor = 0
+    for offset, size in changed_ranges:
+        if result[cursor:offset] != original[cursor:offset]:
+            raise AssertionError(f"Unexpected EXE change before offset {offset:#x}.")
+        cursor = offset + size
+    if result[cursor:] != original[cursor:]:
+        raise AssertionError("EXE bytes outside the metric instruction and ASCII '-' pair changed.")
     return result
 
 
@@ -435,7 +512,7 @@ def main():
     ap.add_argument("--base", required=True, help="Original EPICA.BIN.")
     ap.add_argument("--exe", required=True, help="Original SLPS_014.65.")
     ap.add_argument("--sheet", required=True, help="Edited 176x160 24-bit BMP with Cyrillic and punctuation rows.")
-    ap.add_argument("--metrics", required=True, help="CSV with 66 explicit advance_px values.")
+    ap.add_argument("--metrics", required=True, help="The checked 88-row metrics CSV (66 Cyrillic + 22 custom marker slots).")
     ap.add_argument("--epica-tool", required=True, help="Path to epica_tool.py.")
     ap.add_argument("--map", default=None, help="Optional glyph-map CSV.")
     ap.add_argument("--punctuation-map", default=None, help="CP932 punctuation/space map with proportional advances.")
@@ -478,6 +555,7 @@ def main():
     exe_bytes = patch_exe(exe.read_bytes())
     glyph_map = load_map(map_file)
     advances = load_advances(metrics_file, glyph_map)
+    marker_slots = load_marker_slots(metrics_file)
     punctuation_map = load_punctuation_map(punctuation_map_file)
     pixels = read_bmp24(sheet)
     original_id5 = (workdir / "resources/0005.bin").read_bytes()
@@ -485,13 +563,15 @@ def main():
     patched_id5, punctuation_glyph_count, punctuation_metric_count, lookup_remap_count = patch_punctuation(
         patched_id5, pixels, punctuation_map
     )
+    patched_id5, marker_lookup_count = patch_marker_slots(patched_id5, marker_slots)
 
     print(f"ID5 {len(original_id5):#x} -> {len(patched_id5):#x}; 752 advances at 0xD418.")
-    print(f"Added 66 Cyrillic glyphs + {punctuation_glyph_count} punctuation bitmaps, "
-          f"{punctuation_metric_count} proportional punctuation/space advances, "
-          f"{lookup_remap_count} CP932 lookup remap(s).")
+    print(f"Added 66 Cyrillic glyphs + {punctuation_glyph_count} standard punctuation bitmaps, "
+          f"{punctuation_metric_count} standard punctuation/space advances.")
+    print(f"Added {len(marker_slots)} custom 0x84 marker aliases; {marker_lookup_count} lookup entries remapped.")
+    print("Custom ASCII '-' uses lookup 677 -> GID 35 (advance 3); em dash uses 679 -> GID 14 (advance 6).")
     print("Original Latin metrics preserved; untouched indices 280..751 default to 12.")
-    print("EXE 0xF82C: 0x0118 -> 0x02F0; only two instruction bytes change.")
+    print("EXE: metric threshold 280 -> 752 and ASCII '-' remap 81 7C -> 84 B2 (4 bytes total).")
     try:
         shutil.copytree(workdir, outdir)
         (outdir / "resources/0005.bin").write_bytes(patched_id5)
