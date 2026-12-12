@@ -5,20 +5,23 @@ chcp 65001 >nul
 set "PY=py -3"
 py -3 --version >nul 2>nul
 if errorlevel 1 set "PY=python"
-if exist "tools\epica\epica_tool.py" if exist "tools\japanese\jp_text_tool.py" goto :extract_done
-if not exist "tools\EPICA_Unpacker.zip" (
-  echo ERROR: не найден tools\EPICA_Unpacker.zip.
-  pause
-  exit /b 1
+if not exist "tools\epica\epica_tool.py" (
+  echo ERROR: не найден tools\epica\epica_tool.py в комплекте.
+  goto :fail
 )
-if not exist "tools\Japanese_Text_Tools_0.4.0.zip" (
-  echo ERROR: не найден tools\Japanese_Text_Tools_0.4.0.zip.
-  pause
-  exit /b 1
+if not exist "tools\epica\unpack_resource_lzss.py" (
+  echo ERROR: не найден tools\epica\unpack_resource_lzss.py в комплекте.
+  goto :fail
 )
-echo Извлечение исходников распаковщика и JP dumper/inserter...
-powershell -NoProfile -ExecutionPolicy Bypass -Command "$ErrorActionPreference='Stop'; Expand-Archive -LiteralPath 'tools\EPICA_Unpacker.zip' -DestinationPath '.' -Force; Expand-Archive -LiteralPath 'tools\Japanese_Text_Tools_0.4.0.zip' -DestinationPath '.' -Force"
-if errorlevel 1 goto :fail
+if not exist "tools\japanese\jp_text_tool.py" (
+  if not exist "tools\Japanese_Text_Tools_0.4.0.zip" (
+    echo ERROR: не найден tools\Japanese_Text_Tools_0.4.0.zip.
+    goto :fail
+  )
+  echo Извлечение только японских текстовых инструментов...
+  powershell -NoProfile -ExecutionPolicy Bypass -Command "$ErrorActionPreference='Stop'; Expand-Archive -LiteralPath 'tools\Japanese_Text_Tools_0.4.0.zip' -DestinationPath '.' -Force"
+  if errorlevel 1 goto :fail
+)
 :extract_done
 if not exist "tools\epica\epica_tool.py" goto :fail
 if not exist "tools\epica\unpack_resource_lzss.py" goto :fail
