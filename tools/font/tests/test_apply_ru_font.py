@@ -103,8 +103,13 @@ class ProportionalRussianFontTests(unittest.TestCase):
             with self.assertRaises(ValueError):
                 patcher.load_advances(path, self.map_rows)
 
-    def test_custom_ascii_hyphen_and_em_dash_routes(self):
+    def test_custom_ascii_space_hyphen_and_em_dash_routes(self):
         by_char = {row["char"]: row for row in self.marker_rows}
+        self.assertEqual(
+            (int(by_char[" "]["lookup_index"]), int(by_char[" "]["target_glyph_id"]),
+             int(by_char[" "]["advance_px"])),
+            (658, 0, 2),
+        )
         self.assertEqual(
             (int(by_char["-"]["lookup_index"]), int(by_char["-"]["target_glyph_id"]),
              int(by_char["-"]["advance_px"])),
@@ -119,13 +124,19 @@ class ProportionalRussianFontTests(unittest.TestCase):
     def test_custom_marker_patch_writes_lookup_ids_and_advances(self):
         font = bytearray(0xEF40)
         struct.pack_into("<6I", font, 0, *patcher.NEW_ID5_HEADER)
+        # GID 437 is a Japanese bitmap. A space alias must not reference or alter it.
+        gid437_start = 0x3818 + 437 * 26
+        gid437_record = bytes(range(26))
+        font[gid437_start:gid437_start + 26] = gid437_record
         patched, remapped = patcher.patch_marker_slots(bytes(font), self.marker_rows)
-        self.assertEqual(remapped, 22)
+        self.assertEqual(remapped, 21)  # 22 aliases, but the blank space entry needs no GID remap.
         for row in self.marker_rows:
             index = int(row["lookup_index"])
             self.assertEqual(struct.unpack_from("<H", patched, 0x18 + 2 * index)[0],
                              int(row["target_glyph_id"]))
             self.assertEqual(patched[patcher.NEW_METRICS_START + index], int(row["advance_px"]))
+        self.assertEqual(struct.unpack_from("<H", patched, 0x18 + 2 * 658)[0], 0)
+        self.assertEqual(patched[gid437_start:gid437_start + 26], gid437_record)
 
     def test_isolated_dash_bitmap_repair_changes_only_gid14(self):
         font = bytearray(0xEF40)

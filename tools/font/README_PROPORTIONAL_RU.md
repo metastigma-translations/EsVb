@@ -105,6 +105,12 @@ tools\font\APPLY_RU_FONT.bat "D:\Art\RU_88_GLYPHS_EDITED.bmp" "D:\Art\RU_CP932_8
 All BAT files resolve repository paths from their own location, so they can be launched by double-click from Explorer or from a terminal.
 
 
+## ASCII space alias
+
+The ordinary ASCII space is encoded by the text tools as custom CP932 alias `84 9F` (lookup 658). It must resolve to the engine's blank glyph **GID 0** with `advance_px=2`. Do not point it at a Japanese bitmap: the renderer still draws a 12×13 glyph cell even though the pen advances only 2 pixels, so a nonblank target visibly overlaps following text.
+
+This is separate from ideographic space U+3000 (`81 40`, lookup 0), which also uses blank GID 0 but keeps its independently configured 4 px advance. Neither mapping requires changing the glyph atlas.
+
 ## Glyph shadow
 
 Do not draw a gray shadow into the edited BMP. The original Japanese EXE creates the drop shadow at runtime while expanding each 1bpp glyph into its 4bpp cache. Both font descriptor initializers set the shadow flag at descriptor +0x1E to 1. The renderer adds a second-color pixel one position right and one row down; the font palettes contain light/dark grayscale pairs (and tinted pairs for other text colors). The Russian glyphs automatically use this existing path. Draw only the solid foreground glyph on black. This is a one-pixel generated shadow, not a blur or antialias fringe. See docs/RUSSIAN_FONT_SUPPORT.md §17.5 for addresses and byte evidence.

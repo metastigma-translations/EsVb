@@ -44,7 +44,8 @@ EXE_ASCII_HYPHEN_NEW = bytes.fromhex("84 B2")
 MARKER_SLOT_START = 658
 MARKER_SLOT_CHARS = (" ", ",", ".", "・", ":", ";", "?", "!", "/", "…",
                      "(", ")", "«", "»", "「", "」", "『", "』", "+", "-", "%", "—")
-MARKER_SLOT_GLYPHS = (437, 3, 4, 5, 6, 7, 8, 21, 15, 18, 20, 9,
+# ASCII space at lookup 658 is deliberately blank; advance_px supplies its spacing.
+MARKER_SLOT_GLYPHS = (0, 3, 4, 5, 6, 7, 8, 21, 15, 18, 20, 9,
                       26, 27, 28, 29, 30, 31, 34, 35, 43, 14)
 
 
@@ -175,7 +176,7 @@ def load_marker_slots(path: Path):
 
 
 def patch_marker_slots(font: bytes, rows):
-    """Populate the 22 custom 0x84 0x9F..0xB4 aliases in the extended ID5."""
+    """Install custom 0x84 0x9F..0xB4 aliases; ASCII space intentionally maps to blank GID 0."""
     if struct.unpack_from("<6I", font) != NEW_ID5_HEADER or len(font) != 0xEF40:
         raise ValueError("Custom marker patch requires the verified extended ID5 resource.")
     patched = bytearray(font)
