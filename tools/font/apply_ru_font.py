@@ -328,6 +328,32 @@ def patch_punctuation(font: bytes, pixels, rows):
     return bytes(patched), len(changed_glyphs), len(changed_metrics), len(changed_lookup)
 
 
+def patch_dash_bitmap(font: bytes, pixels, punctuation_rows):
+    """Replace only GID 14 artwork with the supplied short-dash cell (row 7, col 10)."""
+    if struct.unpack_from("<6I", font) != NEW_ID5_HEADER or len(font) != 0xEF40:
+        raise ValueError("Dash bitmap patch requires the verified extended ID5 resource.")
+    matches = [
+        row for row in punctuation_rows
+        if row["char"] == "―" and int(row["target_glyph_id"]) == 14
+    ]
+    if len(matches) != 1:
+        raise ValueError("Punctuation map must contain exactly one U+2015 dash entry targeting GID 14.")
+    row = matches[0]
+    if (int(row["lookup_index"]), int(row["sheet_row"]), int(row["sheet_col"])) != (28, 7, 10):
+        raise ValueError("GID 14 dash artwork must come from the verified BMP cell at row 7, column 10.")
+
+    record = glyph_bytes(pixels, row)
+    start = 0x3818 + 14 * 26
+    patched = bytearray(font)
+    changed = patched[start:start + 26] != record
+    patched[start:start + 26] = record
+    if patched[:start] != font[:start] or patched[start + 26:] != font[start + 26:]:
+        raise AssertionError("Dash bitmap repair changed bytes outside GID 14.")
+    if patched[start:start + 26] != record:
+        raise AssertionError("GID 14 does not contain the supplied BMP dash cell.")
+    return bytes(patched), changed
+
+
 def patch_id5(original: bytes, pixels, glyph_map, advances):
     if sha(original) != ID5_SHA or len(original) != 0xE6B4:
         raise ValueError("ID5 is not the researched original resource.")
