@@ -15,7 +15,7 @@ if not exist "SLPS_014.65" (
   goto :fail
 )
 if not exist "tools\font\apply_ru_font.py" goto :fail
-if not exist "tools\font\RU_CP932_66_metrics.csv" goto :fail
+if not exist "tools\font\RU_CP932_88_metrics.csv" goto :fail
 if not exist "tools\font\RU_CP932_66_insert_map.csv" goto :fail
 if not exist "tools\font\RU_88_GLYPHS_EDITED.bmp" (
   echo ERROR: не найден готовый монтажный лист 176x160:
