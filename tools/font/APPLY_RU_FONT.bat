@@ -93,7 +93,7 @@ exit /b 0
 echo.
 echo ОШИБКА сборки. Проверь сообщения выше.
 echo Патчер не перезаписывает исходные файлы или существующие результаты.
-del "EPICA_FONT_BUILD_RUNNING.txt" >nul 2>nul
 > "EPICA_FONT_BUILD_FAILED.txt" echo APPLY_RU_FONT.bat failed. Read the console output.
+del "EPICA_FONT_BUILD_RUNNING.txt" >nul 2>nul
 pause
 exit /b 1
