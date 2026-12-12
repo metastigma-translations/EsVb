@@ -4,6 +4,8 @@ on:
   push:
     paths:
       - "tools/epica/epica_tool.py"
+      - "tools/epica/epica_texture_tool.pyz"
+      - "tools/epica/tests/test_epica_texture_tool.py"
       - "tools/epica/unpack_resource_lzss.py"
       - "tools/epica/tests/test_inner_resource_lzss.py"
       - "tools/japanese/dump_lzss_dialogue.py"
@@ -15,10 +17,13 @@ on:
       - "tools/windows/04_DUMP_ALL_TEXT.bat"
       - "tools/windows/05_INSERT_ALL_AND_PACK.bat"
       - "tools/windows/06_VERIFY_TRANSLATED.bat"
+      - "tools/windows/08_BUILD_TEXTURE_CATALOG.bat"
       - ".github/workflows/japanese-resource-lzss.yml"
   pull_request:
     paths:
       - "tools/epica/epica_tool.py"
+      - "tools/epica/epica_texture_tool.pyz"
+      - "tools/epica/tests/test_epica_texture_tool.py"
       - "tools/epica/unpack_resource_lzss.py"
       - "tools/epica/tests/test_inner_resource_lzss.py"
       - "tools/japanese/dump_lzss_dialogue.py"
@@ -30,6 +35,7 @@ on:
       - "tools/windows/04_DUMP_ALL_TEXT.bat"
       - "tools/windows/05_INSERT_ALL_AND_PACK.bat"
       - "tools/windows/06_VERIFY_TRANSLATED.bat"
+      - "tools/windows/08_BUILD_TEXTURE_CATALOG.bat"
       - ".github/workflows/japanese-resource-lzss.yml"
   workflow_dispatch:
 
@@ -47,6 +53,8 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: ${{ matrix.python }}
+      - name: Install Pillow for TIM indexed-image tests
+        run: python -m pip install Pillow
       - name: Extract pointer-aware Japanese inserter from bundled archive
         run: python -c "import zipfile; z=zipfile.ZipFile('tools/Japanese_Text_Tools_0.4.0.zip'); z.extract('tools/japanese/jp_text_tool.py', '.')"
       - name: Install ASCII space / exclamation compatibility mapping

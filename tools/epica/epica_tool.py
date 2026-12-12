@@ -25,7 +25,7 @@ WINDOW_MASK = WINDOW_SIZE - 1
 INITIAL_WRITE_POS = 0x3BE
 MAX_MATCH = 66
 MIN_MATCH = 3
-TOOL_VERSION = "1.0.1"
+TOOL_VERSION = "1.1.0"
 
 
 def parse_int(value: str) -> int:
@@ -54,29 +54,25 @@ def write_u32(data: bytearray, offset: int, value: int) -> None:
     struct.pack_into("<I", data, offset, value)
 
 
-# Exact codecs confirmed from the executable's LZSS call paths and the resource
-# payloads in the supplied EPICA.BIN. All other entries deliberately default to
-# raw/stored until a call-site proves that they use this decoder.
+# Verified LZSS profiles for the supplied EPICA.BIN. Profiles are based on
+# executable loader evidence or strict, repeatable output-size/signature/full-
+# consumption checks. Unclassified entries are preserved as stored; this is
+# not a claim that their payloads are globally uncompressed.
 def builtin_lzss_specs() -> Dict[int, dict]:
     specs: Dict[int, dict] = {
-        5: {"codec": "lzss", "decode_mode": "u32@0x14", "note": "font resource; expanded byte count at +0x14"},
-        6: {"codec": "lzss", "decode_mode": "u32@0x08", "note": "font resource; expanded byte count at +0x08"},
+        5: {"codec": "lzss", "decode_mode": "u32@0x14", "note": "SCSFONT bank; expanded byte count at +0x14"},
+        6: {"codec": "lzss", "decode_mode": "u32@0x08", "note": "W_FONT bank; expanded byte count at +0x08"},
     }
-    # Startup image/descriptor resources have a concatenated LZSS stream. Their
-    # full compressed input is consumed; +0x08 is not the whole output length.
     for rid in (7, 8, 9, 10):
-        specs[rid] = {"codec": "lzss", "decode_mode": "eof", "note": "startup resource; decode complete compressed payload"}
-    # 39 compressed image-set resources loaded through the LZSS resource loader.
+        specs[rid] = {"codec": "lzss", "decode_mode": "eof", "note": "startup graphics resource; full stream decode"}
+    specs[16] = {"codec": "lzss", "decode_mode": "eof", "note": "stage TIM + map grid; full stream consumed"}
     for rid in range(0xB0, 0xD7):
-        specs[rid] = {"codec": "lzss", "decode_mode": "u32x4@0x08", "note": "39-entry compressed image-set family"}
-    # Nine pQES/pBAV sequence containers; dword +8 is total expanded dwords.
-    for rid in range(0x1B0, 0x1C1, 2):
-        specs[rid] = {"codec": "lzss", "decode_mode": "u32x4@0x08", "note": "compressed pQES/pBAV VAB/SEQ header container"}
-    # Fixed compressed resources consumed by the event/state loader.
+        specs[rid] = {"codec": "lzss", "decode_mode": "u32x4@0x08", "note": "compressed graphics/image-set family"}
+    for rid in range(422, 475, 2):
+        specs[rid] = {"codec": "lzss", "decode_mode": "u32x4@0x08", "note": "compressed pQES/pBAV sequence container"}
     for rid in (476, 477):
-        specs[rid] = {"codec": "lzss", "decode_mode": "u32x4@0x08", "note": "fixed compressed state resource"}
+        specs[rid] = {"codec": "lzss", "decode_mode": "u32x4@0x08", "note": "fixed compressed event/state resource"}
     return specs
-
 
 BUILTIN_SPECS = builtin_lzss_specs()
 

@@ -50,3 +50,15 @@ dumps_D_lzss_dialogue — только диагностические CP932-по
 ## Русский текст и CP932
 
 Внутренний inserter сохраняет существующий CP932 путь. Все 66 русских букв, включая Ё/ё, кодируются. Пунктуация проверяется тем же строгим кодеком: например, U+00AB/U+00BB (ёлочки) не кодируются CP932 и будут отклонены; не заменяй их произвольными байтами. Полный тест русской переменной строки в ID482 прошёл через pointer rebuild, inner LZSS compression и outer EPICA round-trip. Для фактического отображения остаётся отдельный патч пустых глифов ID5.
+
+
+## Полный каталог ресурсов и стандартных TIM
+
+`epica_tool.py` v1.1.0 содержит 75 подтверждённых внешних LZSS-профилей: 5/6, 7–10, 16, 176–214, все чётные 422–474, 476/477. Второй слой содержит 192 подтверждённых dynamic-header LZSS ресурса. 267 ID имеют хотя бы один LZSS слой; 435 остальных остаются Open.
+
+Команды:
+```bat
+py -3 tools\\epica\\epica_texture_tool.pyz prepare --workdir EPICA_work --epica-tool tools\\epica\\epica_tool.py
+py -3 tools\\epica\\epica_texture_tool.pyz export --workdir EPICA_work --outdir EPICA_TEXTURES
+```
+`prepare` строит CSV/JSON для 702 ресурсов и 213 TIM. `export` сохраняет точные image/CLUT данные и индексные PNG. Same-size импорт в отдельный workdir описан в `tools/epica/README_RESOURCE_CATALOG_RU.md`.
