@@ -13,7 +13,7 @@ if errorlevel 1 (
 )
 
 set "SHEET=tools\font\RU_88_GLYPHS_EDITED.bmp"
-set "METRICS=tools\font\RU_CP932_66_metrics.csv"
+set "METRICS=tools\font\RU_CP932_88_metrics.csv"
 set "PUNCTUATION_MAP=tools\font\RU_CP932_punctuation_map.csv"
 if not "%~1"=="" set "SHEET=%~1"
 if not "%~2"=="" set "METRICS=%~2"
