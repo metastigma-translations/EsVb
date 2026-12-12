@@ -37,9 +37,9 @@ class InnerLzssNestedPipelineTests(unittest.TestCase):
         self.assertEqual(actual, bytes.fromhex("41 84 9F 42 84 A6"))
 
     def test_all_22_custom_punctuation_markers_are_remapped(self):
-        source = " , .・:;?!/…()«»「」『』+-%—".replace(" ", "", 1)
+        source = " ,.・:;?!/…()«»「」『』+-%—"
         actual = pipeline.jp.encode_game_text(source)
-        expected = bytes((0x84, trail) for trail in range(0x9F, 0xB5))
+        expected = b"".join(bytes((0x84, trail)) for trail in range(0x9F, 0xB5))
         self.assertEqual(actual, expected)
 
     def test_cyrillic_with_custom_ascii_punctuation_remains_supported(self):
