@@ -49,7 +49,7 @@ class CustomASCIICompatibilityTests(unittest.TestCase):
     def test_patcher_updates_all_three_text_builders(self):
         source = '''VERSION = "0.4.0"
 
-def sha256(data: bytes) -> bytes:
+def sha256(data: bytes) -> str:
     return data
 
 def be16(text, encoding):
