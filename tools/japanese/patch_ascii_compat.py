@@ -1,9 +1,9 @@
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
-"""Install ASCII space / ! compatibility into the archived jp_text_tool.py.
+"""Install custom 22-slot 0x84 punctuation encoding in archived jp_text_tool.py.
 
-JSON translations remain unchanged. The three CP932 text builders encode
-ASCII space using the existing U+3000 glyph (81 40) and ! using U+FF01 (81 49).
+JSON translations remain unchanged. The three CP932 text builders emit hidden
+0x84 0x9F..0xB4 marker pairs for the 22 characters in the 88-row metrics table.
 """
 from __future__ import annotations
 
@@ -12,24 +12,59 @@ import sys
 from pathlib import Path
 
 TARGET = Path(__file__).resolve().with_name("jp_text_tool.py")
-MARKER = "# EPICA ASCII compatibility: keep ordinary space and ! in JSON, encode supported font slots."
+MARKER = "# EPICA custom CP932 marker slots: keep ordinary punctuation in JSON; emit hidden 0x84 pairs."
 ANCHOR = "def sha256(data: bytes) -> str:\n"
 RAW_CALLS = (
     'encoded = text.encode(encoding, errors="strict")',
     'encoded = str(value).encode(encoding, errors="strict")',
 )
-HELPER = '''# EPICA ASCII compatibility: keep ordinary space and ! in JSON, encode supported font slots.
-ASCII_GAME_TEXT_MAP = str.maketrans({" ": "　", "!": "！"})
+HELPER = '''# EPICA custom CP932 marker slots: keep ordinary punctuation in JSON; emit hidden 0x84 pairs.
+CUSTOM_GAME_TEXT_BYTES = {
+    " ": bytes.fromhex("84 9F"),
+    ",": bytes.fromhex("84 A0"),
+    ".": bytes.fromhex("84 A1"),
+    "・": bytes.fromhex("84 A2"),
+    ":": bytes.fromhex("84 A3"),
+    ";": bytes.fromhex("84 A4"),
+    "?": bytes.fromhex("84 A5"),
+    "!": bytes.fromhex("84 A6"),
+    "/": bytes.fromhex("84 A7"),
+    "…": bytes.fromhex("84 A8"),
+    "(": bytes.fromhex("84 A9"),
+    ")": bytes.fromhex("84 AA"),
+    "«": bytes.fromhex("84 AB"),
+    "»": bytes.fromhex("84 AC"),
+    "「": bytes.fromhex("84 AD"),
+    "」": bytes.fromhex("84 AE"),
+    "『": bytes.fromhex("84 AF"),
+    "』": bytes.fromhex("84 B0"),
+    "+": bytes.fromhex("84 B1"),
+    "-": bytes.fromhex("84 B2"),
+    "%": bytes.fromhex("84 B3"),
+    "—": bytes.fromhex("84 B4"),
+}
 
 
 def encode_game_text(text: str, encoding: str = "cp932") -> bytes:
-    """Encode only ASCII space and ! using their existing CP932 font slots."""
+    """Encode the 22 custom punctuation slots as raw CP932 0x84 marker pairs."""
     import codecs
-
     value = str(text)
-    if codecs.lookup(encoding).name == "cp932":
-        value = value.translate(ASCII_GAME_TEXT_MAP)
-    return value.encode(encoding, errors="strict")
+    if codecs.lookup(encoding).name != "cp932":
+        return value.encode(encoding, errors="strict")
+    encoded = bytearray()
+    plain = []
+    for char in value:
+        marker = CUSTOM_GAME_TEXT_BYTES.get(char)
+        if marker is None:
+            plain.append(char)
+            continue
+        if plain:
+            encoded.extend("".join(plain).encode(encoding, errors="strict"))
+            plain.clear()
+        encoded.extend(marker)
+    if plain:
+        encoded.extend("".join(plain).encode(encoding, errors="strict"))
+    return bytes(encoded)
 
 
 '''
@@ -44,6 +79,10 @@ def validate_patched(source: str) -> None:
         raise ValueError("a raw text builder encode call remains")
     if source.count("def encode_game_text(") != 1:
         raise ValueError("encoder helper is missing or duplicated")
+    if source.count("CUSTOM_GAME_TEXT_BYTES = {") != 1:
+        raise ValueError("custom 22-slot marker table is missing or duplicated")
+    if '    "-": bytes.fromhex("84 B2"),' not in source or '    "—": bytes.fromhex("84 B4"),' not in source:
+        raise ValueError("custom ASCII hyphen / em dash markers are missing")
     ast.parse(source)
 
 
@@ -80,9 +119,9 @@ def main() -> int:
     if patched != original:
         with TARGET.open("w", encoding="utf-8", newline="\n") as handle:
             handle.write(patched)
-        print("OK: ASCII space -> CP932 8140; ASCII ! -> CP932 8149 (3 builders).")
+        print("OK: 22 punctuation/spacing characters -> hidden 84 9F..B4 marker pairs (3 builders).")
     else:
-        print("OK: ASCII space / ! compatibility patch already applied.")
+        print("OK: custom 22-slot CP932 marker patch already applied.")
     return 0
 
 
