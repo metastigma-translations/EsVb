@@ -69,7 +69,7 @@ jobs:
         run: python tools/epica/build_epica_texture_tool.py
       - name: Extract pointer-aware Japanese inserter from bundled archive
         run: python -c "import zipfile; z=zipfile.ZipFile('tools/Japanese_Text_Tools_0.4.0.zip'); z.extract('tools/japanese/jp_text_tool.py', '.')"
-      - name: Install ASCII space / exclamation compatibility mapping
+      - name: Install all 22 custom punctuation marker mappings
         run: python tools/japanese/patch_ascii_compat.py
       - name: Test inner resource LZSS decoder
         run: python -m unittest discover -s tools/epica/tests -v
