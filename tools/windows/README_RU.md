@@ -62,6 +62,6 @@
 
 ## Каталог содержимого EPICA и текстуры
 
-После `02_UNPACK_EPICA.bat` в `EPICA_work\\catalog` находятся CSV/JSON каталоги всех 702 ID и всех 213 стандартных TIM. Запусти `08_BUILD_TEXTURE_CATALOG.bat`, чтобы экспортировать TIM в `EPICA_TEXTURES`. Нужен Pillow. Экспорт сохраняет точные image/CLUT блоки и индексные PNG для 4/8bpp. См. `docs/EPICA_RESOURCE_CATALOG.md` и `tools/epica/README_RESOURCE_CATALOG_RU.md`.
+После `02_UNPACK_EPICA.bat` в `EPICA_work\catalog` находятся CSV/JSON каталоги всех 702 ID и всех 213 стандартных TIM. Запусти `08_BUILD_TEXTURE_CATALOG.bat`, чтобы экспортировать TIM в `EPICA_TEXTURES`. Нужен Pillow. Экспорт сохраняет точные image/CLUT блоки и индексные PNG для 4/8bpp. См. `docs/EPICA_RESOURCE_CATALOG.md` и `tools/epica/README_RESOURCE_CATALOG_RU.md`.
 
 Изменение текстуры выполняется same-size импортом в новую рабочую папку, затем обычным `epica_tool.py pack`. Все неизменённые stored-пayloads берутся из оригинального контейнера. 435 ресурсов без доказанного профиля остаются Open, а не объявляются несжатыми.

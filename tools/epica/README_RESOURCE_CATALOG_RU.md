@@ -17,9 +17,9 @@
 Из корня комплекта:
 
 ```bat
-py -3 tools\\epica\\epica_tool.py unpack EPICA.BIN -o EPICA_work
-py -3 tools\\epica\\unpack_resource_lzss.py --workdir EPICA_work --epica-tool tools\\epica\\epica_tool.py
-py -3 tools\\epica\\epica_texture_tool.pyz prepare --workdir EPICA_work --epica-tool tools\\epica\\epica_tool.py
+py -3 tools\epica\epica_tool.py unpack EPICA.BIN -o EPICA_work
+py -3 tools\epica\unpack_resource_lzss.py --workdir EPICA_work --epica-tool tools\epica\epica_tool.py
+py -3 tools\epica\epica_texture_tool.pyz prepare --workdir EPICA_work --epica-tool tools\epica\epica_tool.py
 ```
 
 Создаются:
@@ -31,7 +31,7 @@ py -3 tools\\epica\\epica_texture_tool.pyz prepare --workdir EPICA_work --epica-
 ## Экспорт текстур
 
 ```bat
-py -3 tools\\epica\\epica_texture_tool.pyz export --workdir EPICA_work --outdir EPICA_TEXTURES
+py -3 tools\epica\epica_texture_tool.pyz export --workdir EPICA_work --outdir EPICA_TEXTURES
 ```
 
 Каждая текстура экспортируется в отдельную папку: `metadata.json`, точный `image_data.bin`, `clut_data.bin` при наличии, `indices.png` для 4/8bpp и `preview.png`. Preview использует первую доступную палитру TIM только для просмотра: фактический runtime CLUT ещё требует трассировки. Для indexed PNG нужен Pillow.
@@ -39,8 +39,8 @@ py -3 tools\\epica\\epica_texture_tool.pyz export --workdir EPICA_work --outdir 
 ## Импорт и упаковка
 
 ```bat
-py -3 tools\\epica\\epica_texture_tool.pyz import --workdir EPICA_work --texture-dir EPICA_TEXTURES --output-workdir EPICA_work_TEXTURED
-py -3 tools\\epica\\epica_tool.py pack EPICA_work_TEXTURED -o EPICA_TEXTURED.BIN --base EPICA.BIN
+py -3 tools\epica\epica_texture_tool.pyz import --workdir EPICA_work --texture-dir EPICA_TEXTURES --output-workdir EPICA_work_TEXTURED
+py -3 tools\epica\epica_tool.py pack EPICA_work_TEXTURED -o EPICA_TEXTURED.BIN --base EPICA.BIN
 ```
 
 Поддерживается только замена TIM image/CLUT блоков исходной длины. Проверяются SHA-256 ресурса, offset, геометрия, размер каждого блока и конфликт между изменёнными PNG/raw данными. Импорт пишет новый workdir. Packer пересжимает изменённые LZSS-ресурсы и использует исходные stored bytes для нетронутых записей.

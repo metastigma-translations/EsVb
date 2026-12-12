@@ -61,12 +61,12 @@ After `02_UNPACK_EPICA.bat`:
 - `08_BUILD_TEXTURE_CATALOG.bat`: exports all 213 standard TIMs.
 
 ```bat
-py -3 tools\\epica\\epica_tool.py unpack EPICA.BIN -o EPICA_work
-py -3 tools\\epica\\unpack_resource_lzss.py --workdir EPICA_work --epica-tool tools\\epica\\epica_tool.py
-py -3 tools\\epica\\epica_texture_tool.pyz prepare --workdir EPICA_work --epica-tool tools\\epica\\epica_tool.py
-py -3 tools\\epica\\epica_texture_tool.pyz export --workdir EPICA_work --outdir EPICA_TEXTURES
-py -3 tools\\epica\\epica_texture_tool.pyz import --workdir EPICA_work --texture-dir EPICA_TEXTURES --output-workdir EPICA_work_TEXTURED
-py -3 tools\\epica\\epica_tool.py pack EPICA_work_TEXTURED -o EPICA_TEXTURED.BIN --base EPICA.BIN
+py -3 tools\epica\epica_tool.py unpack EPICA.BIN -o EPICA_work
+py -3 tools\epica\unpack_resource_lzss.py --workdir EPICA_work --epica-tool tools\epica\epica_tool.py
+py -3 tools\epica\epica_texture_tool.pyz prepare --workdir EPICA_work --epica-tool tools\epica\epica_tool.py
+py -3 tools\epica\epica_texture_tool.pyz export --workdir EPICA_work --outdir EPICA_TEXTURES
+py -3 tools\epica\epica_texture_tool.pyz import --workdir EPICA_work --texture-dir EPICA_TEXTURES --output-workdir EPICA_work_TEXTURED
+py -3 tools\epica\epica_tool.py pack EPICA_work_TEXTURED -o EPICA_TEXTURED.BIN --base EPICA.BIN
 ```
 
 Import validates original hashes/offsets/TIM geometry and refuses length changes; it writes a separate workdir. The packer recompresses edited resources and reuses untouched original stored payloads.

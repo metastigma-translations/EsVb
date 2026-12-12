@@ -58,7 +58,7 @@ dumps_D_lzss_dialogue — только диагностические CP932-по
 
 Команды:
 ```bat
-py -3 tools\\epica\\epica_texture_tool.pyz prepare --workdir EPICA_work --epica-tool tools\\epica\\epica_tool.py
-py -3 tools\\epica\\epica_texture_tool.pyz export --workdir EPICA_work --outdir EPICA_TEXTURES
+py -3 tools\epica\epica_texture_tool.pyz prepare --workdir EPICA_work --epica-tool tools\epica\epica_tool.py
+py -3 tools\epica\epica_texture_tool.pyz export --workdir EPICA_work --outdir EPICA_TEXTURES
 ```
 `prepare` строит CSV/JSON для 702 ресурсов и 213 TIM. `export` сохраняет точные image/CLUT данные и индексные PNG. Same-size импорт в отдельный workdir описан в `tools/epica/README_RESOURCE_CATALOG_RU.md`.
