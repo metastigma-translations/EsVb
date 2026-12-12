@@ -4,17 +4,34 @@
 
 Оригинальный EPICA.BIN: 46 120 960 байт, SHA-256 `cc3ad5580d3705cf428abd9058a35ffab08f8f61a61d2399e48874c789b5236e`; 702 активные записи.
 
-- 75 подтверждённых внешних LZSS-ресурсов.
-- 192 подтверждённых внутренних dynamic-header LZSS-ресурса.
-- 267 ID с любым доказанным LZSS-слоем.
-- 213 стандартных TIM (211 8bpp, 2 4bpp).
-- 435 пока не классифицированы: не считать их доказанно несжатыми.
+| Категория | Количество |
+|---|---:|
+| Все ресурсы | 702 |
+| Внешний LZSS | 75 |
+| Внутренний dynamic-header LZSS | 192 |
+| ID с любым подтверждённым LZSS | 267 |
+| Не классифицировано | 435 |
+| Стандартные TIM | 213 (211 8bpp, 2 4bpp) |
+| Custom image-set ID176–214 | 39 |
+| Root CLUT | 39 |
+| Root tiles (4bpp) | 624 |
+| P2 decoded blocks | 1 092 |
+| P0 records / P1 groups / P1 tuples | 1 084 / 709 / 2 934 |
+| Expanded P1 tuple visits / P2 refs | 4 510 / 1 318 |
 
-Семейства, текущие форматы и оставшиеся вопросы перечислены в `docs/EPICA_RESOURCE_CATALOG.md` и `docs/EPICA_COMPRESSION_AUDIT_2026-12-12.md`.
+435 записей остаются Open; не считать их доказанно несжатыми. Полный журнал семейств — `docs/EPICA_RESOURCE_CATALOG.md`, точная грамматика custom format — `docs/EPICA_GRAPHICS_IMAGE_SET_176_214.md`.
 
-## Полный каталог
+## Сборка инструментов
 
 Из корня комплекта:
+
+```bat
+py -3 tools\epica\build_epica_texture_tool.py
+```
+
+Сборщик конкатенирует Base64-фрагменты, проверяет SHA-256/размер/ZIP CRC, затем пишет `epica_texture_tool.pyz`, извлекает Python-модуль для просмотра и восстанавливает тестовый decoded Resource176 fixture.
+
+## Полный каталог
 
 ```bat
 py -3 tools\epica\epica_tool.py unpack EPICA.BIN -o EPICA_work
@@ -22,37 +39,52 @@ py -3 tools\epica\unpack_resource_lzss.py --workdir EPICA_work --epica-tool tool
 py -3 tools\epica\epica_texture_tool.pyz prepare --workdir EPICA_work --epica-tool tools\epica\epica_tool.py
 ```
 
-Создаются:
-- `EPICA_work/catalog/resource_catalog.csv/json` — все 702 ресурса, архивный offset, сохранённый и декодированный размер, внешний/внутренний codec, семейство, статус и найденные TIM.
-- `EPICA_work/catalog/texture_catalog.csv/json` — все 213 стандартных TIM, их resource ID, offset, bpp, размеры, VRAM rectangle, CLUT/image ranges, SHA-256.
+После `prepare` создаются:
+- `EPICA_work/catalog/resource_catalog.csv/json` — все 702 ресурса, архивные offsets, stored/decoded sizes, два уровня LZSS, семейство, статус и графические counts.
+- `texture_catalog.csv/json` — 213 стандартных TIM, точные image/CLUT offsets, bpp и geometry.
+- `image_set_catalog.csv/json` — 39 P0/P1/P2 image sets с root ranges, P0/P1 counts, P2 offsets and references.
+- `geometry_catalog.csv` — P0 records и P1 tuples; `p1_group_catalog.csv` — 709 groups.
+- `graphics_catalog.csv/json` — 39 CLUT + 624 root tiles + 1 092 decoded P2 blocks.
 
-Для Windows автоматический запуск — `02_UNPACK_EPICA.bat`.
-
-## Экспорт текстур
+## Экспорт стандартных TIM
 
 ```bat
 py -3 tools\epica\epica_texture_tool.pyz export --workdir EPICA_work --outdir EPICA_TEXTURES
 ```
 
-Каждая текстура экспортируется в отдельную папку: `metadata.json`, точный `image_data.bin`, `clut_data.bin` при наличии, `indices.png` для 4/8bpp и `preview.png`. Preview использует первую доступную палитру TIM только для просмотра: фактический runtime CLUT ещё требует трассировки. Для indexed PNG нужен Pillow.
+Экспортируются исходные image/CLUT blocks и PNG previews. PNG для 4/8bpp индексные; первая палитра используется только в preview, runtime CLUT selection ещё исследуется.
 
-## Импорт и упаковка
+## Экспорт custom P0/P1/P2
 
 ```bat
-py -3 tools\epica\epica_texture_tool.pyz import --workdir EPICA_work --texture-dir EPICA_TEXTURES --output-workdir EPICA_work_TEXTURED
-py -3 tools\epica\epica_tool.py pack EPICA_work_TEXTURED -o EPICA_TEXTURED.BIN --base EPICA.BIN
+py -3 tools\epica\epica_texture_tool.pyz graphics-export --workdir EPICA_work --outdir EPICA_GRAPHICS
 ```
 
-Поддерживается только замена TIM image/CLUT блоков исходной длины. Проверяются SHA-256 ресурса, offset, геометрия, размер каждого блока и конфликт между изменёнными PNG/raw данными. Импорт пишет новый workdir. Packer пересжимает изменённые LZSS-ресурсы и использует исходные stored bytes для нетронутых записей.
+Каждый resource ID176–214 экспортируется как 16 root tiles, CLUT, 28 decoded P2 tiles и metadata. Root tiles — 24×24 4bpp; для них выдаются indexed PNG и preview с CLUT того же ресурса. P2 — raw `decoded_data.bin` ровно 288 байт; P2 colour depth/CBA/TPAGE пока Open, поэтому preview/PNG не создаются. P0/P1 geometry в catalogue есть, но экспорт только для чтения.
 
-## Фактический round-trip
+## Импорт custom graphics и упаковка
 
-Проверен оригинальный контейнер: изменены пиксели одного 4bpp TIM в ID8 и одного embedded 8bpp TIM в inner-LZSS ID481. После pack → unpack → inner decode совпали все 702 подготовленных ресурсных payloads; в контейнере изменились только ID8 и ID481. Оригинальный EPICA.BIN не изменён.
+```bat
+py -3 tools\epica\epica_texture_tool.pyz graphics-import --workdir EPICA_work --graphics-dir EPICA_GRAPHICS --output-workdir EPICA_work_GRAPHICS
+py -3 tools\epica\epica_tool.py pack EPICA_work_GRAPHICS -o EPICA_GRAPHICS.BIN --base EPICA.BIN
+```
 
-## Что дальше исследовать
+Проверяются original resource hashes и metadata identity. Root CLUT/root tiles заменяются без изменения размера. P2 import принимает decoded raw 288-byte block, кодирует его custom LZW-like способом и пересобирает 29 relative offsets, auxiliary size и total word count. Все 28 блоков после сборки повторно парсятся/декодируются. P0/P1 править запрещено.
 
-- Custom graphics/image-set format IDs176–214.
-- Startup descriptors/data IDs9/10.
-- TIM-to-material and CLUT choice at runtime.
-- Resource16 cell schema bytes +0/+1/+2.
-- Other compression and nested containers among the remaining 435 IDs.
+## Проверка на оригинальном EPICA
+
+- 39 image-set ресурсов и все 1 092 P2 blocks строго парсятся; весь compressed input consumed.
+- Все 1 092 original P2 streams после re-encode совпали с исходными compressed bytes.
+- В ID176 были изменены root-tile pixels, одно CLUT word и один decoded P2 block. После graphics-import, EPICA pack, повторного unpack и внутреннего decode совпали все 702 resource payloads; изменился только ID176. Все 28 P2 tiles этого ID валидны после повторной упаковки.
+- Original EPICA.BIN не изменён.
+
+## Что остаётся открытым
+
+1. P2 bpp/CBA/TPAGE и provenance draw-packet state.
+2. Семантика P0 byte1 (helper pass count) и byte2 XOR modifier.
+3. Higher-level meaning P1 tuple byte2 and byte3.
+4. Mapping tile payloads на реальные объекты/сцены; не выдумывать имена по ID.
+5. Собственный формат startup descriptors/data ID9/10.
+6. Другие codec/container formats у оставшихся 435 Open ресурсов.
+
+Шрифты, глифы, font atlases и переведённые строки не затрагивались.

@@ -9,7 +9,7 @@
 1. `PREPARE_TOOLS.bat` — подготовить/проверить исходники двух инструментов.
 2. `00_CHECK_PYTHON.bat` — проверка Python 3.9+.
 3. `01_TEST_ORIGINAL_EPICA.bat` — проверка известных LZSS-ресурсов.
-4. `02_UNPACK_EPICA.bat` — распаковка внешнего EPICA-контейнера, затем автоматическая декомпрессия 192 внутренних LZSS-ресурсов в `EPICA_work`.
+4. `02_UNPACK_EPICA.bat` — проверка и сборка P2-aware инструмента, распаковка 75 внешних LZSS-профилей, 192 внутренних LZSS-ресурсов и полный каталог 702 ресурсов / 213 TIM / 39 image-set.
 5. `03_SCAN_JAPANESE.bat` — общий инвентарь текста в `jp_inventory`.
 6. `04_DUMP_ALL_TEXT.bat` — дамп A/B/C, диагностический `dumps_D_lzss_dialogue` и редактируемый `dumps_D_lzss_nested`.
 7. Отредактировать только поле `translation` в JSON A/B/C и, главное, в `dumps_D_lzss_nested`.
@@ -65,3 +65,24 @@
 После `02_UNPACK_EPICA.bat` в `EPICA_work\catalog` находятся CSV/JSON каталоги всех 702 ID и всех 213 стандартных TIM. Запусти `08_BUILD_TEXTURE_CATALOG.bat`, чтобы экспортировать TIM в `EPICA_TEXTURES`. Нужен Pillow. Экспорт сохраняет точные image/CLUT блоки и индексные PNG для 4/8bpp. См. `docs/EPICA_RESOURCE_CATALOG.md` и `tools/epica/README_RESOURCE_CATALOG_RU.md`.
 
 Изменение текстуры выполняется same-size импортом в новую рабочую папку, затем обычным `epica_tool.py pack`. Все неизменённые stored-пayloads берутся из оригинального контейнера. 435 ресурсов без доказанного профиля остаются Open, а не объявляются несжатыми.
+
+
+## Экспорт custom graphics EPICA 176–214
+
+Перед первым использованием инструмент собирается из проверяемых Base64-частей командой `py -3 tools\epica\build_epica_texture_tool.py`. Сборщик проверяет размер, SHA-256, ZIP CRC и состав пакета; также восстанавливает golden fixture ID176 для тестов. Его автоматически вызывают `02_UNPACK_EPICA.bat` и `08_BUILD_TEXTURE_CATALOG.bat`.
+
+`08_BUILD_TEXTURE_CATALOG.bat` экспортирует:
+- 213 стандартных TIM;
+- 39 CLUT strips и 624 root tiles из image-set 176–214;
+- 1 092 decoded P2 блока как raw-файлы по 288 байт.
+
+P2 цветность/CLUT/TPAGE не доказаны — превью из P2 не строится, и нельзя подменять эти блоки индексной 4bpp картинкой. При импорте P2 кодируется обратно custom LZW-подобным codec, и пересобираются 29 offsets в каждой P2 таблице. P0/P1 geometry пока read-only.
+
+Команды:
+```bat
+py -3 tools\epica\epica_texture_tool.pyz graphics-export --workdir EPICA_work --outdir EPICA_GRAPHICS
+py -3 tools\epica\epica_texture_tool.pyz graphics-import --workdir EPICA_work --graphics-dir EPICA_GRAPHICS --output-workdir EPICA_work_GRAPHICS
+py -3 tools\epica\epica_tool.py pack EPICA_work_GRAPHICS -o EPICA_GRAPHICS.BIN --base EPICA.BIN
+```
+
+Проверенный round-trip на оригинале: в ID176 изменён один root tile, одно значение CLUT и один P2 block; после pack/unpack все 702 ресурса совпали с подготовленной рабочей папкой, а в контейнере изменился только ID176. Исходный EPICA.BIN не модифицировался.

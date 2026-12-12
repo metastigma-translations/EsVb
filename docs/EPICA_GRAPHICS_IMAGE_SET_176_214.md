@@ -146,3 +146,15 @@ The root P1/FT4 path establishes 4bpp and CBA for root tile selectors 0–15. Th
 2. Identify the semantic purpose of P0 byte1 pass count and P0 byte2 XOR modifier beyond observed operations.
 3. Identify the meaning of P1 tuple byte2 and byte3 selectors at a higher-level asset/material context.
 4. Correlate individual tile payloads with rendered game objects/scenes; do not invent asset names from IDs.
+
+
+## 2026-12-12 implementation checkpoint — parser/export/import and round-trip complete
+
+The P0/P1/P2 format is now handled by `epica_texture_tool.pyz`, not only documented:
+- `prepare`: all 702 resources and 213 TIMs plus 39 image-set details, 1,755 root/CLUT/P2 graphics records, 1,084 P0 rows, 2,934 P1 tuples and 709 P1 groups.
+- `graphics-export`: 39 CLUTs, 624 root 4bpp tiles (raw + index PNG + same-resource CLUT preview) and 1,092 P2 blocks decoded to raw 288-byte files. P2 intentionally has no PNG preview until bpp/CLUT/TPAGE is proven.
+- `graphics-import`: allows fixed-size root CLUT/root-tile data and decoded P2 data, then P2 custom LZW re-encode, 29 offset table rebuild, auxiliary size and total word count update. P0/P1 geometry remains read-only.
+- All 1,092 original P2 compressed intervals are exact encoder round-trips. Golden fixture ID176 is hash-pinned; CI runs 10 tests including P2 codec width changes and variable length rebuild.
+- Real original-container test edited one root tile, one CLUT word and one P2 tile in ID176. Repack + re-unpack + inner decode preserved all 702 resources except expected ID176; only that outer directory entry changed.
+
+Still open: P2 bpp/CBA/TPAGE, semantic labels of P0/P1 fields and visual asset names, startup custom graphics IDs9/10, and any additional formats/compression among 435 Open resources.

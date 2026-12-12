@@ -9485,3 +9485,14 @@ Local full-original integration was also rerun: one variable-length ID482 string
 - Base decoder 0x80015604 is custom LZW-like, 9-bit input code width for all original streams; all1092 blocks expand to288 bytes and consume full compressed intervals (32–212 bytes). P2 is 6×24 upload but its colour depth/CBA/TPAGE is Open.
 - Next: add parser, P2 decoder+encoder, export root CLUTs/4bpp tiles and P2 raw decoded blocks. Import root blocks fixed-size; P2 import must re-encode and rebuild 29 relative offsets and size fields. Do full repack/re-unpack before marking safe.
 - Still continue unknown resource audit (435 IDs), and startup IDs9/10. No glyph/font/translation changes.
+
+
+## 2026-12-12 handoff — P2 graphics tool integrated
+
+- Current main before this checkpoint: `4930cccf64a8147aa5370dff3c7fbc1171b9f883`.
+- `epica_texture_tool.pyz` now handles standard TIM and custom graphics-set resources176–214. Build deterministically with `py -3 tools/epica/build_epica_texture_tool.py`: it restores the P2-aware ZIP and Resource176 golden fixture after checking SHA-256 and archive CRC.
+- `prepare` records 702 resources /213 TIM /39 image sets and all P0/P1/P2 counts. `graphics-export`:39 CLUT,624 root 4bpp tiles,1092 decoded 288-byte P2 blocks (raw only; colour format Open). `graphics-import`: fixed-size CLUT/root, P2 raw edit + LZW re-encode + 29 offset rebuild. P0/P1 read-only.
+- All 1,092 P2 streams exactly re-encode to their original compressed bytes. P2 encoder supports width increase/reset; golden ID176 fixture pins the original stream. Ten tests cover TIM/outer LZSS/inner LZSS/P2 parser/codec/variable-width/rebuild.
+- Full real original archive round-trip edited one root tile, one CLUT word and one P2 block in ID176. After pack/unpack/inner decode all 702 resources matched prepared workdir; only ID176 changed. Original EPICA unchanged.
+- Windows: `02_UNPACK_EPICA.bat` assembles tool, unpacks and builds all catalogs; `08_BUILD_TEXTURE_CATALOG.bat` exports TIM + custom P0/P1/P2.
+- Still open: P2 colour depth/CBA/TPAGE, P0/P1 higher semantics, runtime asset names; startup resources9/10; remaining435 Open resources. No glyph/font/translation changes.

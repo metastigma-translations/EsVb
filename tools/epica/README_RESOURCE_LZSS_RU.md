@@ -62,3 +62,23 @@ py -3 tools\epica\epica_texture_tool.pyz prepare --workdir EPICA_work --epica-to
 py -3 tools\epica\epica_texture_tool.pyz export --workdir EPICA_work --outdir EPICA_TEXTURES
 ```
 `prepare` строит CSV/JSON для 702 ресурсов и 213 TIM. `export` сохраняет точные image/CLUT данные и индексные PNG. Same-size импорт в отдельный workdir описан в `tools/epica/README_RESOURCE_CATALOG_RU.md`.
+
+
+## Custom graphics 176–214 и сборка P2-aware инструмента
+
+`epica_texture_tool.pyz` содержит parser P0/P1/P2 и custom LZW-like decoder/encoder, отличный от LZSS. Перед первым использованием после Git clone:
+
+```bat
+py -3 tools\epica\build_epica_texture_tool.py
+```
+
+Сборщик проверяет SHA-256/размер/ZIP CRC бинарного пакета и golden fixture для ID176. Затем:
+
+```bat
+py -3 tools\epica\epica_texture_tool.pyz prepare --workdir EPICA_work --epica-tool tools\epica\epica_tool.py
+py -3 tools\epica\epica_texture_tool.pyz graphics-export --workdir EPICA_work --outdir EPICA_GRAPHICS
+py -3 tools\epica\epica_texture_tool.pyz graphics-import --workdir EPICA_work --graphics-dir EPICA_GRAPHICS --output-workdir EPICA_work_GRAPHICS
+py -3 tools\epica\epica_tool.py pack EPICA_work_GRAPHICS -o EPICA_GRAPHICS.BIN --base EPICA.BIN
+```
+
+Экспорт содержит 39 root CLUTs, 624 root 4bpp tiles и 1 092 decoded P2 raw blocks по 288 байт. P2 bpp/CLUT/TPAGE открыт; не переводить P2 в PNG и не считать его 4bpp. P2 import возвращает custom LZW-кодировку и перестраивает таблицу из 29 offsets вместе с auxiliary/total size. P0/P1 geometry пока read-only.

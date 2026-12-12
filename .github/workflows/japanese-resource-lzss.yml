@@ -5,6 +5,11 @@ on:
     paths:
       - "tools/epica/epica_tool.py"
       - "tools/epica/epica_texture_tool.pyz"
+      - "tools/epica/build_epica_texture_tool.py"
+      - "tools/epica/p2_payload/**"
+      - "tools/epica/tests/fixture_b64/**"
+      - "tools/epica/tests/test_epica_texture_tool.py"
+      - "tools/windows/02_UNPACK_EPICA.bat"
       - "tools/epica/tests/test_epica_texture_tool.py"
       - "tools/epica/unpack_resource_lzss.py"
       - "tools/epica/tests/test_inner_resource_lzss.py"
@@ -23,6 +28,11 @@ on:
     paths:
       - "tools/epica/epica_tool.py"
       - "tools/epica/epica_texture_tool.pyz"
+      - "tools/epica/build_epica_texture_tool.py"
+      - "tools/epica/p2_payload/**"
+      - "tools/epica/tests/fixture_b64/**"
+      - "tools/epica/tests/test_epica_texture_tool.py"
+      - "tools/windows/02_UNPACK_EPICA.bat"
       - "tools/epica/tests/test_epica_texture_tool.py"
       - "tools/epica/unpack_resource_lzss.py"
       - "tools/epica/tests/test_inner_resource_lzss.py"
@@ -55,6 +65,8 @@ jobs:
           python-version: ${{ matrix.python }}
       - name: Install Pillow for TIM indexed-image tests
         run: python -m pip install Pillow
+      - name: Assemble P2-aware EPICA texture tool and golden fixture
+        run: python tools/epica/build_epica_texture_tool.py
       - name: Extract pointer-aware Japanese inserter from bundled archive
         run: python -c "import zipfile; z=zipfile.ZipFile('tools/Japanese_Text_Tools_0.4.0.zip'); z.extract('tools/japanese/jp_text_tool.py', '.')"
       - name: Install ASCII space / exclamation compatibility mapping

@@ -5214,3 +5214,13 @@ The previous open item concerning the writer of `0x8006BCA8` is closed by the or
 - Total family-level graphics structures in IDs176–214: 39 CLUT strips +624 root tiles +1092 P2 tiles =1,755 records. Across the whole EPICA archive, additionally 213 standard TIMs are catalogued (1,968 graphic subresources by these categories; do not call them all unique textures).
 - New detailed doc: docs/EPICA_GRAPHICS_IMAGE_SET_176_214.md. Next: implement P0/P1/P2 parser/export and the custom LZW encoder for safe same-size imports; after round-trip proof extend the catalogue. Continue audit of 435 other IDs.
 - No original resource, PS-X EXE, fonts, glyphs, atlases or translated strings were modified.
+
+
+## 2026-12-12 checkpoint — custom graphics 176–214 tooling completed
+
+- Added P0/P1/P2 parser/export/import to the P2-aware EPICA graphics tool.
+- Full catalog: 702 resource IDs; 75 outer LZSS; 192 inner LZSS; 213 standard TIM; 39 custom image sets; 39 CLUTs; 624 root 4bpp tiles; 1,092 P2 decoded raw blocks; 1,084 P0 records; 709 P1 groups; 2,934 P1 tuples.
+- P2 remains a distinct LZW-like codec (not LZSS). All 1,092 original P2 streams re-encode byte-identically. The tool re-encodes modified 288-byte decoded blocks and rebuilds 29 relative offsets and resource size fields. P2 bpp/CBA/TPAGE remains open; no invented colour format or PNG preview.
+- Full original EPICA round-trip edited one ID176 root tile, one CLUT word and one P2 decoded block. After pack/unpack/inner decode all 702 payloads matched expected workdir; only entry176 changed. Original archive untouched.
+- P2-aware tool is reconstructed from tracked Base64 fragments; builder checks SHA-256, size and ZIP CRC, and restores a golden ID176 fixture. CI exercises 10 tests on Windows and Linux.
+- Remaining work: trace P2 colour/CLUT/TPAGE state, map visual assets and P0/P1 semantics, parse startup custom formats9/10, and continue auditing 435 open resources. No font/glyph/atlas/translation changes.
