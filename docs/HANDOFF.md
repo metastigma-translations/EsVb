@@ -9409,3 +9409,14 @@ Local full-original integration was also rerun: one variable-length ID482 string
 - This rules out interpreting `+0x174/+0x178` as state numbers. The semantic names of the records and the exact UI role remain open.
 - **Next executable analysis:** trace `0x80080F10` to its owning structure/producer; enumerate every writer/reader of `+0x174`, `+0x178`, `+0x17A`, and `+0x1A2`; then trace the actual state/screen dispatch independently.
 - User constraint remains absolute for this work: **do not touch glyphs, fonts, atlases, Resource 1/7, EXE, or translated strings**. Document/reverse-engineering work only.
+
+
+## 2026-12-12 handoff — map-cell occupant index
+
+- Latest verified parent: `577d3202077a76dc2ffe07d3e8e26f443ab42f56`.
+- **Confirmed:** Resource-1 helper `0x80080F10` returns the 10-byte map-cell record at `object+0x469C + (((object+0x18E) * (object+0x13BE) + (object+0x18C)) * 10)`. Coordinate/width names remain inferred.
+- **Confirmed:** cell byte `+3` is the signed unit-slot ID. EXE input handler `0x8001AF04` copies it to candidate selected-unit field `object+0x178` when it differs from current field `object+0x174`; negative ID represents no selectable unit.
+- **Independent confirmation:** Resource-1 routine `0x8007BEBC` reads the same byte and indexes the unit array using the 132-byte stride, then loads each unit's pointer from entry offset `+0x1B8`.
+- **Important:** clearing at `0x8001C950` writes relative to shifted base `object+0x46A1`, resetting cell bytes `+5/+7/+8/+9`; it does not populate cell byte `+3`. Do not cite that routine as the occupant-index writer.
+- Next: find writers/initializers of cell byte `+3` during stage load and unit movement; identify the rest of the 10-byte cell schema; then separately trace UI state/screen dispatch into the 11 renderer functions.
+- **No glyph changes or binary/atlas modifications.** Continue research/documentation only. Aggregate remains 75.5%; VAB/SEQ 70.8%.

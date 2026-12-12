@@ -251,3 +251,34 @@ This establishes the source and initialization of the shared object used by Reso
 **Open:** identify the record structure semantics and trace the upstream owner of `0x80080F10`; map the true state/screen dispatcher separately.
 
 No font, glyph, atlas, Resource 1/7, translated string, EXE, or EPICA payload was modified.
+
+
+## Checkpoint 7: cursor cell record resolves to a unit-slot index
+
+### Cell-address helper `0x80080F10`
+
+Resource-1 helper `0x80080F10` is an accessor into the map-cell record array, not a state dispatcher:
+- Reads signed halfword `object+0x18E` at `0x80080F1C`.
+- Reads halfword `object+0x13BE` at `0x80080F20`.
+- Multiplies these values, adds signed halfword `object+0x18C` at `0x80080F2C)–`0x80080F34`.
+- Converts the resulting linear cell index to a byte offset of 10 bytes per cell, adds array base `object+0x469C`, and returns the pointer at `0x80080F44)–`0x80080F4C`.
+
+Thus the calculated address is `object + 0x469C + ((object[0x18E] * object[0x13BE] + object[0x18C]) * 10)`. Interpreting the two halfwords as row/column and `+0x13BE` as row width is strongly supported by the linearization pattern, but their final field names are not yet proven from symbols.
+
+### Meaning of byte 3
+
+Two independent consumers establish that cell-record byte `+3` is a unit-slot index:
+- EXE input handler `0x8001AF04` calls `0x80080F10` at `0x8001AF60`. It reads signed byte `cell+3` at `0x8001B078`, compares it to current selected-unit index `object+0x174`, and, on the changed-unit path, writes the sign-extended value to pending index `object+0x178` at `0x8001B0E0`. It separately tests `-1` at `0x8001B084` and avoids selecting an empty cell.
+- Resource-1 routine `0x8007BEBC` calls the same accessor at `0x8007BEEC`, reads signed `cell+3` at `0x8007BEF8`, takes a no-unit branch for a negative value, and otherwise multiplies the value by `0x84` to address an entry in the shared unit array. It loads the per-unit pointer at entry offset `+0x1B8` and then reads the pointed-to record. This is the same 32-entry unit-record organization used by the selected-unit code.
+
+The accessor is also used by Resource-1 routine `0x8007619C` at `0x800767C4` and `0x800768CC`; these callsites inspect other bytes in the same 10-byte cell record (`+0`, `+4`, `+5`) for cell rendering/status decisions.
+
+### Important negative result: do not confuse other cell fields with byte 3
+
+EXE routine `0x8001C950` iterates the cell array at a 10-byte stride and clears selected bytes using a base pointer of `object+0x46A1`. Its writes are to offsets relative to that shifted base (record bytes `+5`, `+7`, `+8`, `+9)); it does **not** write record byte `+3`. Likewise the map-neighbor routine `0x8001C688` writes cell metadata at bytes `+6` through `+9`. Neither is evidence for the producer of the occupant/unit index in byte `+3`.
+
+**Confirmed:** `object+0x469C` is an array of 10-byte map-cell records; helper `0x80080F10` computes the cursor/current cell and returns its record pointer. Cell `+3` is a signed unit-slot index into the 32-entry, 132-byte-stride unit array; a negative value denotes no selectable unit. This value is used as the pending selection `object+0x178`, then reconciled with current selection `object+0x174`.  
+**Open:** find the map/unit placement code that writes cell byte `+3`; identify the exact names/semantics of every other cell-record byte; confirm the semantic names for the row, column, and row-width fields.  
+**Next:** trace the code that populates the 10-byte cell records during stage setup and the code that changes their occupant index after a unit moves. Keep this separate from the UI state/screen dispatch investigation.
+
+No glyph, font, atlas, Resource 1/7, translated string, original EXE, or EPICA payload was modified.

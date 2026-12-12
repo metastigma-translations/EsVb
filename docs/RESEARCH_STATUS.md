@@ -5124,3 +5124,15 @@ The previous open item concerning the writer of `0x8006BCA8` is closed by the or
 - **Conclusion:** these fields are record-selection indices, not state numbers. Current vs candidate/pending is the supported interpretation; the exact record type and UI label are still open.
 - **Next:** trace the source and semantics of `0x80080F10`, build the writer/reader map for `+0x174/+0x178/+0x17A), then return to the independent state/screen-dispatch route for the 11 renderer-owner functions.
 - User constraint remains: do not touch glyphs, fonts, atlases, Resource 1/7, EXE, or translated strings. Research aggregate remains **75.5%**; VAB/SEQ remains **70.8%**. No denominator change.
+
+
+## 2026-12-12 checkpoint — map-cell record and selected unit slot
+
+- **Confirmed:** Resource-1 helper `0x80080F10` calculates a pointer into `object+0x469C) using `(object+0x18E) * (object+0x13BE) + (object+0x18C)`, then multiplies the linear index by 10. This is the cursor/current map-cell accessor; row/column/row-width field names remain inferred.
+- **Confirmed:** EXE input handler `0x8001AF04` calls this accessor and reads signed `cell+3`. It compares that ID to `object+0x174` and writes it to pending selected-unit index `object+0x178` on change. A value of `-1` is handled as an empty cell.
+- **Independent confirmation:** Resource-1 routine `0x8007BEBC` also calls the accessor and reads `cell+3`; a nonnegative value is multiplied by `0x84` to address the 32-entry unit record array, loading its pointer at offset `+0x1B8`.
+- **Confirmed:** map-cell records use a 10-byte stride. Other consumers in routine `0x8007619C` read cell bytes `+0`, `+4`, and `+5`.
+- **Negative result:** clearing routine `0x8001C950` starts from `object+0x46A1` (not `+0x469C`) and resets bytes `+5), `+7), `+8), `+9`; it does not set the unit-slot byte `+3). Map-neighbor routine `0x8001C688` writes metadata `+6) through `+9), not the occupant index.
+- **Conclusion:** `object+0x174) is the current selected unit slot, `object+0x178) is the pending candidate from the cell under the current cursor, and `cell+3) stores that unit slot ID (negative means no selectable unit). The writer/populator of this cell byte remains open.
+- **Next:** trace the population and movement update paths that write cell byte `+3`; identify other 10-byte cell fields; then resume the still-separate state/screen dispatch mapping for the 11 renderer-owner functions.
+- User constraint remains: do not change glyphs, fonts, atlases, Resource 1/7, translated text, or original EXE. Aggregate research remains **75.5%**; VAB/SEQ remains **70.8%**; no denominator change.
