@@ -1,0 +1,132 @@
+name: Package complete Russian font build kit
+
+on:
+  push:
+    paths:
+      - "tools/font/apply_ru_font.py"
+      - "tools/font/patch_epica_dash_bitmap.py"
+      - "tools/font/patch_epica_marker_slots.py"
+      - "tools/font/patch_ru_exe.py"
+      - "tools/font/*.bat"
+      - "tools/font/*.csv"
+      - "tools/font/RU_88_GLYPHS_EDITED.bmp"
+      - "tools/font/README_PROPORTIONAL_RU.md"
+      - "tools/font/tests/**"
+      - "tools/japanese/patch_ascii_compat.py"
+      - "tools/japanese/lzss_nested_text.py"
+      - "tools/japanese/tests/test_ascii_compat.py"
+      - "tools/japanese/tests/test_lzss_nested_pipeline.py"
+      - "tools/windows/**"
+      - "tools/EPICA_Unpacker.zip"
+      - "tools/Japanese_Text_Tools_0.4.0.zip"
+      - "docs/RUSSIAN_FONT_SUPPORT.md"
+      - ".github/workflows/package-russian-font-kit.yml"
+  workflow_dispatch:
+
+jobs:
+  package:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - name: Run font patcher tests
+        run: python -m unittest discover -s tools/font/tests -v
+      - name: Run punctuation encoder tests
+        run: python -m unittest discover -s tools/japanese/tests -p "test_ascii_compat.py" -v
+      - name: Check Python source syntax
+        run: |
+          python -m py_compile tools/font/apply_ru_font.py
+          python -m py_compile tools/font/patch_epica_dash_bitmap.py
+          python -m py_compile tools/font/patch_epica_marker_slots.py
+          python -m py_compile tools/font/patch_ru_exe.py
+          python -m py_compile tools/japanese/patch_ascii_compat.py
+      - name: Assemble complete build kit
+        shell: bash
+        run: |
+          set -euo pipefail
+          ROOT="dist/EsVb_RU_FULL_BUILD_KIT"
+          mkdir -p "$ROOT/tools/font/tests" "$ROOT/tools/japanese/tests" "$ROOT/tools/windows" "$ROOT/tools"
+          cp tools/font/apply_ru_font.py "$ROOT/tools/font/"
+          cp tools/font/patch_epica_dash_bitmap.py "$ROOT/tools/font/"
+          cp tools/font/patch_epica_marker_slots.py "$ROOT/tools/font/"
+          cp tools/font/patch_ru_exe.py "$ROOT/tools/font/"
+          cp tools/font/APPLY_RU_FONT.bat "$ROOT/tools/font/"
+          cp tools/font/PATCH_EPICA_DASH_BITMAP.bat "$ROOT/tools/font/"
+          cp tools/font/PATCH_EPICA_MARKER_SLOTS.bat "$ROOT/tools/font/"
+          cp tools/font/PATCH_RU_EXE.bat "$ROOT/tools/font/"
+          cp tools/font/PREPARE_RU_FONT.bat "$ROOT/tools/font/"
+          cp tools/font/RUN_RU_FONT_TESTS.bat "$ROOT/tools/font/"
+          cp tools/font/RU_88_GLYPHS_EDITED.bmp "$ROOT/tools/font/"
+          cp tools/font/RU_CP932_66_insert_map.csv "$ROOT/tools/font/"
+          cp tools/font/RU_CP932_88_metrics.csv "$ROOT/tools/font/"
+          cp tools/font/RU_CP932_punctuation_map.csv "$ROOT/tools/font/"
+          cp tools/font/README_PROPORTIONAL_RU.md "$ROOT/tools/font/"
+          cp tools/font/tests/test_apply_ru_font.py "$ROOT/tools/font/tests/"
+          cp tools/japanese/patch_ascii_compat.py "$ROOT/tools/japanese/"
+          cp tools/japanese/lzss_nested_text.py "$ROOT/tools/japanese/"
+          cp tools/japanese/tests/test_ascii_compat.py "$ROOT/tools/japanese/tests/"
+          cp tools/japanese/tests/test_lzss_nested_pipeline.py "$ROOT/tools/japanese/tests/"
+          cp tools/windows/*.bat "$ROOT/tools/windows/"
+          cp tools/windows/README_RU.md "$ROOT/tools/windows/"
+          cp tools/EPICA_Unpacker.zip tools/Japanese_Text_Tools_0.4.0.zip "$ROOT/tools/"
+          cp docs/RUSSIAN_FONT_SUPPORT.md "$ROOT/docs/"
+          cat > "$ROOT/START_HERE_RU.txt" <<'EOF'
+EsVb — полный комплект русской сборки шрифта и пунктуации
+
+BMP:
+  tools/font/RU_88_GLYPHS_EDITED.bmp
+  SHA-256: 6ac771a69954ac3b09a41094619d5b4962c69751
+  Это исходный файл из репозитория. Сборщики читают его; не изменяют и не перезаписывают.
+
+Проверенные соответствия:
+  ASCII дефис "-" : 84 B2 -> lookup 677 -> GID 35, advance 3, BMP row 7 / col 8.
+  Тире "—"       : 84 B4 -> lookup 679 -> GID 14, advance 6, BMP row 7 / col 10.
+
+Важное исправление:
+  Раньше импортёр назначал lookup 28 на GID 14, но пропускал пиксели
+  из BMP row 7 / col 10. Из-за этого оставался длинный японский знак.
+  Исправленный импортёр пишет эту BMP-ячейку непосредственно в GID 14.
+
+ЕСЛИ EPICA УЖЕ СОБРАНА:
+  1. Если в ID5 ещё нет 22 пользовательских aliases/метрик:
+     tools\font\PATCH_EPICA_MARKER_SLOTS.bat "EPICA_RU.BIN" "EPICA_RU_MARKERS.BIN"
+     Это только таблица lookup/advance, без BMP.
+  2. Исправить рисунок тире:
+     tools\font\PATCH_EPICA_DASH_BITMAP.bat "EPICA_RU_MARKERS.BIN" "EPICA_RU_FINAL.BIN"
+     Если aliases уже присутствуют, укажи исходную EPICA вместо EPICA_RU_MARKERS.BIN.
+     Этот шаг читает только ячейку row 7 / col 10 и заменяет только GID 14.
+  3. Исправить EXE:
+     tools\font\PATCH_RU_EXE.bat "SLPS_014.65" "SLPS_014.65_RU"
+     EXE-патчер меняет порог метрик и ASCII-таблицу дефиса. EPICA/BMP он не открывает.
+
+ПОЛНАЯ ПЕРЕСБОРКА ШРИФТА С ОРИГИНАЛЬНОЙ EPICA:
+  1. Положи оригинальные EPICA.BIN и SLPS_014.65 в корень этого комплекта.
+  2. В корне репозитория запусти tools\font\PREPARE_RU_FONT.bat.
+  3. Запусти tools\font\APPLY_RU_FONT.bat.
+     BMP -> ID5 -> EPICA, включая GID 14, выполняется здесь.
+  4. Патчер создаёт отдельную исправленную EXE-копию. Оригиналы не перезаписываются.
+
+ТЕКСТ:
+  tools\windows\PREPARE_TOOLS.bat извлекает JP-инструменты и устанавливает
+  кодировщик 22 маркеров. Затем обычный текст/JSON остаётся читаемым;
+  маркеры 84 9F..84 B4 вставляются только при упаковке CP932.
+  tools\windows\05_INSERT_ALL_AND_PACK.bat выполняет вставку и сборку текста.
+
+Архив содержит инструменты, исходный BMP, таблицы и BAT-файлы.
+Оригинальные игровые EPICA.BIN и SLPS_014.65 сюда намеренно не входят.
+Никакие старые EPICA_RU.BIN из Library в сборке не использовались.
+
+Тесты:
+  python -m unittest discover -s tools\font\tests -v
+  python -m unittest discover -s tools\japanese\tests -p "test_ascii_compat.py" -v
+EOF
+          sha256sum "$ROOT/tools/font/RU_88_GLYPHS_EDITED.bmp" > "$ROOT/tools/font/RU_88_GLYPHS_EDITED.bmp.sha256"
+      - name: Upload full build kit
+        uses: actions/upload-artifact@v4
+        with:
+          name: EsVb_RU_FULL_BUILD_KIT
+          path: dist/EsVb_RU_FULL_BUILD_KIT/
+          if-no-files-found: error
+          retention-days: 30
