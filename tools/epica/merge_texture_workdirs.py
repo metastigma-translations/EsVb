@@ -52,13 +52,12 @@ def load_manifest(workdir: Path, expected_source_sha: str) -> dict:
     return manifest
 
 
-def files_below(root: Path) -> Dict[str, bytes]:
-    result: Dict[str, bytes] = {}
-    for path in root.rglob("*"):
-        if path.is_file():
-            rel = path.relative_to(root).as_posix()
-            result[rel] = path.read_bytes()
-    return result
+def files_below(root: Path) -> set[str]:
+    return {
+        path.relative_to(root).as_posix()
+        for path in root.rglob("*")
+        if path.is_file()
+    }
 
 
 def merge_equal_length(base: bytes, left: bytes, right: bytes, rid: int) -> Tuple[bytes, int]:
@@ -125,16 +124,16 @@ def merge_workdirs(
     base_files = files_below(base_workdir)
     for label, branch, _manifest in branches:
         branch_files = files_below(branch)
-        if set(branch_files) != set(base_files):
-            missing = sorted(set(base_files) - set(branch_files))
-            extra = sorted(set(branch_files) - set(base_files))
+        if branch_files != base_files:
+            missing = sorted(base_files - branch_files)
+            extra = sorted(branch_files - base_files)
             raise ValueError(
                 f"{label} branch file layout differs from EPICA_work; "
                 f"missing={missing[:5]}, extra={extra[:5]}"
             )
         resource_paths = {entry["file"] for entry in base_manifest["entries"]}
-        for rel in sorted(set(base_files) - resource_paths):
-            if branch_files[rel] != base_files[rel]:
+        for rel in sorted(base_files - resource_paths):
+            if (branch / rel).read_bytes() != (base_workdir / rel).read_bytes():
                 raise ValueError(f"{label} branch changed non-resource file {rel}; refusing to ignore it")
 
     branch_maps = []
