@@ -47,7 +47,7 @@ jobs:
         run: |
           set -euo pipefail
           ROOT="dist/EsVb_RU_FULL_BUILD_KIT"
-          mkdir -p "$ROOT/tools/font/tests" "$ROOT/tools/japanese/tests" "$ROOT/tools/windows" "$ROOT/tools"
+          mkdir -p "$ROOT/tools/font/tests" "$ROOT/tools/japanese/tests" "$ROOT/tools/windows" "$ROOT/tools" "$ROOT/docs"
           cp tools/font/apply_ru_font.py "$ROOT/tools/font/"
           cp tools/font/patch_epica_dash_bitmap.py "$ROOT/tools/font/"
           cp tools/font/patch_epica_marker_slots.py "$ROOT/tools/font/"
