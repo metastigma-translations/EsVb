@@ -197,3 +197,4 @@ jobs:
             }
             Write-Host "$name CMD parse OK; CRLF=$crlf"
           }
+          exit 0
