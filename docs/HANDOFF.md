@@ -9440,3 +9440,13 @@ Local full-original integration was also rerun: one variable-length ID482 string
 - **Confirmed setup chain:** `0x80029050 -> 0x80019B7C`; both setup branches in `0x80019B7C` execute `0x8001A654` after `0x80083B88`. This is the stage/setup path that reconstructs occupancy after map data and unit records are prepared.
 - Resource-16 byte `cell+0` values: 90 `FF`, 118 `00`, 56 `08`, 16 `04`. Placement helper `0x80094C14` requires both `cell+0 == -1` and `cell+3 == -1`. This makes byte `+0` an additional placement-eligibility gate; exact semantic label remains open.
 - Next: locate all writers of cell byte `+0`, then trace the action dispatch routes into placement/movement functions. Do not assign a terrain/spawn semantic label without writer evidence.
+
+
+## 2026-12-12 handoff — Resource 16 contains TIM graphics plus map grid
+
+- **Confirmed whole layout:** Resource16 decoded size 57,132 bytes (`0xDF2C`), SHA-256 `a9deb4b595bba0b28c792d3a9b24e4d7c1b3a7cee1b15a830147973206f7dfcc`. Stored 49,357 bytes; hash `79100e32c8e317c65f467fa6e1212b0bcddda70871b4a2a1691b3808e6b6b8dd`.
+- Resource offset `0x18) is a standard PS1 TIM: magic 0x10, flags 0x09 (8bpp indexed + embedded CLUT). CLUT RECT destination (448,0), size 64×84 VRAM words, data offset 0x2C, 10,752 bytes. Image RECT destination (320,0), size 128×170 VRAM words, data offset 0x2A38, 43,520 bytes = 256×170 8bpp pixels. Loader proof: EXE `0x80017D3C` calls `0x80013560`, which parses with `0x80035330` and uploads both sections using `0x80031348`.
+- Map table: `0xD438–0xDF2B`, length 0xAF4; 20×14 dimensions and 280 ten-byte records, copied to live object `+0x4698`. Cell+3 is runtime unit slot ID; cell+0 is an additional placement gate (exact semantics open).
+- Offline unpacker labels Resource16 raw/unclassified, but executable runtime uses the LZSS loader path. Keep this discrepancy visible until whole loader family is audited.
+- **Next:** map CLUT group usage/material selection and cell bytes +0/+1/+2. Avoid conflating this resource's graphics with its cell table.
+- No binary or visual asset edits; no glyph changes. Aggregate remains 75.5%; VAB/SEQ 70.8%.

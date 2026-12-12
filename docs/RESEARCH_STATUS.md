@@ -5159,3 +5159,17 @@ The previous open item concerning the writer of `0x8006BCA8` is closed by the or
 - Decoded Resource-16 map cell byte `+0` distribution across 280 cells: `FF=90`, `00=118`, `08=56`, `04=16`. Placement helper `0x80094C14` requires both cell byte `+0) and byte `+3) to equal `-1`. Byte `+0) is therefore an additional eligibility filter; its exact field meaning is not yet established.
 - Next: trace writers of cell byte `+0) and action dispatch paths into the placement/movement helpers. Keep its meaning open until the producer is found.
 - No binary/resource/font/glyph/atlas/translation changes. Aggregate remains 75.5%; VAB/SEQ remains 70.8%.
+
+
+## 2026-12-12 checkpoint — Resource 16 complete layout identified
+
+- **Confirmed:** decoded Resource 16 is 57,132 bytes (`0xDF2C`), SHA-256 `a9deb4b595bba0b28c792d3a9b24e4d7c1b3a7cee1b15a830147973206f7dfcc`; stored size 49,357, SHA-256 `79100e32c8e317c65f467fa6e1212b0bcddda70871b4a2a1691b3808e6b6b8dd`. Runtime load path uses EPICA LZSS decoder at `0x800148FC/0x80015388/0x800153C8`, despite offline manifest raw classification.
+- **Confirmed:** resource offset `0x18` begins a standard PS1 TIM image: magic `0x10`, flags `0x09` (8bpp + embedded CLUT), CLUT block size `0x2A0C), pixel block size `0xAA0C).
+- CLUT block: VRAM rectangle (448,0), 64×84 16-bit entries, 10,752 bytes at offset `0x2C). Total 5,376 color entries (21×256 by size); actual palette-to-material assignment remains open.
+- Pixel block: VRAM rectangle (320,0), 128×170 16-bit words, 43,520 bytes at offset `0x2A38), i.e. 256×170 8bpp indexed pixels.
+- **Confirmed:** stage loader `0x80017D3C` passes the TIM at Resource-16 offset `0x18` to `0x80013560`; parser `0x80035330` extracts two block RECTs and `0x80031348` uploads them to VRAM.
+- **Confirmed:** map block starts at `0xD438), length `0xAF4), and contains dimensions 20×14 followed by 280 ten-byte cell records. This is copied to runtime object offset `+0x4698`.
+- Previously established: cell `+3` is the runtime occupant ID, reset to -1 then rebuilt from unit records; cell `+0` is an independent placement-eligibility condition, semantic name still open.
+- Full byte-range layout and instruction evidence are in `docs/RESOURCE16_STAGE_MAP_FORMAT_2026-12-12.md`.
+- Next: identify how the 21 CLUTs are partitioned/selected by map materials and map the meanings of cell bytes `+0/+1/+2); maintain distinction between stored TIM/CLUT/image data and the runtime map-cell table.
+- No source binary/resource/font/glyph/atlas/translation changed. Aggregate research remains 75.5%; VAB/SEQ 70.8%, no denominator change.
