@@ -66,15 +66,16 @@ echo BMP: %SHEET%
 echo Метрики: %METRICS%
 echo Карта пробела/пунктуации: %PUNCTUATION_MAP%
 echo.
-%PY% "tools\font\apply_ru_font.py" --workdir "EPICA_work" --base "EPICA.BIN" --exe "SLPS_014.65" --sheet "%SHEET%" --metrics "%METRICS%" --epica-tool "tools\epica\epica_tool.py" --map "tools\font\RU_CP932_66_insert_map.csv" --punctuation-map "%PUNCTUATION_MAP%" --outdir "EPICA_work_RU" --output "EPICA_RU.BIN" --checkdir "EPICA_RU_check" --out-exe "SLPS_014.65_RU"
+%PY% "tools\font\apply_ru_font.py" --workdir "EPICA_work" --base "EPICA.BIN" --exe "SLPS_014.65" --sheet "%SHEET%" --metrics "%METRICS%" --epica-tool "tools\epica\epica_tool.py" --map "tools\font\RU_CP932_66_insert_map.csv" --punctuation-map "%PUNCTUATION_MAP%" --outdir "EPICA_work_RU" --out-exe "SLPS_014.65_RU" --overlay-only
 if errorlevel 1 goto :fail
 
 echo.
-echo ГОТОВО. Созданы отдельные файлы:
-echo   EPICA_RU.BIN
-echo   SLPS_014.65_RU
-echo   EPICA_work_RU\
-echo   EPICA_RU_check\
+echo ГОТОВО: подготовлен шрифтовой слой для общей сборки.
+echo   EPICA_work_RU\resources\0005.bin  — готовый ID5 с русским шрифтом
+echo   EPICA_work_RU\ru_font_patch.json — контроль завершения и SHA-256
+echo   SLPS_014.65_RU                  — EXE с таблицей 752 метрик и ASCII дефисом
+echo EPICA_TRANSLATED.BIN здесь не собирается: его соберёт 05_INSERT_ALL_AND_PACK.bat,
+echo совместив текст, текстуры и ID5 в одном контейнере.
 echo Оригинальные EPICA.BIN и SLPS_014.65 не изменялись.
 pause
 exit /b 0
