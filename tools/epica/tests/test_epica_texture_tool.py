@@ -137,7 +137,8 @@ class EpicaTextureToolTests(unittest.TestCase):
             image = Image.new("L", (24, 24))
             image.putdata(indices)
             image.save(path)
-        self.assertEqual(TX.import_root_tile_indices_png(path), raw)
+            packed = TX.import_root_tile_indices_png(path)
+        self.assertEqual(packed, raw)
 
 
 if __name__ == "__main__":
