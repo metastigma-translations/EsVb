@@ -26,9 +26,14 @@ import epica_texture_tool as TX
 
 class EpicaTextureToolTests(unittest.TestCase):
     def test_outer_lzss_inventory_has_73_loader_supported_profiles(self):
+        expected_ids = (
+            {5, 6, 7, 8, 16}
+            | set(range(176, 215))
+            | set(range(422, 475, 2))
+            | {476, 477}
+        )
         self.assertEqual(len(EP.BUILTIN_SPECS), 73)
-        self.assertIn(7, EP.BUILTIN_SPECS)
-        self.assertIn(8, EP.BUILTIN_SPECS)
+        self.assertEqual(set(EP.BUILTIN_SPECS), expected_ids)
         self.assertNotIn(9, EP.BUILTIN_SPECS)
         self.assertNotIn(10, EP.BUILTIN_SPECS)
         for rid in (9, 10):
@@ -36,7 +41,7 @@ class EpicaTextureToolTests(unittest.TestCase):
             self.assertIsNone(EP.default_spec_for(rid)["decode_mode"])
             self.assertIn("0x8001479C", EP.default_spec_for(rid)["note"])
         self.assertEqual(EP.BUILTIN_SPECS[16]["decode_mode"], "eof")
-        for rid in (422, 424, 430, 432, 448, 450, 474):
+        for rid in range(422, 475, 2):
             self.assertEqual(EP.BUILTIN_SPECS[rid]["decode_mode"], "u32x4@0x08")
         self.assertNotIn(475, EP.BUILTIN_SPECS)
 

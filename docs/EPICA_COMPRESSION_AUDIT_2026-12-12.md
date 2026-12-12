@@ -14,6 +14,14 @@ The earlier 75 external-profile total included IDs 9 and 10. Review of the execu
 
 The 192 internal resources remain confirmed by the dynamic-header parser: 4,220 pointer records were checked. The 435 open records are not asserted to be uncompressed.
 
+## Full outer-LZSS corpus check
+
+The original `EPICA.BIN` was rechecked with the current 73-entry profile set. All **73/73** resources decoded successfully and passed decode → re-encode → decode verification. For every fixed-size profile the decoder consumed the complete stored payload.
+
+All 27 even IDs from 422 through 474 produced a decoded `pQES` signature at offset `0x0C`; for each, the dword at `+0x08` multiplied by four exactly equals the decoded resource size, and the compressed input is fully consumed. This includes 18 additional profiles not present in the earlier 57-profile inventory: IDs 422, 424, 426, 428, 430, and 450–474 (even IDs).
+
+The 73-profile total includes 5/6, 7/8, 16, 176–214, 422–474 (even), and 476/477. IDs 9/10 are deliberately absent because the executable startup path reads them as raw custom graphics.
+
 ## Custom image-set integration
 
 - `prepare` includes the 39 image sets plus P0/P1 geometry and graphics counts.

@@ -14,7 +14,7 @@ Original Japanese `EPICA.BIN`: 46,120,960 bytes; SHA-256 `cc3ad5580d3705cf428abd
 | Standard TIM resources | **213** | 211 8bpp, 2 4bpp |
 | Custom image-set resources | **39** | IDs 176–214 |
 
-The earlier external-LZSS count of 57 was superseded after identifying 18 additional pQES/pBAV streams. The subsequent loader audit found that startup IDs 9 and 10 had been incorrectly counted as EOF-mode LZSS: both are read through raw loader `0x8001479C`, not compressed loader `0x800148FC`. The corrected count is therefore **73 external + 192 internal = 265 resource IDs with confirmed LZSS**.
+The earlier external-LZSS count of 57 was superseded after identifying 18 additional pQES/pBAV streams (IDs 422–430 and 450–474, even). All 27 even pQES containers from 422 through 474 now pass full decode, pQES-signature, declared-size and full-input-consumption checks. The subsequent loader audit found that startup IDs 9 and 10 had been incorrectly counted as EOF-mode LZSS: both are read through raw loader `0x8001479C`, not compressed loader `0x800148FC`. The corrected count is therefore **73 external + 192 internal = 265 resource IDs with confirmed LZSS**.
 
 IDs 9 and 10 are known raw custom startup-graphics descriptors, not part of the 435 unknown records. Their call sites, loader evidence, descriptor fields and original payload offsets are documented in [EPICA_STARTUP_GRAPHICS_ID_9_10.md](EPICA_STARTUP_GRAPHICS_ID_9_10.md).
 
