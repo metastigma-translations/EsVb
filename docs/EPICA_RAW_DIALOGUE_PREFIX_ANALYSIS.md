@@ -317,3 +317,66 @@ Next steps:
 4. If no caller/data-flow to 0x80094300 is found after the above, classify it as orphaned/legacy parser code and continue to locate the active consumer independently.
 5. Do not repeat the already completed raw-resource scan, pointer-table validation, prefix statistics, the rejected addresses from sections 4 and 7, or the graphics-object task-dispatcher branch in this section.
 
+
+## 10. Inline hash commands in the text updater — verified against the original data (2026-12-12)
+
+Task: trace byte 0x23 (#) in 0x800201D4 and check the original text resources. The result is that # is a formatting-command introducer, but it does not occur in the raw story-dialogue family IDs 120–175.
+
+### 10.1 Behavior in text updater 0x800201D4
+
+At 0x80020380 the updater compares the current source byte with 0x23. On a match:
+- 0x80020388 copies the literal # byte into the temporary text buffer.
+- 0x80020390–0x800203C8 copies the next three source bytes into that buffer and advances the source cursor over them.
+- The updater continues collecting the current display chunk, then calls CP932/text renderer 0x8001F1CC at 0x8002048C.
+
+Thus the updater treats # plus its following three bytes as a grouped inline-control prefix; # is not sent to the CP932 glyph decoder as ordinary punctuation. The renderer interprets the group.
+
+### 10.2 Command parser in renderer 0x8001F1CC
+
+At 0x8001F38C the renderer reads the command letter after # and accepts the range c through y (0x63–0x79). It indexes the handler table at 0x8001131C. The table contains active handlers only for c, k, p, s, x and y; the other letters in the range go to the common no-handler path at 0x8001F9FC.
+
+The numeric parser accepts an optional leading minus sign and one, two or three decimal digits followed by a comma. The p handler parses two comma-terminated numbers.
+
+| Command | Handler | Verified behavior |
+|---|---:|---|
+| #cN, | 0x8001F3C4 | Sets the palette/CLUT selection used for the glyph. The code adds N*16 to the glyph's CLUT X coordinate, then forms the PS1 CLUT ID as (Y << 6) | (X >> 4) and stores it in the glyph entry at +0x14. |
+| #kN, | 0x8001F90C | Stores N at text context +0x20. The renderer tests this field for CP932 full-width space 81 40: nonzero gives an 8-pixel advance; zero gives 12 pixels. |
+| #pX,Y, | 0x8001F6E4 | Sets the text cursor's X and Y coordinates in fields +0x18 and +0x1A. |
+| #sN, | 0x8001F8C0 | Stores a style bitmask at text context +0x1E. The glyph builder 0x8001EDF4 tests bits 1 and 0 and runs separate pixel post-processing passes. The precise visual names of those two effects are not established. |
+| #xN, | 0x8001F4DC | Adds a signed X offset N to the current glyph's X coordinate (+0x18). |
+| #yN, | 0x8001F5E0 | Adds a signed Y offset N to the current glyph's Y coordinate (+0x1A). |
+
+The c command's CLUT formula is direct PS1 texture-palette addressing, not a guess based solely on the letter name. The k behavior is also directly confirmed by the 81 40 branch at 0x8001F264–0x8001F274.
+
+### 10.3 Exact occurrences in original EPICA.BIN
+
+A search of all 702 stored resource payloads for the renderer's numeric command syntax found 20 occurrences, all in two raw resources:
+
+| Resource | Count | Offsets | Commands and context |
+|---|---:|---|---|
+| ID1 | 16 | +0x328, +0x32F, +0x335, +0x33B, +0x344, +0x34B, +0x351, +0x357, +0x360, +0x367, +0x36D, +0x373, +0x453, +0x45A, +0x467, +0x46E | 12 x commands in the menu labels 攻撃特殊技 / 支援特殊技 / 潜在特殊技; 4 k commands surrounding numeric format fields in 経験値 and 軍資金. |
+| ID3 | 4 | +0x204, +0x212, +0x220, +0x95E | Three p commands positioning the labels 編集：, 効果：, 形状：, 高度：; one c command in いろかえ～#c2,かんりょう. |
+
+Representative original byte strings:
+
+~~~text
+ID1: #x16,攻#x8,撃#x8,特#x8,技
+ID1: 経験値 #k1,%5d#k0,
+ID3: 編集：#p8,188,効果：#p8,202,形状：#p8,216,高度：
+ID3: いろかえ～#c2,かんりょう
+~~~
+
+The ID3 strings are editor/debug-style UI labels (the same area contains DB0, DB1 and ATT EDIT), not story dialogue.
+
+### 10.4 Cross-check against original dialogue and compressed text resources
+
+- IDs 120–175: all 56 resources parsed; 3,007 printable-text records checked; zero literal # characters in their CP932 text bodies.
+- Outer LZSS: all 269 verified candidate profiles decoded successfully; zero matches for the command syntax # + [c-y] + 1–3 decimal digits + comma.
+- Inner dynamic-header LZSS: all 192 resources decoded and fully consumed (30,603,556 expanded bytes); zero matches for the same command syntax.
+- All 702 stored resources were also checked before decompression; the only stored-byte matches were the 16 in ID1 and 4 in ID3 listed above.
+
+Therefore do not insert or preserve # commands as if they were present in the raw dialogue bank by default. They belong to the separate renderer markup used by UI/editor strings. The raw dialogue extractor remains unchanged; no glyph, atlas, translation or binary asset was edited.
+
+### 10.5 Continuation
+
+The # control syntax is now understood sufficiently for the currently observed uses. Remaining open detail: identify the visible effect of the two #s bit flags. Do not name them as bold, outline or shadow without visual/runtime confirmation. No further scan of IDs 120–175 is needed for #; their checked count is zero.
