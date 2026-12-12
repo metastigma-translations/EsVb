@@ -1,21 +1,80 @@
-EsVb — полный комплект русской сборки шрифта и пунктуации
+EsVb — единая сборка русского шрифта, перевода и текстур
 
 В ПАПКЕ tools\font РОВНО ДВА РАБОЧИХ BAT:
   1. PREPARE_RU_FONT.bat
   2. APPLY_RU_FONT.bat
 
-Остальные операции реализованы в Python и запускаются из этих двух сценариев
-или из уже существующих BAT папки tools\windows для текстового конвейера.
+Другие шаги используют уже существующие BAT из tools\windows и Python-инструменты.
+Дополнительные BAT-обёртки не нужны.
 
-ИНСТРУМЕНТЫ:
-  tools\epica\epica_tool.py             — исходный EPICA unpacker/repacker.
-  tools\epica\unpack_resource_lzss.py  — второй уровень LZSS.
-  tools\japanese\jp_text_tool.py       — японский inserter, уже подготовлен.
-  tools\japanese\patch_ascii_compat.py — кодировщик 22 маркеров.
+ИСХОДНЫЕ ФАЙЛЫ:
+  EPICA.BIN
+  SLPS_014.65
 
-EPICA unpacker находится в репозитории как исходный Python-файл.
-Никакой EPICA_Unpacker.zip не используется и не распаковывается.
-Старый повреждённый архив удалён из репозитория.
+Оба оригинала положи в корень комплекта. Не редактируй EPICA_work напрямую:
+текстуры импортируются в отдельные рабочие деревья, а финальная сборка
+объединяет их с текстом и шрифтом без изменения оригиналов.
+
+ПОДГОТОВКА:
+  1. PREPARE_TOOLS.bat — проверить японский inserter и установить 22 маркера.
+  2. 02_UNPACK_EPICA.bat — распаковать EPICA, выполнить нужный второй уровень
+     LZSS и подготовить каталог 702 ресурсов.
+  3. 03_SCAN_JAPANESE.bat и 04_DUMP_ALL_TEXT.bat — создать дампы A/B/C/D.
+  4. Редактируй только поле translation в JSON:
+       dumps_A
+       dumps_B
+       dumps_C
+       dumps_D_lzss_nested
+     dumps_D_lzss_dialogue — диагностический дамп, не для вставки.
+
+ТЕКСТУРЫ:
+  Запусти 08_BUILD_TEXTURE_CATALOG.bat. Он экспортирует стандартные TIM
+  в EPICA_TEXTURES, а custom P0/P1/P2 graphics — в EPICA_GRAPHICS.
+
+  Для стандартных TIM после редактирования PNG/raw-файлов:
+    py -3 tools\epica\epica_texture_tool.pyz import --workdir EPICA_work --texture-dir EPICA_TEXTURES --output-workdir EPICA_work_TEXTURES
+
+  Для custom P0/P1/P2 после редактирования CLUT/root tiles/P2 raw-блоков:
+    py -3 tools\epica\epica_texture_tool.pyz graphics-import --workdir EPICA_work --graphics-dir EPICA_GRAPHICS --output-workdir EPICA_work_GRAPHICS
+
+  Можно импортировать один тип текстур или оба. Если есть обе рабочие ветки,
+  05_INSERT_ALL_AND_PACK.bat объединит их с помощью merge_texture_workdirs.py:
+  независимые изменения одного ресурса совмещаются по байтам; одинаковые
+  изменения принимаются; конфликтующие изменения останавливают сборку.
+  Если текстурная ветка затрагивает ресурс из текстовых дампов A/B/C/D,
+  сборка остановится до вставки, поскольку inserter проверяет исходный SHA.
+  Ни одна из веток не будет молча потеряна.
+
+ЕДИНЫЙ ПАРАЛЛЕЛЬНЫЙ ФИНАЛЬНЫЙ ЗАПУСК:
+  Сначала открой первое окно CMD и запусти:
+    tools\font\APPLY_RU_FONT.bat
+
+  Сразу после старта открой второе окно CMD и запусти:
+    tools\windows\05_INSERT_ALL_AND_PACK.bat
+
+  Эти процессы работают параллельно и не перезаписывают рабочие деревья друг
+  друга:
+    APPLY_RU_FONT.bat строит отдельный EPICA_work_RU с готовым ресурсом ID5
+    и патчит SLPS_014.65 -> SLPS_014.65_RU.
+    05_INSERT_ALL_AND_PACK.bat объединяет импортированные текстуры, вставляет
+    перевод A/B/C/D, ждёт готовый ID5, заменяет им только ресурс 0005 и
+    собирает единственный итоговый EPICA_TRANSLATED.BIN.
+
+  APPLY_RU_FONT.bat больше НЕ создаёт отдельный EPICA_RU.BIN: отдельная упаковка
+  шрифта отрезала бы его от текстового/текстурного результата.
+
+ПРОВЕРКА:
+  После успешного 05_INSERT_ALL_AND_PACK.bat запусти:
+    tools\windows\06_VERIFY_TRANSLATED.bat
+
+  Проверка повторно распаковывает EPICA_TRANSLATED.BIN, декодирует второй
+  уровень LZSS и сравнивает все 702 ресурса с объединённым деревом:
+  перевод, TIM, P0/P1/P2 graphics и русский ID5 должны совпасть побайтно.
+  Затем отдельно проверяются указатели и вставленные строки A/B/C/D.
+
+ФАЙЛЫ РЕЗУЛЬТАТА:
+  EPICA_TRANSLATED.BIN  — единый контейнер с переводом, текстурами и ID5.
+  SLPS_014.65_RU        — исполняемый файл с 752 метриками и ASCII-дефисом.
 
 BMP И ТАБЛИЦЫ:
   BMP:     tools\font\RU_88_GLYPHS_EDITED.bmp
@@ -23,51 +82,19 @@ BMP И ТАБЛИЦЫ:
   Карта:   tools\font\RU_CP932_66_insert_map.csv
   Пункт.:  tools\font\RU_CP932_punctuation_map.csv
 
-BMP — исходный файл из репозитория. Сборщик его только читает и никогда не меняет.
+BMP только читается. Патчер не меняет ни одного пикселя монтажного листа.
 
 ПРОВЕРЕННЫЕ СООТВЕТСТВИЯ:
   ASCII дефис "-" : 84 B2 -> lookup 677 -> GID 35, advance 3, BMP row 7 / col 8.
   Тире "—"       : 84 B4 -> lookup 679 -> GID 14, advance 6, BMP row 7 / col 10.
 
-КЛЮЧЕВОЕ ИСПРАВЛЕНИЕ:
-  Старый импортёр перенаправлял lookup 28 на GID 14, но пропускал пиксели
-  BMP row 7 / col 10. Из-за этого оставался длинный японский знак.
-  Новый импортёр записывает эту BMP-ячейку непосредственно в GID 14.
-
-ПОЛНАЯ СБОРКА:
-  1. Распакуй комплект в рабочую папку.
-  2. Положи оригинальные EPICA.BIN и SLPS_014.65 в корень комплекта.
-  3. Запусти tools\font\PREPARE_RU_FONT.bat.
-     Он проверяет Python, оригинальный EPICA и напрямую запускает
-     tools\epica\epica_tool.py. ZIP-распаковки EPICA нет.
-  4. После успешной подготовки запусти tools\font\APPLY_RU_FONT.bat.
-     Он читает BMP + 88-строчную таблицу, собирает ID5/EPICA и патчит EXE.
-  5. Отдельно запусти tools\windows\PREPARE_TOOLS.bat для текстового конвейера.
-     Он только проверяет инструменты в tools\epica и tools\japanese;
-     никакие архивы не распаковывает.
-
-СОЗДАВАЕМЫЕ РЕЗУЛЬТАТЫ:
-  EPICA_RU.BIN
-  SLPS_014.65_RU
-  EPICA_work_RU\
-  EPICA_RU_check\
-
-Оригинальные игровые файлы не перезаписываются.
-Уже существующие результаты не удаляются и не перезаписываются.
-
-ТЕКСТ:
-  В JSON остаются обычные читаемые символы. При упаковке CP932:
-    "-" -> 84 B2
-    "—" -> 84 B4
-  Кодировщик обрабатывает 22 знака/пробела из блока 84 9F..84 B4.
-  Строки JSON и BMP не изменяются.
-
-ТЕСТЫ:
-  python -m unittest discover -s tools\font\tests -v
-  python -m unittest discover -s tools\epica\tests -v
-  python -m unittest discover -s tools\japanese\tests -v
-
-Комплект — один самодостаточный ZIP: исходный BMP, 88 метрик, карты,
-Python-инструменты уже в tools\epica и tools\japanese, два font BAT,
-существующие Windows BAT и инструкции. Вложенных ZIP-архивов нет.
-Оригинальные EPICA.BIN и SLPS_014.65 в архив не включены.
+ПРЕДУПРЕЖДЕНИЯ:
+  - Не запускай PREPARE_RU_FONT.bat и APPLY_RU_FONT.bat вместо текстовой сборки:
+    они отвечают только за подготовку/патч шрифта.
+  - Не запускай 05_INSERT_ALL_AND_PACK.bat отдельно от APPLY_RU_FONT.bat:
+    он ожидает контрольный файл готовности ID5.
+  - Не упаковывай EPICA_work_TEXTURES и EPICA_work_GRAPHICS в отдельные
+    контейнеры, если нужен один итоговый файл. Их подхватит 05.
+  - Существующие промежуточные каталоги и результаты не удаляются и не
+    перезаписываются. Перед повторным запуском переименуй старые результаты.
+  - Оригинальные EPICA.BIN и SLPS_014.65 не изменяются.
