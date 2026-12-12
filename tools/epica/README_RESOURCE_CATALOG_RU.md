@@ -7,9 +7,9 @@
 | Категория | Количество |
 |---|---:|
 | Все ресурсы | 702 |
-| Внешний LZSS | 75 |
+| Внешний LZSS | 73 |
 | Внутренний dynamic-header LZSS | 192 |
-| ID с любым подтверждённым LZSS | 267 |
+| ID с любым подтверждённым LZSS | 265 |
 | Не классифицировано | 435 |
 | Стандартные TIM | 213 (211 8bpp, 2 4bpp) |
 | Custom image-set ID176–214 | 39 |
@@ -19,7 +19,7 @@
 | P0 records / P1 groups / P1 tuples | 1 084 / 709 / 2 934 |
 | Expanded P1 tuple visits / P2 refs | 4 510 / 1 318 |
 
-435 записей остаются Open; не считать их доказанно несжатыми. Полный журнал семейств — `docs/EPICA_RESOURCE_CATALOG.md`, точная грамматика custom format — `docs/EPICA_GRAPHICS_IMAGE_SET_176_214.md`.
+ID9/10 — известные raw custom startup graphics, а не внешний LZSS: загрузчик игры использует 0x8001479C; структура разобрана в `docs/EPICA_STARTUP_GRAPHICS_ID_9_10.md`. Итого: 73 внешних + 192 внутренних = 265 ресурсов с подтверждённым LZSS. 435 записей остаются Open; не считать их доказанно несжатыми. Полный журнал семейств — `docs/EPICA_RESOURCE_CATALOG.md`, точная грамматика custom format — `docs/EPICA_GRAPHICS_IMAGE_SET_176_214.md`.
 
 ## Сборка инструментов
 

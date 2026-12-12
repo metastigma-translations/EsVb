@@ -25,8 +25,16 @@ import epica_texture_tool as TX
 
 
 class EpicaTextureToolTests(unittest.TestCase):
-    def test_outer_lzss_inventory_has_75_verified_profiles(self):
-        self.assertEqual(len(EP.BUILTIN_SPECS), 75)
+    def test_outer_lzss_inventory_has_73_loader_supported_profiles(self):
+        self.assertEqual(len(EP.BUILTIN_SPECS), 73)
+        self.assertIn(7, EP.BUILTIN_SPECS)
+        self.assertIn(8, EP.BUILTIN_SPECS)
+        self.assertNotIn(9, EP.BUILTIN_SPECS)
+        self.assertNotIn(10, EP.BUILTIN_SPECS)
+        for rid in (9, 10):
+            self.assertEqual(EP.default_spec_for(rid)["codec"], "raw")
+            self.assertIsNone(EP.default_spec_for(rid)["decode_mode"])
+            self.assertIn("0x8001479C", EP.default_spec_for(rid)["note"])
         self.assertEqual(EP.BUILTIN_SPECS[16]["decode_mode"], "eof")
         for rid in (422, 424, 430, 432, 448, 450, 474):
             self.assertEqual(EP.BUILTIN_SPECS[rid]["decode_mode"], "u32x4@0x08")

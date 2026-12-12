@@ -25,7 +25,7 @@ WINDOW_MASK = WINDOW_SIZE - 1
 INITIAL_WRITE_POS = 0x3BE
 MAX_MATCH = 66
 MIN_MATCH = 3
-TOOL_VERSION = "1.1.0"
+TOOL_VERSION = "1.1.1"
 
 
 def parse_int(value: str) -> int:
@@ -63,8 +63,10 @@ def builtin_lzss_specs() -> Dict[int, dict]:
         5: {"codec": "lzss", "decode_mode": "u32@0x14", "note": "SCSFONT bank; expanded byte count at +0x14"},
         6: {"codec": "lzss", "decode_mode": "u32@0x08", "note": "W_FONT bank; expanded byte count at +0x08"},
     }
-    for rid in (7, 8, 9, 10):
-        specs[rid] = {"codec": "lzss", "decode_mode": "eof", "note": "startup graphics resource; full stream decode"}
+    # Startup IDs 7/8 use the runtime LZSS loader 0x800148FC.
+    # IDs 9/10 use raw loader 0x8001479C and a custom graphics descriptor parser.
+    for rid in (7, 8):
+        specs[rid] = {"codec": "lzss", "decode_mode": "eof", "note": "startup graphics; runtime LZSS loader 0x800148FC"}
     specs[16] = {"codec": "lzss", "decode_mode": "eof", "note": "stage TIM + map grid; full stream consumed"}
     for rid in range(0xB0, 0xD7):
         specs[rid] = {"codec": "lzss", "decode_mode": "u32x4@0x08", "note": "compressed graphics/image-set family"}
@@ -75,6 +77,21 @@ def builtin_lzss_specs() -> Dict[int, dict]:
     return specs
 
 BUILTIN_SPECS = builtin_lzss_specs()
+
+# Known raw resources with a dedicated runtime loader/format. Preserve their
+# exact payload bytes; do not infer LZSS merely from a permissive EOF-mode trial.
+BUILTIN_RAW_SPECS: Dict[int, dict] = {
+    9: {
+        "codec": "raw",
+        "decode_mode": None,
+        "note": "custom startup graphics descriptor; raw loader 0x8001479C",
+    },
+    10: {
+        "codec": "raw",
+        "decode_mode": None,
+        "note": "custom startup graphics descriptor; raw loader 0x8001479C",
+    },
+}
 
 
 def lzss_decode(src: bytes, expected_size: Optional[int] = None, allow_ff_padding: bool = False) -> Tuple[bytes, int]:
@@ -396,7 +413,11 @@ class EpicaContainer:
 
 
 def default_spec_for(rid: int) -> dict:
-    return dict(BUILTIN_SPECS.get(rid, {"codec": "raw", "decode_mode": None, "note": "not auto-classified; preserved as stored bytes"}))
+    if rid in BUILTIN_SPECS:
+        return dict(BUILTIN_SPECS[rid])
+    if rid in BUILTIN_RAW_SPECS:
+        return dict(BUILTIN_RAW_SPECS[rid])
+    return {"codec": "raw", "decode_mode": None, "note": "not auto-classified; preserved as stored bytes"}
 
 
 def atomic_write(path: Path, data: bytes) -> None:
