@@ -32,18 +32,24 @@ def make_nested_lzss_decoded():
 
 
 class InnerLzssNestedPipelineTests(unittest.TestCase):
-    def test_ascii_space_and_exclamation_map_to_existing_cp932_glyph_slots(self):
+    def test_ascii_space_and_exclamation_use_custom_marker_slots(self):
         actual = pipeline.jp.encode_game_text("A B!")
-        self.assertEqual(actual, bytes.fromhex("41 81 40 42 81 49"))
+        self.assertEqual(actual, bytes.fromhex("41 84 9F 42 84 A6"))
 
-    def test_only_ascii_space_and_exclamation_are_remapped(self):
-        source = "A B!,.:;?-'()"
-        expected = "A　B！,.:;?-'()".encode("cp932")
-        self.assertEqual(pipeline.jp.encode_game_text(source), expected)
+    def test_all_22_custom_punctuation_markers_are_remapped(self):
+        source = " , .・:;?!/…()«»「」『』+-%—".replace(" ", "", 1)
+        actual = pipeline.jp.encode_game_text(source)
+        expected = bytes((0x84, trail) for trail in range(0x9F, 0xB5))
+        self.assertEqual(actual, expected)
 
-    def test_cyrillic_and_ascii_punctuation_remain_supported(self):
+    def test_cyrillic_with_custom_ascii_punctuation_remains_supported(self):
         source = "Ёж: всё готово! Регина"
-        expected = "Ёж:　всё　готово！　Регина".encode("cp932")
+        expected = (
+            "Ёж".encode("cp932") + bytes.fromhex("84 A3 84 9F")
+            + "всё".encode("cp932") + bytes.fromhex("84 9F")
+            + "готово".encode("cp932") + bytes.fromhex("84 A6 84 9F")
+            + "Регина".encode("cp932")
+        )
         self.assertEqual(pipeline.jp.encode_game_text(source), expected)
 
     def test_non_cp932_encoding_is_not_transformed(self):
@@ -96,7 +102,7 @@ class InnerLzssNestedPipelineTests(unittest.TestCase):
         )
         self.assertEqual(
             pipeline.jp.encode_game_text(parsed["records"][0]["text"]),
-            bytes.fromhex("4c 4f 4e 47 45 52 81 40 54 52 41 4e 53 4c 41 54 45 44 81 49 81 40 54 45 58 54"),
+            bytes.fromhex("4c 4f 4e 47 45 52 84 9f 54 52 41 4e 53 4c 41 54 45 44 84 a6 84 9f 54 45 58 54"),
         )
         self.assertEqual(parsed["records"][1]["relative_offset"],
                          old_next + len(pipeline.jp.encode_game_text(translation)) - 1)
