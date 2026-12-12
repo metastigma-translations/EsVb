@@ -5150,3 +5150,12 @@ The previous open item concerning the writer of `0x8006BCA8` is closed by the or
 - The occupant byte `+3) writer is no longer open. The meaning of unit record byte `+0x1E) remains deliberately limited to its observed `<16` predicate; cell byte `+0` availability semantics also remain open.
 - **Next:** trace cell byte `+0` and the caller/action routes into `0x80094C14` / `0x800937A4`; continue the separate state/screen dispatch mapping for the 11 renderer-owner functions. Do not edit codec tools or manifest until the whole Resource-16 loader family is audited.
 - No font/glyph/atlas/translation or original binary/resource content changed. Aggregate research remains **75.5%**; VAB/SEQ **70.8%**, no denominator change.
+
+
+## 2026-12-12 follow-up — setup caller chain and placement gate
+
+- **Confirmed:** EXE routine `0x80029050` calls stage/setup routine `0x80019B7C`. The latter calls `0x80017530`, branches on input `+0x38), and calls occupancy reconstruction `0x8001A654` in both branches (with different adjacent setup routines).
+- This proves the `0x8001A654` clear-and-repopulate pass belongs to stage/setup, not just cursor navigation or a later movement callback.
+- Decoded Resource-16 map cell byte `+0` distribution across 280 cells: `FF=90`, `00=118`, `08=56`, `04=16`. Placement helper `0x80094C14` requires both cell byte `+0) and byte `+3) to equal `-1`. Byte `+0) is therefore an additional eligibility filter; its exact field meaning is not yet established.
+- Next: trace writers of cell byte `+0) and action dispatch paths into the placement/movement helpers. Keep its meaning open until the producer is found.
+- No binary/resource/font/glyph/atlas/translation changes. Aggregate remains 75.5%; VAB/SEQ remains 70.8%.

@@ -331,3 +331,20 @@ The previously open writer question for map-cell byte `+3` is closed:
 Next, map the byte-`+0` availability predicate and identify which state/action routes enter the placement/movement helpers. Separately continue the state/screen ownership mapping for the 11 ASCII-renderer owner functions. Do not edit the manifest or decoder merely because Resource 16's current auto-classification says `raw`; first audit every resource using this runtime loader family.
 
 No original game file, Resource 1/7/16, EXE, translated string, font, glyph, atlas, or EPICA container was modified.
+
+
+## Checkpoint 9: stage occupancy population is tied to the setup routine
+
+The stage/setup call chain is now established:
+- Main setup routine `0x80029050` calls `0x80019B7C`.
+- `0x80019B7C` first calls `0x80017530`, then branches on its input structure field `+0x38`.
+- Both branches call `0x80083B88` and then call `0x8001A654`.
+- In the zero-`+0x38` branch, `0x8001D48C` follows occupancy reconstruction. In the nonzero branch, `0x800951E0` precedes `0x8001A654), after which the current selected-unit index is passed to `0x80017C64`.
+
+This confirms that `0x8001A654` is part of the stage/setup path, rather than a helper called only by a later cursor or movement event.
+
+### Additional data observation: cell byte +0
+
+In the decoded Resource-16 20×14 map template, cell byte `+0` has the following distribution: `0xFF: 90`, `0x00: 118`, `0x08: 56`, `0x04: 16`. Placement helper `0x80094C14` only accepts a candidate when both byte `+0` and byte `+3` are `-1`. The placement gate therefore filters by two independent conditions: occupancy is empty (`+3 == -1)) and the cell's first byte is the `-1` sentinel. This is strong evidence that byte `+0` is an additional placement-eligibility marker, but its exact semantics (terrain, spawn mask, or another cell property) remain unassigned.
+
+No new semantic labels are inferred for the `+0` byte or unit-record `+0x1E` predicate. All prior technical conclusions remain as stated in Checkpoint 8.

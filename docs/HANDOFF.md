@@ -9433,3 +9433,10 @@ Local full-original integration was also rerun: one variable-length ID482 string
 - Still open: exact semantic name of unit-record byte `+0x1E) (only observed predicate <16 is confirmed); meaning of cell byte `+0); state/action caller paths for placement/movement; the separate UI screen/state dispatcher for the 11 ASCII renderer functions.
 - Codec discrepancy should be recorded, not silently fixed: manifest currently says raw/unclassified, but game runtime executes the LZSS decoder. First audit all resources using this loader family before changing tooling.
 - Continue documentation/reverse engineering only. No font/glyph/atlas/translated strings, Resource 1/7/16, PS-X EXE, or EPICA payload edits. Aggregate remains 75.5%, VAB/SEQ 70.8%.
+
+
+## 2026-12-12 follow-up — setup caller and cell placement eligibility
+
+- **Confirmed setup chain:** `0x80029050 -> 0x80019B7C`; both setup branches in `0x80019B7C` execute `0x8001A654` after `0x80083B88`. This is the stage/setup path that reconstructs occupancy after map data and unit records are prepared.
+- Resource-16 byte `cell+0` values: 90 `FF`, 118 `00`, 56 `08`, 16 `04`. Placement helper `0x80094C14` requires both `cell+0 == -1` and `cell+3 == -1`. This makes byte `+0` an additional placement-eligibility gate; exact semantic label remains open.
+- Next: locate all writers of cell byte `+0`, then trace the action dispatch routes into placement/movement functions. Do not assign a terrain/spawn semantic label without writer evidence.
