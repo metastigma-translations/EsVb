@@ -45,6 +45,7 @@ See [EPICA_GRAPHICS_IMAGE_SET_176_214.md](EPICA_GRAPHICS_IMAGE_SET_176_214.md) f
 - `tools/epica/epica_texture_tool.pyz` provides TIM and custom image-set export/import.
 - `tools/epica/unpack_resource_lzss.py` and `tools/japanese/lzss_nested_text.py` handle the 192 internal LZSS resources and pointer-aware text workflow.
 - `tools/epica/raw_dialogue_tool.py` extracts the separate raw CP932 dialogue family (IDs 120–175) without changing source bytes.
+- `docs/EPICA_RAW_DIALOGUE_PREFIX_ANALYSIS.md` is the checkpoint for the unverified three-byte record prefix and the exact next runtime-tracing steps.
 
 Typical extraction sequence:
 
