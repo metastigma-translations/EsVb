@@ -55,7 +55,6 @@ jobs:
           cp tools/font/patch_ru_exe.py "$ROOT/tools/font/"
           cp tools/font/APPLY_RU_FONT.bat "$ROOT/tools/font/"
           cp tools/font/PREPARE_RU_FONT.bat "$ROOT/tools/font/"
-          cp tools/font/RUN_RU_FONT_TESTS.bat "$ROOT/tools/font/"
           cp tools/font/RU_88_GLYPHS_EDITED.bmp "$ROOT/tools/font/"
           cp tools/font/RU_CP932_66_insert_map.csv "$ROOT/tools/font/"
           cp tools/font/RU_CP932_88_metrics.csv "$ROOT/tools/font/"
