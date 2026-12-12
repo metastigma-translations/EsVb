@@ -32,16 +32,8 @@ if errorlevel 1 (
 )
 
 if not exist "tools\epica\epica_tool.py" (
-  if not exist "tools\EPICA_Unpacker.zip" (
-    echo ERROR: не найден tools\EPICA_Unpacker.zip.
-    goto :fail
-  )
-  echo Извлечение EPICA unpacker...
-  powershell -NoProfile -ExecutionPolicy Bypass -Command "$ErrorActionPreference='Stop'; Expand-Archive -LiteralPath 'tools\EPICA_Unpacker.zip' -DestinationPath '.' -Force"
-  if errorlevel 1 goto :fail
-)
-if not exist "tools\epica\epica_tool.py" (
-  echo ERROR: tools\epica\epica_tool.py не найден после распаковки архива.
+  echo ERROR: не найден tools\epica\epica_tool.py.
+  echo Файл должен находиться в папке tools\epica комплекта сборки.
   goto :fail
 )
 
