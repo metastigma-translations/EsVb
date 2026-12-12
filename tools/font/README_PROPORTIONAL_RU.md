@@ -89,9 +89,10 @@ Fill all 66 values in:
 
 Then use these scripts:
 
-1. `RUN_RU_FONT_TESTS.bat` — run the local regression suite.
-2. `PREPARE_RU_FONT.bat` — verify Python 3.9+, check the original EPICA LZSS data, extract the EPICA utility if necessary, and create `EPICA_work` if it does not exist. It never removes an existing work folder.
-3. `APPLY_RU_FONT.bat` — build the patched EPICA and EXE. It automatically calls PREPARE when `EPICA_work` is missing.
+1. `PREPARE_RU_FONT.bat` — verify Python 3.9+, check the original EPICA using the source tool already present in `tools/epica/`, and create `EPICA_work` if it does not exist. It does not extract any EPICA ZIP and never removes an existing work folder.
+2. `APPLY_RU_FONT.bat` — build the patched EPICA and EXE from the BMP and 88-row metrics. It automatically calls PREPARE when `EPICA_work` is missing.
+
+The font workflow intentionally has exactly these two BAT files. Run regression tests with `python -m unittest discover -s tools/font/tests -v`.
 
 The default output files are `EPICA_RU.BIN` and `SLPS_014.65_RU`. The output work/check folders are `EPICA_work_RU` and `EPICA_RU_check`. Existing outputs are never overwritten; rename previous results before rebuilding.
 
@@ -128,6 +129,6 @@ The BMP contains two different short horizontal glyphs in separate cells:
 - ASCII hyphen marker `-`: custom slot 677 → GID 35, advance 3; artwork is BMP row 7 / column 8.
 - Em-dash marker `—`: custom slot 679 → GID 14, advance 6; its artwork is BMP row 7 / column 10.
 
-The previous `patch_punctuation()` implementation aliased CP932 lookup 28 to GID 14 but intentionally skipped writing the BMP cell for that glyph. This left the original Japanese long horizontal-bar bitmap in GID 14. The importer now writes the actual row 7 / column 10 cell into GID 14. The unit test verifies that its 26-byte glyph record comes from that BMP cell and differs from the original GID 14.
+The previous `patch_punctuation()` implementation aliased CP932 lookup 28 to GID 14 but skipped writing the BMP cell for that glyph. This left the original Japanese long horizontal-bar bitmap in GID 14. The importer now writes the actual row 7 / column 10 cell into GID 14. The unit test verifies that its 26-byte glyph record comes from that BMP cell and differs from the original GID 14.
 
-For a previously assembled EPICA with the extended ID5 layout, use `PATCH_EPICA_DASH_BITMAP.bat` to replace only GID 14 from the current BMP. It creates a new EPICA and verifies all 702 resources; the source EPICA and BMP are not modified. It does not change lookup aliases or advances. Use `PATCH_EPICA_MARKER_SLOTS.bat` separately only when the 22 custom aliases/metrics have not yet been applied.
+For a previously assembled EPICA, the same bitmap/lookup repair functions are available as Python modules (`patch_epica_dash_bitmap.py` and `patch_epica_marker_slots.py`) for scripted maintenance. They have no additional BAT wrappers. The supported end-user full build remains the two-file PREPARE/APPLY sequence above.
