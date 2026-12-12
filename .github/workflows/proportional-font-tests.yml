@@ -22,7 +22,9 @@ jobs:
         with:
           python-version: '3.11'
       - name: Run font patcher regression tests
-        run: python -m unittest discover -s tools/font/tests -v
+        run: |
+          python -m unittest discover -s tools/font/tests -v
+          python -m unittest discover -s tools/japanese/tests -p "test_ascii_compat.py" -v
 
   test-windows-bat:
     runs-on: windows-latest
@@ -35,4 +37,6 @@ jobs:
           python-version: '3.11'
       - name: Run the Windows test BAT
         shell: cmd
-        run: call tools\font\RUN_RU_FONT_TESTS.bat
+        run: |
+          call tools\font\RUN_RU_FONT_TESTS.bat
+          py -3 -m unittest discover -s tools\japanese\tests -p "test_ascii_compat.py" -v
