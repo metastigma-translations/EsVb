@@ -93,6 +93,7 @@ def merge_workdirs(
     graphics_workdir: Optional[Path],
     output_workdir: Path,
     base_container: Path,
+    text_dump_dirs: Optional[List[Path]] = None,
 ) -> dict:
     base_workdir = base_workdir.resolve()
     output_workdir = output_workdir.resolve()
@@ -177,6 +178,23 @@ def merge_workdirs(
     if not merged_resources:
         raise ValueError("no edited TIM or P0/P1/P2 resources were found in the supplied work directories")
 
+    text_resource_ids = set()
+    for dump_dir in text_dump_dirs or []:
+        dump_dir = Path(dump_dir).resolve()
+        if not dump_dir.is_dir():
+            raise FileNotFoundError(f"text dump directory is missing: {dump_dir}")
+        for dump_path in dump_dir.glob("*.json"):
+            if dump_path.stem.isdigit():
+                text_resource_ids.add(int(dump_path.stem))
+    collisions = sorted(set(merged_resources) & text_resource_ids)
+    if collisions:
+        joined = ", ".join(f"ID{rid:03d}" for rid in collisions)
+        raise ValueError(
+            f"texture edits overlap text-inserter source resources: {joined}. "
+            "The text dumper validates complete source-resource SHA-256 values; "
+            "the build is stopped rather than dropping either edit."
+        )
+
     # All hashes, mappings and collisions are checked before creating output.
     shutil.copytree(base_workdir, output_workdir)
     for rid, data in sorted(merged_resources.items()):
@@ -212,6 +230,10 @@ def build_parser() -> argparse.ArgumentParser:
     parser.add_argument("--tim-workdir", default=None, help="output of TIM import (EPICA_work_TEXTURES)")
     parser.add_argument("--graphics-workdir", default=None, help="output of graphics-import (EPICA_work_GRAPHICS)")
     parser.add_argument("--output-workdir", required=True, help="new combined texture work directory")
+    parser.add_argument(
+        "--text-dump-dir", action="append", default=[],
+        help="text dump directory whose resource IDs must remain unchanged; may be repeated",
+    )
     return parser
 
 
@@ -224,6 +246,7 @@ def main(argv: Optional[List[str]] = None) -> int:
             Path(args.graphics_workdir) if args.graphics_workdir else None,
             Path(args.output_workdir),
             Path(args.base_epica),
+            [Path(item) for item in args.text_dump_dir],
         )
     except (OSError, ValueError, KeyError, TypeError, json.JSONDecodeError) as exc:
         print(f"ERROR: {exc}", file=sys.stderr)
