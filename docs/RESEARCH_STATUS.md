@@ -6162,3 +6162,12 @@ Reason: ADDIU sign-extends the low 16-bit immediate. Function prologues/epilogue
 - **Confirmed:** when event-object+0x12 is -1, the initialization branch clears both event-object+0x14 and +0x16 at `0x80020224–0x80020230`. Resource-1 setup explicitly zeroes +0x16 for the first event slot at `0x80092804).
 - **Open:** no positive-value producer for Resource120 event-object+0x16 has yet been confirmed; the field's higher-level meaning is therefore unassigned. Do not call it a line/page/frame counter without producer evidence. The `0x80093CE4` repeated-call loop itself does not directly write it.
 - Full bounds in `docs/RESOURCE120_MESSAGE_BLOCK_ANALYSIS_2026-12-13.md`. Analysis only; no game/user assets changed.
+
+
+## 2026-12-14 Resource120 +0x16 direct-store candidates — offset collision resolved
+
+- **Confirmed:** event objects are `G+0x14AC` and `G+0x14C4`, where `G=*(0x80066628)`; their respective +0x16 fields are `G+0x14C2` and `G+0x14DA`.
+- **Confirmed exclusion:** Resource-1 stores at `0x80070444` and `0x80070500` use a different indexed-object base. Containing function `0x8006F53C` loads `$s4=*(0x800A8398)` and computes `$s1=$s4+index*0x23E0+0x288`. These +0x14C4 stores do not prove a write to either Resource120 event object.
+- Other aligned Resource-1 +0x16 stores screened to descriptor `state+0x142C`, graphics/draw records, W_FONT cache records, or generic descriptor child-array records; none is a confirmed event-object+0x16 producer. Full candidate list and address provenance are in `docs/RESOURCE120_MESSAGE_BLOCK_ANALYSIS_2026-12-13.md`.
+- **Bounded conclusion:** within the screened Resource-1 direct stores, no positive-value producer for Resource120 event-object+0x16 is confirmed. Existing decrement/reset in `0x800201D4` and slot-0 zero at `0x80092804` remain the only proven event-object mutations.
+- **Open:** another overlay or indirect pointer alias may still write the field; do not claim global absence. No executable or user assets changed.
