@@ -4184,6 +4184,19 @@ The three direct callees used by the state-35 overlay save/restore path have bee
 
 
 
+
+#### Dispatcher correction — the Resource-2 handler at table slot 3 is not selected by this base call
+
+- The handler pointer table is at 0x800101D4; the first four entries in original PS-X EXE initialized data are:
+  - slot 0 → 0x80015E30;
+  - slot 1 → 0x80015F9C;
+  - slot 2 → 0x80015F9C;
+  - slot 3 → 0x80015E4C.
+- In dispatcher 0x80015DE0, the indirect selector helper is called at 0x80015E04 with a0=0x80010104. The target 0x80013AD4 is a two-instruction stub: jr ra at 0x80013AD4 with delay-slot move v0,zero at 0x80013AD8. Thus this static call returns selector **0**.
+- The bounds/index code at 0x80015E10–0x80015E28 therefore dispatches table slot 0 (0x80015E30), not slot 3 (0x80015E4C).
+- Slot 0 loads Resource ID3 via 0x80014748 and calls Resource-3 runtime entry 0x80074B18. The Resource-2 path previously recorded at slot 3 (load ID2, then call 0x8006C6D0 twice) is valid code in the table but is **not reached by this dispatcher invocation with the current 0x13AD4 stub**.
+- **Scope:** this does not prove Resource 2 is never loaded or that 0x8006C6D0 is globally unreachable. Other boot/overlay loaders, computed dispatches, or another version of the active executable may reach it. The next check is a whole-image scan for other ID2 loader calls and direct/indirect entries to Resource-2 runtime functions.
+
 #### Resource-2 address mapping — 0x8006C270 is an instruction in the stream-object initializer
 
 **Confirmed overlay identity and entry path**

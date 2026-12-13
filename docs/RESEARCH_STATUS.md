@@ -5629,3 +5629,11 @@ The previous open item concerning the writer of `0x8006BCA8` is closed by the or
 - 0x8006C244 allocates and stores a stream-related object pointer in global 0x80081A18, copies caller arguments to object +0/+4/+8, sets buffer/size fields, records current selector at object +0x38, then calls 0x8003DBF0 and 0x80041110 before CD command/poll loops.
 - **Open:** semantic names for args and object fields; callback installation/producer downstream. Resource 1 and Resource 2 share overlay base 0x8006BDB8, so VA 0x8006C270 must always be interpreted with the active overlay identified.
 
+
+## 2026-12-13 correction — Resource-2 table slot 3 is not selected by the 0x80015DE0 base dispatcher call
+
+- **Confirmed:** handler table at 0x800101D4 has slot0=0x80015E30 and slot3=0x80015E4C.
+- Dispatcher 0x80015DE0 calls 0x80013AD4 at 0x80015E04; 0x80013AD4 is a jr ra at 0x80013AD4 with delay-slot move v0,zero at 0x80013AD8. The selector returned to dispatcher is therefore zero.
+- This call dispatches slot0 / Resource3, not slot3 / Resource2. The previously documented slot3 code remains present, but that code is not reached through this particular static dispatch invocation.
+- **Scope:** other ID2 load/call routes remain possible; scan other boot/overlay loader sites before claiming Resource2 unreachable.
+

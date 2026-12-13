@@ -9927,3 +9927,10 @@ Local full-original integration was also rerun: one variable-length ID482 string
 - Function 0x8006C244 creates object at global 0x80081A18, copies args into it, allocates associated buffers, gets selector via 0x80034450, calls 0x8003DBF0 (ring setup) and 0x80041110 (stream setup), then runs CD command/poll loops.
 - Next: decode which boot dispatch-table selector maps to handler 0x80015E4C, trace active overlay entry/re-entry and the stream object's callback registration/lifecycle. Do not interpret 0x8006C270 without overlay identity or repeat prior P2/EPICA scans.
 
+
+## 2026-12-13 handoff correction — dispatcher 0x80015DE0 selects table slot 0, not Resource 2 slot 3
+
+- Verified parent main: 872c6364380c66de27657a931037cb7af3727d2d.
+- Table 0x800101D4: slot0=0x80015E30; slot3=0x80015E4C. Dispatcher 0x80015DE0 calls 0x80013AD4, which is jr ra plus delay-slot move v0,zero; result is selector 0. Therefore this call enters slot0 / Resource3. Slot3 / Resource2 code is not reached by this dispatcher with the current base image.
+- This is not a global Resource2-unreachable claim. Next: scan all boot and overlay loader callsites for ID2, and all direct/indirect call entries to Resource2 functions, especially 0x8006C6D0 / 0x8006C244. Keep overlay-specific meaning of 0x8006C270.
+
