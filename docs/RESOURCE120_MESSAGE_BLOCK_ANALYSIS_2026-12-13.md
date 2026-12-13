@@ -1356,3 +1356,42 @@ The aligned direct-JAL scan found no call to `0x800201D4` in the decoded Resourc
 **Confirmed:** all six direct Resource-1 callers of `0x800201D4` are the selected Resource120 event-object path; the other 12 direct callers reside in Resource-0 and use different caller-side object expressions in the families above; no direct callers were found in Resource-2 or Resource-3.
 
 **Open:** resolve the roots/alias chains for the remaining computed Resource-0 callers only if they can carry the actual Resource120 event-object pointer. The next useful test is whether any caller receives/stores a pointer derived from `G+0x14AC` or `G+0x14C4`; do not infer alias from `+0x5C`, `+0x58`, `0xEA80), or a 0x18 stride alone. No binary or user asset was modified.
+
+
+## 2026-12-14 Resource-0 direct-call roots closed — all 12 callers use separate overlay-owned records
+
+The remaining computed Resource-0 call arguments to `0x800201D4` are now traced to their containing functions and global roots. They do not construct the Resource120 expression `G + slot*0x18 + 0x14AC`; the root allocations are separately initialized by Resource-0 code.
+
+### Heap-backed pool at global 0x8009FC8C
+
+Resource-0 initializer at `0x8008409C` requests `0x18BBC` bytes through allocator wrapper `0x80081F78` (call at `0x800840BC)); the returned pointer is initialized and stored to global `0x8009FC8C` at `0x800840D8`.
+
+The following direct cursor-update callers use this pool:
+- `0x8007DAB8`, `0x8007DB40), `0x8007DB78`: containing function `0x8007CBCC` loads `s2=*(0x8009FC8C)` at `0x8007CBE0`; the callers form object addresses under this root using indexed 0x18-byte records and offsets `0xEA80/0xEAB0`.
+- `0x80081B68`: containing function `0x80081AE4` loads `s0=*(0x8009FC8C)` at `0x80081B04`; the call delay slot adds the computed indexed offset to this root.
+- `0x80084AA8`: containing function `0x800842EC` loads `s2=*(0x8009FC8C)` at `0x800842FC`; its delay slot passes the indexed object under this root.
+- `0x8008A388`: containing function `0x80089CD4` loads `s2=*(0x8009FC8C)` at `0x80089CE4`; its delay slot likewise passes the indexed object under this root.
+
+These are six of the twelve Resource-0 direct calls; they all consume the same overlay-owned heap pool. The indexed 0x18 stride alone is not evidence that these are the two Resource120 event objects.
+
+### Three separate Resource-0 pointer pools
+
+The other six Resource-0 calls resolve to three separately initialized roots:
+
+- **Global 0x8009FC50:** allocator call at `0x8006F63C` requests `0x490` bytes via `0x80015FCC` and stores the result at `0x8006F640`. Function `0x8006DCD0` loads this pointer into `s5` at `0x8006DCE0`; caller `0x8006F364` passes `s5+0x5C`.
+- **Global 0x8009FC5C:** allocator call at `0x80070AD4` requests `0x8A0` bytes via `0x80015FCC` and stores the result at `0x80070AD8`. Function `0x8007138C` loads it into `s4` at `0x80071398`; caller `0x80071440` passes `s4+0x5C`.
+- **Global 0x8009FC68:** allocator call at `0x80075A14` requests `0x1B50` bytes via `0x80015FCC` and stores the result at `0x80075A18`. Function `0x80076FE4` loads it into `s2` at `0x80076FF0`; calls `0x80077238`, `0x800772E8`, `0x80077304), and `0x800774D4` pass `s2+0x58`.
+
+All 12 Resource-0 direct caller arguments are therefore assigned to Resource-0's own heap-backed object roots (FC50, FC5C, FC68, or the FC8C indexed pool). None of these callsites explicitly derives its argument from `G=*(0x80066628)` or from the Resource120 event-object formulas `G+0x14AC)/`G+0x14C4`.
+
+### Corrected bounded caller census
+
+- Resource-1: six direct calls; all pass the selected Resource120 event object `G + slot*0x18 + 0x14AC`.
+- Resource-0: twelve direct calls; all arguments trace to the four Resource-0 heap-backed roots above.
+- Resource-2 and Resource-3: no direct JAL caller of `0x800201D4` found in the aligned scan.
+
+**Conclusion:** the generic wrapper has 18 direct overlay callsites in the scanned payloads, but only the six Resource-1 calls are confirmed as Resource120 event-object operations. The 12 Resource-0 calls are a separate family of Resource-0-owned text objects. This classifies direct caller provenance; it does not prove that no indirect alias or externally shared pointer could ever cross these subsystems.
+
+**Next:** the positive/initial writer for Resource120 event-object+0x16 remains open. Do not spend another pass on Resource-0's separate object pools unless an exact pointer transfer to `G+0x14AC)/`G+0x14C4` is found. Preserve the existing exclusion of `0x800205A8–0x8002077C` and `0x1456`.
+
+No executable, Resource-0/1/2/3 payload, EPICA, text, translation, font BMP, atlas, or user metrics data was modified.
