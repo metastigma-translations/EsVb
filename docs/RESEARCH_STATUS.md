@@ -6096,3 +6096,11 @@ Reason: ADDIU sign-extends the low 16-bit immediate. Function prologues/epilogue
 - 0x80081670 has own 0x38-byte frame, builds geometry/packet records from incoming pointers/index, calls 0x80034450 and 0x80033DA0, then returns at 0x800818FC.
 - Function 0x80081904 begins separately with a new prologue and calls 0x80020028 at 0x80081920 using CTX=state+0x142C. That call is not inside 0x81670 and is not a descendant of callback 0x80077B68.
 - Thus the corrected callback's 0x81670 child remains a graphics builder, not a CP932 text helper. See RESOURCE120 technical note.
+
+## 2026-12-13 Resource120 CP932 context-bias checkpoint
+
+- Russian patch initializer 0x8001942C sets CTX+0x2A to 1 (0x80019474 loads 1; store at 0x800194B0).
+- After correcting signed-ADDIU callback pointers, none of the five registered callback targets has a proven write to CTX+0x2A. The 0x76FD4→0x774AC/0x20814 path updates a child-record +0x14 field, not the context descriptor bias.
+- The previous apparent callback writers/re-entry paths at 0x8008F40C/0x8008D69C/0x80087B68 were wrong targets for those setter sites and are withdrawn.
+- Bounded conclusion: the patched initializer sets bias 1 and the corrected registered callback paths do not overwrite it. Exact value at a particular runtime draw remains unproven without runtime trace or exhaustive alias-aware proof.
+- See RESOURCE120 technical analysis note; no game/user assets changed.

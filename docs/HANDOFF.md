@@ -10463,3 +10463,10 @@ Source: original PS-X EXE SHA-256 c36a188db515e05cbd86a70b61e787276edfdbcc234e57
 - Callback 0x80077B68 calls 0x80081670 at 0x80077CC8. The helper has its own 0x38-byte frame and returns at 0x800818FC; its direct callees are 0x80034450 and 0x80033DA0 (three calls), and it builds geometry/packet records from its supplied arguments.
 - A separate function starts at 0x80081904 with a new 0x18-byte prologue and calls 0x80020028 at 0x80081920 using CTX=state+0x142C. That later CP932 call is not part of 0x80081670 or callback 0x80077B68.
 - This confirms the callback's 0x81670 descendant remains a graphics builder; do not infer CP932 context access from the adjacent 0x81904 function. Full exact boundary in RESOURCE120 technical analysis note.
+
+## 2026-12-13 event glyph-bias checkpoint after callback-address correction
+
+- Patched initializer 0x8001942C writes 1 to CTX+0x2A (store 0x800194B0; value prepared at 0x80019474).
+- Correct callback targets are 0x80077B68, 0x8007D69C (two registrations), 0x8007F40C and 0x80076FD4. None of their inspected direct paths writes CTX+0x2A. The 77B68 path is ID7 ASCII + graphics; 7D69C/7F40C are object/packet updates; 76FD4's known 774AC/20814 descendant writes a child-record field +0x14, not the descriptor bias.
+- Therefore no currently identified registered-callback path overwrites the initialized glyph bias. Runtime value at a specific frame is not claimed without a dynamic trace or complete global alias-aware proof.
+- Full scope and remaining boundary in docs/RESOURCE120_MESSAGE_BLOCK_ANALYSIS_2026-12-13.md. No game/user assets changed.

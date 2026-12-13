@@ -1024,3 +1024,21 @@ The Resource-1 helper called by the corrected callback 0x80077B68 is function 0x
 This removes a possible false edge caused by viewing adjacent overlay code in one disassembly slice. The corrected 0x80077B68 callback directly calls 0x80081060 (ID7 ASCII renderer) and 0x80081670 (graphics-record builder); neither direct function is the Resource120 CP932 wrapper.
 
 No game binary, EPICA resources, text, translations, font BMP, atlas, metrics CSV or executable was modified.
+
+
+## 2026-12-13 event-glyph bias status after correcting callback targets
+
+The shared Resource120 CP932 text context is CTX = G+0x142C; its glyph-bias halfword is CTX+0x2A (G+0x1456). The original executable's descriptor initializer 0x8001942C is the documented direct writer for this field; the current Russian EXE patch changes its store at 0x800194B0 to store the value 1 prepared at 0x80019474.
+
+The callback map has now been corrected using signed ADDIU, and the actual callback target bodies/direct descendants have been checked for this specific field:
+
+- 0x8007F40C: object/packet path; calls 0x80033DA0 and 0x80016448. No CTX+0x2A write.
+- 0x8007D69C (two registrations): object/packet path; calls 0x80033DA0 and 0x80016448. No CTX+0x2A write.
+- 0x80077B68: calls the Resource-7 ASCII renderer 0x80081060 and geometry builder 0x80081670. The latter returns at 0x800818FC; the adjacent 0x80081904 → 0x80020028 text wrapper is a separate function. No CTX+0x2A write in the callback path.
+- 0x80076FD4: per-slot graphics path; its only known CTX-related descendant is 0x800774AC. The previously user-analyzed 0x774AC/0x20814 contract writes a halfword to a selected child record at array-record+0x14, not to the context descriptor's own +0x2A glyph-bias field.
+
+**Current bounded conclusion:** after the patched initializer writes 1, none of the five correctly resolved callback target bodies, nor the identified callback descendants relevant to text/graphics records, has a proven write to CTX+0x2A. The earlier proposed overwrites and event-loop re-entry paths attached to 0x8008F40C/0x8008D69C/0x80087B68 were false callback-address associations and are withdrawn.
+
+**Not claimed:** this does not prove a dynamic runtime value for every frame or exclude every possible write through an unexamined pointer alias in unrelated code. The static result is that the verified initializer sets 1 and the corrected registered callback set does not provide a later glyph-bias writer. To prove the exact value at a particular combat glyph call would require a runtime trace or a complete global alias-aware store proof; no such runtime trace is available here.
+
+No EXE, Resource-1, EPICA, text, translation, font BMP, atlas or metrics data changed.
