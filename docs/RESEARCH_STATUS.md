@@ -6138,3 +6138,11 @@ Reason: ADDIU sign-extends the low 16-bit immediate. Function prologues/epilogue
 - **Related path:** `0x80020028 → 0x80020050` starts from child+0x08/+0x0A and also commits final X/Y to child+0x0C/+0x0E (`0x80020134/0x80020140`), then restores shared CTX X/Y.
 - **Consequence:** metric+bias advances are persistent across Resource120 batch boundaries for the same selected child. The previous conclusion that shared CTX restoration discarded the saved cursor was wrong; only the shared scratch state is restored, not the child record.
 - Full corrected address evidence and retraction are in `docs/RESOURCE120_MESSAGE_BLOCK_ANALYSIS_2026-12-13.md`. Analysis only; no game/user assets changed.
+
+
+## 2026-12-14 same child record persists through repeated event batches
+
+- **Confirmed:** each repeated call from Resource-1 updater `0x80093CE4` rebuilds the same event-object pointer from the same interpreter halfword `+0x06`; the state-3 loop repeats at `0x80093E98–0x80093EA8`, and the state-4 branch calls at `0x80093F74–0x80093FC4`.
+- **Confirmed:** `0x800201D4` reads the selected child index from event-object+0x08 and has no direct store to that field in its full bounded body. `0x80093CE4` has no direct store to interpreter+0x06. There are no intervening calls within those repeated loops other than the cursor-updating `0x800201D4` itself.
+- **Conclusion:** repeated parser batches in these updater loops target the same child record. The prior confirmed child+0x0C/+0x0E writeback therefore carries the cursor from one batch into the next for that same record.
+- Scope is limited to the repeated loops and direct stores; this is not a global alias-aware proof against unrelated selector mutation elsewhere. Full evidence in `docs/RESOURCE120_MESSAGE_BLOCK_ANALYSIS_2026-12-13.md`. Analysis only; no executable or user assets changed.
