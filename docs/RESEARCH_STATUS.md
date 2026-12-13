@@ -5974,3 +5974,10 @@ The previous open item concerning the writer of `0x8006BCA8` is closed by the or
 - Callback target 0x80076FD4 uses a0 as per-object index, computes state+0x21E8+index*0x3E00, builds six graphics/rectangle records and submits them via 0x33ED0/0x33DA0/0x16448.
 - Its direct stores target only its stack and indexed draw records; no direct event-context +0x2A write. This is a graphics callback, not a text-metric update.
 - See RESOURCE120 analysis note for full register/offset evidence.
+
+## 2026-12-13 delay-slot-aware callback CFG validation
+
+- Callback `0x8008F40C`: 3,153 reachable instruction addresses, one return `0x80092510), no indirect JR/JALR in its own graph.
+- Direct callees: 140×`0x80087518` and 1×`0x800926C8` (callsite `0x800924E0`, a0 = sign-extended selector in `$19`). 74 stores are all `sw 0x1258($18)` (70) or `sw 0x1258($21)` (4).
+- Retracted exploratory false path: `0x80092EE0` is not reachable within the callback's direct CFG; it is the computed event-command dispatch inside `0x80092E5C`, downstream of the separate updater call `0x800926C8`. Prior inflated CFG count was caused by return-delay-slot fallthrough and short-J target normalization error.
+- See RESOURCE120 technical analysis note. No source/game/font/translation files changed.

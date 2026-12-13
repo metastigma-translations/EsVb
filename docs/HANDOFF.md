@@ -10326,3 +10326,11 @@ Source: original PS-X EXE SHA-256 c36a188db515e05cbd86a70b61e787276edfdbcc234e57
 - Direct callees: 0x80033ED0, 0x80033DA0 twice, 0x80016448. These receive draw/texture descriptors, not event CTX.
 - Full direct stores in 0x76FD4–0x77168 target only stack or per-object draw records. No direct CTX+0x2A or state+0x1456 store.
 - This is the fifth callback's direct behavior; it is a graphics packet updater, not a text metric writer. Remaining unresolved callbacks: 0x8F40C stack/inner-entry contract and nested 0x926C8 update descendants.
+
+## 2026-12-13 verification — callback 0x8008F40C CFG with MIPS delay slots
+
+- Independent delay-slot-aware traversal from callback entry `0x8008F40C`: 3,153 reachable instruction addresses, one direct return `0x80092510`, no reachable indirect JR/JALR.
+- 141 direct JAL sites: 140 to read-only helper `0x80087518), one to event updater `0x800926C8) at `0x800924E0`. Its argument is the sign-extended selector in `$19`.
+- 74 direct stores: 70×`sw 0x1258($18)`, 4×`sw 0x1258($21)`; no other displacement.
+- Correction: exploratory 8,101-node result and claim that event-dispatch `0x80092EE0` was in this callback's CFG were false due to falling through after JR delay slots and not normalizing short J targets. Correct graph ends at `0x80092510`; `0x80092EE0` is in the separate `0x80092E5C` command interpreter, downstream of the distinct updater call `0x800926C8`.
+- Exact method and evidence saved in technical note. Next: use the already-traced updater descendants and callback inventory to establish execution order before glyph calls; do not redo the 0x205A8–0x2077C or 0x1456 scans. No game/user assets changed.

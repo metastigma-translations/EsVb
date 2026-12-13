@@ -534,3 +534,23 @@ Confirmed callback inventory effect: the fifth shared-CTX callback target 0x8007
 Boundary: this does not prove that the graphics callback cannot change global state used elsewhere by some unrelated routine; it proves the callback's direct write targets and immediate call arguments are the indexed graphics records, not CTX. Other callbacks and nested update paths remain as listed above.
 
 Next: inspect 0x8008F40C internal-entry stack/register contract and the nested 0x800926C8 call path; complete the alias-aware write scan for the event text context. No source, executable, EPICA, text, glyph, atlas, BMP or metrics data changed.
+
+## 2026-12-13 independent delay-slot-aware CFG validation — callback 0x8008F40C
+
+A second control-flow walk was run from the exact registered callback address `0x8008F40C` against the original Resource-1 disassembly. It models MIPS delay slots explicitly: conditional branches take both outcomes after the delay slot; direct J-type targets are reconstructed with the upper PC nibble; JAL returns to the instruction after its delay slot without following the callee; JR $ra executes its delay slot and then terminates; an indirect JR/JALR is recorded as an unresolved transfer rather than falling through.
+
+Results:
+
+- **3,153 reachable instruction addresses** from callback entry; minimum reached address `0x8008F3A8` due to the loop-back into the shared selector tail; maximum `0x80092514` (the return delay slot).
+- Exactly one reachable return: `0x80092510: jr $ra`. No indirect `jr $reg` and no `jalr` is reachable from this callback entry.
+- **141 direct JAL sites**: 140 call the already classified read-only unit-index helper `0x80087518`; one calls event updater `0x800926C8) at `0x800924E0`.
+- The call at `0x800924E0` passes the sign-extended selector held in `$19` as `a0` (the sign-extension is completed in the JAL delay slot `0x800924E4`).
+- **74 reachable direct stores**, all `sw 0x1258($18)` (70) or `sw 0x1258($21)` (4). No other store displacement occurs in the reachable set.
+
+### Corrected control-flow boundary
+
+An earlier exploratory walk incorrectly continued past the delay slot of `jr $ra` and also failed to restore the upper PC nibble for short-form J targets. That produced an inflated 8,101-node walk and made the separate event dispatcher at `0x80092E5C–0x80092EE0` appear reachable from this callback. Those numbers and that direct-reachability interpretation are withdrawn.
+
+With correct delay-slot and J-target handling, the callback's own direct CFG terminates at `0x80092510`. The table-dispatch instruction `0x80092EE0: jr $2` belongs to the separate command interpreter `0x80092E5C`; it is not inside this callback CFG. The callback has one direct call to `0x800926C8`, whose separately traced callee path performs the event update/command processing. Keep the caller's direct CFG and its callee's control flow separate.
+
+**Conclusion boundary:** this validates the direct callback body and confirms its sole event-update handoff. It does not replace the already documented analysis of `0x800926C8` descendants, nor does static CFG alone prove runtime scheduling order against a specific glyph draw. No executable, EPICA data, text, translation, font, atlas, BMP or metrics file was modified.
