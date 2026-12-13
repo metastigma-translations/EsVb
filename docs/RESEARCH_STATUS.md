@@ -6191,3 +6191,15 @@ Reason: ADDIU sign-extends the low 16-bit immediate. Function prologues/epilogue
 - **Confirmed scan result:** no direct `0x800201D4` JAL call in Resource-2 or Resource-3; those contain calls to fresh-text wrapper `0x80020028`, which is a separate callee.
 - **Boundary:** differing global roots and pointer formulas do not by themselves mathematically exclude runtime aliasing; no direct caller listed above constructs the Resource120 event-object formula. Full addresses and exact scopes in `docs/RESOURCE120_MESSAGE_BLOCK_ANALYSIS_2026-12-13.md`.
 - **Next:** resolve only the remaining Resource-0 computed caller roots if they have an actual edge to the Resource120 event-object pointers. No game/user assets changed.
+
+
+## 2026-12-14 all Resource-0 0x800201D4 callers traced to separate heap roots
+
+- Resource-0's 12 direct callers are now fully grouped by caller-side pointer roots:
+  - `0x8006F364`: `*(0x8009FC50)+0x5C`; global FC50 receives a 0x490-byte allocator result at `0x8006F640).
+  - `0x80071440`: `*(0x8009FC5C)+0x5C`; global FC5C receives a 0x8A0-byte allocator result at `0x80070AD8).
+  - `0x80077238/0x800772E8/0x80077304/0x800774D4`: `*(0x8009FC68)+0x58`; global FC68 receives a 0x1B50-byte allocator result at `0x80075A18`.
+  - `0x8007DAB8/0x8007DB40/0x8007DB78/0x80081B68/0x80084AA8/0x8008A388`: indexed object records under `*(0x8009FC8C)`; FC8C receives a 0x18BBC-byte allocator result at `0x800840D8`.
+- **Confirmed:** all 12 Resource-0 direct callers use Resource-0-owned heap roots. None derives its argument directly from `G=*(0x80066628)` or constructs `G+0x14AC/G+0x14C4`. No pointer transfer alias to Resource120 is proven.
+- Combined direct-call census: Resource-1 six calls are the Resource120 object path; Resource-0 twelve calls are separate pools; Resource-2/3 none. Full callsite/root evidence in `docs/RESOURCE120_MESSAGE_BLOCK_ANALYSIS_2026-12-13.md`.
+- **Open:** initial/positive writer for Resource120 event-object+0x16 remains unresolved. Continue only on an exact pointer transfer to the two event objects; do not redo overlay-local pool analysis or excluded prior ranges. No game/user assets changed.
