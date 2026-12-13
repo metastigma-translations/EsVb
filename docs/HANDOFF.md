@@ -10494,3 +10494,12 @@ Source: original PS-X EXE SHA-256 c36a188db515e05cbd86a70b61e787276edfdbcc234e57
 - **Confirmed:** parser `0x8001F1CC` returns its ordinary-glyph count (`$s4`), not a pixel width. `0x800201D4` uses this for progress counters; actual pixel advance is still performed by `0x8001EDF4` via metric+bias.
 - **Open next action:** trace writers of the selected child-record +0x0C/+0x0E fields, narrowly around repeated parser batches dispatched by Resource-1 updater `0x80093CE4`. Establish whether the stored origin changes between calls; do not infer continuation from the shared descriptor or parser return count.
 - **Do not repeat:** the already reviewed context/slot creation, `0x800205A8–0x8002077C`, or `0x1456` writer analysis. No binary, EPICA, translation, BMP, atlas or metrics data changed.
+
+
+## 2026-12-14 correction — Resource120 cursor is saved per child and resumes across batches
+
+- **Retract previous checkpoint claim:** `0x800201D4` does write back the result. It loads child+0x0C/+0x0E into CTX X/Y before parsing, then stores final CTX X/Y back at `0x8002051C` and `0x80020528`; only then does it restore the shared CTX scratch X/Y at `0x80020530/0x80020534`.
+- `0x80093CE4` calls this routine for the selected event object once or up to four times per update branch. Each call commits its cursor before the next batch; the metric+bias step therefore persists across those batch boundaries.
+- Related fresh-text wrapper `0x80020028 → 0x80020050` initializes from child+0x08/+0x0A and commits into +0x0C/+0x0E, with shared CTX restored afterwards.
+- The parser's own glyph count is internal progress accounting; do not identify it as pixels or as the wrapper's completion status.
+- **Next:** trace the event object's child index lifetime only as needed to establish that the same child record is selected across the repeated `0x93CE4` calls. Do not repeat allocator/slot initialization, `0x800205A8–0x8002077C`, or `0x1456` scans. Full instructions and explicit correction are in the Resource120 technical note. No binaries/user assets changed.
