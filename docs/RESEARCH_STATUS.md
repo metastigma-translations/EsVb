@@ -6090,3 +6090,9 @@ Reason: ADDIU sign-extends the low 16-bit immediate. Function prologues/epilogue
 - 0x80077B68 calls Resource-7 ASCII renderer 0x80081060; 0x80076FD4's 0x800774AC edge is the per-slot descriptor path.
 - Retract earlier claim that callback 0x8008D69C registered at two setter sites calls 0x800926C8. Signed ADDIU correction shows those sites register 0x8007D69C.
 - The outer CTX callback refresh still occurs under its documented state gate, but these callbacks do not directly re-enter the event interpreter. See technical note for the corrected callgraph map.
+
+## 2026-12-13 callback 0x80077B68 helper boundary verified
+
+- 0x80081670 has own 0x38-byte frame, builds geometry/packet records from incoming pointers/index, calls 0x80034450 and 0x80033DA0, then returns at 0x800818FC.
+- Function 0x80081904 begins separately with a new prologue and calls 0x80020028 at 0x80081920 using CTX=state+0x142C. That call is not inside 0x81670 and is not a descendant of callback 0x80077B68.
+- Thus the corrected callback's 0x81670 child remains a graphics builder, not a CP932 text helper. See RESOURCE120 technical note.

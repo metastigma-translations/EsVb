@@ -10457,3 +10457,9 @@ Source: original PS-X EXE SHA-256 c36a188db515e05cbd86a70b61e787276edfdbcc234e57
 - 77B68 calls the separate ID7 ASCII renderer 0x80081060; 76FD4 can call 0x800774AC for per-slot descriptor work. Neither is the Resource120 CP932 event-command updater.
 - Retract the former conclusion that registered callback 0x8008D69C from sites 0x8007DD8C/0x8007EB88 re-enters 0x800926C8. Those setters actually target 0x8007D69C, whose direct callees are 0x80033DA0 and 0x80016448.
 - The outer loop's conditional CTX refresh remains, but callback execution does not directly re-enter the event interpreter on the corrected target map. Full exact scope in RESOURCE120 technical analysis note.
+
+## 2026-12-13 0x80077B68 descendant boundary — separate 0x81904 text wrapper
+
+- Callback 0x80077B68 calls 0x80081670 at 0x80077CC8. The helper has its own 0x38-byte frame and returns at 0x800818FC; its direct callees are 0x80034450 and 0x80033DA0 (three calls), and it builds geometry/packet records from its supplied arguments.
+- A separate function starts at 0x80081904 with a new 0x18-byte prologue and calls 0x80020028 at 0x80081920 using CTX=state+0x142C. That later CP932 call is not part of 0x80081670 or callback 0x80077B68.
+- This confirms the callback's 0x81670 descendant remains a graphics builder; do not infer CP932 context access from the adjacent 0x81904 function. Full exact boundary in RESOURCE120 technical analysis note.

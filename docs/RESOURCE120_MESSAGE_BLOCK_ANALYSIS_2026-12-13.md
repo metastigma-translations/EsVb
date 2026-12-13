@@ -1007,3 +1007,20 @@ The direct-callgraph comparison of the five effective callback targets corrects 
 **Boundary:** this is a direct-callgraph conclusion. It does not claim that none of the graphics/object helper descendants can affect global state indirectly. It does prove that no corrected registered callback body has a direct 0x800926C8 edge, and that ID7 ASCII rendering is distinct from the ID5 CP932 route.
 
 No game binary, EPICA resources, text, translations, font BMP, atlas, metrics CSV or executable was modified.
+
+
+## 2026-12-13 callback 0x80077B68 descendant boundary — 0x80081670 is a graphics-record builder, not the adjacent CP932 wrapper
+
+The Resource-1 helper called by the corrected callback 0x80077B68 is function 0x80081670. Its complete function boundary is now checked against the original overlay:
+
+- Entry 0x80081670 allocates its own 0x38-byte frame and saves RA/S16–S23.
+- It takes its three incoming arguments into S20 (A0), S19 (A1), and S22 (A2), calls helper 0x80034450 at 0x800816A0 for an index/count value, and constructs per-item geometry/packet records relative to the supplied descriptor and data pointers.
+- Its remaining direct calls are 0x80033DA0 at 0x8008174C, 0x800817D8 and 0x800818C0. These receive the generated packet/geometry pointers.
+- It restores its saved registers, releases its 0x38-byte frame at 0x800818F8 and returns at 0x800818FC (delay slot 0x80081900).
+- There is no direct CP932 parser call, 0x80020028 wrapper call, or construction/use of event text CTX=G+0x142C within this function.
+
+**Adjacent-function boundary:** a separate function begins at 0x80081904, allocates a new 0x18-byte frame, loads global state, and calls 0x80020028 at 0x80081920 with the state+0x146C child index and CTX=state+0x142C. That function starts only after 0x80081670 has returned at 0x800818FC; its CP932 text call is not a descendant of 0x80081670 and is not part of callback 0x80077B68's direct call path.
+
+This removes a possible false edge caused by viewing adjacent overlay code in one disassembly slice. The corrected 0x80077B68 callback directly calls 0x80081060 (ID7 ASCII renderer) and 0x80081670 (graphics-record builder); neither direct function is the Resource120 CP932 wrapper.
+
+No game binary, EPICA resources, text, translations, font BMP, atlas, metrics CSV or executable was modified.
