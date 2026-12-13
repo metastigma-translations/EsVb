@@ -5940,3 +5940,9 @@ The previous open item concerning the writer of `0x8006BCA8` is closed by the or
 - Confirmed shared CTX registrations: 0x8007F56C → 0x8008F40C (data 0); 0x8007DD8C and 0x8007EB88 → 0x8008D69C (data 0); 0x800786BC → 0x80087B68 (user data sp+0xD18). All explicitly pass *(0x80066628)+0x142C to setter 0x800206C0.
 - Remaining callbacks 0x8008D69C and 0x80087B68 need tracing before effective glyph bias can be finalized. Callsite 0x80077284 excluded until its context alias is proved.
 - Detailed xrefs in RESOURCE120 technical analysis note.
+
+## 2026-12-13 callback event-update path confirmed
+
+- `0x8008D69C` callback calls `0x800926C8` at `0x8008D8C8` and `0x8008DB28`.
+- `0x800926C8` unconditionally calls `0x800927B8` then runs event interpreter loop through `0x80092E5C`.
+- `0x800927B8` does not call `0x8001942C); this establishes slot/context re-setup, not a repeated bias write. Effective +0x2A remains open.

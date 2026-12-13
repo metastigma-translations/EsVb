@@ -386,3 +386,22 @@ The setter 0x800206C0 stores function pointer at child-record +0x38 and user dat
 - The effective event-text glyph bias remains open until all callbacks on this CTX have been traced sufficiently to bound their writes.
 
 Next: inspect callback continuations 0x8008D69C and 0x80087B68, including indirect descendants and user-data lifetime; then prove whether they can alter CTX+0x2A. No binary/font/resource data changed.
+
+## 2026-12-13 confirmed callback → event-update → slot-setup route; no bias-reset inference
+
+The callback target `0x8008D69C` (registered twice on shared CTX by `0x8007DD8C` and `0x8007EB88`) has two confirmed paths into the event-update routine:
+
+- `0x8008D8C8`: `jal 0x800926C8`; delay slot sets `a0=1`.
+- `0x8008DB28`: `jal 0x800926C8`; `a0) is the result prepared in the immediately preceding branch path (the value in `$4` is sign-extended at `0x8008DB18`).
+
+Function `0x800926C8`:
+- Receives its selector in `a0`; at entry it sign-extends/copies this to a1, clears a0 for call `0x8009428C` at `0x800926F0`, and obtains the selected structure pointer in v0.
+- Loads the old state halfword at `state+0x16C) and calls `0x800927B8` unconditionally at `0x80092704`; the delay slot stores literal `0x32` to `state+0x16C`.
+- It then forms the event interpreter object at `state+0x122C`, sets its bounds from state fields `+0x18C/+0x18E), and enters a loop calling `0x80076AFC`, `0x800929A0`, `0x80019C74`, `0x80019D6C`, and the event command interpreter `0x80092E5C`. On nonterminal return it follows with `0x80019DAC`, `0x80093CE4), and `0x80076AFC`, then repeats.
+- The call at `0x80092704) is a direct, unconditional call to the previously traced event-slot setup function `0x800927B8`.
+
+**Important limitation:** `0x800927B8` initializes both 24-byte event slots and their shared context/child-record structure; its disassembly does **not** call `0x8001942C`. Therefore the callback→`0x800926C8`→`0x800927B8` path proves event-slot/context re-setup, but it does not by itself prove a second store to CTX+0x2A or a reset of the glyph bias. Keep the known `0x8001942C` descriptor initializer separate until its caller's pointer identity and ordering are proven.
+
+This confirms that callback `0x8008D69C` can re-enter the event interpreter/setup path, not that it changes the metric bias. The callback's own direct state writes remain in global event flags `state+0x1258); no direct CTX+0x2A write was found in the inspected branch.
+
+Next: finish callback `0x80087B68` continuation and trace whether it calls the same event-update path; separately verify the actual caller/context pointer for `0x8001942C` and identify every call to the bias initializer. No executable/resource/font data changed.

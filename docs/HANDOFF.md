@@ -10282,3 +10282,10 @@ Source: original PS-X EXE SHA-256 c36a188db515e05cbd86a70b61e787276edfdbcc234e57
 - The previous callback 0x8008F40C branch scan alone cannot close the writer audit. Targets 0x8008D69C and 0x80087B68 and their user-data contracts remain open.
 - 0x80077284 is not counted yet because its $s17+0x142C base is not yet proven identical to global CTX.
 - Next: trace both new callback targets. No game/font data changed.
+
+## 2026-12-13 callback re-entry into event update
+
+- Callback `0x8008D69C` reaches `0x800926C8` at two callsites: `0x8008D8C8` (a0=1) and `0x8008DB28` (a0 comes from the preceding branch).
+- `0x800926C8` unconditionally calls event-slot setup `0x800927B8`, then forms interpreter object `state+0x122C` and runs command dispatch `0x80092E5C) inside its update loop.
+- Critical distinction: `0x800927B8` does not call `0x8001942C`; event slot re-setup is not proof of a second +0x2A bias write. Keep that value/order open.
+- Full call/order evidence in technical note. Next: finish callback 0x80087B68 and validate the +0x2A initializer's actual caller context.
