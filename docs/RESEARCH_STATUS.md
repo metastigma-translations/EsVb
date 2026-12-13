@@ -6146,3 +6146,11 @@ Reason: ADDIU sign-extends the low 16-bit immediate. Function prologues/epilogue
 - **Confirmed:** `0x800201D4` reads the selected child index from event-object+0x08 and has no direct store to that field in its full bounded body. `0x80093CE4` has no direct store to interpreter+0x06. There are no intervening calls within those repeated loops other than the cursor-updating `0x800201D4` itself.
 - **Conclusion:** repeated parser batches in these updater loops target the same child record. The prior confirmed child+0x0C/+0x0E writeback therefore carries the cursor from one batch into the next for that same record.
 - Scope is limited to the repeated loops and direct stores; this is not a global alias-aware proof against unrelated selector mutation elsewhere. Full evidence in `docs/RESOURCE120_MESSAGE_BLOCK_ANALYSIS_2026-12-13.md`. Analysis only; no executable or user assets changed.
+
+
+## 2026-12-14 event text parser count versus updater status resolved
+
+- **Confirmed:** inner parser `0x8001F1CC` returns an ordinary-glyph count to `0x800201D4` at `0x8002048C`; it is used for progress bookkeeping, not pixel width.
+- **Confirmed:** caller-visible return from `0x800201D4` is a separate status: common path 0; -1 when source is already empty or reaches terminator; 1 when the event-object +0x16 halfword is decremented and remains nonzero (`0x800202A0–0x800202B8`).
+- **Confirmed:** state-3 updater loop in `0x80093CE4` repeats until status 1 or four calls; state-4 branch can make four calls total and tests the final status for -1. It does not compare the parser glyph count or a pixel width.
+- **Open:** semantic label for event-object +0x16; retain only the verified branch condition. Full evidence in `docs/RESOURCE120_MESSAGE_BLOCK_ANALYSIS_2026-12-13.md`.
