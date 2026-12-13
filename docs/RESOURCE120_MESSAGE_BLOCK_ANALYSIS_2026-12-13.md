@@ -1509,3 +1509,39 @@ This confirms only those two direct callers. It is not a global alias proof for 
 **Next boundary:** the direct Resource120-specific producer of child+0x12 has not been independently identified outside the already user-reviewed `0x800205A8–0x8002077C` range. Do not re-disassemble that range or infer that the different descriptor's zero store applies to Resource120. Preserve the exact comparison and field-base distinction.
 
 No executable or game/user asset was modified.
+
+
+## 2026-12-14 global-state allocation confirms initial zero baseline for both Resource120 event-object +0x16 fields
+
+The base-EXE global state block has a direct, instruction-level allocation and zero-fill path.
+
+### Constructor and caller chain
+
+- Base-EXE routine `0x80019B7C` directly calls state constructor `0x80017530` at `0x80019B8C).
+- A full aligned direct-JAL xref scan of the PS-X EXE finds one direct caller of `0x80019B7C`: `0x80029050). At that callsite, `a0=sp+0x10) is supplied in the delay slot at `0x80029054`.
+- Thus the confirmed direct chain is `0x80029050 → 0x80019B7C → 0x80017530`. This is a direct-call reachability statement; it does not attempt to name the higher-level owner of the outer routine.
+
+### Allocation and zero-fill
+
+Inside `0x80017530`:
+- `0x800175A4–0x800175AC` prepares allocation size `0x9B164).
+- `0x800175B0` calls allocator `0x80013418`; delay-slot instruction `0x800175B4` supplies the allocator's alignment/owner argument.
+- `0x800175B8` moves the returned base pointer into `a0); `0x800175BC–0x800175C0` prepares `a1=0x9B164).
+- `0x800175C8` calls helper `0x800300F0); its delay slot at `0x800175CC` stores the same allocated base into global pointer slot `0x80066628`.
+- The helper `0x800300F0` returns the input base in `v0) and loops from `0x80030108): `sb zero,0(a0)`, decrement remaining byte count at `0x8003010C`, advance pointer at `0x80030114`, and repeat while the count remains positive. This is an exact bytewise zero-fill of `0x9B164` bytes, not merely an initialization of a few header fields.
+
+### Event-object field baseline
+
+The two Resource120 event objects are:
+- object 0: `G+0x14AC`; its +0x16 halfword is `G+0x14C2`;
+- object 1: `G+0x14C4`; its +0x16 halfword is `G+0x14DA).
+
+Both offsets lie inside the freshly allocated `0x9B164)-byte state block. Therefore, immediately after the `0x800300F0` zero-fill completes, both event-object+0x16 halfwords are zero. This supplies a confirmed allocation-time initial baseline without re-opening the previously reviewed text/context/slot setup or any user-excluded instruction range.
+
+### Evidence boundary
+
+**Confirmed:** the direct constructor call chain, allocation size, global-base assignment, complete byte-zero loop, and zero baseline of both event-object+0x16 fields immediately after allocation.
+
+**Not claimed:** this does not assert that these fields remain zero through every subsequent initialization/update function. The already-established `0x800201D4` threshold branch can later copy event-object+0x10 into +0x16; any other later alias write is not ruled out merely by the allocation baseline. Treat this finding as an initial-state proof only.
+
+No executable, Resource-1/2/3/0 overlay, EPICA, text, translation, font BMP, atlas, or user metrics data was modified.
