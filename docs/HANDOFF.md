@@ -9620,3 +9620,13 @@ Local full-original integration was also rerun: one variable-length ID482 string
 - Mode byte 5C276 remains zero immediately after this initializer; 31104 mode-1/2 validation branches therefore do not run in this exact post-init state.
 - Next: find all writers of 5C276 and determine whether any set mode 1/2 before ID9/10 LoadImage calls. Also inspect 30310/30350 diagnostic formatting body for any indirect output side effects.
 
+
+
+## 2026-12-13 handoff — ID9/ID10 startup RECT validation mode is zero
+
+- Verified parent `main`: 440ad44d8d4cce6cc83e751b07df2068d5afef95.
+- In conditional startup path, `0x80012BE4` calls `0x80030D20` at 12BF4 (sets mode 5C276=0), then 31220 and 3109C, then 17070→16E6C.
+- In 16E6C, ID9 raw load 16FD4 → parser 16FDC; ID10 raw load 16FF0 → parser 16FF8. Both reach 31104 via 13560→31348 while mode remains zero. 3109C/its 33570 target only read/check mode. 30E94 is the only identified writer; no direct JAL or static literal function pointer to it found in the EXE.
+- Therefore validator's mode-1 and mode-2 branches are bypassed on this exact startup path. 32940's separate width/height clamp remains active.
+- Next: trace final 32940 clamping against actual ID9/10 rectangle dimensions and runtime max-width/max-height values; inspect function 30310/30350 diagnostic formatter only if another path can enter the error branch. Then continue final P2 bank selector/packet submission chain.
+

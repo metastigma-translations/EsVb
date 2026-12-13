@@ -5339,3 +5339,14 @@ The previous open item concerning the writer of `0x8006BCA8` is closed by the or
 - Validation mode byte `0x8005C276) remains zero after this initializer. Therefore `0x80031104) does not take its mode-1 bounds branch or mode-2 error branch immediately after this initialization.
 - **Open:** later writers of `0x8005C276` and exact order relative to ID9/10 LoadImage calls; do not extend the zero-mode result beyond the initializer.
 
+
+
+## 2026-12-13 checkpoint — startup ID9/ID10 LoadImage validator runs with mode zero
+
+- `0x80012BE4` calls `0x80030D20` at 0x80012BF4 before the nested resource loader. That initializes mode `0x8005C276=0).
+- It then calls `0x80031220` and `0x8003109C`; neither stores to mode. It calls `0x80017070), which enters `0x80016E6C).
+- ID9 is loaded raw at 0x80016FD4 and parsed at 0x80016FDC; ID10 at 0x80016FF0 and 0x80016FF8. Both paths reach `0x80031104` through `0x80013560 → 0x80031348`.
+- Within this path, 3109C and its static target 33570 only read/check mode; no mode write was found. The only identified writer is 30E94, with zero direct JAL callers and no static literal pointer reference in the EXE.
+- Therefore mode stays zero at both startup ID9/ID10 RECT validations: mode-1 bounds and mode-2 diagnostic branches are bypassed. The independent final handler 32940 size clamp remains active.
+- Scope only covers this exact startup path; future or other callers may run with a different mode.
+

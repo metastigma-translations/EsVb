@@ -1762,6 +1762,25 @@ When byte `[0x8005C276]` equals 1, the validator accepts only if:
 On failure it invokes `0x80030310` first with the diagnostic string at `0x80011E2C` and the literal operation label at `0x80011E68` ("LoadImage"); it then invokes the same callback with the formatted coordinate string at `0x80011E38` and RECT values. Mode 2 takes a separate diagnostic path using `0x80011E4C`; other modes skip this validator logic.
 
 
+
+## ID9/ID10 startup LoadImage calls occur while RECT validation mode remains zero
+
+**Confirmed call order**
+
+- Conditional reload routine `0x80012BE4` calls `0x80030D20` at `0x80012BF4). This initializes/clears the LoadImage state block, leaving mode byte `0x8005C276=0).
+- Before the resource loads, `0x80012BE4` calls `0x80031220` at `0x80012C20` and `0x8003109C` at `0x80012C28). The former invokes RECT validation `0x80031104` then the LoadImage dispatch; the latter reads the current mode and calls the static dispatch-structure method at `0x8005C22C+0x3C = 0x80033570`. Neither writes the mode byte.
+- The routine then calls `0x8001464C`, its CD/setup helpers, and `0x80017070` at `0x80012D40`.
+- `0x80017070` calls `0x80016E6C`. In `0x80016E6C), ID9 is raw-loaded at `0x80016FD4` and passed to `0x80013560` at `0x80016FDC`; ID10 is raw-loaded at `0x80016FF0` and passed to `0x80013560` at `0x80016FF8`. Both parsers invoke `0x80031348), which invokes `0x80031104` before queueing each LoadImage RECT.
+- `0x80016E6C` invokes `0x8003109C` between resource operations; that helper checks mode but does not store to `0x8005C276). The static target it calls (`0x80033570)) also has no write to the mode field in its full body.
+- The only identified code function that writes the mode byte is `0x80030E94` (`sb a0,0(v1)` where `v1=0x8005C276`). A full aligned direct-JAL scan of the original EXE found no direct caller of `0x80030E94`; a raw aligned-word scan found no static literal pointer to that function address.
+- After `0x80017070` returns, `0x80012BE4` calls `0x80030D20` again at `0x80012D48`, so the second initialization occurs after ID9/ID10 were already processed.
+
+**Conclusion scoped to this startup sequence**
+
+For ID9 and ID10 in this `0x80012BE4 → 0x80017070 → 0x80016E6C` path, `0x8005C276` remains zero from the pre-load `0x80030D20` initialization through both calls to `0x80031104). Consequently, the validator bypasses both its mode-1 coordinate/bounds checks and mode-2 diagnostic path for these startup RECTs. The final LoadImage handler `0x80032940` still applies its independent width/height clamp against `0x8005C278/0x8005C27A`; that separate behavior is not disabled by mode 0.
+
+**Boundary:** this does not prove that every later use of IDs9/10, or every other caller of `0x80013560`, runs with mode 0. The setter `0x80030E94` may be reached through an unobserved computed/indirect path outside the traced startup sequence.
+
 ## LoadImage mode/bounds initializer: initial validator mode is zero
 
 **Confirmed from the original boot EXE**
