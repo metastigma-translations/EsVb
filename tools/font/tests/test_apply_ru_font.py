@@ -276,7 +276,7 @@ class ProportionalRussianFontTests(unittest.TestCase):
                 )
 
     def test_punctuation_width_values_are_written_from_the_map(self):
-        punctuation_rows = [dict(row) for row in punctuation_rows]
+        punctuation_rows = [dict(row) for row in self.punctuation_rows]
         custom_widths = {"　": 7, "！": 11}
         for row in punctuation_rows:
             if row["char"] in custom_widths:
