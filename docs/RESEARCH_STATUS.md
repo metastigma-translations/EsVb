@@ -5981,3 +5981,10 @@ The previous open item concerning the writer of `0x8006BCA8` is closed by the or
 - Direct callees: 140×`0x80087518` and 1×`0x800926C8` (callsite `0x800924E0`, a0 = sign-extended selector in `$19`). 74 stores are all `sw 0x1258($18)` (70) or `sw 0x1258($21)` (4).
 - Retracted exploratory false path: `0x80092EE0` is not reachable within the callback's direct CFG; it is the computed event-command dispatch inside `0x80092E5C`, downstream of the separate updater call `0x800926C8`. Prior inflated CFG count was caused by return-delay-slot fallthrough and short-J target normalization error.
 - See RESOURCE120 technical analysis note. No source/game/font/translation files changed.
+
+## 2026-12-13 callback dispatch contract discrepancy (runtime activation unresolved)
+
+- Dispatcher `0x8001E880` loads S21 from outer child record +0x16 and uses it as a 0x40-byte callback-record index before `jalr 0x8001EA90`; callback is loaded from record+0x38 and userdata from +0x3C.
+- Registered callback `0x8008F40C` uses S21 as an address base for state offset +0x1258 before assigning it; its epilogue reads S21 from SP+0x24. Dispatcher instead saves S21 at SP+0x444 in a 0x458-byte frame and keeps that frame active at jalr.
+- This is a confirmed static calling-context mismatch **conditional on the callback record being dispatched**, not proof of runtime execution or a game defect.
+- Next: prove registration-to-iteration reachability and active-state gating. Full addresses in RESOURCE120 technical analysis note. No source/game/font/translation files changed.

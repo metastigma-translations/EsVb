@@ -10334,3 +10334,11 @@ Source: original PS-X EXE SHA-256 c36a188db515e05cbd86a70b61e787276edfdbcc234e57
 - 74 direct stores: 70×`sw 0x1258($18)`, 4×`sw 0x1258($21)`; no other displacement.
 - Correction: exploratory 8,101-node result and claim that event-dispatch `0x80092EE0` was in this callback's CFG were false due to falling through after JR delay slots and not normalizing short J targets. Correct graph ends at `0x80092510`; `0x80092EE0` is in the separate `0x80092E5C` command interpreter, downstream of the distinct updater call `0x800926C8`.
 - Exact method and evidence saved in technical note. Next: use the already-traced updater descendants and callback inventory to establish execution order before glyph calls; do not redo the 0x205A8–0x2077C or 0x1456 scans. No game/user assets changed.
+
+## 2026-12-13 callback contract discrepancy — unresolved, not yet a runtime-defect claim
+
+- EXE dispatcher `0x8001E880` sets `$s21 = lh[outer_record+0x16]` at `0x8001E944`; uses `$s21<<6` to select a 0x40-byte child record, reads callback +0x38/user data +0x3C, and calls `jalr` at `0x8001EA90`. It does not reassign S21 before that call.
+- Registered Resource-1 callback `0x8008F40C` uses incoming `$s21` as the base for `0x1258($s21)` at `0x8008F470/0x8008F48C` and three later read/write pairs; the connected callback path does not set S21 before these accesses.
+- Frame discrepancy: dispatcher keeps its 0x458-byte frame active and saved RA/S21 at +0x454/+0x444; callback epilogue reads RA/S21 from +0x2C/+0x24 and pops 0x30 bytes.
+- **Confirmed only as a static contract mismatch if this record is dispatched.** It is not yet proof that the callback executes in the user's scene or that the game is defective. Resolve child-record active/dispatch conditions and any alternate invocation path before drawing runtime conclusions.
+- Full evidence: `docs/RESOURCE120_MESSAGE_BLOCK_ANALYSIS_2026-12-13.md`. Next: establish whether record installed at `0x8007F56C` is actually reached by `0x8001E880` after setup. No game/user assets changed.

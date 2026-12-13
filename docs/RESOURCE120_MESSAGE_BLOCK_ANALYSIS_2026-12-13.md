@@ -554,3 +554,45 @@ An earlier exploratory walk incorrectly continued past the delay slot of `jr $ra
 With correct delay-slot and J-target handling, the callback's own direct CFG terminates at `0x80092510`. The table-dispatch instruction `0x80092EE0: jr $2` belongs to the separate command interpreter `0x80092E5C`; it is not inside this callback CFG. The callback has one direct call to `0x800926C8`, whose separately traced callee path performs the event update/command processing. Keep the caller's direct CFG and its callee's control flow separate.
 
 **Conclusion boundary:** this validates the direct callback body and confirms its sole event-update handoff. It does not replace the already documented analysis of `0x800926C8` descendants, nor does static CFG alone prove runtime scheduling order against a specific glyph draw. No executable, EPICA data, text, translation, font, atlas, BMP or metrics file was modified.
+
+## 2026-12-13 callback dispatch contract discrepancy — 0x8008F40C
+
+This compares only two already-mapped paths: the shared-context child callback dispatcher in the original EXE and the registered internal continuation in Resource 1.
+
+### What the dispatcher supplies
+
+Inside EXE function `0x8001E880`:
+
+- Prologue at `0x8001E880` allocates `0x458` bytes. It saves caller `$ra` at `sp+0x454` and caller `$s21` at `sp+0x444`.
+- At `0x8001E944`, it loads `$s21 = lh[outer_record+0x16]`.
+- `0x8001E950` shifts this value left six; `0x8001E95C` adds the child-record-array base, using `$s21` as the index for a 0x40-byte child record.
+- It gets the callback address from `[child_record+0x38]` at `0x8001EA7C` and user data from `[child_record+0x3C]` into `$a0` at `0x8001EA8C`.
+- It calls the nonzero callback pointer via `jalr $2` at `0x8001EA90`. There is no intervening reassignment of `$s21`; it still holds the record index when control reaches the callback.
+
+The registration at Resource-1 `0x8007F56C` stores callback pointer `0x8008F40C` with user data zero in this shared CTX child table.
+
+### What the internal continuation assumes/uses
+
+At callback entry `0x8008F40C`, the reachable path does not assign `$s21` before its first memory use:
+
+- `0x8008F470`: `lw $3,0x1258($21)`.
+- `0x8008F48C`: `sw $2,0x1258($21)`.
+- The same base register is used again at `0x80091C20/`0x80091C3C`, `0x80091D34/`0x80091D50`, and `0x80091E40/`0x80091E5C`.
+- The only write to `$s21` in the connected callback region is the restore at `0x800924F4`, `lw $21,0x24($sp)`. It occurs in the epilogue, after all four state-word accesses using `$s21`.
+
+Thus the callback body treats the incoming `$s21` as an address base, whereas the dispatcher has just set it to a child-record index. The values have different roles and are not reconciled by an instruction in the callback's entry path before those accesses.
+
+### Stack-frame/return-address mismatch
+
+- Dispatcher frame: `sp -= 0x458`; saved RA at `sp+0x454`, saved S21 at `sp+0x444`.
+- At `0x8001EA90`, the dispatcher makes the `jalr` with that frame still active; there is no stack-pointer rebase before the call.
+- Callback common epilogue: loads RA from `sp+0x2C` at `0x800924EC`, S21 from `sp+0x24` at `0x800924F4`, then adds `0x30` to SP at `0x8009250C` and executes `jr $ra` at `0x80092510`.
+- In the dispatcher path from prologue to `jalr`, no store establishes callback-style saved RA/S21 values at `sp+0x2C/sp+0x24`; its own saves are at `+0x454/+0x444`.
+
+### Evidence boundary
+
+**Confirmed static discrepancy:** if this nonzero callback record is traversed by the `0x8001E880` dispatcher, the callback is entered with `$s21` as a child-record index and the dispatcher's 0x458-byte frame still active; the callback's reachable body uses `$s21` as an address base and its epilogue expects a 0x30-byte frame with RA/S21 saved at different offsets.
+
+**Not concluded:** this does not establish that the callback record is active/reached in the user's specific scene, that the call necessarily executes in the observed runtime state, or whether another untraced setup/dispatch route supplies a compatible stack/register context. Do not call this a confirmed game defect or infer that the callback corrupts memory until its active-state/dispatch condition is resolved.
+
+Next: prove when the shared-CTX child table is traversed after registration `0x8007F56C`, identify whether this specific record is included in the `0x8001E880` iteration, and establish the actual dynamic entry path (including any state gate outside the callback body). Keep this separate from the already completed 0x205A8–0x2077C and 0x1456 audits. No EXE, EPICA, text, glyph, atlas, BMP, metrics or translation data changed.
