@@ -4086,7 +4086,7 @@ This extends the corrected state-table finding: although state 7 does not dispat
 
 This supersedes the earlier hypothesis that the selector toggle in `0x80012DE0` depends on the return value of `0x8003109C`.
 
-- At `0x80012D98`, `a0=0). The call `0x8003109C` occurs at `0x80012DA0`; its delay slot at `0x80012DA4` stores the pre-call `v0` value to `0x80063AC0`. It does **not** store the DrawSync return to `0x80063ABC).
+- At `0x80012D98`, `a0=0). The call `0x8003109C` occurs at `0x80012DA0`; its delay slot at `0x80012DA4` stores the pre-call `v0` value to `0x80063AC0`. It does **not** store the DrawSync return to `0x80063ABC`.
 - At `0x80012DA8`, `a0=1). `0x80012DB0` copies this literal into `v0`. The call `0x80041F10` is at `0x80012DB4`; its delay slot `0x80012DB8` stores that already-loaded constant `1` to halfword `0x80063ABC`.
 - At `0x80012DCC`, the result of the following `0x80041F10` call is stored to `0x80063AC4`. At `0x80012DD0`, code reloads `0x80063ABC`; since the immediately preceding delay-slot store set it to 1, the comparison at `0x80012DD8` is satisfied and `0x80012DE0` calls toggle helper `0x800345F0`.
 - After the toggle, `0x80012DF0` calls input-record dispatcher `0x80012E94`; its delay slot `0x80012DF4` clears `0x80063ABC` back to zero.
@@ -4445,7 +4445,7 @@ The previous statement that the pre-store helpers have no relevant indirect call
 This supersedes the earlier wording in the Timer-2/shared-latch checkpoint that said `0x80063ABC` is cleared only after `0x80012E94` returns.
 
 - `0x80012DF0` is `jal 0x80012E94`; the instruction at `0x80012DF4` is its **delay slot** (`sh zero,0x3ABC(s0)`). Under MIPS control-transfer semantics, this store executes before the callee `0x80012E94` begins. Therefore the queue `0x80063A10` is dispatched only after the transient latch has already been cleared.
-- Likewise, in Timer-2 callback `0x80013B18`, `0x80013B3C` is `jal 0x80043064` and `0x80013B40` is its delay-slot store clearing `0x80063ABC). The callback clears the latch before entering the updater traversal, not after the traversal returns.
+- Likewise, in Timer-2 callback `0x80013B18`, `0x80013B3C` is `jal 0x80043064` and `0x80013B40` is its delay-slot store clearing `0x80063ABC`. The callback clears the latch before entering the updater traversal, not after the traversal returns.
 - Thus the queue callback bodies run outside this particular `ABC=1` interval. Their LoadImage/GPU waits, including `0x80032F10`'s temporary I_MASK critical section, cannot extend or protect the latch window in `0x80012D80`.
 - **Correct latch interval:** it starts when `0x80012DB8` stores literal 1 and ends when `0x80012DF4` executes as the delay slot before `0x80012E94`. The only mainline read/test is `0x80012DD0/0x80012DD8`; the mainline toggle is `0x80012DE0).
 - A Timer-2 interrupt during that short interval remains a possible race:
@@ -4524,7 +4524,7 @@ This supersedes the earlier wording in the Timer-2/shared-latch checkpoint that 
 - `0x80019B7C` calls setup `0x80017530` at `0x80019B8C`.
 - Setup unconditionally calls `0x80016144` at `0x80017548`; `0x80016144` unconditionally calls selector helper `0x800345F0` at `0x80016208`. This is one confirmed pre-loop toggle call.
 - Setup installs CPU IRQ0 wrapper `0x80047704` through `0x80013C0C → 0x80047494(1)` at `0x80017648`. The wrapper chains saved handler `0x80042918` and callback `0x80013B18` from `0x80062FA0`.
-- Do not confuse the end of `0x80017530` (`0x800176A8`) with cleanup. The restore function is separate `0x800176AC), called at wait-loop exit by `0x80019C4C) only after object+`0x19E == 1` (load at `0x80019C2C`, branch at `0x80019C34`). It calls `0x80013F40` at `0x80017784`, which reaches `0x80044854` and reinstalls the previous IRQ0 handler saved at `0x80062FA4`. Thus the callback remains installed through the incomplete-dispatch retry passes.
+- Do not confuse the end of `0x80017530` (`0x800176A8`) with cleanup. The restore function is separate `0x800176AC`, called at wait-loop exit by `0x80019C4C` only after object+`0x19E == 1` (load at `0x80019C2C`, branch at `0x80019C34`). It calls `0x80013F40` at `0x80017784`, which reaches `0x80044854` and reinstalls the previous IRQ0 handler saved at `0x80062FA4`. Thus the callback remains installed through the incomplete-dispatch retry passes.
 - VBlank/IRQ0 callback `0x80013B18` reads latch `0x80063ABC` at `0x80013B24`; when set it calls `0x800345F0` at `0x80013B34`, then clears the latch in delay slot `0x80013B40` before `0x80043064`. It can therefore interleave with each mainline `0x80012D80` latch window; no actual interrupt landing or final parity is claimed.
 - Mainline refresh count remains 33 passes at state-35 write and 34 at first state-35 handler entry. Including the pre-loop `17548 → 16144 → 16208` call gives a no-interrupt baseline of 34 direct selector-toggle calls at state-35 write and 35 at first handler entry, provided each refresh call reaches its `0x80012DE0` branch. The callback can change the number/order, and calls are relative to the selector at entry to `0x80017530`.
 - `0x80029058 → 0x80016144 → 0x80016208` is post-loop and excluded. `0x80017A08/0x80017C28` are on separate `0x8001B5DC → 0x80017098 → 0x80017974` path; they are not added without proof that this path feeds the current wait invocation.
