@@ -6104,3 +6104,9 @@ Reason: ADDIU sign-extends the low 16-bit immediate. Function prologues/epilogue
 - The previous apparent callback writers/re-entry paths at 0x8008F40C/0x8008D69C/0x80087B68 were wrong targets for those setter sites and are withdrawn.
 - Bounded conclusion: the patched initializer sets bias 1 and the corrected registered callback paths do not overwrite it. Exact value at a particular runtime draw remains unproven without runtime trace or exhaustive alias-aware proof.
 - See RESOURCE120 technical analysis note; no game/user assets changed.
+
+## 2026-12-13 callback 0x80076FD4 function-boundary correction
+
+- 0x80076FD4 returns at 0x80077168; its direct callees are 0x80033ED0, 0x80033DA0, 0x80033DE0, 0x80033DA0 and 0x80016448.
+- 0x80077170 is a separate function with a new prologue; the call to 0x800774AC at 0x80077214 belongs to that next per-slot setup/producer routine, not callback 76FD4.
+- Retract earlier statements that 76FD4 calls 774AC or that this callback has a CTX-related 774AC descendant. Its bounded callback body has no CP932/event interpreter or CTX+0x2A write. See technical note.

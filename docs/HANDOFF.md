@@ -10470,3 +10470,9 @@ Source: original PS-X EXE SHA-256 c36a188db515e05cbd86a70b61e787276edfdbcc234e57
 - Correct callback targets are 0x80077B68, 0x8007D69C (two registrations), 0x8007F40C and 0x80076FD4. None of their inspected direct paths writes CTX+0x2A. The 77B68 path is ID7 ASCII + graphics; 7D69C/7F40C are object/packet updates; 76FD4's known 774AC/20814 descendant writes a child-record field +0x14, not the descriptor bias.
 - Therefore no currently identified registered-callback path overwrites the initialized glyph bias. Runtime value at a specific frame is not claimed without a dynamic trace or complete global alias-aware proof.
 - Full scope and remaining boundary in docs/RESOURCE120_MESSAGE_BLOCK_ANALYSIS_2026-12-13.md. No game/user assets changed.
+
+## 2026-12-13 correction — 0x800774AC is outside callback 0x80076FD4
+
+- Callback 0x80076FD4 returns at 0x80077168 (delay slot 0x8007716C). Its direct JAL targets are 0x80033ED0, 0x80033DA0, 0x80033DE0, 0x80033DA0 and 0x80016448.
+- A separate function starts at 0x80077170 with a new 0x28-byte prologue; its call to 0x800774AC at 0x80077214 is not a callback descendant.
+- Retract the statements that 76FD4 calls 774AC or has that CTX-related descendant. Full function boundary evidence in RESOURCE120 technical analysis note.

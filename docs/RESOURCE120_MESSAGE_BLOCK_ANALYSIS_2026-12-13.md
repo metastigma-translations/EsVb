@@ -1042,3 +1042,21 @@ The callback map has now been corrected using signed ADDIU, and the actual callb
 **Not claimed:** this does not prove a dynamic runtime value for every frame or exclude every possible write through an unexamined pointer alias in unrelated code. The static result is that the verified initializer sets 1 and the corrected registered callback set does not provide a later glyph-bias writer. To prove the exact value at a particular combat glyph call would require a runtime trace or a complete global alias-aware store proof; no such runtime trace is available here.
 
 No EXE, Resource-1, EPICA, text, translation, font BMP, atlas or metrics data changed.
+
+
+## 2026-12-13 function-boundary correction — 0x800774AC belongs to 0x80077170, not callback 0x80076FD4
+
+The previous callback summary incorrectly included the call to 0x800774AC in the body of callback 0x80076FD4. A callback-only disassembly and the full adjacent slice establish the exact boundary:
+
+- Callback 0x80076FD4 begins with its 0x30-byte prologue and executes through its common epilogue.
+- It restores RA and callee-saved registers, adds 0x30 to SP at 0x80077164, and returns with `jr $ra` at 0x80077168 (delay slot 0x8007716C).
+- Its complete direct JAL target list before that return is: 0x80033ED0 (callsite 0x80077038), 0x80033DA0 (0x80077048), 0x80033DE0 (0x800770F4), 0x80033DA0 (0x80077130), and 0x80016448 (0x80077140).
+- A separate function begins at 0x80077170 with a new 0x28-byte stack prologue. The call to 0x800774AC is at 0x80077214, inside this following function, not inside callback 0x80076FD4.
+
+**Retractions:** withdraw both statements that callback 0x80076FD4 conditionally calls 0x800774AC and that its only CTX-related descendant is 0x800774AC. Those statements crossed the 0x80077168/0x80077170 function boundary. The 0x800774AC path belongs to the subsequent per-slot setup/producer function 0x80077170.
+
+**Corrected callback conclusion:** the actual 0x80076FD4 callback's direct calls are graphics/object helpers only. It has no direct call to 0x800774AC, the CP932 parser, the event-text wrapper, or the event-command updater; no direct CTX+0x2A write is present in its bounded body. The separate 0x80077170 routine remains the previously studied per-slot producer and is not part of callback execution.
+
+This also corrects the earlier callback-callgraph summary: 0x80076FD4 direct list is 33ED0, 33DA0, 33DE0, 33DA0, 16448 — without 774AC.
+
+No game binary, EPICA resources, text, translations, font BMP, atlas, metrics CSV or executable was modified.
