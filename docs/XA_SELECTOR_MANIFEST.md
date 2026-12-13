@@ -4209,6 +4209,26 @@ The earlier wording that described a pointer read from record+4 was incorrect. T
 - Therefore 0x8006D344 sets a0 = [base+4]+0x3C = base+0x50 on every pass; a1 is each successive record. It calls 0x80033DA0 five times, inserting those five records, one at a time, into the **same link head at base+0x50**.
 - This is consistent with a PS1 DMA/ordering-table packet chain. The precise submission/consumer of this newly built list remains to be traced; do not infer draw order or high-level object names yet.
 
+#### Confirmed — list-mode handler 0x80032E74 starts GPU channel-2 linked-list DMA
+
+Original PS-X EXE initialized words at file offsets 0x4CB7C–0x4CB88 provide the hardware register pointers used by the handler:
+
+- 0x8005C37C = 0x1F801814 (GPU GP1 control port);
+- 0x8005C380 = 0x1F8010A0 (DMA channel 2 MADR);
+- 0x8005C384 = 0x1F8010A4 (DMA channel 2 BCR);
+- 0x8005C388 = 0x1F8010A8 (DMA channel 2 CHCR).
+
+The list callback at 0x80032E74 performs four direct stores in this order:
+
+1. 0x04000002 to *(0x8005C37C) = GP1 0x1F801814;
+2. a0 (the linked-list head passed from Resource-2) to *(0x8005C380) = DMA2 MADR;
+3. 0 to *(0x8005C384) = DMA2 BCR;
+4. 0x01000401 to *(0x8005C388) = DMA2 CHCR, which starts the transfer using this linked-list head.
+
+This closes the hardware handoff: Resource-2's five 0x28-byte packet nodes plus the per-index descriptor node are linked at the head at selected_block+0x50, passed through 0x80032F10 list-mode to callback 0x80032E74, and then used as the DMA2 linked-list source.
+
+**Boundary:** the register writes and addresses are directly confirmed from the executable bytes and callback body. Exact GP1/CHCR bitfield names and the GPU-side packet opcodes/visual meaning remain separate interpretation work; no P2 texture-depth or CBA conclusion follows from this DMA-list proof.
+
 #### Confirmed — backend table selects separate list and direct-RECT handlers
 
 The original PS-X EXE dispatch structure at file offset 0x4CA2C (runtime base 0x8005C22C) contains:

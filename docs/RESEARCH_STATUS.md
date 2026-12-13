@@ -5716,3 +5716,12 @@ The previous open item concerning the writer of `0x8006BCA8` is closed by the or
 - Ordinary 0x80031348 LoadImage RECT path calls same scheduler with a0=0x80032940, a1=RECT*, a2=8, a3=image data.
 - This proves separate callbacks inside the same scheduler: list-mode handler 0x80032E74, direct RECT handler 0x80032940. Next decode 0x80032E74 and its downstream DMA/GPU/queue effects.
 
+
+
+## 2026-12-13 checkpoint — Resource-2 list-mode callback directly starts GPU DMA channel 2
+
+- **Confirmed hardware pointers from original EXE data:** 0x8005C37C→0x1F801814 (GP1); 0x8005C380→0x1F8010A0 (DMA2 MADR); 0x8005C384→0x1F8010A4 (DMA2 BCR); 0x8005C388→0x1F8010A8 (DMA2 CHCR).
+- **Confirmed callback writes:** 0x80032E74 writes 0x04000002 to GP1, the Resource-2 list head to MADR, zero to BCR, and 0x01000401 to CHCR.
+- Therefore the chain 0x8006D344 (five packet nodes) + 0x8006D42C/0x80034318 (additional 16-byte descriptor) → [block+0x10] head → 0x80031690 → 0x80032F10 list-mode → 0x80032E74 directly starts GPU DMA channel 2 from that linked list.
+- **Open:** exact bitfield/command interpretation and packet opcodes; this result alone does not determine P2 pixel depth, CBA, or TPAGE.
+

@@ -10022,3 +10022,12 @@ Local full-original integration was also rerun: one variable-length ID482 string
 - Resource-2 list mode enters scheduler as 0x80032F10(0x80032E74,list_head,0,0). Direct LoadImage uses 0x80032F10(0x80032940,RECT*,8,image_data).
 - Next exact task: disassemble 0x80032E74 and callees to determine how the inserted tag chain is consumed and submitted; do not conflate with 0x80032940 RECT upload path.
 
+
+
+## 2026-12-13 handoff — Resource-2 packet list reaches GPU DMA2 registers
+
+- Verified parent main: 24162b03521048712ebf960692e60b2580512300.
+- Register pointers from original PS-X EXE: global 0x8005C37C=1F801814 (GP1); 0x8005C380=1F8010A0 (DMA2 MADR); 0x8005C384=1F8010A4 (DMA2 BCR); 0x8005C388=1F8010A8 (DMA2 CHCR).
+- List-mode callback 0x80032E74 writes GP1=0x04000002; MADR=list_head; BCR=0; CHCR=0x01000401. This launches the linked list built by Resource-2 at block+0x50.
+- Next: verify GP1 DMA-direction and CHCR linked-list bit semantics against PS1 hardware docs, then decode the DMA packet/tag and GP0 command fields in the five 0x28-byte nodes and descriptor. Keep pixel depth/CBA/TPAGE independent.
+
