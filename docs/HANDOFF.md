@@ -10383,3 +10383,11 @@ Source: original PS-X EXE SHA-256 c36a188db515e05cbd86a70b61e787276edfdbcc234e57
 - Thus this helper cannot unlink or replace callbacks between `0x8001C480) and `0x8001E880).
 - See technical note `docs/RESOURCE120_MESSAGE_BLOCK_ANALYSIS_2026-12-13.md`.
 - Next: check remaining post-state helpers `0x80076AFC` and `0x800763E0` only for event CTX allocation/list mutations. No game/user assets changed.
+
+## 2026-12-13 checkpoint — 0x80076AFC can conditionally remove a CTX-associated list entry
+
+- Resource-1 0x80076AFC loads G=*(0x80066628), sets R=G+0x21F0, CTX=G+0x142C, then iterates six records with stride 0x348.
+- When a record's +0x2B8 == 3 and the associated extent checks pass, it calls the previously analyzed 0x800205E0 with a0=s16[record+0x2C0], a1=CTX (call at 0x80076D40, delay slot 0x80076D44).
+- This is an actual pre-refresh CTX-list removal/compaction operation, but the +0x2C0 index has not yet been proven to be the same namespace as callback indices returned by 0x8001FE88. Do not claim it removes callback 0x8008F40C without that alias proof.
+- Full branch/evidence boundary in docs/RESOURCE120_MESSAGE_BLOCK_ANALYSIS_2026-12-13.md.
+- Next: trace writers of the six +0x2C0 fields; screen 0x800763E0 for any further CTX/list side effects. Analysis only; no binaries/assets changed.

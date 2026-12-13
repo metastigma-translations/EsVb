@@ -754,3 +754,37 @@ This finding is strictly limited to `0x80019DAC`; it does not claim that every p
 **Next:** classify the remaining post-state helpers `0x80076AFC` and `0x800763E0` only for writes/calls that can affect CTX allocation, list metadata, active links, or callback pointers. Do not redo the callback allocator/dispatcher disassembly. Keep the `0x8008F40C` internal-entry ABI mismatch as a separate issue.
 
 No game binary, EPICA payload, text, font, glyph BMP, atlas, metrics CSV or translation data changed.
+
+
+## 2026-12-13 post-state helper — 0x80076AFC submits conditional CTX-list removal
+
+Original Resource-1 overlay is loaded at runtime base 0x8006BDB8.
+
+The helper at Resource-1 VA 0x80076AFC was disassembled from its entry through its body (return at 0x80076FCC).
+
+### State/record addressing
+
+- 0x80076B08: loads global state G=*(0x80066628).
+- 0x80076B34: forms the first record base R=G+0x21F0.
+- 0x80076B38: forms the shared event text context CTX=G+0x142C.
+- The outer loop advances R by 0x348 at 0x80076D54 and runs six iterations (loop bound check at 0x80076D5C).
+
+### Conditional removal call
+
+For a record whose state halfword R+0x2B8 equals 3 (branch at 0x80076C94–0x80076CA0), the function performs the associated geometry/extent checks. When those checks take the removal branch:
+
+- 0x80076D3C: loads signed halfword R+0x2C0 into a0.
+- 0x80076D40: calls the already separately analyzed base helper 0x800205E0.
+- Delay slot 0x80076D44: supplies a1=CTX=G+0x142C.
+
+The call is reached only on this state-3/extent condition; it is not unconditional for all six records. The helper's previously documented contract is a list-entry removal/compaction operation with an active-count decrement. Its 0x205A8–0x2077C implementation is not re-disassembled here.
+
+### What this proves / does not prove
+
+**Confirmed:** before the later 0x8001E880 callback refresh in the surrounding outer loop, 0x80076AFC can request removal of a selected CTX-associated list entry, with the selected index taken from one of six state records at G+0x21F0 + i*0x348 + 0x2C0.
+
+**Not yet proved:** that this per-record index is the same index namespace as the callback slot index returned by 0x8001FE88; that any of these six records stores the index of callback 0x8008F40C; or that the condition is true in the user's combat-message scene. Therefore this is a real intervening list-removal path, but not yet proof that it removes the specific registered callback.
+
+Next: trace producers/writers of the six R+0x2C0 fields and compare their values/ownership to child indices returned by 0x8001FE88. Separately screen 0x800763E0 for direct writes or calls affecting the same CTX/list. Do not revisit the allocator/dispatcher or re-disassemble 0x800205E0.
+
+No base EXE, Resource-1 bytes, EPICA resources, text, translations, font BMP, atlas, or metrics CSV changed.

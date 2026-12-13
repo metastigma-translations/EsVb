@@ -6022,3 +6022,11 @@ The previous open item concerning the writer of `0x8006BCA8` is closed by the or
 - Complete function `0x80019DAC–0x8001A15C`: direct stores only at state offsets `+0x190`, `+0x70`, `+0x72`, `+0x1254`, `+0x5C`, `+0x186`, `+0x188`, `+0x16A`, `+0x74), and `+0x68); no JAL/JALR and return at `0x8001A158`.
 - No direct change to shared event CTX child metadata, callback list links or slot callback/data fields. Therefore it is not an intervening unlink/replace operation.
 - Remaining post-state helpers to screen: `0x80076AFC), `0x800763E0). Full details in Resource120 technical note.
+
+## 2026-12-13 pre-refresh CTX-list removal path found in 0x80076AFC
+
+- Resource-1 helper 0x80076AFC loops six records from G+0x21F0, stride 0x348, with CTX=G+0x142C.
+- If a record is in state 3 (record+0x2B8) and its extent checks pass, it calls 0x800205E0(record+0x2C0, CTX) at 0x80076D40 (delay-slot a1 at 0x80076D44).
+- The previously analyzed 0x800205E0 contract removes/compacts a CTX-associated list entry. This happens before the later callback refresh.
+- Open: whether record+0x2C0 is the same index namespace and actual slot as a callback created by 0x8001FE88; no claim that it removes callback 0x8008F40C. Next trace producers of these six index fields and screen 0x800763E0.
+- See RESOURCE120 technical analysis note. No source or user assets changed.
