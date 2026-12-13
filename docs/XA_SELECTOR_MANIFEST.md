@@ -4185,6 +4185,22 @@ The three direct callees used by the state-35 overlay save/restore path have bee
 
 
 
+#### Additional active Resource-2 entry — boot loader 0x80029B2C enters overlay function 0x8006CF94
+
+- A separate base-EXE function around runtime VA 0x80029B04 does not use the 0x80015DE0 dispatch table. It loads Resource ID2 directly at:
+  - 0x80029B24: a0=2;
+  - 0x80029B28: a1=*(s19), the caller-owned resource/overlay destination;
+  - 0x80029B2C: JAL 0x80014748, compressed-resource loader.
+- Immediately after the loader returns, 0x80029B34 directly calls runtime VA 0x8006CF94 in the now-loaded Resource-2 overlay.
+- The return value is saved in s17 at 0x80029B3C. The caller branches on it:
+  - result 1 takes the successful/continuation path;
+  - result 2 invokes base helper 0x8002A808 with a0=*(0x800666E0), a1=2, then returns to the loop;
+  - other non-1 results follow the alternate state/continuation path and can also re-enter the loop.
+- The back-edge at 0x80029B74 returns to 0x80029B28 while the secondary result in s16 is not 1. Once the loop exits, it calls 0x80016144 at 0x80029B7C and helper 0x800275A4 at 0x80029B88.
+- A second independent Resource-2 load occurs at 0x80029B9C (a0=0, a1=*(s19)), followed by a direct call to overlay VA 0x80077514 at 0x80029BA4. 0x80077514 disassembles as a branch/dispatch table region rather than a conventional function prologue; its exact calling convention/role is Open.
+- Therefore Resource 2 is **not globally unreachable** despite slot 3 of the 0x80015DE0 table being unselected by its current selector stub. The base path at 0x80029B2C is an independent confirmed load/entry route.
+- **Open:** which outer state/event invokes the 0x80029B04 owner function, the internal overlay dispatch from 0x8006CF94, and whether that route reaches the 0x8006C244 stream-object initializer.
+
 #### Dispatcher correction — the Resource-2 handler at table slot 3 is not selected by this base call
 
 - The handler pointer table is at 0x800101D4; the first four entries in original PS-X EXE initialized data are:

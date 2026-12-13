@@ -9934,3 +9934,13 @@ Local full-original integration was also rerun: one variable-length ID482 string
 - Table 0x800101D4: slot0=0x80015E30; slot3=0x80015E4C. Dispatcher 0x80015DE0 calls 0x80013AD4, which is jr ra plus delay-slot move v0,zero; result is selector 0. Therefore this call enters slot0 / Resource3. Slot3 / Resource2 code is not reached by this dispatcher with the current base image.
 - This is not a global Resource2-unreachable claim. Next: scan all boot and overlay loader callsites for ID2, and all direct/indirect call entries to Resource2 functions, especially 0x8006C6D0 / 0x8006C244. Keep overlay-specific meaning of 0x8006C270.
 
+
+
+## 2026-12-13 handoff — Resource-2 independent loader entry found
+
+- Verified parent main: a25a145e52244cd75202478c8836abc899241c64.
+- Base EXE 0x80029B2C loads EPICA ID2 through 0x80014748; 0x80029B34 directly calls Resource-2 0x8006CF94. Its return code controls a retry/state loop: code2 routes through 0x8002A808 then reloads; code1 exits to 0x80016144 and 0x800275A4.
+- A second ID2 load is at 0x80029B9C; it then calls 0x80077514, which is a dispatch-table-like region, role/calling convention still Open.
+- This is independent of 0x80015DE0 table slot3 (that specific dispatcher call still selects slot0 because 0x80013AD4 returns zero).
+- Next exact task: disassemble Resource-2 0x8006CF94 through its switch table, identify the 0x80077514 table consumer/entry map and follow indirect dispatch to 0x8006C6D0 / 0x8006C244. Do not redo P2 or EPICA resource inventories.
+

@@ -5637,3 +5637,13 @@ The previous open item concerning the writer of `0x8006BCA8` is closed by the or
 - This call dispatches slot0 / Resource3, not slot3 / Resource2. The previously documented slot3 code remains present, but that code is not reached through this particular static dispatch invocation.
 - **Scope:** other ID2 load/call routes remain possible; scan other boot/overlay loader sites before claiming Resource2 unreachable.
 
+
+
+## 2026-12-13 checkpoint — Resource 2 is loaded through a second base-EXE path
+
+- **Confirmed:** base runtime 0x80029B2C calls compressed-resource loader 0x80014748 with resource ID2 and caller-provided destination pointer from s19. Immediately after load, 0x80029B34 calls Resource-2 runtime entry 0x8006CF94.
+- The return value drives a state loop: result 2 invokes 0x8002A808 and returns to the load loop; other non-1 outcomes can re-enter; result 1 exits the loop and proceeds through 0x80016144 / 0x800275A4.
+- A second ID2 load occurs at 0x80029B9C and then calls Resource-2 VA 0x80077514; this target looks like a branch/dispatch table region, and its convention remains Open.
+- This proves the Resource-2 overlay is reachable through a distinct route, despite slot3 being unselected by the current 0x80015DE0 / 0x80013AD4 dispatch path.
+- Next: trace the outer state/event owner of 0x80029B04 and the internal dispatch/table in overlay 2 beginning at 0x8006CF94; establish whether that chain reaches 0x8006C244 / 0x80081A18.
+
