@@ -6212,3 +6212,11 @@ Reason: ADDIU sign-extends the low 16-bit immediate. Function prologues/epilogue
 - **Confirmed follow-on:** while +0x16 is nonzero, the routine subtracts child+0x0E from child+0x12 and stores the remainder, then decrements event+0x16. If the post-decrement value remains nonzero it returns status 1; when it reaches zero it clears event+0x14.
 - **Confirmed initialization:** if event+0x12 is -1, the routine clears event+0x14/+0x16 and sets event+0x12 from selected child+0x02. Resource-1 setup sets event+0x10 to 8 for both event objects at `0x80092840`; that value is copied into +0x16 when the threshold branch is taken.
 - **Open semantics:** the comparison is proven, but names/roles of event+0x0C/+0x10 and child+0x02/+0x0E/+0x12 are not assigned. Next trace producers of only these exact source fields through the established child-record pointer. Full instruction evidence in `docs/RESOURCE120_MESSAGE_BLOCK_ANALYSIS_2026-12-13.md`.
+
+
+## 2026-12-14 event-object+0x12 parser-progress cursor resolved
+
+- **Confirmed:** on return from `0x8001F1CC`, `0x800201D4` adds the ordinary-glyph count to event-object+0x12 and stores it at `0x800204E8`.
+- **Confirmed:** it computes child-record+0x02 + child-record+0x06 and, when event-object+0x12 is not below that upper bound, resets event-object+0x12 to child-record+0x02 at `0x80020510`. First-use initialization also sets event-object+0x12 from child+0x02 when the prior value is -1.
+- **Conclusion boundary:** event-object+0x12 is a bounded parser-progress/index cursor; it is not pixel width. The child-record+0x12 used in the separate +0x16 threshold comparison is a different field at a different base. Do not assign page/line/frame semantics yet.
+- Full addresses in `docs/RESOURCE120_MESSAGE_BLOCK_ANALYSIS_2026-12-13.md`. Analysis only; no binary or user asset changes.
