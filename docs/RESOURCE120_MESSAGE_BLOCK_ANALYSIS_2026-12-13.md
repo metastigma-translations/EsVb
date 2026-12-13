@@ -1545,3 +1545,43 @@ Both offsets lie inside the freshly allocated `0x9B164)-byte state block. Theref
 **Not claimed:** this does not assert that these fields remain zero through every subsequent initialization/update function. The already-established `0x800201D4` threshold branch can later copy event-object+0x10 into +0x16; any other later alias write is not ruled out merely by the allocation baseline. Treat this finding as an initial-state proof only.
 
 No executable, Resource-1/2/3/0 overlay, EPICA, text, translation, font BMP, atlas, or user metrics data was modified.
+
+
+## 2026-12-14 vertical-coordinate interpretation of the event+0x0C threshold
+
+The existing, user-reviewed wrapper evidence assigns a precise role to child-record +0x0E without reopening the excluded implementation range:
+
+- Fresh-text wrapper `0x80020050` loads child+0x0A into descriptor Y (CTX+0x1A) at `0x800200A4), then stores the parser's resulting CTX Y back to child+0x0E at `0x80020140`.
+- Continuing-text wrapper `0x800201D4` resumes by loading child+0x0E into CTX+0x1A at `0x8002043C`, and commits the resulting Y back to the same child+0x0E field at `0x80020528`.
+
+**Confirmed field role:** for the text child records used by these wrappers, child+0x0E is the saved Y coordinate of the text pen. This is supported by its explicit transfer to/from CTX+0x1A, the descriptor's Y field.
+
+The separate event-object+0x16 threshold therefore has the structural form:
+
+`saved_text_Y + child[+0x12] > event[+0x0C]`
+
+with signed halfword comparison. This is not a glyph-X-advance comparison.
+
+### Matched initial vertical offsets
+
+The existing Resource-1 setup findings provide these per-slot values:
+- Event slot 0: descriptor initial Y = `0x13`; event-object+0x0C = `0x42`.
+- Event slot 1: descriptor initial Y = `0xB4`; event-object+0x0C = `0xE3`.
+
+Both differences are identical:
+- `0x42 - 0x13 = 0x2F` (47);
+- `0xE3 - 0xB4 = 0x2F` (47).
+
+**Inferred, not Confirmed:** event-object+0x0C is likely a per-slot Y threshold/boundary offset 47 pixels below the corresponding initial text Y. The exact stored constants and arithmetic are confirmed; assigning the semantic label “bottom edge”, “line limit”, or “box height” requires tracing the producer/consumer meaning of child+0x12 and the event layout. Keep the label open.
+
+### Consequence
+
+The +0x16 gate is tied to vertical text-progress state, not the ordinary glyph advance:
+- ordinary character advance changes CTX X by ID5 metric + CTX bias;
+- child+0x0E stores the continuing text Y coordinate;
+- child+0x12 supplies an additional signed halfword in the vertical threshold comparison;
+- event+0x16 loads the event's configured +0x10 value (8) when that threshold is crossed, then gates subsequent parser invocations through early return.
+
+No attempt was made to identify the producer of child+0x12 inside the user-excluded `0x800205A8–0x8002077C` range. The known zeroing helper `0x8008690C` belongs to the different descriptor root `state+0x240` and is not used as evidence for Resource120.
+
+No executable, overlay, EPICA, text, translation, font BMP, atlas, or user metrics data was modified.
