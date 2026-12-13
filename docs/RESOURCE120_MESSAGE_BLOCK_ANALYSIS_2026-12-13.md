@@ -212,3 +212,23 @@ The earlier wording that called 0x8009430C a separate helper entry is corrected.
 Next: trace how word[slot+4] obtains its text context pointer, how that context's +0x2A field is initialized, and whether any later writer modifies it before the parser call. Analyze only.
 
 No game binary, EPICA payload, text bank, translations, font BMP, glyph map, atlas, or user metrics CSV was modified.
+
+## 2026-12-13 confirmed text-context ownership — both event slots share state+0x142C
+
+Resource-1 setup function begins at `0x800927B8` and uses the state pointer loaded from global `0x80066628` into `$s17`.
+
+- At `0x800927F8`, it forms slot 0 at `state+0x14AC`.
+- At `0x800927FC`, it forms the render-context descriptor at `state+0x142C).
+- `0x80092810` stores the slot owner/descriptor pointer at slot0+0.
+- The delay slot of `jal 0x8001FE88` at `0x80092818` writes the context pointer to slot0+4.
+- The second event slot is formed at `0x80092878` as `state+0x14C4`.
+- `0x80092898` stores the same owner pointer in slot1+0.
+- The delay slot at `0x800928A0` writes the same `$s0=state+0x142C` pointer to slot1+4.
+
+Thus both event slots (24-byte stride) share one render context descriptor. The setup separately initializes the descriptor's X at +0x18 to 0 and Y at +0x1A (slot0 to 0x13, slot1 update later to 0xB4) before initializing their associated drawing records. The slot-specific text pointer remains at slot+0; the shared context pointer is at slot+4.
+
+This directly proves that the CP932 event string pointer stored by resolver `0x800942F8` in one of these slots is consumed with the common descriptor `state+0x142C`, not an unrelated font/UI context.
+
+**Still open:** the exact effective contents of descriptor `state+0x1456` (= context+0x2A) at the moment of each parser call, including any later writes after the two initializers `0x80017940 → 0x8001942C` and `0x800188EC → 0x8001942C`. The current tracked EXE patch changes the initializer's original zero store at `0x800194B0` to store the already loaded value 1, but the post-initialization write scan is still in progress.
+
+No game binary, resource, text, glyph, atlas, BMP, metrics or translation data changed.

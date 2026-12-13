@@ -5898,3 +5898,9 @@ The previous open item concerning the writer of `0x8006BCA8` is closed by the or
 - 0x80093E5C → 0x800201D4 → 0x8001F1CC → 0x8001EDF4 is the text consumer/glyph path. Resource120 messages use the ID5 proportional CP932 renderer, not ID7 fixed-six-pixel ASCII renderer.
 - Open: exact context+0x2A bias value/initializer for this event-message context, context wrap parameters and proof which game scene picks resource 120. See technical note for full instruction evidence.
 - Analysis only; no EXE, EPICA, text, translation, BMP, atlas or metrics changed. Aggregate percentages unchanged.
+
+## 2026-12-13 event context ownership confirmed
+
+- Both event slots `state+0x14AC` and `state+0x14C4` are initialized by Resource-1 setup `0x800927B8` with the same renderer-context pointer `state+0x142C` in slot+4 (stores at `0x80092818` and `0x800928A0`).
+- This proves the Resource120 event strings use the shared CP932 render context associated with these slots.
+- Open: effective `context+0x2A` bias during rendering; scan post-initialization writers. Full addresses in technical note.

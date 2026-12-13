@@ -10224,3 +10224,11 @@ Source: original PS-X EXE SHA-256 c36a188db515e05cbd86a70b61e787276edfdbcc234e57
 - 0x80093E5C calls 0x800201D4 for that slot. 0x800201D4 obtains the text context pointer from slot+4, prepares the string and calls 0x8001F1CC at 0x8002048C. The parser uses glyph helper 0x8001EDF4; advance formula is metric table + context bias +0x2A.
 - Thus Resource120 event messages do go through ID5/CP932, not ID7 ASCII. What remains unproved is the actual context+0x2A value for this path and its scene selection. Exact evidence saved in technical note.
 - Next: trace writer/initializer of the text-context pointer and its +0x2A field; no binary/font/translation edits.
+
+## 2026-12-13 checkpoint — event text slots share one render context
+
+- Resource-1 setup `0x800927B8` forms slot0 at `state+0x14AC` and shared context descriptor at `state+0x142C); `0x80092818` stores the descriptor in slot0+4.
+- It forms slot1 at `state+0x14C4`; `0x800928A0` stores the same `state+0x142C` pointer in slot1+4.
+- Thus both 24-byte event slots share the same CP932 render context. Per-message string pointer is at slot+0; context pointer at slot+4.
+- Context X/Y setup and exact code addresses documented in `docs/RESOURCE120_MESSAGE_BLOCK_ANALYSIS_2026-12-13.md`.
+- Next: prove the effective value of `state+0x1456` (context+0x2A) at parser invocation and rule out later writers. No game/font/user metrics data changed.
