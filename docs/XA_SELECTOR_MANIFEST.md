@@ -4421,13 +4421,13 @@ The previous statement that the pre-store helpers have no relevant indirect call
 - The helper first reads `0x8006819C` at `0x800345F4` to select the per-selector table entries used for its work.
 - After preparatory calls `0x800318CC` (`0x80034628`) and `0x80031004(1)` (`0x80034630`), it reads the selector **again** at `0x80034660`.
 - At `0x8003466C`, it computes `new_selector = (current_selector < 1)`. The store to `0x8006819C` is the delay-slot instruction at `0x80034678) of `jal 0x80034570` at `0x80034674). The value is therefore committed only after the second read and immediately before the callee begins.
-- The already-established Timer-2 callback `0x80013B18` invokes this exact same helper `0x800345F0`. There is no lock around the second read/store pair in the helper itself. The pre-store callees `0x800318CC` / `0x80031004` and their statically resolved helpers `0x800321BC), `0x8003244C), `0x800324E4), `0x8003257C), `0x80033D04), and `0x80032DFC` have no direct `0x800422AC` or COP0 Status write in their bodies. (The later `0x80031700 → 0x80032F10 → 0x800331C0` path may mask IRQs, but it begins after the selector store.)
-- **Inferred race outcomes if Timer-2 IRQ is serviced while ABC remains 1:**
+- The VBlank callback `0x80013B18` invokes this same helper on the state-35 path, but it does so from the forced wait inside `0x80012D80`, after the mainline has set ABC and before the mainline selector test. The theoretical second-read/store re-entry analysis below applies to other call paths, not to the serialized per-refresh state-35 route. The pre-store callees `0x800318CC` / `0x80031004` and their statically resolved helpers `0x800321BC), `0x8003244C), `0x800324E4), `0x8003257C), `0x80033D04), and `0x80032DFC` have no direct `0x800422AC` or COP0 Status write in their bodies. (The later `0x80031700 → 0x80032F10 → 0x800331C0` path may mask IRQs, but it begins after the selector store.)
+- **Historical RMW race cases for unrelated callers (not the serialized state-35 refresh route):**
   1. **Before the mainline second read at 0x80034660:** the callback can toggle first; the mainline then reads the callback's new value and toggles it again. The final selector can return to the original value.
   2. **After the mainline second read but before delay-slot store at 0x80034678:** the callback can toggle from the old value, then the mainline commits its stale pre-interrupt complement. The callback's selector write is overwritten; the final selector reflects only one net toggle from the original value.
   3. **After the mainline store at 0x80034678:** the callback reads the already-toggled selector and toggles it again. The final selector can return to the original value.
 - Therefore the previous simplified statement that an IRQ before/after the mainline branch yields only a fixed one-or-two-toggle parity is **superseded**. The final selector depends on the exact interruption point inside the non-atomic helper, not just the number of callback entries.
-- **Open:** whether Timer-2 actually pre-empts in any of these unmasked intervals on the target path, and whether the two pre-store helper calls have any runtime-selected indirect behavior beyond the statically traced targets. Do not assign a final selector value from static call counts alone.
+- **Open for other callers only:** whether another IRQ path can pre-empt these helper intervals; the state-35 refresh callback path itself is serialized by the `0x80062EE4` wait. Do not assign a final selector value from static call counts alone.
 
 ### Confirmed — selector-toggle helper contains a nested, bounded I_MASK critical section
 
@@ -4437,8 +4437,8 @@ The previous statement that the pre-store helpers have no relevant indirect call
   - `0x80032F7C` calls `0x800422AC` with `a0=0`; helper `0x800422AC` reads and returns the previous halfword at I_MASK pointer `*(0x80062EAC)`, then stores zero to that hardware register.
   - The prior mask is saved at global `0x8005C3A4` (store at `0x80032F90`).
   - In the direct-handler branch, `0x80033024` calls `0x800422AC` with that saved mask. In the queue branch, `0x80033178` performs the corresponding restore before entering `0x800331C0` at `0x80033180`.
-- This proves that a selector toggle can enter GPU/queue code which temporarily masks hardware IRQ sources, then restores the previous mask. It does **not** make the entire `0x800345F0` invocation atomic: the selector is already stored at `0x80034678`, and the mask is restored before the helper returns. There are code intervals before/after the nested critical section in which an enabled Timer-2 IRQ may be serviced.
-- No conclusion is made about whether a particular Timer-2 interrupt lands in one of those gaps during the state-35 path. The exact branch taken by `0x80032F10` depends on queue/GPU state; static evidence establishes the critical-section writer and restore points, not a real-time execution trace.
+- This proves that a selector toggle can enter GPU/queue code which temporarily masks hardware IRQ sources, then restores the previous mask. It does **not** make the entire `0x800345F0` invocation atomic: the selector is already stored at `0x80034678`, and the mask is restored before the helper returns. There are code intervals before/after the nested critical section in which an enabled IRQ may be serviced for other selector-helper callers.
+- Those generic critical-section facts do not imply a Timer-2/VBlank nested toggle during the state-35 refresh route described in the correction below. The exact branch taken by `0x80032F10` depends on queue/GPU state; static evidence establishes the critical-section writer and restore points, not a real-time execution trace.
 
 ## Correction — MIPS JAL delay slots clear the shared latch before callback dispatch
 
@@ -4455,24 +4455,18 @@ This supersedes the earlier wording in the Timer-2/shared-latch checkpoint that 
   - After `0x80012DF4`, the callback sees ABC=0 and does not toggle.
 - **Still Open:** whether interrupts are enabled for the complete `0x80012DB8–0x80012DF4` interval on the target path, and whether Timer-2 callback registration remains active there. Do not assign a deterministic selector parity yet.
 
-## 2026-12-13 checkpoint — Timer-2 callback shares the 0x80063ABC window with PAD-checker selector toggle
+## 2026-12-13 correction — state-35 refresh intentionally waits for VBlank and callback consumes ABC
 
-### Confirmed machine-code paths
+- Setup `0x80017530` calls `0x80018748` at `0x80017660`. `0x80018748` writes literal 2 to `0x80063ABE` at `0x80018790`; this remains in force until the wait-loop exit cleanup at `0x80017804`.
+- The third call to `0x80041F10` inside `0x80012D80` therefore has `a0=2`. Its second `0x80042088` call waits for `0x80062EE4+1), guaranteeing one further IRQ0/VBlank increment before it returns.
+- Dispatcher `0x80042918` increments `0x80062EE4` at `0x80042944). Wrapper `0x80047704` calls the saved `0x80042918` handler first and then calls callback `0x80013B18` from `0x80062FA0`. The waiting mainline resumes only after the wrapper and callback return.
+- The callback sees `0x80063ABC=1` (set in delay slot `0x80012DB8`), calls selector helper `0x800345F0` at `0x80013B34), and clears ABC in delay slot `0x80013B40`. Mainline then reads zero at `0x80012DD0` and does not take `0x80012DE0`.
+- Therefore each completed `0x80012D80` refresh on this state-35 route has one selector toggle through the VBlank callback. This is not a Timer-2/IRQ6 race and not a nested mainline/callback RMW race; the explicit counter wait serializes it.
+- Exact refresh count remains 33 by state-35 write and 34 at first state-35 handler entry. Including the pre-loop setup call `0x80017548 → 0x80016144 → 0x80016208`, total selector-helper calls are 34 and 35 respectively, relative to selector at setup entry.
+- The second callback/next VBlank potentially required by the two waits sees ABC=0 and does not toggle again. Exit cleanup clears `0x80063ABE` at `0x80017804`.
+- This supersedes the earlier Timer-2/shared-latch race sections for the state-35 route. Timer-2 remains a distinct supported mechanism elsewhere in the executable.
 
-- In the original Japanese PS-X EXE, `0x80012D80` allocates a 0x20-byte frame and makes three calls before returning to its queue dispatcher. The decisive latch sequence is:
-  - `0x80012DB4` calls `0x80041F10`; its delay slot at `0x80012DB8` stores literal 1 to `0x80063ABC`.
-  - `0x80012DD0` reads `0x80063ABC`; if it is 1, branch at `0x80012DD8` reaches selector toggle `0x800345F0` at `0x80012DE0`.
-  - The call to queue dispatcher `0x80012E94(0x80063A10)` is at `0x80012DF0`; its delay slot at `0x80012DF4` clears `0x80063ABC`.
-- Registered Timer-2 callback `0x80013B18` reads the **same** halfword `0x80063ABC` at `0x80013B24`. If it equals 1, it calls selector toggle `0x800345F0` at `0x80013B34); delay slot of its updater call at `0x80013B40` clears `0x80063ABC`.
-- The callback is installed through `0x80013B58` into global pointer `0x80062FA0`. The Timer-2 wrapper `0x80047750` calls that pointer on every other Timer-2 IRQ after registration under ID 6; the IRQ chain and nominal 50-Hz callback cadence are detailed in `docs/SEQ_HANDLE_CONFIG_13DB4.md`.
-- The original `0x80012D80` body contains no direct I_STAT/I_MASK save, mask, or restore sequence around the `0x80063ABC` window. This statement is scoped to the function body; effects of callees/IRQ dispatcher are checked separately.
-
-### Consequence — a possible asynchronous extra toggle, not yet a proven runtime occurrence
-
-- The transient latch is set before the second/third `0x80041F10` calls and cleared only after `0x80012E94` returns. Thus the global is exposed as 1 across a nonzero interval in ordinary mainline execution.
-- If Timer-2 IRQ dispatch enters `0x80013B18` after the latch becomes 1, that callback can consume the same latch and toggle the bank selector. Depending on whether it runs before or after the mainline test at `0x80012DD0`, it can either perform the pass's toggle itself or add a second toggle after the mainline branch decision.
-- **Not yet proven:** that interrupts remain enabled through every callee in this interval, that the Timer-2 path is registered and active in the exact state-35 wait invocation, and that an IRQ can land in the interval in a concrete target run. Therefore do not assign a fixed extra toggle count or a final selector parity yet.
-- **Open next:** audit `0x80041F10`, `0x8003109C/0x80033570`, and `0x80012E94` for interrupt-mask changes or scheduling points; confirm the Timer-2 registration order on the exact `0x8001B5DC → 0x80017098 → 0x80019B7C` route; then classify the latch/IRQ interleaving before deciding whether static parity is determinable.
+**Still open:** only the absolute selector value at setup entry (and alternate entry paths outside this proven caller chain); the relative call count on the stated route is closed.
 
 ## 2026-12-13 checkpoint — state-40 readiness timer lasts exactly 32 dispatcher calls
 
@@ -4531,3 +4525,13 @@ This supersedes the earlier wording in the Timer-2/shared-latch checkpoint that 
 - The GPU queue consumer at `0x800331C0` restores I_MASK before returning. It is reached in the graphics path after selector store `0x80034678`; this bounded mask does not protect the selector RMW itself.
 
 **Supersedes all previous statements in this file that the state-35 wait-loop callback is Timer-2/IRQ6 or that wrapper `0x80047704` is removed before entering the retry loop.**
+
+## 2026-12-13 final state-35 refresh model — forced VBlank callback per pass
+
+The third `0x80041F10` call in `0x80012D80` is not a passive timer sample on this path:
+
+- `0x80017530 → 0x80018748` sets `0x80063ABE=2` at `0x80018790`.
+- `0x80012D80` stores ABC=1 in its delay slot at `0x80012DB8), then calls `0x80041F10(2)`.
+- The argument-2 path in `0x80041F10` waits via `0x80042088` for `0x80062EE4+1`. IRQ0 dispatcher `0x80042918` increments that counter and the chained `0x80013B18` callback runs before IRQ return.
+- `0x80013B18` consumes ABC, toggles via `0x800345F0`, and clears ABC in delay slot `0x80013B40`. The mainline resumes and sees ABC=0; it skips `0x80012DE0`.
+- Thus one completed refresh equals one VBlank-callback selector toggle on the state-35 route. With 33/34 refreshes plus the one pre-loop selector toggle from `0x80017548 → 0x80016144 → 0x80016208`, total calls are 34/35 at the state-35 write/first handler entry. No extra nested toggle is added by the mainline branch.

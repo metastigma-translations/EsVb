@@ -5766,3 +5766,15 @@ The previous open item concerning the writer of `0x8006BCA8` is closed by the or
 - The direct `0x800345F0` call at `0x80029058` is after `0x80019B7C` returns and is excluded. Calls at `0x80017A08/0x80017C28` are on the separate `1B5DC → 17098 → 17974` route; no direct call-graph evidence places them in the current `29050 → 19B7C` path.
 - `0x800331C0` masks/restores I_MASK only in its bounded GPU queue consumer, after the selector store at `0x80034678`; it does not serialize the entire `0x800345F0` RMW. The vtable mapping stays: `0x80042190` → DMA setter `0x80042BAC`; `0x800421C0/0x800421F4` → software callback setter `0x80042984`.
 - **Next:** bound possible VBlank landing and stale/nested selector RMW effects; do not redo state-40 countdown or `0x8001AF04` guards. Aggregate and VAB/SEQ progress unchanged at 75.5% / 70.8%; no executable or resource payload changed.
+
+## 2026-12-13 decisive result — 0x80063ABE=2 forces a VBlank callback on each state-35 refresh
+
+- Setup function `0x80017530` calls `0x80018748` at `0x80017660`. The latter loads literal 2 at `0x8001878C` and stores it to `0x80063ABE` at `0x80018790`. This is before `0x80019B7C` starts the wait-loop's first refresh.
+- The state-35 wait cleanup is separate: after the loop sees object+`0x19E == 1`, it calls `0x800176AC`; the cleanup later clears `0x80063ABE` at `0x80017804`. No intervening base-EXE store resets this global during the retry loop.
+- The third call to `0x80041F10` in `0x80012D80` receives `0x80063ABE=2`. Its argument-2 path performs two counter waits; critically, the second is `0x80042088(0x80062EE4+1,1)`, so at least one new VBlank/IRQ0 dispatch must complete before the function returns.
+- IRQ0 dispatcher `0x80042918` increments `0x80062EE4` at `0x80042944). The installed wrapper `0x80047704` calls that previous dispatcher first and then `0x80013B18`. Because the CPU remains in the interrupt handler until the wrapper returns, the waiting `0x80042088` loop cannot resume before `0x80013B18` runs.
+- The callback therefore observes `0x80063ABC=1`, calls `0x800345F0`, and clears the latch at `0x80013B40). Mainline resumes and sees zero at `0x80012DD0`; it skips `0x80012DE0`.
+- **Conclusion:** one VBlank-callback selector toggle is performed by every completed `0x80012D80` refresh on this state-35 route. There is no uncertain interleaving with a second mainline toggle on this route; the callback is deliberately serialized by the counter wait.
+- Refresh count remains 33 at state-35 write / 34 at first handler entry. Including pre-loop `0x80017548 → 0x80016144 → 0x80016208`, total selector helper calls are 34 / 35 respectively, relative to the selector state at entry to setup. The helper call at `0x80029058` is post-loop and excluded.
+- This closes the earlier Timer-2/IRQ6 race hypothesis for the state-35 route. Timer-2 APIs may be used elsewhere; here the callback is VBlank/IRQ0.
+- Aggregate remains 75.5%; VAB/SEQ 70.8%. No executable or resource data changed; documentation only.

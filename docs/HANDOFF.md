@@ -9771,7 +9771,7 @@ Local full-original integration was also rerun: one variable-length ID482 string
 ## 2026-12-13 handoff correction — selector toggle in 0x80012D80 is unconditional
 
 - Verified parent `main`: 3ef02c7eb8135274797e660a0166319f3de624cb.
-- At 0x80012DB0, `v0=1`; delay-slot at 0x80012DB8 of `jal 0x80041F10` stores that literal to `0x80063ABC`. The subsequent compare at 0x80012DD0/0x80012DD8 therefore always takes toggle call 0x80012DE0 on the normal 12D80 path.
+- At 0x80012DB0, `v0=1`; delay slot at 0x80012DB8 stores that literal to `0x80063ABC`. This latch is not guaranteed to remain set until the mainline compare: setup has already set `0x80063ABE=2`, so the third `0x80041F10` call waits for VBlank. The IRQ0 wrapper invokes `0x80013B18`, which toggles and clears `0x80063ABC` before mainline resumes at `0x80012DD0`; the normal state-35 path therefore skips `0x80012DE0`.
 - 0x8003109C(0) return goes elsewhere: its caller’s delay slot at 0x80012DA4 stores pre-call v0 to 0x80063AC0, not ABC. The 3109C method at 0x8005C22C+0x3C resolves to 0x80033570 (DrawSync/queued-load wait).
 - 0x80012DF4 clears ABC after input dispatcher 0x80012E94. A completed 12D80 pass therefore performs exactly one 345F0 selector toggle; this is independent of DrawSync result.
 - Supersede any prior note claiming ABC is populated from 3109C return.
@@ -10071,6 +10071,20 @@ Source: original PS-X EXE SHA-256 `c36a188db515e05cbd86a70b61e787276edfdbcc234e5
 - The post-loop call at `0x80029058 → 0x80016144 → 0x80016208` occurs after `0x80019B7C` returns and is excluded from the pre-state-35 count. Other `0x800345F0` sites at `0x80017A08/0x80017C28` belong to the separate `0x8001B5DC → 0x80017098 → 0x80017974` caller chain; current direct xrefs do not prove that route is part of this `0x80029050 → 0x80019B7C` invocation, so do not add them to the confirmed count.
 - GPU consumer `0x800331C0` masks/restores I_MASK only inside its bounded queue-consumer interval. In `0x800345F0`, the selector read/compute/store at `0x80034660/0x8003466C/0x80034678` occurs before the later graphics path that reaches `0x800331C0`; this GPU critical section does not make the selector read/modify/write atomic.
 - `0x80042190` is the DMA callback registration wrapper (vtable +4 → `0x80042BAC`), not the VBlank callback. Software callback wrappers `0x800421C0/0x800421F4` use vtable +0x14 → `0x80042984`.
-- `0x8006C270` remains overlay-dependent: in the base EXE it is a gated indirect diagnostic callback word (15 JALR sites, enabled by byte `0x8006C276 >= 2); in Resource 2, the same VA is instruction `sw s3,0x2C(sp)` inside initializer `0x8006C244`. No base-EXE static initializer for the callback word has been found.
+- Base-EXE diagnostic callback is at `0x8005C270` (static pointer `0x80030310`, gate byte `0x8005C276`); do not confuse it with overlay VA `0x8006C270`. In Resource 2, `0x8006C270` is instruction `sw s3,0x2C(sp)` inside initializer `0x8006C244`; Resource 1/3 have different overlay data at the same VA.
 
 **Current conclusion:** the static no-interrupt selector-toggle baseline is 34 calls by the state-35 write and 35 by first state-35 handler entry. The VBlank callback is active during the wait loop and can alter the effective count/order; no final selector parity is asserted. Do not revisit the 32-dispatch state-40 countdown or the already-closed `0x8001AF04` guards.
+
+## 2026-12-13 decisive correction — every wait-loop refresh is VBlank-paced and consumes ABC in the IRQ callback
+
+Source: original PS-X EXE SHA-256 `c36a188db515e05cbd86a70b61e787276edfdbcc234e5783dffb7795ba24782a`.
+
+- `0x80017530` calls `0x80018748` at `0x80017660`. At the start of `0x80018748`, `0x8001878C` loads literal 2 and `0x80018790` stores it to global halfword `0x80063ABE`. This is the exact setup writer for the state-35 wait invocation.
+- The value remains 2 through the wait-loop. Its cleanup store is in the separate exit function at `0x80017804` (`sh zero,0x3ABE(v0)`); that exit is reached only after `object+0x19E == 1`.
+- In `0x80012D80`, the first two `0x80041F10` calls receive argument 1 and take the fast return. The third receives the just-loaded `0x80063ABE` (therefore 2).
+- For argument 2, `0x80041F10` calls `0x80042088` first with target `0x80061DB8+1` and wait parameter 1, then reads `0x80062EE4` and calls `0x80042088(0x80062EE4+1,1)`. The second call necessarily waits for a new increment of `0x80062EE4`.
+- `0x80042918` increments `0x80062EE4` at `0x80042944`. The installed IRQ0 wrapper `0x80047704` calls the saved dispatcher `0x80042918` first, then callback `0x80013B18` from `0x80062FA0`. The waiting mainline cannot resume until the entire IRQ handler returns.
+- At that moment `0x80013B18` sees the latch set by `0x80012DB8`, calls `0x800345F0`, and clears `0x80063ABC` in the delay slot at `0x80013B40`. Therefore the later mainline test at `0x80012DD0` sees zero and skips `0x80012DE0`.
+- **Per-refresh result:** each completed `0x80012D80` pass in this state-35 route performs one selector toggle through the VBlank callback, not through the mainline `0x80012DE0` branch. The callback may receive a second VBlank during the two waits, but the latch is already zero, so that extra callback does not toggle again.
+- **Count:** refresh passes are still 33 by state-35 write and 34 by first state-35 handler entry. Add the separate pre-loop `0x80017548 → 0x80016144 → 0x80016208` toggle (before IRQ0 wrapper installation): 34 total selector-toggle calls by state-35 write and 35 by first handler entry, relative to the selector at entry to `0x80017530`. These counts are now deterministic for the static path, assuming the wait helper and VBlank callback complete as coded; the mainline `0x80012DE0` does not add another toggle.
+- This replaces the earlier “possible Timer-2 race” and “every 12D80 mainline path toggles” interpretations. Timer-2 hardware support elsewhere in the executable is a separate route; this state-35 wait path uses CPU IRQ0/VBlank.
