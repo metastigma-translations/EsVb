@@ -10511,3 +10511,11 @@ Source: original PS-X EXE SHA-256 c36a188db515e05cbd86a70b61e787276edfdbcc234e57
 - `0x800201D4` reads event-object+0x08 as child index and does not directly write it. `0x80093CE4` does not directly write its selected slot index +0x06. There are no other calls between repeated invocations.
 - Together with the coordinate commit at `0x8002051C/0x80020528`, the repeated loop resumes the same child cursor across batches. The shared CTX X/Y restoration is scratch-state hygiene, not a cursor reset.
 - **Next:** inspect how the event text path distinguishes its intermediate return statuses (0, 1, -1) and how these interact with the batch loops, without redoing the already completed state/slot scans. Preserve the limit: direct-path proof only, no global alias scan. No game/user assets changed.
+
+
+## 2026-12-14 handoff — updater status is distinct from glyph count
+
+- `0x8001F1CC` returns ordinary-glyph count to `0x800201D4`; the latter consumes it for progress accounting. It is neither pixel width nor the caller-visible status.
+- `0x800201D4` returns 0 on the common incomplete path, -1 when the source is empty/exhausted, and 1 from the special branch where event-object +0x16 is decremented and stays nonzero (`0x800202A0–0x800202B8`).
+- `0x80093CE4` compares the wrapper status: state-3 loop stops at 1 or four calls; state-4 optionally makes up to four calls and tests final status -1.
+- **Next:** trace producers/initializers of event-object +0x16 and its other readers to assign its meaning. Keep exact proven condition and do not infer “line/page” semantics. No source/game/user assets changed.
