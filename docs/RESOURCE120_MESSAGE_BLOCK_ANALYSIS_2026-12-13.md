@@ -1620,3 +1620,44 @@ The first byte of the three-byte Resource120 block prefix is passed from resolve
 The semantic roles of event-object+0x14 and the remaining prefix bytes remain open. No re-analysis was performed inside `0x800205A8–0x8002077C` or the previously excluded context/slot/prefix paths.
 
 No executable, Resource-1, EPICA, text, translation, font BMP, atlas, or user metrics data was modified.
+
+
+## 2026-12-14 Resource120 child-record+0x12 is zeroed by the correctly rooted allocator
+
+The Resource120-specific initial value of the selected child-record +0x12 is now confirmed. This is distinct from the earlier \`0x8008690C\` candidate, whose callers pass a different descriptor rooted at \`state+0x240\`.
+
+### Exact Resource120 caller roots
+
+Resource-1 setup \`0x800927B8\` constructs both event objects against the same text context:
+
+- \`G = *(0x80066628)\`.
+- \`CTX = G + 0x142C\` is formed at \`0x800927FC\`.
+- Event object 0 is \`G+0x14AC\`. Setup passes \`a1=CTX\` at \`0x80092800\`, calls base-EXE allocator \`0x8001FE88\` at \`0x80092814\`, and stores \`CTX\` into event-object+0x04 in the JAL delay slot at \`0x80092818\`. The allocator's returned child index is stored in event-object+0x08 at \`0x80092824\`.
+- Event object 1 is \`G+0x14C4\`. Setup again passes the same \`CTX\` in \`a1\` at \`0x8009288C\`, calls \`0x8001FE88\` at \`0x8009289C\`, stores \`CTX\` into event-object+0x04 in the delay slot at \`0x800928A0\`, and stores the returned child index at event-object+0x08 at \`0x800928AC\`.
+
+This directly ties both returned child indices to the same Resource120 context whose child-array pointer is at \`CTX+0x38\`.
+
+### Allocator's exact child-record selection and reset
+
+At base-EXE entry \`0x8001FE88\`:
+
+- \`0x8001FE88\` copies incoming \`a1\` (the Resource120 \`CTX\`) to \`a3\`.
+- \`0x8001FE8C\` loads the active child index from \`CTX+0x30\`.
+- \`0x8001FE98\` loads the child-array base from \`CTX+0x38\`.
+- \`0x8001FE9C–0x8001FEA0\` shifts the index left by six and adds it to the child-array base, forming the selected 0x40-byte child record.
+- \`0x8001FED4\` stores zero to selected child+0x10.
+- **\`0x8001FED8\` stores zero to selected child+0x12.**
+
+Because Resource-1 setup passes the exact \`CTX=G+0x142C\` used by the Resource120 event objects, this is a confirmed initialization write to the real Resource120 child array, not merely an offset collision or a different descriptor's child record.
+
+### Conclusion boundary
+
+**Confirmed:** each of the two event-slot child records is selected from the Resource120 \`CTX+0x38\` array and has \`child+0x12\` explicitly initialized to zero by \`0x8001FE88\` when allocated. The returned index is saved in that event object's +0x08 selector.
+
+**Already confirmed separate runtime mutator:** inside \`0x800201D4\`, the +0x16 countdown path subtracts child+0x0E from child+0x12 and stores the remainder at \`0x8002029C\`. That is a conditional decrement/update, not evidence of the missing positive-value writer.
+
+**Still open:** a later producer that makes Resource120 child+0x12 positive (or otherwise assigns it a new nonzero value) has not been identified. Do not equate event-object+0x12, the separate parser-progress cursor, with this child-record field. Do not reopen \`0x800205A8–0x8002077C\` or the previously excluded \`0x1456\` work.
+
+The unrelated \`0x8008690C\` finding remains excluded: its direct callers pass descriptor \`state+0x240\`, not Resource120 \`CTX=G+0x142C\`.
+
+No executable, overlay, EPICA, text, translation, font BMP, atlas, or user metrics data was modified.

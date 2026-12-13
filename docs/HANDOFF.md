@@ -10631,3 +10631,12 @@ Source: original PS-X EXE SHA-256 c36a188db515e05cbd86a70b61e787276edfdbcc234e57
 - Its direct global store toggles upload-bank selector `0x80097638`; it does not form a Resource120 event-object pointer or directly write event+0x14/+0x16.
 - Therefore this first-prefix image upload helper is not the direct producer of event+0x14. Do not reopen the other prefix bytes or prior state/context analysis in this pass.
 - **Open:** positive-value producer and semantic role of event-object+0x14 remain unresolved; the child+0x12 producer outside the excluded range is also unresolved. Keep both open rather than infer a timer name. Full bounded body result in Resource120 technical note. No assets changed.
+
+
+## 2026-12-14 handoff — Resource120 child+0x12 allocation-time zero confirmed
+
+- Resource-1 setup calls base-EXE allocator \`0x8001FE88\` twice with the exact shared Resource120 context \`CTX=G+0x142C\`: event object 0 at \`0x80092814\` (delay slot stores CTX at object+4; returned index stored at +8), event object 1 at \`0x8009289C\` (same pattern at \`0x800928A0/0x800928AC\`).
+- Allocator \`0x8001FE88\` forms the selected child row from \`*(CTX+0x38) + (s16[CTX+0x30] << 6)\` and stores zero to child+0x12 at \`0x8001FED8\` (also child+0x10 at \`0x8001FED4\`).
+- **Confirmed:** the allocation-time value of child+0x12 for both Resource120 event-slot child records is zero. This is the correctly rooted Resource120 writer; do not confuse it with \`0x8008690C\`, whose callers use another descriptor rooted at \`state+0x240\`.
+- \`0x800201D4\` already has a separate conditional runtime update at \`0x8002029C\` that stores child+0x12 minus child+0x0E while event+0x16 is active. This does not identify the later positive/nonzero writer.
+- **Next:** trace only later writes that can make this exact Resource120 child+0x12 nonzero, using the established CTX/child pointer provenance and avoiding \`0x800205A8–0x8002077C\` and \`0x1456\`. Keep the positive writer open until an exact store through the Resource120 child pointer is shown. No executable or user asset changed.

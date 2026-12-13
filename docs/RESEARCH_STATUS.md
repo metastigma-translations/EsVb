@@ -6269,3 +6269,12 @@ Reason: ADDIU sign-extends the low 16-bit immediate. Function prologues/epilogue
 - **Confirmed:** Resource-1 helper `0x800775CC`, called for the first block-prefix byte from `0x800943B8), uses the block data as a lookup/source for a graphics upload. It prepares a 20×200 image RECT and a separate 32×1 rectangle, issuing two `0x80031348` LoadImage calls.
 - Its direct global write is a toggle of upload-bank selector `0x80097638`; no event-object pointer is formed and no direct event-object+0x14/+0x16 store is present in the helper body.
 - **Bounded exclusion:** this first-prefix consumer is not the direct producer of event+0x14. The other prefix bytes are not reclassified here; avoid repeating the earlier prefix/state analysis. Full scope in the Resource120 technical note.
+
+
+## 2026-12-14 Resource120 child-record+0x12 allocation-time zero confirmed
+
+- **Confirmed caller root:** Resource-1 setup \`0x800927B8\` passes the exact \`CTX=G+0x142C\` to base-EXE allocator \`0x8001FE88\` for both event objects (\`0x80092814/0x80092818\` and \`0x8009289C/0x800928A0\`). Returned child indices are stored into the corresponding event-object+0x08 fields (\`0x80092824\`, \`0x800928AC\`).
+- **Confirmed selected record:** allocator \`0x8001FE88\` reads the active index from \`CTX+0x30\`, the array base from \`CTX+0x38\`, and forms \`child = array_base + index*0x40\` (\`0x8001FE8C–0x8001FEA0\`).
+- **Confirmed reset:** \`0x8001FED8\` stores zero to that exact selected child-record+0x12. \`0x8001FED4\` also zeroes child+0x10.
+- **Conclusion boundary:** both Resource120 event-slot records receive child+0x12 = 0 on allocation. This resolves the allocation-time baseline, not the later positive-value producer. The known conditional update at \`0x8002029C\` subtracts child+0x0E from child+0x12 while event+0x16 is active; it does not explain an earlier positive assignment.
+- **Open:** identify the later positive/nonzero writer outside the already user-excluded \`0x800205A8–0x8002077C\`; preserve the distinction from event-object+0x12. The unrelated \`0x8008690C\` initializer remains rooted in \`state+0x240\` and is not Resource120 evidence. Full instruction/caller chain in \`docs/RESOURCE120_MESSAGE_BLOCK_ANALYSIS_2026-12-13.md\`. No game/user assets changed.
