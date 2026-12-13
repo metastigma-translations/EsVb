@@ -9590,3 +9590,14 @@ Local full-original integration was also rerun: one variable-length ID482 string
 - 0x8001464C calls 0x8003DC20 (fixed callback registration), then 0x80040C90 at 0x800146CC. In 0x80040C90, a0=0 is passed to 0x8003DEB4 at 0x80040D10 and to 0x8003DEC8 at 0x80040D1C, clearing slots 0x8006195C and 0x80061960.
 - Both slots are NULL at the immediate pre-ID5–12 reload boundary. Next: scan the exact 0x80017070 → 0x80016E6C → 0x800148FC/0x8001479C descendant graph for any setter/re-registration before each 0x8003EA1C check; then continue LoadImage callbacks and packet-bank provenance.
 
+
+
+## 2026-12-13 handoff — static callback-slot lifetime through ID5–12 loader bounded
+
+- Verified parent `main`: a2b31c057dd1336b4a85f6cf18877fe1a00be2cb.
+- Setter direct-call census: `0x8003DEB4` callers at 3DC48,408BC,4099C,40A24,40C3C,40D10; `0x8003DEC8` callers at 14B14,14CE0,14E8C,1503C,3DC54,408C8,409A8,40A2C,40B90,40C48,40D1C,40EEC,40FE4.
+- After 40C90 clears both slots, reload path 17070→16E6C→148FC/1479C→13560 has no direct setter calls. The 14xxx setter callsites belong to separate 14AF8 service reached from 17530 before the conditional nested reload.
+- Only identified indirect callbacks in these loader helpers are the guarded 3EA1C calls through global slots 61960/6195C; they are bypassed when NULL.
+- Boundary: no direct re-registration or guarded callback execution is found in this path; asynchronous BIOS/event updates remain outside this static proof.
+- Next: shift to the 0x80013560→0x80031348→0x80032F10→0x80032940 LoadImage branch and inspect its error/callback paths; also retain the final P2 bank-selection and packet-submission questions.
+

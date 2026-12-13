@@ -2167,6 +2167,22 @@ Thus the registration branch actually stores:
 
 The previous 0x8004DCA4/0x8004DCCC target values are withdrawn and superseded by 0x8003DCA4/0x8003DCCC.
 
+
+**Confirmed static boundary — no direct callback re-registration in the ID5–12 load descendant graph**
+
+A full aligned direct-JAL scan of the original PS-X EXE found:
+
+- `0x8003DEB4` (setter for global `0x8006195C`): six direct callsites: `0x8003DC48`, `0x800408BC`, `0x8004099C`, `0x80040A24`, `0x80040C3C`, `0x80040D10`.
+- `0x8003DEC8` (setter for global `0x80061960`): thirteen direct callsites: `0x80014B14`, `0x80014CE0`, `0x80014E8C`, `0x8001503C`, `0x8003DC54`, `0x800408C8`, `0x800409A8`, `0x80040A2C`, `0x80040B90`, `0x80040C48`, `0x80040D1C`, `0x80040EEC`, `0x80040FE4`.
+
+Cross-reference to the conditional reload path:
+
+- After `0x80040C90` clears both slots in the `0x80012BE4` setup sequence, the ID5–12 path is `0x80017070 → 0x80016E6C`. The latter calls compressed loader `0x800148FC` for IDs5–8, raw loader `0x8001479C` for IDs9–12, and `0x80013560` parses IDs9/10.
+- None of those loader/parser functions contains a direct JAL to either setter. The direct setters at `0x80014B14/0x80014CE0/0x80014E8C/0x8001503C` are in the separate `0x80014AF8` / `0x80014B48) service family, which is called by `0x80017530` at `0x80017758` and `0x80017C7C` before the conditional `0x80012D80) branch. It is not a callee of `0x80017070) or `0x80016E6C).
+- The only known indirect callback calls in the loader descendants are the two guarded `jalr` branches in `0x8003EA1C`, loading pointers from `0x80061960` and `0x8006195C`. Those slots were set to zero immediately before `0x80017070); no direct setter in the descendant graph repopulates them before the checks.
+
+**Confidence boundary:** this excludes direct static setter calls and the known `0x8003EA1C` indirect callbacks under the NULL-slot precondition. It does not prove that no asynchronous BIOS/event path or arbitrary function-pointer side effect can modify the globals during the load. The static code path itself does not reinstall the two callback pointers.
+
 **Confirmed callback registration path and fixed targets**
 
 - Boot routine entry `0x8001464C) calls `0x8003DC20) at `0x80014658`. The latter makes up to four attempts to call `0x8003DD6C(1)` (call at `0x8003DC30), and registers callbacks only on a successful return value of 1.

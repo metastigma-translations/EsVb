@@ -5311,3 +5311,13 @@ The previous open item concerning the writer of `0x8006BCA8` is closed by the or
 - Therefore both callback slots are NULL immediately before the 0x80017070 ID5–12 reload phase. 0x8003EA1C's indirect callback branches are guarded by nonzero slot values.
 - **Open:** verify that no later setter in 0x80017070 / 0x80016E6C / nested loader descendants re-installs callbacks. This checkpoint does not assume the NULL values persist beyond the traced point.
 
+
+
+## 2026-12-13 checkpoint — callback slots remain NULL through the statically traced ID5–12 loader path
+
+- Full aligned direct-JAL census: setter `0x8003DEB4` has six callsites (3DC48, 408BC, 4099C, 40A24, 40C3C, 40D10); `0x8003DEC8` has thirteen (14B14, 14CE0, 14E8C, 1503C, 3DC54, 408C8, 409A8, 40A2C, 40B90, 40C48, 40D1C, 40EEC, 40FE4).
+- The ID5–12 descendant graph `0x80017070 → 0x80016E6C → {0x800148FC,0x8001479C,0x80013560}` contains no direct JAL to either setter.
+- The other setter sites in the 0x80014xxx family are in the distinct `0x80014AF8/0x80014B48` service family, reached from `0x80017530` at 0x80017758 and 0x80017C7C before the conditional `0x80012D80` branch, not from the nested reload after slots are cleared.
+- `0x8003EA1C` remains the only identified indirect callback site in these loader helpers; its two branches load the global slots and are skipped while those slots remain zero.
+- **Scope:** this establishes no direct static re-registration and no execution of the known guarded callbacks under the NULL-slot condition. Asynchronous BIOS/event writes or arbitrary computed function-pointer effects remain outside the static proof.
+
