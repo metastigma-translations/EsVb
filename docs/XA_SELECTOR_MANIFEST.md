@@ -4535,3 +4535,10 @@ The third `0x80041F10` call in `0x80012D80` is not a passive timer sample on thi
 - The argument-2 path in `0x80041F10` waits via `0x80042088` for `0x80062EE4+1`. IRQ0 dispatcher `0x80042918` increments that counter and the chained `0x80013B18` callback runs before IRQ return.
 - `0x80013B18` consumes ABC, toggles via `0x800345F0`, and clears ABC in delay slot `0x80013B40`. The mainline resumes and sees ABC=0; it skips `0x80012DE0`.
 - Thus one completed refresh equals one VBlank-callback selector toggle on the state-35 route. With 33/34 refreshes plus the one pre-loop selector toggle from `0x80017548 → 0x80016144 → 0x80016208`, total calls are 34/35 at the state-35 write/first handler entry. No extra nested toggle is added by the mainline branch.
+
+## Final 2026-12-13 IRQ-mask qualification for the state-35 refresh
+
+- CPU IRQ0 handler registration through 0x8004256C temporarily zeros I_MASK, sets bit0 for the non-null 0x80047704 handler, then restores the updated mask.
+- Direct 0x800422AC calls exist at 0x80032F7C, 0x80033024, 0x80033178, 0x800331EC, 0x80033378, 0x80033430, 0x80033544, 0x80033784 and 0x80033800; none is in the pre-wait sequence 0x80012D80 → 0x80041F10 → 0x80042088. The 0x80063A10 queue is dispatched after the counter wait.
+- The callback itself may enter GPU code that temporarily masks I_MASK, but it does so from within the already-running IRQ0 wrapper after dispatcher 0x80042918 has incremented 0x80062EE4; the mask is restored before the handler returns.
+- 0x80042088 has a bounded 0x8000-iteration poll. One toggle per refresh and total 34/35 calls are therefore established for normal successful counter waits only. Timeout/late-IRQ fallback is not closed.

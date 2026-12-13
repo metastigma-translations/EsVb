@@ -5778,3 +5778,10 @@ The previous open item concerning the writer of `0x8006BCA8` is closed by the or
 - Refresh count remains 33 at state-35 write / 34 at first handler entry. Including pre-loop `0x80017548 → 0x80016144 → 0x80016208`, total selector-helper calls are 34 / 35 respectively on the normal successful-wait path, relative to the selector state at entry to setup. The helper call at `0x80029058` is post-loop and excluded.
 - This closes the earlier Timer-2/IRQ6 race hypothesis for the state-35 route. Timer-2 APIs may be used elsewhere; here the callback is VBlank/IRQ0.
 - Aggregate remains 75.5%; VAB/SEQ 70.8%. No executable or resource data changed; documentation only.
+
+## Final 2026-12-13 qualification — IRQ0 mask and bounded wait
+
+- 0x8004256C disables I_MASK while changing the IRQ handler, sets bit0 for a non-null handler, then restores the updated mask at 0x8004268C. The state-35 setup registers 0x80047704 at IRQ0, so registration enables IRQ0.
+- Direct callers of I_MASK helper 0x800422AC are 0x80032F7C, 0x80033024, 0x80033178, 0x800331EC, 0x80033378, 0x80033430, 0x80033544, 0x80033784, 0x80033800. None belongs to the pre-wait chain 0x80012D80 → 0x80041F10 → 0x80042088; queue 0x80063A10 is dispatched only after the wait.
+- A full-image MTC0-to-Status scan found only 0x80038F00, which sets COP2 enable; no explicit Status write clearing global CPU interrupt enable was found in the wait path.
+- Thus successful VBlank counter completion is supported by static setup and mask evidence. It is not unbounded: 0x80042088 has an 0x8000-iteration timeout. The 34/35 relative helper-call count applies to normal successful waits; timeout/late-IRQ fallback remains open.

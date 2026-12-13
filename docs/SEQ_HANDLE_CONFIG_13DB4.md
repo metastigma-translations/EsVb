@@ -2167,3 +2167,9 @@ This closes the remaining cadence question for the specific `0x80019B7C` wait-lo
 - This count is relative to selector value at entry to `0x80017530`; it does not assert whether that starting selector is 0 or 1. The post-loop call at `0x80029058` remains excluded.
 
 **Closed for the normal successful-wait path:** VBlank callback presence, active lifetime through retry loop, counter-wait ordering, latch consumption before mainline resumes, and relative toggle count. The bounded timeout/late-IRQ fallback remains open. The separate Timer-2 configuration remains valid as another executable mechanism but is not the state-35 route.
+
+## Final 2026-12-13 IRQ-mask and timeout qualification
+
+- Registration of IRQ0 wrapper 0x80047704 through 0x8004256C sets I_MASK bit0 after its temporary mask-clear/update sequence.
+- The direct-call census for I_MASK helper 0x800422AC has nine callers, all in GPU queue-consumer paths; none is in the wait chain 0x80012D80 → 0x80041F10 → 0x80042088. Queue 0x80063A10 is processed after the counter wait.
+- Therefore the static path supports a normally serviced VBlank increment and callback execution before the mainline resumes. However 0x80042088 caps its poll at 0x8000 iterations; a timeout can leave ABC set for the mainline branch, with a possible late IRQ. The relative 34/35 selector-helper count is scoped to the normal successful-wait path.
