@@ -1740,6 +1740,27 @@ Resource-1 P0 reader raw offsets 0xA888–0xA8F0:
 3. Continue tracing O+0/P0 subregions and O+8/P2 records to object/update consumers; current helper confirms the linked P0→P1→P2 chain.
 
 
+
+## LoadImage RECT validator uses static EXE diagnostic callback and global bounds block
+
+**Confirmed address correction and static data**
+
+- In `0x80031104`, `lui a0,0x8006; addiu a0,-0x3D8A` forms **`0x8005C276`**, not an address in the `0x8006xxxx` segment. This is the global RECT-validation mode byte.
+- The same validator reads max-width at `0x8005C278` and max-height at `0x8005C27A`; these are also the maxima used by the final LoadImage handler `0x80032940).
+- On its error path, `lui v0,0x8006; lw v0,-0x3D90(v0)` loads the diagnostic callback pointer from **`0x8005C270`**.
+- The original PS-X EXE static data at file offset `0x4CA70` (VA `0x8005C270`) contains the fixed pointer **`0x80030310`**. Adjacent static words: `0x8005C26C = 0x8005C22C` (LoadImage dispatch-structure pointer); `0x8005C274 = 0`; `0x8005C278 = 0); `0x8005C27C = 0` at file load before runtime initialization.
+- Thus this validator does not call an unknown dynamically registered logger; its static callback target is the EXE function at `0x80030310`. The current global mode/maxima still require runtime initialization tracing before deciding whether the ID9/ID10 RECTs take the error path.
+
+**Confirmed checks in mode 1**
+
+When byte `[0x8005C276]` equals 1, the validator accepts only if:
+- `RECT.w > 0`, `RECT.h > 0`;
+- `RECT.x >= 0`, `RECT.y >= 0`;
+- `RECT.x + RECT.w <= *(s16*)0x8005C278`;
+- `RECT.y + RECT.h <= *(s16*)0x8005C27A`.
+
+On failure it invokes `0x80030310` first with the diagnostic string at `0x80011E2C` and the literal operation label at `0x80011E68` ("LoadImage"); it then invokes the same callback with the formatted coordinate string at `0x80011E38` and RECT values. Mode 2 takes a separate diagnostic path using `0x80011E4C`; other modes skip this validator logic.
+
 ## LoadImage indirect callback chain resolved to two static EXE handlers — 2026-12-09
 
 - The global dispatch pointer read by base wrapper 0x80031348 is stored at boot-EXE VA 0x8005C26C. The original executable bytes at file offset 0x4CA6C contain pointer 0x8005C22C, so this is a pointer to a static dispatch structure, not the function pointer itself.

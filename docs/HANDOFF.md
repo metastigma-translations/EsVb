@@ -9601,3 +9601,13 @@ Local full-original integration was also rerun: one variable-length ID482 string
 - Boundary: no direct re-registration or guarded callback execution is found in this path; asynchronous BIOS/event updates remain outside this static proof.
 - Next: shift to the 0x80013560→0x80031348→0x80032F10→0x80032940 LoadImage branch and inspect its error/callback paths; also retain the final P2 bank-selection and packet-submission questions.
 
+
+
+## 2026-12-13 handoff — LoadImage error callback pointer and RECT bounds block resolved
+
+- Verified parent `main`: 2d839e4bad11bd6d8c7f6df2b03958aa01b9dbd4.
+- In `0x80031104`, negative addiu displacement resolves to mode byte `0x8005C276); bounds are `0x8005C278/0x8005C27A); diagnostic callback pointer is at `0x8005C270`.
+- Original EXE file offset 0x4CA70 contains static pointer 0x80030310. The neighbouring LoadImage dispatch slot at 0x8005C26C points to structure 0x8005C22C.
+- Mode1 validator checks positive w/h, nonnegative x/y and x+w/y+h not beyond the two maxima. Error callback 0x80030310 receives fixed diagnostic text and RECT values. Runtime setup of mode/maxima and callback body are next.
+- Next: inspect 0x80030310, find writers/initializers of 0x8005C276/278/27A, evaluate the actual ID9/ID10 rects; then prove whether error path is reachable in the game startup context.
+

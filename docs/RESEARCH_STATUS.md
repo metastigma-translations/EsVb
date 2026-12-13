@@ -5321,3 +5321,12 @@ The previous open item concerning the writer of `0x8006BCA8` is closed by the or
 - `0x8003EA1C` remains the only identified indirect callback site in these loader helpers; its two branches load the global slots and are skipped while those slots remain zero.
 - **Scope:** this establishes no direct static re-registration and no execution of the known guarded callbacks under the NULL-slot condition. Asynchronous BIOS/event writes or arbitrary computed function-pointer effects remain outside the static proof.
 
+
+
+## 2026-12-13 checkpoint — LoadImage RECT diagnostic callback is a static EXE pointer
+
+- Corrected effective addresses in `0x80031104`: the negative-displacement instruction forms `0x8005C276) (mode byte), not `0x8006C276). Maximum width/height are `0x8005C278/0x8005C27A).
+- Error callback pointer slot is `0x8005C270), initialized in the original EXE static data (file offset `0x4CA70)) to `0x80030310). Adjacent `0x8005C26C) is the existing LoadImage dispatch structure pointer `0x8005C22C).
+- Mode 1 validates positive w/h, nonnegative x/y, and x+w/y+h within the two global maxima. On failure it calls 0x80030310 with diagnostic strings/RECT values; mode2 has a separate message path.
+- Runtime initialization of mode/maxima and the body of 0x80030310 must be checked before saying whether ID9/ID10 takes an error branch or can affect other memory.
+
