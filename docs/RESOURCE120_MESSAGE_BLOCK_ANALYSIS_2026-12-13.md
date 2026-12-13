@@ -662,3 +662,24 @@ Therefore, **if** handler 0 takes that registration branch and **if** `state+0x1
 This still does not prove that the callback pointer is invoked on every such pass: the outer condition `state+0x19E != 1` and the child-record iteration/list membership must both hold. Nor does it resolve the already recorded callback register/stack contract discrepancy. Do not equate “registered before dispatcher call” with “callback executed” until the state gate and record membership are confirmed.
 
 Next: use the already researched meaning/writers of `state+0x19E` and the child-list count/index fields to evaluate this exact branch; avoid repeating unrelated context/slot/prefix or 0x1456 scans. No game/user assets changed.
+
+## 2026-12-13 confirmed state-base identity — update-loop completion gate and event CTX are in the same allocation
+
+Original EXE function `0x80019B7C`:
+
+- Entry receives an object/list pointer in `a0), saves it in `s16` at `0x80019B84`, and calls setup `0x80017530` at `0x80019B8C`.
+- At `0x80019B98`, it reads the incoming object's field `+0x38) via that saved pointer, for the pre-loop object test.
+- At `0x80019B9C`, it replaces `s16` with the global state pointer `*(0x80066628)`.
+- The repeated update loop uses this global-state `s16` for the state dispatcher and tests `lh[state+0x19E]` at `0x80019C2C`; if the value is not 1, it calls `0x80019CE8` and repeats.
+
+Independent confirmation in `0x80019CE8`:
+
+- `0x80019CF4` loads the same global `state=*(0x80066628)` into `s16`.
+- `0x80019D28` constructs `a1=state+0x142C), the shared event text context CTX.
+- `0x80019D2C` calls callback refresh `0x8001E880` with that CTX.
+
+**Confirmed conclusion:** the `state+0x19E` loop-exit gate and the shared event text CTX at `state+0x142C) belong to the same global state allocation. The `+0x19E` tested after the state handler is not an offset from the original `a0) argument to `0x80019B7C`; that argument is replaced by the global state pointer before the loop.
+
+**Boundary:** this identifies the common base only. It does not by itself prove the callback registration record is linked into the active descriptor iteration or prove the callback executes. Continue with the existing `0x8001FE88` record-link fields and `0x8001E880` iteration, without repeating context, slot, prefix, 0x205A8–0x2077C or 0x1456 analysis.
+
+No binary, EPICA, text, glyph, atlas, BMP, metrics or translation data changed.

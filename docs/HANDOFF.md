@@ -10358,3 +10358,11 @@ Source: original PS-X EXE SHA-256 c36a188db515e05cbd86a70b61e787276edfdbcc234e57
 - State handler 0 (`0x8001AF04)) runs before this callback-refresh stage and can register `0x8008F40C` through `0x8007F4EC) at `0x8001B018` when its flag gate is met.
 - Thus if the registration branch is taken and `state+0x19E != 1), the callback dispatcher runs after registration in the same outer-loop iteration. Actual callback invocation still depends on the state gate and child-list membership.
 - Full addresses in RESOURCE120 technical analysis note. Next verify state+0x19E and record inclusion using existing research, then reconcile the dispatch ABI discrepancy. No data assets changed.
+
+## 2026-12-13 confirmed common state base for the update gate and event CTX
+
+- `0x80019B7C` initially keeps input `a0` in `s16`; it reads that argument's `+0x38` at `0x80019B98), then replaces `s16` with global `*(0x80066628)` at `0x80019B9C`.
+- Subsequent loop exit check at `0x80019C2C` is therefore `lh[global_state+0x19E]`.
+- `0x80019CE8` independently reloads the same global state at `0x80019CF4` and constructs CTX=`state+0x142C` at `0x80019D28` before `0x8001E880`.
+- Thus loop gate `state+0x19E` and event CTX share the exact same global base. Full instruction evidence is in RESOURCE120 technical note.
+- This is not yet proof that callback 0x8F40C is executed; next verify how 1FE88's linked descriptor/index fields are consumed by E880 and whether the registered slot is visited. No files/assets changed.

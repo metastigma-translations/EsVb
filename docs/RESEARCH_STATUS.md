@@ -6002,3 +6002,10 @@ The previous open item concerning the writer of `0x8006BCA8` is closed by the or
 - If the field is not 1, the loop calls `0x80019CE8` at `0x80019C3C`; that function calls `0x8001E880` with shared CTX at `0x80019D2C).
 - This places callback refresh after state handler 0 (`0x8001AF04)), which can register callback `0x8008F40C` via `0x8007F4EC`. Same-iteration dispatch is conditional on `state+0x19E != 1` and child-list inclusion.
 - Full evidence: RESOURCE120 technical note. Next verify these two activation conditions; no game/font/translation files changed.
+
+## 2026-12-13 same global state base confirmed
+
+- In `0x80019B7C`, incoming `a0) is used for one +0x38 check, then `s16) is replaced by `*(0x80066628)` at `0x80019B9C`. The loop's `+0x19E) test uses this global state base.
+- `0x80019CE8` reloads the same global state and forms CTX=`state+0x142C` for `0x8001E880`.
+- Therefore the loop-exit gate and event context are fields of the same state allocation. This alone does not establish callback execution; child-record membership/iteration is still the next question.
+- Full addresses in RESOURCE120 technical note. No source/game/font/translation assets changed.
