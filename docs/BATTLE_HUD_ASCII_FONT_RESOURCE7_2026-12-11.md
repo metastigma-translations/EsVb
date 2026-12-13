@@ -2,7 +2,7 @@
 
 ## Summary
 
-The English 8×8-style sprite lettering used by the status HUD is a separate 4bpp ASCII texture page loaded from EPICA resource ID7. It is not either of the two glyph-bank renderers previously extracted as SCSFONT (ID5) or W_FONT (ID6).
+The English 8×8-style sprite lettering used by the status HUD is sampled from EPICA resource ID7. Its standard TIM header declares 8bpp (so the generic TIM dumper exports 128×200), while the battle ASCII sprite bank selects a 4bpp TPAGE and interprets the same uploaded bytes as a 256×200 nibble atlas. It is not either of the two glyph-bank renderers previously extracted as SCSFONT (ID5) or W_FONT (ID6).
 
 Resource-1 text renderer 0x80081060 emits the character sprites. The state-7 handler at 0x8007858C calls that renderer for AP, TP, HP, and a formatted numeric ratio. The renderer's texture page and CLUT both point into the two rectangles uploaded from ID7. This establishes the battle status HUD's English ASCII source.
 
@@ -12,20 +12,23 @@ Resource-1 text renderer 0x80081060 emits the character sprites. The state-7 han
 - Original EPICA container: SHA-256 cc3ad5580d3705cf428abd9058a35ffab08f8f61a61d2399e48874c789b5236e.
 - Decoded EPICA resource ID7: 26,400 bytes; SHA-256 f32cdcb9d0a7fe5a26557741f66faad4327255a44bfc146f2106eb4e597a2241.
 
-## 1. Resource 7 upload rectangles
+## 1. Resource 7 standard TIM layout and VRAM upload blocks
 
-The boot EXE startup routine 0x80016E6C loads ID7 into the image buffer and calls 0x80013560. That wrapper advances the resource pointer by 4 and calls descriptor parser 0x80035330, then submits each returned RECT/data pair to the LoadImage wrapper 0x80031348.
+The boot EXE startup routine 0x80016E6C loads ID7 into the image buffer and calls 0x80013560. That wrapper advances past the 4-byte TIM magic and calls the TIM/LoadImage block parser 0x80035330, then submits the two returned RECT/data pairs to the LoadImage wrapper 0x80031348.
 
-Decoded resource ID7 contains:
-- dword at resource+0: 0x10;
-- descriptor flags at resource+4: 9 (dual-rectangle flag bit 3 set);
-- relative secondary-descriptor offset at resource+8: 0x30C;
-- first rectangle at resource+0x0C: (x=896, y=250, w=64 words, h=6 rows);
-- first rectangle data begins at 0x14, length 64*6*2 = 768 bytes;
-- secondary rectangle descriptor at 0x318: (x=896, y=0, w=64 words, h=200 rows);
-- second rectangle data begins at 0x320, length 64*200*2 = 25,600 bytes.
+Decoded resource ID7 is a standard TIM container:
+- dword at resource+0: 0x10 (TIM magic);
+- dword at resource+4: 0x09 (TIM mode 1 = 8bpp; bit 3 = embedded CLUT present);
+- dword at resource+8: 0x30C (total size of the first CLUT block, including its 12-byte block header);
+- CLUT RECT at resource+0x0C: (x=896, y=250, w=64 VRAM words, h=6 rows);
+- CLUT data begins at +0x14, length 64*6*2 = 768 bytes;
+- image block begins immediately at resource+0x314; its size dword is 0x640C;
+- image RECT at resource+0x318: (x=896, y=0, w=64 VRAM words, h=200 rows);
+- image data begins at +0x320, length 64*200*2 = 25,600 bytes.
 
-The two payloads exactly fill ID7: 0x320 + 25,600 = 26,400 bytes. The first rectangle is the CLUT block; the second is the texture image. A VRAM word is 16 bits; at 4bpp each word carries four horizontal texels, so the 64-word image row is 256 pixels wide.
+The block boundaries are exact: CLUT block starts at +0x08 and ends at +0x314; image block starts at +0x314 and ends at +0x6720. The decoded resource therefore ends exactly at 26,400 bytes.
+
+Under the TIM header's 8bpp mode, 64 VRAM words represent 128 pixels per row, so the generic TIM dumper's image is **128×200**. The battle HUD later selects DR_TPAGE 0xE100022E (TPF=0 /4bpp) and samples those same uploaded VRAM words as **256×200** packed nibbles. These are separate representations of the same image bytes; see the correction section below.
 
 ## 2. ASCII sprite renderer and exact page/CLUT
 
@@ -282,4 +285,18 @@ The separate tools/font/build_battle_ru_atlas.py is deliberately not the generic
 - Consequently, the generic 128×200 TIM preview is not expected to look like the in-game ASCII font atlas. Use raw image_data.bin for the exact TIM image bytes and the separate runtime 4bpp preview for HUD interpretation.
 
 **Confirmed:** no defect is indicated in generic TIM exporter dimensions/import validation. Do not change its ID7 geometry to 256×200. Preserve both representations explicitly.
+
+
+
+## 2026-12-13 structural correction — ID7 header is standard TIM, not a custom dual-RECT descriptor
+
+The original top-level description above has been corrected. The fields at ID7+0/+4/+8 are the standard TIM magic, flags and first block byte-size:
+
+- ID7+0 = 0x10 (TIM magic).
+- ID7+4 = 0x09 (mode=1 / 8bpp, plus bit3 has-CLUT).
+- ID7+8 = 0x30C (CLUT block total bytes), not a relative offset.
+- First block: CLUT header at +0x08, RECT at +0x0C, data at +0x14, ends at +0x314.
+- Second block: image size at +0x314, RECT at +0x318, data at +0x320, ends at +0x6720.
+
+Thus the two rectangles are the standard CLUT and image blocks of one TIM. The prior phrases “dual-rectangle flag” and “relative secondary-descriptor offset” are withdrawn. The game's 4bpp HUD interpretation is a separate runtime TPAGE choice and does not change the stored TIM header mode.
 

@@ -9674,3 +9674,13 @@ Local full-original integration was also rerun: one variable-length ID482 string
 - Generic TIM preview palette starts at CLUT +0x14; game HUD CBA 0x3F38 selects a 16-word palette at +0x114. Different palette/interpretation explains why the generic preview is not the runtime font preview.
 - No tool modification needed. Next: if continuing ID7, inspect other consumers of the uploaded image/CLUT and confirm whether they use the TIM-declared 8bpp mode, the 4bpp HUD mode, or different CLUT offsets; maintain separate representations.
 
+
+
+## 2026-12-13 structural correction — ID7 block header interpretation fixed
+
+- Verified parent main: 1adb7e04db374f9c619bb5a88515ee5ccf4ea1d0.
+- ID7 is parsed as a standard TIM: +0x00 magic 0x10; +0x04 flags 0x09 (8bpp mode + embedded CLUT); +0x08 first CLUT block total size 0x30C.
+- CLUT block starts +0x08, rectangle +0x0C, data +0x14, ends +0x314. Image block starts +0x314, size 0x640C, rectangle +0x318, data +0x320, ends +0x6720.
+- Withdraw old descriptions “dual-rectangle flag” and “relative secondary-descriptor offset”. The standard TIM dumper gives 128×200; the battle HUD separately samples the same bytes via 4bpp TPAGE as 256×200.
+- Next: if more ID7 work is needed, examine other uploaded-resource consumers without re-running TIM parsing or atlas extraction.
+

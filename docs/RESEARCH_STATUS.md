@@ -5390,3 +5390,11 @@ The previous open item concerning the writer of `0x8006BCA8` is closed by the or
 - Palette distinction: generic TIM preview begins at CLUT data +0x14 and uses its first 256 words. HUD CBA 0x3F38 selects 16 words at +0x114, so the generic preview palette is not the actual battle font palette.
 - Conclusion: 128×200 is the correct generic TIM/dumper representation; 256×200 is a separate runtime 4bpp HUD view. No exporter bug and no code/asset change required.
 
+
+
+## 2026-12-13 structural correction — ID7 is a standard TIM block sequence, not a custom dual-RECT descriptor
+
+- The earlier doc labels at ID7+4/+8 were wrong. ID7+0=0x10 TIM magic; ID7+4=0x09 standard TIM flags (mode1 / 8bpp, CLUT present); ID7+8=0x30C is the first CLUT block's total byte size, not a relative descriptor offset.
+- CLUT block: starts +0x08, RECT +0x0C, image data +0x14, total0x30C, ends +0x314. Image block: starts +0x314, size0x640C, RECT +0x318, data +0x320, ends +0x6720.
+- The 128×200 standard TIM export and 256×200 runtime 4bpp HUD interpretation are preserved as separate views. Phrases “dual-rectangle flag” and “relative secondary-descriptor offset” are withdrawn.
+

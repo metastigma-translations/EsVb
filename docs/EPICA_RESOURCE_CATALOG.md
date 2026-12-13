@@ -63,3 +63,4 @@ Resource ID7 is a standard TIM for generic catalog/export purposes: its header f
 
 
 The ID7 generic export/import behavior is intentionally based on TIM mode flags, not the runtime HUD's later sampling TPAGE. For its flags=0x09, parse_tim reports 8bpp and 128×200; import_indices_png enforces those dimensions and keeps one byte per pixel. The battle HUD separately reinterprets the same VRAM row bytes as 4bpp (256×200) and uses CLUT CBA 0x3F38. Do not change standard TIM dumper geometry to match the runtime HUD view.
+
