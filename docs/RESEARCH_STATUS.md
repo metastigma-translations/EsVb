@@ -6220,3 +6220,11 @@ Reason: ADDIU sign-extends the low 16-bit immediate. Function prologues/epilogue
 - **Confirmed:** it computes child-record+0x02 + child-record+0x06 and, when event-object+0x12 is not below that upper bound, resets event-object+0x12 to child-record+0x02 at `0x80020510`. First-use initialization also sets event-object+0x12 from child+0x02 when the prior value is -1.
 - **Conclusion boundary:** event-object+0x12 is a bounded parser-progress/index cursor; it is not pixel width. The child-record+0x12 used in the separate +0x16 threshold comparison is a different field at a different base. Do not assign page/line/frame semantics yet.
 - Full addresses in `docs/RESOURCE120_MESSAGE_BLOCK_ANALYSIS_2026-12-13.md`. Analysis only; no binary or user asset changes.
+
+
+## 2026-12-14 event-object+0x16 gates parser execution, not glyph advance
+
+- **Confirmed:** when event-object+0x16 is nonzero, `0x800201D4` decrements it. If the post-decrement value remains nonzero, the function returns status 1 at `0x800202B4/0x800202B8` via epilogue `0x8002057C`, before normalization and before parser call `0x8002048C`.
+- **Confirmed:** if the decrement reaches zero, `0x800202BC` clears event-object+0x14 and the function continues into normal parsing at `0x800202D8`.
+- **Conclusion:** +0x16 temporarily gates text-batch processing; it does not add to or modify the per-glyph advance formula. During an early-return invocation, no new glyph batch is parsed. Once parsing resumes, advance remains ID5 metric + CTX bias.
+- Keep the three separate values distinct: pixel advance, event progress cursor +0x12, and update gate +0x16. Full control-flow boundary in the technical note.
