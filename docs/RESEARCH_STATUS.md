@@ -6203,3 +6203,12 @@ Reason: ADDIU sign-extends the low 16-bit immediate. Function prologues/epilogue
 - **Confirmed:** all 12 Resource-0 direct callers use Resource-0-owned heap roots. None derives its argument directly from `G=*(0x80066628)` or constructs `G+0x14AC/G+0x14C4`. No pointer transfer alias to Resource120 is proven.
 - Combined direct-call census: Resource-1 six calls are the Resource120 object path; Resource-0 twelve calls are separate pools; Resource-2/3 none. Full callsite/root evidence in `docs/RESOURCE120_MESSAGE_BLOCK_ANALYSIS_2026-12-13.md`.
 - **Open:** initial/positive writer for Resource120 event-object+0x16 remains unresolved. Continue only on an exact pointer transfer to the two event objects; do not redo overlay-local pool analysis or excluded prior ranges. No game/user assets changed.
+
+
+## 2026-12-14 correction — 0x800201D4 itself produces event-object+0x16
+
+- **Retraction:** the previous status saying no positive-value producer had been found for Resource120 event-object+0x16 is superseded.
+- **Confirmed producer:** in `0x800201D4`, `0x80020254–0x80020264` tests signed `event_object+0x0C < child+0x0E + child+0x12`. On true, `0x80020270` loads unsigned `event_object+0x10); delay slot `0x80020278` stores it to the exact event-object+0x16.
+- **Confirmed follow-on:** while +0x16 is nonzero, the routine subtracts child+0x0E from child+0x12 and stores the remainder, then decrements event+0x16. If the post-decrement value remains nonzero it returns status 1; when it reaches zero it clears event+0x14.
+- **Confirmed initialization:** if event+0x12 is -1, the routine clears event+0x14/+0x16 and sets event+0x12 from selected child+0x02. Resource-1 setup sets event+0x10 to 8 for both event objects at `0x80092840`; that value is copied into +0x16 when the threshold branch is taken.
+- **Open semantics:** the comparison is proven, but names/roles of event+0x0C/+0x10 and child+0x02/+0x0E/+0x12 are not assigned. Next trace producers of only these exact source fields through the established child-record pointer. Full instruction evidence in `docs/RESOURCE120_MESSAGE_BLOCK_ANALYSIS_2026-12-13.md`.
