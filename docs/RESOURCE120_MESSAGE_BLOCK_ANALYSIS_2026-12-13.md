@@ -109,3 +109,35 @@ The advance table pointer comes from the active font descriptor at `+0x08); for 
 **Important boundary:** this confirms how the ID5 text renderer advances ordinary glyphs. It still does not prove that Resource 120 is submitted to this path. The Resource-120 event-bank block-selection/dataflow chain remains open. Do not use this discovery to claim the combat-message spacing bug is solved until that edge is confirmed.
 
 Source: exact original executable SHA-256 `c36a188db515e05cbd86a70b61e787276edfdbcc234e5783dffb7795ba24782a`; instructions `0x8001F024`, `0x8001F02C`, `0x8001F038`, `0x8001F040–0x8001F04C`, and `0x8001F078–0x8001F08C`.
+
+## 2026-12-13 confirmed runtime edge — stage/data selector table loads raw resources 120–175
+
+Original PS-X EXE SHA-256: `c36a188db515e05cbd86a70b61e787276edfdbcc234e5783dffb7795ba24782a`.
+
+### Table and selection calculation
+
+- A fixed table begins at base-EXE VA `0x80057DAC` (file offset `0x485AC`).
+- The routine `0x80017D3C` gets the active state pointer from global `0x80066628` into `$s7`.
+- At `0x80017D7C` it reads a pointer from `state+0x1380`; at `0x80017D98` it reads the first word through that pointer as the selected table index.
+- Instructions `0x80017DA0–0x80017DB8` calculate `$s19 = 0x80057DAC + index*0x1C` (the `index*28` record stride).
+- Directly re-read the complete table in the original executable: it contains **56 records**, stride `0x1C`. In every record, the halfword at `+0x0A` is exactly the consecutive resource ID `120 + record_index`, covering IDs **120 through 175** with no gaps or exceptions.
+
+### Raw-loader callsite for the selected row
+
+- `0x80017EF0–0x80017EF4` materialize destination offset `0x963B4`.
+- `0x80017EF8` loads the selected record's halfword at `$s19+0x0A` into `$a0`.
+- `0x80017EFC` calls raw resource loader `0x8001479C`.
+- Delay slot `0x80017F00` sets `$a1 = state + 0x963B4`.
+- Therefore, when the selected index is 0, the loader call is concretely `0x8001479C(resource_id=120, destination=state+0x963B4)`. For selected indices 1–55, the same code loads resource IDs 121–175 respectively.
+
+This is a proved runtime link from the stage/data selector table to the raw EPICA resource loader for ID120. It is not inferred from the message bytes or the parser's resource classification.
+
+### Evidence boundary / next
+
+**Confirmed:** table VA/file offset, 56-record count and 0x1C stride, field +0x0A values 120–175, selected-index calculation, raw-loader call, destination address, and the index-0 → ID120 mapping.
+
+**Open:** which upstream stage/script selection writes the index at `*(state+0x1380)`; what loader continuation interprets the 1,414-byte buffer at `state+0x963B4`; whether/how a selected event block's CP932 pointer reaches `0x8001F1CC`; and the actual event-message draw path. This checkpoint does not yet prove the selected table row for the user's reported combat scene or that ID120 uses the ID5 parser.
+
+Next: trace writers/readers of the selected-index pointer/value at `state+0x1380`, then follow the newly loaded buffer at `state+0x963B4` through the same stage routine and any downstream interpreter. Keep message selection, event-prefix bytes, and renderer advance as separate questions.
+
+No executable, EPICA, text, glyph, atlas, BMP, metrics or translation data changed.

@@ -5876,3 +5876,10 @@ The previous open item concerning the writer of `0x8006BCA8` is closed by the or
 - Original EXE routine `0x8001EDF4`: metric lookup reads `byte[*(font_descriptor+8)+lookup]`; original lower threshold is 280 at `0x8001F02C), patch raises it to 752; pen update `0x8001F078–0x8001F08C` adds descriptor bias `context+0x2A` then stores `X += metric + bias` at context `+0x18`.
 - Independent wrap check uses X+12 and boundary `context+0x26`; it is not advance.
 - **Open:** Resource120-to-ID5 parser dataflow is still not established. See `docs/RESOURCE120_MESSAGE_BLOCK_ANALYSIS_2026-12-13.md`. No source/game/font files changed. Progress percentages unchanged.
+
+## 2026-12-13 runtime selection table → raw loader link
+
+- Confirmed 56-row table at `0x80057DAC), stride `0x1C`; every row's u16 at +0x0A equals 120+index (120–175).
+- `0x80017D3C` calculates selected row from `*( *(state+0x1380) )`; `0x80017EF8–0x80017F00` calls raw loader `0x8001479C` with that row's ID and destination `state+0x963B4`.
+- Selected index 0 => raw-load ID120. This is a confirmed static code/data mapping; the actual combat scene selection and consumer remain open.
+- Next: trace writers/readers of selector at state+0x1380 and loaded buffer at state+0x963B4. No binary/font/translation assets changed.

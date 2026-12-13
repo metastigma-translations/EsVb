@@ -10197,3 +10197,12 @@ Source: original PS-X EXE SHA-256 c36a188db515e05cbd86a70b61e787276edfdbcc234e57
 - **Not proved:** Resource120 event-block strings are passed to this ID5 glyph routine. Do not apply this formula to ID120's combat messages until that runtime source-pointer edge is traced.
 - Full addresses and threshold semantics saved in `docs/RESOURCE120_MESSAGE_BLOCK_ANALYSIS_2026-12-13.md`.
 - **Next:** inspect caller object initialization (fields +0x18/+0x2A/+0x26) and prove whether a block from ID120 populates the string pointer passed to either CP932 parser caller. Analysis-only; no user CSV/BMP/game data modifications.
+
+## 2026-12-13 checkpoint — direct stage-table → Resource120 raw-load edge proved
+
+- Original EXE table at VA `0x80057DAC), file offset `0x485AC`, contains 56 records with stride `0x1C). In all 56, `u16(record+0x0A) = 120 + record_index` (IDs 120–175).
+- In `0x80017D3C`, selected index is loaded through pointer `*(state+0x1380)`; `$s19 = 0x80057DAC + index*0x1C`.
+- At `0x80017EF8`, a0 is loaded from `$s19+0x0A`; call `0x80017EFC → 0x8001479C) invokes the raw resource loader. Its delay slot sets a1=`state+0x963B4`.
+- Index 0 therefore requests **resource 120** into `state+0x963B4`; indices 1–55 select 121–175 in sequence. Full table verification and exact instruction chain are in `docs/RESOURCE120_MESSAGE_BLOCK_ANALYSIS_2026-12-13.md`.
+- **Not yet proved:** which runtime scene selects index 0, how loaded bytes at +0x963B4 are consumed, or which renderer/advance path displays an event message.
+- Next: find writer(s) for the selection pointer/value at `state+0x1380), then trace readers of loaded buffer `state+0x963B4`. No source/game data changes.
