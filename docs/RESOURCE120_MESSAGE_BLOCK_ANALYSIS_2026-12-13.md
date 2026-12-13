@@ -965,3 +965,27 @@ Within this callback body, no CTX = G+0x142C pointer is formed, no direct call t
 **Evidence boundary:** this confirms the callback's entry, user-data use, direct Resource-7 renderer call and return frame. It does not assign semantic names to its user-data buffer or object-record fields, and it does not claim all indirect effects of 0x80081670/0x80016448 are globally inert.
 
 No game binary, EPICA payload, text, translation, font BMP, atlas, metrics CSV or executable was modified.
+
+
+## 2026-12-13 corrected callback callgraph summary — no registered callback directly re-enters the Resource120 event interpreter
+
+This supersedes earlier conclusions which attributed the old high-address continuations 0x8008F40C, 0x8008D69C and 0x80087B68 to the five setter sites. Those pointers were miscomputed from signed ADDIU instructions. The actual registered target map is the corrected table above.
+
+### Direct call lists of the actual callbacks
+
+- **0x8007F40C** (setter 0x8007F56C): direct calls are 0x80033DA0 (twice) and 0x80016448 (once). No direct call to 0x800926C8, 0x800201D4, 0x8001F1CC, or 0x80020028. It updates object/packet fields using G+0x1384 and G+0x3598.
+- **0x8007D69C** (setters 0x8007DD8C and 0x8007EB88): direct calls are 0x80033DA0 (twice) and 0x80016448 (twice). No direct call to 0x800926C8 or the CP932 text helpers. It updates object/packet fields through the pointer loaded from G+0x1384 and record roots G+0x3598/G+0x40B8.
+- **0x80077B68** (setter 0x800786BC): direct calls are 0x80033DA0, 0x80081410, 0x80081060, 0x80081670, and 0x80016448. The only direct renderer call is Resource-7 ASCII renderer 0x80081060. It does not directly call 0x8001F1CC / 0x800201D4 / 0x80020028 or 0x800926C8. Important boundary: the following function begins at 0x80077D34 after this callback returns at 0x80077D2C; that later function does call 0x80020028, but is not part of callback 0x80077B68.
+- **0x80076FD4** (setter 0x80077284): direct calls are 0x80033ED0, 0x80033DA0, 0x80033DE0, 0x80016448 and 0x800774AC. No direct call to the CP932 parser, text-building wrapper or 0x800926C8. It updates per-object graphics records; its optional 0x774AC branch is the previously traced per-slot descriptor update.
+
+### Retraction of incorrect callback re-entry conclusions
+
+- Earlier statement that callback target 0x8008D69C re-enters 0x800926C8 at 0x8008D8C8/0x8008DB28 does not describe the callbacks installed at 0x8007DD8C/0x8007EB88. Both register 0x8007D69C. Retract its use as evidence that those registered callbacks re-enter the event interpreter.
+- Earlier CFG and event-command effects described under callback target 0x8008F40C do not describe the callback installed at 0x8007F56C. The actual target is 0x8007F40C.
+- Earlier callback/user-data and ABI conclusions for 0x80087B68 do not describe the callback installed at 0x800786BC. The actual target is 0x80077B68, which calls ID7 ASCII renderer 0x80081060 and returns before the later function at 0x80077D34.
+
+**Confirmed bounded conclusion:** none of the five actually registered callback targets has a direct call to the Resource120 event interpreter 0x800926C8 or the CP932 message parser 0x8001F1CC. The callback at 0x80077B68 does invoke the separate ID7 ASCII path. The Resource120 message route to ID5/CP932 remains the separately proven `0x800942F8 → 0x80093E5C → 0x800201D4 → 0x8001F1CC` chain.
+
+**Boundary:** this is a direct-callgraph result for the registered target bodies. It does not claim that none of their lower-level callees can affect shared state indirectly; only that the registered callback bodies themselves do not directly re-enter the event command interpreter or CP932 text parser. Their calls to the standard graphics/object helpers remain separately bounded.
+
+No game binary, EPICA resources, text, translations, font BMP, atlas, metrics CSV or executable was modified.

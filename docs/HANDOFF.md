@@ -10442,3 +10442,11 @@ Source: original PS-X EXE SHA-256 c36a188db515e05cbd86a70b61e787276edfdbcc234e57
 - 0x800786BC registers 0x80077B68 (not 0x80087B68). This target has its own 0x30-byte function frame and returns at 0x80077D2C.
 - It saves the callback user-data pointer supplied from caller sp+0xD18 and calls Resource-7 ASCII renderer 0x80081060 at 0x80077CB0; that renderer is the fixed-six-pixel ID7 path, distinct from Resource120 CP932 event strings through 0x8001F1CC.
 - The callback itself does not form CTX=G+0x142C or directly call the CP932 parser / write the event glyph-bias field. Full details in RESOURCE120 technical analysis note.
+
+## 2026-12-13 corrected callback direct-callgraph summary
+
+- Actual targets from five callback setter sites: 0x80077B68; 0x8007D69C (two registrations); 0x8007F40C; 0x80076FD4.
+- Direct JAL lists: 7F40C → 33DA0×2, 16448; 7D69C → 33DA0×2, 16448×2; 77B68 → 33DA0, 81410, 81060, 81670, 16448×3; 76FD4 → 33ED0, 33DA0, 33DE0, 16448, 774AC.
+- No actual registered callback directly calls 0x800926C8, 0x800201D4, 0x8001F1CC or 0x80020028. 77B68 calls Resource-7 ASCII renderer 0x80081060. The following function at 0x80077D34 is separate and its call to 0x80020028 must not be attributed to 77B68.
+- Retract old conclusions that registered callback 0x8008D69C re-enters the event interpreter or that 0x8008F40C contains the callback registered at 0x8007F56C; targets were miscomputed due signed ADDIU. Full table, direct call lists and retractions are in RESOURCE120 technical analysis note.
+- This is direct-callgraph scope only; lower-level graphics helper effects are not generalized. No game/user data changed.

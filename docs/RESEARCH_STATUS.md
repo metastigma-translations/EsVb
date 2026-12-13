@@ -6075,3 +6075,11 @@ Reason: ADDIU sign-extends the low 16-bit immediate. Function prologues/epilogue
 - The exact callback target is 0x80077B68, a standalone 0x30-byte-frame function, not 0x80087B68.
 - It uses the registered stack-buffer user data and calls Resource-7 ASCII renderer 0x80081060; this is separate from Resource120's CP932/ID5 text path.
 - No direct CTX=G+0x142C formation, CP932 parser call or event glyph-bias store in the callback body. See Resource120 technical note for bounds.
+
+## 2026-12-13 corrected callback callgraph — prior high-address re-entry claims withdrawn
+
+- Actual setter targets are 0x80077B68, 0x8007D69C (twice), 0x8007F40C and 0x80076FD4.
+- Direct calls: 77B68 includes 0x80081060 (ID7 ASCII), 81410, 81670 and graphics helpers; 7D69C/7F40C call only 33DA0/16448; 76FD4 calls 33ED0/33DA0/33DE0/16448/774AC.
+- None of the actual registered callbacks directly calls 0x800926C8, 0x800201D4, 0x8001F1CC or 0x80020028. The old 0x8D69C → 0x926C8 event-reentry path and 0x8F40C CFG are not the registered callback targets and are withdrawn for these setter sites.
+- 77B68 returns at 0x80077D2C; the following function at 0x80077D34 is separate despite its later 0x20028 call.
+- Detailed direct-call lists and scope limits: RESOURCE120 technical analysis note. No source or user assets changed.
