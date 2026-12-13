@@ -70,3 +70,19 @@ Direct callsites in the base executable:
 **Evidence limit:** this proves the base executable has a shared CP932 text parser that resolves ordinary characters through `0x8001EDF4` and handles space/newline separately. It does not yet prove that Resource 120's event-bank strings are passed to either caller; neither caller has been connected to the ID120 loader or record selection. Do not assign ID120 to this renderer until the source-pointer path is traced. The exact X-advance instruction for the ordinary character path also remains to be isolated.
 
 No resource, EXE, translation string, BMP, font metrics or atlas was changed by this analysis.
+
+## 2026-12-13 confirmed helper — 0x8001FE3C is a 12-pixel line-wrap guard, not glyph advance
+
+Static disassembly of original PS-X EXE confirms the helper at `0x8001FE3C` receives the text context in `a0` and checks the current pen against the right boundary:
+
+- `0x8001FE40`: reads signed halfword `context+0x26` as the right-boundary/limit field.
+- If the field is zero, it returns without changing the context.
+- `0x8001FE50–0x8001FE5C`: reads current X from `context+0x18`, adds `0x0C` (12 pixels), and compares that value with the limit.
+- If the next full 12-pixel draw cell would exceed the limit, `0x8001FE68–0x8001FE7C` adds `context+0x28` to Y (`context+0x1A`) and resets X to `context+0x24` (left margin).
+- Otherwise it returns without changing X/Y.
+
+The CP932 parser calls this helper only from its ASCII-space branch at `0x8001F37C`; the delay slot at `0x8001F380` has already stored the updated X. That branch adds 10 to current X at `0x8001F374` before invoking the wrap guard.
+
+**Evidence boundary:** `0x8001FE3C` determines whether to wrap based on a 12-pixel full cell. It is not the normal-glyph advance source. The observed 10-pixel increment in the space branch is a separate, explicitly confirmed spacing operation for this parser. The ordinary-glyph X increment after `0x8001EDF4` remains to be isolated. Resource 120 is not yet linked to this parser.
+
+No binary, resource, metrics, glyph art, or translation was changed.

@@ -10180,3 +10180,11 @@ Source: original PS-X EXE SHA-256 c36a188db515e05cbd86a70b61e787276edfdbcc234e57
 - **Not proved:** no call/dataflow edge yet links Resource 120, its selected event block, or its three-byte prefix to either parser caller. Do not claim ID120 uses this parser yet.
 - Detailed addresses: `docs/RESOURCE120_MESSAGE_BLOCK_ANALYSIS_2026-12-13.md`.
 - **Next:** inspect event-bank runtime loading and the producer of parser input pointers. Candidate routes to resolve: dynamic raw-resource calls through `0x8001479C), stage/scene resource tables, and caller chains of `0x800200EC` / `0x8002048C`. Keep confirmed and open relationships separate. Analysis only; no binary/text/font changes.
+
+## 2026-12-13 checkpoint — distinguish CP932 line-wrap guard from glyph advance
+
+- **Confirmed:** EXE helper `0x8001FE3C` tests `context+0x18` (X) + 12 against `context+0x26`; if it would exceed the limit, it resets X from `context+0x24` and increments Y (`context+0x1A`) by `context+0x28`.
+- CP932 parser invokes this helper only in the ASCII-space branch at `0x8001F37C`; the branch has already added 10 to X at `0x8001F374`. Therefore the 12-pixel value is a wrap-cell check, not the glyph advance. The space branch's +10 is a separate confirmed step.
+- Ordinary-character X increment following `0x8001EDF4` remains open; Resource120 → CP932 parser connection remains open.
+- Detailed evidence: `docs/RESOURCE120_MESSAGE_BLOCK_ANALYSIS_2026-12-13.md`.
+- Next: trace normal-glyph post-helper path around `0x8001F9FC` and inspect caller object initialization. No binary/font/user CSV edits.

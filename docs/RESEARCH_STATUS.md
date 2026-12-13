@@ -5864,3 +5864,9 @@ The previous open item concerning the writer of `0x8006BCA8` is closed by the or
 - Direct parser callers: `0x800200EC` and `0x8002048C`.
 - **Open:** no proved source-pointer path from Resource120 event blocks to either caller; no ordinary-glyph X advance identified yet. Do not assume the path from text content alone.
 - Full evidence: `docs/RESOURCE120_MESSAGE_BLOCK_ANALYSIS_2026-12-13.md`. No game or user font assets changed; aggregate remains 75.5%, VAB/SEQ 70.8%.
+
+## 2026-12-13 CP932 wrap-guard finding
+
+- `0x8001FE3C` is a line-wrap guard: compares current X + 12 against `context+0x26`; on overflow sets X=`context+0x24` and Y += `context+0x28`.
+- Called from ASCII-space branch; that branch adds 10 to X before the guard. Do not treat +12 as glyph width/advance.
+- Still open: normal-glyph advance after `0x8001EDF4`, and runtime link from Resource120 to parser callers. See `docs/RESOURCE120_MESSAGE_BLOCK_ANALYSIS_2026-12-13.md`.
