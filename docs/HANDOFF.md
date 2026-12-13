@@ -9860,3 +9860,13 @@ Local full-original integration was also rerun: one variable-length ID482 string
 - Remaining possible Timer-2 interleaving is narrowed to the short interval after 0x80012DB8 sets ABC=1 and before 0x80012DF4 clears it. If callback lands before 12DD0 mainline read it can take over the toggle; if after branch decision it can add a second toggle.
 - Next: prove interrupt-mask status and Timer-2 callback registration/active state during that exact interval. Inspect 41F10/42088 and 345F0 callees for critical sections; do not redo state40 countdown or 12E94 queue callback analysis.
 
+
+
+## 2026-12-13 handoff — toggle-helper IRQ masking is bounded to nested LoadImage work
+
+- Verified parent `main`: 745e6da4d76a87ed3c8d307def1c50d0e4ffcff2.
+- `0x800345F0` stores selector at 0x80034678, then calls 0x80034570 and 0x80034460. Both paths call 0x80031700; at 0x8003178C that helper invokes 0x80032F10 through static table 0x8005C22C+8.
+- 0x80032F10 calls 0x800422AC(0) at 0x80032F7C; this saves prior I_MASK from pointer *(0x80062EAC) and writes zero. Previous value is saved at 0x8005C3A4. It restores at 0x80033024 (direct handler) or 0x80033178 (queue branch).
+- This critical section is nested inside toggle-helper GPU work, but does not cover the whole 0x800345F0 invocation. The selector store precedes it and the IRQ mask is restored before helper return.
+- Next: inspect 0x80031700's remaining callees / 0x800331C0 consumer to determine whether there are other masked spans, and establish whether an enabled Timer-2 IRQ can be serviced in the unmasked gaps before ABC clears at 0x80012DF4. No final parity yet.
+

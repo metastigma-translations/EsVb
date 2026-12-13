@@ -5568,3 +5568,11 @@ The previous open item concerning the writer of `0x8006BCA8` is closed by the or
 - This withdraws the previous claim that ABC stays set throughout `0x80012E94`. It also means queue LoadImage waits / 32F10's I_MASK critical section are outside the 12D80 latch window.
 - **Open race narrowed:** only a Timer-2 IRQ between the ABC set at `0x80012DB8` and delay-slot clear at `0x80012DF4` can consume the latch. Before the mainline read at 12DD0 it can replace the mainline toggle; after the branch has committed to toggle it can add a second toggle. IRQ enable state and Timer-2 registration at this exact interval remain to be verified.
 
+
+
+## 2026-12-13 checkpoint — 0x800345F0 reaches a bounded GPU I_MASK critical section
+
+- **Confirmed call path:** `0x800345F0` stores the toggled selector at `0x80034678), calls `0x80034570) and `0x80034460); both reach `0x80031700), whose call at `0x8003178C` invokes LoadImage scheduler `0x80032F10) through static dispatch structure `0x8005C22C+8).
+- **Confirmed mask writes:** `0x80032F10` calls `0x800422AC(0)` at `0x80032F7C`. The helper saves prior I_MASK from `*(0x80062EAC)` and writes zero; old mask is saved at `0x8005C3A4). It restores at `0x80033024` (direct handler) or `0x80033178` (queue branch) before subsequent queue consumption.
+- **Boundary:** this is a bounded critical section inside the toggle helper's graphics path, not an atomic wrapper around all of `0x800345F0`. The selector is already updated at `0x80034678); mask restoration occurs before toggle helper returns. IRQs may be serviced in the remaining unmasked intervals. Whether Timer-2 actually lands in one is still Open.
+

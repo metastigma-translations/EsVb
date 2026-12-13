@@ -4172,6 +4172,17 @@ The three direct callees used by the state-35 overlay save/restore path have bee
 
 **Open:** `0x8001FE88) and `0x800205E0) perform pointer-based writes; their caller-provided descriptor/list pointers have not been proven disjoint from every possible global alias. This is a bounded “no direct selector reference/no further calls” result, not a universal proof against a maliciously aliased pointer.
 
+### Confirmed — selector-toggle helper contains a nested, bounded I_MASK critical section
+
+- In `0x800345F0`, the selector value is written at `0x80034678` (delay slot of `jal 0x80034570` at `0x80034674)). It then calls `0x80034460` at `0x8003467C` before returning.
+- `0x80034570` calls `0x80031700` at `0x800345D0`; `0x80034460` also calls `0x80031700` at `0x800344D8`. In `0x80031700`, after building the GPU transfer descriptor, `0x8003178C` invokes the static dispatch-structure method at `0x8005C22C+0x08`, which is `0x80032F10`.
+- `0x80032F10` has an explicit critical section:
+  - `0x80032F7C` calls `0x800422AC` with `a0=0`; helper `0x800422AC` reads and returns the previous halfword at I_MASK pointer `*(0x80062EAC)`, then stores zero to that hardware register.
+  - The prior mask is saved at global `0x8005C3A4` (store at `0x80032F90`).
+  - In the direct-handler branch, `0x80033024` calls `0x800422AC` with that saved mask. In the queue branch, `0x80033178` performs the corresponding restore before entering `0x800331C0` at `0x80033180`.
+- This proves that a selector toggle can enter GPU/queue code which temporarily masks hardware IRQ sources, then restores the previous mask. It does **not** make the entire `0x800345F0` invocation atomic: the selector is already stored at `0x80034678`, and the mask is restored before the helper returns. There are code intervals before/after the nested critical section in which an enabled Timer-2 IRQ may be serviced.
+- No conclusion is made about whether a particular Timer-2 interrupt lands in one of those gaps during the state-35 path. The exact branch taken by `0x80032F10` depends on queue/GPU state; static evidence establishes the critical-section writer and restore points, not a real-time execution trace.
+
 ## Correction — MIPS JAL delay slots clear the shared latch before callback dispatch
 
 This supersedes the earlier wording in the Timer-2/shared-latch checkpoint that said `0x80063ABC` is cleared only after `0x80012E94` returns.
