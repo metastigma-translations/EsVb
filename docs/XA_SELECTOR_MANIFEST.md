@@ -1761,6 +1761,23 @@ When byte `[0x8005C276]` equals 1, the validator accepts only if:
 
 On failure it invokes `0x80030310` first with the diagnostic string at `0x80011E2C` and the literal operation label at `0x80011E68` ("LoadImage"); it then invokes the same callback with the formatted coordinate string at `0x80011E38` and RECT values. Mode 2 takes a separate diagnostic path using `0x80011E4C`; other modes skip this validator logic.
 
+
+## LoadImage mode/bounds initializer: initial validator mode is zero
+
+**Confirmed from the original boot EXE**
+
+- Boot routine `0x80030D20` forms state-block base `S=0x8005C274) at `0x80030D88–0x80030D8C`.
+- At `0x80030D90–0x80030D9C`, it calls `0x80033D04(S,0,0x80)`. The callee writes byte `a1) across `a2) bytes, so this clears `0x8005C274..0x8005C2F3` inclusive.
+- It then calls backend method `0x80042130`, calls `0x80033420` with the requested display argument, and stores the returned mode/index byte at `S+0` = `0x8005C274` (`0x80030DCC)).
+- The next byte `S+1) is set to 1 at `0x80030DD8`.
+- It looks up two halfwords from tables indexed by that returned value and stores them at `S+4) and `S+6`: maximum width at `0x8005C278`, maximum height at `0x8005C27A` (`0x80030DE0–0x80030E10)).
+- The RECT validation mode byte at `0x8005C276) is not overwritten after the 0x80-byte clear in this function; it is therefore **zero immediately after this initializer**. In `0x80031104`, mode 1 selects the strict bounds/positive-size tests and mode 2 selects the alternate diagnostic path; mode 0 falls through to return without either branch.
+
+**Boundary**
+
+- This establishes the state immediately after `0x80030D20), not the value after all later display-mode operations. Other code can change `0x8005C276); its later writers and the call order relative to startup resources 9/10 remain Open.
+- Do not infer the ID9/ID10 error-path outcome from this initial zero alone.
+
 ## LoadImage indirect callback chain resolved to two static EXE handlers — 2026-12-09
 
 - The global dispatch pointer read by base wrapper 0x80031348 is stored at boot-EXE VA 0x8005C26C. The original executable bytes at file offset 0x4CA6C contain pointer 0x8005C22C, so this is a pointer to a static dispatch structure, not the function pointer itself.

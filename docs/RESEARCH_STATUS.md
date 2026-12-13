@@ -5330,3 +5330,12 @@ The previous open item concerning the writer of `0x8006BCA8` is closed by the or
 - Mode 1 validates positive w/h, nonnegative x/y, and x+w/y+h within the two global maxima. On failure it calls 0x80030310 with diagnostic strings/RECT values; mode2 has a separate message path.
 - Runtime initialization of mode/maxima and the body of 0x80030310 must be checked before saying whether ID9/ID10 takes an error branch or can affect other memory.
 
+
+
+## 2026-12-13 checkpoint — LoadImage mode/bounds state initialized with validation mode zero
+
+- Boot initializer `0x80030D20) sets `S=0x8005C274), calls byte-clear helper `0x80033D04(S,0,0x80)) at 0x80030D90–0x80030D9C, zeroing `0x8005C274..0x8005C2F3`.
+- It calls `0x80033420) and stores the returned display-mode/index at `0x8005C274), sets byte `0x8005C275=1), and loads maximum width/height table entries to `0x8005C278/0x8005C27A`.
+- Validation mode byte `0x8005C276) remains zero after this initializer. Therefore `0x80031104) does not take its mode-1 bounds branch or mode-2 error branch immediately after this initialization.
+- **Open:** later writers of `0x8005C276` and exact order relative to ID9/10 LoadImage calls; do not extend the zero-mode result beyond the initializer.
+

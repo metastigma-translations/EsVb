@@ -9611,3 +9611,12 @@ Local full-original integration was also rerun: one variable-length ID482 string
 - Mode1 validator checks positive w/h, nonnegative x/y and x+w/y+h not beyond the two maxima. Error callback 0x80030310 receives fixed diagnostic text and RECT values. Runtime setup of mode/maxima and callback body are next.
 - Next: inspect 0x80030310, find writers/initializers of 0x8005C276/278/27A, evaluate the actual ID9/ID10 rects; then prove whether error path is reachable in the game startup context.
 
+
+
+## 2026-12-13 handoff — LoadImage initial validation mode and VRAM bounds traced
+
+- Verified parent `main`: ca3cbca44d088c5993cb6d55832b12380780b2aa.
+- Boot `0x80030D20` clears the state block `0x8005C274..0x8005C2F3` via `0x80033D04(S,0,0x80)`. It stores display index at 5C274, sets 5C275=1, and writes max width/height to 5C278/5C27A.
+- Mode byte 5C276 remains zero immediately after this initializer; 31104 mode-1/2 validation branches therefore do not run in this exact post-init state.
+- Next: find all writers of 5C276 and determine whether any set mode 1/2 before ID9/10 LoadImage calls. Also inspect 30310/30350 diagnostic formatting body for any indirect output side effects.
+
