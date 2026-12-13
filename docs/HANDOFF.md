@@ -10534,3 +10534,12 @@ Source: original PS-X EXE SHA-256 c36a188db515e05cbd86a70b61e787276edfdbcc234e57
 - Remaining Resource-1 aligned +0x16 store candidates resolve to the shared descriptor `state+0x142C`, graphics/cache records, or a generic child-record array; none is a confirmed positive writer to event-object+0x16.
 - **Bounded state:** only `0x800201D4` decrement/reset plus the explicit slot-0 zero at `0x80092804` are proven Resource120 event-object+0x16 mutations. Producer remains open; this is not a global no-writer proof.
 - **Next:** inspect producer/reference paths outside Resource-1 only where there is an exact connection to the event object or its stored pointer. Avoid treating same numeric offsets in the `0x800A8398` object table as aliases, and do not repeat already completed context/slot/prefix or `0x205A8–0x2077C` / `0x1456` scans. No game/user assets changed.
+
+
+## 2026-12-14 critical correction — event-object +0x16 candidate bases reclassified
+
+- **Retract:** `0x80092804` writes `CTX+0x16` (`CTX=G+0x142C`), not event-object 0 +0x16. Event objects are `G+0x14AC` and `G+0x14C4`; their +0x16 fields are `G+0x14C2` and `G+0x14DA`.
+- **Retract:** `0x8009333C/0x800933F8` write `interpreter+0x16` because `0x80092E5C` sets `s1=G+0x122C`; these stores target `G+0x1242), not event objects.
+- Resource-3 apparent writes to +0x14C2/+0x14C4/+0x14DA use heap-backed indexed table `*(0x80086148)`; Resource-0 +0x16 writes use a distinct heap-backed 0x28-stride pool at `*(0x8009FC8C)). Neither has a proven alias to the Resource120 event objects. Remaining Resource1/2 candidates in this pass resolve to CTX or graphics/draw descriptors.
+- **Open corrected state:** positive producer and initial value of event-object+0x16 remain unknown. The previously proved `0x800201D4` decrement/clear remains the only confirmed object+0x16 mutation. Do not treat a store to a same-numbered field on a different base as a producer.
+- **Next:** follow only a dataflow path carrying the actual event-object pointer from resolver/updater into a writer/helper. Avoid generic offset scans and all user-excluded prior passes. Full correction/retraction is in the Resource120 technical note. No binaries/user assets changed.
