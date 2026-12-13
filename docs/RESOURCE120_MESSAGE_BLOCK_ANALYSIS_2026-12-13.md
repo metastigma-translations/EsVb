@@ -909,3 +909,39 @@ The callback does not form CTX = G+0x142C, does not read or write CTX+0x2A, and 
 **Boundary:** this does not assert that every possible indirect effect of 0x80016448 is globally context-neutral; it establishes the arguments and direct call path from this callback. It also does not assign a semantic name to state+0x3854 or the object packet fields.
 
 No game binary, EPICA resource, text, translations, font BMP, atlas, metrics CSV or executable was modified.
+
+
+## 2026-12-13 full callback-address audit — signed ADDIU changes three previously reported targets
+
+The five known Resource-1 callback-setter callsites were checked directly against the original overlay instruction words. Every address below is computed using the MIPS signed 16-bit ADDIU immediate; the upper half produced by LUI must be adjusted when the low immediate has bit 15 set.
+
+| Setter callsite | Address construction | Exact effective callback target |
+|---|---|---|
+| 0x800786BC | LUI a0,0x8007 at 0x800786A0; ADDIU a0,a0,0x7B68 at 0x800786A4 | **0x80077B68** |
+| 0x8007DD8C | LUI a0,0x8008 at 0x8007DD74; ADDIU a0,a0,0xD69C (signed -0x2964) at 0x8007DD78 | **0x8007D69C** |
+| 0x8007EB88 | LUI a0,0x8008 at 0x8007EB70; ADDIU a0,a0,0xD69C (signed -0x2964) at 0x8007EB74 | **0x8007D69C** |
+| 0x8007F56C | LUI a0,0x8008 at 0x8007F554; ADDIU a0,a0,0xF40C (signed -0x0BF4) at 0x8007F558 | **0x8007F40C** |
+| 0x80077284 | LUI a0,0x8007 at 0x8007726C; ADDIU a0,a0,0x6FD4 at 0x80077270 | **0x80076FD4** |
+
+The full Resource-1 instruction scan found exactly these five adjacent LUI+ADDIU constructions for the four effective callback targets. It found no literal pointer words or direct J/JAL target references for the previously reported 0x8008F40C, 0x8008D69C or 0x80087B68 addresses in the original Resource-1 image or base EXE.
+
+### Function-boundary verification for corrected targets
+
+- 0x80077B68 begins immediately after the previous function's return at 0x80077B60/0x80077B64. It allocates its own 0x30-byte frame, saves its return address and callee-saved registers, consumes the supplied a0 user-data pointer, and has a common epilogue/return at 0x80077D28–0x80077D2C.
+- 0x8007D69C begins immediately after the previous function's return at 0x8007D694/0x8007D698. It allocates its own 0x20-byte frame, saves ra/s0/s1, loads global state itself and returns at 0x8007D780 (delay slot 0x8007D784).
+- 0x8007F40C has its own 0x20-byte frame and returns at 0x8007F4E4 (delay slot 0x8007F4E8), as recorded above.
+- 0x80076FD4 has its own 0x30-byte function prologue and remains the verified per-slot callback previously linked to the +0x2C8 child index.
+
+### Explicit retractions
+
+For the five setter callsites above, the following earlier callback identifications are withdrawn:
+
+- 0x8007F56C does **not** register internal continuation 0x8008F40C; it registers standalone function 0x8007F40C.
+- 0x8007DD8C and 0x8007EB88 do **not** register internal continuation 0x8008D69C; both register standalone function 0x8007D69C.
+- 0x800786BC does **not** register internal continuation 0x80087B68; it registers standalone function 0x80077B68.
+
+Therefore the prior CFG/effect/ABI analyses of 0x8008F40C, 0x8008D69C and 0x80087B68 describe real code addresses but are **not analyses of the callback targets installed at these setter callsites**. In particular, the prior claim of an S21/0x30-vs-0x458 frame mismatch for the registered callback at 0x8007F56C is withdrawn. The actual registered target 0x8007F40C has a standalone prologue/epilogue and is compatible with the generic callback entry contract at the level inspected.
+
+The callback-address map is now corrected at the source. This does not re-audit the already user-reviewed callback-list allocator/dispatcher or activation gates; it corrects only the callback pointer values produced by the five setter callsites.
+
+No game binary, EPICA resource, text, translations, font BMP, atlas, metrics CSV or executable was modified.

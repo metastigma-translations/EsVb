@@ -10426,3 +10426,13 @@ Source: original PS-X EXE SHA-256 c36a188db515e05cbd86a70b61e787276edfdbcc234e57
 - It has no direct CTX=G+0x142C construction or text-parser call, and no direct write to CTX+0x2A. It is an object/packet update path, not the source of event-dialogue glyph bias.
 - Exact address derivation and the previous 0x8008F40C ABI retraction are in the Resource120 technical note. No source/game/user assets changed.
 - Next: verify no other callback setter uses the incorrect 0x8008F40C target, then return to the effective event-text context setup path only if that distinction can change the spacing conclusion.
+
+## 2026-12-13 full correction — all five callback setter targets resolved with signed ADDIU
+
+- 0x800786BC registers **0x80077B68** (LUI 0x8007 + ADDIU +0x7B68), not 0x80087B68.
+- 0x8007DD8C and 0x8007EB88 both register **0x8007D69C** (LUI 0x8008 + signed ADDIU -0x2964), not 0x8008D69C.
+- 0x8007F56C registers **0x8007F40C** (LUI 0x8008 + signed ADDIU -0x0BF4), not 0x8008F40C.
+- 0x80077284 registers **0x80076FD4** (LUI 0x8007 + ADDIU +0x6FD4), unchanged.
+- The three corrected low addresses have their own function prologues/epilogues; 0x80076FD4 remains a standalone function. The earlier callback analyses of 0x8008F40C / 0x8008D69C / 0x80087B68 are not analyses of these registered targets; retract the corresponding S21/frame mismatch for the 0x7F56C registration.
+- Full exact instruction locations and function-boundary verification are in docs/RESOURCE120_MESSAGE_BLOCK_ANALYSIS_2026-12-13.md. This corrects pointer arithmetic only; no allocator/dispatcher/gate replay and no game assets changed.
+- Next: use the corrected callback targets for any further context-side-effect conclusions; do not treat 8xxxx internal continuation analyses as callback behavior without an independent pointer reference.

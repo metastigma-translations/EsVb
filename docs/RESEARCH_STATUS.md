@@ -6058,3 +6058,14 @@ The previous open item concerning the writer of `0x8006BCA8` is closed by the or
 - Correct callback target from 0x8007F56C is 0x8007F40C. It loads global state and object pointer, checks state halfword +0x3854, updates the object/packet region derived from state+0x1384 for state 4, and calls common helper 0x80016448 with pointers based on state+0x3598 and object+8.
 - No direct construction/use of event text CTX=state+0x142C, no CP932 parser call, and no direct write to CTX+0x2A. Bounded direct conclusion: not the glyph-spacing writer for Resource120 dialogue.
 - Full scope in RESOURCE120 technical analysis note. No game/user assets changed.
+
+## 2026-12-13 callback pointer map corrected after signed-immediate audit
+
+The callback addresses created at the five known setter sites are:
+- 0x800786BC → 0x80077B68 (not 0x80087B68).
+- 0x8007DD8C → 0x8007D69C (not 0x8008D69C).
+- 0x8007EB88 → 0x8007D69C (not 0x8008D69C).
+- 0x8007F56C → 0x8007F40C (not 0x8008F40C).
+- 0x80077284 → 0x80076FD4 (unchanged).
+
+Reason: ADDIU sign-extends the low 16-bit immediate. Function prologues/epilogues are confirmed at 0x80077B68, 0x8007D69C, 0x8007F40C and 0x80076FD4. Withdraw the earlier S21/stack ABI mismatch for the registered 0x7F56C target: that target is 0x8007F40C, a standalone function. Full evidence and correction of all three prior high-address labels are in RESOURCE120 technical analysis note.
