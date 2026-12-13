@@ -5963,3 +5963,9 @@ The previous open item concerning the writer of `0x8006BCA8` is closed by the or
 
 - Direct-flow suffix `0x8008F3A8–0x80092514`: 74 stores all target state+0x1258; no direct write to shared event CTX+0x2A. 140 calls to read-only 0x80087518, one call to 0x800926C8; no JALR; common JR at 0x92510.
 - This does not close nested 0x926C8 descendants or resolve the internal-entry stack/register contract. Do not claim a whole-program no-writer proof.
+
+## 2026-12-13 fifth shared event-context callback found
+
+- Setter callsite `0x80077284 → 0x800206C0` registers target `0x80076FD4` on global CTX=`*(0x80066628)+0x142C`.
+- User data is signed halfword from per-record +0x08; child index comes from `0x8001FE88`. Caller state makes registration conditional.
+- This is the fifth confirmed shared-CTX callback callsite. See RESOURCE120 analysis note for exact instructions. Callback effects remain open.

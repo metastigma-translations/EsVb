@@ -473,3 +473,44 @@ A complete instruction scan of this suffix records:
 **Still open:** the one call to `0x800926C8` enters a separately traced event-update routine which processes commands and can run other event operations. Also unresolved is the stack/register contract that makes internal entry `0x8008F40C` valid when invoked from the base callback dispatcher; do not treat the containing function's prologue as executed by the internal entry. The current result bounds direct suffix writes but is not a whole-program alias proof for every nested path.
 
 Next: prove the 0x926C8 descendant call/order relative to rendering and check the remaining CTX callback registrations/aliases, especially setter site `0x80077284`. Keep actual effective bias conclusions restricted to proven execution order and writers. No binary or font assets changed.
+
+## 2026-12-13 fifth confirmed callback registration on the global event CTX
+
+The previously unresolved setter site at Resource-1 VA `0x80077284` is confirmed to use the same event context pointer, not a local object.
+
+### Caller/context identity
+
+Function entry `0x80077170`:
+- `0x80077198` loads `$s17 = *(0x80066628)`.
+- The function computes a per-record object pointer in `$s19 = state + 0x21E8 + record_index*0x3E00` (the arithmetic is performed at `0x8007719C–0x800771B4`).
+- At `0x80077258`, it forms `$s16 = $s17 + 0x142C = CTX`.
+
+### Child record + callback registration
+
+- `0x80077264` calls child initializer `0x8001FE88` with `a0=record+0x10` and `a1=CTX); delay slot `0x80077268` stores the record's type halfword to global state +0x1442.
+- `0x8007726C` forms callback target `0x80076FD4`.
+- `0x80077280` loads signed halfword `record+8` into `a1` (callback user data).
+- `0x80077278–0x8007727C` sign-extends the child index returned by `0x8001FE88` into `a2`.
+- `0x80077284` calls setter `0x800206C0`; delay slot `0x80077288` supplies `a3=CTX`.
+- The setter stores callback pointer at child-record +0x38 and user data at +0x3C.
+
+Therefore this is a fifth callback registration on the same global event CTX:
+- target: `0x80076FD4`;
+- user data: signed halfword from caller's per-record `+0x08);
+- child index: returned by `0x8001FE88);
+- context: `*(0x80066628)+0x142C).
+
+The registration path is conditional on the containing record/selector state (the caller's branches at `0x800771C0` and `0x800771D0–0x80077220`), so this record is not asserted to exist in every runtime state.
+
+### Updated callback inventory
+
+Confirmed shared-CTX registrations now include:
+1. `0x8007F56C → 0x8008F40C`, data 0;
+2. `0x8007DD8C → 0x8008D69C`, data 0;
+3. `0x8007EB88 → 0x8008D69C`, data 0;
+4. `0x800786BC → 0x80087B68`, data pointer `sp+0xD18`;
+5. `0x80077284 → 0x80076FD4`, data `s16[record+8]`.
+
+The list is a set of confirmed registration callsites; it does not assert all five child records are simultaneously active. Callback `0x80076FD4` body and user-data interpretation remain open.
+
+Next: disassemble the callback target and its exact function boundaries; determine whether it uses or mutates shared CTX fields. Continue checking nested update ordering before finalizing runtime glyph bias. No EXE/resource/font/user data changed.

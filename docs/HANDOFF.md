@@ -10313,3 +10313,10 @@ Source: original PS-X EXE SHA-256 c36a188db515e05cbd86a70b61e787276edfdbcc234e57
 - 141 direct JALs: 140 to read-only `0x80087518`, one to event updater `0x800926C8` at 0x800924E0. No JALR within the suffix; only JR is common epilogue 0x92510.
 - This bounds direct side effects only. Nested 0x926C8 and internal-entry stack/register contract remain open.
 - Next: trace nested update ordering and remaining callback-setter site 0x80077284. Details in technical note.
+
+## 2026-12-13 checkpoint — fifth callback setter site resolved to shared event CTX
+
+- Resource-1 function `0x80077170` loads `$s17=*(0x80066628)` at `0x80077198); forms `CTX=$s17+0x142C` at `0x80077258`.
+- Child initializer `0x8001FE88) is called at `0x80077264`; callback target `0x80076FD4` formed at `0x8007726C); user data is `s16[record+8]` loaded into a1 at `0x80077280`; child index to a2; setter call at `0x80077284` with a3=CTX in delay slot.
+- This is a fifth confirmed registration on the same shared CTX. It is conditional on caller record/state; not guaranteed active in every state.
+- Updated callback list in technical note. Next trace callback `0x80076FD4`.
