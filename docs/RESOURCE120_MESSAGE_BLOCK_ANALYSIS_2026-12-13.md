@@ -1472,3 +1472,22 @@ This cursor is separate from the event-object+0x16 countdown:
 The latter comparison uses **child-record+0x12**, not event-object+0x12; those are different bases and different fields. Preserve that distinction.
 
 No executable or game/user asset was modified.
+
+
+## 2026-12-14 effect of event-object+0x16 on actual text output — parser is skipped during the countdown
+
+The control-flow position of the event-object+0x16 branch determines its effect on visible text progression:
+
+- `0x8002027C` reads event-object+0x16 after the optional threshold-triggered load from event+0x10.
+- If the value is nonzero, `0x8002028C–0x800202AC` updates the selected child progress field and decrements event-object+0x16.
+- If the post-decrement value remains nonzero, `0x800202B4` branches directly to the wrapper epilogue path at `0x8002057C`, returning status 1. This path is **before** the normal text-normalization loop at `0x800202D8) and before the parser call at `0x8002048C). No new glyph batch is submitted on that invocation.
+- If the countdown reaches zero, `0x800202BC` clears event-object+0x14 and control falls through to `0x800202C0) and then the normal text-processing path beginning at `0x800202D8).
+
+**Confirmed rendering consequence:** event-object+0x16 is a parser-update gate/countdown, not an X-advance term. While its post-decrement value remains nonzero, the wrapper returns early and does not call `0x8001F1CC`; therefore there is no new per-glyph advance in that update. Once the counter reaches zero, parsing resumes and ordinary glyph X movement is still governed only by the ID5 metric byte plus the shared descriptor bias inside `0x8001EDF4`.
+
+This separates three effects:
+1. Per-glyph cursor movement: `ID5_metric[lookup] + signed CTX+0x2A`.
+2. Parser progress/index: event-object+0x12, advanced by parser glyph count and wrapped to the child range.
+3. Update pacing: event-object+0x16, conditionally loaded from event+0x10 and decremented; nonzero post-decrement skips parser execution for that invocation.
+
+The counter's exact high-level semantic name remains open; “pause/cooldown” is a behavioural description of the early-return effect, not an assigned game variable name. No executable, overlay, EPICA, text, translation, font BMP, atlas, or user metrics data changed.
