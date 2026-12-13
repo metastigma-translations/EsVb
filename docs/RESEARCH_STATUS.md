@@ -5655,3 +5655,11 @@ The previous open item concerning the writer of `0x8006BCA8` is closed by the or
 - Handler 4 at 0x8006D228 calls Resource-2 function 0x8006C6D0 at 0x8006D234 with arguments (5,1,0x23F). 0x8006C6D0 then calls 0x8006C244 at 0x8006C77C; instruction 0x8006C270 in that initializer is its stack save.
 - **Open:** whether actual stage progression reaches handler4 during the 0x80029B2C → 0x8006CF94 route. Stages0–3 transition/return conditions and the success outcome of the stage4 call remain to be established.
 
+
+
+## 2026-12-13 checkpoint — Resource-2 setup builds a five-entry 0x28-stride record list
+
+- **Confirmed:** 0x8006D484 allocates a 0x200A4-byte context via 0x80015FCC and stores it in global pointer 0x80066570; it also allocates two 0x168-byte blocks and stores them at context offsets +4 and +8.
+- 0x8006D344 reads context+0 as a base pointer; iterates five records at context offsets +0x58, +0x80, +0xA8, +0xD0, +0xF8 (stride 0x28); each record's +4 pointer is advanced by 0x3C and passed with the record address to 0x80033DA0.
+- This confirms five records and the exact loop geometry. Record semantics and their relation (if any) to the five-stage switch in 0x8006CF94 remain Open.
+

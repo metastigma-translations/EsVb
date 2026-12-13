@@ -9954,3 +9954,12 @@ Local full-original integration was also rerun: one variable-length ID482 string
 - Stage4 handler 0x8006D228 calls 0x8006C6D0(5,1,0x23F) at 0x8006D234; that function calls initializer 0x8006C244 at 0x8006C77C. Thus stage4 conditionally reaches the stream-object initializer; 0x8006C270 itself is the local stack-save instruction.
 - Next: trace return/transition logic in stages0–3 and their calls (especially 0x8006CC48, 0x8006D2B0, 0x8006D3B0, 0x8006D344/0x8006D42C) to determine when stage4 is reached and how caller 0x80029B04 handles the result. Then inspect object callbacks/teardown around global 0x80081A18/0x80081A1C.
 
+
+
+## 2026-12-13 handoff — Resource-2 five-record context geometry confirmed
+
+- Verified parent main: 9741a66af5eb5cda3dd4bfb4025b65cf52f1f11f.
+- 0x8006D484 allocates 0x200A4 bytes via 0x80015FCC and stores the pointer at global 0x80066570; also allocates two 0x168-byte areas into context+4 and context+8.
+- 0x8006D344 follows context+0 as a base pointer, then walks five 0x28-stride records from context+0x58. For each, it passes record+4 pointer plus 0x3C and record pointer itself to 0x80033DA0.
+- The five records' semantic names and relationship to switch stages remain Open. Next trace 0x80033DA0 packet/queue writes and the producers of the five record pointer fields; continue stage0–3 transitions and outer 29B04 caller.
+

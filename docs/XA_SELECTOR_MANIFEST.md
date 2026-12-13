@@ -4185,6 +4185,16 @@ The three direct callees used by the state-35 overlay save/restore path have bee
 
 
 
+#### Confirmed — Resource-2 setup initializes a five-record 0x28-stride context list
+
+- Resource-2 helper 0x8006D484 creates an allocation with size argument 0x200A4 through allocator 0x80015FCC at 0x8006D4A0, and stores the returned pointer in global 0x80066570 at 0x8006D4BC.
+- It then allocates two 0x168-byte blocks through 0x80015FCC and stores their returned pointers at offsets +0x04 and +0x08 of the context structure pointed to by global 0x80066570 (stores at 0x8006D4D4 and 0x8006D4E8).
+- After these initializations, it calls 0x8006D5C0, 0x8006D62C for each of the two allocated blocks, 0x8006D73C, and Timer-2 setup helper 0x80013C0C.
+- Resource-2 helper 0x8006D344 reads the context pointer from global 0x80066570 and its first field at offset +0 to obtain a secondary base pointer. It starts at context-relative record offset +0x58, increments the offset by 0x28 each iteration, and performs exactly five iterations (counter s18 from 0 through 4).
+- For each record, it loads the pointer field at record+0x04, adds 0x3C to that pointer for argument a0, passes the record address as a1, and calls base helper 0x80033DA0 at 0x8006D380.
+- **Confirmed structure boundary:** there are five consecutive 0x28-byte records beginning at context+0x58, each containing at least a pointer at +0x04. The helper called per record is 0x80033DA0.
+- **Open semantics:** the record types, meanings of their pointer fields, and whether the five records correspond to the five switch stages of 0x8006CF94 are not established. Do not equate the record count with the five stage handlers without a proven data-flow link.
+
 #### Resource-2 internal dispatcher — five-stage table can conditionally reach 0x8006C244
 
 - Resource-2 function 0x8006CF94 is a five-stage indirect dispatcher. It initializes stage index s19=0 at 0x8006CFD0, checks s19<5 at 0x8006CFE0, calculates table entry address from s19*4, loads the handler pointer and jumps through jr at 0x8006CFF8.
