@@ -6154,3 +6154,11 @@ Reason: ADDIU sign-extends the low 16-bit immediate. Function prologues/epilogue
 - **Confirmed:** caller-visible return from `0x800201D4` is a separate status: common path 0; -1 when source is already empty or reaches terminator; 1 when the event-object +0x16 halfword is decremented and remains nonzero (`0x800202A0–0x800202B8`).
 - **Confirmed:** state-3 updater loop in `0x80093CE4` repeats until status 1 or four calls; state-4 branch can make four calls total and tests the final status for -1. It does not compare the parser glyph count or a pixel width.
 - **Open:** semantic label for event-object +0x16; retain only the verified branch condition. Full evidence in `docs/RESOURCE120_MESSAGE_BLOCK_ANALYSIS_2026-12-13.md`.
+
+
+## 2026-12-14 event-object +0x16 local counter condition isolated
+
+- **Confirmed:** `0x800201D4` checks event-object+0x16; if nonzero it decrements and stores the value at `0x800202A8/0x800202AC). If the post-decrement value remains nonzero, it returns status 1 at `0x800202B4/0x800202B8). If it reaches zero, it clears event-object+0x14 at `0x800202BC`.
+- **Confirmed:** when event-object+0x12 is -1, the initialization branch clears both event-object+0x14 and +0x16 at `0x80020224–0x80020230`. Resource-1 setup explicitly zeroes +0x16 for the first event slot at `0x80092804).
+- **Open:** no positive-value producer for Resource120 event-object+0x16 has yet been confirmed; the field's higher-level meaning is therefore unassigned. Do not call it a line/page/frame counter without producer evidence. The `0x80093CE4` repeated-call loop itself does not directly write it.
+- Full bounds in `docs/RESOURCE120_MESSAGE_BLOCK_ANALYSIS_2026-12-13.md`. Analysis only; no game/user assets changed.
