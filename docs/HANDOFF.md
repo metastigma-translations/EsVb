@@ -10013,3 +10013,12 @@ Local full-original integration was also rerun: one variable-length ID482 string
 - 0x80031690 reads global pointer slot 0x8005C26C (not 0x8006C26C), obtains base structure 0x8005C22C; method +8 is 0x80032F10 and context +0x18 is a0. It invokes 0x80032F10(context,list_head,0,0).
 - This is list-mode handoff, separate from ordinary LoadImage RECT mode (32F10 invoked with a2=8 and a3=image data). Next: disassemble 32F10 through all branches for a2=0/a3=0; follow list consumption, callbacks, queue wait and DMA completion.
 
+
+
+## 2026-12-13 handoff — Resource-2 list-mode handler identified as 0x80032E74
+
+- Verified parent main: f4d66bc4ebac6403088df8aef4b2c49487d00c75.
+- Static dispatch structure at 0x8005C22C: +0x08=0x80032F10 shared scheduler; +0x18=0x80032E74 list-mode callback; +0x20=0x80032940 direct RECT/Image callback.
+- Resource-2 list mode enters scheduler as 0x80032F10(0x80032E74,list_head,0,0). Direct LoadImage uses 0x80032F10(0x80032940,RECT*,8,image_data).
+- Next exact task: disassemble 0x80032E74 and callees to determine how the inserted tag chain is consumed and submitted; do not conflate with 0x80032940 RECT upload path.
+

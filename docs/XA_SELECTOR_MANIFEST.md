@@ -4209,6 +4209,21 @@ The earlier wording that described a pointer read from record+4 was incorrect. T
 - Therefore 0x8006D344 sets a0 = [base+4]+0x3C = base+0x50 on every pass; a1 is each successive record. It calls 0x80033DA0 five times, inserting those five records, one at a time, into the **same link head at base+0x50**.
 - This is consistent with a PS1 DMA/ordering-table packet chain. The precise submission/consumer of this newly built list remains to be traced; do not infer draw order or high-level object names yet.
 
+#### Confirmed — backend table selects separate list and direct-RECT handlers
+
+The original PS-X EXE dispatch structure at file offset 0x4CA2C (runtime base 0x8005C22C) contains:
+
+| Offset | Function pointer | Role proven by call sites |
+|---:|---:|---|
+| +0x08 | 0x80032F10 | shared queue/scheduler entry |
+| +0x18 | 0x80032E74 | handler passed for linked-list mode |
+| +0x20 | 0x80032940 | handler passed for direct RECT/Image mode |
+
+- Resource-2 path: 0x80031690 loads method [0x8005C22C+0x08] = 0x80032F10, passes context [0x8005C22C+0x18] = 0x80032E74 as a0, list_head as a1, and a2=a3=0.
+- Direct LoadImage RECT path through base wrapper 0x80031348 instead passes handler [0x8005C22C+0x20] = 0x80032940 as a0, RECT* as a1, a2=8, and image-data pointer as a3.
+- Thus both paths enter the same scheduler, but the callback selected by the scheduler differs by mode. Resource-2 DMA-list mode uses 0x80032E74, not 0x80032940.
+- The table values are present verbatim in the original executable bytes at offsets +0x08/+0x18/+0x20 from structure base 0x8005C22C.
+
 #### Confirmed — Resource-2 list head is passed to the base LoadImage scheduler in list mode
 
 - Resource-2 0x8006D42C calls 0x80035250 with the selected 0x168-byte block as a0.

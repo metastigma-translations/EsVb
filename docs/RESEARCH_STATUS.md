@@ -5707,3 +5707,12 @@ The previous open item concerning the writer of `0x8006BCA8` is closed by the or
 - This is distinct from ordinary LoadImage RECT calls into 0x80032F10 with a2=8/a3=image_data. Resource-2's linked list is thus passed to the same base scheduler in a separate list mode.
 - **Open:** what 32F10 does with a2=0/a3=0 and the exact downstream queue/DMAC consumer/completion boundary.
 
+
+
+## 2026-12-13 checkpoint — distinct scheduler handlers for DMA-list vs direct image RECT mode
+
+- **Confirmed from original EXE data:** dispatch structure at 0x8005C22C has +0x08=0x80032F10, +0x18=0x80032E74, +0x20=0x80032940.
+- Resource-2 chain via 0x80031690 calls scheduler 0x80032F10 with a0=0x80032E74, a1=list_head, a2=a3=0.
+- Ordinary 0x80031348 LoadImage RECT path calls same scheduler with a0=0x80032940, a1=RECT*, a2=8, a3=image data.
+- This proves separate callbacks inside the same scheduler: list-mode handler 0x80032E74, direct RECT handler 0x80032940. Next decode 0x80032E74 and its downstream DMA/GPU/queue effects.
+
