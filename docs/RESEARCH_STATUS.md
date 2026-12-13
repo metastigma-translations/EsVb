@@ -5548,3 +5548,14 @@ The previous open item concerning the writer of `0x8006BCA8` is closed by the or
 - While state40 is nonzero, `0x8001E094` branches to its epilogue immediately and cannot take its state-0→41 transitions.
 - **Open:** full toggle parity still depends on the number of completed 12D80 refreshes after those dispatches and on any actual 13B18 callback invocation before the index-35 handler. No final bank choice inferred yet.
 
+
+
+## 2026-12-13 checkpoint — shared 0x80063ABC latch creates a possible Timer-2 selector-toggle interleaving
+
+- **Confirmed:** mainline `0x80012D80` sets `0x80063ABC=1` in the delay slot at `0x80012DB8), reads it at `0x80012DD0), conditionally toggles selector at `0x80012DE0), dispatches queue `0x80063A10` at `0x80012DF0), and clears the latch at `0x80012DF4`.
+- **Confirmed:** Timer-2 callback `0x80013B18` reads the same latch at `0x80013B24`, conditionally toggles selector at `0x80013B34), and clears the latch at `0x80013B40`. It is stored at `0x80062FA0` by `0x80013B58` and invoked through registered Timer-2 wrapper `0x80047750` (every other IRQ on the documented path).
+- The `0x80012D80` body contains no direct I_MASK manipulation around this interval.
+- **Inferred possibility, not a confirmed event:** a Timer-2 callback during the open ABC=1 interval can consume the latch and toggle the selector; depending on whether it runs before/after the mainline ABC read, it may replace the mainline toggle or add a second one. No exact parity conclusion is drawn.
+- Next: inspect interrupt-mask/scheduling effects of `0x80041F10`, `0x8003109C/0x80033570`, `0x80012E94`; prove registration timing on the exact state-35 route and whether the interval is interruptible.
+- State-40 timer remains 32 dispatcher calls. The number of completed `0x80019CE8` retries is still state/latch dependent; no fixed total refresh count has been asserted.
+

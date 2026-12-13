@@ -4172,6 +4172,25 @@ The three direct callees used by the state-35 overlay save/restore path have bee
 
 **Open:** `0x8001FE88) and `0x800205E0) perform pointer-based writes; their caller-provided descriptor/list pointers have not been proven disjoint from every possible global alias. This is a bounded “no direct selector reference/no further calls” result, not a universal proof against a maliciously aliased pointer.
 
+## 2026-12-13 checkpoint — Timer-2 callback shares the 0x80063ABC window with PAD-checker selector toggle
+
+### Confirmed machine-code paths
+
+- In the original Japanese PS-X EXE, `0x80012D80` allocates a 0x20-byte frame and makes three calls before returning to its queue dispatcher. The decisive latch sequence is:
+  - `0x80012DB4` calls `0x80041F10`; its delay slot at `0x80012DB8` stores literal 1 to `0x80063ABC`.
+  - `0x80012DD0` reads `0x80063ABC`; if it is 1, branch at `0x80012DD8` reaches selector toggle `0x800345F0` at `0x80012DE0`.
+  - The call to queue dispatcher `0x80012E94(0x80063A10)` is at `0x80012DF0`; its delay slot at `0x80012DF4` clears `0x80063ABC`.
+- Registered Timer-2 callback `0x80013B18` reads the **same** halfword `0x80063ABC` at `0x80013B24`. If it equals 1, it calls selector toggle `0x800345F0` at `0x80013B34); delay slot of its updater call at `0x80013B40` clears `0x80063ABC`.
+- The callback is installed through `0x80013B58` into global pointer `0x80062FA0`. The Timer-2 wrapper `0x80047750` calls that pointer on every other Timer-2 IRQ after registration under ID 6; the IRQ chain and nominal 50-Hz callback cadence are detailed in `docs/SEQ_HANDLE_CONFIG_13DB4.md`.
+- The original `0x80012D80` body contains no direct I_STAT/I_MASK save, mask, or restore sequence around the `0x80063ABC` window. This statement is scoped to the function body; effects of callees/IRQ dispatcher are checked separately.
+
+### Consequence — a possible asynchronous extra toggle, not yet a proven runtime occurrence
+
+- The transient latch is set before the second/third `0x80041F10` calls and cleared only after `0x80012E94` returns. Thus the global is exposed as 1 across a nonzero interval in ordinary mainline execution.
+- If Timer-2 IRQ dispatch enters `0x80013B18` after the latch becomes 1, that callback can consume the same latch and toggle the bank selector. Depending on whether it runs before or after the mainline test at `0x80012DD0`, it can either perform the pass's toggle itself or add a second toggle after the mainline branch decision.
+- **Not yet proven:** that interrupts remain enabled through every callee in this interval, that the Timer-2 path is registered and active in the exact state-35 wait invocation, and that an IRQ can land in the interval in a concrete target run. Therefore do not assign a fixed extra toggle count or a final selector parity yet.
+- **Open next:** audit `0x80041F10`, `0x8003109C/0x80033570`, and `0x80012E94` for interrupt-mask changes or scheduling points; confirm the Timer-2 registration order on the exact `0x8001B5DC → 0x80017098 → 0x80019B7C` route; then classify the latch/IRQ interleaving before deciding whether static parity is determinable.
+
 ## 2026-12-13 checkpoint — state-40 readiness timer lasts exactly 32 dispatcher calls
 
 ### Initialization on the 0x80017098 setup path

@@ -9837,3 +9837,16 @@ Local full-original integration was also rerun: one variable-length ID482 string
 - 1E094 sees nonzero state40 at E0A8 and returns early, so it cannot change the state during those 32 countdown calls.
 - Next: determine how many 19CE8/12D80 refresh passes complete before the successful state0→35 dispatch; inspect 12E94 queue 63A10 registration to rule in/out any 13B18 callback; then calculate selector parity.
 
+
+
+## 2026-12-13 handoff — shared PAD-checker / Timer-2 selector latch needs interleaving audit
+
+- Verified parent `main`: 42802ef2059f3aa63633deb1349032bff426e398.
+- New confirmed shared latch:
+  - `0x80012D80`: set ABC=1 at 0x80012DB8; read at 0x80012DD0; mainline toggle at 0x80012DE0 if still 1; queue dispatch 0x80012DF0; clear ABC in delay slot 0x80012DF4.
+  - Timer-2 callback `0x80013B18`: read ABC at 0x80013B24; optional toggle at 0x80013B34; clear ABC at 0x80013B40. Callback pointer is stored at 0x80062FA0 by 0x80013B58 and called from Timer-2 wrapper 0x80047750 every other IRQ on the registered route.
+- The 12D80 body itself has no direct I_MASK save/disable/restore. This does not yet prove the whole interval is interruptible because called helpers may mask or wait.
+- Consequence remains **Inferred/Open**: a Timer-2 callback landing while ABC=1 can take over the toggle before 12DD0 or cause a second toggle after that branch decision. Don't set bank parity until the interrupt window and registration order are proved.
+- Next exact audit: 0x80041F10, 0x8003109C/0x80033570, and 0x80012E94; then confirm Timer-2 wrapper registration on 0x8001B5DC → 0x80017098 → 0x80019B7C path. State-40 countdown already fixed at 32 calls; do not redo it.
+- No binaries, resource payloads, tools, fonts, glyphs, atlases, or translations changed.
+
