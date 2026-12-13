@@ -6182,3 +6182,12 @@ Reason: ADDIU sign-extends the low 16-bit immediate. Function prologues/epilogue
 - Other Resource-1 and Resource-2 +0x16 candidates inspected here resolve to CTX itself, interpreter state, or local graphics/draw descriptors. Full exact base evidence and retractions are in `docs/RESOURCE120_MESSAGE_BLOCK_ANALYSIS_2026-12-13.md`.
 - **Corrected bounded conclusion:** none of these candidates proves a positive write to event-object+0x16. The earlier claimed setup zero at `0x80092804` is withdrawn; object+0x16 initial value and positive producer remain open. The previously confirmed conditional decrement/clear in `0x800201D4` remains valid.
 - No game/user binaries or assets changed.
+
+
+## 2026-12-14 direct callers of 0x800201D4 classified by overlay
+
+- **Confirmed:** Resource-1 has six direct callers of `0x800201D4`: `0x80093E60/0x80093EA8/0x80093F4C/0x80093F84/0x80093FA4/0x80093FC4`. Every delay slot passes `G + selected_slot*0x18 + 0x14AC`, with `G=*(0x80066628)`; these are the two-slot Resource120 event-object update path.
+- **Confirmed:** Resource-0 has 12 direct callers. Reconstructed families include `0x8006F364: a0=*(0x8009FC50)+0x5C`, `0x80071440: a0=*(0x8009FC5C)+0x5C`, and `0x80077238/0x800772E8/0x80077304/0x800774D4: a0=*(0x8009FC68)+0x58`. The remaining sites use computed local `s2/s0` substructures and are still open for full root/alias resolution.
+- **Confirmed scan result:** no direct `0x800201D4` JAL call in Resource-2 or Resource-3; those contain calls to fresh-text wrapper `0x80020028`, which is a separate callee.
+- **Boundary:** differing global roots and pointer formulas do not by themselves mathematically exclude runtime aliasing; no direct caller listed above constructs the Resource120 event-object formula. Full addresses and exact scopes in `docs/RESOURCE120_MESSAGE_BLOCK_ANALYSIS_2026-12-13.md`.
+- **Next:** resolve only the remaining Resource-0 computed caller roots if they have an actual edge to the Resource120 event-object pointers. No game/user assets changed.
