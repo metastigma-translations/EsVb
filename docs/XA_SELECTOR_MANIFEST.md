@@ -4083,3 +4083,21 @@ This supersedes the earlier hypothesis that the selector toggle in `0x80012DE0` 
 - Therefore, each completed execution through this unbranched portion of `0x80012D80` performs **exactly one** selector toggle at `0x80012DE0`, independent of the return from `0x8003109C). The separate wrapper `0x80013B34` can test `0x80063ABC`, but after a full 12D80 pass the delay-slot clear at 12DF4 leaves that flag zero.
 
 **Correction to prior handoff:** the description that `0x80063ABC` is “populated from the preceding 0x8003109C return” is withdrawn. It is set to literal 1 by the delay slot of `jal 0x80041F10` at 0x80012DB4. Do not interpret that flag as DrawSync status.
+
+
+### Confirmed earlier object guards before the state-35 PAD-bit branch in 0x8001AF04
+
+- `0x8001AF20–0x8001AF34` reads selected object index from `G+0x174` and computes the 0x84-byte slot address `O=G+0x1A8+0x84*index`.
+- `0x8001AF38` loads signed byte `O+0x1C9`. If it is nonzero, branch at `0x8001AF40` goes to `0x8001AF48`, calls `0x80082024`, and jumps to shared exit `0x8001B178). Thus the state-35 branch requires **`(s8)O[0x1C9] == 0`**.
+- If the byte is zero, `0x8001AF58` calls `0x8001A214`, followed by `0x8001AF60` calling `0x80080F10`. The latter return is kept in `s17`; no branch on either return value occurs before the next guard.
+- `0x8001AF68–0x8001AF74` reads `G+0x16E), masks bit `0x0002), and branches to `0x8001B178` if set. Therefore the state-35 PAD trigger additionally requires **`(G+0x16E & 0x0002) == 0`**.
+- Only after these two object guards does the handler test `G+0x3AA8 & 0x0010` at `0x8001AF7C–0x8001AF8C` and `G+0x3AB6 & 0x1000` at `0x8001AF90–0x8001AFA0`. If both are set, it calls 0x80077170/0x80077370 and writes state 35 at `0x8001AFCC`.
+
+**Complete proven entry predicate so far:**
+`(s8)O[0x1C9] == 0`
+AND `(G+0x16E & 0x0002) == 0`
+AND `(G+0x3AA8 & 0x0010) != 0`
+AND `(G+0x3AB6 & 0x1000) != 0`.
+
+The earlier helper calls at `0x8001A214` and `0x80080F10` are part of the guarded path, but no return-value predicate is observed before the state-35 flag tests.
+

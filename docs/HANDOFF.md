@@ -9777,3 +9777,13 @@ Local full-original integration was also rerun: one variable-length ID482 string
 - Supersede any prior note claiming ABC is populated from 3109C return.
 - Next: count the actual 12D80 passes before the conditional state35 entry and rule in/out 13B34 between the final toggle and P1 dispatch.
 
+
+
+## 2026-12-13 handoff — state-35 transition’s object preconditions closed
+
+- Verified parent `main`: c7ee08954c408a93ac56d059d017181685660d72.
+- In `0x8001AF04`, selected slot `O=G+0x1A8+0x84*(G+0x174)`. Signed byte `O+0x1C9) must equal 0; nonzero calls 0x80082024 and exits via 0x8001B178.
+- If zero, calls 0x8001A214 then 0x80080F10 (no branch on their returns before the next guard); requires `G+0x16E.bit1 == 0`. If set, exits via 1B178.
+- Then current PAD state `G+0x3AA8.bit4` and new-edge `G+0x3AB6.bit12` must both be set to write state35 at 1AFCC.
+- Next: trace O+1C9/+16E bit1 producers; audit 1A214/80F10/77170/77370 side effects on selector/state; count wait-loop refresh passes to get selector parity at the P1 handler.
+

@@ -5487,3 +5487,14 @@ The previous open item concerning the writer of `0x8006BCA8` is closed by the or
 - **Result:** each normal completed 12D80 pass executes exactly one selector toggle. Prior handoff statement that ABC was populated from the 3109C return is withdrawn.
 - Next: count 12D80 invocations from the initial 19BEC path to the exact state-0→35 iteration and check any 13B34 invocation/order between that toggle and the index-35 handler.
 
+
+
+## 2026-12-13 checkpoint — complete earlier object guards before the state-35 PAD trigger identified
+
+- **Confirmed:** `0x8001AF20–0x8001AF34` computes `O=G+0x1A8+0x84*(G+0x174)`. Signed byte `O+0x1C9` must be zero; if nonzero, `0x80082024` runs and handler exits to `0x8001B178`.
+- If that byte is zero, handler calls `0x8001A214` then `0x80080F10`; their return values are not tested before the next guard. It then requires `(G+0x16E & 0x0002)==0` or exits to 1B178.
+- Only after both object guards does the branch require `(G+0x3AA8 & 0x0010)!=0` and `(G+0x3AB6 & 0x1000)!=0`, leading to state35 store at 1AFCC.
+- Complete current predicate: `s8(O[0x1C9])==0 && !(G[0x16E]&2) && (G[0x3AA8]&0x10) && (G[0x3AB6]&0x1000)`.
+- **Open:** semantic labels/lifecycle of O+0x1C9 and global object flag +0x16E bit1, and whether their values allow the branch in the target sequence. No user-facing physical PAD button label inferred.
+- Next: inspect 1A214, 80F10 and 77170/77370 only for side effects on the state/selector; then compute P1 selector parity from actual number of wait-loop refreshes.
+
