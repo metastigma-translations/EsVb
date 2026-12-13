@@ -10551,3 +10551,16 @@ Source: original PS-X EXE SHA-256 c36a188db515e05cbd86a70b61e787276edfdbcc234e57
 - Resource-0 has 12 direct callers. Proven distinct caller roots include `*(0x8009FC50)+0x5C` at `0x8006F364`, `*(0x8009FC5C)+0x5C` at `0x80071440`, and `*(0x8009FC68)+0x58` at `0x80077238/0x800772E8/0x80077304/0x800774D4`. Remaining computed Resource-0 pointer roots need alias analysis only if they can carry either actual event-object pointer.
 - Resource-2 and Resource-3 have no aligned direct JAL call to `0x800201D4`; their fresh-text wrapper `0x80020028` callers are not direct cursor-update callers.
 - **Next:** follow remaining Resource-0 computed pointer roots only when there is a concrete path from `G+0x14AC` or `G+0x14C4`; do not infer alias from common API/offset/stride. Full caller table in Resource120 technical note. No binaries/user assets changed.
+
+
+## 2026-12-14 handoff — all direct 0x800201D4 callers classified by object root
+
+- Resource-1: six direct callers; each passes `G + selected_slot*0x18 + 0x14AC` and is a Resource120 event object.
+- Resource-0: all twelve direct callers are now classified as Resource-0-owned heap-backed objects:
+  - FC50 root, 0x490-byte allocation, callers use +0x5C;
+  - FC5C root, 0x8A0-byte allocation, caller uses +0x5C;
+  - FC68 root, 0x1B50-byte allocation, callers use +0x58;
+  - FC8C root, 0x18BBC-byte allocation, callers use computed indexed records based on 0x18-byte strides and 0xEA80/0xEAB0 subranges.
+- Resource-2 and Resource-3 have no aligned direct JAL calls to `0x800201D4`.
+- **Conclusion boundary:** only Resource-1's six direct calls are confirmed Resource120 event-object users. No direct Resource-0 caller derives the pointer from `G=*(0x80066628)`; no cross-family pointer transfer was identified. Do not claim global impossibility of aliasing without evidence.
+- **Next:** resume search for a concrete pointer transfer into either `G+0x14AC` or `G+0x14C4`, not another same-offset scan. The positive writer/initial value of event-object+0x16 remains open. No source/game/user assets changed.
