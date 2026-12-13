@@ -10128,3 +10128,11 @@ Source: original PS-X EXE SHA-256 c36a188db515e05cbd86a70b61e787276edfdbcc234e57
 - Selected fix: reuse `$a2=1` already set at `0x80019474` and used for the shadow at `0x800194A0`; patch only the store at file offset `0x9CB0` / VA `0x800194B0` from `sh $zero,0x2A($a0)` to `sh $a2,0x2A($a0)`.
 - Updated the EXE patcher, standalone EXE tool and regression tests. No BMP, metrics CSV, EPICA resource, ID5 glyph/lookup data, translated text or original input files were modified.
 - **Next:** verify the commit and `main`, run the proportional-font workflow on Windows/Linux, then have the user build and visually compare ordinary and battle-map dialogue. Do not change global advance values to compensate for this path-specific bias.
+
+## 2026-12-13 checkpoint — repair punctuation test fixture on main
+
+- **Verified baseline:** `main` was read as `3b71843f7fac69f1634de252930627b31d0485dc` (parent `15b7ef347b5a3ebb24144d47ce6c5e33f88a05e9`). Repository branch and latest commit were fetched directly from GitHub.
+- **Confirmed diff:** the commit changes only `tools/font/tests/test_apply_ru_font.py`, inside `test_punctuation_width_values_are_written_from_the_map`: the local copy source is corrected from the undefined `punctuation_rows` name to the fixture `self.punctuation_rows`.
+- This is a test-fixture correction only; it does not modify font patcher behavior, user-editable advance values, the metrics CSV, glyph BMP, EXE, EPICA resources, text or translation data.
+- **Open:** CI result for the resulting main commit and the earlier reported Linux failure still need inspection. Do not equate this one-line fixture fix with verification of the full font/rendering patch.
+- **Next:** inspect workflow runs and failing job logs for commit `3b71843f7fac69f1634de252930627b31d0485dc` and reported run `49135557585`; then resume the documented battle-map/dialogue renderer comparison. Keep CSV advance as user-editable input and do not touch BMP artwork.

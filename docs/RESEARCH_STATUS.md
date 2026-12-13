@@ -5815,3 +5815,11 @@ The previous open item concerning the writer of `0x8006BCA8` is closed by the or
 - Added strict checks for the `$a2=1` load and shadow-flag store, plus tests asserting the exact five changed byte positions across three EXE patch ranges.
 - Scope: `tools/font/apply_ru_font.py`, `tools/font/patch_ru_exe.py`, tests, and technical documentation. No BMP, metrics, EPICA payload, glyph art, text bank or translation changed.
 - **Validation:** regression workflow is triggered by this commit; emulator/in-game visual comparison remains outstanding.
+
+## 2026-12-13 checkpoint — punctuation-test fixture correction
+
+- **Confirmed on main:** `3b71843f7fac69f1634de252930627b31d0485dc` changes one test line in `tools/font/tests/test_apply_ru_font.py`, replacing the undefined local fixture source `punctuation_rows` with `self.punctuation_rows`.
+- This corrects test setup only. It makes no production-code or game-data change and does not constrain or rewrite any configured glyph advance.
+- **Validation state:** CI for this main commit is not yet verified in this checkpoint. The user-reported Linux failure `49135557585` is still to be compared with the current run's failure logs.
+- Existing documented aggregate progress remains 75.5% and VAB/SEQ 70.8%; no denominator or completion claim is changed by a test-fixture correction.
+- **Next:** inspect current workflow run/job logs, resolve any reproducible test failure, then continue the battle-map vs ordinary-dialogue rendering-path analysis.
