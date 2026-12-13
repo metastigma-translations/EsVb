@@ -1395,3 +1395,57 @@ All 12 Resource-0 direct caller arguments are therefore assigned to Resource-0's
 **Next:** the positive/initial writer for Resource120 event-object+0x16 remains open. Do not spend another pass on Resource-0's separate object pools unless an exact pointer transfer to `G+0x14AC)/`G+0x14C4` is found. Preserve the existing exclusion of `0x800205A8–0x8002077C` and `0x1456`.
 
 No executable, Resource-0/1/2/3 payload, EPICA, text, translation, font BMP, atlas, or user metrics data was modified.
+
+
+## 2026-12-14 correction — positive event-object +0x16 value is produced inside 0x800201D4
+
+**Retract the preceding open conclusion** that the positive/initial value producer for Resource120 event-object+0x16 was not found. The full correctly mapped base-EXE body of `0x800201D4` contains both the positive-value assignment and the later decrement.
+
+### Exact producer and condition
+
+After selecting child record
+`child = *(CTX+0x38) + (u16[event_object+0x08] << 6)`,
+the routine executes:
+
+- `0x80020254`: loads signed halfword `child+0x0E`.
+- `0x80020258`: loads signed halfword `child+0x12`.
+- `0x8002025C`: loads signed halfword `event_object+0x0C`.
+- `0x80020260–0x80020264`: computes `sum = child[+0x0E] + child[+0x12]` and tests whether `event_object[+0x0C] < sum) using signed `slt`.
+- If that condition is true, `0x80020270` loads unsigned halfword `event_object+0x10`; delay-slot instruction `0x80020278` stores it to `event_object+0x16`.
+
+This is a direct write through the exact event-object pointer in `$s0), not a same-offset candidate on another structure.
+
+### Follow-on countdown and child progress update
+
+When event-object+0x16 is nonzero:
+- `0x8002028C–0x8002029C` loads child+0x12, subtracts child+0x0E, and stores the remainder back to child+0x12.
+- `0x800202A0–0x800202AC` reads event-object+0x16, decrements it, and stores it back.
+- If the post-decrement value remains nonzero, `0x800202B4` exits with wrapper status 1 (`$v0=1` in delay slot `0x800202B8`).
+- If it reaches zero, `0x800202BC` clears event-object+0x14 and control continues through the normal update path.
+
+Thus +0x16 is loaded from event-object+0x10 when a signed child-progress threshold is crossed, then consumed as a decrementing per-object counter across subsequent wrapper invocations. The Resource-1 setup observed earlier writes 8 to event-object+0x10 for both event slots (`0x80092840)); that is the value copied into +0x16 whenever the threshold branch is taken. Do not assign a semantic label such as “line count”, “page count”, or “delay” without tracing the meaning/producers of child+0x0E/+0x12 and event+0x0C/+0x10.
+
+### Initialization branch
+
+Separately, when event-object+0x12 is -1:
+- `0x80020224` clears event-object+0x14.
+- `0x8002022C` clears event-object+0x16.
+- `0x80020230` initializes event-object+0x12 from the selected child record's +0x02 field.
+
+This branch is the exact reset path; the earlier retractions remain in force:
+- `0x80092804` writes CTX+0x16, not event-object+0x16.
+- `0x8009333C/0x800933F8` write interpreter+0x16, not event-object+0x16.
+- The Resource-0/2/3 same-offset candidate stores remain separately rooted and are not aliases of either event object.
+
+**Corrected conclusion:** event-object+0x16 has an in-function producer in `0x800201D4`: conditional copy from event-object+0x10 under the signed child-progress comparison. The field is subsequently decremented and can cause status 1 while nonzero. Its semantic role still depends on the meanings and producers of child+0x0E/+0x12 and event+0x0C/+0x10.
+
+### Next
+
+Trace only the data producers for the exact fields used by this comparison and initialization:
+- event-object+0x0C and +0x10 (currently setup writes 0x42/0xE3 and 8);
+- selected child-record +0x02 (initial value copied to event-object+0x12);
+- selected child-record +0x0E and +0x12 (signed threshold/progress inputs).
+
+Use the already established selected child-record pointer and caller dataflow; do not redo context/slot creation, `0x800205A8–0x8002077C), or `0x1456` scans.
+
+No executable, Resource-1, EPICA, text, translation, font BMP, atlas, or user metrics file was modified.
