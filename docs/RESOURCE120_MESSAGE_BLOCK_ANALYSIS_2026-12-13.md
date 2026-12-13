@@ -626,3 +626,39 @@ The second direct call is at `0x8001E454`, inside base-EXE helper entry `0x8001E
 The first route proves conditional registration of callback `0x8008F40C` on the shared event CTX. It does **not** by itself prove the callback is later traversed by dispatcher `0x8001E880` after that registration, nor resolve the previously documented S21/stack-layout mismatch. The next check is the order and call graph between state case `0x8001AF04`, the shared-context refresh at `0x80019CE8 → 0x8001E880`, and the later event update/glyph-render path.
 
 No executable, Resource-1 bytes, EPICA resources, event text, font, atlas, BMP, metrics or translation data changed.
+
+## 2026-12-13 update-loop ordering — state dispatch precedes shared-CTX callback refresh
+
+Original base-EXE function entry `0x80019B7C` provides the relevant loop:
+
+- Setup path reaches `0x80019BEC`, which calls `0x80012D80` once before the repeated section.
+- Repeated section begins at `0x80019BF4`.
+- Within each iteration it calls, in order:
+  1. `0x80019C74` at `0x80019BF4`;
+  2. `0x80019D6C` at `0x80019BFC`;
+  3. `0x8001E094` at `0x80019C04`;
+  4. state dispatcher `0x8001C480` at `0x80019C0C`;
+  5. `0x80076AFC` at `0x80019C14`;
+  6. `0x80019DAC` at `0x80019C1C`;
+  7. `0x800763E0` at `0x80019C24`.
+- It then reads signed halfword `state+0x19E` at `0x80019C2C) and compares it with 1 at `0x80019C34`.
+- If equal, it exits the repeat loop via `0x80019C4C`.
+- If not equal, it calls `0x80019CE8` at `0x80019C3C`, then jumps back to `0x80019BF4` at `0x80019C44`.
+
+Inside `0x80019CE8`, the shared CTX is passed to callback dispatcher:
+
+- `0x80019D24` loads the associated descriptor pointer from `[record+4]` into `a0`.
+- `0x80019D28` forms `a1 = state+0x142C`.
+- `0x80019D2C` calls `0x8001E880` (delay slot at `0x80019D30` adjusts a0 by +8).
+
+### Ordering consequence
+
+The state dispatcher `0x8001C480` runs before the CTX callback refresh `0x80019CE8 → 0x8001E880` inside the same outer iteration. State handler 0 is `0x8001AF04`; on its documented flag-gated path it calls `0x8007F4EC` at `0x8001B018`, registering callback `0x8008F40C` on the same global CTX.
+
+Therefore, **if** handler 0 takes that registration branch and **if** `state+0x19E != 1` at the subsequent test, the outer loop reaches `0x80019CE8` and runs the shared-context callback dispatcher after registration, in that same iteration. This is a statically confirmed ordering path.
+
+### Remaining activation condition
+
+This still does not prove that the callback pointer is invoked on every such pass: the outer condition `state+0x19E != 1` and the child-record iteration/list membership must both hold. Nor does it resolve the already recorded callback register/stack contract discrepancy. Do not equate “registered before dispatcher call” with “callback executed” until the state gate and record membership are confirmed.
+
+Next: use the already researched meaning/writers of `state+0x19E` and the child-list count/index fields to evaluate this exact branch; avoid repeating unrelated context/slot/prefix or 0x1456 scans. No game/user assets changed.

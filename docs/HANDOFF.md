@@ -10350,3 +10350,11 @@ Source: original PS-X EXE SHA-256 c36a188db515e05cbd86a70b61e787276edfdbcc234e57
 - Before registration, this branch calls `0x80077370(state+0x170, 1)`. The callback registration itself reads CTX internally.
 - The second caller `0x8001E438` has no direct JAL xref in the original EXE; its runtime reachability remains open.
 - This proves conditional registration is connected to a base-EXE state handler, but not yet that `0x8001E880` later dispatches this record or resolves the S21/stack mismatch. Next: establish order from state handler to shared-context refresh/update. Exact evidence in the Resource120 technical note.
+
+## 2026-12-13 state-dispatch → callback-refresh ordering confirmed
+
+- Outer base-EXE loop `0x80019B7C`: repeated body at `0x80019BF4) calls `0x8001C480` at `0x80019C0C), then calls update helpers, tests `s16[state+0x19E] == 1` at `0x80019C2C–0x80019C34).
+- When the field is not 1, it calls `0x80019CE8` at `0x80019C3C` and loops. `0x80019CE8` passes CTX `state+0x142C` to `0x8001E880` at `0x80019D2C`.
+- State handler 0 (`0x8001AF04)) runs before this callback-refresh stage and can register `0x8008F40C` through `0x8007F4EC) at `0x8001B018` when its flag gate is met.
+- Thus if the registration branch is taken and `state+0x19E != 1), the callback dispatcher runs after registration in the same outer-loop iteration. Actual callback invocation still depends on the state gate and child-list membership.
+- Full addresses in RESOURCE120 technical analysis note. Next verify state+0x19E and record inclusion using existing research, then reconcile the dispatch ABI discrepancy. No data assets changed.

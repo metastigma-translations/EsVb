@@ -5995,3 +5995,10 @@ The previous open item concerning the writer of `0x8006BCA8` is closed by the or
 - This path is conditional on `state+0x16E bit 0x2=0`, `0x80063AA8 bit 0x10=1`, `0x80063AB6 bit 0x1000=0`, bit `0x4000=0`, bit `0x2000=1`. It calls `0x80077370(state+0x170,1)` immediately before registration.
 - A second direct call exists at `0x8001E454) from `0x8001E438`; no direct caller of that helper was found, so it remains unclassified.
 - This proves the callback-registration routine is conditionally reachable from a state-dispatch path, not that the record is later reached by `0x8001E880`. Next: trace execution ordering between state handler and shared-context refresh. Full detail in RESOURCE120 analysis note.
+
+## 2026-12-13 outer update-loop order confirmed
+
+- Base-EXE loop at `0x80019B7C` calls state dispatcher `0x8001C480` at `0x80019C0C), then tests `s16[state+0x19E] == 1`.
+- If the field is not 1, the loop calls `0x80019CE8` at `0x80019C3C`; that function calls `0x8001E880` with shared CTX at `0x80019D2C).
+- This places callback refresh after state handler 0 (`0x8001AF04)), which can register callback `0x8008F40C` via `0x8007F4EC`. Same-iteration dispatch is conditional on `state+0x19E != 1` and child-list inclusion.
+- Full evidence: RESOURCE120 technical note. Next verify these two activation conditions; no game/font/translation files changed.
