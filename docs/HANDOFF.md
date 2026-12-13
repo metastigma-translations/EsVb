@@ -9756,3 +9756,13 @@ Local full-original integration was also rerun: one variable-length ID482 string
 - For digital report type nibble4: `AA8=~((record[2]<<8)|record[3])`; `AB6=new&(old^new)`. Thus next iteration’s state-0 handler `0x8001AF04` reads refreshed masks; trigger is numeric `AA8&0x10` and `AB6&0x1000`.
 - Next: finish exact object guard(s) in 1AF04; then follow selector `0x8006819C` through 12D80 and 19CE8 toggle callsites to its value at index35 entry. Keep physical button names unassigned.
 
+
+
+## 2026-12-13 handoff — selector reset at 0x80017974 established; later toggle source remains Open
+
+- Verified parent `main`: 511eecf9c5644426717900545ba28aaaf66e0ccf.
+- `0x80017098` calls `0x80017974` at 0x80017494, before its state-40 store at 0x80017688.
+- 17974 gets current selector; when entry value is 0 it toggles at 0x80017A08, then it always toggles again at 0x80017C28. Since 345F0 maps 0→1 and 1→0, 17974 returns selector=0 for either legal entry state.
+- Do not infer this is the selector at P1 entry: later 12D80 may toggle at 12DE0 when `0x80063ABC==1`; 13B34 is another consumer/toggle site. 63ABC is populated in the delay slot of 12DB4 from the preceding `0x8003109C(0)` return at 12DA0.
+- **Next:** trace interface/global initialization and semantics for `0x8003109C` object at `0x80063D6C), callback pointer `0x80063D70), mode byte `0x80063D76`; find whether return=1 is possible in the relevant wait-loop iteration and order 13B34 relative to the index-35 dispatch.
+

@@ -4045,3 +4045,27 @@ This extends the corrected state-table finding: although state 7 does not dispat
 - Consequently, after `0x80019CE8 → 0x80012D80` returns, the next state-0 dispatcher handler `0x8001AF04` reads the newly mapped current/edge fields. Its trigger bits `AA8&0x0010` and `AB6&0x1000` are sourced from the first PAD slot's current state and newly pressed edge, respectively.
 - This identifies the state-35 branch as an input-conditioned route. The bit labels remain numeric here; no physical button names are assigned.
 
+
+
+## 2026-12-13 checkpoint — Resource-1 graphics setup routine 0x80017974 normalizes selector 0x8006819C to zero before state 40
+
+### Exact call and path
+
+- Boot routine `0x80017098` has a direct JAL to `0x80017974` at `0x80017494`; this call occurs after the primary resource loads and before its later setup tail, including the state-40 write at `0x80017688`.
+- At entry to `0x80017974`, it calls getter `0x80034450` at `0x800179AC`; the return value is saved in `s18`.
+- The first toggle call is conditional: at `0x800179F8` it calls `0x8003109C(0)`; at `0x80017A00` it branches when the saved entry selector `s18 != 0). Only an entry selector of zero falls through to `0x80017A08`, which calls `0x800345F0`.
+- A second `0x800345F0` call is unconditional at `0x80017C28), after the routine’s graphics/queue preparation.
+
+### Toggle truth table
+
+- `0x800345F0` reads the current selector at `0x800345F4`; at `0x8003466C` it computes `selector < 1`, and the delay-slot store at `0x80034678` writes that Boolean to `0x8006819C`. For the established 0/1 selector domain this is exactly a toggle: 0→1 and 1→0.
+- If the selector entering `0x80017974` is 0: the conditional call at `0x80017A08` changes 0→1; the unconditional call at `0x80017C28` changes 1→0.
+- If the selector entering `0x80017974` is 1: the conditional call is skipped; the unconditional call changes 1→0.
+- Therefore, assuming the established selector domain {0,1}, `0x80017974` returns with **`0x8006819C=0`** for either entry value. The startup initializer `0x80033F00` also resets it to zero at `0x80033F44`, but prior toggles do not affect the post-`17974` value.
+
+### Boundary
+
+- **Confirmed:** this normalization happens in the `0x80017098 → 0x80017974` initialization path, before `0x80017098` later writes object state 40 at `0x80017688`.
+- **Not established:** that this normalized value survives until every later state-35 P1/FT4 invocation. The wait-loop's repeated `0x80012D80` calls can invoke another toggle at `0x80012DE0` when `0x80063ABC==1`; another direct site at `0x80013B34` also tests that transient field. The source of that return value and the relative order of these later toggle sites against the dynamic index-35 dispatch remain open.
+- Do not yet label bank 0 as the bank used by the P2 path. The current fact gives a zero value after this particular setup routine, not a live selector snapshot at the P1 helper call.
+

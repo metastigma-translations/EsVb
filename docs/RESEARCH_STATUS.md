@@ -5467,3 +5467,13 @@ The previous open item concerning the writer of `0x8006BCA8` is closed by the or
 - **Result:** the state-35 trigger `AA8&0x0010` + `AB6&0x1000` is driven by the current/edge fields produced in the preceding PAD mapper pass. No physical button label is assigned.
 - Next: establish the earlier `0x8001AF04` object guards and trace selector `0x8006819C` around the actual state-35 dispatch.
 
+
+
+## 2026-12-13 checkpoint — 0x80017974 resets the two-bank selector to zero on return
+
+- **Confirmed path:** `0x80017098` calls `0x80017974` at `0x80017494`, before its later state-40 write at `0x80017688`.
+- `0x80017974` reads selector via `0x80034450`; if entry selector is zero it calls toggle `0x800345F0` at `0x80017A08); it always calls `0x800345F0` again at `0x80017C28`.
+- Toggle helper stores `(selector < 1)` to `0x8006819C` at `0x80034678), i.e. 0→1 and 1→0. Therefore for either valid entry value 0 or 1, the two-call sequence leaves selector **0** on `0x80017974` return.
+- **Open:** later `0x80012D80 → 0x80012DE0` and `0x80013B34` can toggle again when transient `0x80063ABC==1`. Its producer is the return from `0x8003109C(0)` via the delay-slot store at `0x80012DB8`; the backend method and the timing of the 13B34 consumer remain to be identified. Thus zero after 17974 is not yet a proof of selector at P1 helper entry.
+- Next: trace the `0x8003109C` interface object's initialization and return contract (global slots `0x80063D6C`, `0x80063D70`, mode byte `0x80063D76`), then establish all selector toggles between setup and index-35 P1 call.
+
