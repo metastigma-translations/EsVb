@@ -5922,3 +5922,9 @@ The previous open item concerning the writer of `0x8006BCA8` is closed by the or
 - Context lifecycle direct calls: initializer 0x8001942C(CTX), destructor 0x8001E5F0(CTX), coordinate reset 0x800193C0(CTX), refresh `0x8001E880(a1=CTX)`. The destructor/reset/refresh have no direct store to CTX+0x2A; current patched initializer sets it to 1.
 - The refresh function invokes per-child callback pointers at `0x8001EA90`; these are unresolved and remain an open possible indirect writer.
 - Do not assert effective runtime bias final until that callback path is checked. Full evidence in technical note.
+
+## 2026-12-13 shared event-context callback registration found
+
+- Resource-1 `0x8007F4EC` sets up CTX=`*(0x80066628)+0x142C`, initializes one child record and calls `0x800206C0` to store callback `0x8008F40C` with callback data 0 in that record.
+- Callback dispatch path is `0x80019D28 → 0x8001E880 → jalr`. Callback body/contract is still open; do not conclude whether it modifies bias until traced.
+- Full addresses in technical note. No source/game/font data changed.

@@ -10256,3 +10256,10 @@ Source: original PS-X EXE SHA-256 c36a188db515e05cbd86a70b61e787276edfdbcc234e57
 - The same setup paths call `0x800193C0(CTX)), which resets X/Y and associated layers but not +0x2A.
 - Refresh path `0x80019D28 → 0x8001E880(a1=CTX)` reads context child-buffer pointers and iterates child records; no direct store to CTX+0x2A. It can execute child callback via record+0x38 at 0x8001EA90.
 - **Open:** resolve the callback values and call targets before closing the indirect-writer scan. See technical note. No source/game/font data changed.
+
+## 2026-12-13 checkpoint — callback installed on shared event CTX
+
+- Resource-1 function `0x8007F4EC` loads `state=*(0x80066628)`, forms `CTX=state+0x142C`, and initializes a child record with `0x8001FE88`.
+- It then calls `0x800206C0` with callback address `0x8008F40C`, user data 0, child index from the initializer, and a3=CTX. Setter stores callback at child+0x38 and data at child+0x3C in the 0x40-stride child array rooted at CTX+0x38.
+- This confirms a nonzero callback on the shared event text context, reachable via `0x8001E880 → jalr`. The callback target is a continuation address inside a larger overlay routine; its exact body/side effects remain open. No claim yet that it writes CTX+0x2A.
+- See `docs/RESOURCE120_MESSAGE_BLOCK_ANALYSIS_2026-12-13.md`; next trace callback register contract and downstream writes.

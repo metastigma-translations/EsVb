@@ -288,3 +288,31 @@ The event context address is `CTX = *(0x80066628) + 0x142C`; its glyph-bias half
 **Open:** identify the nonzero per-child callbacks reachable from `0x8001E880 → jalr 0x8001EA90` and verify whether any can write CTX+0x2A. Until then, the current patched initializer's value 1 is the only confirmed direct value, but an indirect later write is not excluded.
 
 No executable or game resource was changed in this analysis.
+
+## 2026-12-13 confirmed indirect callback registration on the shared event text context
+
+The writer scan found that Resource-1 function `0x8007F4EC` registers a nonzero callback in the child-record array owned by the shared event text context.
+
+### Exact context setup
+
+- `0x8007F4F8`: loads global state pointer `state = *(0x80066628)` into `$s22`.
+- `0x8007F528`: forms `CTX = state + 0x142C` in `$t4`.
+- `0x8007F54C`: calls `0x8001FE88` to initialize a child record on CTX, with a0=0x64 and a1=CTX.
+- `0x8007F558`: forms callback address `0x8008F40C` in a0.
+- `0x8007F55C`: sets callback user-data argument a1=`$s20=0`.
+- `0x8007F564`: places the returned child-record index into a2 (after sign-extension at the delay slot `0x8007F570)).
+- `0x8007F568`: reloads CTX into a3.
+- `0x8007F56C`: calls base-EXE helper `0x800206C0`.
+- Setter `0x800206C0` computes `child_record = word[CTX+0x38] + child_index*0x40`, stores callback pointer at `child_record+0x38` and user data at `child_record+0x3C`.
+
+Therefore the shared event context created from `*(0x80066628)+0x142C` owns at least one child record with callback pointer `0x8008F40C` and user data 0. This is a confirmed, nonzero indirect callback reachable from the `0x80019D28 → 0x8001E880 → jalr` callback-dispatch path.
+
+### Evidence boundary
+
+**Confirmed:** callback registration is performed against the same global event text CTX, by direct Resource-1 code; target pointer and callback data are both proven from call-site setup.
+
+**Open:** `0x8008F40C` is a continuation address inside a larger Resource-1 routine, not yet established as a standalone C-style function boundary. Its execution contract through `0x8001E880` and its downstream calls/writes remain to be traced. No claim is made that it writes CTX+0x2A. Also unresolved are the other four direct setter callsites and whether their context pointers alias the event CTX.
+
+Next: trace the callback target from `0x8008F40C` through its full control-flow region; identify the caller-preserved register contract at the `jalr` site in `0x8001E880`; and audit each call/store reached before callback return for CTX+0x2A or X writes.
+
+No game binary, resource, text, translation, font, glyph BMP, atlas or metrics data changed.
