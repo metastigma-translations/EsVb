@@ -683,3 +683,42 @@ Independent confirmation in `0x80019CE8`:
 **Boundary:** this identifies the common base only. It does not by itself prove the callback registration record is linked into the active descriptor iteration or prove the callback executes. Continue with the existing `0x8001FE88` record-link fields and `0x8001E880` iteration, without repeating context, slot, prefix, 0x205A8–0x2077C or 0x1456 analysis.
 
 No binary, EPICA, text, glyph, atlas, BMP, metrics or translation data changed.
+
+## 2026-12-13 confirmed callback-list insertion and dispatch lookup
+
+This traces the three base-EXE helpers that share CTX child-array storage: initializer `0x8001E644`, child-slot allocator/linker `0x8001FE88`, callback setter `0x800206C0`, and callback refresher `0x8001E880`.
+
+### Initial state of the 32-slot array
+
+- Context initializer `0x8001942C` sets `CTX+6 = 0x20`, defining 32 fixed-size entries.
+- The allocation initializer `0x8001E548` allocates the callback/child array of `CTX+6 * 0x40` bytes at `CTX+0x38`.
+- `0x8001E644` loops over all `CTX+6` entries. For each 0x40-byte record it writes `0xFF` to **all 64 bytes** (the inner byte loop at `0x8001E6A4–0x8001E6B4)). Thus an unused record has the halfword link field at +0x16 equal to `0xFFFF`, and its free-slot marker at +0 equals `0xFFFF`.
+
+### New record and its callback-slot link
+
+In `0x8001FE88`:
+
+- It obtains the active-record metadata pointer from `CTX+0x30` and the 32-slot storage base from `CTX+0x38`.
+- It selects the next free callback slot index from metadata `[CTX+0x30]` and initializes the corresponding 0x40-byte slot. It clears that slot's free marker at +0.
+- It appends the allocated slot index to the active-record list: the index is written to `[CTX+0x38 + 0x40*active_count + 0x16]` at `0x8001FF38); the active count at `[CTX+0x30+0x10]` is incremented at `0x8001FF64`.
+- It scans up to the 32 entries for the next record whose halfword at +0 is `-1`, saves that free index back to the metadata, and returns the just-allocated slot index in `v0) (delay slot at `0x8001FFB4)).
+
+Then `0x800206C0` uses that returned index and the same base `CTX+0x38` to write the callback pointer at selected slot +0x38 and callback user data at +0x3C (the latter in the return delay slot at `0x800206D8)).
+
+For Resource-1 registration `0x8007F56C`, the target address is `0x8008F40C), user data is zero, and the returned allocator index is passed to the setter. Consequently the registration is not merely stored in an unrelated row: it is installed in the slot index that `0x8001FE88` has just linked into the active list.
+
+### Refresher iteration and callback dispatch
+
+In `0x8001E880`:
+
+- It loads the array base from `CTX+0x38).
+- It sets the loop bound from `CTX+6` (32) at `0x8001E918–0x8001E924` and visits entries from index 31 down to 0.
+- For each outer entry, it reads the halfword link at record +0x16 at `0x8001E944`. Link `-1` is skipped at `0x8001E94C).
+- Otherwise it resolves the linked slot as `array_base + link*0x40`, loads callback pointer from slot +0x38, and skips if that pointer is zero (`0x8001EA7C–0x8001EA84)).
+- For a nonzero pointer it loads user data from slot +0x3C and executes `jalr callback` at `0x8001EA90).
+
+**Confirmed conclusion:** the registration at `0x8007F56C` uses the index returned by `0x8001FE88`; that index is linked into the exact list traversed by `0x8001E880); the callback pointer/user data are stored in the indexed slot read by that traversal. Once the list is refreshed, this is a real eligible callback entry, not simply an unreferenced callback pointer.
+
+**Remaining activation/order condition:** the actual refresher is reached from `0x80019CE8` after the outer state-dispatch pass, provided `state+0x19E != 1). The state-base identity has been confirmed in the previous checkpoint. Still check whether any of the intervening post-state helpers removes/replaces this record before the refresh, and resolve the separately documented callback ABI/frame mismatch before claiming the observed run necessarily completes the callback.
+
+No user asset or game binary was modified.

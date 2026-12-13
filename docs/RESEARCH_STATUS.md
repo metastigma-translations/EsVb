@@ -6009,3 +6009,10 @@ The previous open item concerning the writer of `0x8006BCA8` is closed by the or
 - `0x80019CE8` reloads the same global state and forms CTX=`state+0x142C` for `0x8001E880`.
 - Therefore the loop-exit gate and event context are fields of the same state allocation. This alone does not establish callback execution; child-record membership/iteration is still the next question.
 - Full addresses in RESOURCE120 technical note. No source/game/font/translation assets changed.
+
+## 2026-12-13 callback-list insertion and iteration confirmed
+
+- CTX+6 = 32; `0x8001E644` fills all 32 x 0x40 records under CTX+0x38 with FF.
+- `0x8001FE88` allocates a free slot, links its index at active-list record +0x16, increments active count, and returns the index. `0x800206C0` then writes callback +0x38 and user data +0x3C in that slot.
+- The 0x8F40C registration at `0x8007F56C` therefore has an active-list link. `0x8001E880` scans all 32 records, skips -1 links, follows the link and calls any non-null callback pointer.
+- This proves list membership/dispatch eligibility. Actual callback execution in the specific route still requires the later refresh to be reached and no intervening record removal; callback ABI mismatch remains unresolved. Full evidence in RESOURCE120 analysis note.

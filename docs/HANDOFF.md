@@ -10366,3 +10366,12 @@ Source: original PS-X EXE SHA-256 c36a188db515e05cbd86a70b61e787276edfdbcc234e57
 - `0x80019CE8` independently reloads the same global state at `0x80019CF4` and constructs CTX=`state+0x142C` at `0x80019D28` before `0x8001E880`.
 - Thus loop gate `state+0x19E` and event CTX share the exact same global base. Full instruction evidence is in RESOURCE120 technical note.
 - This is not yet proof that callback 0x8F40C is executed; next verify how 1FE88's linked descriptor/index fields are consumed by E880 and whether the registered slot is visited. No files/assets changed.
+
+## 2026-12-13 callback list membership and E880 iteration confirmed
+
+- `0x8001E644` initializes all 32 fixed 0x40-byte records under `CTX+0x38) by writing FF to every byte. An unused record therefore has link +0x16 = -1.
+- `0x8001FE88` selects a free slot, clears its +0 marker, appends the allocated index to the list at `CTX+0x38 + active_count*0x40 + 0x16` (store at `0x8001FF38)), increments active count at `CTX+0x30+0x10), and returns the allocated index.
+- `0x800206C0` writes callback ptr/data to slot +0x38/+0x3C using the returned index; `0x8007F56C` installs `0x8008F40C`, user data 0.
+- `0x8001E880` scans all 32 outer rows, skips link -1, follows +0x16 to the callback slot, then invokes a nonzero ptr at slot+0x38 with data at +0x3C using `jalr 0x8001EA90`.
+- Thus 0x8F40C is linked into the exact list the refresher traverses; callback dispatch eligibility is structurally confirmed. Still open: whether post-state helpers can remove/replace it before refresh, the exact loop condition at state+0x19E for this route, and the callback's incompatible internal-entry register/frame contract.
+- Full addresses in RESOURCE120 analysis note. No source/game/font/translation assets changed.
