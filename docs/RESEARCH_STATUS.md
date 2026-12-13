@@ -5823,3 +5823,12 @@ The previous open item concerning the writer of `0x8006BCA8` is closed by the or
 - **Validation state:** CI for this main commit is not yet verified in this checkpoint. The user-reported Linux failure `49135557585` is still to be compared with the current run's failure logs.
 - Existing documented aggregate progress remains 75.5% and VAB/SEQ 70.8%; no denominator or completion claim is changed by a test-fixture correction.
 - **Next:** inspect current workflow run/job logs, resolve any reproducible test failure, then continue the battle-map vs ordinary-dialogue rendering-path analysis.
+
+## 2026-12-13 validation — Linux test failure explained and resolved
+
+- Run `49135557585` used commit `15b7ef347b5a3ebb24144d47ce6c5e33f88a05e9`. Linux failed only because the punctuation test read its own not-yet-initialized local variable (`UnboundLocalError`, test line 279); Windows BAT passed.
+- Commit `3b71843f7fac69f1634de252930627b31d0485dc` corrected the test fixture to clone `self.punctuation_rows`.
+- Follow-up run `49136140203` passed: Linux 14 font tests + 6 Japanese compatibility tests; Windows BAT passed.
+- Build-kit run `49136140206` passed both package and Windows smoke jobs, including validations/tests, kit assembly and artifact upload.
+- This confirms CI test and kit packaging, not runtime visual equivalence. Emulator/in-game comparison of normal dialogue vs battle-map text remains open. No user-editable BMP or metrics CSV was touched for this correction.
+- Next: inspect the uploaded kit artifact metadata and continue with the renderer-path source comparison. Aggregate completion remains 75.5%; VAB/SEQ 70.8%.
