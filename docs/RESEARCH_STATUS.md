@@ -6083,3 +6083,10 @@ Reason: ADDIU sign-extends the low 16-bit immediate. Function prologues/epilogue
 - None of the actual registered callbacks directly calls 0x800926C8, 0x800201D4, 0x8001F1CC or 0x80020028. The old 0x8D69C → 0x926C8 event-reentry path and 0x8F40C CFG are not the registered callback targets and are withdrawn for these setter sites.
 - 77B68 returns at 0x80077D2C; the following function at 0x80077D34 is separate despite its later 0x20028 call.
 - Detailed direct-call lists and scope limits: RESOURCE120 technical analysis note. No source or user assets changed.
+
+## 2026-12-13 callback-order correction
+
+- Actual registered targets 0x80077B68, 0x8007D69C (two sites), 0x8007F40C and 0x80076FD4 have no direct call to event updater 0x800926C8.
+- 0x80077B68 calls Resource-7 ASCII renderer 0x80081060; 0x80076FD4's 0x800774AC edge is the per-slot descriptor path.
+- Retract earlier claim that callback 0x8008D69C registered at two setter sites calls 0x800926C8. Signed ADDIU correction shows those sites register 0x8007D69C.
+- The outer CTX callback refresh still occurs under its documented state gate, but these callbacks do not directly re-enter the event interpreter. See technical note for the corrected callgraph map.

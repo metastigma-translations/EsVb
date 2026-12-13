@@ -989,3 +989,21 @@ This supersedes earlier conclusions which attributed the old high-address contin
 **Boundary:** this is a direct-callgraph result for the registered target bodies. It does not claim that none of their lower-level callees can affect shared state indirectly; only that the registered callback bodies themselves do not directly re-enter the event command interpreter or CP932 text parser. Their calls to the standard graphics/object helpers remain separately bounded.
 
 No game binary, EPICA resources, text, translations, font BMP, atlas, metrics CSV or executable was modified.
+
+
+## 2026-12-13 callback-order correction — registered callbacks do not re-enter the Resource120 event-command interpreter
+
+The direct-callgraph comparison of the five effective callback targets corrects a prior event-loop ordering conclusion:
+
+- The two setter sites previously believed to install callback 0x8008D69C actually install standalone callback 0x8007D69C. Its direct callees are 0x80033DA0 and 0x80016448 only. It has no call to 0x800926C8.
+- The setter previously believed to install 0x8008F40C actually installs standalone callback 0x8007F40C. Its direct callees are 0x80033DA0 and 0x80016448 only. It has no call to 0x800926C8.
+- The setter previously believed to install 0x80087B68 actually installs standalone callback 0x80077B68. It calls 0x80081060 (Resource-7 ASCII renderer), 0x80081670 and graphics helpers; it has no call to 0x800926C8. The later function beginning at 0x80077D34 is separate and is not included in this callback's callgraph.
+- The fifth target 0x80076FD4 calls 0x800774AC conditionally, plus graphics/object helpers 0x80033ED0, 0x80033DA0, 0x80033DE0 and 0x80016448. It has no direct call to 0x800926C8. The 0x774AC route is the already-known per-slot descriptor update, not proof of event-command dispatch.
+
+**Retraction:** the earlier claim that callback 0x8008D69C, installed by 0x8007DD8C/0x8007EB88, calls 0x800926C8 and thereby re-enters the event interpreter is invalid for those registrations. The registered target is 0x8007D69C, whose direct callgraph contains no such edge. Likewise, the old 0x8008F40C CFG is not the callback registered at 0x8007F56C.
+
+**Corrected ordering conclusion:** the previously documented base-EXE outer loop still conditionally refreshes the CTX callback list through 0x8001E880 after state dispatch. But the five corrected callback targets do not themselves directly re-enter 0x800926C8. Therefore remove the earlier inference that these registered callbacks re-enter event interpreter/setup as a callback side effect. Event-command processing remains on the separate explicit updater path through 0x800926C8; this callgraph audit does not prove which event command schedules a particular message relative to a particular render pass.
+
+**Boundary:** this is a direct-callgraph conclusion. It does not claim that none of the graphics/object helper descendants can affect global state indirectly. It does prove that no corrected registered callback body has a direct 0x800926C8 edge, and that ID7 ASCII rendering is distinct from the ID5 CP932 route.
+
+No game binary, EPICA resources, text, translations, font BMP, atlas, metrics CSV or executable was modified.

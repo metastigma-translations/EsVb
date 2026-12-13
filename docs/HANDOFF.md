@@ -10450,3 +10450,10 @@ Source: original PS-X EXE SHA-256 c36a188db515e05cbd86a70b61e787276edfdbcc234e57
 - No actual registered callback directly calls 0x800926C8, 0x800201D4, 0x8001F1CC or 0x80020028. 77B68 calls Resource-7 ASCII renderer 0x80081060. The following function at 0x80077D34 is separate and its call to 0x80020028 must not be attributed to 77B68.
 - Retract old conclusions that registered callback 0x8008D69C re-enters the event interpreter or that 0x8008F40C contains the callback registered at 0x8007F56C; targets were miscomputed due signed ADDIU. Full table, direct call lists and retractions are in RESOURCE120 technical analysis note.
 - This is direct-callgraph scope only; lower-level graphics helper effects are not generalized. No game/user data changed.
+
+## 2026-12-13 corrected callback ordering — retract event-interpreter re-entry claim
+
+- The five actual callback targets' direct callgraphs contain no 0x800926C8 call: 77B68, 7D69C, 7F40C, 76FD4 (and 7D69C is registered twice).
+- 77B68 calls the separate ID7 ASCII renderer 0x80081060; 76FD4 can call 0x800774AC for per-slot descriptor work. Neither is the Resource120 CP932 event-command updater.
+- Retract the former conclusion that registered callback 0x8008D69C from sites 0x8007DD8C/0x8007EB88 re-enters 0x800926C8. Those setters actually target 0x8007D69C, whose direct callees are 0x80033DA0 and 0x80016448.
+- The outer loop's conditional CTX refresh remains, but callback execution does not directly re-enter the event interpreter on the corrected target map. Full exact scope in RESOURCE120 technical analysis note.
