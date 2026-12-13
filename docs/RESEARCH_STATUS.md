@@ -5517,3 +5517,13 @@ The previous open item concerning the writer of `0x8006BCA8` is closed by the or
 - **Open:** indirect effects of callees `0x8001FE88`, `0x800206C0), and `0x800205E0` remain unreviewed; do not conclude the full call tree is selector-neutral yet.
 - Next: inspect those three callees and their data/write targets, then resume selector parity from 0x80017974 through the actual wait-loop branch.
 
+
+
+## 2026-12-13 checkpoint — direct callees of the state-35 overlay save/restore pair are leaf record helpers
+
+- **Confirmed:** overlay call at `0x80077264` to base `0x8001FE88` returns at `0x8001FFB0` with no further calls; its stores are through caller-provided descriptor/object pointers and update per-record geometry/state/cursor fields.
+- **Confirmed:** call at `0x80077284` to base `0x800206C0` is a leaf that stores the supplied pair at selected record offsets `+0x38/+0x3C` and returns at `0x800206D4` (delay-slot store at 206D8).
+- **Confirmed:** call at `0x800773D4` to base `0x800205E0` is a leaf, returns at `0x800206B8), marks/compacts the selected per-slot descriptor-list entry, and decrements active count at `+0x10`.
+- None of these three bodies has a direct selector `0x8006819C) reference or a nested call. This closes their call-tree descendants but not arbitrary pointer aliasing: pointer targets are descriptor/list data and have not been exhaustively proven disjoint from all globals.
+- Next: trace wait-loop counter sources `0x80063A4C/0x80063A4E/0x80063A50) and any indirect 13B34 caller; derive actual number of 12D80 toggles before state35 entry.
+

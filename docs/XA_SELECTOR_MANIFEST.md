@@ -4141,3 +4141,22 @@ The two calls made by `0x8001AF04` are not selector toggles. They temporarily in
 **Confirmed boundary:** this pair temporarily changes/restores the main object's state/selection fields and per-slot geometry metadata; it is not itself a direct writer of `0x8006819C).
 
 **Open:** callees `0x8001FE88` (called from 77170), `0x800206C0` (called from 77170), and `0x800205E0` (called from 77370) have not yet been audited for indirect/secondary effects on selector or the state-35 preconditions.
+
+### Leaf-callee audit — 0x8001FE88, 0x800206C0 and 0x800205E0 have no further calls
+
+The three direct callees used by the state-35 overlay save/restore path have been disassembled to their return instructions.
+
+- **Boot helper `0x8001FE88`** (called from Resource-1 `0x80077264`):
+  - It is a leaf: no JAL/JALR in its body; return at `0x8001FFB0`.
+  - It follows the descriptor pointers supplied in its arguments (`arg+0x30` and `arg+0x38`) and edits the pointed-to per-object record: resets/updates its halfword geometry/state fields, copies tuple fields, and advances the descriptor's cursor/count fields. It contains no absolute reference to selector global `0x8006819C`.
+- **Boot helper `0x800206C0`** (called from Resource-1 `0x80077284`):
+  - It is a leaf: two stores at `0x800206D0/0x800206D8` write the supplied pair to offsets `+0x38/+0x3C` of the selected record, then it returns at `0x800206D4` (delay-slot store at 0x206D8).
+  - No selector global reference and no further calls.
+- **Boot helper `0x800205E0`** (called from Resource-1 `0x800773D4`):
+  - It is a leaf: no JAL/JALR; returns at `0x800206B8`.
+  - It removes/compacts a selected entry in the per-slot descriptor list: marks the current entry `-1`, shifts the remaining per-entry selector halfwords, and decrements the descriptor's active count at `+0x10). All writes are through the supplied list/descriptor pointers.
+  - No selector global reference and no further calls.
+
+**Confirmed boundary:** the direct helper tree beneath `0x80077170 → 0x80077370` has no further hidden call descendants through these three functions. The examined helpers modify descriptor/record/list data rather than `0x8006819C) directly.
+
+**Open:** `0x8001FE88) and `0x800205E0) perform pointer-based writes; their caller-provided descriptor/list pointers have not been proven disjoint from every possible global alias. This is a bounded “no direct selector reference/no further calls” result, not a universal proof against a maliciously aliased pointer.

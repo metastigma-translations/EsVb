@@ -9806,3 +9806,15 @@ Local full-original integration was also rerun: one variable-length ID482 string
 - No direct selector global 6819C access in the bodies of 77170/77370/774AC/20814.
 - Next: audit callees 1FE88, 206C0 and 205E0 for indirect selector/state side effects. Then complete wait-loop toggle parity; avoid redoing the direct function body analysis.
 
+
+
+## 2026-12-13 handoff — 77170/77370 direct helper descendants are leaf record operations
+
+- Verified parent `main`: f0a8511c78c60185a3cefc28ff601086b939a03f.
+- Direct callees audited:
+  - Resource-1 0x80077264 → base 0x8001FE88, leaf ending 0x8001FFB0; edits caller-provided descriptor/object records, no nested calls, no direct 6819C reference.
+  - Resource-1 0x80077284 → base 0x800206C0, leaf stores pair at record +0x38/+0x3C, returns 0x800206D4/0x206D8; no nested calls, no selector reference.
+  - Resource-1 0x800773D4 → base 0x800205E0, leaf marks/compacts selected list entry and decrements count +0x10; returns 0x800206B8; no nested calls, no selector reference.
+- Caveat retained: 1FE88/205E0 use pointer-chasing stores; no direct selector access is proven, but pointer disjointness from every global has not been exhaustively established.
+- Next: analyse writers and lifecycle of wait readiness counters `0x80063A4C/4E/50`; then check any indirect caller/order for `0x80013B34` and calculate selector parity at index-35 handler entry.
+
