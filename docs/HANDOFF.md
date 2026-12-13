@@ -9630,3 +9630,14 @@ Local full-original integration was also rerun: one variable-length ID482 string
 - Therefore validator's mode-1 and mode-2 branches are bypassed on this exact startup path. 32940's separate width/height clamp remains active.
 - Next: trace final 32940 clamping against actual ID9/10 rectangle dimensions and runtime max-width/max-height values; inspect function 30310/30350 diagnostic formatter only if another path can enter the error branch. Then continue final P2 bank selector/packet submission chain.
 
+
+
+## 2026-12-13 handoff — ID7 original-source dimensions revalidated; TPAGE bitness check next
+
+- Verified parent `main`: 6635a7a9bb4b4b462ad7b05ba4ec9357f51c084a.
+- Re-read original `Epica Stella (Japan).zip`, not only the font extract. EPICA.BIN hash matches repository source record.
+- ID7 stored at EPICA offset 0x90000, size 0x273A, stored SHA-256 d7a2c7829ca3f6a88ea2a270757d341fe3c7199de59ee93697995ca4bb409bdd.
+- Full LZSS decode consumes all 10,042 input bytes and produces 0x6720 (26,400) bytes, decoded SHA-256 f32cdcb9d0a7fe5a26557741f66faad4327255a44bfc146f2106eb4e597a2241.
+- RECT1 palette upload: x896,y250,64 VRAM words×6 rows=768 bytes. RECT2 image upload: x896,y0,64 VRAM words×200 rows=25,600 bytes; decoded payload ends exactly at 0x6720.
+- Next: independently verify the actual runtime DR_TPAGE packet/TPF bits in original EXE+Resource1 setup, then calculate pixel dimensions from the proven bpp. Do not equate 25,600 bytes directly with one bpp.
+

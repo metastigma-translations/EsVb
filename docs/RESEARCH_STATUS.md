@@ -5350,3 +5350,13 @@ The previous open item concerning the writer of `0x8006BCA8` is closed by the or
 - Therefore mode stays zero at both startup ID9/ID10 RECT validations: mode-1 bounds and mode-2 diagnostic branches are bypassed. The independent final handler 32940 size clamp remains active.
 - Scope only covers this exact startup path; future or other callers may run with a different mode.
 
+
+
+## 2026-12-13 checkpoint — original EPICA ID7 payload and both upload dimensions revalidated
+
+- Original archive source integrity: EPICA.BIN 46,120,960 bytes, SHA-256 `cc3ad5580d3705cf428abd9058a35ffab08f8f61a61d2399e48874c789b5236e`.
+- ID7 directory entry: stored offset `0x90000`, length `0x273A`, stored SHA-256 `d7a2c7829ca3f6a88ea2a270757d341fe3c7199de59ee93697995ca4bb409bdd`.
+- Re-decoded all `0x273A` bytes with the tracked game LZSS decoder: output `0x6720)=26,400 bytes; full input consumed; decoded SHA-256 matches `f32cdcb9d0a7fe5a26557741f66faad4327255a44bfc146f2106eb4e597a2241`.
+- RECT1 `(896,250,64,6)`, data 768 bytes; RECT2 `(896,0,64,200)`, data 25,600 bytes. The second transfer descriptor is 64 VRAM words ×200 rows; bitness is verified separately from runtime TPAGE, not inferred from byte count.
+- This is an independent raw-source revalidation of the already-documented ID7 extraction, not a change to the original archive or to research denominator.
+

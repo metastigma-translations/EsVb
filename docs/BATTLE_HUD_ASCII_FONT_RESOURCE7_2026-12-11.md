@@ -149,3 +149,19 @@ Latest focused package: `EsVb_Battle_ASCII_Font_Extract_v4.zip`
 **Confirmed:** all eight callsite/string pairs above, exact text contents and the visible added glyphs S/V/colon.
 
 **Open:** identify the top-level dispatcher/state for this third status-panel group, finish mapping all direct renderer callers with dynamic string pointers, and establish whether any other texture resource supplies additional ASCII codes beyond the ID7 first two rows.
+
+
+## 2026-12-13 independent revalidation against the original Japanese disc archive
+
+Source: `Epica Stella (Japan).zip`; the EPICA.BIN and SLPS_014.65 hashes match the source integrity values in the repository.
+
+- Original `EPICA.BIN`: 46,120,960 bytes; SHA-256 `cc3ad5580d3705cf428abd9058a35ffab08f8f61a61d2399e48874c789b5236e`.
+- Directory entry ID7: stored offset `0x90000`, stored length `0x273A`; stored-payload SHA-256 `d7a2c7829ca3f6a88ea2a270757d341fe3c7199de59ee93697995ca4bb409bdd`.
+- Re-decoded from that original stored interval with the tracked game LZSS decoder: `0x6720` = **26,400 bytes**, consumed `0x273A) = 10,042/10,042 compressed bytes; decoded SHA-256 `f32cdcb9d0a7fe5a26557741f66faad4327255a44bfc146f2106eb4e597a2241` (matches the earlier extraction).
+- Header: dword[0] = `0x10`; flags = `0x09` (dual-RECT descriptor flag); secondary descriptor relative offset = `0x30C`.
+- First RECT at resource `+0x0C`: `(x=896,y=250,w=64,h=6)` in PS1 VRAM words/rows; data at `+0x14), exact length `64×6×2 = 768` bytes.
+- Second RECT at resource `+0x318`: `(x=896,y=0,w=64,h=200)` in PS1 VRAM words/rows; image data at `+0x320), exact length `64×200×2 = 25,600` bytes.
+- The second payload ends exactly at `0x320+0x6400=0x6720`; no trailing or missing decoded bytes.
+
+**Size conclusion (independent of texture bpp):** the upload descriptor describes a 64-word ×200-row VRAM transfer. Its texel width depends on the runtime TPAGE mode; the 25,600-byte payload alone does not distinguish 4bpp/8bpp/16bpp. The runtime DR_TPAGE check is recorded in the next section below; do not infer bitness solely from transfer size.
+
