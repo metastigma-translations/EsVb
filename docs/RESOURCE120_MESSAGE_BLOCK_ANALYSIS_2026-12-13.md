@@ -1585,3 +1585,19 @@ The +0x16 gate is tied to vertical text-progress state, not the ordinary glyph a
 No attempt was made to identify the producer of child+0x12 inside the user-excluded `0x800205A8–0x8002077C` range. The known zeroing helper `0x8008690C` belongs to the different descriptor root `state+0x240` and is not used as evidence for Resource120.
 
 No executable, overlay, EPICA, text, translation, font BMP, atlas, or user metrics data was modified.
+
+
+## 2026-12-14 event-object+0x14 local gate distinguished from +0x16 vertical-threshold counter
+
+The same `0x800201D4` body contains a second, independent event-object countdown gate after the +0x16 branch:
+
+- If event-object+0x16 reaches zero, `0x800202BC` clears event-object+0x14.
+- At `0x800202C0–0x800202C8`, the routine reads signed event-object+0x14. If it is zero, it proceeds to normalize the input string at `0x800202D8).
+- If it is nonzero, the delay-slot instruction `0x800202CC` computes the decremented value, `0x800202D4` stores it back to event-object+0x14, and control returns through `0x80020578) without entering the parser path.
+- Unlike the +0x16 branch, this local +0x14 decrement path returns the current `$s4` value (0 on the common path or -1 if source exhaustion was already detected); it does not force status 1.
+
+**Confirmed local control-flow distinction:** +0x16 gates parser execution with the special wrapper status 1 while its post-decrement value remains nonzero. After +0x16 reaches zero, +0x14 is cleared; if +0x14 is nonzero on entry to the following check, it is decremented and the wrapper returns without parsing, but does not report status 1. The two halfwords are distinct gates with different return semantics.
+
+**Open:** the positive-value producer(s) and higher-level meaning of event-object+0x14 have not been independently established in this checkpoint. The local clear/decrement contract is not enough to call it a frame delay, line delay, or animation timer. Do not combine it with +0x16 in the advance formula.
+
+No executable or game/user asset was modified.
