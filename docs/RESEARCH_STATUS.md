@@ -5698,3 +5698,12 @@ The previous open item concerning the writer of `0x8006BCA8` is closed by the or
 - **Confirmed submission path:** 0x8006D42C then calls 0x80035250(block); it loads [block+0x10] and calls 0x80031690. 0x80031690 invokes the configured backend method at [*(0x8006C26C)+0x08], passing the list head in a1 and backend context in a0.
 - **Open:** backend implementation and precise GPU/DMA submission semantics. The code path now proves construction, addition of the fifth/extra node and method handoff; hardware completion behavior is not yet inferred.
 
+
+
+## 2026-12-13 checkpoint — Resource-2 DMA list is handed to base scheduler 0x80032F10
+
+- **Confirmed:** 0x8006D42C calls 0x80035250(block); 0x80035250 passes [block+0x10] to 0x80031690.
+- 0x80031690 resolves global pointer slot 0x8005C26C (lui 0x8006 plus signed -0x3D94), obtaining structure 0x8005C22C. It reads method +0x08 = 0x80032F10 and context +0x18, then calls the method with a0=context, a1=list_head, a2=0, a3=0.
+- This is distinct from ordinary LoadImage RECT calls into 0x80032F10 with a2=8/a3=image_data. Resource-2's linked list is thus passed to the same base scheduler in a separate list mode.
+- **Open:** what 32F10 does with a2=0/a3=0 and the exact downstream queue/DMAC consumer/completion boundary.
+

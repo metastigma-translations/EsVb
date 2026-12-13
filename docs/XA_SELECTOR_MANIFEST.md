@@ -4209,6 +4209,19 @@ The earlier wording that described a pointer read from record+4 was incorrect. T
 - Therefore 0x8006D344 sets a0 = [base+4]+0x3C = base+0x50 on every pass; a1 is each successive record. It calls 0x80033DA0 five times, inserting those five records, one at a time, into the **same link head at base+0x50**.
 - This is consistent with a PS1 DMA/ordering-table packet chain. The precise submission/consumer of this newly built list remains to be traced; do not infer draw order or high-level object names yet.
 
+#### Confirmed — Resource-2 list head is passed to the base LoadImage scheduler in list mode
+
+- Resource-2 0x8006D42C calls 0x80035250 with the selected 0x168-byte block as a0.
+- 0x80035250 loads the list head pointer from [block+0x10] and passes it as a0 to 0x80031690.
+- 0x80031690 resolves the base-EXE dispatch structure:
+  - global pointer slot is at 0x8005C26C (calculated by lui 0x8006 plus signed displacement -0x3D94; it is **not** 0x8006C26C);
+  - the pointer stored there is the static structure at 0x8005C22C;
+  - method at structure+0x08 is 0x80032F10;
+  - context at structure+0x18 is passed as a0.
+- It invokes that method with a0=context, a1=list_head, a2=0, a3=0. This is a distinct call signature from direct image-RECT submission through 0x80031348, which invokes the same scheduler with a2=8 and a3=image_data.
+- Therefore the five packet nodes plus the 16-byte descriptor inserted by 0x80034318 are handed as a linked list to base scheduler 0x80032F10 through the configured backend method.
+- **Open:** the internal branch taken by 0x80032F10 when a2=0/a3=0, the actual queue/DMA transfer semantics for this list mode, and when its asynchronous work is considered complete.
+
 #### Confirmed — the five packets and the 16-byte descriptor share one submitted DMA-list head
 
 - Resource-2 helper 0x8006D3B0 selects one of the two allocated 0x168-byte blocks and stores the selected block pointer in context+0.

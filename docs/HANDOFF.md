@@ -10004,3 +10004,12 @@ Local full-original integration was also rerun: one variable-length ID482 string
 - 0x80035250 passes [block+0x10] to 0x80031690. That invokes backend method [*(0x8006C26C)+8] with list head in a1 and backend context in a0.
 - Next: trace the runtime target of this backend method (the table at 0x8006C26C), then inspect 0x80031588 and DMA-list consumer path. The exact GPU/DMAC completion remains Open; do not infer from names alone.
 
+
+
+## 2026-12-13 handoff — Resource-2 list-mode backend handoff confirmed
+
+- Verified parent main: f40bf5dd71500fe8b5da316b8009b5fc57898388.
+- 0x8006D42C → 0x80035250(block) → 0x80031690([block+0x10]).
+- 0x80031690 reads global pointer slot 0x8005C26C (not 0x8006C26C), obtains base structure 0x8005C22C; method +8 is 0x80032F10 and context +0x18 is a0. It invokes 0x80032F10(context,list_head,0,0).
+- This is list-mode handoff, separate from ordinary LoadImage RECT mode (32F10 invoked with a2=8 and a3=image data). Next: disassemble 32F10 through all branches for a2=0/a3=0; follow list consumption, callbacks, queue wait and DMA completion.
+
