@@ -1190,3 +1190,31 @@ The repeated calls discussed above do not merely reuse a common context pointer;
 **Confirmed within these call loops:** each iteration selects the same event object and the same child record. Combined with the corrected writeback at `0x8002051C/0x80020528`, this proves the next batch resumes from the cursor committed by the previous batch for that same child. This is bounded to the repeated paths in `0x80093CE4`; it is not a global alias-aware proof that no unrelated code can replace a slot selector outside those loops.
 
 No executable, Resource-1 overlay, EPICA, text, translation, font BMP, atlas, or user metrics data was modified.
+
+
+## 2026-12-14 CP932 batch return values separated from glyph count and pixel width
+
+The corrected `0x800201D4` body exposes two independent return domains that must not be conflated.
+
+### Inner parser result
+
+- `0x8001F1CC` returns the ordinary-glyph count in `$v0`. The update wrapper receives this at `0x8002048C/0x80020498`.
+- `0x800201D4` uses that count for progress/queue bookkeeping and for advancing the object's processed-text counters; the pen-X movement is performed separately by `0x8001EDF4` through the metric+bias update. The parser result is not pixel width.
+
+### Outer wrapper status
+
+The caller-visible return from `0x800201D4` is not that parser count:
+
+- **0:** the common path returns `$s4`, initialized to zero at `0x80020248), when the normalized source still has remaining bytes.
+- **-1:** an already-empty source takes the direct return at `0x8002024C–0x80020250`; otherwise the post-normalization terminator check at `0x80020410–0x80020420` sets `$s4=-1`, which is returned through `0x80020578).
+- **1:** the special branch at `0x800202A0–0x800202B8` decrements event-object halfword +0x16. If the decremented value remains nonzero, control exits through `0x8002057C` with `$v0=1` supplied in the branch delay slot. The exact higher-level semantic name of this +0x16 counter remains open; record only the proved condition.
+
+### How Resource-1 uses the outer status
+
+- In state 3 of `0x80093CE4`, the bit-`0x40` branch at `0x80093E70–0x80093EC4` repeats the same event-object update until its return is exactly 1 or the loop has made four calls. Thus 0 and -1 are not mistaken for the special early-stop status.
+- In state 4, `0x80093F4C` performs an initial update. If bit-`0x40` is set, the routine makes three additional calls at `0x80093F84), `0x80093FA4), and `0x80093FC4`; after the last call it tests the wrapper result for -1 at `0x80093FD0–0x80093FD4`.
+- These are decisions on the outer wrapper status. The glyph count is consumed inside `0x800201D4`; neither loop compares a pixel-width value.
+
+**Confirmed distinction:** ordinary-glyph count (inner parser result), X/Y advance (metric byte + descriptor bias per ordinary glyph), and event-update status (outer `0x201D4` return) are three separate quantities.
+
+**Open:** semantic name/purpose of event-object halfword +0x16 beyond its exact decrement/nonzero return-1 condition. Do not assign it a meaning such as “line”, “page”, or “batch length” without further producer/consumer evidence.
