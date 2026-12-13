@@ -141,3 +141,38 @@ This is a proved runtime link from the stage/data selector table to the raw EPIC
 Next: trace writers/readers of the selected-index pointer/value at `state+0x1380`, then follow the newly loaded buffer at `state+0x963B4` through the same stage routine and any downstream interpreter. Keep message selection, event-prefix bytes, and renderer advance as separate questions.
 
 No executable, EPICA, text, glyph, atlas, BMP, metrics or translation data changed.
+
+## 2026-12-13 confirmed Resource-1 consumer — event-block pointer resolution from loaded ID120 buffer
+
+The Resource-1 overlay contains a runtime reader for the exact destination populated by the base-EXE loader call at `0x80017EFC`.
+
+### Shared buffer address
+
+The base-EXE call builds `a1 = state + 0x963B4` in the delay slot at `0x80017F00` and requests the row's resource ID from `u16[row+0x0A]`. For row index 0, that ID is 120.
+
+### Resource-1 helper at 0x8009430C
+
+Original Resource-1 overlay instructions:
+
+- `0x8009430C`: forms the same constant offset `0x963B4`.
+- `0x80094318`: loads the global state pointer from `0x80066628`.
+- `0x8009433C`: adds the offset, giving `data_base = state + 0x963B4`.
+- `0x80094340–0x80094360`: reads the BE16 table-base word from `data_base+2` and byte-swaps/sign-extends it.
+- `0x80094364–0x80094368`: adds the selected low-byte block index times two to the table base and reads its BE16 relative block offset.
+- `0x80094380–0x80094398`: byte-swaps/sign-extends that BE16 value and computes the resulting block pointer from the same table-base-relative address.
+- `0x800943A0`: calls helper `0x800205A8` with the selected block-derived values; its full text-processing semantics are not assigned here.
+- `0x800943B8–0x800943C0`: reads the first byte of the resolved block and passes it to Resource-1 routine `0x800775CC`.
+- `0x800943C8`: reads the second byte of the resolved block.
+- `0x800943F4`: reads the third byte of the resolved block.
+
+This is a runtime consumer of the Resource-120 event-bank layout: the overlay does not merely receive the resource ID; it dereferences the loaded buffer, uses the header's BE16 base and the indexed BE16 block offset, and reads all three prefix bytes from the selected block.
+
+### Scope correction / remaining unknowns
+
+**Confirmed:** Resource-120 raw-load destination `state+0x963B4` is read by Resource-1 helper `0x8009430C`; the helper resolves a BE16 block offset using the table-base field and reads bytes 0, 1, and 2 at that block.
+
+**Not yet confirmed:** whether the caller's block index is the CP932 dumper's pointer slot index without any transformation; exact semantics of the 3-byte prefix; whether `0x800205A8` receives the text pointer at block+3 or a descriptor derived from it; the downstream draw path and X-advance routine.
+
+Next: disassemble `0x800205A8`, `0x800775CC`, and the caller(s) of `0x8009430C`; prove how block+3 is passed into the text processor and which renderer handles it.
+
+No binary, resource, translation, font, glyph BMP, atlas, or metrics CSV changed.

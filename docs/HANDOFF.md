@@ -10206,3 +10206,12 @@ Source: original PS-X EXE SHA-256 c36a188db515e05cbd86a70b61e787276edfdbcc234e57
 - Index 0 therefore requests **resource 120** into `state+0x963B4`; indices 1–55 select 121–175 in sequence. Full table verification and exact instruction chain are in `docs/RESOURCE120_MESSAGE_BLOCK_ANALYSIS_2026-12-13.md`.
 - **Not yet proved:** which runtime scene selects index 0, how loaded bytes at +0x963B4 are consumed, or which renderer/advance path displays an event message.
 - Next: find writer(s) for the selection pointer/value at `state+0x1380), then trace readers of loaded buffer `state+0x963B4`. No source/game data changes.
+
+## 2026-12-13 checkpoint — Resource-1 overlay reads the raw-loaded event bank
+
+- Base EXE `0x80017EFC` raw-loads the table-selected resource into `state+0x963B4` (index 0 maps to ID120).
+- Resource-1 function `0x8009430C` independently reconstructs the exact `state+0x963B4` address, reads BE16 header table-base at +2, reads and byte-swaps the selected BE16 relative block offset, and computes the corresponding block pointer.
+- It then reads the three prefix bytes at block+0, block+1, block+2; byte 0 is passed to `0x800775CC`. Call `0x800205A8` occurs after resolving the block, but its string-processing input contract still needs tracing.
+- This is the first confirmed runtime consumer edge from the ID120 buffer into Resource-1 overlay code. Still open: exact source string pointer passed to text processing, three-byte prefix semantics and renderer/advance path.
+- Full instruction chain stored in `docs/RESOURCE120_MESSAGE_BLOCK_ANALYSIS_2026-12-13.md`.
+- Next: trace `0x800205A8`, `0x800775CC`, and xrefs to `0x8009430C`. Analysis-only; no game/font/translation assets changed.

@@ -5883,3 +5883,10 @@ The previous open item concerning the writer of `0x8006BCA8` is closed by the or
 - `0x80017D3C` calculates selected row from `*( *(state+0x1380) )`; `0x80017EF8–0x80017F00` calls raw loader `0x8001479C` with that row's ID and destination `state+0x963B4`.
 - Selected index 0 => raw-load ID120. This is a confirmed static code/data mapping; the actual combat scene selection and consumer remain open.
 - Next: trace writers/readers of selector at state+0x1380 and loaded buffer at state+0x963B4. No binary/font/translation assets changed.
+
+## 2026-12-13 runtime event-bank consumer found
+
+- Base EXE raw-loads selected resource to `state+0x963B4`; row index 0 is ID120.
+- Resource-1 `0x8009430C` reads that same buffer, parses its BE16 header table base and selected BE16 block offset, then reads block prefix bytes +0/+1/+2 (the first is passed to `0x800775CC`).
+- This proves the Resource-120 event-bank is consumed at runtime by Resource-1 overlay code. It does not yet prove the text at +3 reaches `0x8001F1CC) or any particular renderer.
+- Next: disassemble `0x800205A8`, `0x800775CC), and direct callers of `0x8009430C`. No source/game/font files changed.
