@@ -9663,3 +9663,14 @@ Local full-original integration was also rerun: one variable-length ID482 string
 - The earlier unqualified “not 128×200 8bpp” conclusion is withdrawn.
 - Next: verify generic TIM exporter metadata and make sure catalogue/export filenames preserve the distinction; keep the game bytes and tool code untouched unless an actual exporter bug is proven.
 
+
+
+## 2026-12-13 handoff — generic TIM exporter verified; do not alter its ID7 geometry
+
+- Verified parent main: b3cc860f73714adf33777a9ee84fbd2124203bfb.
+- Inspected source inside the tracked epica_texture_tool.pyz. parse_tim() maps flags mode1 to bpp8 and width=w_words×2; ID7 flags0x09, w_words64, h200 -> 128×200.
+- render_tim_preview() uses raw bytes one per pixel for mode1. export writes image_data.bin unchanged and records 128×200 metadata; import_indices_png requires 128×200 and returns bytes directly.
+- build_battle_ru_atlas.py is a separate runtime interpretation: each byte becomes two nibbles (row stride128) -> 256×200 4bpp, matching TPAGE E100022E.
+- Generic TIM preview palette starts at CLUT +0x14; game HUD CBA 0x3F38 selects a 16-word palette at +0x114. Different palette/interpretation explains why the generic preview is not the runtime font preview.
+- No tool modification needed. Next: if continuing ID7, inspect other consumers of the uploaded image/CLUT and confirm whether they use the TIM-declared 8bpp mode, the 4bpp HUD mode, or different CLUT offsets; maintain separate representations.
+

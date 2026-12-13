@@ -5380,3 +5380,13 @@ The previous open item concerning the writer of `0x8006BCA8` is closed by the or
 - Same 25,600 bytes /128-byte row stride; standard TIM interpretation is 128 8bpp pixels, runtime ASCII interpretation is 256 4bpp pixels (low/high nibbles). These must be documented separately.
 - Supersedes the prior unqualified conclusion that ID7 is “256×200 4bpp and not 128×200 8bpp”. No source bytes or texture tools changed.
 
+
+
+## 2026-12-13 checkpoint — generic TIM exporter source confirms 128×200 ID7 output
+
+- Inspected the actual compressed source inside tools/epica/epica_texture_tool.pyz. parse_tim() maps TIM mode 1 to 8bpp and pixel_width=w_words×2; ID7 flags 0x09 -> mode1, w_words64 -> 128×200.
+- render_tim_preview() mode1 treats one source byte as one indexed pixel and creates an indexed image at 128×200. Export writes image_data.bin byte-for-byte; import_indices_png requires the same 128×200 geometry and returns mode1 pixels as bytes unchanged.
+- The separate build_battle_ru_atlas.py splits each byte into low/high nibbles at row stride128, generating a 256×200 runtime 4bpp interpretation to match TPAGE 0xE100022E.
+- Palette distinction: generic TIM preview begins at CLUT data +0x14 and uses its first 256 words. HUD CBA 0x3F38 selects 16 words at +0x114, so the generic preview palette is not the actual battle font palette.
+- Conclusion: 128×200 is the correct generic TIM/dumper representation; 256×200 is a separate runtime 4bpp HUD view. No exporter bug and no code/asset change required.
+

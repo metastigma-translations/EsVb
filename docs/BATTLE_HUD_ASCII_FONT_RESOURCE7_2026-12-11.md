@@ -259,3 +259,27 @@ The raw row stride is 128 bytes in both views: 128 one-byte 8bpp pixels, or 256 
 
 **Withdrawn:** the earlier unqualified claim “ID7 is a 256×200 4bpp texture and not 128×200 8bpp” was too broad and wrong for the standard TIM/dumper representation.
 
+
+
+## 2026-12-13 generic TIM exporter source audit
+
+The actual tracked exporter inside tools/epica/epica_texture_tool.pyz was inspected (ZIP payload source epica_texture_tool.py; source file is 33,000 bytes). Its behavior confirms that the generic dumper's 128×200 result is intentional and correct for the TIM header:
+
+- parse_tim() reads mode = flags & 7. For mode 1 it explicitly sets bpp=8 and pixel_width=image["w_words"]*2 (source lines 197–199 and 230–235).
+- For ID7, flags=0x09 so mode=1; with image w_words=64 and height=200 this yields bpp=8, pixel_width=128, height=200.
+- render_tim_preview() mode 1 copies the image data bytes directly to the indexed 128×200 image (source lines 326–342); it does not split nibbles.
+- Generic preview palette is taken from the start of the CLUT data block (source lines 343–355). It is not the battle renderer's selected CBA palette.
+- export writes image_data.bin unchanged and stores parser metadata (including bpp, pixel_width, height and image RECT) in metadata.json (source lines 519–531).
+- import_indices_png() enforces exactly (pixel_width,height), so ID7's generic TIM indices PNG must be 128×200; for mode 1 it returns the per-pixel bytes unchanged (source lines 541–550).
+
+The separate tools/font/build_battle_ru_atlas.py is deliberately not the generic TIM exporter: it reads each byte at row stride 128 and splits low/high nibbles, constructing a 256×200 page preview. That is a runtime 4bpp interpretation to match DR_TPAGE 0xE100022E, not a TIM-format export.
+
+### CLUT preview distinction
+
+- The TIM CLUT block begins at resource +0x14 and contains 768 bytes (384 words).
+- Generic TIM preview mode 1 takes the first 256 CLUT words beginning at +0x14.
+- The battle ASCII sprite's CBA 0x3F38 selects a 16-word 4bpp CLUT at VRAM (896,252), corresponding to resource offset +0x114 (two 128-byte CLUT rows after +0x14). The focused font preview uses this selected 16-word palette, not the generic TIM preview's initial 256 colors.
+- Consequently, the generic 128×200 TIM preview is not expected to look like the in-game ASCII font atlas. Use raw image_data.bin for the exact TIM image bytes and the separate runtime 4bpp preview for HUD interpretation.
+
+**Confirmed:** no defect is indicated in generic TIM exporter dimensions/import validation. Do not change its ID7 geometry to 256×200. Preserve both representations explicitly.
+

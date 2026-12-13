@@ -60,3 +60,6 @@ The analysis and tests were performed against copies of the supplied original ar
 ### Special case: EPICA resource ID7 dual interpretation
 
 Resource ID7 is a standard TIM for generic catalog/export purposes: its header flags are 0x09 (8bpp + CLUT), and its image RECT is 64 VRAM words ×200 rows, i.e. **128×200 pixels** under the TIM header. Its battle ASCII sprite bank later selects DR_TPAGE 0xE100022E (TPF=0 / 4bpp), interpreting the same uploaded 128-byte rows as **256 packed 4bpp texels**. See docs/BATTLE_HUD_ASCII_FONT_RESOURCE7_2026-12-11.md. Generic TIM export must retain 128×200; the separate runtime font atlas preview may show 256×200. No source bytes are transformed during LoadImage upload.
+
+
+The ID7 generic export/import behavior is intentionally based on TIM mode flags, not the runtime HUD's later sampling TPAGE. For its flags=0x09, parse_tim reports 8bpp and 128×200; import_indices_png enforces those dimensions and keeps one byte per pixel. The battle HUD separately reinterprets the same VRAM row bytes as 4bpp (256×200) and uses CLUT CBA 0x3F38. Do not change standard TIM dumper geometry to match the runtime HUD view.
