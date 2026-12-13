@@ -10519,3 +10519,10 @@ Source: original PS-X EXE SHA-256 c36a188db515e05cbd86a70b61e787276edfdbcc234e57
 - `0x800201D4` returns 0 on the common incomplete path, -1 when the source is empty/exhausted, and 1 from the special branch where event-object +0x16 is decremented and stays nonzero (`0x800202A0–0x800202B8`).
 - `0x80093CE4` compares the wrapper status: state-3 loop stops at 1 or four calls; state-4 optionally makes up to four calls and tests final status -1.
 - **Next:** trace producers/initializers of event-object +0x16 and its other readers to assign its meaning. Keep exact proven condition and do not infer “line/page” semantics. No source/game/user assets changed.
+
+
+## 2026-12-14 handoff — event-object +0x16 branch condition proven; producer open
+
+- **Confirmed:** `0x800201D4` decrements event-object+0x16 if nonzero. If it remains nonzero, the routine returns 1; if it reaches zero, event-object+0x14 is cleared. When event-object+0x12 is -1, both +0x14 and +0x16 are reset to zero. Resource-1 setup explicitly zeros +0x16 for event slot 0 at `0x80092804`.
+- **Open:** identify the positive-value producer(s) of Resource120 event-object+0x16 and any other consumers. Until then its semantic name remains unknown; do not infer line/page/frame/delay semantics.
+- **Next:** bounded alias-aware producer search for the specific event-object pointer from resolver `0x800942F8` and updater `0x80093CE4`; do not repeat context, slot allocator, `0x800205A8–0x8002077C), or `0x1456` scans. No binary or user asset changes.
