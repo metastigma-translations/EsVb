@@ -9993,3 +9993,14 @@ Local full-original integration was also rerun: one variable-length ID482 string
 - 0x80033DA0 is a linked-list insertion: node link gets old successor from head; head points to node; high bytes preserved. Supersedes the previous record+4 / independent-link interpretation.
 - Next: trace which code consumes/submits the shared list rooted at base+0x50; identify what chooses the active block (selector in context+4); continue Resource-2 stage0–3 progression. No more analysis of unrelated EPICA inventories.
 
+
+
+## 2026-12-13 handoff — Resource-2 DMA-list build/add/submit path confirmed
+
+- Verified parent main: 3d55a3d794cd1ad06ef6ffa351c646fc1b78155f.
+- 0x80035280 initializes [block+0x10]=block+0x50 from [block+0]=4 and [block+4]=block+0x14.
+- 0x8006D344 inserts five packets (records at block+0x58 + i*0x28) into the same shared list head using 0x80033DA0.
+- 0x8006D42C calls 0x80034318, which inserts a 16-byte descriptor at 0x800780E0+16*index into that same list; then calls 0x80035250(block).
+- 0x80035250 passes [block+0x10] to 0x80031690. That invokes backend method [*(0x8006C26C)+8] with list head in a1 and backend context in a0.
+- Next: trace the runtime target of this backend method (the table at 0x8006C26C), then inspect 0x80031588 and DMA-list consumer path. The exact GPU/DMAC completion remains Open; do not infer from names alone.
+

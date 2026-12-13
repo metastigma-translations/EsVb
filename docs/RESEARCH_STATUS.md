@@ -5688,3 +5688,13 @@ The previous open item concerning the writer of `0x8006BCA8` is closed by the or
 - 0x80033DA0 inserts each node at the same link head: node link receives old head successor; head link is rewritten to the node address; both high tag/length bytes remain intact.
 - This supersedes both previous statements that the pointer came from each record+4 and that five separate links were being edited. The five records are inserted into one shared list. Exact OT consumer/submission and rendering semantics remain Open.
 
+
+
+## 2026-12-13 checkpoint — Resource-2 shared DMA list is submitted through backend method
+
+- **Confirmed head setup:** 0x80035280 initializes the selected block's list head pointer: [block+0x10]=[block+4]+(4<<[block+0])-4. With [block+0]=4 and [block+4]=block+0x14, this equals block+0x50.
+- **Confirmed nodes:** 0x8006D344 inserts five 0x28-byte records at block+0x58, +0x80, +0xA8, +0xD0, +0xF8 into the same head via 0x80033DA0.
+- **Confirmed extra descriptor:** 0x8006D42C calls 0x80034318, which builds a 16-byte entry at 0x800780E0+16*index and inserts it into [block+0x10] via 0x80033DA0.
+- **Confirmed submission path:** 0x8006D42C then calls 0x80035250(block); it loads [block+0x10] and calls 0x80031690. 0x80031690 invokes the configured backend method at [*(0x8006C26C)+0x08], passing the list head in a1 and backend context in a0.
+- **Open:** backend implementation and precise GPU/DMA submission semantics. The code path now proves construction, addition of the fifth/extra node and method handoff; hardware completion behavior is not yet inferred.
+

@@ -4209,6 +4209,21 @@ The earlier wording that described a pointer read from record+4 was incorrect. T
 - Therefore 0x8006D344 sets a0 = [base+4]+0x3C = base+0x50 on every pass; a1 is each successive record. It calls 0x80033DA0 five times, inserting those five records, one at a time, into the **same link head at base+0x50**.
 - This is consistent with a PS1 DMA/ordering-table packet chain. The precise submission/consumer of this newly built list remains to be traced; do not infer draw order or high-level object names yet.
 
+#### Confirmed — the five packets and the 16-byte descriptor share one submitted DMA-list head
+
+- Resource-2 helper 0x8006D3B0 selects one of the two allocated 0x168-byte blocks and stores the selected block pointer in context+0.
+- Base helper 0x80035280 is called with a0=0, a1=0, a2=selected_block. It sets:
+  - [block+0x08]=0;
+  - [block+0x0C]=0;
+  - reads [block+0]=4 and [block+4]=block+0x14;
+  - computes [block+0x10] = [block+4] + (4 << [block+0]) - 4 = (block+0x14)+0x40-4 = block+0x50;
+  - then calls 0x80031588 with a0=block+0x14 and a1=0x10.
+- Therefore block+0x10 is the shared DMA-list head pointer, and the head/tag storage is at block+0x50.
+- Resource-2 0x8006D344 inserts the five 0x28-byte packet records at block+0x58, +0x80, +0xA8, +0xD0, and +0xF8 into this head via 0x80033DA0.
+- After the PAD/state check, 0x8006D42C calls base helper 0x80034318 with a3=selected_block; that helper builds/updates a 16-byte descriptor at global table address 0x800780E0 + 16*index and inserts it into the same list using a0=[block+0x10], a1=descriptor address, then 0x80033DA0.
+- 0x8006D42C next calls 0x80035250(block). That helper loads [block+0x10] and passes this list head to 0x80031690. The latter resolves the runtime backend method at [*(0x8006C26C)+0x08] and calls it with a1=list_head (a0 is the backend's context at vtable+0x18).
+- This proves the Resource-2 stage path builds a list of five packet nodes plus a separate per-index descriptor node, then submits that shared list through the configured backend method. The backend's final hardware/DMA behavior remains to be traced.
+
 #### Resource-2 internal dispatcher — five-stage table can conditionally reach 0x8006C244
 
 - Resource-2 function 0x8006CF94 is a five-stage indirect dispatcher. It initializes stage index s19=0 at 0x8006CFD0, checks s19<5 at 0x8006CFE0, calculates table entry address from s19*4, loads the handler pointer and jumps through jr at 0x8006CFF8.
