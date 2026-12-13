@@ -5832,3 +5832,11 @@ The previous open item concerning the writer of `0x8006BCA8` is closed by the or
 - Build-kit run `49136140206` passed both package and Windows smoke jobs, including validations/tests, kit assembly and artifact upload.
 - This confirms CI test and kit packaging, not runtime visual equivalence. Emulator/in-game comparison of normal dialogue vs battle-map text remains open. No user-editable BMP or metrics CSV was touched for this correction.
 - Next: inspect the uploaded kit artifact metadata and continue with the renderer-path source comparison. Aggregate completion remains 75.5%; VAB/SEQ 70.8%.
+
+## 2026-12-13 renderer-path separation — ID5 versus ID7
+
+- Resource-1 ID7 ASCII renderer `0x80081060` uses Resource 7, 8×8 UV cells, 7×7 sprite packets and a fixed six-pixel pen step (space advances six without emitting a sprite; visible glyphs advance six).
+- The EXE patch at `0x800194B0` modifies the separate Resource-1/ID5 text-object descriptor field `+0x2A`; it does not alter `0x80081060` or its fixed step. Thus the ID5 one-pixel correction is path-local, not a global battle/HUD spacing fix.
+- The dedicated ID7 atlas builder updates only selected nibbles in approved 8×8 tiles, preserving neighboring nibbles and all other source pixels.
+- **Open:** identify the actual rendering path and pen increment for combat-message block/resource `0120`; do not assume ID5/ID7 based on appearance. Continue analysis-only until that path is proved.
+- No game/source/font/texture/translation bytes changed. Aggregate 75.5%; VAB/SEQ 70.8% unchanged.
