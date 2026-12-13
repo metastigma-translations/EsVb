@@ -268,3 +268,23 @@ By contrast, event text setup function `0x800927B8` gets its state base from glo
 **Withdrawn conclusion:** no later overwrite of the event text context's `+0x2A` bias has been established from `0x8006FA04`. The effective bias for event messages is still open; the known setup initializer `0x8001942C` stores its prepared `$a2` value to the event context's `+0x2A`, but a separate alias-aware writer scan is still required.
 
 Next: perform that writer scan against the actual event-context pointer `state+0x142C` (or its pointer aliases), not merely against other structures which also use offset `+0x1456`. No code/game/font data changed.
+
+## 2026-12-13 event-context writer scan — direct lifecycle paths and indirect callback boundary
+
+The event context address is `CTX = *(0x80066628) + 0x142C`; its glyph-bias halfword is `CTX+0x2A`.
+
+### Confirmed lifecycle callsites that receive CTX
+
+- `0x80017880` calls `0x8001E5F0` with `a0=CTX` in the delay slot at `0x80017884`. The callee only reads context pointers at +0x30, +0x34, +0x38 and +0x3C and passes those allocations to the deallocator `0x800134F8`. It performs no direct store to CTX+0x2A.
+- `0x80017940` and `0x800188EC` call the initializer `0x8001942C` with `a0=CTX`. This remains the confirmed direct writer to the bias field in the event-context lifecycle. With the current EXE patch, its store at `0x800194B0` is `sh $a2,0x2A($a0)`, and `$a2` was set to 1 at `0x80019474`.
+- Those setup paths subsequently call `0x800193C0` with `a0=CTX`. The routine forms the same CTX pointer from `*(0x80066628)+0x142C` and directly resets X/Y and associated per-layer fields; the disassembly has no store to CTX+0x2A.
+- `0x80019D28` passes `a1=CTX` to `0x8001E880` (delay slot `0x80019D2C` adjusts a0 from the active descriptor). The callee reads CTX's pointer fields +0x30/+0x34/+0x38/+0x3C and updates/iterates the referenced child-record arrays. It has no direct store to CTX+0x2A.
+- Inside `0x8001E880`, however, the code checks each child record's function pointer at record+0x38 and can call it indirectly at `0x8001EA90` with record+0x3C as a0. The callback identity is runtime data and has not yet been resolved. This is the remaining indirect path to inspect before claiming that no later write to CTX+0x2A is possible.
+
+### Writer-scan conclusion at this checkpoint
+
+**Confirmed:** the direct lifecycle paths we traced contain one direct CTX+0x2A initializer (0x8001942C), one destructor (0x8001E5F0) that only releases allocated buffers, a position resetter (0x800193C0) that does not write +0x2A, and a descriptor refresh routine (0x8001E880) with no direct +0x2A store.
+
+**Open:** identify the nonzero per-child callbacks reachable from `0x8001E880 → jalr 0x8001EA90` and verify whether any can write CTX+0x2A. Until then, the current patched initializer's value 1 is the only confirmed direct value, but an indirect later write is not excluded.
+
+No executable or game resource was changed in this analysis.

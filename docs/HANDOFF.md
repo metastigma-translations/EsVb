@@ -10247,3 +10247,12 @@ Source: original PS-X EXE SHA-256 c36a188db515e05cbd86a70b61e787276edfdbcc234e57
 - `0x8006F93C → 0x8006FA04` copies object-record +0x14D4 to object-record +0x1456. It is unrelated unless a further alias proof appears.
 - Effective event context +0x2A remains open. Next scan writes using the actual context pointer `state+0x142C` and proved aliases only.
 - Canonical correction appended to `docs/RESOURCE120_MESSAGE_BLOCK_ANALYSIS_2026-12-13.md`. This retracts the prior false edge; no executable/resource/font edits.
+
+## 2026-12-13 checkpoint — direct event-context lifecycle writers narrowed
+
+- Confirmed CTX = `*(0x80066628)+0x142C`; bias field CTX+0x2A.
+- `0x80017884 → 0x8001E5F0(CTX)`: deallocates child buffers at descriptor +0x30/+0x34/+0x38/+0x3C; no direct +0x2A write.
+- `0x80017940` and `0x800188EC` call `0x8001942C(CTX)`; current patched initializer writes 1 at +0x2A (loaded into $a2 at 0x80019474).
+- The same setup paths call `0x800193C0(CTX)), which resets X/Y and associated layers but not +0x2A.
+- Refresh path `0x80019D28 → 0x8001E880(a1=CTX)` reads context child-buffer pointers and iterates child records; no direct store to CTX+0x2A. It can execute child callback via record+0x38 at 0x8001EA90.
+- **Open:** resolve the callback values and call targets before closing the indirect-writer scan. See technical note. No source/game/font data changed.

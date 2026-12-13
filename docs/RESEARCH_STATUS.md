@@ -5916,3 +5916,9 @@ The previous open item concerning the writer of `0x8006BCA8` is closed by the or
 - `0x8006FA04` does **not** presently prove a write to the event text context's +0x2A field. Its register $17 is an indexed Resource-1 object pointer: `*(0x80098398)+0x288+index*0x23E0`, established by the containing function prologue `0x8006F53C`.
 - The event text context is separately formed as `*(0x80066628)+0x142C` in setup `0x800927B8`. Matching +0x1456 offsets are not object identity.
 - Effective bias for event messages remains open; earlier claim of a later overwrite at 0x8006FA04 is withdrawn. See technical note.
+
+## 2026-12-13 shared event-context direct-writer scan
+
+- Context lifecycle direct calls: initializer 0x8001942C(CTX), destructor 0x8001E5F0(CTX), coordinate reset 0x800193C0(CTX), refresh `0x8001E880(a1=CTX)`. The destructor/reset/refresh have no direct store to CTX+0x2A; current patched initializer sets it to 1.
+- The refresh function invokes per-child callback pointers at `0x8001EA90`; these are unresolved and remain an open possible indirect writer.
+- Do not assert effective runtime bias final until that callback path is checked. Full evidence in technical note.
