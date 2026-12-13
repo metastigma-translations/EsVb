@@ -514,3 +514,23 @@ Confirmed shared-CTX registrations now include:
 The list is a set of confirmed registration callsites; it does not assert all five child records are simultaneously active. Callback `0x80076FD4` body and user-data interpretation remain open.
 
 Next: disassemble the callback target and its exact function boundaries; determine whether it uses or mutates shared CTX fields. Continue checking nested update ordering before finalizing runtime glyph bias. No EXE/resource/font/user data changed.
+## 2026-12-13 callback 0x80076FD4 — graphics-record updater, no direct event-CTX write
+
+Callback target 0x80076FD4, installed by setter site 0x80077284, is a standalone function with its own frame:
+
+- Entry 0x80076FD4 allocates a 0x30-byte stack frame.
+- 0x80076FFC loads global state into $s17 = *(0x80066628).
+- Input a0 (callback user-data value) is used as a record index. The routine computes an object/record root at state + 0x21E8 + index*0x3E00; this is not the event text context state+0x142C.
+- It prepares six draw records in the indexed object region, advancing the local descriptor and companion data pointers by 0x2C8 per iteration. The individual records use fields at offsets +0x08..+0x25; the routine sets packet fields and rectangle coordinates and writes them into the per-object draw records.
+- Direct callees: 0x80033ED0 (draw-mode/packet initializer), 0x80033DA0 (image/DMA descriptor submission, called twice), and 0x80016448 (rectangle/texture descriptor update from the indexed object and its associated data).
+- The routine returns at 0x80077168 after restoring its own 0x30-byte frame.
+
+A complete store scan of 0x80076FD4..0x80077168 finds stack-save stores in the prologue and packet/rectangle-field writes through the computed per-object draw-record pointer $16. It finds no direct store to CTX+0x2A, state+0x1456, or any field formed from state+0x142C.
+
+The callback and its three callees do not receive CTX as an argument. 0x80016448 receives the per-object rectangle/texture descriptor (a0=$20) and the selected data pointer from the object's resource slot; its inspected direct stores target computed descriptor records and its calls are the standard image/descriptor helpers. This is a graphics-record update path, not a direct text-context metric update.
+
+Confirmed callback inventory effect: the fifth shared-CTX callback target 0x80076FD4 has no direct write to the event text context's glyph bias. Its user-data halfword selects an indexed object record for updating six draw packets.
+
+Boundary: this does not prove that the graphics callback cannot change global state used elsewhere by some unrelated routine; it proves the callback's direct write targets and immediate call arguments are the indexed graphics records, not CTX. Other callbacks and nested update paths remain as listed above.
+
+Next: inspect 0x8008F40C internal-entry stack/register contract and the nested 0x800926C8 call path; complete the alias-aware write scan for the event text context. No source, executable, EPICA, text, glyph, atlas, BMP or metrics data changed.

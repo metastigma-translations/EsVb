@@ -5969,3 +5969,8 @@ The previous open item concerning the writer of `0x8006BCA8` is closed by the or
 - Setter callsite `0x80077284 → 0x800206C0` registers target `0x80076FD4` on global CTX=`*(0x80066628)+0x142C`.
 - User data is signed halfword from per-record +0x08; child index comes from `0x8001FE88`. Caller state makes registration conditional.
 - This is the fifth confirmed shared-CTX callback callsite. See RESOURCE120 analysis note for exact instructions. Callback effects remain open.
+## 2026-12-13 callback 0x80076FD4 traced
+
+- Callback target 0x80076FD4 uses a0 as per-object index, computes state+0x21E8+index*0x3E00, builds six graphics/rectangle records and submits them via 0x33ED0/0x33DA0/0x16448.
+- Its direct stores target only its stack and indexed draw records; no direct event-context +0x2A write. This is a graphics callback, not a text-metric update.
+- See RESOURCE120 analysis note for full register/offset evidence.

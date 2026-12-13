@@ -10320,3 +10320,9 @@ Source: original PS-X EXE SHA-256 c36a188db515e05cbd86a70b61e787276edfdbcc234e57
 - Child initializer `0x8001FE88) is called at `0x80077264`; callback target `0x80076FD4` formed at `0x8007726C); user data is `s16[record+8]` loaded into a1 at `0x80077280`; child index to a2; setter call at `0x80077284` with a3=CTX in delay slot.
 - This is a fifth confirmed registration on the same shared CTX. It is conditional on caller record/state; not guaranteed active in every state.
 - Updated callback list in technical note. Next trace callback `0x80076FD4`.
+## 2026-12-13 checkpoint — callback 0x80076FD4 traced
+
+- Callback 0x80076FD4 is standalone (own 0x30 frame); input a0 is a per-object record index. It computes object root state+0x21E8+index*0x3E00, prepares six draw/rectangle records at 0x2C8 stride and writes their packet fields.
+- Direct callees: 0x80033ED0, 0x80033DA0 twice, 0x80016448. These receive draw/texture descriptors, not event CTX.
+- Full direct stores in 0x76FD4–0x77168 target only stack or per-object draw records. No direct CTX+0x2A or state+0x1456 store.
+- This is the fifth callback's direct behavior; it is a graphics packet updater, not a text metric writer. Remaining unresolved callbacks: 0x8F40C stack/inner-entry contract and nested 0x926C8 update descendants.
