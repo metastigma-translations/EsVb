@@ -4172,6 +4172,16 @@ The three direct callees used by the state-35 overlay save/restore path have bee
 
 **Open:** `0x8001FE88) and `0x800205E0) perform pointer-based writes; their caller-provided descriptor/list pointers have not been proven disjoint from every possible global alias. This is a bounded “no direct selector reference/no further calls” result, not a universal proof against a maliciously aliased pointer.
 
+#### Confirmed — queued GPU consumer masks I_MASK around queue polling and callback execution
+
+- The queued LoadImage scheduler `0x80032F10` calls consumer `0x800331C0` at `0x80033180` after restoring the prior I_MASK at `0x80033178`.
+- At consumer entry, if GPU status bit `0x10000000` is clear, `0x800331EC` calls `0x800422AC(0)`. The helper saves prior I_MASK and writes zero; consumer saves the returned mask at global `0x8005C3A8` (`sw v0,-0x3C58($1)` at `0x8003320C`).
+- While that mask is zero, consumer checks queue read/write indexes, polls GPU status bits `0x10000000` and `0x40000000`, calculates the next queue record, and invokes its stored callback through `jalr` at `0x80033310`.
+- When the queue drains / consumer exits its protected section, `0x80033378` calls `0x800422AC` with the saved value from `0x8005C3A8), restoring the prior hardware interrupt mask.
+- This is a bounded critical section in the queued path reached from `0x800345F0 → 0x80034570/0x80034460 → 0x80031700 → 0x80032F10 → 0x800331C0`. It can defer Timer-2 IRQ service while the consumer polls or runs a queued callback, but it does not keep interrupts disabled after `0x800331C0` returns.
+- The consumer's early exit at `0x800331E4` (GPU status bit `0x10000000` already set) bypasses the mask. Thus actual masking is state-dependent, not unconditional for every call.
+- **Boundary:** static code proves the mask stores/restores and the callback call occurs inside the protected region. It does not prove which queue callback is pending in the exact state-35 pass or how long the queue consumer remains masked in a target run.
+
 ### Confirmed — selector-toggle helper contains a nested, bounded I_MASK critical section
 
 - In `0x800345F0`, the selector value is written at `0x80034678` (delay slot of `jal 0x80034570` at `0x80034674)). It then calls `0x80034460` at `0x8003467C` before returning.

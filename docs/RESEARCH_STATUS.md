@@ -5576,3 +5576,12 @@ The previous open item concerning the writer of `0x8006BCA8` is closed by the or
 - **Confirmed mask writes:** `0x80032F10` calls `0x800422AC(0)` at `0x80032F7C`. The helper saves prior I_MASK from `*(0x80062EAC)` and writes zero; old mask is saved at `0x8005C3A4). It restores at `0x80033024` (direct handler) or `0x80033178` (queue branch) before subsequent queue consumption.
 - **Boundary:** this is a bounded critical section inside the toggle helper's graphics path, not an atomic wrapper around all of `0x800345F0`. The selector is already updated at `0x80034678); mask restoration occurs before toggle helper returns. IRQs may be serviced in the remaining unmasked intervals. Whether Timer-2 actually lands in one is still Open.
 
+
+
+## 2026-12-13 checkpoint — queued GPU consumer adds a second bounded I_MASK critical section
+
+- **Confirmed:** on the queued LoadImage path, `0x80032F10` restores its own prior I_MASK then calls `0x800331C0` at `0x80033180`.
+- If GPU status bit `0x10000000` is clear, `0x800331C0` disables the hardware mask at `0x800331EC` through `0x800422AC(0)), saving the previous mask at `0x8005C3A8). It polls GPU status, consumes queue records, and invokes the stored callback at `0x80033310` while the mask is zero.
+- It restores the prior mask at `0x80033378). If the initial status bit is already set, it returns through the early branch without masking.
+- This creates another bounded masked interval within the graphics work called by `0x800345F0); it still does not make the entire selector toggle helper or ABC latch window atomic. Timer-2 service may run after consumer restore and before ABC clear; the exact runtime interleaving is Open.
+

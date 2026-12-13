@@ -9870,3 +9870,13 @@ Local full-original integration was also rerun: one variable-length ID482 string
 - This critical section is nested inside toggle-helper GPU work, but does not cover the whole 0x800345F0 invocation. The selector store precedes it and the IRQ mask is restored before helper return.
 - Next: inspect 0x80031700's remaining callees / 0x800331C0 consumer to determine whether there are other masked spans, and establish whether an enabled Timer-2 IRQ can be serviced in the unmasked gaps before ABC clears at 0x80012DF4. No final parity yet.
 
+
+
+## 2026-12-13 handoff — queued GPU consumer's I_MASK interval confirmed
+
+- Verified parent `main`: d09e63b8b505e0cfd6dfbc8783c26e53b425e116.
+- In queued LoadImage path, `0x80032F10` restores its own saved mask and calls `0x800331C0` at 0x80033180.
+- Consumer, unless initial GPU status bit 0x10000000 is already set, calls `0x800422AC(0)` at 0x800331EC, saves old I_MASK at 0x8005C3A8, polls status/queue, and invokes its queued callback at 0x80033310 while I_MASK=0. It restores at 0x80033378.
+- This is another bounded critical section inside `0x800345F0)'s graphics chain. It does not cover the full toggle helper; after consumer return the Timer-2 IRQ can again be serviced before ABC clears at 0x80012DF4.
+- Next: trace the callback and exact caller path for the two queue records that can be pending here; then test whether the ABC interval is actually interruptible in all target-state branches. Do not recalculate already-saved 32-call timer.
+
