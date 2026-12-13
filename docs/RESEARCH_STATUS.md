@@ -6119,3 +6119,12 @@ Reason: ADDIU sign-extends the low 16-bit immediate. Function prologues/epilogue
 - **Confirmed:** setter `0x800786BC` registers `0x80077B68`, not `0x80087B68`. The real callback calls the ID7 ASCII renderer `0x80081060`, whose independent cursor step is six pixels; it is not the Resource120/ID5 CP932 advance path.
 - ASCII space/LF handling and the 12-pixel wrap guard remain separate from ordinary-glyph advance.
 - **Open boundary:** static mechanism and initializer value are proven; a live `CTX+0x2A` sample during a specific combat message still requires an emulator/runtime trace. Full address-level evidence and callback retraction are in `docs/RESOURCE120_MESSAGE_BLOCK_ANALYSIS_2026-12-13.md`. Analysis only; no executable or user font/translation assets changed.
+
+
+## 2026-12-14 event-slot X/Y scratch isolation confirmed
+
+- **Confirmed:** both Resource-1 event objects point to shared descriptor `global_state+0x142C`, but each receives its own returned child index at setup sites `0x80092820` / `0x800928AC).
+- **Confirmed:** base-EXE wrapper `0x800201D4` selects the child record using `object+8` and a 0x40-byte stride. It saves shared CTX X/Y, loads child-record +0x0C/+0x0E into CTX+0x18/+0x1A before CP932 parsing, then restores the saved X/Y at `0x80020530/0x80020534`.
+- **Confirmed:** parser `0x8001F1CC` returns the ordinary-glyph count in `$s4`, not pixel width. Wrapper `0x800201D4` uses that count for progress metadata; the real pixel increment remains ID5 metric + descriptor bias inside `0x8001EDF4`.
+- **Consequence:** X movement accumulated during one parser call is scoped to the selected child's coordinate origin and is not left in the shared CTX for the other event object.
+- **Open:** whether another producer updates a selected child record's +0x0C/+0x0E between successive parser batches. Next inspect only those field writers in relation to the `0x80093CE4` update loop. No game/user assets changed. Full evidence in `docs/RESOURCE120_MESSAGE_BLOCK_ANALYSIS_2026-12-13.md`.
