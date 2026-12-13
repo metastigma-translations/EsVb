@@ -10615,3 +10615,11 @@ Source: original PS-X EXE SHA-256 c36a188db515e05cbd86a70b61e787276edfdbcc234e57
 - Slot constants: `0x13 → 0x42` and `0xB4 → 0xE3`; both differences equal `0x2F = 47`.
 - **Inferred only:** event+0x0C likely bounds a vertical region 47 pixels below each initial text Y; semantic name remains open pending child+0x12 meaning.
 - **Next:** continue on child+0x12's provenance only through already documented dataflow or producers outside `0x800205A8–0x8002077C`; do not reopen the excluded range. No binary or user asset changes.
+
+
+## 2026-12-14 handoff — event-object+0x14 is a separate early-return field
+
+- After +0x16 reaches zero, `0x800201D4` clears event-object+0x14 at `0x800202BC`.
+- The next gate tests +0x14: zero continues into parser normalization at `0x800202D8); nonzero is decremented/stored at `0x800202CC/0x800202D4` and returns before parsing via `0x80020578`.
+- This path returns existing `$s4` (0 or -1), not special +0x16 status 1. Keep +0x14 and +0x16 separate.
+- **Open:** positive-value producer and semantic meaning of +0x14. Do not assign frame/line/timer semantics without evidence. Full bounded sequence in the technical note; no assets changed.
