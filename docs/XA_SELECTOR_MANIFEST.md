@@ -2038,14 +2038,46 @@ State-7 stack:
   - bank 0: CBA `C-0x2F2`, TPAGE `C-0x2EA`;
   - bank 1: CBA `C-0x1B2`, TPAGE `C-0x1AA`.
 
-### Proven stack alias; exact CBA/TPAGE writer remains open
+### Proven stack aliases and intermediate bank-field writers; final P2 state remains open
 
 - During the final 0x800148FC invocation at callsite 0x80018644, its saved-RA store is `SP+0x844 = C-0x19C`.
-- Relative to bank 1 this is `bank1+0x24`, i.e. the last four bytes of the first 0x28-byte FT4 packet. The stored word is the JAL return address `0x8001864C`.
-- This corrects the earlier claim: the saved RA does **not** land on CBA or TPAGE. It aliases packet byte range +0x24..+0x27. It is not evidence that the CBA/TPAGE halfwords themselves are written to 0x8001.
-- Both banks lie in stack memory used by the earlier 0x800148FC 0x848-byte frame. Relative to that function's SP, bank 0 begins at +0x6E0 and bank 1 at +0x820. Accordingly, bank 1's first-packet CBA and TPAGE locations are exactly +0x82E and +0x836, inside the local area beginning at 0x800148FC SP+0x828 that the loader passes to helper 0x8003E14C. This is a concrete stack-address alias, but the exact helper write footprint at +0x82E/+0x836 has not yet been established.
-- The later preparation calls after 0x80017D3C returns (0x800190D0, 0x80018748, 0x80021100, 0x800137B4), followed by 0x80012D80, 0x80019C74, 0x80019D6C and 0x8001E094 before dispatcher state 7, have not yet been fully audited for writes to these exact addresses.
-- Therefore the packet banks reuse stack address ranges from prior loader work, and the saved return word aliases packet 0 byte +0x24, but final P2 CBA/TPAGE values at render time remain unresolved. Do not equate any previous stack contents with intentional texture state.
+- Relative to bank 1 this is `bank1+0x24`, i.e. the last four bytes of the first 0x28-byte FT4 packet. The stored word is the JAL return address `0x8001864C`. It does **not** land on CBA or TPAGE; the earlier contrary interpretation is withdrawn.
+- State-7 bank addresses remain: bank 0 CBA/TPAGE = `C-0x2F2 / C-0x2EA`; bank 1 CBA/TPAGE = `C-0x1B2 / C-0x1AA`.
+
+#### Bank 1: post-load object-normalizer callee-save stores overlap CBA/TPAGE
+
+The boot object loop after resource loading at `0x80017D3C` has the following exact path:
+
+- `0x80018668` sets the loop index to zero; `0x8001866C` sets the object-slot offset to `0x1A8`.
+- `0x80018670` forms `a0 = G + 0x1A8 + 0x84*i`; `0x80018674` calls `0x8001965C`; the delay slot at `0x80018678` sets `a1=0`.
+- The loop increments the object-slot offset by `0x84` at `0x80018694` and repeats through the descriptor-derived slot count.
+
+At entry to `0x8001965C`, its 0x30-byte frame places SP at `C-0x1C8`:
+
+- `0x80019660` is `sw s3,0x1C(sp)`; `0x80019664` sets `s3=a0=O`.
+- `0x80019674` sets `s2=0`; `0x8001967C` copies that zero to `s1`.
+- `0x80019678` is `sw s1,0x14(sp)`.
+
+Therefore the two ordinary callee-save stores write directly over the bank-1 packet fields:
+
+- `sw s1,0x14(sp)` writes at `C-0x1B4..C-0x1B1`; its upper halfword is bank-1 CBA at `C-0x1B2`. The value written there is **0x0000**.
+- `sw s3,0x1C(sp)` writes at `C-0x1AC..C-0x1A9`; its upper halfword is bank-1 TPAGE at `C-0x1AA`. The value written there is `high16(O)`, where `O=G+0x1A8+0x84*i`.
+
+This is a demonstrated intermediate memory writer caused by stack-frame overlap, not an explicit FT4 texture-state assignment. The normalizer is still not the consumer of O+0/O+4/O+8; the prior finding that it does not dereference those auxiliary pointers remains valid. Each object-loop iteration saves its current O, so the final visited slot's upper pointer halfword is the last value written by this loop.
+
+#### Bank 0: first-packet fields overlap the 0x800148FC compressed-input scratch buffer
+
+- The LZSS loader's 0x800-byte input buffer begins at its frame `SP+0x10`. It is passed as `a0` to the CD-transfer wrapper `0x8003E2B8`, then as the read-only source pointer to decoder `0x800153C8`. The decoder reads bytes from `a0` and writes decoded output to its separate global ring/scratch state; it does not write back into the input buffer.
+- For resource 477, the original stored length is `0x2D8C): five full 0x800-byte reads followed by a final `0x58C)-byte read. The final partial read fills buffer offsets `0x000–0x58B`; there is no clear of the remaining buffer tail before the decoder consumes the partial input.
+- Bank-0 CBA/TPAGE addresses are loader-frame `SP+0x6EE / SP+0x6F6`, corresponding to input-buffer offsets `+0x6DE / +0x6E6`. Those offsets lie in the retained tail from the preceding full chunk, hence correspond to stored resource-477 offsets `0x26DE / 0x26E6`.
+- The original `EPICA.BIN` bytes at those offsets are `E7 40` and `5A 00`; interpreted as little-endian halfwords, the residual scratch-buffer values are `CBA=0x40E7` and `TPAGE=0x005A` at the end of this loader input sequence.
+- These are residual compressed-input bytes, not evidence of an intended material or valid P2 texture mode. They are only the values in the loader's scratch-buffer tail before later stack users or nested resource loads are considered.
+
+#### What remains unresolved
+
+- Neither the bank-1 callee-save collision nor the bank-0 residual input bytes prove which bank is selected when the state-7 handler emits a P2 FT4 packet.
+- The later setup path (`0x800190D0`, `0x80018748`, `0x80021100`, `0x800137B4`), the conditional `0x80012D80` / nested resource-5–12 reload, and the shared bank selector `0x8006819C` can affect the relevant stack contents or selected bank. Their final write/selection effects have not yet been established.
+- Do not infer the final P2 TPAGE/TPF or CBA from these intermediate values. The renderer's actual packet at submission time remains the required proof target.
 
 ### Remaining proof targets
 

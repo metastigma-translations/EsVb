@@ -9496,3 +9496,15 @@ Local full-original integration was also rerun: one variable-length ID482 string
 - Full real original archive round-trip edited one root tile, one CLUT word and one P2 block in ID176. After pack/unpack/inner decode all 702 resources matched prepared workdir; only ID176 changed. Original EPICA unchanged.
 - Windows: `02_UNPACK_EPICA.bat` assembles tool, unpacks and builds all catalogs; `08_BUILD_TEXTURE_CATALOG.bat` exports TIM + custom P0/P1/P2.
 - Still open: P2 colour depth/CBA/TPAGE, P0/P1 higher semantics, runtime asset names; startup resources9/10; remaining435 Open resources. No glyph/font/translation changes.
+
+
+## 2026-12-13 handoff — resume P2 FT4 packet provenance from existing stack evidence
+
+- Verified parent `main`: 5c9b45811c5d8e486bcdd0b1185ec6d6a107906d.
+- Do not repeat P0/P1 layout, the 39-resource scan, the 1,092-block P2 decoder census, or the root 4bpp/CLUT trace. Those are already established in `docs/XA_SELECTOR_MANIFEST.md` and `docs/EPICA_GRAPHICS_IMAGE_SET_176_214.md`.
+- New intermediate bank-1 write: post-load slot loop at 0x80018668–0x80018698 calls 0x8001965C. With C defined at the pre-call SP for 0x80019050, 1965C SP=C−0x1C8; its callee-save stores overlap bank-1 CBA at C−0x1B2 (s1=0) and TPAGE at C−0x1AA (s3=O). TPAGE therefore receives high16(G+0x1A8+0x84*i) on each slot iteration; this is a stack overlap, not a proven intended texture assignment.
+- New bank-0 scratch overlap: the Resource-477 LZSS input buffer overlaps bank-0 CBA/TPAGE at buffer offsets +0x6DE/+0x6E6. Resource 477 is 0x2D8C bytes; its last 0x58C-byte read leaves the remainder of the 0x800 buffer holding the previous full chunk. The original stored bytes at +0x26DE/+0x26E6 are E7 40 / 5A 00, so the corresponding residual halfwords are 0x40E7 / 0x005A before later users are considered.
+- Both findings are **intermediate only**. Bank selection, later stack overwrites, nested reload order, and the actual packet at submission time remain open. No P2 TPF/colour-depth/CLUT conclusion is supported.
+- Current compression inventory (supersedes historical summaries): 73 external LZSS + 192 internal = 265 confirmed LZSS IDs; IDs9/10 are raw; 435 IDs remain open/unclassified. Do not re-scan.
+- Exact next actions: (1) audit post-0x80017D3C setup and nested 0x80012D80 stack writes at both banks' fields; (2) establish selector 0x8006819C at state-7 P2 packet emission; (3) follow the selected packet through final submission.
+- Aggregate remains 75.5%; VAB/SEQ 70.8%. No binary, resource, tool, glyph, font, atlas, or translation changes.

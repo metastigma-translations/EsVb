@@ -5224,3 +5224,19 @@ The previous open item concerning the writer of `0x8006BCA8` is closed by the or
 - Full original EPICA round-trip edited one ID176 root tile, one CLUT word and one P2 decoded block. After pack/unpack/inner decode all 702 payloads matched expected workdir; only entry176 changed. Original archive untouched.
 - P2-aware tool is reconstructed from tracked Base64 fragments; builder checks SHA-256, size and ZIP CRC, and restores a golden ID176 fixture. CI exercises 10 tests on Windows and Linux.
 - Remaining work: trace P2 colour/CLUT/TPAGE state, map visual assets and P0/P1 semantics, parse startup custom formats9/10, and continue auditing 435 open resources. No font/glyph/atlas/translation changes.
+
+
+## 2026-12-13 checkpoint — P2 FT4 bank stack writers narrowed (intermediate values only)
+
+- **Confirmed bank-1 writer:** boot loop `0x80018668–0x80018698` calls `0x8001965C` for `O=G+0x1A8+0x84*i`. Its frame SP is `C-0x1C8`; `sw s1,0x14(sp)` saves zero over bank-1 CBA at `C-0x1B2`; `sw s3,0x1C(sp)` saves O over bank-1 TPAGE at `C-0x1AA`. Thus the intermediate contents are CBA=0 and TPAGE=high16(O) from the last visited object slot. This is callee-save stack overlap, not an explicit graphics-state assignment.
+- **Confirmed bank-0 scratch overlap:** in the final Resource-477 loader call, the 0x800-byte LZSS input buffer is at loader SP+0x10. Resource 477 stored length is 0x2D8C, so the final read is 0x58C bytes; offsets 0x6DE/0x6E6 in the buffer are retained tail bytes from the preceding full chunk. These map to bank-0 CBA/TPAGE at loader SP+0x6EE/+0x6F6. Original resource-477 bytes at offsets 0x26DE/0x26E6 are E7 40 / 5A 00, yielding intermediate little-endian fields 0x40E7 / 0x005A. The decoder 0x800153C8 reads the input buffer without writing back into it.
+- **Not proven:** whether bank 0 or bank 1 is selected on the state-7 P2 path, whether subsequent setup/nested reload calls overwrite either field, and what exact packet reaches submission. Do not assign P2 colour depth, TPF, CLUT, or final TPAGE from these intermediate values.
+- Current focused continuation: audit stack effects of 0x80017530 follow-up calls and nested 0x80012D80 reload; determine the selector 0x8006819C at the state-7 P2 emission point.
+- Progress remains 75.5% aggregate / 70.8% VAB-SEQ; no denominator change. No original EXE/EPICA bytes, tools, fonts, glyphs, atlases, or translations were modified.
+
+## 2026-12-13 correction — current EPICA compression inventory supersedes older checkpoint totals
+
+- The current canonical `docs/EPICA_RESOURCE_CATALOG.md` and `docs/EPICA_STARTUP_GRAPHICS_ID_9_10.md` supersede historical 75/267 totals still visible in older checkpoints: **73 external LZSS + 192 internal LZSS = 265 resource IDs** with a confirmed LZSS layer.
+- IDs 9 and 10 are confirmed raw custom startup-graphics descriptors loaded through `0x8001479C`, not outer-LZSS streams.
+- The remaining 435 resource IDs remain unclassified/open, not presumed raw.
+- This is a documentation reconciliation only; the original resource census is not being repeated.
