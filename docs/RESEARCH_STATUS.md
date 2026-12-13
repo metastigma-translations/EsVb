@@ -6245,3 +6245,12 @@ Reason: ADDIU sign-extends the low 16-bit immediate. Function prologues/epilogue
 - **Confirmed zero-fill:** `0x800300F0` returns the base pointer and byte-clears the complete length in a loop (`sb zero,0(a0)` at `0x80030108`, count decrement `0x8003010C`, pointer increment `0x80030114`).
 - **Consequence:** both Resource120 event-object+0x16 fields (`G+0x14C2` and `G+0x14DA`) are zero immediately after this state block allocation/zero-fill.
 - **Boundary:** allocation-time initial value only; no claim that later setup or runtime paths never overwrite either field. The in-function threshold producer in `0x800201D4` is already documented. Full address-level evidence in the Resource120 technical note.
+
+
+## 2026-12-14 event child+0x0E confirmed as Y cursor; event+0x0C likely Y bound (inferred)
+
+- **Confirmed:** fresh-text wrapper `0x80020050` loads child+0x0A into CTX Y (+0x1A) and stores final Y back to child+0x0E (`0x80020140`). Continuing wrapper `0x800201D4` reloads child+0x0E into CTX Y (`0x8002043C`) and saves final Y back (`0x80020528`). Thus child+0x0E is the saved text-pen Y coordinate.
+- The +0x16 trigger is consequently a vertical-progress comparison: signed `child_Y(+0x0E) + child(+0x12) > event(+0x0C)`; it is not glyph-X advance.
+- **Confirmed numerical relation:** slot 0 starts at Y `0x13` with event+0x0C `0x42`; slot 1 starts at Y `0xB4` with event+0x0C `0xE3`. Both thresholds are exactly `0x2F` (47) below the initial Y.
+- **Inferred:** event+0x0C likely represents a per-slot vertical threshold/boundary. Do not assign “bottom edge”, line limit, or box height as Confirmed until child+0x12 meaning is traced.
+- The Resource120-specific producer of child+0x12 remains unresolved outside the user-excluded `0x800205A8–0x8002077C` range; do not reopen that range. Full evidence and inference boundary in the technical note.
