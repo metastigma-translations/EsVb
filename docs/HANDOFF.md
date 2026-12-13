@@ -10526,3 +10526,11 @@ Source: original PS-X EXE SHA-256 c36a188db515e05cbd86a70b61e787276edfdbcc234e57
 - **Confirmed:** `0x800201D4` decrements event-object+0x16 if nonzero. If it remains nonzero, the routine returns 1; if it reaches zero, event-object+0x14 is cleared. When event-object+0x12 is -1, both +0x14 and +0x16 are reset to zero. Resource-1 setup explicitly zeros +0x16 for event slot 0 at `0x80092804`.
 - **Open:** identify the positive-value producer(s) of Resource120 event-object+0x16 and any other consumers. Until then its semantic name remains unknown; do not infer line/page/frame/delay semantics.
 - **Next:** bounded alias-aware producer search for the specific event-object pointer from resolver `0x800942F8` and updater `0x80093CE4`; do not repeat context, slot allocator, `0x800205A8–0x8002077C), or `0x1456` scans. No binary or user asset changes.
+
+
+## 2026-12-14 handoff — Resource-1 +0x16 candidate stores classified; no event-object producer yet
+
+- **Confirmed exclusion:** apparent stores `0x80070444/0x80070500` at +0x14C4 belong to the separate indexed-object table rooted at `*(0x800A8398)`, with base `root+index*0x23E0+0x288`; they are not proven aliases of event objects rooted at `*(0x80066628)` and spaced by 0x18.
+- Remaining Resource-1 aligned +0x16 store candidates resolve to the shared descriptor `state+0x142C`, graphics/cache records, or a generic child-record array; none is a confirmed positive writer to event-object+0x16.
+- **Bounded state:** only `0x800201D4` decrement/reset plus the explicit slot-0 zero at `0x80092804` are proven Resource120 event-object+0x16 mutations. Producer remains open; this is not a global no-writer proof.
+- **Next:** inspect producer/reference paths outside Resource-1 only where there is an exact connection to the event object or its stored pointer. Avoid treating same numeric offsets in the `0x800A8398` object table as aliases, and do not repeat already completed context/slot/prefix or `0x205A8–0x2077C` / `0x1456` scans. No game/user assets changed.
