@@ -10581,3 +10581,11 @@ Source: original PS-X EXE SHA-256 c36a188db515e05cbd86a70b61e787276edfdbcc234e57
 - It computes child+0x02 + child+0x06; when event+0x12 reaches/exceeds that limit, `0x80020510` resets event+0x12 to child+0x02. On first-use sentinel -1, the same base child+0x02 is loaded at `0x80020230`.
 - **Important separation:** event-object+0x12 is a progress/index cursor; child-record+0x12 is another field used in the event+0x16 threshold comparison. Do not conflate bases or call either pixels.
 - **Next:** trace producers of child-record+0x0E/+0x12 that feed the signed threshold `event+0x0C < child+0x0E + child+0x12`. Keep higher-level meaning open until the producer is established. No binary or user asset changes.
+
+
+## 2026-12-14 handoff — event +0x16 is an early-return parser gate
+
+- When +0x16 is nonzero, `0x800201D4` decrements it. A nonzero post-decrement value returns status 1 at `0x800202B4/0x800202B8` before the text-normalization loop and before parser call `0x8002048C`; no glyph batch is parsed that invocation.
+- When it reaches zero, event+0x14 is cleared at `0x800202BC` and the normal parser path continues from `0x800202D8`.
+- Therefore +0x16 gates update cadence, not pixel advance. It is separate from event+0x12 progress and from the per-glyph metric+bias formula.
+- **Next:** trace the producer of child-record +0x12 used in the threshold `event+0x0C < child+0x0E + child+0x12`, while avoiding the already user-reviewed `0x800205A8–0x8002077C` region. No binaries/user assets changed.
