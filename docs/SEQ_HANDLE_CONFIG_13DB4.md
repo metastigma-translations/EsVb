@@ -2132,14 +2132,11 @@ This section supersedes the earlier conclusion that `0x80013B18` is delivered by
 
 ### 14.2 Selector-toggle accounting
 
-- The setup function calls `0x80016144` at `0x80017548`; that function makes an unconditional call to `0x800345F0` at `0x80016208`. This adds one mainline selector-toggle call before the initial refresh.
-- Existing wait-loop refresh count remains 33 by state-35 write and 34 by first state-35 handler entry. In the no-interrupt path, if every refresh takes the latch-set branch at `0x80012DE0`, the corresponding mainline baseline is 34 calls at the state-35 write and 35 at first handler entry (relative to selector value at setup entry).
-- Callback `0x80013B18` can run on VBlank while the wait loop is active. It tests the same `0x80063ABC` latch, calls `0x800345F0` when set, and clears the latch in the delay slot before updater traversal. Depending on interrupt landing relative to the mainline read/branch/store, it can consume a mainline toggle or add a nested toggle; exact parity is not statically determined.
-- The `0x80029058` call to `0x80016144` occurs after `0x80019B7C` returns. The calls at `0x80017A08/0x80017C28` are in a distinct `0x8001B5DC → 0x80017098 → 0x80017974` chain and are not part of this confirmed wait-loop call graph.
-- GPU queue masking in `0x800331C0` is bounded and occurs downstream of the selector store at `0x80034678`; it is not an atomic guard around the selector RMW.
-- The direct callback registration wrappers remain distinct: `0x80042190` uses object +4 → DMA setter `0x80042BAC`; `0x800421C0/0x800421F4` use object +0x14 → software callback setter `0x80042984`.
-
-**Open:** exact runtime VBlank landing and its interaction with the non-atomic selector read/modify/write; no absolute selector value is assigned.
+- Setup call 0x80017548 → 0x80016144 → 0x80016208 is one unconditional selector-helper call before VBlank wrapper installation.
+- The actual per-refresh ordering is established by §15: 0x80017530 → 0x80018748 sets 0x80063ABE=2; the third 0x80041F10 call polls 0x80062EE4+1. On normal successful completion, IRQ0 dispatcher 0x80042918 increments the counter and wrapper 0x80047704 calls 0x80013B18 before returning to mainline.
+- Callback 0x80013B18 consumes 0x80063ABC, calls 0x800345F0, and clears the latch before mainline reaches 0x80012DD0; therefore mainline 0x80012DE0 is skipped on that normal path.
+- Counter wait helper 0x80042088 uses a bounded 0x8000-iteration poll. If it times out before IRQ0 arrives, the serialized callback ordering is not established; the mainline fallback and any late interrupt require separate timing analysis.
+- Relative normal-path count: 33 refreshes at state-35 write / 34 at first handler entry, plus the single pre-loop selector call = 34 / 35 selector-helper calls. The post-loop 0x80029058 call remains excluded.
 
 ## 15. State-35 refresh is VBlank-paced; callback consumes the latch before mainline resumes (2026-12-13)
 
@@ -2150,23 +2147,23 @@ This closes the remaining cadence question for the specific `0x80019B7C` wait-lo
 - `0x80019B7C` calls `0x80017530`.
 - `0x80017530` calls `0x80018748` at `0x80017660`.
 - At `0x8001878C`, `0x80018748` loads literal 2; at `0x80018790`, it stores that value to global halfword `0x80063ABE`.
-- The value remains 2 during the retry loop. Cleanup function `0x800176AC`, reached after object+`0x19E==1), clears it at `0x80017804`.
+- The value remains 2 during the retry loop. Cleanup function `0x800176AC`, reached after object+`0x19E==1`, clears it at `0x80017804`.
 
 ### 15.2 Third 0x80041F10 call guarantees a new IRQ0/VBlank dispatch
 
 - The first two calls from `0x80012D80` pass argument 1 and take the fast-return branch at `0x80041F84`.
 - The third call loads `0x80063ABE`, which is 2. In `0x80041F10`, argument 2 takes the positive-wait path: it first calls `0x80042088` with target `0x80061DB8+1` and wait parameter 1, then calls `0x80042088` again with target `0x80062EE4+1` (delay-slot add at `0x80041FE8`) and wait parameter 1.
-- `0x80042088` polls `0x80062EE4` until it reaches the supplied target. The second call therefore requires at least one further increment after the current counter value is sampled.
+- `0x80042088` polls `0x80062EE4` until it reaches the supplied target. The second call polls for at least one further increment after the current counter value is sampled, with the helper's bounded 0x8000-iteration timeout.
 - The only active increment path for the counter on this route is IRQ0 software dispatcher `0x80042918`: it increments `0x80062EE4` at `0x80042944`. The installed wrapper `0x80047704` calls saved IRQ0 handler `0x80042918` first and callback `0x80013B18` second.
-- The CPU cannot resume the polling caller in `0x80042088` until the complete interrupt wrapper returns. Thus `0x80013B18` runs before the wait ends.
+- When the counter reaches its target by IRQ0, the CPU cannot resume the polling caller until the complete interrupt wrapper returns. Thus `0x80013B18` runs before a successful counter wait ends.
 
 ### 15.3 Toggle ordering and final relative count
 
 - `0x80012DB8` sets `0x80063ABC=1` before the third `0x80041F10(2)` call.
 - On the VBlank interrupt that satisfies the counter wait, callback `0x80013B18` sees ABC=1, calls `0x800345F0` at `0x80013B34`, and clears ABC in delay slot `0x80013B40` before updater entry.
 - After IRQ return, mainline reaches the ABC test at `0x80012DD0`, sees zero and skips the mainline toggle at `0x80012DE0`. Any additional VBlank required by the first target wait sees ABC=0 and does not toggle.
-- Therefore every completed `0x80012D80` refresh contributes exactly one selector-helper call through the VBlank callback on this route; it is not an uncertain IRQ pre-emption of a mainline read/modify/write.
+- Therefore every normally completed `0x80012D80` refresh contributes exactly one selector-helper call through the VBlank callback on this route; it is not an uncertain IRQ pre-emption of a mainline read/modify/write.
 - Existing refresh count: 33 at state-35 write, 34 at first state-35 handler entry. Add the pre-loop call `0x80017548 → 0x80016144 → 0x80016208` (before VBlank wrapper installation): total relative selector-helper calls are **34 at state-35 write and 35 at first state-35 handler entry**.
 - This count is relative to selector value at entry to `0x80017530`; it does not assert whether that starting selector is 0 or 1. The post-loop call at `0x80029058` remains excluded.
 
-**Closed for this route:** VBlank callback presence, active lifetime through retry loop, forced counter wait, latch consumption ordering and relative toggle count. The separate Timer-2 configuration remains valid as another executable mechanism but is not the state-35 route.
+**Closed for the normal successful-wait path:** VBlank callback presence, active lifetime through retry loop, counter-wait ordering, latch consumption before mainline resumes, and relative toggle count. The bounded timeout/late-IRQ fallback remains open. The separate Timer-2 configuration remains valid as another executable mechanism but is not the state-35 route.
