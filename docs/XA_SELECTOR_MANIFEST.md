@@ -4172,6 +4172,21 @@ The three direct callees used by the state-35 overlay save/restore path have bee
 
 **Open:** `0x8001FE88) and `0x800205E0) perform pointer-based writes; their caller-provided descriptor/list pointers have not been proven disjoint from every possible global alias. This is a bounded “no direct selector reference/no further calls” result, not a universal proof against a maliciously aliased pointer.
 
+## Correction — MIPS JAL delay slots clear the shared latch before callback dispatch
+
+This supersedes the earlier wording in the Timer-2/shared-latch checkpoint that said `0x80063ABC` is cleared only after `0x80012E94` returns.
+
+- `0x80012DF0` is `jal 0x80012E94`; the instruction at `0x80012DF4` is its **delay slot** (`sh zero,0x3ABC(s0)`). Under MIPS control-transfer semantics, this store executes before the callee `0x80012E94` begins. Therefore the queue `0x80063A10` is dispatched only after the transient latch has already been cleared.
+- Likewise, in Timer-2 callback `0x80013B18`, `0x80013B3C` is `jal 0x80043064` and `0x80013B40` is its delay-slot store clearing `0x80063ABC). The callback clears the latch before entering the updater traversal, not after the traversal returns.
+- Thus the queue callback bodies run outside this particular `ABC=1` interval. Their LoadImage/GPU waits, including `0x80032F10`'s temporary I_MASK critical section, cannot extend or protect the latch window in `0x80012D80`.
+- **Correct latch interval:** it starts when `0x80012DB8` stores literal 1 and ends when `0x80012DF4` executes as the delay slot before `0x80012E94`. The only mainline read/test is `0x80012DD0/0x80012DD8`; the mainline toggle is `0x80012DE0).
+- A Timer-2 interrupt during that short interval remains a possible race:
+  - If the callback reads ABC=1 before the mainline `0x80012DD0` load, it may toggle at `0x80013B34` and clear ABC; the mainline then observes zero and skips `0x80012DE0` (one toggle total).
+  - If it runs after the mainline has already read 1 and committed to the branch, the callback can toggle and clear ABC, after which the already-taken mainline branch still toggles at `0x80012DE0` (two toggles total).
+  - If it runs after the mainline toggle but before `0x80012DF4`, it can also produce a second toggle.
+  - After `0x80012DF4`, the callback sees ABC=0 and does not toggle.
+- **Still Open:** whether interrupts are enabled for the complete `0x80012DB8–0x80012DF4` interval on the target path, and whether Timer-2 callback registration remains active there. Do not assign a deterministic selector parity yet.
+
 ## 2026-12-13 checkpoint — Timer-2 callback shares the 0x80063ABC window with PAD-checker selector toggle
 
 ### Confirmed machine-code paths

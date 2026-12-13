@@ -5559,3 +5559,12 @@ The previous open item concerning the writer of `0x8006BCA8` is closed by the or
 - Next: inspect interrupt-mask/scheduling effects of `0x80041F10`, `0x8003109C/0x80033570`, `0x80012E94`; prove registration timing on the exact state-35 route and whether the interval is interruptible.
 - State-40 timer remains 32 dispatcher calls. The number of completed `0x80019CE8` retries is still state/latch dependent; no fixed total refresh count has been asserted.
 
+
+
+## 2026-12-13 correction — ABC delay-slot clear precedes 0x80012E94
+
+- **Confirmed MIPS ordering:** `0x80012DF0` is `jal 0x80012E94`; `0x80012DF4` is its delay-slot `sh zero,0x3ABC(s0)`. ABC is therefore cleared **before** queue-dispatch entry. The 63A10 callback bodies do not execute inside the transient ABC=1 interval.
+- **Confirmed corresponding Timer-2 callback ordering:** `0x80013B3C` is `jal 0x80043064`; `0x80013B40` clears ABC in its delay slot, before updater entry.
+- This withdraws the previous claim that ABC stays set throughout `0x80012E94`. It also means queue LoadImage waits / 32F10's I_MASK critical section are outside the 12D80 latch window.
+- **Open race narrowed:** only a Timer-2 IRQ between the ABC set at `0x80012DB8` and delay-slot clear at `0x80012DF4` can consume the latch. Before the mainline read at 12DD0 it can replace the mainline toggle; after the branch has committed to toggle it can add a second toggle. IRQ enable state and Timer-2 registration at this exact interval remain to be verified.
+

@@ -9850,3 +9850,13 @@ Local full-original integration was also rerun: one variable-length ID482 string
 - Next exact audit: 0x80041F10, 0x8003109C/0x80033570, and 0x80012E94; then confirm Timer-2 wrapper registration on 0x8001B5DC → 0x80017098 → 0x80019B7C path. State-40 countdown already fixed at 32 calls; do not redo it.
 - No binaries, resource payloads, tools, fonts, glyphs, atlases, or translations changed.
 
+
+
+## 2026-12-13 handoff correction — ABC is cleared before queue dispatch, not after
+
+- Verified parent `main`: 347f0f7b6b172f5f985fec935dd1101ec788c50c.
+- MIPS delay-slot correction: `jal 0x80012E94` at 0x80012DF0 executes `sh zero,0x3ABC(s0)` from 0x80012DF4 before entering the queue dispatcher. Likewise, `jal 0x80043064` at 0x80013B3C executes ABC-clear at 0x80013B40 before entering the updater.
+- This supersedes any wording that ABC remains set while queue 63A10 callbacks run. LoadImage queue waits and 32F10's I_MASK critical section are outside the latch interval.
+- Remaining possible Timer-2 interleaving is narrowed to the short interval after 0x80012DB8 sets ABC=1 and before 0x80012DF4 clears it. If callback lands before 12DD0 mainline read it can take over the toggle; if after branch decision it can add a second toggle.
+- Next: prove interrupt-mask status and Timer-2 callback registration/active state during that exact interval. Inspect 41F10/42088 and 345F0 callees for critical sections; do not redo state40 countdown or 12E94 queue callback analysis.
+
