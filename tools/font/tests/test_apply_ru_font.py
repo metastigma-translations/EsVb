@@ -105,29 +105,53 @@ class ProportionalRussianFontTests(unittest.TestCase):
 
     def test_custom_ascii_space_punctuation_hyphen_and_em_dash_routes(self):
         by_char = {row["char"]: row for row in self.marker_rows}
-        self.assertEqual(
-            (int(by_char[" "]["lookup_index"]), int(by_char[" "]["target_glyph_id"]),
-             int(by_char[" "]["advance_px"])),
-            (658, 437, 3),
-        )
-        self.assertEqual(
-            (int(by_char["!"]["lookup_index"]), int(by_char["!"]["target_glyph_id"])),
-            (665, 9),
-        )
-        self.assertEqual(
-            (int(by_char[")"]["lookup_index"]), int(by_char[")"]["target_glyph_id"])),
-            (669, 21),
-        )
-        self.assertEqual(
-            (int(by_char["-"]["lookup_index"]), int(by_char["-"]["target_glyph_id"]),
-             int(by_char["-"]["advance_px"])),
-            (677, 35, 3),
-        )
-        self.assertEqual(
-            (int(by_char["—"]["lookup_index"]), int(by_char["—"]["target_glyph_id"]),
-             int(by_char["—"]["advance_px"])),
-            (679, 14, 6),
-        )
+        expected_routes = {
+            " ": (658, 437),
+            "!": (665, 9),
+            ")": (669, 21),
+            "-": (677, 35),
+            "—": (679, 14),
+        }
+        for char, expected in expected_routes.items():
+            row = by_char[char]
+            self.assertEqual(
+                (int(row["lookup_index"]), int(row["target_glyph_id"])),
+                expected,
+            )
+
+    def test_custom_marker_widths_are_read_from_csv_and_written_verbatim(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            path = Path(tmp) / "metrics.csv"
+            with METRICS_88_PATH.open(encoding="utf-8-sig", newline="") as handle:
+                rows = list(csv.DictReader(handle))
+
+            marker_rows = [row for row in rows if row["group"].strip() != "cyrillic"]
+            expected_widths = {}
+            for index, row in enumerate(marker_rows):
+                # Deliberately use non-default values to prove the CSV is the source of truth.
+                width = 17 + index
+                row["advance_px"] = str(width)
+                expected_widths[row["char"]] = width
+
+            with path.open("w", newline="", encoding="utf-8") as handle:
+                writer = csv.DictWriter(handle, fieldnames=rows[0].keys())
+                writer.writeheader()
+                writer.writerows(rows)
+
+            configured_markers = patcher.load_marker_slots(path)
+            font = bytearray(0xEF40)
+            struct.pack_into("<6I", font, 0, *patcher.NEW_ID5_HEADER)
+            pixels = patcher.read_bmp24(FONT_DIR / "RU_88_GLYPHS_EDITED.bmp")
+            patched, _ = patcher.patch_marker_slots(
+                bytes(font), configured_markers, pixels, self.punctuation_rows
+            )
+
+            for row in configured_markers:
+                index = int(row["lookup_index"])
+                self.assertEqual(
+                    patched[patcher.NEW_METRICS_START + index],
+                    expected_widths[row["char"]],
+                )
 
     def test_custom_marker_patch_writes_blank_space_cell_and_preserves_other_glyphs(self):
         font = bytearray(0xEF40)
@@ -251,11 +275,17 @@ class ProportionalRussianFontTests(unittest.TestCase):
                     original, make_pixels(self.map_rows, ink=False), self.map_rows, advances
                 )
 
-    def test_space_and_exclamation_get_proportional_advances_and_visible_bitmap(self):
+    def test_punctuation_width_values_are_written_from_the_map(self):
+        punctuation_rows = [dict(row) for row in punctuation_rows]
+        custom_widths = {"　": 7, "！": 11}
+        for row in punctuation_rows:
+            if row["char"] in custom_widths:
+                row["advance_px"] = str(custom_widths[row["char"]])
+
         original = bytearray(make_fake_id5())
         # The original Japanese ID5 already maps its punctuation slots to
         # their source glyph records; only the em-dash slot is intentionally blank.
-        for row in self.punctuation_rows:
+        for row in punctuation_rows:
             struct.pack_into(
                 "<H", original, 0x18 + 2 * int(row["lookup_index"]),
                 int(row["original_glyph_id"])
@@ -269,25 +299,29 @@ class ProportionalRussianFontTests(unittest.TestCase):
             )
 
         pixels = make_pixels(self.map_rows)
-        for row in self.punctuation_rows:
+        for row in punctuation_rows:
             if row["char"] != "　":
                 x = int(row["sheet_col"]) * 16 + 2
                 y = int(row["sheet_row"]) * 20 + 2
                 pixels[y][x] = (255, 255, 255)
 
         patched, glyph_count, metric_count, lookup_count = patcher.patch_punctuation(
-            cyrillic_font, pixels, self.punctuation_rows
+            cyrillic_font, pixels, punctuation_rows
         )
         metric_start = patcher.NEW_METRICS_START
-        self.assertEqual(patched[metric_start], 4)
-        self.assertEqual(patched[metric_start + 9], 4)
+        for char in ("　", "！"):
+            row = next(item for item in punctuation_rows if item["char"] == char)
+            self.assertEqual(
+                patched[metric_start + int(row["lookup_index"])],
+                int(row["advance_px"]),
+            )
         self.assertEqual(struct.unpack_from("<H", patched, 0x18)[0], 0)
         self.assertEqual(struct.unpack_from("<H", patched, 0x18 + 2 * 9)[0], 9)
-        exclamation = next(row for row in self.punctuation_rows if row["char"] == "！")
+        exclamation = next(row for row in punctuation_rows if row["char"] == "！")
         start = 0x3818 + 9 * 26
         self.assertEqual(patched[start:start + 26], patcher.glyph_bytes(pixels, exclamation))
         self.assertGreater(sum(patched[start:start + 26]), 0)
-        right_paren = next(row for row in self.punctuation_rows if row["char"] == "）")
+        right_paren = next(row for row in punctuation_rows if row["char"] == "）")
         right_paren_start = 0x3818 + 21 * 26
         self.assertEqual(
             patched[right_paren_start:right_paren_start + 26],
@@ -296,7 +330,7 @@ class ProportionalRussianFontTests(unittest.TestCase):
 
         # The supplied BMP cell at row 7 / col 10 is the short 6px dash.
         # It must replace the old long Japanese horizontal-bar art in GID 14.
-        dash = next(row for row in self.punctuation_rows if row["char"] == "―")
+        dash = next(row for row in punctuation_rows if row["char"] == "―")
         dash_start = 0x3818 + 14 * 26
         self.assertEqual((int(dash["sheet_row"]), int(dash["sheet_col"])), (7, 10))
         self.assertEqual(patched[dash_start:dash_start + 26], patcher.glyph_bytes(pixels, dash))

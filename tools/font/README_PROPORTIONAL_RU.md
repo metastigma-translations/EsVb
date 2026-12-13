@@ -10,7 +10,7 @@ The original executable already has an upper-bound check for 752 at file offset 
 
 ## ID5 extension
 
-The patcher preserves the original 280 English metric bytes, extends the table to 752 entries, defaults indices 280–751 to 12, and writes the 66 Cyrillic metrics by CP932 lookup index. It then applies 22 CP932 punctuation/spacing entries from `RU_CP932_punctuation_map.csv`, including a **4 px U+3000 space** and a **visible 4 px U+FF01 exclamation mark**. The bitmap sheet contains the 66 Russian glyph cells in rows 1–6 and punctuation/space cells in rows 7–8.
+The patcher preserves the original 280 English metric bytes, extends the table to 752 entries, defaults untouched indices 280–751 to 12, and writes the configured character widths by CP932 lookup index. The 66 Cyrillic characters and 22 custom marker aliases take their values from `RU_CP932_88_metrics.csv`; the separate standard punctuation/spacing entries take their values from `RU_CP932_punctuation_map.csv`. Neither table's configured widths are replaced with fixed per-character values. The bitmap sheet contains the 66 Russian glyph cells in rows 1–6 and punctuation/space cells in rows 7–8.
 
 | ID5 field | New value |
 |---|---:|
@@ -23,9 +23,9 @@ The patcher preserves the original 280 English metric bytes, extends the table t
 
 The relocated secondary block is copied byte-for-byte. The expanded resource fits with `0xC0` bytes remaining.
 
-## Set per-letter advances
+## Set per-character widths
 
-Edit `RU_CP932_88_metrics.csv`. Fill all 66 `advance_px` fields with positive integers from 1 through 255. The renderer loads this metric as an unsigned byte and does not clamp it to 12. Normal letter values will usually stay near the original Latin range (4–12), but a value of 13 is valid when a full 12-pixel ink width needs one trailing blank pixel. This is the pen movement to the next glyph origin, not the visible ink width and not the 12-pixel bitmap-cell width.
+`RU_CP932_88_metrics.csv` is the editable width table for all 66 Cyrillic characters and 22 custom marker aliases. Edit its `advance_px` cells to tune the horizontal width/step of each character. The patcher reads each configured value and writes it unchanged to that character's ID5 metric entry; it does not prescribe a particular width for the ASCII space, punctuation, hyphen, em dash, or Cyrillic letters. Values must fit the ID5 unsigned-byte field (1–255). The values tracked in the repository are only starting settings and may be changed without modifying the code or tests.
 
 A draw record remains 12 pixels wide even when advance is smaller. Therefore transparent right-side pixels in the artwork matter. There is no separate per-glyph X-bearing field in this renderer path; choose the advance together with the placement of ink inside the 12-pixel cell.
 
@@ -72,12 +72,12 @@ Run the self-contained regression suite with:
 python -m unittest discover -s tools/font/tests -v
 ```
 
-The tests cover all 66 CP932 character/index pairs and sheet slots, required metric values/range, ID5 table insertion and secondary-bank preservation, exact two-byte EXE change, truncated BMP rejection, and detection of a modified/mixed source work directory. The end-to-end pack/unpack test is run separately against the supplied original EPICA/EXE files; the original commercial binaries are not stored in the repository.
+The tests cover all 66 CP932 character/index pairs and sheet slots, verify that user-edited width values are passed through unchanged (including non-default marker and punctuation values), check the ID5 table insertion and secondary-bank preservation, exact EXE changes, truncated BMP rejection, and detection of a modified/mixed source work directory. The end-to-end pack/unpack test is run separately against the supplied original EPICA/EXE files; the original commercial binaries are not stored in the repository.
 
 
 ## Windows BAT workflow
 
-The font patcher requires the edited 176×160 `RU_88_GLYPHS_EDITED.bmp` in `tools/font/`. `PREPARE_RU_FONT.bat` checks for it and does not overwrite or replace an existing BMP. The patcher also reads `RU_CP932_punctuation_map.csv` to install the 4 px space advance and visible exclamation bitmap.
+The font patcher requires the edited 176×160 `RU_88_GLYPHS_EDITED.bmp` in `tools/font/`. `PREPARE_RU_FONT.bat` checks for it and does not overwrite or replace an existing BMP. The patcher also reads `RU_CP932_punctuation_map.csv` for the configured U+3000-space and punctuation widths and the corresponding bitmap cells.
 
 Place the original `EPICA.BIN` and `SLPS_014.65` in the repository root. Save your edited 176×160 BMP as:
 
@@ -107,7 +107,7 @@ All BAT files resolve repository paths from their own location, so they can be l
 
 ## ASCII space alias and punctuation marker glyphs
 
-The ordinary ASCII space is encoded by the text tools as custom CP932 alias `84 9F` (lookup 658). It maps to **GID 437**. Its pen advance is read from the ASCII-space row in `RU_CP932_88_metrics.csv` (the tracked default is **3 px**); the patcher must not hardcode this value. The accepted range is 1–255, like the other marker advances. The patcher copies the all-zero 12×13 bitmap from the explicitly designated blank cell in `RU_88_GLYPHS_EDITED.bmp`: the U+3000 row in `RU_CP932_punctuation_map.csv`, **row 6 / column 0**. It validates that the marked cell is empty before clearing GID 437.
+The ordinary ASCII space is encoded by the text tools as custom CP932 alias `84 9F` (lookup 658). It maps to **GID 437**. Its width is read from the ASCII-space row in `RU_CP932_88_metrics.csv` and written as configured; no fixed pixel width is required by the patcher. The accepted range is 1–255, like the other marker widths. The patcher copies the all-zero 12×13 bitmap from the explicitly designated blank cell in `RU_88_GLYPHS_EDITED.bmp`: the U+3000 row in `RU_CP932_punctuation_map.csv`, **row 6 / column 0**. It validates that the marked cell is empty before clearing GID 437.
 
 Do not redirect ASCII space to GID 0: GID 0 contains visible artwork. The original GID 437 bitmap is deliberately replaced with the blank cell because the marker table already reserves GID 437 for ASCII space. This does not append another glyph or move the ID5 metric/secondary sections; ID5 remains `0xEF40`, with the existing header offsets unchanged.
 
@@ -124,8 +124,8 @@ Do not draw a gray shadow into the edited BMP. The original Japanese EXE creates
 
 The font, text and texture tools work on separate intermediate trees so that they can run without overwriting each other's inputs. The final assembly is not separate: `05_INSERT_ALL_AND_PACK.bat` merges the edited textures, inserted text and ID5 into one `EPICA_TRANSLATED.BIN`. The EXE patch remains a separate required output, `SLPS_014.65_RU`.
 
-- ASCII hyphen `-`: EXE single-byte remap → `84 B2` → lookup 677 → GID 35, advance 3.
-- Em dash `—`: text packer emits `84 B4` → lookup 679 → GID 14, advance 6.
+- ASCII hyphen `-`: EXE single-byte remap → `84 B2` → lookup 677 → GID 35; width comes from its row in `RU_CP932_88_metrics.csv`.
+- Em dash `—`: text packer emits `84 B4` → lookup 679 → GID 14; width comes from its row in `RU_CP932_88_metrics.csv`.
 
 Do not ship or use `EPICA_RU.BIN` as a substitute for the unified build: it would omit the translated text and separately imported textures.
 
@@ -134,8 +134,8 @@ Do not ship or use `EPICA_RU.BIN` as a substitute for the unified build: it woul
 
 The BMP contains two different short horizontal glyphs in separate cells:
 
-- ASCII hyphen marker `-`: custom slot 677 → GID 35, advance 3; artwork is BMP row 7 / column 8.
-- Em-dash marker `—`: custom slot 679 → GID 14, advance 6; its artwork is BMP row 7 / column 10.
+- ASCII hyphen marker `-`: custom slot 677 → GID 35; width is read from its metrics CSV row; artwork is BMP row 7 / column 8.
+- Em-dash marker `—`: custom slot 679 → GID 14; width is read from its metrics CSV row; its artwork is BMP row 7 / column 10.
 
 The previous `patch_punctuation()` implementation aliased CP932 lookup 28 to GID 14 but skipped writing the BMP cell for that glyph. This left the original Japanese long horizontal-bar bitmap in GID 14. The importer now writes the actual row 7 / column 10 cell into GID 14. The unit test verifies that its 26-byte glyph record comes from that BMP cell and differs from the original GID 14.
 

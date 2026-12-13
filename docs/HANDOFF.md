@@ -10107,3 +10107,14 @@ Source: original PS-X EXE SHA-256 c36a188db515e05cbd86a70b61e787276edfdbcc234e57
 - Fix: assert only lookup 658 and GID 437; take `advance_px` exclusively from the metrics row. Tracked default row and regression expectation are 3.
 - No BMP, glyph, EPICA, EXE, text or translation data was changed.
 - Next: verify the proportional-font tests on GitHub Actions, record the resulting commit SHA here, then check whether the build-kit packaging workflow needs a refreshed artifact.
+
+
+## 2026-12-13 correction — regression tests and build output no longer pin user-edited character widths
+
+- **Confirmed:** on the current baseline after `c569a5d`, `tools/font/tests/test_apply_ru_font.py` still asserted fixed values for the editable `RU_CP932_88_metrics.csv` rows: ASCII space = 3, ASCII hyphen = 3, and em dash = 6. A user changing those cells would fail the regression suite despite the patcher accepting and writing the values.
+- **Confirmed:** `tools/font/apply_ru_font.py` also printed the hyphen and em-dash widths as literal 3 and 6, so build output could report stale values after a user adjustment.
+- **Correction:** route tests now validate only CP932 lookup/GID routing. A new regression test writes non-default values into all 22 marker rows of a temporary metrics CSV, loads that CSV, and verifies that every value is copied unchanged to the ID5 width table. The standard punctuation test likewise uses non-default configured widths rather than requiring 4 px.
+- **Correction:** build output now prints the live ASCII-space, hyphen, and em-dash values read from the supplied metrics CSV. Documentation describes repository values as starting settings, not constraints.
+- **Scope:** `apply_ru_font.py`, its regression test, and font instructions/status notes only. The user's `RU_CP932_88_metrics.csv`, glyph map, punctuation map, BMP pixels, EPICA resources, EXE, and translation files are not changed.
+- **Structural mapping remains separate:** the CP932 lookup-to-GID routes are still validated; these determine which glyph a character selects and do not prescribe its editable width.
+- **Next:** verify the new proportional-font test workflow on the resulting commit and confirm `main` points to it.

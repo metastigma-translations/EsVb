@@ -651,12 +651,13 @@ def main():
         patched_id5, marker_slots, pixels, punctuation_map
     )
 
-    print(f"ID5 {len(original_id5):#x} -> {len(patched_id5):#x}; 752 advances at 0xD418.")
+    marker_widths = {row["char"]: int(row["advance_px"]) for row in marker_slots}
+    print(f"ID5 {len(original_id5):#x} -> {len(patched_id5):#x}; 752 width metrics at 0xD418.")
     print(f"Added 66 Cyrillic glyphs + {punctuation_glyph_count} standard punctuation bitmaps, "
           f"{punctuation_metric_count} standard punctuation/space advances.")
     print(f"Added {len(marker_slots)} custom 0x84 marker aliases; {marker_lookup_count} lookup entries remapped.")
-    print("ASCII space: lookup 658 -> GID 437; blank bitmap copied from BMP row 6 / column 0.")
-    print("Custom ASCII '-' uses lookup 677 -> GID 35 (advance 3); em dash uses 679 -> GID 14 (advance 6).")
+    print(f"ASCII space: lookup 658 -> GID 437; configured width {marker_widths[' ']} px; blank bitmap copied from BMP row 6 / column 0.")
+    print(f"Custom ASCII '-' uses lookup 677 -> GID 35 (configured width {marker_widths['-']} px); em dash uses 679 -> GID 14 (configured width {marker_widths['—']} px).")
     print("Original Latin metrics preserved; untouched indices 280..751 default to 12.")
     print("EXE: metric threshold 280 -> 752 and ASCII '-' remap 81 7C -> 84 B2 (4 bytes total).")
     try:
