@@ -6037,3 +6037,11 @@ The previous open item concerning the writer of `0x8006BCA8` is closed by the or
 - 0x80077370 marks R+0x2C0=3. 0x80076AFC uses row base G+0x21F0 = G+0x21E8+8, so its +0x2B8 state read is R+0x2C0 and its +0x2C0 removal index is R+0x2C8.
 - Thus 0x80076AFC removes the child slot of the per-slot callback 0x80076FD4. It does not remove the separately allocated event callback 0x8008F40C from 0x8007F4EC.
 - See RESOURCE120 technical analysis note. Other potential removal paths remain separate; next screen 0x800763E0.
+
+## 2026-12-13 post-state helper 0x800763E0 direct-path screen
+
+- Resource-1 0x800763E0 has no direct stores to CTX child-list base/metadata, +0x16 links, callback ptr +0x38 or userdata +0x3C; no direct calls to 0x8001FE88 / 0x800205E0 / 0x800206C0.
+- It uses CTX=G+0x142C in two calls to 0x80020028, with child indices G+0x146C and G+0x146E. The wrapper reaches CP932 parser 0x8001F1CC and restores X/Y (a3=0).
+- Calls to 0x80020734 / 0x800206DC are in the previously user-reviewed 0x205A8–0x2077C range and were not revisited.
+- This is a bounded direct-path result, not a proof over all graphics-helper descendants. The identity of the two text child indices relative to callback 0x8008F40C remains open.
+- See RESOURCE120 technical analysis note; no game/user asset changes.

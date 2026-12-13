@@ -826,3 +826,31 @@ The 0x8008F40C callback is separately registered by Resource-1 0x8007F4EC:
 **Boundary:** this proves what index 0x80076AFC removes. It does not by itself prove whether any other cleanup path removes/replaces the 0x8008F40C callback, nor whether the separate callback is dynamically dispatched in the user's specific scene. Continue with 0x800763E0 and any remaining pre-refresh helpers, without repeating 0x8001FE88 or 0x800205E0.
 
 No base EXE, Resource-1 bytes, EPICA resources, text, translations, font BMP, atlas, or metrics CSV changed.
+
+
+## 2026-12-13 post-state helper audit — Resource-1 0x800763E0 has no direct callback-list mutation
+
+Original Resource-1 helper entry: 0x800763E0. It loads the global state G=*(0x80066628) and iterates the 32 object records O=G+0x1A8+0x84*i (the object stride and P0 consumer path are already documented elsewhere).
+
+### Direct state/object writes and calls
+
+- Direct stores in the inspected function update the selected object's fields (including O+0x08 and the O+0x1390..0x13D8 working fields), bytes in the selected P0-derived object record, and global state fields used for display bookkeeping such as G+0x1228 and G+0x144C.
+- There is no direct store to CTX=G+0x142C + 0x30 metadata pointer, CTX+0x38 child-array pointer, any child-list link field at record+0x16, callback pointer at record+0x38, or callback user-data at record+0x3C.
+- Its direct call list contains no calls to child-slot allocator 0x8001FE88, callback setter 0x800206C0, or list-removal helper 0x800205E0.
+
+### Context-bearing text calls
+
+This routine does pass the shared CTX to text helpers:
+
+- At 0x800767F8–0x80076804, it forms a0 from a string pointer selected through the object's lookup, a1 from signed halfword G+0x146C, and a2=CTX, then calls 0x80020028.
+- At 0x80020028, the wrapper forwards to 0x80020050 with a3=0. The inner helper addresses the CTX child storage at CTX+0x38 using child index*0x40, prepares the selected text record, and calls the generic CP932 parser 0x8001F1CC. Because a3=0, it restores the prior context X/Y at the end of the call.
+- A second analogous text path at 0x800769C0 uses a string pointer from a second lookup, a1=G+0x146E, and the same CTX. It also calls 0x80020028.
+- The function additionally calls 0x80020734 / 0x800206DC with the CTX and the same child-index fields; those callees lie in the previously user-reviewed 0x800205A8–0x8002077C range and are not re-disassembled in this checkpoint.
+
+**Confirmed scope:** 0x800763E0 itself does not directly allocate, unlink, or replace callback-list entries. Its explicit CTX operations are text-record setup/rendering calls using child indices from G+0x146C and G+0x146E; 0x80020028 reaches the CP932 parser and restores the context cursor position.
+
+**Not concluded:** the two text child indices G+0x146C/G+0x146E are not proven to be, or not to be, the 0x8008F40C callback slot index. Also, because the two other text-descriptor helpers were already analyzed separately, this checkpoint does not re-characterize their internal effects. No claim is made that every indirect descendant of every graphics helper is globally callback-list neutral.
+
+This screens the direct 0x800763E0 path for callback membership changes without repeating the earlier P0/texture census or the user's 0x205A8–0x2077C analysis.
+
+No game binary, EPICA resource, text, translation, font BMP, atlas, or user metrics CSV changed.

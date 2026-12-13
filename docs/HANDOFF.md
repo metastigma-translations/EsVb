@@ -10400,3 +10400,12 @@ Source: original PS-X EXE SHA-256 c36a188db515e05cbd86a70b61e787276edfdbcc234e57
 - Consequently 0x80076AFC's call to 0x800205E0 removes the per-slot child index for callback 0x80076FD4, not the separately allocated 0x8008F40C callback from 0x8007F4EC.
 - Full producer/state/consumer identity proof in RESOURCE120 technical analysis note. This closes the concern that 0x80076AFC itself removes the 0x8008F40C registration; other removers remain subject to proof.
 - Next: screen 0x800763E0 only for writes/calls affecting CTX/list state. No executable or user assets changed.
+
+## 2026-12-13 checkpoint — 0x800763E0 screened for callback-list changes
+
+- 0x800763E0 directly updates per-object/P0-derived fields and display bookkeeping; no direct stores to CTX+0x30/+0x38 pointers, child link +0x16, callback +0x38, or userdata +0x3C.
+- It makes no direct calls to 0x8001FE88, 0x800205E0 or 0x800206C0.
+- It calls 0x80020028 twice with CTX=G+0x142C and indices G+0x146C / G+0x146E. Wrapper 0x80020028 → 0x80020050 prepares the selected CTX child text record, calls 0x8001F1CC, and restores previous X/Y because a3=0.
+- The caller also calls 0x80020734 / 0x800206DC within the previously user-reviewed 0x205A8–0x2077C region; that region was not re-analyzed.
+- No direct callback-list removal/registration is shown by 0x800763E0. The relationship of G+0x146C/G+0x146E to the 0x8008F40C slot remains unproved.
+- Full scope and instruction references in RESOURCE120 technical analysis note. No binaries/assets changed.
