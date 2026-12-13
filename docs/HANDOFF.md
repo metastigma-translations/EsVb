@@ -10418,3 +10418,11 @@ Source: original PS-X EXE SHA-256 c36a188db515e05cbd86a70b61e787276edfdbcc234e57
 - The callback ignores incoming a0/user data, does not consume S21, and does not rely on an inherited 0x30-byte frame. This resolves the apparent ABI mismatch for the 0x7F56C registration.
 - Address derivation, exact instructions, and explicit retraction are recorded in docs/RESOURCE120_MESSAGE_BLOCK_ANALYSIS_2026-12-13.md. No binaries/assets changed.
 - Next: trace the actual 0x8007F40C callback's state==4 conditional side effects only as needed to determine whether it affects Resource120 event-text context state; do not resume analysis of the unrelated 0x8008F40C continuation unless a real reference is found.
+
+## 2026-12-13 actual callback 0x8007F40C direct-effects screen
+
+- Correct target from 0x8007F56C is 0x8007F40C. This callback loads G=*(0x80066628), checks lh[G+0x3854], and loads object pointer word[G+0x1384].
+- On state value 4 it writes a defined set of halfwords into the object/packet region derived from that pointer and calls 0x80033DA0; both branches reach common tail 0x80016448 with a0 based on G+0x3598 and a1 based on object pointer+8.
+- It has no direct CTX=G+0x142C construction or text-parser call, and no direct write to CTX+0x2A. It is an object/packet update path, not the source of event-dialogue glyph bias.
+- Exact address derivation and the previous 0x8008F40C ABI retraction are in the Resource120 technical note. No source/game/user assets changed.
+- Next: verify no other callback setter uses the incorrect 0x8008F40C target, then return to the effective event-text context setup path only if that distinction can change the spacing conclusion.

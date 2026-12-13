@@ -886,3 +886,26 @@ This is compatible with the generic callback calling contract at the level inspe
 **Corrected conclusion:** the previously asserted ABI mismatch between dispatcher 0x8001E880 and callback 0x8008F40C is not applicable to the registration at 0x8007F56C. The actual registered target is the standalone function 0x8007F40C and it has a conventional 0x20-byte prologue/epilogue. Do not describe this callback registration as a call into the 0x8008DB4C continuation.
 
 No game binary, EPICA resource, text, translations, font BMP, atlas, metrics CSV or executable was modified; this is a documentation correction based on original bytes.
+
+
+## 2026-12-13 actual callback 0x8007F40C — bounded effects do not touch the CP932 event context
+
+The correctly resolved callback target from registration 0x8007F56C is the standalone function 0x8007F40C. Its full body through the common return at 0x8007F4E8 was inspected.
+
+### State selection and direct writes
+
+- 0x8007F418 loads G = *(0x80066628) into s0.
+- 0x8007F42C reads halfword G+0x3854 into s1; 0x8007F430 loads the object pointer from G+0x1384 into s2.
+- If s1 == 4, the body writes halfwords into the object/packet region based on s2+0x8000 (for example offsets +0x28A4, +0x28A6, +0x28AC, +0x28AE, +0x28B4, +0x28B6, +0x28BC and +0x28BE relative to that derived base) and uses the paired-record helper at 0x80033DA0.
+- Both the state-4 branch and the alternate branch reach the common tail at 0x8007F4C0. The callback passes a pointer based on G+0x3598 as a0 and a pointer based on the object descriptor (word[s2+4]+8) as a1 to base helper 0x80016448 at 0x8007F4C8.
+- It then restores ra, s2, s1 and s0 and returns after releasing its own 0x20-byte frame.
+
+### Context boundary
+
+The callback does not form CTX = G+0x142C, does not read or write CTX+0x2A, and has no direct call to the CP932 parser or its text-context helpers. Its direct state/object accesses and its explicit helper arguments are the graphics/object region derived from G+0x3598 and the object pointer at G+0x1384. The helper 0x80033DA0 only swaps the masked 24-bit portions of the two caller-supplied words and returns; it does not access global state. The helper 0x80016448 builds a rectangle/record sequence using the supplied record base and object pointer; no text-context pointer is passed to it by this callback.
+
+**Confirmed bounded conclusion:** callback 0x8007F40C is a standalone state-4-gated object/packet update. Its direct body is unrelated to the Resource120 CP932 text context and does not directly set or overwrite event-glyph bias. This is the actual callback installed at 0x8007F56C.
+
+**Boundary:** this does not assert that every possible indirect effect of 0x80016448 is globally context-neutral; it establishes the arguments and direct call path from this callback. It also does not assign a semantic name to state+0x3854 or the object packet fields.
+
+No game binary, EPICA resource, text, translations, font BMP, atlas, metrics CSV or executable was modified.

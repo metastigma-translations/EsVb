@@ -6052,3 +6052,9 @@ The previous open item concerning the writer of `0x8006BCA8` is closed by the or
 - 0x8007F40C is a standalone function with its own 0x20-byte frame and save/restore sequence. It loads global state via 0x80066628, uses fields +0x3854/+0x1384 and calls 0x80016448; it ignores incoming a0 and does not use S21.
 - Retract the prior ABI mismatch conclusion for callback registration 0x8007F56C; the mismatch described code at 0x8008F40C, which is not the address constructed by that registration.
 - Full evidence/retraction in docs/RESOURCE120_MESSAGE_BLOCK_ANALYSIS_2026-12-13.md. No executable, resource or user assets changed.
+
+## 2026-12-13 actual callback 0x8007F40C effects bounded
+
+- Correct callback target from 0x8007F56C is 0x8007F40C. It loads global state and object pointer, checks state halfword +0x3854, updates the object/packet region derived from state+0x1384 for state 4, and calls common helper 0x80016448 with pointers based on state+0x3598 and object+8.
+- No direct construction/use of event text CTX=state+0x142C, no CP932 parser call, and no direct write to CTX+0x2A. Bounded direct conclusion: not the glyph-spacing writer for Resource120 dialogue.
+- Full scope in RESOURCE120 technical analysis note. No game/user assets changed.
