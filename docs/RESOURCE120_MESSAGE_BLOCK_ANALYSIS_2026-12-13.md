@@ -1176,3 +1176,17 @@ The parser's count returned from `0x8001F1CC` is consumed inside `0x800201D4` fo
 **Retraction:** withdraw the previous claim that `0x800201D4` only reads child +0x0C/+0x0E and does not update them. Its stores at `0x8002051C` and `0x80020528` prove the opposite.
 
 No executable, Resource-1 overlay, EPICA resource, text, translation, font BMP, atlas, or user metrics file was modified during this correction.
+
+
+## 2026-12-14 same child identity confirmed across repeated 0x93CE4 parser batches
+
+The repeated calls discussed above do not merely reuse a common context pointer; they resolve the same event object and the same child-record index throughout each bounded batch loop.
+
+- `0x80093CE4` keeps the event interpreter object at `state+0x122C`. The selected event-slot number is read from halfword `interpreter+0x06`; for each parser call, the routine recomputes `event_object = state + slot_index*0x18 + 0x14AC` and passes that same object pointer to `0x800201D4`.
+- In state 3's repeated branch, the event-object address is recalculated from the same `interpreter+0x06` value at `0x80093E98–0x80093EA8` on each iteration. In state 4's repeated branch, it is recalculated at `0x80093F74–0x80093F84`, `0x80093F94–0x80093FA4), and `0x80093FB4–0x80093FC4`.
+- `0x800201D4` reads the child index from `event_object+0x08` at `0x800201FC`, scales it by `0x40), and selects the child record under CTX+0x38.
+- A complete direct store screen of `0x800201D4–0x800205A4` finds no store to `event_object+0x08` through its object base register `$s0`. The updater `0x80093CE4` also contains no direct store to its interpreter's selected-slot field `+0x06). There is no intervening call between the repeated `0x201D4` invocations that could replace either selector.
+
+**Confirmed within these call loops:** each iteration selects the same event object and the same child record. Combined with the corrected writeback at `0x8002051C/0x80020528`, this proves the next batch resumes from the cursor committed by the previous batch for that same child. This is bounded to the repeated paths in `0x80093CE4`; it is not a global alias-aware proof that no unrelated code can replace a slot selector outside those loops.
+
+No executable, Resource-1 overlay, EPICA, text, translation, font BMP, atlas, or user metrics data was modified.
