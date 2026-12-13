@@ -405,3 +405,38 @@ Function `0x800926C8`:
 This confirms that callback `0x8008D69C` can re-enter the event interpreter/setup path, not that it changes the metric bias. The callback's own direct state writes remain in global event flags `state+0x1258); no direct CTX+0x2A write was found in the inspected branch.
 
 Next: finish callback `0x80087B68` continuation and trace whether it calls the same event-update path; separately verify the actual caller/context pointer for `0x8001942C` and identify every call to the bias initializer. No executable/resource/font data changed.
+
+## 2026-12-13 callback CFG bounds and exact shared-context initializer identity
+
+### Event-context initializer callers verified
+
+The two direct callers of EXE initializer `0x8001942C` are `0x80017940` and `0x800188EC`.
+
+- In the caller containing `0x80017940`, prologue instruction `0x800178B0` loads `$17 = *(0x80066628)`. At `0x80017938`, it forms `a0=$17+0x142C); `0x80017940` calls `0x8001942C`. The delay slot `0x80017944` sets `a2=0) (the function itself loads its shadow parameter into a2 at 0x80019474 before the bias store).
+- In the caller containing `0x800188EC`, prologue `0x80018788` loads `$17 = *(0x80066628)`. At `0x800188E4`, it forms `a0=$17+0x142C); `0x800188EC` calls the same initializer. Its delay slot `0x800188F0` sets `a2=0).
+- Thus both callers pass the actual shared global event context `CTX=*(0x80066628)+0x142C`, not an unrelated object with the same offset.
+- In `0x8001942C`, its own instruction at `0x80019474` sets `$a2=1` for the shadow flag; store at `0x800194B0` is the documented metric bias write. In the currently patched EXE the store is `sh $a2,0x2A($a0)`, so this context gets bias 1 at each of these two setup callsites.
+
+### Callback CFG closure — exact direct side effects
+
+The callback targets are internal continuation addresses. Their connected direct-control-flow ranges were bounded by scanning every direct branch/jump target from each range; all direct branch/jump targets remain inside the stated ranges, and each exits with the shown return. Direct calls are listed separately.
+
+1. `0x8008D69C` callback:
+   - Connected continuation region: `0x8008D3B0..0x8008DB44` (all direct branch/jump destinations remain inside this region).
+   - Direct stores in this region: eight writes to `0x1258($16)` (global event flag word under the state base carried by the callback).
+   - Direct calls: `0x8008D8C8 → 0x800926C8` (a0=1) and `0x8008DB28 → 0x800926C8` (a0 from preceding branch result).
+   - Return: `0x8008DB44: jr $ra`.
+   - No direct store to context offset +0x2A or any store at displacement 0x1456 is present in the complete connected region.
+
+2. `0x80087B68` callback:
+   - Connected continuation region: `0x80087ABC..0x8008A14C` (all direct branch/jump destinations remain inside this region; the requested callback entry 0x80087B68 is inside it).
+   - Direct stores in this region: state/callback fields at displacements `0x1258`, `0x1550`, `0x154A`, `0x153C`, and `0x1536). No store uses displacement `0x2A` or `0x1456`.
+   - Direct call: `0x8008A13C → 0x800926C8`.
+   - Return: `0x8008A14C: jr $ra`.
+   - There is no `jalr` or other indirect call in this connected region.
+
+Both callbacks can therefore re-enter `0x800926C8`; that function unconditionally calls event-slot setup `0x800927B8` and then runs the event interpreter/update loop. Crucially, `0x800927B8` has no call to `0x8001942C`, so this re-entry is not itself a second metric-bias write. The direct callback code regions themselves do not directly write CTX+0x2A.
+
+**Current conclusion:** the direct initializers are conclusively attached to shared event CTX and set its bias to 1 in the two setup paths. The two additional registered callbacks have bounded direct CFGs and do not directly write CTX+0x2A; their only direct callee is event updater `0x800926C8`, whose slot setup does not re-run the bias initializer. This closes those callback bodies' direct writer paths, not every possible indirect alias in every overlay.
+
+Next: inspect other child records on CTX, verify the remaining callback `0x8008F40C` direct CFG similarly, and audit Resource-1 stores with a proven base alias to CTX. Then establish whether any of these updates can run between `0x8001942C` and a particular `0x8001EDF4` glyph call. No EXE, EPICA, user font or translation file changed.

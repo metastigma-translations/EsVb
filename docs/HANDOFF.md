@@ -10289,3 +10289,12 @@ Source: original PS-X EXE SHA-256 c36a188db515e05cbd86a70b61e787276edfdbcc234e57
 - `0x800926C8` unconditionally calls event-slot setup `0x800927B8`, then forms interpreter object `state+0x122C` and runs command dispatch `0x80092E5C) inside its update loop.
 - Critical distinction: `0x800927B8` does not call `0x8001942C`; event slot re-setup is not proof of a second +0x2A bias write. Keep that value/order open.
 - Full call/order evidence in technical note. Next: finish callback 0x80087B68 and validate the +0x2A initializer's actual caller context.
+
+## 2026-12-13 checkpoint — callback CFGs bounded; shared bias initializer identity confirmed
+
+- Both EXE callers of `0x8001942C` load `$17=*(0x80066628)` then pass `$17+0x142C`: callsites `0x80017940` (prologue load 0x800178B0) and `0x800188EC` (prologue load 0x80018788). This is the actual event CTX, not an offset collision.
+- The current patch's `0x800194B0` store sets CTX+0x2A=1 in those setup paths.
+- Callback `0x8008D69C) connected CFG: `0x8008D3B0–0x8008DB44`, direct stores only to state flag word +0x1258; calls 0x800926C8 at 0x8D8C8 and 0x8DB28; returns at 0x8DB44.
+- Callback `0x80087B68) connected CFG: `0x80087ABC–0x8008A14C`, direct stores at offsets +0x1258/+0x1550/+0x154A/+0x153C/+0x1536; one direct call 0x800926C8 at 0x8A13C; returns at 0x8A14C. Neither body has a direct +0x2A/+0x1456 store.
+- Both call 0x926C8, which calls 0x927B8, but 0x927B8 does not call 0x1942C; slot setup does not re-write the bias.
+- Next: bound 0x8008F40C continuation, enumerate remaining callbacks and alias-aware stores; then determine ordering relative to actual glyph rendering. No game/font data changed.

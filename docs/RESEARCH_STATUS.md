@@ -5946,3 +5946,10 @@ The previous open item concerning the writer of `0x8006BCA8` is closed by the or
 - `0x8008D69C` callback calls `0x800926C8` at `0x8008D8C8` and `0x8008DB28`.
 - `0x800926C8` unconditionally calls `0x800927B8` then runs event interpreter loop through `0x80092E5C`.
 - `0x800927B8` does not call `0x8001942C); this establishes slot/context re-setup, not a repeated bias write. Effective +0x2A remains open.
+
+## 2026-12-13 callback CFG and event CTX bias initializer verified
+
+- Both EXE calls to `0x8001942C` pass the real shared CTX=`*(0x80066628)+0x142C`: callers `0x80017940` and `0x800188EC`. Patched initializer stores bias 1 to CTX+0x2A.
+- Callback `0x8008D69C` has connected direct CFG 0x8008D3B0–0x8008DB44; writes state+0x1258, calls 0x926C8 twice, returns. Callback `0x80087B68` has connected direct CFG 0x80087ABC–0x8008A14C; writes state fields +0x1258/+0x1550/+0x154A/+0x153C/+0x1536, calls 0x926C8 once, returns.
+- Neither callback directly writes CTX+0x2A. Their call to 0x926C8 enters 0x927B8 slot setup, which does not re-run 0x1942C.
+- This closes those direct callback-body paths, not every possible alias/indirect write. See technical note.
