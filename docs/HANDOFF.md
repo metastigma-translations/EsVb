@@ -10589,3 +10589,11 @@ Source: original PS-X EXE SHA-256 c36a188db515e05cbd86a70b61e787276edfdbcc234e57
 - When it reaches zero, event+0x14 is cleared at `0x800202BC` and the normal parser path continues from `0x800202D8`.
 - Therefore +0x16 gates update cadence, not pixel advance. It is separate from event+0x12 progress and from the per-glyph metric+bias formula.
 - **Next:** trace the producer of child-record +0x12 used in the threshold `event+0x0C < child+0x0E + child+0x12`, while avoiding the already user-reviewed `0x800205A8–0x8002077C` region. No binaries/user assets changed.
+
+
+## 2026-12-14 handoff — 0x8008690C child+0x12 initializer belongs to a different descriptor
+
+- `0x8008690C` zeros target child-record+0x12 at `0x8008695C`, but both direct callers `0x8006D2D8/0x8006D2F0` pass descriptor `state+0x240`, formed at `0x8006D1E0) from global root `*(0x800A8398)`.
+- This is not Resource120 CTX `*(0x80066628)+0x142C`; no pointer-transfer alias is established. Do not use this as the Resource120 child+0x12 initializer.
+- **Remaining blocker/boundary:** no Resource120-specific child+0x12 producer has been established outside the already user-reviewed `0x800205A8–0x8002077C` range. Do not re-open that range. Continue only on other confirmed producers/consumers or exact pointer transfers outside it.
+- Full candidate/caller proof is in the Resource120 technical note. No source/game/user asset changes.
