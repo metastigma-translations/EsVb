@@ -5857,3 +5857,10 @@ The previous open item concerning the writer of `0x8006BCA8` is closed by the or
 - Corrected earlier wording: `+0x1B1` is inside block 2, after the speaker `帝国兵２\\r\\n「`, not the first message start. See `docs/RESOURCE120_MESSAGE_BLOCK_ANALYSIS_2026-12-13.md` for exact ranges and bytes.
 - Three-byte prefixes remain opaque. The parser does not identify their runtime meanings or the renderer/advance path. Next: find runtime consumer of event records and exact X-advance operation.
 - No game resources, EXE, translation text, BMP or metrics CSV changed. Aggregate 75.5%; VAB/SEQ 70.8% unchanged.
+
+## 2026-12-13 confirmed parser path (ID120 linkage not yet proven)
+
+- Original EXE contains generic CP932 parser `0x8001F1CC`; it processes two-byte CP932 via `0x8001EDF4` at `0x8001F294), single-byte mappings via the same helper at `0x8001F300), and treats ASCII space / LF separately.
+- Direct parser callers: `0x800200EC` and `0x8002048C`.
+- **Open:** no proved source-pointer path from Resource120 event blocks to either caller; no ordinary-glyph X advance identified yet. Do not assume the path from text content alone.
+- Full evidence: `docs/RESOURCE120_MESSAGE_BLOCK_ANALYSIS_2026-12-13.md`. No game or user font assets changed; aggregate remains 75.5%, VAB/SEQ 70.8%.

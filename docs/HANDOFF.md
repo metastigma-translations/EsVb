@@ -10171,3 +10171,12 @@ Source: original PS-X EXE SHA-256 c36a188db515e05cbd86a70b61e787276edfdbcc234e57
 - First four record ranges/prefixes/text and the correction that `+0x1B1` is a substring inside block 2 are recorded in `docs/RESOURCE120_MESSAGE_BLOCK_ANALYSIS_2026-12-13.md`.
 - **Semantic limit:** the three bytes before each CP932 text are still treated as opaque prefix metadata. No semantics are assigned to individual prefix bytes. The event block parser establishes storage layout, not the in-game draw routine or spacing.
 - **Next:** trace how the event-bank block index and its three-byte prefix are consumed at runtime, identify the renderer call and the exact X/pen update. Keep the 2-byte pointer table and runtime event record distinct. Analysis-only; no binary/text/font changes.
+
+## 2026-12-13 checkpoint — generic CP932 parser found; ID120 connection remains open
+
+- **Confirmed source:** original EXE SHA-256 `c36a188db515e05cbd86a70b61e787276edfdbcc234e5783dffb7795ba24782a`.
+- **Confirmed parser:** VA `0x8001F1CC` walks a NUL-terminated string, recognizes CP932 two-byte lead ranges `0x80–0x9F` and `0xE0–0xEF`, calls `0x8001EDF4` for double-byte characters (`0x8001F294)) and single-byte mapped characters (`0x8001F300)), and treats ASCII space and LF in separate branches.
+- Direct base-EXE callers are `0x800200EC` and `0x8002048C`.
+- **Not proved:** no call/dataflow edge yet links Resource 120, its selected event block, or its three-byte prefix to either parser caller. Do not claim ID120 uses this parser yet.
+- Detailed addresses: `docs/RESOURCE120_MESSAGE_BLOCK_ANALYSIS_2026-12-13.md`.
+- **Next:** inspect event-bank runtime loading and the producer of parser input pointers. Candidate routes to resolve: dynamic raw-resource calls through `0x8001479C), stage/scene resource tables, and caller chains of `0x800200EC` / `0x8002048C`. Keep confirmed and open relationships separate. Analysis only; no binary/text/font changes.

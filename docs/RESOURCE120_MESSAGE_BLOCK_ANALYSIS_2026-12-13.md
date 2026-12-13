@@ -50,3 +50,23 @@ First records (all offsets resource-relative):
 Do not infer the renderer from its Japanese dialogue content or from the visual context. Next action: map the ID120 preamble/offsets and inter-string control bytes against the exact payload, then trace the executable/overlay consumer and locate the instruction that advances the text pen. This remains analysis-only.
 
 No EXE, EPICA, translation, font, glyph BMP, atlas, or metrics CSV was modified.
+
+## 2026-12-13 confirmed EXE fact — generic CP932 text parser and glyph-helper calls
+
+Original PS-X EXE SHA-256: `c36a188db515e05cbd86a70b61e787276edfdbcc234e5783dffb7795ba24782a`.
+
+Static MIPS disassembly confirms a generic CP932 text-processing routine at VA `0x8001F1CC`:
+
+- Entry `0x8001F1CC` saves input pointer from `a0` in `s0` and context pointer from `a1` in `s1`; it reads successive bytes from the NUL-terminated input string.
+- It recognizes CP932 lead-byte ranges `0x80–0x9F` and `0xE0–0xEF` at `0x8001F22C–0x8001F240`, consumes the following byte at `0x8001F244), and calls helper `0x8001EDF4` at `0x8001F294` for the two-byte path.
+- Its single-byte path maps the character through a table rooted at `0x8005A8C9` (`0x8001F2E8–0x8001F2FC`) and calls the same helper `0x8001EDF4` at `0x8001F300`.
+- ASCII space (`0x20`) is dispatched separately at `0x8001F310–0x8001F378`; line feed (`0x0A`) is dispatched separately at `0x8001F328–0x8001F364`. It does not send those control bytes through the ordinary glyph lookup branch.
+- The parse loop repeats at `0x8001F9FC–0x8001FA08` and exits when the next byte is NUL.
+
+Direct callsites in the base executable:
+- `0x800200EC → 0x8001F1CC` (delay slot stores caller state field at `+0x14`);
+- `0x8002048C → 0x8001F1CC` (delay slot stores a halfword at `+0x98`).
+
+**Evidence limit:** this proves the base executable has a shared CP932 text parser that resolves ordinary characters through `0x8001EDF4` and handles space/newline separately. It does not yet prove that Resource 120's event-bank strings are passed to either caller; neither caller has been connected to the ID120 loader or record selection. Do not assign ID120 to this renderer until the source-pointer path is traced. The exact X-advance instruction for the ordinary character path also remains to be isolated.
+
+No resource, EXE, translation string, BMP, font metrics or atlas was changed by this analysis.
