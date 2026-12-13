@@ -2060,21 +2060,40 @@ State-7 stack:
   - bank 0: CBA `C-0x2F2`, TPAGE `C-0x2EA`;
   - bank 1: CBA `C-0x1B2`, TPAGE `C-0x1AA`.
 
-### Superseded C-relative “bank alias” analysis — handler entry not proven on the C-anchored path
+### Corrected C-relative bank anchor — conditional state-0 → state-35 path is now proven
 
-The raw stack observations below were made relative to `C=SP before 0x80019050` and were then labelled as P1 packet banks by assuming that this path dispatched `0x8007858C`. That premise is false: the original dispatch table places `0x8007858C` at index 35, while the known `0x80019B7C` wait loop visits states 40, 0 and 41. No call to `0x8007858C` has been established from this C-anchored path.
+The earlier withdrawal of all C-relative bank observations was too broad. The original handler-index correction is valid, but the same `0x80019B7C` wait loop **can** enter index 35 through its state-0 handler when the conditions below are met. On that exact branch, the old C anchor is in fact the correct stack anchor.
 
-Accordingly, **all C-relative identifications in this subsection of packet bytes as bank0/bank1 CBA or TPAGE are withdrawn for the 0x80019B7C path**:
+Define `C` as SP immediately before `0x80018F2C` calls `0x80019B7C` at boot VA `0x80019050`.
 
-- The `0x800148FC` saved return word at `C−0x19C) is a real stack store. Its description as FT4 packet-0 tail bytes is not established without a real P1 handler frame.
-- The `0x8001965C` stores at `C−0x1B2` and `C−0x1AA) are real callee-save stores. The claims that they write live bank-1 CBA=0 and TPAGE=high16(O) are withdrawn for this path.
-- Resource-477 residual bytes `E7 40 / 5A 00` and resource-8 residual bytes `99 99 / 02 BC / DD 94 / 17 44` are real observations in loader input-buffer tails. Their interpretation as live P1 bank fields is withdrawn for the C-anchored 19B7C path.
-- The queued LoadImage descendant store at `0x80041F28` is a real store of saved `s17`. Its description as overwriting a live P1 bank-1 TPAGE at `C−0x1AA` is withdrawn for the same unproven handler-entry premise.
-- The LoadImage timeout diagnostic bounds remain true as stack-relative facts, but do not establish that their C-relative addresses are P1 bank aliases.
+#### Exact state-0 → state-35 transition and stack unwind
 
-**Retained facts:** the P1 handler’s own frame size is 0x1000; within a real invocation, its two candidate output banks are at `handler_sp+0xD38` and `handler_sp+0xE78), each 0x140 bytes, with packet stride 0x28. The selector is the shared 0/1 global `0x8006819C`. These handler-relative facts remain valid; the real caller and absolute SP anchor are still Open.
+- `0x80018F2C` owns the 0x60-byte frame at the call; `0x80019B7C` subtracts 0x20, so its wait-loop SP is `C−0x20`.
+- At loop callsite `0x80019C0C`, dispatcher `0x8001C480` subtracts 0x18; dispatcher SP is `C−0x38`.
+- When object state is 0, table index 0 enters thunk `0x8001C4C4`, which calls `0x8001AF04`. That function subtracts 0x20, so its SP is `C−0x58`. Its frame is fully restored before the dispatcher’s shared epilogue restores the 0x18-byte dispatcher frame.
+- If `0x8001AF04` reaches its state-35 store at `0x8001AFCC`, it writes `0x23` to `G+0x16C`. The current wait-loop iteration returns to `0x80019B7C); the next iteration starts again at `0x80019BF4). `0x8001E094` sees nonzero state 35 and takes its early exit, then `0x80019C0C` calls the dispatcher again.
+- On that next iteration, dispatcher SP is again `C−0x38`. Table index 35 selects thunk `0x8001C514), whose JAL at `0x8001C514` calls Resource-1 `0x8007858C) without allocating another thunk frame. Thus the callee entry SP is `C−0x38`.
+- The Resource-1 handler subtracts 0x1000 at raw entry `0xC7D4`; its actual frame SP on this conditional path is therefore **`C−0x1038`**.
 
-**Next:** find the actual entry path into table index 35 / thunk `0x8001C514) / Resource-1 VA `0x8007858C). Do not use the C anchor until that path is proven.
+#### Re-established handler-relative and C-relative packet positions
+
+For this proven conditional path only:
+
+- bank 0 base = handlerSP+0xD38 = `C−0x300`; first packet CBA/TPAGE = `C−0x2F2 / C−0x2EA`.
+- bank 1 base = handlerSP+0xE78 = `C−0x1C0`; first packet CBA/TPAGE = `C−0x1B2 / C−0x1AA`.
+- Bank size is 0x140, packet stride 0x28, eight packets per bank.
+- Selector `0x8006819C` still decides which bank pointer is passed to the P1 helper. The selector at the state-35 entry has not yet been established.
+
+#### Status of the previously found stack overlaps
+
+The earlier raw memory observations remain real. With the conditional C-anchored state-35 entry now proven, their address overlap with the candidate P1 banks is again a valid geometric observation, but it does not make their contents final:
+
+- `0x8001965C` saves `s1=0` over bank-1 CBA and `s3=O` over bank-1 TPAGE during the object-normalizer loop. These are intermediate callee-save values.
+- Resource477’s retained LZSS input tail bytes `E7 40 / 5A 00` overlap candidate bank-0 CBA/TPAGE after its load; Resource8’s tail bytes `99 99 / 02 BC / DD 94 / 17 44` overlap the two candidate banks after its conditional load. These are intermediate input-buffer contents, not proven material fields.
+- The queued LoadImage branch’s `0x80041F28` saved-`s17` store can overlap candidate bank-1 TPAGE if that deeper polling branch executes. Whether its GPU-status condition occurs remains Open.
+- The later nested reload, LoadImage queue/poll, selector toggles and P1 helper’s own P2 path still need to be ordered against this dynamic branch.
+
+**Correction to the immediately preceding withdrawal:** do not treat the C anchor as invalid for every path. It is now valid for the specific state-0 → state-35 transition inside the documented `0x80019B7C` wait loop. The old assumption that index 7 invokes `0x8007858C` remains withdrawn; the correct index is 35. Do not assign final P2 CBA/TPAGE/TPF from intermediate overlaps.
 
 ## 2026-12-09 checkpoint: CD helper parameters do not write P2 bank-1 CBA/TPAGE aliases
 

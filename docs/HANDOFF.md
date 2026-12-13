@@ -9736,3 +9736,13 @@ Local full-original integration was also rerun: one variable-length ID482 string
 - **Next:** trace every precondition in `0x8001AF04` before the flag tests, determine the producers of `0x80063AA8.bit4` / `0x80063AB6.bit12`, and calculate the exact dynamic SP at the index-35 `0x8007858C` call. Only then derive actual P1 bank absolute addresses.
 - Do not use prior C-relative alias notes; do not redo closed P0/P1/P2 format or decoder work. No binary/tool/assets changed.
 
+
+
+## 2026-12-13 handoff — conditional index-35 path restores the correct C-relative P1 stack anchor
+
+- Verified parent `main`: 4375dfc7cd0be23c5668a819a076dd47f9e48293.
+- The known `0x80019B7C` wait loop can reach state35: on a state0 iteration, dispatcher thunk `0x8001C4C4` calls `0x8001AF04`; if its guards pass and global bits `G+0x3AA8.bit4` and `G+0x3AB6.bit12` are set, `0x8001AFCC` writes `0x23` to `G+0x16C`. After the 0x20-byte 1AF04 frame and 0x18-byte dispatcher frame unwind, the next loop iteration dispatches index35 via `0x8001C514 → 0x8007858C`.
+- With C=SP before `0x80019050`, dispatcher SP at the index-35 call is C−0x38; handlerSP after its 0x1000 prologue is C−0x1038. Candidate bank bases are C−0x300/C−0x1C0; first CBA/TPAGE positions C−0x2F2/C−0x2EA and C−0x1B2/C−0x1AA.
+- Thus the blanket withdrawal of C-relative bank geometry is superseded for this conditional path. Raw stack overlaps remain intermediate only: selector at state35 entry and final values still open.
+- Next exact task: prove all earlier state-0 guards (including object slot fields and 0x16E bit), determine sources/active lifetime for global bits 0x3AA8.bit4 and 0x3AB6.bit12, and compute `0x8006819C` at the ensuing index-35 invocation.
+

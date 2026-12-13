@@ -5446,3 +5446,14 @@ The previous open item concerning the writer of `0x8006BCA8` is closed by the or
 - **Confirmed:** this state-0 handler is called by the same 42-state dispatcher used in the `0x80019B7C` wait loop. After it writes state 35, the next loop iteration passes through `0x8001E094` (nonzero state early exit) and dispatches index 35; table index 35 points via `0x8001C514` to Resource-1 `0x8007858C`.
 - **Open:** full earlier guards and runtime production of bits 0x10 / 0x1000; whether the branch is reached for the actual start sequence; exact SP when the dynamic state-35 entry calls 0x7858C. Prior C-relative bank aliases remain withdrawn pending that stack trace.
 
+
+
+## 2026-12-13 follow-up correction — C-relative P1 bank anchor reinstated for the conditional index-35 path
+
+- **Confirmed stack path:** C is SP immediately before `0x80019050 → 0x80019B7C`. The wait-loop SP is C−0x20; dispatcher `0x8001C480` SP is C−0x38; state-0 thunk `0x8001C4C4` calls `0x8001AF04` with that dispatcher frame, and `0x8001AF04` uses an additional 0x20-byte frame (SP=C−0x58).
+- When `0x8001AF04` writes state35 at `0x8001AFCC`, its frame and dispatcher frame unwind. On the next wait-loop iteration the dispatcher is again at SP=C−0x38; index35 enters thunk `0x8001C514`, which calls `0x8007858C`. The handler subtracts 0x1000, giving **handlerSP=C−0x1038**.
+- Consequently, on this conditional path, bank0/bank1 bases are C−0x300/C−0x1C0; their first CBA/TPAGE positions are C−0x2F2/C−0x2EA and C−0x1B2/C−0x1AA respectively. This reinstates those C-relative geometries specifically for the newly proven index-35 route.
+- **Still intermediate:** 1965C register-save overlaps, Resource477/ID8 input-tail bytes, and queued LoadImage `0x80041F28` store are valid geometric overlaps with the candidate bank fields, but do not establish final values. Shared selector `0x8006819C`, the LoadImage polling condition, order of nested reloads and P1 helper emission still need to be established.
+- The previous checkpoint’s blanket withdrawal of C-relative bank geometry is superseded. The dispatcher index correction remains: state index35 (not 7) invokes `0x8007858C`.
+- Next: prove the full preconditions/producer for `0x8001AF04`’s state35 branch and determine selector `0x8006819C` at the subsequent index-35 handler entry.
+
