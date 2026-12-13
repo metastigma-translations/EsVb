@@ -440,3 +440,17 @@ Both callbacks can therefore re-enter `0x800926C8`; that function unconditionall
 **Current conclusion:** the direct initializers are conclusively attached to shared event CTX and set its bias to 1 in the two setup paths. The two additional registered callbacks have bounded direct CFGs and do not directly write CTX+0x2A; their only direct callee is event updater `0x800926C8`, whose slot setup does not re-run the bias initializer. This closes those callback bodies' direct writer paths, not every possible indirect alias in every overlay.
 
 Next: inspect other child records on CTX, verify the remaining callback `0x8008F40C` direct CFG similarly, and audit Resource-1 stores with a proven base alias to CTX. Then establish whether any of these updates can run between `0x8001942C` and a particular `0x8001EDF4` glyph call. No EXE, EPICA, user font or translation file changed.
+
+## 2026-12-13 callback 0x8008F40C boundary correction — internal entry in larger function 0x8008DB4C
+
+A full-range disassembly check shows that the callback pointer `0x8008F40C` is an **internal continuation address**, not a standalone function entry with its own local prologue/epilogue.
+
+- The containing Resource-1 function begins at `0x8008DB4C`.
+- Prologue at `0x8008DB4C–0x8008DB78` allocates `0x30) bytes of stack, saves `$ra` at `sp+0x2C), and saves `$s0–$s6` in the same frame.
+- The function loads the event/stage selector from `*( *(0x80066628)+0x1380 )` into `$s20` at `0x8008DB7C–0x8008DB84`.
+- The registered callback address `0x8008F40C` lies inside this function's later state-selection code. It does not execute the `0x8008DB4C` prologue when entered directly.
+- The shared epilogue at `0x800924EC–0x80092514` restores the saved `$ra`, `$s0–$s6`, pops the 0x30-byte frame, and returns with `jr $ra` at `0x80092510`.
+
+**Correction to scope:** prior callback scans which stopped around `0x8008F800` inspected only part of the containing function. They are not a complete direct-control-flow proof for callback `0x8008F40C`. The current callback's complete containing function must be analyzed through the common epilogue `0x80092510`, while accounting for the internal-entry register/stack contract. Do not treat the prologue at `0x8008DB4C` as executed by the callback itself.
+
+Next: reconstruct the full direct-flow graph from callback entry `0x8008F40C` through the common exit `0x80092510`; classify every call, direct store, and state-dependent branch reachable from this internal entry. Only then bound its possible effects on shared event CTX. No binaries or user assets modified.

@@ -10298,3 +10298,10 @@ Source: original PS-X EXE SHA-256 c36a188db515e05cbd86a70b61e787276edfdbcc234e57
 - Callback `0x80087B68) connected CFG: `0x80087ABC–0x8008A14C`, direct stores at offsets +0x1258/+0x1550/+0x154A/+0x153C/+0x1536; one direct call 0x800926C8 at 0x8A13C; returns at 0x8A14C. Neither body has a direct +0x2A/+0x1456 store.
 - Both call 0x926C8, which calls 0x927B8, but 0x927B8 does not call 0x1942C; slot setup does not re-write the bias.
 - Next: bound 0x8008F40C continuation, enumerate remaining callbacks and alias-aware stores; then determine ordering relative to actual glyph rendering. No game/font data changed.
+
+## 2026-12-13 correction — callback 0x8008F40C is internal to function 0x8008DB4C
+
+- The callback target `0x8008F40C` is not a standalone function entry. It lies inside Resource-1 function `0x8008DB4C`.
+- Containing prologue `0x8008DB4C–0x8008DB78` allocates 0x30 bytes and saves RA/s0–s6; selector at state+0x1380 becomes $s20. Callback address lies later and does not execute that prologue.
+- Common epilogue `0x800924EC–0x80092514` restores the frame and returns at 0x80092510.
+- Previous limited inspection of the callback code to around 0x8F800 is not a complete CFG. Continue from 0x8008F40C to shared exit 0x80092510; determine how the active frame/register context is guaranteed.

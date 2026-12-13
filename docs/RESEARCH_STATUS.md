@@ -5953,3 +5953,8 @@ The previous open item concerning the writer of `0x8006BCA8` is closed by the or
 - Callback `0x8008D69C` has connected direct CFG 0x8008D3B0–0x8008DB44; writes state+0x1258, calls 0x926C8 twice, returns. Callback `0x80087B68` has connected direct CFG 0x80087ABC–0x8008A14C; writes state fields +0x1258/+0x1550/+0x154A/+0x153C/+0x1536, calls 0x926C8 once, returns.
 - Neither callback directly writes CTX+0x2A. Their call to 0x926C8 enters 0x927B8 slot setup, which does not re-run 0x1942C.
 - This closes those direct callback-body paths, not every possible alias/indirect write. See technical note.
+
+## 2026-12-13 callback 0x8008F40C boundary correction
+
+- `0x8008F40C` is an internal entry in Resource-1 function `0x8008DB4C`, not a standalone function. Prologue at 0x8DB4C saves a 0x30-byte frame; common epilogue at 0x92510 restores it.
+- Earlier partial inspection up to 0x8F800 is incomplete for this callback. Need reconstruct direct-flow and call/store effects through 0x92510 before making any conclusion about event-CTX writers.
