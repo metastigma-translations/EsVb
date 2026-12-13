@@ -1491,3 +1491,21 @@ This separates three effects:
 3. Update pacing: event-object+0x16, conditionally loaded from event+0x10 and decremented; nonzero post-decrement skips parser execution for that invocation.
 
 The counter's exact high-level semantic name remains open; “pause/cooldown” is a behavioural description of the early-return effect, not an assigned game variable name. No executable, overlay, EPICA, text, translation, font BMP, atlas, or user metrics data changed.
+
+
+## 2026-12-14 child-record +0x12 writer candidate 0x8008690C excluded by descriptor-root identity
+
+A real writer of a child-record +0x12 field was inspected as a candidate for the selected Resource120 child record. It is not a proven writer to that event child.
+
+- Helper `0x8008690C` receives a descriptor pointer in `a1), copies it to `a3) at entry, and selects a 0x40-stride child record using the index in halfword `descriptor+0x00` and the child-array pointer at `descriptor+0x38`.
+- At `0x80086958–0x8008695C`, it writes zero to selected child-record+0x10 and +0x12. It also initializes selected child fields +0x08/+0x0A/+0x1C/+0x1E and other descriptor metadata.
+- Its only two direct JAL callers are `0x8006D2D8` and `0x8006D2F0`. In their containing Resource-1 setup function, `0x8006CD00` sets `s1=a0); the caller entry at `0x8006D1A0` computes `s1 = *(0x800A8398) + 0x240` at `0x8006D1E0`, then both calls pass `a1=s1`.
+- The Resource120 event text context is separately `CTX=*(0x80066628)+0x142C`; its selected child array is `CTX+0x38`. The two `0x8690C` callers pass descriptor `state+0x240`, not the Resource120 CTX. No pointer transfer alias between these descriptors is established.
+
+**Bounded exclusion:** `0x8008690C` is a real initializer of child-record+0x12, but for the descriptor-rooted child array at `state+0x240). It does not explain the value of child+0x12 for the selected Resource120 event object.
+
+This confirms only those two direct callers. It is not a global alias proof for every dynamic/indirect call to the helper; no such Resource120 call was identified in the current direct-call graph.
+
+**Next boundary:** the direct Resource120-specific producer of child+0x12 has not been independently identified outside the already user-reviewed `0x800205A8–0x8002077C` range. Do not re-disassemble that range or infer that the different descriptor's zero store applies to Resource120. Preserve the exact comparison and field-base distinction.
+
+No executable or game/user asset was modified.
