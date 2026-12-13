@@ -4171,3 +4171,30 @@ The three direct callees used by the state-35 overlay save/restore path have bee
 **Confirmed boundary:** the direct helper tree beneath `0x80077170 → 0x80077370` has no further hidden call descendants through these three functions. The examined helpers modify descriptor/record/list data rather than `0x8006819C) directly.
 
 **Open:** `0x8001FE88) and `0x800205E0) perform pointer-based writes; their caller-provided descriptor/list pointers have not been proven disjoint from every possible global alias. This is a bounded “no direct selector reference/no further calls” result, not a universal proof against a maliciously aliased pointer.
+
+## 2026-12-13 checkpoint — state-40 readiness timer lasts exactly 32 dispatcher calls
+
+### Initialization on the 0x80017098 setup path
+
+- At boot `0x80017678–0x80017684`, caller sets `a0=2), `a1=8), then calls `0x800137B4`; delay-slot at `0x80017688` writes state `0x28) (40) to `G+0x16C`.
+- `0x800137B4` writes:
+  - `0x80063A4E = a1 = 8` at `0x800137C8);
+  - `0x80063A4C = 0x00FF` at `0x800137D0);
+  - `0x80063A50 = a0 = 2` at `0x800137EC).
+- The bit `0x0002` in `0x80063A50` selects the signed-counter return path in `0x8001383C` (test at `0x80013888)); with this call's value 2, the function returns the current signed `0x80063A4C` halfword.
+
+### Countdown and dispatcher behavior
+
+- State-40 table handler `0x8001C620` calls `0x8001383C`. If it returns nonzero, the handler returns without changing state. When it returns zero, the handler clears `G+0x16C` at `0x8001C638`.
+- `0x8001383C` subtracts `0x80063A4E` from `0x80063A4C` and stores the result at `0x8001386C`. If the signed result is negative, it clamps the stored counter to zero at `0x8001387C`.
+- Starting at 255 with decrement 8:
+  - after 31 calls, the value is 7 (nonzero), so state 40 remains active;
+  - on call 32, 7−8 is negative, so the value clamps to 0; `0x8001383C` returns 0 and `0x8001C620` clears state 40.
+- While state remains 40, `0x8001E094` sees `G+0x16C != 0` at `0x8001E0A8) and branches directly to its epilogue at `0x8001E1E8`. It therefore does not take any of its state-0 → state-41 transition branches during the countdown.
+- Direct-store census of these three globals in the EXE: initialization writes at `0x800137C8/137D0/137EC`; countdown update/clamp at `0x8001386C/1387C`. No additional direct constant-address writer was found in the inspected boot image.
+
+### Selector-count boundary
+
+- If the state-35 transition later succeeds through the 40→0→35 route, the 32 state-40 dispatcher calls themselves are now a fixed, proven count.
+- This does **not** yet give the complete selector parity: a normal `0x80012D80` pass toggles once, and the wait loop may invoke it once after each incomplete dispatcher iteration; the initial call at `0x80019BEC` also toggles once. The number of completed `0x80019CE8` refreshes and any invocation of `0x80013B18`/other toggle wrappers must still be bounded before assigning the selector at index-35 handler entry.
+

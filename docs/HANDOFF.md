@@ -9827,3 +9827,13 @@ Local full-original integration was also rerun: one variable-length ID482 string
 - Define C as SP immediately before JAL at 0x80029050. Relative stack calculations remain: 19B7C SP=C−0x20; dispatcher SP=C−0x38; index35 handler SP=C−0x1038; candidate bank bases C−0x300/C−0x1C0. The VA correction does not change those deltas.
 - Next: use current corrected C definition; continue exact wait-loop counter and selector parity analysis. Do not mix .text offsets with runtime VAs elsewhere.
 
+
+
+## 2026-12-13 handoff — exact 32-call state-40 countdown established
+
+- Verified parent `main`: 272d47e920328c8d1355604c8e991699386fff9f.
+- At 0x80017684, 0x80017098 calls 0x800137B4 with a0=2,a1=8; delay slot 17688 sets state40. 137B4 writes 3A4E=8, 3A4C=0xFF, 3A50=2.
+- Handler 1C620 calls 1383C; it subtracts 8, clamps negative to zero, and returns signed 3A4C because 3A50.bit1 is set. Nonzero keeps state40; zero clears it at 1C638. Exact lifecycle: 31 calls -> 7; call 32 -> clamp −1 to0 and clear state40.
+- 1E094 sees nonzero state40 at E0A8 and returns early, so it cannot change the state during those 32 countdown calls.
+- Next: determine how many 19CE8/12D80 refresh passes complete before the successful state0→35 dispatch; inspect 12E94 queue 63A10 registration to rule in/out any 13B18 callback; then calculate selector parity.
+

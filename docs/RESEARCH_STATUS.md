@@ -5537,3 +5537,14 @@ The previous open item concerning the writer of `0x8006BCA8` is closed by the or
 - Relative SP arithmetic remains unchanged because the caller frame size and pre-call SP anchor are the same: wait-loop SP=C−0x20; dispatcher SP=C−0x38; dynamic state-35 handler SP=C−0x1038; candidate banks at C−0x300/C−0x1C0. This corrects VAs only, not the relative offsets.
 - This supersedes older address labels 0x80018F2C/0x80019050 in this one call-chain context; other uses of those numeric addresses elsewhere must be assessed independently.
 
+
+
+## 2026-12-13 checkpoint — state-40 countdown is initialized to 255 and ends after exactly 32 dispatches
+
+- **Confirmed setup:** `0x80017098` path sets `a0=2,a1=8` for `0x800137B4` at `0x80017684`; delay slot `0x80017688` stores state40 (0x28) to G+0x16C.
+- `0x800137B4` sets `0x80063A4E=8`, `0x80063A4C=255), and `0x80063A50=2`.
+- `0x8001383C` subtracts 8 from 3A4C on each call, clamps below-zero results to zero, and because 3A50.bit1 is set returns signed 3A4C.
+- State40 handler `0x8001C620` preserves state while the result is nonzero and clears G+0x16C when it reaches zero. Thus 31 dispatches leave 7; dispatch 32 clamps −1 to 0 and clears state40.
+- While state40 is nonzero, `0x8001E094` branches to its epilogue immediately and cannot take its state-0→41 transitions.
+- **Open:** full toggle parity still depends on the number of completed 12D80 refreshes after those dispatches and on any actual 13B18 callback invocation before the index-35 handler. No final bank choice inferred yet.
+
