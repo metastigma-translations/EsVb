@@ -5506,3 +5506,14 @@ The previous open item concerning the writer of `0x8006BCA8` is closed by the or
 - The state-35 branch later requires this same bit to be set at 1AF88. Therefore any successful state-35 transition necessarily bypasses the rest of 1A214’s body; it only performs this check and returns. 80F10 still executes afterwards.
 - Next: characterize 77170/77370 effects and the wait-loop toggle parity; avoid re-auditing 1A214’s skipped body.
 
+
+
+## 2026-12-13 checkpoint — state-35 pre/post helpers save and restore state/slot metadata, not selector directly
+
+- **Confirmed:** `0x80077170` maps descriptor index to slot `G+0x21E8+0x84*i`; it checks slot marker `+0x2C0), saves `G+0x16C/+0x170` at slot `+0x2C4/+0x2C6), sets marker=1, temporarily sets global state=8 and selection=`descriptor[+8]`, then calls `0x800774AC(0)`. Its optional nested `774AC(1)` branch only applies when the prior global state was already 8 and a slot-specific count check passes.
+- **Confirmed:** AF04 invokes `0x80077370` with `a1=0`. That function loops slot records via `0x800205E0), restores `G+0x16C/+0x170` from slot `+0x2C4/+0x2C6`, marks slot `+0x2C0=3), then exits. The later `a1==1` recursive/extra branch is not taken on AF04's call.
+- **Confirmed:** `0x800774AC` walks the slot's descriptors and calls `0x80020814`; the base helper writes a calculated halfword to `*(G+0x142C+0x38)+0x14). The overlay helper writes slot `+0x21F0) as 0x80 (mode0) or 0x40 (mode1).
+- Direct bodies of `77170/77370/774AC/20814` have no direct read/write of `0x8006819C). Their visible purpose on this AF04 path is temporary state/selection plus per-slot metadata.
+- **Open:** indirect effects of callees `0x8001FE88`, `0x800206C0), and `0x800205E0` remain unreviewed; do not conclude the full call tree is selector-neutral yet.
+- Next: inspect those three callees and their data/write targets, then resume selector parity from 0x80017974 through the actual wait-loop branch.
+

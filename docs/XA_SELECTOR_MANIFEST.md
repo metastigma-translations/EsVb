@@ -4111,3 +4111,33 @@ The earlier helper calls at `0x8001A214` and `0x80080F10` are part of the guarde
 - The later state-35 condition requires exactly that same `G+0x3AA8.bit4` to be set at `0x8001AF88). Thus every execution that passes the current-state bit test for state35 also takes the early-return branch in `0x8001A214`.
 - **Confirmed consequence:** on the successful state-35 path, `0x8001A214` contributes only its entry check and early return; its large body does not run. The subsequent `0x80080F10` accessor still executes.
 
+
+
+### Confirmed effects of the 0x80077170 → 0x80077370 state-35 side-effect pair
+
+The two calls made by `0x8001AF04` are not selector toggles. They temporarily install and then restore an overlay object/state selection.
+
+#### 0x80077170
+
+- It receives the selected overlay descriptor in `a0`; reads its halfword at `+8` as the object index; computes the slot at `G+0x21E8+0x84*object_index`.
+- If slot marker `+0x2C0` is already nonzero, it exits without installing another state.
+- It saves the prior global state halfword `G+0x16C` and selection halfword `G+0x170` into slot fields `+0x2C4/+0x2C6).
+- It sets slot `+0x2C0=1`, writes temporary global state `G+0x16C=8`, and sets `G+0x170` to descriptor halfword `+8`.
+- It calls `0x800774AC(0)` to populate/update the per-slot geometry records. A separate nested `0x800774AC(1)` call is conditional on the prior global state already being 8 and a slot-specific count check.
+
+#### 0x80077370 on the actual AF04 path
+
+- AF04 calls `0x80077370` at `0x8001AFBC` with `a1=0`.
+- It locates the same 0x84-byte slot, loops over its descriptor records, and calls `0x800205E0` for each per-record operation.
+- It then restores `G+0x16C` from slot `+0x2C4`, restores `G+0x170` from slot `+0x2C6`, and writes `3` to slot marker `+0x2C0`.
+- Because AF04 passes `a1=0`, `0x80077370` branches to its epilogue at `0x80077488`; the later `a1==1` path that can call `0x80077370(1)` or `0x800774AC(0)` is not executed.
+
+#### 0x800774AC / base helper 0x80020814
+
+- `0x800774AC` walks the selected slot's descriptor count and calls base helper `0x80020814` with mode 0 or 1, each tuple's halfword at `slot_descriptor+0x24B2`, and pointer `G+0x142C).
+- `0x80020814` computes a fixed-point value from the mode and tuple halfword and stores it at `*(G+0x142C+0x38)+0x14`. The caller then writes `0x80` (mode0) or `0x40` (mode1) to slot field `+0x21F0`.
+- The inspected bodies of `0x80077170`, `0x80077370`, `0x800774AC`, and `0x80020814` contain no direct access to selector global `0x8006819C).
+
+**Confirmed boundary:** this pair temporarily changes/restores the main object's state/selection fields and per-slot geometry metadata; it is not itself a direct writer of `0x8006819C).
+
+**Open:** callees `0x8001FE88` (called from 77170), `0x800206C0` (called from 77170), and `0x800205E0` (called from 77370) have not yet been audited for indirect/secondary effects on selector or the state-35 preconditions.

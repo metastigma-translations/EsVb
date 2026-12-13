@@ -9795,3 +9795,14 @@ Local full-original integration was also rerun: one variable-length ID482 string
 - AF04 calls 1A214, whose entry checks `G+0x3AA8.bit4` and branches to epilogue 1A644 when set. The later state35 trigger requires that same bit, so a successful state35 route always fast-returns from 1A214. Its main body is not executed. 80F10 still follows.
 - Next: analyze resource-1 overlay 77170/77370 (including 774AC) for the transient state8/snapshot restore, then determine whether any calls affect selector or only object/state metadata. Continue parity calculation from initial 12D80 and 19CE8 loop passes.
 
+
+
+## 2026-12-13 handoff — 77170/77370 restore object state, not the bank selector directly
+
+- Verified parent `main`: 40164bdc02de82530cc5a257c032abe0d09d4294.
+- AF04 calls 77170 then 77370(a1=0). 77170 saves G+16C/+170 into selected slot +2C4/+2C6, marks +2C0=1, temporarily sets state=8 and selection=descriptor+8, then calls 774AC(0).
+- 77370(a1=0) runs per-slot descriptor operations through 205E0, restores G+16C/+170 from the saved fields, marks +2C0=3, and exits before its a1==1 extra branch.
+- 774AC calls base 20814 per tuple; 20814 stores a computed halfword at (*(G+142C+38))+14. Slot +21F0 is written 0x80 (mode0) or 0x40 (mode1).
+- No direct selector global 6819C access in the bodies of 77170/77370/774AC/20814.
+- Next: audit callees 1FE88, 206C0 and 205E0 for indirect selector/state side effects. Then complete wait-loop toggle parity; avoid redoing the direct function body analysis.
+
