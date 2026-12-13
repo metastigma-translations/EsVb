@@ -10436,3 +10436,9 @@ Source: original PS-X EXE SHA-256 c36a188db515e05cbd86a70b61e787276edfdbcc234e57
 - The three corrected low addresses have their own function prologues/epilogues; 0x80076FD4 remains a standalone function. The earlier callback analyses of 0x8008F40C / 0x8008D69C / 0x80087B68 are not analyses of these registered targets; retract the corresponding S21/frame mismatch for the 0x7F56C registration.
 - Full exact instruction locations and function-boundary verification are in docs/RESOURCE120_MESSAGE_BLOCK_ANALYSIS_2026-12-13.md. This corrects pointer arithmetic only; no allocator/dispatcher/gate replay and no game assets changed.
 - Next: use the corrected callback targets for any further context-side-effect conclusions; do not treat 8xxxx internal continuation analyses as callback behavior without an independent pointer reference.
+
+## 2026-12-13 corrected callback 0x80077B68 direct path
+
+- 0x800786BC registers 0x80077B68 (not 0x80087B68). This target has its own 0x30-byte function frame and returns at 0x80077D2C.
+- It saves the callback user-data pointer supplied from caller sp+0xD18 and calls Resource-7 ASCII renderer 0x80081060 at 0x80077CB0; that renderer is the fixed-six-pixel ID7 path, distinct from Resource120 CP932 event strings through 0x8001F1CC.
+- The callback itself does not form CTX=G+0x142C or directly call the CP932 parser / write the event glyph-bias field. Full details in RESOURCE120 technical analysis note.

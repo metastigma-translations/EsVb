@@ -6069,3 +6069,9 @@ The callback addresses created at the five known setter sites are:
 - 0x80077284 → 0x80076FD4 (unchanged).
 
 Reason: ADDIU sign-extends the low 16-bit immediate. Function prologues/epilogues are confirmed at 0x80077B68, 0x8007D69C, 0x8007F40C and 0x80076FD4. Withdraw the earlier S21/stack ABI mismatch for the registered 0x7F56C target: that target is 0x8007F40C, a standalone function. Full evidence and correction of all three prior high-address labels are in RESOURCE120 technical analysis note.
+
+## 2026-12-13 corrected 0x800786BC callback path
+
+- The exact callback target is 0x80077B68, a standalone 0x30-byte-frame function, not 0x80087B68.
+- It uses the registered stack-buffer user data and calls Resource-7 ASCII renderer 0x80081060; this is separate from Resource120's CP932/ID5 text path.
+- No direct CTX=G+0x142C formation, CP932 parser call or event glyph-bias store in the callback body. See Resource120 technical note for bounds.

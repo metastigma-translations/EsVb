@@ -945,3 +945,23 @@ Therefore the prior CFG/effect/ABI analyses of 0x8008F40C, 0x8008D69C and 0x8008
 The callback-address map is now corrected at the source. This does not re-audit the already user-reviewed callback-list allocator/dispatcher or activation gates; it corrects only the callback pointer values produced by the five setter callsites.
 
 No game binary, EPICA resource, text, translations, font BMP, atlas, metrics CSV or executable was modified.
+
+
+## 2026-12-13 corrected callback 0x80077B68 — user-data callback invokes the Resource-7 ASCII renderer
+
+The actual target produced by setter site 0x800786BC is 0x80077B68 (LUI 0x8007 + ADDIU +0x7B68), not the internal continuation at 0x80087B68.
+
+The corrected target has a normal function entry and return:
+
+- 0x80077B68 allocates a 0x30-byte frame, saves ra and the callee-saved registers it uses, and loads global state G from 0x80066628.
+- It reads state halfword G+0x3854 and object pointer G+0x1384. Its branch at 0x80077B9C selects the object/packet preparation path when the state value is 4; the delay slot moves incoming a0 to s20, preserving the registered user-data pointer.
+- In the loop, it uses the caller-supplied user-data buffer (the value registered from sp+0xD18 at 0x800786A8) and calls the known Resource-1 routine 0x80081060 at 0x80077CB0. It then calls 0x80081670 at 0x80077CC8 and reaches the common object-record tail, including 0x80016448.
+- The function restores its saved registers, releases its own 0x30-byte frame and returns through 0x80077D2C.
+
+The call at 0x80077CB0 reaches the already documented Resource-7 ASCII rendering path at 0x80081060. That path uses the Resource-7 ASCII atlas and fixed six-pixel pen step; it is not the CP932 event-message parser 0x8001F1CC used by Resource120 strings.
+
+Within this callback body, no CTX = G+0x142C pointer is formed, no direct call to 0x8001F1CC is made, and no direct store to the event text context glyph-bias field is present. The callback is a separate user-data-driven Resource-7 ASCII/object update path attached as a child callback to the shared context; its execution does not change the already proved Resource120 → ID5 CP932 message path.
+
+**Evidence boundary:** this confirms the callback's entry, user-data use, direct Resource-7 renderer call and return frame. It does not assign semantic names to its user-data buffer or object-record fields, and it does not claim all indirect effects of 0x80081670/0x80016448 are globally inert.
+
+No game binary, EPICA payload, text, translation, font BMP, atlas, metrics CSV or executable was modified.
