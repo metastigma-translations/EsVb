@@ -5785,3 +5785,12 @@ The previous open item concerning the writer of `0x8006BCA8` is closed by the or
 - Direct callers of I_MASK helper 0x800422AC are 0x80032F7C, 0x80033024, 0x80033178, 0x800331EC, 0x80033378, 0x80033430, 0x80033544, 0x80033784, 0x80033800. None belongs to the pre-wait chain 0x80012D80 → 0x80041F10 → 0x80042088; queue 0x80063A10 is dispatched only after the wait.
 - A full-image MTC0-to-Status scan found only 0x80038F00, which sets COP2 enable; no explicit Status write clearing global CPU interrupt enable was found in the wait path.
 - Thus successful VBlank counter completion is supported by static setup and mask evidence. It is not unbounded: 0x80042088 has an 0x8000-iteration timeout. The 34/35 relative helper-call count applies to normal successful waits; timeout/late-IRQ fallback remains open.
+
+
+## 2026-12-13 font-build correction — ASCII-space advance remains CSV-controlled
+
+- **Confirmed:** the failed build supplied ASCII space as lookup 658 → GID 437 with `advance_px=3`. In `tools/font/apply_ru_font.py`, `patch_marker_slots()` incorrectly compared the full tuple against `(658, 437, 2)`, despite `load_marker_slots()` accepting the configured advance as a valid unsigned-byte value and the write path storing `row["advance_px"]`.
+- **Root cause:** the marker-stage validation contradicted the CSV-driven metric design and rejected a valid configured value before the ID5 overlay was written.
+- **Correction:** validate only the invariant lookup/GID pair (658 → 437); preserve the advance from the supplied metrics CSV. The tracked default metrics row is set to 3 px. Regression test updated to assert the 3 px configuration.
+- **Scope:** font patcher, its regression test and documentation only. No BMP pixels, glyph artwork, EPICA resources, EXE, text dumps or translation data changed.
+- **Validation:** pending the proportional-font GitHub Actions workflow.

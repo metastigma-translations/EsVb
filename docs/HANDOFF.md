@@ -10097,3 +10097,13 @@ Source: original PS-X EXE SHA-256 c36a188db515e05cbd86a70b61e787276edfdbcc234e57
 - On normal successful wait completion, dispatcher 0x80042918 increments 0x80062EE4, then wrapper 0x80047704 calls 0x80013B18 before returning to the polling mainline. ABC is still 1; callback toggles via 0x800345F0 and clears ABC at 0x80013B40. Mainline then skips 0x80012DE0.
 - 0x80042088 is bounded by an 0x8000-iteration timeout. If that poll times out before a qualifying IRQ0, the mainline may still see ABC=1 and take its own toggle branch; a late IRQ can interact with that fallback. Therefore the 34/35 selector-helper count is established for normal successful counter waits, not for timeout/late-IRQ behavior.
 - Relative normal-path count: 33/34 refresh passes by state-35 write/first handler entry, plus one pre-loop selector-helper call at 0x80017548 → 0x80016144 → 0x80016208 = 34/35 calls. The absolute starting selector bit remains unspecified.
+
+
+## 2026-12-13 font-build handoff — ASCII-space advance validation
+
+- Verified parent `main`: `37da91b70f249b4aaeaf379405d9a7e5d694a7f3`.
+- User's failed invocation supplied `lookup 658 → GID 437, advance 3`; this is the intended metrics row and must not be rewritten to 2.
+- Confirmed code defect: `patch_marker_slots()` hardcoded advance 2 in its validation tuple, while `load_marker_slots()` permits configured advances 1–255 and the patch step writes the CSV value.
+- Fix: assert only lookup 658 and GID 437; take `advance_px` exclusively from the metrics row. Tracked default row and regression expectation are 3.
+- No BMP, glyph, EPICA, EXE, text or translation data was changed.
+- Next: verify the proportional-font tests on GitHub Actions, record the resulting commit SHA here, then check whether the build-kit packaging workflow needs a refreshed artifact.

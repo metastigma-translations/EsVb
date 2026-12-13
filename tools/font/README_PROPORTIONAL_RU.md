@@ -107,7 +107,7 @@ All BAT files resolve repository paths from their own location, so they can be l
 
 ## ASCII space alias and punctuation marker glyphs
 
-The ordinary ASCII space is encoded by the text tools as custom CP932 alias `84 9F` (lookup 658). It maps to **GID 437**, with `advance_px=2`. The patcher copies the all-zero 12×13 bitmap from the explicitly designated blank cell in `RU_88_GLYPHS_EDITED.bmp`: the U+3000 row in `RU_CP932_punctuation_map.csv`, **row 6 / column 0**. It validates that the marked cell is empty before clearing GID 437.
+The ordinary ASCII space is encoded by the text tools as custom CP932 alias `84 9F` (lookup 658). It maps to **GID 437**. Its pen advance is read from the ASCII-space row in `RU_CP932_88_metrics.csv` (the tracked default is **3 px**); the patcher must not hardcode this value. The accepted range is 1–255, like the other marker advances. The patcher copies the all-zero 12×13 bitmap from the explicitly designated blank cell in `RU_88_GLYPHS_EDITED.bmp`: the U+3000 row in `RU_CP932_punctuation_map.csv`, **row 6 / column 0**. It validates that the marked cell is empty before clearing GID 437.
 
 Do not redirect ASCII space to GID 0: GID 0 contains visible artwork. The original GID 437 bitmap is deliberately replaced with the blank cell because the marker table already reserves GID 437 for ASCII space. This does not append another glyph or move the ID5 metric/secondary sections; ID5 remains `0xEF40`, with the existing header offsets unchanged.
 

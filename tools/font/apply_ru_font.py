@@ -202,9 +202,12 @@ def patch_marker_slots(font: bytes, rows, pixels, punctuation_rows):
         raise ValueError("Expected one ASCII-space marker and one designated U+3000 blank BMP cell.")
     space_marker = space_markers[0]
     space_source = space_sources[0]
-    if (int(space_marker["lookup_index"]), int(space_marker["target_glyph_id"]),
-            int(space_marker["advance_px"])) != (MARKER_SLOT_START, MARKER_SPACE_GLYPH_ID, 2):
-        raise ValueError("ASCII space must map lookup 658 to GID 437 with advance 2.")
+    if (int(space_marker["lookup_index"]), int(space_marker["target_glyph_id"])) != (
+            MARKER_SLOT_START, MARKER_SPACE_GLYPH_ID
+    ):
+        raise ValueError("ASCII space must map lookup 658 to GID 437.")
+    # Keep advance_px entirely data-driven: load_marker_slots() validates its
+    # byte range, and the marker write below copies the configured CSV value.
     if (int(space_source["lookup_index"]), int(space_source["target_glyph_id"]),
             int(space_source["sheet_row"]), int(space_source["sheet_col"])) != (0, 0, 6, 0):
         raise ValueError("ASCII space must use the marked empty BMP cell at row 6 / column 0.")

@@ -108,7 +108,7 @@ class ProportionalRussianFontTests(unittest.TestCase):
         self.assertEqual(
             (int(by_char[" "]["lookup_index"]), int(by_char[" "]["target_glyph_id"]),
              int(by_char[" "]["advance_px"])),
-            (658, 437, 2),
+            (658, 437, 3),
         )
         self.assertEqual(
             (int(by_char["!"]["lookup_index"]), int(by_char["!"]["target_glyph_id"])),
