@@ -5849,3 +5849,11 @@ The previous open item concerning the writer of `0x8006BCA8` is closed by the or
 - **Open:** preamble structure, event/control bytes after strings, all message boundaries, consumer, renderer and pen-advance source. Do not equate this fact with proof of rendering path.
 - Detailed bytes and evidence boundary: `docs/RESOURCE120_MESSAGE_BLOCK_ANALYSIS_2026-12-13.md`.
 - No game, text, font, atlas or translation data changed; aggregate remains 75.5%, VAB/SEQ 70.8%.
+
+## 2026-12-13 — Resource 120 event-bank layout confirmed
+
+- Header `00 04 00 E6`: marker `0x0004), BE16 table base `0x00E6`; table-size word `0x0080), 64 BE16 relative pointers. Record data begins at `+0x166`.
+- Original ID120 parsed as 20 editable, 42 empty, 2 locked blocks; a no-op rebuild is byte-identical across the entire 1,414-byte payload.
+- Corrected earlier wording: `+0x1B1` is inside block 2, after the speaker `帝国兵２\\r\\n「`, not the first message start. See `docs/RESOURCE120_MESSAGE_BLOCK_ANALYSIS_2026-12-13.md` for exact ranges and bytes.
+- Three-byte prefixes remain opaque. The parser does not identify their runtime meanings or the renderer/advance path. Next: find runtime consumer of event records and exact X-advance operation.
+- No game resources, EXE, translation text, BMP or metrics CSV changed. Aggregate 75.5%; VAB/SEQ 70.8% unchanged.

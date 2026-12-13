@@ -10163,3 +10163,11 @@ Source: original PS-X EXE SHA-256 c36a188db515e05cbd86a70b61e787276edfdbcc234e57
 - This confirms exact message bytes and its resource location only. The preamble, following control bytes, event grammar, runtime consumer, renderer and horizontal pen increment remain open. No meaning is assigned to `00 00 01 01`.
 - Canonical technical checkpoint: `docs/RESOURCE120_MESSAGE_BLOCK_ANALYSIS_2026-12-13.md`.
 - **Next:** map ID120's preamble and successive strings/control records against the raw payload; then find the runtime loader/consumer in the original executable and overlays. Follow the actual call chain until the X-advance instruction is identified. Keep this analysis-only; do not change EXE, BMP, metrics or resource bytes.
+
+## Interpretation checkpoint — ID120 is a verified 64-entry event block bank
+
+- Exact original-payload parse: header marker `0x0004`, BE16 table base `0x00E6`, table-size `0x0080`, 64 BE16 relative entries. Block records start at resource offset `0x166`.
+- Parser results: 20 editable, 42 empty, 2 locked. Locked: block 9 (unterminated) and block 63 (single-NUL anomaly). The complete no-op builder output equals the 1,414-byte original payload byte-for-byte.
+- First four record ranges/prefixes/text and the correction that `+0x1B1` is a substring inside block 2 are recorded in `docs/RESOURCE120_MESSAGE_BLOCK_ANALYSIS_2026-12-13.md`.
+- **Semantic limit:** the three bytes before each CP932 text are still treated as opaque prefix metadata. No semantics are assigned to individual prefix bytes. The event block parser establishes storage layout, not the in-game draw routine or spacing.
+- **Next:** trace how the event-bank block index and its three-byte prefix are consumed at runtime, identify the renderer call and the exact X/pen update. Keep the 2-byte pointer table and runtime event record distinct. Analysis-only; no binary/text/font changes.

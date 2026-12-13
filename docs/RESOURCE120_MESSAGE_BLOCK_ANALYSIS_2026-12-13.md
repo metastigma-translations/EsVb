@@ -15,15 +15,31 @@ The EPICA directory consists of 8-byte little-endian pairs `(offset,size)`. For 
 
 This also agrees with the repository extractor's directory parser (`tools/epica/epica_tool.py::EpicaContainer`, `struct.unpack_from("<II", ...)`). ID120 has no outer LZSS preset in `BUILTIN_SPECS`, so the outer unpacker preserves its stored payload byte-for-byte. This is only an outer-container classification; it does not assert that the resource has no internal command/event structure.
 
-## First exact message bytes
+## Confirmed event-bank layout and first records
 
-At resource-relative offset `+0x1B1` (absolute EPICA file offset `0x4B91B1`) the payload contains this 44-byte NUL-terminated CP932 string:
+The parser source `jp_text_tool.py::parse_event_be16_bank()` was inspected and applied read-only to the exact original ID120 payload. It checks the header marker, pointer-table bounds, monotonic relative offsets, record bounds, three-byte per-block prefixes, NUL-terminated CP932 text, and retains malformed records as locked raw blocks.
 
-- bytes: `82 B1 82 CC 91 BA 82 C9 91 7A 8B 40 82 CD 0D 0A 81 40 82 B1 82 CC 82 51 8B 40 82 B5 82 A9 96 B3 82 A2 82 E6 82 A4 82 C5 82 B7 81 42`;
-- CP932 decode: `この村に想機は\r\n　この２機しか無いようです。`;
-- terminator at resource-relative `0x1DD` (absolute `0x4B91DD`); the next bytes are `00 00 01 01 ...`.
+For original ID120, the raw bytes and parser output agree:
 
-The source bytes were decoded with Python's CP932 codec after the byte range and NUL boundary were established. No text was written back to the archive.
+- Header bytes: `00 04 00 E6`.
+- BE16 header marker: `0x0004`.
+- Pointer-table base: resource-relative `0x00E6`.
+- BE16 table-size word at `+0xE6`: `0x0080` = 128 bytes.
+- Pointer count: 64 BE16 entries at `+0xE8..+0x167`; values are relative to the pointer-table base and nondecreasing. Equal trailing values `0x049F` represent empty records.
+- Record area begins at `+0x166` (table base `0xE6` + relative offset `0x80`).
+- Parsed block totals: 20 editable CP932 blocks, 42 empty blocks, 2 locked anomalies. The locked blocks are index 9 (`+0x33A..+0x35F), unterminated) and index 63 (`+0x585..+0x586), one-byte NUL anomaly.
+- A no-op call to `build_event_be16_bank()` followed by the same parser returns the complete original 1,414-byte resource **byte-for-byte identical**. This confirms that the event-bank model accounts for the complete ID120 byte layout without altering it.
+
+First records (all offsets resource-relative):
+
+| Block | Range | 3-byte prefix | CP932 text |
+|---:|---:|---|---|
+| 0 | `0x166..0x17E` | `01 01 01` | `ランディ\\r\\n「やめろ！` |
+| 1 | `0x17E..0x1A2` | `00 01 01` | `帝国兵１\\r\\n「ようやく出て来たか。` |
+| 2 | `0x1A2..0x1DE` | `00 00 01` | `帝国兵２\\r\\n「この村に想機は\\r\\n　この２機しか無いようです。` |
+| 3 | `0x1DE..0x20C` | `00 01 01` | `帝国兵１\\r\\n「そうか、あれが目的の奴らだな。` |
+
+**Correction to the previous observation:** the CP932 bytes at resource-relative `+0x1B1` are not the start of the first message or even the start of block 2. Block 2 begins at `+0x1A2`; its three-byte prefix occupies `+0x1A2..+0x1A4`, and its text begins at `+0x1A5`. The string fragment at `+0x1B1` starts after the speaker and opening quote (`帝国兵２\\r\\n「`). The earlier offset and 44-byte substring measurement remain correct; only the label “first message” is withdrawn.
 
 ## Evidence boundary
 
