@@ -9766,3 +9766,14 @@ Local full-original integration was also rerun: one variable-length ID482 string
 - Do not infer this is the selector at P1 entry: later 12D80 may toggle at 12DE0 when `0x80063ABC==1`; 13B34 is another consumer/toggle site. 63ABC is populated in the delay slot of 12DB4 from the preceding `0x8003109C(0)` return at 12DA0.
 - **Next:** trace interface/global initialization and semantics for `0x8003109C` object at `0x80063D6C), callback pointer `0x80063D70), mode byte `0x80063D76`; find whether return=1 is possible in the relevant wait-loop iteration and order 13B34 relative to the index-35 dispatch.
 
+
+
+## 2026-12-13 handoff correction — selector toggle in 0x80012D80 is unconditional
+
+- Verified parent `main`: 3ef02c7eb8135274797e660a0166319f3de624cb.
+- At 0x80012DB0, `v0=1`; delay-slot at 0x80012DB8 of `jal 0x80041F10` stores that literal to `0x80063ABC`. The subsequent compare at 0x80012DD0/0x80012DD8 therefore always takes toggle call 0x80012DE0 on the normal 12D80 path.
+- 0x8003109C(0) return goes elsewhere: its caller’s delay slot at 0x80012DA4 stores pre-call v0 to 0x80063AC0, not ABC. The 3109C method at 0x8005C22C+0x3C resolves to 0x80033570 (DrawSync/queued-load wait).
+- 0x80012DF4 clears ABC after input dispatcher 0x80012E94. A completed 12D80 pass therefore performs exactly one 345F0 selector toggle; this is independent of DrawSync result.
+- Supersede any prior note claiming ABC is populated from 3109C return.
+- Next: count the actual 12D80 passes before the conditional state35 entry and rule in/out 13B34 between the final toggle and P1 dispatch.
+

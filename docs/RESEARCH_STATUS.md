@@ -5477,3 +5477,13 @@ The previous open item concerning the writer of `0x8006BCA8` is closed by the or
 - **Open:** later `0x80012D80 → 0x80012DE0` and `0x80013B34` can toggle again when transient `0x80063ABC==1`. Its producer is the return from `0x8003109C(0)` via the delay-slot store at `0x80012DB8`; the backend method and the timing of the 13B34 consumer remain to be identified. Thus zero after 17974 is not yet a proof of selector at P1 helper entry.
 - Next: trace the `0x8003109C` interface object's initialization and return contract (global slots `0x80063D6C`, `0x80063D70`, mode byte `0x80063D76`), then establish all selector toggles between setup and index-35 P1 call.
 
+
+
+## 2026-12-13 correction — 0x80012D80 always toggles selector once; 63ABC is not DrawSync return
+
+- **Confirmed instruction order:** `0x80012DA0` calls `0x8003109C(0)); delay-slot `0x80012DA4` stores the prior `v0` to `0x80063AC0). Then `0x80012DA8` loads argument 1; `0x80012DB0` sets `v0=1`; `jal 0x80041F10` at `0x80012DB4` has delay-slot `sh v0,0x3ABC(s16)` at `0x80012DB8), storing literal 1.
+- `0x80012DD0` reads that just-written ABC=1, so branch at `0x80012DD8` reaches `0x80012DE0` and calls `0x800345F0`. `0x80012DF4` clears ABC after the subsequent `0x80012E94` call.
+- `0x8003109C` dispatches through method `0x80033570` at `0x8005C22C+0x3C`; its return is not the ABC source and does not gate the toggle.
+- **Result:** each normal completed 12D80 pass executes exactly one selector toggle. Prior handoff statement that ABC was populated from the 3109C return is withdrawn.
+- Next: count 12D80 invocations from the initial 19BEC path to the exact state-0→35 iteration and check any 13B34 invocation/order between that toggle and the index-35 handler.
+

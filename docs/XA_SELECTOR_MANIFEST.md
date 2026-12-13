@@ -4069,3 +4069,17 @@ This extends the corrected state-table finding: although state 7 does not dispat
 - **Not established:** that this normalized value survives until every later state-35 P1/FT4 invocation. The wait-loop's repeated `0x80012D80` calls can invoke another toggle at `0x80012DE0` when `0x80063ABC==1`; another direct site at `0x80013B34` also tests that transient field. The source of that return value and the relative order of these later toggle sites against the dynamic index-35 dispatch remain open.
 - Do not yet label bank 0 as the bank used by the P2 path. The current fact gives a zero value after this particular setup routine, not a live selector snapshot at the P1 helper call.
 
+
+
+## Correction — 0x80012D80 selector toggle is unconditional; 0x80063ABC is set by a constant delay-slot write
+
+This supersedes the earlier hypothesis that the selector toggle in `0x80012DE0` depends on the return value of `0x8003109C`.
+
+- At `0x80012D98`, `a0=0). The call `0x8003109C` occurs at `0x80012DA0`; its delay slot at `0x80012DA4` stores the pre-call `v0` value to `0x80063AC0`. It does **not** store the DrawSync return to `0x80063ABC).
+- At `0x80012DA8`, `a0=1). `0x80012DB0` copies this literal into `v0`. The call `0x80041F10` is at `0x80012DB4`; its delay slot `0x80012DB8` stores that already-loaded constant `1` to halfword `0x80063ABC`.
+- At `0x80012DCC`, the result of the following `0x80041F10` call is stored to `0x80063AC4`. At `0x80012DD0`, code reloads `0x80063ABC`; since the immediately preceding delay-slot store set it to 1, the comparison at `0x80012DD8` is satisfied and `0x80012DE0` calls toggle helper `0x800345F0`.
+- After the toggle, `0x80012DF0` calls input-record dispatcher `0x80012E94`; its delay slot `0x80012DF4` clears `0x80063ABC` back to zero.
+- Function `0x8003109C` calls the method at static dispatch structure `0x8005C22C+0x3C), which is `0x80033570). This is the DrawSync/queued-LoadImage wait handler; its return value does not control the 12DE0 toggle.
+- Therefore, each completed execution through this unbranched portion of `0x80012D80` performs **exactly one** selector toggle at `0x80012DE0`, independent of the return from `0x8003109C). The separate wrapper `0x80013B34` can test `0x80063ABC`, but after a full 12D80 pass the delay-slot clear at 12DF4 leaves that flag zero.
+
+**Correction to prior handoff:** the description that `0x80063ABC` is “populated from the preceding 0x8003109C return” is withdrawn. It is set to literal 1 by the delay slot of `jal 0x80041F10` at 0x80012DB4. Do not interpret that flag as DrawSync status.
