@@ -10543,3 +10543,11 @@ Source: original PS-X EXE SHA-256 c36a188db515e05cbd86a70b61e787276edfdbcc234e57
 - Resource-3 apparent writes to +0x14C2/+0x14C4/+0x14DA use heap-backed indexed table `*(0x80086148)`; Resource-0 +0x16 writes use a distinct heap-backed 0x28-stride pool at `*(0x8009FC8C)). Neither has a proven alias to the Resource120 event objects. Remaining Resource1/2 candidates in this pass resolve to CTX or graphics/draw descriptors.
 - **Open corrected state:** positive producer and initial value of event-object+0x16 remain unknown. The previously proved `0x800201D4` decrement/clear remains the only confirmed object+0x16 mutation. Do not treat a store to a same-numbered field on a different base as a producer.
 - **Next:** follow only a dataflow path carrying the actual event-object pointer from resolver/updater into a writer/helper. Avoid generic offset scans and all user-excluded prior passes. Full correction/retraction is in the Resource120 technical note. No binaries/user assets changed.
+
+
+## 2026-12-14 handoff — generic cursor-update wrapper callers classified
+
+- Resource-1's only direct `0x800201D4` callers are the six `0x80093CE4` update sites; their arguments resolve to `G + selected_slot*0x18 + 0x14AC`, i.e. the Resource120 event objects.
+- Resource-0 has 12 direct callers. Proven distinct caller roots include `*(0x8009FC50)+0x5C` at `0x8006F364`, `*(0x8009FC5C)+0x5C` at `0x80071440`, and `*(0x8009FC68)+0x58` at `0x80077238/0x800772E8/0x80077304/0x800774D4`. Remaining computed Resource-0 pointer roots need alias analysis only if they can carry either actual event-object pointer.
+- Resource-2 and Resource-3 have no aligned direct JAL call to `0x800201D4`; their fresh-text wrapper `0x80020028` callers are not direct cursor-update callers.
+- **Next:** follow remaining Resource-0 computed pointer roots only when there is a concrete path from `G+0x14AC` or `G+0x14C4`; do not infer alias from common API/offset/stride. Full caller table in Resource120 technical note. No binaries/user assets changed.
