@@ -6228,3 +6228,11 @@ Reason: ADDIU sign-extends the low 16-bit immediate. Function prologues/epilogue
 - **Confirmed:** if the decrement reaches zero, `0x800202BC` clears event-object+0x14 and the function continues into normal parsing at `0x800202D8`.
 - **Conclusion:** +0x16 temporarily gates text-batch processing; it does not add to or modify the per-glyph advance formula. During an early-return invocation, no new glyph batch is parsed. Once parsing resumes, advance remains ID5 metric + CTX bias.
 - Keep the three separate values distinct: pixel advance, event progress cursor +0x12, and update gate +0x16. Full control-flow boundary in the technical note.
+
+
+## 2026-12-14 child-record+0x12 initializer candidate 0x8008690C excluded from Resource120
+
+- **Confirmed:** `0x8008690C` zeros selected child-record+0x10/+0x12 at `0x80086958/0x8008695C`, among other child descriptor initialization stores.
+- **Confirmed caller base:** its only two direct calls, `0x8006D2D8` and `0x8006D2F0`, pass `a1=s1); containing setup `0x8006D1A0` formed `s1=*(0x800A8398)+0x240` at `0x8006D1E0`.
+- **Exclusion:** this is not Resource120 `CTX=*(0x80066628)+0x142C`; its child array at CTX+0x38 is a different descriptor root. No transfer alias is proven.
+- **Open boundary:** the selected Resource120 child+0x12 producer remains unconfirmed outside the user-excluded `0x800205A8–0x8002077C` region. Do not re-disassemble that region or reuse the state+0x240 zero store as evidence for Resource120. Full addresses in the technical note.
