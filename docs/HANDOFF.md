@@ -9714,3 +9714,15 @@ Local full-original integration was also rerun: one variable-length ID482 string
 - Remaining timeout recovery touches global queue indices, I_MASK, DMA2/GP1/GPU registers only. The conditional 0x41F10 saved-s17 overlap remains the sole known LoadImage poll writer to bank1 TPAGE.
 - Next: trace shared P1 output-bank selector 0x8006819C at the state-7 callsite and determine which bank is passed to the FT4 helper for P2 tuples. Do not redo LoadImage/error callback or timer implementation.
 
+
+
+## 2026-12-13 handoff correction — find the real dispatcher index-35 entry before any further bank analysis
+
+- Verified parent `main`: e1a92fdb9a1c1421bf2b832341434a2d537624c8.
+- Original PS-X EXE table: index 7 at `0x80011210` → `0x8001C674` (generic epilogue); index 35 at `0x80011280` → `0x8001C514` → JAL `0x8007858C` (Resource-1 P1/FT4 handler); index 40/41 → `0x8001C620/0x8001C65C`.
+- The known `0x80019B7C` loop is the already proven 40→0→41 wait lifecycle. It does not establish a call to index 35. Old docs that treated it as a “state-7 P1 handler” are corrected in `XA_SELECTOR_MANIFEST.md`.
+- **Withdrawn:** C=SP before `0x80019050` cannot be used as live P1 bank anchor for this wait-loop path. Therefore old C-relative FT4 bank alias conclusions for `0x8001965C`, resource477/ID8 residuals and LoadImage poll `0x80041F28` are not P2 packet evidence. Underlying stack stores and byte values remain raw observations only.
+- Retained handler-relative facts: if invoked, `0x8007858C` allocates 0x1000 bytes and uses candidate bank bases `handler_sp+0xD38` / `handler_sp+0xE78`, selector `0x8006819C`.
+- **Next exact action:** locate all writers of `G+0x16C` / value 35 (0x23), indirect or direct callers of dispatcher `0x8001C480`, and any direct/indirect call to `0x8007858C`; prove its real caller and stack anchor. Only then resume P2 packet field provenance.
+- Aggregate remains 75.5%; VAB/SEQ 70.8%. No binaries/tools/assets modified.
+

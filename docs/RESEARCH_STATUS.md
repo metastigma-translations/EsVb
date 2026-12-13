@@ -5427,3 +5427,14 @@ The previous open item concerning the writer of `0x8006BCA8` is closed by the or
 - **Result:** the timeout/error descendants do not add another CBA/TPAGE writer. The only identified overlap in this LoadImage polling chain is the conditional `sw s17,0x1C(sp)` at `0x80041F28`.
 - **Open:** whether bit `0x400` can clear between the queue consumer's wait and the final handler's second test in the actual runtime path.
 
+
+
+## 2026-12-13 major correction — Resource-1 P1/FT4 handler is dispatcher index 35, and C-relative bank alias claims are withdrawn
+
+- **Confirmed from the original `SLPS_014.65` table bytes:** dispatcher `0x8001C480` uses table base `0x800111F4). Index 7 entry `0x80011210` contains `0x8001C674` (generic epilogue); index 35 entry `0x80011280` contains `0x8001C514`, whose JAL targets Resource-1 runtime `0x8007858C`. Index 40 and 41 map to `0x8001C620` and `0x8001C65C`.
+- **Confirmed:** the known `0x80019B7C` wait-loop path sets object state 40, then transitions 40→0→41 through `0x8001C620`, `0x8001E094) and `0x8001C65C`. It does not show entry into index 35 / `0x8007858C`.
+- **Correction / withdrawn:** previous documentation labelled `0x8007858C` as state/table index 7 and used `C=SP before 0x80019050` to call stack ranges at C−0x300/C−0x1C0 live FT4 banks. Both conclusions are invalid for the documented `0x80019B7C` path. The bank aliases derived from that anchor — including purported overlaps at `0x8001965C`, Resource 477/ID8 loader tails and queued LoadImage `0x80041F28` — are withdrawn as packet-bank evidence. Those raw memory writes/bytes remain observations, but their meaning as P1 packet fields is not proven.
+- **Retained:** if Resource-1 handler `0x8007858C` is actually entered, its own 0x1000-byte frame has two candidate P1 banks at handler SP+0xD38 and +0xE78; each is 0x140 bytes with 0x28-byte packets. Shared selector `0x8006819C` remains 0/1. This is handler-relative structure only.
+- **Next:** identify an actual caller/state producer that sets `G+0x16C=35` or otherwise enters `0x8007858C`; derive its true incoming SP, then restart the live-bank provenance analysis from that path. Do not repeat the already established P0/P1/P2 format, decoder census, or root 4bpp/CLUT trace.
+- Overall documentation percentage remains 75.5%; VAB/SEQ 70.8%. This is a correction of an earlier interpretation, not a progress-denominator change. No EPICA/EXE bytes, tools, fonts, glyphs, atlases or translations were changed.
+

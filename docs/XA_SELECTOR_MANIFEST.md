@@ -1933,93 +1933,58 @@ Each uploaded root tile is 6 VRAM halfwords wide by 24 rows. At 4bpp, each 16-bi
 3. Once the actual P2 TPAGE/CBA source is found, compute TPF and VRAM page/CLUT independently from the root 4bpp path.
 
 
-## Boot dispatcher caller for the resource-1 object/FT4 initializer — 2026-12-09
+## Correction — Resource-1 P1/FT4 handler is dispatcher index 35 (0x23), not index 7
 
-### Direct cross-image call path
+This corrects the dispatcher-table interpretation recorded below and in older checkpoints. The original PS-X EXE table and the instruction at its selected target establish the correct index.
 
-- Boot EXE routine at raw offset 0xC480 is an indirect dispatcher. It loads global state G=*(0x80066628), reads signed halfword state/G offset +0x16C at 0xC494, bounds it to 0..0x29, and indexes a function-pointer table at runtime address 0x800111F4.
-- The table entry for state value 7 is at 0x80011210 (table base + 7*4) and resolves to resource-1 runtime VA 0x8007858C.
-- Boot EXE raw instruction 0xC514 is a direct JAL to 0x8007858C (MIPS word 0x0C01E163); the dispatcher loads a0=*(G+0x1384) at raw 0xC498 and does not replace a0 before this JAL.
-- Resource-1 runtime VA 0x8007858C corresponds to overlay raw offset 0xC7D4 (load base 0x8006BDB8). Its prologue subtracts 0x1000 from SP and creates the object/graphics data structures; later in the same routine it calls P1/FT4 helper raw 0xD034 -> runtime 0x80078DEC.
-- Thus the P1 packet bank pointer is constructed inside the resource-1 dispatch handler's own 0x1000-byte stack frame, not passed as an explicit packet-buffer argument by the boot dispatcher. At the helper call it is computed as sp + 0xD38 + 0x140*selector.
+### Original table bytes and control flow
 
-### Two-bank selector caller inventory (static direct JAL census)
+- Dispatcher entry `0x8001C480` reads signed state value from `G+0x16C` at `0x8001C494`, checks it is below `0x2A` at `0x8001C49C`, and loads a function pointer from table base `0x800111F4` using `state*4` at `0x8001C4A8–0x8001C4B4`. It jumps through that pointer at `0x8001C4BC`.
+- The original `SLPS_014.65` bytes confirm:
+  - index 7: entry VA `0x80011210`, pointer `0x8001C674` (shared return/epilogue); it does **not** dispatch to Resource-1 P1/FT4 code.
+  - index 35 (0x23): entry VA `0x80011280`, pointer `0x8001C514`; instruction at `0x8001C514` is MIPS JAL `0x0C01E163`, targeting Resource-1 runtime VA `0x8007858C`.
+  - index 40: entry `0x80011294`, pointer `0x8001C620`.
+  - index 41: entry `0x80011298`, pointer `0x8001C65C`.
+- Resource-1 VA `0x8007858C` is overlay raw offset `0xC7D4` at overlay base `0x8006BDB8`. It allocates a 0x1000-byte frame and eventually calls the P1/FT4 packet builder at raw `0xD034` / runtime `0x80078DEC`. The P1 packet bank pointer is constructed inside that handler frame as `sp+0xD38+0x140*selector`.
 
-The boot EXE has five direct JAL callsites to toggle routine 0x800345F0:
-- raw 0x2DE0: conditional on halfword 0x80063ABC == 1;
-- raw 0x3B34: conditional on the same halfword == 1;
-- raw 0x6208: after a packet/queue update sequence;
-- raw 0x7A08: conditional on the getter value from 0x80034450 being zero;
-- raw 0x7C28: after a rectangle/image setup sequence.
-The toggle routine itself at raw 0x245F0 stores (old_selector < 1) to 0x8006819C at raw 0x24678, then calls 0x80034570 and 0x80034460. The getter 0x80034450 returns the current halfword.
-- This proves the selector is shared boot graphics state with several callers, not a local counter dedicated solely to the P1 helper. The helper uses its current 0/1 value to choose one of two 0x140-byte stack regions; the wider lifecycle and timing relative to dispatch state 7 remain to be established.
+### Consequences for the previously analysed 0x80019B7C path
 
-### Packet-bank arithmetic correction
+- The known preparation/wait path is `0x80018F2C → 0x80019B7C`. The latter repeatedly calls dispatcher `0x8001C480` from its wait loop at `0x80019C0C).
+- The same-object wait-loop state lifecycle is already independently documented at “0x80019B7C resolution: the wait loop itself advances object state 40 → 0 → 41” (later in this manifest): setup writes state 40 at `0x80017688`; handler `0x8001C620` clears it to 0; `0x8001E094` may advance it to 41; handler `0x8001C65C` completes the latch.
+- Therefore this known `0x80019B7C` wait loop dispatches states 40, 0 and 41 as proven by that state lifecycle. It does **not** provide evidence that dispatcher index 35 / `0x8007858C` is invoked. The earlier label “state-7 Resource-1 handler” was wrong.
+- Any invocation of the P1/FT4 builder must be tied to a separate proven path that sets `G+0x16C=35` and enters dispatcher `0x8001C480), or to a different proven caller. The current `0x80019B7C` preparation sequence alone does not establish that entry.
 
-- Packet stride is 0x28 bytes; 0x140 / 0x28 = 8 packets exactly. The previous text fragment "0x140 = 5*0x40?" was an editorial typo; it is withdrawn.
-- Two bank bases within the 0x1000-byte handler frame are sp+0xD38 and sp+0xE78. The helper advances packet destination by 0x28 per emitted packet.
-- The dispatcher itself has only an 0x18-byte local frame and passes the state pointer in a0; it does not initialize or pass either packet bank. No claim is made here about the prior contents of those stack bytes or P2 CBA/TPAGE defaults.
+### Selector facts retained, but invocation timing remains open
 
-### Next
+- `0x80034450` reads shared halfword `0x8006819C`; setup `0x80033F00` initializes it to zero; toggle helper `0x800345F0` stores `old_selector<1` and toggles 0/1.
+- The five static direct toggle callsites remain `0x80012DE0`, `0x80013B34`, `0x80016208`, `0x80017A08`, and `0x80017C28`. These facts do not yet identify the selector value at the actual index-35 handler entry.
+- **Open:** find the actual producer/path that places state 35 in `G+0x16C), and prove the call chain and stack anchor to `0x8007858C`. Only then calculate the active bank’s absolute stack addresses or revisit prior stack-overlap observations.
 
-1. Inspect the callers/outer state loop feeding boot dispatcher state 7 and establish how often it is invoked relative to selector toggles.
-2. Trace the two stack-bank memory regions across the dispatcher/overlay call and find any writes to packet offsets +0x0E/+0x16 before the P2 branch.
-3. Keep P2 CBA/TPAGE unresolved until a concrete writer or inherited packet state is demonstrated.
+**Superseded:** the preceding claim that table index 7 at `0x80011210` calls `0x8007858C` is withdrawn.
 
+## Caller/cadence boundary — known 0x80019B7C loop does not establish the index-35 P1/FT4 entry
 
-## Caller/cadence boundary for state-7 resource-1 dispatch — 2026-12-09
+### Confirmed known path
 
-### Confirmed caller
+- Boot function `0x80019B7C` has a 0x20-byte frame and is directly called from `0x80019050`. It performs object/resource setup, then calls dispatcher `0x8001C480` at `0x80019C0C` within its wait loop.
+- The loop lifecycle is separately confirmed: state 40 (`0x28`) is set at `0x80017688); handler `0x8001C620` clears it to 0; on a qualifying next iteration `0x8001E094` writes 41 (`0x29`); handler `0x8001C65C` sets completion latch `object+0x19E=1`.
+- Therefore the documented wait-loop dispatches 40, 0 and 41. It is not a proven invocation of dispatcher index 35.
 
-- Boot function entry is raw offset 0x9B7C (runtime 0x80019B7C). It creates a 0x20-byte stack frame, saves s0/s1/ra, preserves its input descriptor in s0, and first calls 0x80017530.
-- Within the nonzero descriptor-flag path, it calls 0x80083B88, 0x800951E0, and 0x8001A654; obtains the state slot from halfword s0+0x174 and calls 0x80017C64; then calls 0x80012D80, 0x80019C74, 0x80019D6C, and 0x8001E094.
-- It then calls the boot state dispatcher 0x8001C480 at raw offset 0x9C0C. The dispatcher itself reloads a0=*(G+0x1384) and reads state selector G+0x16C; it does not depend on the caller's current a0 value.
-- After the dispatcher returns, the caller invokes 0x80076AFC, 0x80019DAC and 0x800763E0, then checks halfword s0+0x19E and branches to subsequent setup/continuation paths before returning at raw 0x9C6C.
-- In the same function, descriptor flag at s0+0x38 chooses a short alternate branch that skips the longer preparation/dispatch sequence. The callsite at 0x9C0C belongs to the nonzero-flag sequence.
+### Open
 
-### What this does and does not prove about timing
+1. Find an instruction-level writer of `G+0x16C = 35` or another callsite that enters Resource-1 runtime `0x8007858C`.
+2. Establish that caller’s SP before `0x8007858C` and derive the actual stack bank addresses from that call chain.
+3. Re-evaluate the P2 CBA/TPAGE source only against those live handler-local packet addresses.
 
-- This establishes a concrete preparation → state-dispatch → post-dispatch sequence for the resource-1 state-7 handler.
-- The inspected body contains one static call to 0x8001C480 and no local loop that repeats this dispatch call every frame. Therefore do not describe this callsite as a per-frame update loop.
-- The surrounding caller(s) of 0x80019B7C may invoke it again under other lifecycle conditions; this pass does not establish a global invocation count or whether the dispatcher is re-entered by another path.
-- Consequently, the two packet regions at handler sp+0xD38 and sp+0xE78 are local to the 0x1000-byte handler frame. Their existence as two addresses plus a shared 0/1 selector is confirmed, but cross-invocation retention or P2 CBA/TPAGE inheritance is not proven.
+Do not reuse the `C` anchor from `0x80019050` as a P1 packet-bank anchor unless a call to `0x8007858C` is actually proven on that path.
 
-### Next
+## Direct caller of 0x80019B7C — object setup and wait loop, not a proven index-35 P1/FT4 dispatch
 
-1. Find callers of 0x80019B7C and identify the lifecycle events that can invoke the state-7 dispatch sequence again.
-2. Continue tracing packet writers for CBA/TPAGE on the byte3>=16 P2 branch. Do not infer persistence between handler invocations from the selector toggle alone.
-
-
-## Direct caller of boot initializer 0x80019B7C found — optional-record list to state-7 dispatch — 2026-12-09
-
-### Caller and setup record
-
-- Full boot-EXE direct-JAL scan finds one callsite to 0x80019B7C: raw offset 0x19050. No other direct JAL to this target appears in boot.dis; indirect entry paths are not excluded by this static scan.
-- The caller function begins at raw 0x18F2C and allocates a 0x60-byte stack frame. It keeps the object/record pointer in s0, the source/selection argument in s1, and uses local descriptor storage at sp+0x10.
-- It evaluates the current 12 wrapper slots at object-relative stride 0x38. For each active wrapper (marker byte object+0x56+i == 1), it reads the selected six-byte record index from wrapper+0x90, calculates Q=object+0x31C+6*index, writes Q to wrapper+0x8C, and appends wrapper+0x7C to the local optional-pointer list.
-- At raw 0x18FDC–0x19040 it clears/initializes the pointer-list tail and iterates all 12 slots. It then sets a0=sp+0x10 at raw 0x19044 and calls 0x80019B7C at raw 0x19050. Thus this call is explicitly fed by the optional-object pointer-list constructor previously documented at 0x18FF0–0x19040.
-- After 0x80019B7C returns, caller invokes 0x80016144 and returns its result.
-
-### What the direct-call census says about repeatability
-
-- The current static boot image has one direct JAL to 0x80019B7C, from 0x80019050. The preparation function 0x80019B7C itself has one direct call to state dispatcher 0x8001C480 at raw 0x9C0C.
-- Therefore the direct static path is:
-  `0x80018F2C → 0x80019B7C → 0x8001C480 → state-table handler`.
-  For state 7, the table resolves to resource-1 runtime VA 0x8007858C.
-- Neither 0x80018F2C nor 0x80019B7C contains an outer loop that repeats its JAL to the dispatcher per frame. The 12-slot and 24-slot loops construct the optional list; they are not loops around the call to 0x80019B7C.
-- This remains a static direct-call statement. Do not conclude that the path executes only once per program run: an indirect caller, function pointer, or re-entry through a higher-level state machine could invoke the caller/initializer again.
-
-### Stack-bank lifetime implication
-
-- The 0x80019B7C caller has a 0x20-byte local frame; the direct caller 0x80018F2C has a 0x60-byte frame. The state-7 handler itself allocates its own 0x1000-byte frame. Its two packet banks are handler-local stack addresses, not fields in the global object slot.
-- This chain does not demonstrate that packet-bank bytes are preserved between dispatches. Keep inherited P2 CBA/TPAGE and bank-reuse semantics open until an actual write/read sequence proves them.
-
-### Next
-
-1. Check direct callers of 0x80018F2C and indirect dispatch references to 0x80019B7C / 0x80018F2C.
-2. Follow the returned status from 0x80016144 and surrounding state changes to understand whether the prepared descriptor is re-entered or retired.
-3. Continue tracing CBA/TPAGE writers for P2 records; do not infer packet inheritance from call structure alone.
-
+- Full direct-JAL scan finds one callsite to `0x80019B7C`, at boot raw offset `0x19050`. Its caller begins at `0x18F2C), allocates a 0x60-byte frame and builds the null-terminated optional-object pointer list.
+- The setup path is `0x80018F2C → 0x80019B7C`. The latter calls dispatcher `0x8001C480` repeatedly within its wait loop, but the known object-state sequence is 40→0→41. This does not establish state 35.
+- Correct table interpretation: index 35 at table entry `0x80011280` points to thunk `0x8001C514`, which calls `0x8007858C`. Index 7 at `0x80011210` points to generic epilogue `0x8001C674`.
+- The object setup, optional pointer-list grammar and wait-loop state lifecycle remain confirmed. The former statement “For state 7, the table resolves to 0x8007858C” is superseded.
+- **Open:** callers or producers of dispatcher index 35 and their precise stack anchor. The old `C=SP at 0x80019050` value cannot be used to assign absolute P1-bank addresses to this wait loop.
 
 ## 2026-12-09 checkpoint: auxiliary handlers 0x80081904 and 0x800819C0 are separate from P2 FT4 field initialization
 
@@ -2095,52 +2060,21 @@ State-7 stack:
   - bank 0: CBA `C-0x2F2`, TPAGE `C-0x2EA`;
   - bank 1: CBA `C-0x1B2`, TPAGE `C-0x1AA`.
 
-### Proven stack aliases and intermediate bank-field writers; final P2 state remains open
+### Superseded C-relative “bank alias” analysis — handler entry not proven on the C-anchored path
 
-- During the final 0x800148FC invocation at callsite 0x80018644, its saved-RA store is `SP+0x844 = C-0x19C`.
-- Relative to bank 1 this is `bank1+0x24`, i.e. the last four bytes of the first 0x28-byte FT4 packet. The stored word is the JAL return address `0x8001864C`. It does **not** land on CBA or TPAGE; the earlier contrary interpretation is withdrawn.
-- State-7 bank addresses remain: bank 0 CBA/TPAGE = `C-0x2F2 / C-0x2EA`; bank 1 CBA/TPAGE = `C-0x1B2 / C-0x1AA`.
+The raw stack observations below were made relative to `C=SP before 0x80019050` and were then labelled as P1 packet banks by assuming that this path dispatched `0x8007858C`. That premise is false: the original dispatch table places `0x8007858C` at index 35, while the known `0x80019B7C` wait loop visits states 40, 0 and 41. No call to `0x8007858C` has been established from this C-anchored path.
 
-#### Bank 1: post-load object-normalizer callee-save stores overlap CBA/TPAGE
+Accordingly, **all C-relative identifications in this subsection of packet bytes as bank0/bank1 CBA or TPAGE are withdrawn for the 0x80019B7C path**:
 
-The boot object loop after resource loading at `0x80017D3C` has the following exact path:
+- The `0x800148FC` saved return word at `C−0x19C) is a real stack store. Its description as FT4 packet-0 tail bytes is not established without a real P1 handler frame.
+- The `0x8001965C` stores at `C−0x1B2` and `C−0x1AA) are real callee-save stores. The claims that they write live bank-1 CBA=0 and TPAGE=high16(O) are withdrawn for this path.
+- Resource-477 residual bytes `E7 40 / 5A 00` and resource-8 residual bytes `99 99 / 02 BC / DD 94 / 17 44` are real observations in loader input-buffer tails. Their interpretation as live P1 bank fields is withdrawn for the C-anchored 19B7C path.
+- The queued LoadImage descendant store at `0x80041F28` is a real store of saved `s17`. Its description as overwriting a live P1 bank-1 TPAGE at `C−0x1AA` is withdrawn for the same unproven handler-entry premise.
+- The LoadImage timeout diagnostic bounds remain true as stack-relative facts, but do not establish that their C-relative addresses are P1 bank aliases.
 
-- `0x80018668` sets the loop index to zero; `0x8001866C` sets the object-slot offset to `0x1A8`.
-- `0x80018670` forms `a0 = G + 0x1A8 + 0x84*i`; `0x80018674` calls `0x8001965C`; the delay slot at `0x80018678` sets `a1=0`.
-- The loop increments the object-slot offset by `0x84` at `0x80018694` and repeats through the descriptor-derived slot count.
+**Retained facts:** the P1 handler’s own frame size is 0x1000; within a real invocation, its two candidate output banks are at `handler_sp+0xD38` and `handler_sp+0xE78), each 0x140 bytes, with packet stride 0x28. The selector is the shared 0/1 global `0x8006819C`. These handler-relative facts remain valid; the real caller and absolute SP anchor are still Open.
 
-At entry to `0x8001965C`, its 0x30-byte frame places SP at `C-0x1C8`:
-
-- `0x80019660` is `sw s3,0x1C(sp)`; `0x80019664` sets `s3=a0=O`.
-- `0x80019674` sets `s2=0`; `0x8001967C` copies that zero to `s1`.
-- `0x80019678` is `sw s1,0x14(sp)`.
-
-Therefore the two ordinary callee-save stores write directly over the bank-1 packet fields:
-
-- `sw s1,0x14(sp)` writes at `C-0x1B4..C-0x1B1`; its upper halfword is bank-1 CBA at `C-0x1B2`. The value written there is **0x0000**.
-- `sw s3,0x1C(sp)` writes at `C-0x1AC..C-0x1A9`; its upper halfword is bank-1 TPAGE at `C-0x1AA`. The value written there is `high16(O)`, where `O=G+0x1A8+0x84*i`.
-
-This is a demonstrated intermediate memory writer caused by stack-frame overlap, not an explicit FT4 texture-state assignment. The normalizer is still not the consumer of O+0/O+4/O+8; the prior finding that it does not dereference those auxiliary pointers remains valid. Each object-loop iteration saves its current O, so the final visited slot's upper pointer halfword is the last value written by this loop.
-
-#### Bank 0: first-packet fields overlap the 0x800148FC compressed-input scratch buffer
-
-- The LZSS loader's 0x800-byte input buffer begins at its frame `SP+0x10`. It is passed as `a0` to the CD-transfer wrapper `0x8003E2B8`, then as the read-only source pointer to decoder `0x800153C8`. The decoder reads bytes from `a0` and writes decoded output to its separate global ring/scratch state; it does not write back into the input buffer.
-- For resource 477, the original stored length is `0x2D8C): five full 0x800-byte reads followed by a final `0x58C)-byte read. The final partial read fills buffer offsets `0x000–0x58B`; there is no clear of the remaining buffer tail before the decoder consumes the partial input.
-- Bank-0 CBA/TPAGE addresses are loader-frame `SP+0x6EE / SP+0x6F6`, corresponding to input-buffer offsets `+0x6DE / +0x6E6`. Those offsets lie in the retained tail from the preceding full chunk, hence correspond to stored resource-477 offsets `0x26DE / 0x26E6`.
-- The original `EPICA.BIN` bytes at those offsets are `E7 40` and `5A 00`; interpreted as little-endian halfwords, the residual scratch-buffer values are `CBA=0x40E7` and `TPAGE=0x005A` at the end of this loader input sequence.
-- These are residual compressed-input bytes, not evidence of an intended material or valid P2 texture mode. They are only the values in the loader's scratch-buffer tail before later stack users or nested resource loads are considered.
-
-#### What remains unresolved
-
-- Neither the bank-1 callee-save collision nor the bank-0 residual input bytes prove which bank is selected when the state-7 handler emits a P2 FT4 packet.
-- The later setup path (`0x800190D0`, `0x80018748`, `0x80021100`, `0x800137B4`), the conditional `0x80012D80` / nested resource-5–12 reload, and the shared bank selector `0x8006819C` can affect the relevant stack contents or selected bank. Their final write/selection effects have not yet been established.
-- Do not infer the final P2 TPAGE/TPF or CBA from these intermediate values. The renderer's actual packet at submission time remains the required proof target.
-
-### Remaining proof targets
-
-1. Inspect the write footprint of helper 0x8003E14C and the post-loader preparation calls against bank 0 offsets +0x6EE/+0x6F6 and bank 1 offsets +0x82E/+0x836.
-2. Trace the P1 helper's packet writes after it receives each selected bank, including whether the P2 path intentionally leaves those halfwords unchanged.
-3. Establish final P2 TPAGE/TPF and CBA by a concrete write/copy or runtime packet capture; do not infer them from adjacent GT4 values.
+**Next:** find the actual entry path into table index 35 / thunk `0x8001C514) / Resource-1 VA `0x8007858C). Do not use the C anchor until that path is proven.
 
 ## 2026-12-09 checkpoint: CD helper parameters do not write P2 bank-1 CBA/TPAGE aliases
 
@@ -2279,6 +2213,8 @@ Cross-reference to the conditional reload path:
 - Scope: this excludes the `0x8003E2B8 → 0x8003F950` control path only. It does not exclude CD IRQ/DMA completion writes to the caller's payload destination (which is the intended workspace), nor the separate command setup chain `0x8003E14C → 0x8003EF64` or LoadImage callback path.
 
 
+
+> **Correction to this historical subsection:** the EPICA ID8 read-tail bytes and their values are confirmed, but the C-relative destinations previously called FT4 bank fields are not live packet-bank aliases on the known 0x80019B7C path. The path’s dispatcher sequence is 40→0→41; P1/FT4 handler 0x8007858C is table index 35, not 7. Retain the byte observations only as loader-buffer facts until a real index-35 caller proves the same stack anchor.
 
 ## 2026-12-13 checkpoint — conditional nested reload ID8 leaves exact intermediate bytes in both FT4 packet banks
 
