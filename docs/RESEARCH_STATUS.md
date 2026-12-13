@@ -5840,3 +5840,12 @@ The previous open item concerning the writer of `0x8006BCA8` is closed by the or
 - The dedicated ID7 atlas builder updates only selected nibbles in approved 8×8 tiles, preserving neighboring nibbles and all other source pixels.
 - **Open:** identify the actual rendering path and pen increment for combat-message block/resource `0120`; do not assume ID5/ID7 based on appearance. Continue analysis-only until that path is proved.
 - No game/source/font/texture/translation bytes changed. Aggregate 75.5%; VAB/SEQ 70.8% unchanged.
+
+## 2026-12-13 confirmed fact — Resource 120 first CP932 message location
+
+- Original EPICA source re-extracted and SHA-256 verified: `cc3ad5580d3705cf428abd9058a35ffab08f8f61a61d2399e48874c789b5236e` (46,120,960 bytes).
+- Resource 120 directory entry: offset `0x4B9000`, stored size `0x586`, exact payload SHA-256 `e9e2b0105e6580b24b5a543668489c0b814ba86c484cff42880757642dfcaae0`.
+- First observed CP932 text begins at payload +`0x1B1` / file `0x4B91B1`. Its 44 bytes decode to `この村に想機は\r\n　この２機しか無いようです。`; NUL terminator at payload +`0x1DD`.
+- **Open:** preamble structure, event/control bytes after strings, all message boundaries, consumer, renderer and pen-advance source. Do not equate this fact with proof of rendering path.
+- Detailed bytes and evidence boundary: `docs/RESOURCE120_MESSAGE_BLOCK_ANALYSIS_2026-12-13.md`.
+- No game, text, font, atlas or translation data changed; aggregate remains 75.5%, VAB/SEQ 70.8%.

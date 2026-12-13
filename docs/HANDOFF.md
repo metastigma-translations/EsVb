@@ -10154,3 +10154,12 @@ Source: original PS-X EXE SHA-256 c36a188db515e05cbd86a70b61e787276edfdbcc234e57
 - **Confirmed atlas-edit boundary:** `build_battle_ru_atlas.py` edits only selected 4bpp nibbles in the original ID7 256×200 runtime view, preserving the neighboring nibble and every pixel outside approved 8×8 tiles. It is separate from the ID5 BMP/metrics pipeline.
 - **Open:** map the user's observed combat-message spacing in resource/text block `0120` to its actual renderer and pen-advance source. Do not infer it belongs to ID5 or ID7 from the visual context alone. Continue with the 0120 message construction/dispatch and renderer call chain; analysis only unless a code change is explicitly requested.
 - **No changes:** no EXE, EPICA payload, ID5/ID7 glyphs, BMP, metrics CSV, text dump or atlas data changed in this checkpoint.
+
+## 2026-12-13 checkpoint — first exact Resource-120 message byte range confirmed
+
+- **Verified source archive:** Library `Epica Stella (Japan).zip`; extracted `EPICA.BIN` SHA-256 `cc3ad5580d3705cf428abd9058a35ffab08f8f61a61d2399e48874c789b5236e`, 46,120,960 bytes. Extracted original EXE SHA-256 `c36a188db515e05cbd86a70b61e787276edfdbcc234e5783dffb7795ba24782a`.
+- **Confirmed ID120 directory entry:** directory offset `0x3C0`; LE32 offset/size pair gives EPICA payload offset `0x4B9000`, stored size `0x586` (1,414 bytes); exact payload SHA-256 `e9e2b0105e6580b24b5a543668489c0b814ba86c484cff42880757642dfcaae0`.
+- **Confirmed first message:** payload-relative `+0x1B1` / absolute EPICA offset `0x4B91B1`, 44 bytes of CP932, NUL at `+0x1DD`: `この村に想機は\r\n　この２機しか無いようです。`. The following bytes begin `00 00 01 01`.
+- This confirms exact message bytes and its resource location only. The preamble, following control bytes, event grammar, runtime consumer, renderer and horizontal pen increment remain open. No meaning is assigned to `00 00 01 01`.
+- Canonical technical checkpoint: `docs/RESOURCE120_MESSAGE_BLOCK_ANALYSIS_2026-12-13.md`.
+- **Next:** map ID120's preamble and successive strings/control records against the raw payload; then find the runtime loader/consumer in the original executable and overlays. Follow the actual call chain until the X-advance instruction is identified. Keep this analysis-only; do not change EXE, BMP, metrics or resource bytes.
