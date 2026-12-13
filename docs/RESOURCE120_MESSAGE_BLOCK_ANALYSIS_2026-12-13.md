@@ -249,3 +249,22 @@ A Resource-1 overlay code path later writes this exact field:
 **Open:** who writes `state+0x14D4`, whether its value is 0/1/other for the event-message path, and when this Resource-1 calculation runs relative to `0x800201D4 → 0x8001F1CC`. Do not claim the effective combat-message bias is known yet.
 
 No game/resource/font/translation files changed.
+
+## 2026-12-13 correction — 0x8006FA04 is NOT a writer to the shared event text context
+
+The immediately preceding checkpoint incorrectly identified Resource-1 store `0x8006FA04` as a later write to the event text context field `state+0x142C+0x2A = state+0x1456`. That identification is **withdrawn**.
+
+The Resource-1 function containing `0x8006FA04` begins at `0x8006F53C`. Its prologue/dataflow establishes a different base for register `$17`:
+
+- `0x8006F54C–0x8006F55C` computes `index*0x23E0` from input `$a0` (saved in `$fp`).
+- `0x8006F564` loads `$s20 = *(0x80098398)`.
+- `0x8006F568` adds per-record base offset `0x288`.
+- `0x8006F590` sets `$s17 = $s20 + 0x288 + index*0x23E0`.
+
+By contrast, event text setup function `0x800927B8` gets its state base from global pointer slot `0x80066628` and stores the shared text context pointer as `state+0x142C`. The two register bases are not shown to be the same object. Therefore the matching numeric offset `+0x1456` is only an offset collision between distinct structures; it is not proof of aliasing.
+
+**What remains confirmed:** within the separate indexed Resource-1 object at `$s17`, instruction `0x8006F93C` loads `u16[$s17+0x14D4]` into `$6`, and `0x8006FA04` stores it to `[$s17+0x1456]`. The same function later calculates and writes `[$s17+0x14D4]` at `0x80070A3C). This is an object-geometry/state calculation; its semantic field names remain unassigned.
+
+**Withdrawn conclusion:** no later overwrite of the event text context's `+0x2A` bias has been established from `0x8006FA04`. The effective bias for event messages is still open; the known setup initializer `0x8001942C` stores its prepared `$a2` value to the event context's `+0x2A`, but a separate alias-aware writer scan is still required.
+
+Next: perform that writer scan against the actual event-context pointer `state+0x142C` (or its pointer aliases), not merely against other structures which also use offset `+0x1456`. No code/game/font data changed.

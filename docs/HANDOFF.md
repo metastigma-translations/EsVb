@@ -10239,3 +10239,11 @@ Source: original PS-X EXE SHA-256 c36a188db515e05cbd86a70b61e787276edfdbcc234e57
 - Resource-1 instruction `0x8006F93C` loads `lhu $6,0x14D4($17)`; instruction `0x8006FA04` stores `sh $6,0x1456($17)`. Register `$6` is not overwritten between these instructions. The conditional route around the earlier transform loop rejoins before this load/store, so the common store is reached on both branches.
 - Thus the context bias is later copied from state halfword +0x14D4 and may supersede initializer value 1. Its source writer, runtime value, and timing against message rendering remain open.
 - Full addresses/evidence: `docs/RESOURCE120_MESSAGE_BLOCK_ANALYSIS_2026-12-13.md`.
+
+## 2026-12-13 retraction — Resource-1 0x8006FA04 is an offset collision, not event-context overwrite
+
+- The previous checkpoint's claim that `0x8006FA04` overwrites shared event context `state+0x1456` is withdrawn.
+- In the containing function `0x8006F53C`, `$s17 = *(0x80098398) + 0x288 + input_index*0x23E0` (computed at `0x8006F54C–0x8006F590)). This is an indexed object record, not the event context pointer sourced from `*(0x80066628)` in `0x800927B8`.
+- `0x8006F93C → 0x8006FA04` copies object-record +0x14D4 to object-record +0x1456. It is unrelated unless a further alias proof appears.
+- Effective event context +0x2A remains open. Next scan writes using the actual context pointer `state+0x142C` and proved aliases only.
+- Canonical correction appended to `docs/RESOURCE120_MESSAGE_BLOCK_ANALYSIS_2026-12-13.md`. This retracts the prior false edge; no executable/resource/font edits.

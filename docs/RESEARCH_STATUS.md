@@ -5910,3 +5910,9 @@ The previous open item concerning the writer of `0x8006BCA8` is closed by the or
 - Resource-1 `0x8006F93C` loads `state+0x14D4` into $6; `0x8006FA04` stores it to `state+0x1456` (shared context+0x2A). No intervening write to $6.
 - Effective bias is therefore not guaranteed to remain the initializer's 1. Source writer of +0x14D4, actual runtime value, and execution ordering remain open.
 - Details in `docs/RESOURCE120_MESSAGE_BLOCK_ANALYSIS_2026-12-13.md`. No source/game data changed.
+
+## 2026-12-13 correction — retract false alias at Resource-1 0x8006FA04
+
+- `0x8006FA04` does **not** presently prove a write to the event text context's +0x2A field. Its register $17 is an indexed Resource-1 object pointer: `*(0x80098398)+0x288+index*0x23E0`, established by the containing function prologue `0x8006F53C`.
+- The event text context is separately formed as `*(0x80066628)+0x142C` in setup `0x800927B8`. Matching +0x1456 offsets are not object identity.
+- Effective bias for event messages remains open; earlier claim of a later overwrite at 0x8006FA04 is withdrawn. See technical note.
