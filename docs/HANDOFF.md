@@ -10606,3 +10606,12 @@ Source: original PS-X EXE SHA-256 c36a188db515e05cbd86a70b61e787276edfdbcc234e57
 - Therefore event object 0 +0x16 (`G+0x14C2`) and object 1 +0x16 (`G+0x14DA`) are zero immediately after initial allocation.
 - **Scope:** this is allocation-time baseline, not a claim that the fields remain zero after all setup/runtime work. The known threshold branch inside `0x800201D4` can set them later.
 - **Next:** continue only on exact later writers to event+0x0C/+0x10 or child+0x0E/+0x12 that affect the threshold; preserve the open semantic labels. Do not repeat allocator/slot/context setup or excluded `0x800205A8–0x8002077C)/`0x1456` passes. No binary or user asset changes.
+
+
+## 2026-12-14 handoff — event child+0x0E is saved Y; event+0x0C is a candidate vertical threshold
+
+- **Confirmed:** child+0x0E is saved text-pen Y. `0x80020050` initializes CTX+0x1A from child+0x0A and writes final Y to child+0x0E; `0x800201D4` resumes from child+0x0E into CTX+0x1A and writes final Y back.
+- The +0x16 trigger is therefore `saved_Y + child+0x12 > event+0x0C`, a vertical-progress comparison rather than the glyph-X-advance formula.
+- Slot constants: `0x13 → 0x42` and `0xB4 → 0xE3`; both differences equal `0x2F = 47`.
+- **Inferred only:** event+0x0C likely bounds a vertical region 47 pixels below each initial text Y; semantic name remains open pending child+0x12 meaning.
+- **Next:** continue on child+0x12's provenance only through already documented dataflow or producers outside `0x800205A8–0x8002077C`; do not reopen the excluded range. No binary or user asset changes.
