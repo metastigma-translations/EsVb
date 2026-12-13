@@ -1133,3 +1133,46 @@ A separate base-EXE caller audit of `0x800201D4` establishes how the two Resourc
 **Not yet concluded:** whether another state/command path updates a selected child's +0x0C/+0x0E between successive parser batches, or whether the base coordinate deliberately remains fixed for the lifetime of that child. Do not infer this from the shared CTX pointer or from the object progress counter. Next trace only producers/writers of those two selected child-record fields as they relate to the repeated `0x93CE4` update paths; do not redo the prior slot/context setup or the excluded `0x205A8–0x2077C` and `0x1456` investigations.
 
 No EXE, Resource-1, EPICA, text, translation, font BMP, atlas, or user metrics file was modified.
+
+
+## 2026-12-14 critical correction — event-update routine 0x800201D4 commits the continuing child cursor
+
+**Retraction of the immediately preceding cursor-isolation checkpoint:** the sentence stating that `0x800201D4` does not copy the resulting X/Y back into child-record `+0x0C/+0x0E` was incorrect. The earlier disassembly used the wrong PS-X EXE file-to-VA base for that specific pass. Rechecking the original EXE with its header load address `0x80010000` and file payload offset `0x800` confirms the following exact path.
+
+### Confirmed instruction sequence in 0x800201D4
+
+- The routine selects the child record using the event object's signed halfword index at object+8, scaled by the 0x40-byte child-record stride; the array base comes from CTX+0x38 (`0x800201FC–0x80020210`).
+- Before parsing, it loads the selected child record's current X/Y from `+0x0C/+0x0E` into the shared descriptor CTX+0x18/+0x1A (`0x80020424–0x8002043C`).
+- It invokes the CP932 parser at `0x8002048C`. The parser's returned ordinary-glyph count is received at `0x80020498` and used for progress accounting; it is not the final pixel width.
+- After parser completion, it copies the resulting shared-descriptor X to selected child-record +0x0C at `0x8002051C`, and resulting Y to +0x0E at `0x80020528`.
+- Only after those two child-record stores does it restore the prior shared-descriptor X/Y at `0x80020530` and `0x80020534`.
+
+**Correct conclusion:** `0x800201D4` is a continuing-cursor update path. Each call resumes from the selected child record's saved +0x0C/+0x0E, processes the next text batch, and persists the resulting cursor back to the same fields. Restoring CTX afterwards only restores the shared scratch descriptor; it does not undo the child-record cursor update.
+
+### Related fresh-text wrapper 0x80020028 → 0x80020050
+
+A separate base-EXE wrapper establishes the initial coordinate/commit contract:
+
+- `0x80020028` calls `0x80020050` and sets a3=0 in the JAL delay slot.
+- `0x80020050` selects a child record with the same CTX+0x38 array and 0x40 stride. It loads the record's initial X/Y from +0x08/+0x0A into CTX+0x18/+0x1A (`0x80020090–0x800200A4`), then calls `0x8001F1CC` at `0x800200EC`.
+- It stores final CTX X/Y into child +0x0C/+0x0E at `0x80020134`/`0x80020140`; because wrapper a3=0, it then restores the previous CTX X/Y at `0x80020144)/`0x80020148`.
+
+Thus the two routines have complementary meanings: `0x20050` starts from the child's configured origin +0x08/+0x0A and commits the resulting cursor, while `0x201D4` resumes from the saved cursor +0x0C/+0x0E and commits the next batch. Both preserve the shared descriptor's caller X/Y after committing to the selected child.
+
+### Confirmed caller-side repeated-update behavior
+
+Resource-1 updater `0x80093CE4` directly invokes `0x800201D4` for the event slot selected by interpreter state+6:
+
+- State 3 branch: if global flag word `0x80063AA8` bit `0x40` is clear, one call occurs at `0x80093E60`. If set, it clears the slot progress halfword at `0x80093E8C`, then calls the same slot repeatedly at `0x80093EA8`; the loop stops when the wrapper returns 1 or after four calls (`0x80093EB4–0x80093EC4)).
+- State 4 branch: one call occurs at `0x80093F4C`; when flag bit `0x40` is set, three further calls to the same event object occur at `0x80093F84`, `0x80093FA4), and `0x80093FC4` (up to four calls in this update pass). The final wrapper result is checked against -1 at `0x80093FD0–0x80093FD4`.
+- These are calls to the coordinate-committing `0x800201D4`, not directly to `0x8001F1CC`. Each completed parser batch commits its final cursor before the next call begins.
+
+The parser's count returned from `0x8001F1CC` is consumed inside `0x800201D4` for queue/progress accounting (for example, child +0x04 and event-object +0x12); `0x800201D4` has its own continuation/completion return paths. Do not equate its caller-visible return status with the parser's glyph-count return or with a pixel width.
+
+### Consequence for the advance investigation
+
+**Confirmed:** Resource120 event text has persistent per-child cursor state across calls. For each ordinary glyph, `0x8001EDF4` adds the selected ID5 metric byte plus the current descriptor bias to CTX X; `0x800201D4` then saves the resulting X/Y back to the selected child record. Subsequent batches for that same event object resume from the saved coordinates. The one-pixel bias in the current Russian EXE patch therefore accumulates once per ordinary glyph across batch boundaries; it is not discarded when the shared descriptor is restored.
+
+**Retraction:** withdraw the previous claim that `0x800201D4` only reads child +0x0C/+0x0E and does not update them. Its stores at `0x8002051C` and `0x80020528` prove the opposite.
+
+No executable, Resource-1 overlay, EPICA resource, text, translation, font BMP, atlas, or user metrics file was modified during this correction.
