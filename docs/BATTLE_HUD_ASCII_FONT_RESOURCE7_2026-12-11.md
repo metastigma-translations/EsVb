@@ -219,5 +219,43 @@ One 16-bit VRAM word stores four 4bpp texels. Therefore:
 
 The focused export's `ID7_page_256x200_CLUT_3F38.png` is also `256×200` RGBA; it is a decoded preview, while the TPAGE instruction above is the runtime proof of 4bpp.
 
-**Confirmed conclusion:** EPICA resource ID7 image is a **256×200, 4bpp indexed texture**. Its 25,600-byte payload and the 64×200 VRAM-word RECT agree with the runtime-selected TPF=0 page. It is not 128×200 8bpp or 64×200 16bpp.
+**Corrected conclusion:** the standard TIM header declares 8bpp, so a TIM-aware dumper exports the 64-word ×200-row image block as **128×200 pixels**. Separately, the battle ASCII renderer selects TPF=0 (4bpp) and samples those same uploaded VRAM words as a **256×200 4bpp atlas**. These are two interpretations of the same 25,600 source bytes; the TIM header depth and the runtime sampling depth must not be conflated. The earlier statement that the resource is not 128×200 8bpp is withdrawn.
+
+
+
+## 2026-12-13 correction — TIM dumper 128×200 versus runtime 4bpp atlas 256×200
+
+The user's observation that the standard dumper exports **128×200** is correct. The previous section conflated the TIM storage descriptor with the runtime texture-sampling mode.
+
+### Confirmed original TIM fields
+
+Directly re-read and decompressed ID7 from the original Japanese disc archive:
+
+- Resource ID7: EPICA stored offset 0x90000, stored size 0x273A; decoded size 0x6720 = 26,400 bytes; decoded SHA-256 f32cdcb9d0a7fe5a26557741f66faad4327255a44bfc146f2106eb4e597a2241.
+- Standard TIM header: magic 0x10; flags 0x09. The low three mode bits are 1 (8bpp); bit 3 indicates an embedded CLUT.
+- CLUT block: size 0x30C, rectangle (896,250,64,6), 768 bytes at resource offset 0x14.
+- Image block begins at resource offset 0x314, size 0x640C. Its rectangle at +0x318 is (896,0,64,200); pixel bytes begin at +0x320, length 25,600.
+- Under standard TIM 8bpp geometry, one 16-bit VRAM word contains two 8-bit pixels: 64×2 = 128 pixels per row. Thus the TIM-aware dumper's **128×200** dimensions are correct for the stored TIM flag.
+
+### Confirmed separate runtime sampling mode
+
+The battle ASCII sprite initializer 0x80080F50 creates DR_TPAGE 0xE100022E through helper 0x80033ED0. Its TPF bits are zero, i.e. **4bpp**. The sprite renderer maps the ASCII atlas over U=0..255, and the same 64-word VRAM row then spans 64×4 = 256 texels.
+
+This means the uploaded bytes are reused under a different sampling interpretation:
+
+| View | Depth used | Width | Height | Meaning |
+|---|---:|---:|---:|---|
+| Standard TIM dumper | 8bpp (TIM flags 0x09) | **128 px** | 200 px | TIM-format pixel interpretation |
+| Battle ASCII renderer | 4bpp (TPF=0) | **256 px** | 200 px | Runtime nibble interpretation of the same VRAM words |
+
+The raw row stride is 128 bytes in both views: 128 one-byte 8bpp pixels, or 256 packed 4bpp pixels. No bytes are added, removed, or converted by the game when the LoadImage rectangle is uploaded.
+
+### Visual/raw validation
+
+- Decoding the raw image block according to TIM flags gives a 128×200 8bpp image.
+- Splitting each byte into low/high nibbles gives the 256×200 4bpp interpretation used by the runtime font preview and the 8×8 ASCII UV grid.
+- The runtime 4bpp view is the one that aligns with the sprite draw-mode packet 0xE100022E, CLUT CBA 0x3F38, and ASCII U positions through 248.
+- The 8bpp TIM interpretation remains the correct output of the standard TIM dumper. It must not be silently relabelled 256×200 in the generic TIM catalogue.
+
+**Withdrawn:** the earlier unqualified claim “ID7 is a 256×200 4bpp texture and not 128×200 8bpp” was too broad and wrong for the standard TIM/dumper representation.
 

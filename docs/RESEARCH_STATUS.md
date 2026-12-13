@@ -5371,3 +5371,12 @@ The previous open item concerning the writer of `0x8006BCA8` is closed by the or
 - Conclusion: ID7 is not 8bpp or 16bpp; it is a 256×200 4bpp texture. The 25,600-byte size alone was not used to assign bpp.
 - No change to source assets or project progress denominator.
 
+
+
+## 2026-12-13 correction — ID7 standard TIM dump is 128×200; runtime HUD samples the same bytes as 256×200 4bpp
+
+- Direct original-source parse: ID7 header magic 0x10, flags 0x09 (TIM mode field=1 / 8bpp, CLUT present). Image block at +0x314 has RECT (896,0,64,200); data at +0x320, 25,600 bytes. Standard 8bpp TIM width is 64 VRAM words×2 pixels/word = **128×200**. The user's dumper size is correct.
+- Independent runtime draw-mode proof remains: ASCII initializer 0x80080F50 creates DR_TPAGE 0xE100022E; TPF=0 => 4bpp. The 64 VRAM words are then sampled as 256 packed 4bpp texels per row, giving **256×200 runtime atlas interpretation**.
+- Same 25,600 bytes /128-byte row stride; standard TIM interpretation is 128 8bpp pixels, runtime ASCII interpretation is 256 4bpp pixels (low/high nibbles). These must be documented separately.
+- Supersedes the prior unqualified conclusion that ID7 is “256×200 4bpp and not 128×200 8bpp”. No source bytes or texture tools changed.
+

@@ -9652,3 +9652,14 @@ Local full-original integration was also rerun: one variable-length ID482 string
 - Dimensions = 64 VRAM words×4 texels/word = 256×200 pixels. Raw 4bpp storage = 25,600 bytes, exactly matches payload.
 - Confirmed: ID7 is a 256×200 4bpp indexed texture. Next optional check: revalidate active CLUT CBA 0x3F38 against palette RECT and original ID7 bytes; no need to redo font-glyph extraction or ASCII callsite census.
 
+
+
+## 2026-12-13 correction — ID7 dumper dimensions and runtime sampling dimensions are different
+
+- Verified parent main: d14259fee700575cbe83cf6f32d81f352766196f.
+- User's 128×200 dump is correct: original ID7 TIM flags are 0x09 (8bpp + CLUT), image RECT width=64 VRAM words, so standard TIM output is 64×2=128 pixels by 200 rows.
+- The battle ASCII renderer separately sets DR_TPAGE 0xE100022E, TPF=0 (4bpp), so it samples the same 64 VRAM words as 256 packed 4bpp texels across. The row remains 128 bytes; only pixel interpretation differs.
+- Correct terminology: stored TIM/dumper view = 128×200 8bpp; runtime HUD/font view = 256×200 4bpp nibble interpretation. Do not silently substitute one dimension for the other.
+- The earlier unqualified “not 128×200 8bpp” conclusion is withdrawn.
+- Next: verify generic TIM exporter metadata and make sure catalogue/export filenames preserve the distinction; keep the game bytes and tool code untouched unless an actual exporter bug is proven.
+
