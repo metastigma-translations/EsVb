@@ -5417,3 +5417,13 @@ The previous open item concerning the writer of `0x8006BCA8` is closed by the or
 - **Open:** the queue consumer waits for the same GPU status bit 0x400 to become set before calling the handler, which then tests it again. It is not yet demonstrated that the bit clears again between those two tests in the relevant runtime sequence. This is a conditional stack-overlap writer, not a proven final TPAGE value.
 - Next: inspect the remainder of 0x336E0's timeout/error path and determine whether any reachable status transition permits the queued handler to take the overlapping 0x41F10 poll branch; then continue final packet selection/submission tracing.
 
+
+
+## 2026-12-13 checkpoint — 0x336E0 timeout diagnostics add no further FT4-bank stack writes
+
+- **Confirmed:** on the queued LoadImage branch, `0x800336E0` timeout calls `0x80030310` at 0x8003377C. The diagnostic frame SP is C−0x1B8; its stores at +0x10/+0x18/+0x1C do not touch bank1 CBA/TPAGE at +0x06..+0x07 and +0x0E..+0x0F.
+- Formatter `0x80030350` uses its own 0x78-byte frame; its maximum local save offset is +0x74, while the bank aliases are +0x7E/+0x86 relative to that frame. Character output is appended to global buffer `0x80066770` via `0x80030AB0` and flushed through `0x80030BAC → 0x80030D10`; the caller varargs pointer is read, not written.
+- Remaining timeout recovery actions affect global queue indices, I_MASK and DMA2/GP1/GPU registers; no further stack alias to the FT4 bank fields is found.
+- **Result:** the timeout/error descendants do not add another CBA/TPAGE writer. The only identified overlap in this LoadImage polling chain is the conditional `sw s17,0x1C(sp)` at `0x80041F28`.
+- **Open:** whether bit `0x400` can clear between the queue consumer's wait and the final handler's second test in the actual runtime path.
+

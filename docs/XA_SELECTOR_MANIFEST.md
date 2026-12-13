@@ -4041,3 +4041,14 @@ For an ID9/ID10 descriptor passed to the image parser:
 - In the current startup setup, `0x80030D20` sets queue mode `0x8005C275=1` and clears the `0x8005C274..0x8005C2F3` state block, including queue indices and optional callback `0x8005C280`. `0x80032F10` takes its queued path when its ring/GPU/callback tests require it; otherwise it can call `0x80032940` directly.
 - Before calling the queued handler, `0x800331C0` polls the same `0x8005C37C` status bit `0x400` and reaches the callback only after the bit is observed set. The final handler tests it again at `0x80032A40`. Therefore the stack-overlap write is a **confirmed conditional code path**, but whether the bit can become clear again between the consumer's poll and the handler's poll in the target startup execution is **Open**.
 - This is not a final P2 texture-state result. Do not assign P2 TPF/CLUT or treat `high16(RECT*)` as an intended TPAGE. The final selected bank and actual packet-at-submission state remain unresolved.
+
+
+### Timeout diagnostic descendant audit — no further writes to the FT4 bank aliases
+
+- In the queued-handler frame, when `0x800336E0` times out, its diagnostic call at `0x8003377C` enters `0x80030310` with that routine's SP at `C−0x1B8`.
+- `0x80030310` allocates 0x18 bytes. Its stack stores are at offsets +0x10, +0x18 and +0x1C, while the bank-1 CBA/TPAGE aliases are at +0x06..+0x07 and +0x0E..+0x0F relative to this diagnostic frame. No store targets either alias. Its pointer `sp+0x1C` is passed to the formatter as a read-only varargs source.
+- Formatter `0x80030350` allocates 0x78 bytes and stores only within its own local frame (largest saved-register/RA offset +0x74). The bank aliases are at +0x7E/+0x86 relative to that formatter SP, outside its frame. Its output path calls `0x80030AB0`, which appends bytes to global buffer `0x80066770`; flush helper `0x80030BAC` sends that global buffer through `0x80030D10`. Neither receives the FT4 bank pointer.
+- The rest of `0x800336E0` recovery resets global ring indices, saves/restores I_MASK through `0x800422AC`, and writes DMA2/GP1/GPU control registers through global pointers. No further stack destination aliases the bank fields.
+- **Confirmed boundary:** the diagnostic and recovery descendants do not add another CBA/TPAGE stack writer. The conditional `sw s17,0x1C(sp)` at `0x80041F28` remains the only identified overlap in this LoadImage poll chain.
+- **Open remains:** whether the queued path can see bit `0x400` clear again after `0x800331C0` has observed it set; this requires runtime/hardware state evidence, not another static stack-size calculation.
+

@@ -9705,3 +9705,12 @@ Local full-original integration was also rerun: one variable-length ID482 string
 - Queue consumer 0x331C0 waits for bit 0x400 at 0x8005C37C to become set before calling the handler; 0x32940 tests it again. **Open:** can it clear between those tests in this runtime sequence? Also inspect 0x336E0 timeout/error descendants and the actual packet after the optional poll.
 - No P2 TPF/CLUT assignment yet. Continue from this exact status transition / callback branch; do not redo ID9/ID10 loader destination or 42190 callback audits.
 
+
+
+## 2026-12-13 handoff — LoadImage timeout descendants closed for stack-bank aliases
+
+- Verified parent `main`: 1b36c6277036f870f80097df6be9df88b85686ec.
+- The queued LoadImage handler's optional `0x336E0` timeout path calls diagnostic `0x30310 → 0x30350`. At the timeout path, 30310 SP=C−0x1B8; bank1 aliases are +0x06/+0x0E, while its stack stores are +0x10/+0x18/+0x1C. The formatter 30350 SP=C−0x230 has bank aliases at +0x7E/+0x86, outside its 0x78 frame. It reads varargs; output goes to global buffer 0x80066770 via 30AB0/30BAC. No stack-bank overwrite found.
+- Remaining timeout recovery touches global queue indices, I_MASK, DMA2/GP1/GPU registers only. The conditional 0x41F10 saved-s17 overlap remains the sole known LoadImage poll writer to bank1 TPAGE.
+- Next: trace shared P1 output-bank selector 0x8006819C at the state-7 callsite and determine which bank is passed to the FT4 helper for P2 tuples. Do not redo LoadImage/error callback or timer implementation.
+
