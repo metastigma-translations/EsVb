@@ -5294,3 +5294,11 @@ The previous open item concerning the writer of `0x8006BCA8` is closed by the or
 - Four failed attempts leave this registration path without installing the fixed callback targets and take the diagnostic/zero-return path.
 - Callback high-level semantics remain Open. This identifies the precise source and condition for the two callback pointers previously found in `0x8003EA1C`.
 
+
+## 2026-12-13 correction — raw-loader callback targets are 0x8003DCA4 / 0x8003DCCC, not 0x8004DCA4 / 0x8004DCCC
+
+- The previous checkpoint's address arithmetic was wrong: lui a0,0x8004; addiu a0,-0x235C = 0x8003DCA4; addiu a0,-0x2334 = 0x8003DCCC. The erroneous 0x8004... values are withdrawn.
+- 0x8003DCA4 and 0x8003DCCC are short wrappers that each save RA at sp+0x10, set a0=0xF0000003, use a1=0x20 or 0x40, and call BIOS trampoline 0x8003DD20 (B0:07).
+- Under the nested raw-loader anchor, wrapper SP=C−0x1C8; the single RA store lands at C−0x1B8..C−0x1B5, not on bank-1 CBA/TPAGE C−0x1B2/C−0x1AA. These wrappers do not pass through the raw status byte or global buffer pointer.
+- This closes these two game-code callback wrappers as bank-1 stack writers for the raw-loader path; no claim is made about BIOS implementation internals.
+

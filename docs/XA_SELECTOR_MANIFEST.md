@@ -2133,6 +2133,28 @@ This is a demonstrated intermediate memory writer caused by stack-frame overlap,
 - This is a scoped result only. It does **not** yet exclude stack writes by nested command/transfer helpers below `0x8001479C), or callbacks in the `0x80013560 → 0x80031348` LoadImage path. Those callees must be checked against the exact four aliases before ruling out the ID9–12 phase.
 - No conclusion about P2 TPF, colour depth, CLUT, or final FT4 packet values follows from this destination fact.
 
+
+**Correction — callback target address arithmetic and target-body effect (supersedes the preceding target values)**
+
+The preceding note incorrectly added the negative addiu displacement to the high-half literal. The exact MIPS arithmetic is:
+
+- lui a0,0x8004 followed by addiu a0,-9052 (-0x235C) yields **0x8003DCA4**, not 0x8004DCA4.
+- lui a0,0x8004 followed by addiu a0,-9012 (-0x2334) yields **0x8003DCCC**, not 0x8004DCCC.
+
+Thus the registration branch actually stores:
+- 0x8006195C = 0x8003DCA4;
+- 0x80061960 = 0x8003DCCC.
+
+**Confirmed callback target bodies**
+
+- Target 0x8003DCA4 begins a 0x18-byte function frame. It saves only RA at sp+0x10, sets a0=0xF0000003, sets a1=0x20, and calls the common BIOS trampoline 0x8003DD20.
+- Target 0x8003DCCC likewise creates a 0x18-byte frame and saves RA at sp+0x10; it sets a0=0xF0000003, a1=0x40, and calls 0x8003DD20.
+- 0x8003DD20 executes BIOS call vector B0:07 (sets t2=0xB0, delay slot t1=7, then jr t2). The two callback wrappers overwrite their incoming a0/a1 arguments before that call; their input byte and global-buffer pointer from 0x8003EA1C are not forwarded.
+- In the raw-loader stack chain, 0x8003EA1C has SP=C−0x1B0; either callback's frame SP becomes C−0x1C8. Its only stack write is sw ra,0x10(sp), at C−0x1B8..C−0x1B5. This does **not** overlap bank-1 CBA C−0x1B2 or TPAGE C−0x1AA. The wrappers make no further game-code calls beyond the BIOS trampoline.
+- These callback targets therefore do not write the bank-1 CBA/TPAGE aliases in this raw-loader path. No inference is made here about undocumented BIOS internals or other BIOS/event activity.
+
+The previous 0x8004DCA4/0x8004DCCC target values are withdrawn and superseded by 0x8003DCA4/0x8003DCCC.
+
 **Confirmed callback registration path and fixed targets**
 
 - Boot routine entry `0x8001464C) calls `0x8003DC20) at `0x80014658`. The latter makes up to four attempts to call `0x8003DD6C(1)` (call at `0x8003DC30), and registers callbacks only on a successful return value of 1.

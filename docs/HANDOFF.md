@@ -9572,3 +9572,12 @@ Local full-original integration was also rerun: one variable-length ID482 string
 - Failure path returns zero after four attempts and does not install these pointers.
 - Their high-level semantics remain unnamed. Next inspect callback bodies starting exactly at 0x8004DCA4 and 0x8004DCCC, their callees (notably 0x8004E55C), and direct/global write footprints against the FT4 bank addresses. Do not equate their code region with a semantic subsystem until the accessed hardware/state is traced.
 
+
+## 2026-12-13 correction — fixed raw-loader callback targets and wrapper stack footprint
+
+- Verified parent main: 138c769137ed5b5b08bb0914e5f71675ba581cab.
+- Withdraw previous target addresses 0x8004DCA4/0x8004DCCC; correct arithmetic gives 0x8003DCA4/0x8003DCCC from lui a0,0x8004 plus addiu -0x235C/-0x2334.
+- Each target is a 0x18-frame wrapper saving only RA at +0x10, then calling BIOS trampoline 0x8003DD20 with a0=0xF0000003 and a1=0x20 or 0x40. The trampoline performs B0:07.
+- Raw-loader call-chain anchor: wrapper SP=C−0x1C8; RA save at C−0x1B8..C−0x1B5 does not touch bank-1 CBA/TPAGE C−0x1B2/C−0x1AA.
+- Next: verify no later 0x8003EA1C indirect/global callback writer or other nested raw-loader helper touches bank0/bank1 aliases; then return to LoadImage queue descendants and final bank selector/emission provenance.
+
