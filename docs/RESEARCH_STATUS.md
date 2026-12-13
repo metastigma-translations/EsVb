@@ -5398,3 +5398,12 @@ The previous open item concerning the writer of `0x8006BCA8` is closed by the or
 - CLUT block: starts +0x08, RECT +0x0C, image data +0x14, total0x30C, ends +0x314. Image block: starts +0x314, size0x640C, RECT +0x318, data +0x320, ends +0x6720.
 - The 128×200 standard TIM export and 256×200 runtime 4bpp HUD interpretation are preserved as separate views. Phrases “dual-rectangle flag” and “relative secondary-descriptor offset” are withdrawn.
 
+
+
+## 2026-12-13 checkpoint — ID7 generic TIM import and HUD nibble-edit paths are not interchangeable
+
+- Generic TIM importer mode1 expects 128×200 and returns one byte per pixel unchanged. It writes 25,600 bytes but treats each byte as one 8bpp index.
+- Runtime HUD TPAGE=4bpp sees each same byte as two independent pixel indices (low/high nibbles), yielding 256×200.
+- Dedicated build_battle_ru_atlas.py uses offset 0x320+y*128+x//2 and modifies an individual nibble; it verifies the source SHA and preserves every non-target glyph pixel.
+- **Confirmed workflow boundary:** do not edit the 128×200 TIM indices PNG and import it as a way to patch HUD glyphs. Use the nibble-aware 256×200 path only for an explicitly approved glyph edit. No edit was performed here.
+

@@ -300,3 +300,17 @@ The original top-level description above has been corrected. The fields at ID7+0
 
 Thus the two rectangles are the standard CLUT and image blocks of one TIM. The prior phrases “dual-rectangle flag” and “relative secondary-descriptor offset” are withdrawn. The game's 4bpp HUD interpretation is a separate runtime TPAGE choice and does not change the stored TIM header mode.
 
+
+
+## 2026-12-13 editing boundary — generic TIM import is not the HUD-font editing path
+
+The two representations have different import semantics, not just different preview dimensions:
+
+- Generic TIM import reads a 128×200 mode-1 indexed PNG. In the actual exporter source, import_indices_png() returns its 25,600 one-byte pixels as the 25,600 image bytes unchanged for mode=1.
+- The runtime HUD uses each byte as two independent 4bpp texels: low nibble = even U, high nibble = odd U. Its 256×200 runtime page has the same 128-byte row stride.
+- The dedicated tools/font/build_battle_ru_atlas.py reads/writes pixels with offset 0x320 + y*128 + x//2 and updates only the selected low/high nibble. It validates the original decoded resource SHA-256 and checks that all pixels outside target glyph cells remain unchanged.
+- Therefore generic 128×200 8bpp PNG import is **not interchangeable** with the 256×200 4bpp HUD atlas edit path. A generic 8bpp pixel edit changes a whole byte (both runtime 4bpp nibble indices), whereas a glyph edit must preserve the neighboring nibble.
+- Do not use the standard TIM PNG importer to patch battle ASCII glyphs. Preserve exact raw image_data.bin for normal TIM work; use the nibble-aware, hash-pinned font builder for a specifically approved runtime font edit.
+
+No edit/import was run in this analysis; original EPICA, ID7 and atlas pixels remain unchanged.
+

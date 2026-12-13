@@ -9684,3 +9684,13 @@ Local full-original integration was also rerun: one variable-length ID482 string
 - Withdraw old descriptions “dual-rectangle flag” and “relative secondary-descriptor offset”. The standard TIM dumper gives 128×200; the battle HUD separately samples the same bytes via 4bpp TPAGE as 256×200.
 - Next: if more ID7 work is needed, examine other uploaded-resource consumers without re-running TIM parsing or atlas extraction.
 
+
+
+## 2026-12-13 handoff — preserve separate ID7 import semantics
+
+- Verified parent main: aa277e246a2a3c7fc9a68528d88d89d887b9f986.
+- Generic TIM mode1 importer expects 128×200 and writes one byte per pixel unchanged (25,600 bytes).
+- Runtime HUD treats every such byte as two 4bpp nibble indices, 256×200, row stride128 bytes.
+- The dedicated hash-pinned font builder edits one nibble at offset 0x320+y*128+x//2 and validates every pixel outside approved target glyph cells. This is the correct data model for HUD-font edits, not generic TIM indices import.
+- No edit was run; preserve the user's no-unapproved-glyph-change constraint. Original EPICA and glyph assets remain unchanged.
+
