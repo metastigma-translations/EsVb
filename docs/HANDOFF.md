@@ -10391,3 +10391,12 @@ Source: original PS-X EXE SHA-256 c36a188db515e05cbd86a70b61e787276edfdbcc234e57
 - This is an actual pre-refresh CTX-list removal/compaction operation, but the +0x2C0 index has not yet been proven to be the same namespace as callback indices returned by 0x8001FE88. Do not claim it removes callback 0x8008F40C without that alias proof.
 - Full branch/evidence boundary in docs/RESOURCE120_MESSAGE_BLOCK_ANALYSIS_2026-12-13.md.
 - Next: trace writers of the six +0x2C0 fields; screen 0x800763E0 for any further CTX/list side effects. Analysis only; no binaries/assets changed.
+
+## 2026-12-13 checkpoint — resolved 0x80076AFC cleanup target
+
+- Resource-1 0x80077170 computes R=G+0x21E8+index*0x348, allocates a CTX child slot through 0x8001FE88, stores the returned index at R+0x2C8 (0x80077274), and registers callback 0x80076FD4 through 0x800206C0 (0x80077284).
+- 0x80077370 marks the same record state R+0x2C0=3 at 0x80077414.
+- 0x80076AFC's six-row pointer starts at G+0x21F0=(G+0x21E8)+8 and advances 0x348. Thus its state read +0x2B8 maps to record+0x2C0; its cleanup index read +0x2C0 maps to record+0x2C8.
+- Consequently 0x80076AFC's call to 0x800205E0 removes the per-slot child index for callback 0x80076FD4, not the separately allocated 0x8008F40C callback from 0x8007F4EC.
+- Full producer/state/consumer identity proof in RESOURCE120 technical analysis note. This closes the concern that 0x80076AFC itself removes the 0x8008F40C registration; other removers remain subject to proof.
+- Next: screen 0x800763E0 only for writes/calls affecting CTX/list state. No executable or user assets changed.

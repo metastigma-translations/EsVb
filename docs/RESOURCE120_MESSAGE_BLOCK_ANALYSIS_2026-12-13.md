@@ -788,3 +788,41 @@ The call is reached only on this state-3/extent condition; it is not uncondition
 Next: trace producers/writers of the six R+0x2C0 fields and compare their values/ownership to child indices returned by 0x8001FE88. Separately screen 0x800763E0 for direct writes or calls affecting the same CTX/list. Do not revisit the allocator/dispatcher or re-disassemble 0x800205E0.
 
 No base EXE, Resource-1 bytes, EPICA resources, text, translations, font BMP, atlas, or metrics CSV changed.
+
+
+## 2026-12-13 index identity resolved — 0x80076AFC removes the per-slot 0x80076FD4 callback, not the 0x8008F40C event callback
+
+This resolves the ambiguity left by the preceding post-state helper checkpoint. The address arithmetic and producer/consumer fields identify the exact index namespace.
+
+### Per-slot callback producer: Resource-1 0x80077170
+
+- It loads G=*(0x80066628) and computes a per-slot record pointer:
+  R = G + 0x21E8 + index*0x348
+  (the multiply sequence at 0x8007719C–0x800771B4).
+- The child slot is allocated by calling base helper 0x8001FE88 at 0x80077264 with a1=CTX (delay slot 0x80077268 writes a separate state halfword).
+- The returned child-slot index is stored at R+0x2C8 by instruction 0x80077274.
+- The same returned index is passed to callback setter 0x800206C0 at 0x80077284; its callback target argument is 0x80076FD4 (formed at 0x8007726C), its user-data argument comes from the source record halfword +0x08, and a3=CTX is supplied in the delay slot 0x80077288.
+
+Therefore R+0x2C8 is specifically the active CTX child-slot index allocated for the per-slot callback 0x80076FD4.
+
+### Per-slot callback cleanup state
+
+- Resource-1 helper 0x80077370 recomputes the same record base R = G+0x21E8+index*0x348.
+- It processes any additional indices recorded at R+0x2CA, passing them with CTX to the already-analyzed 0x800205E0.
+- It restores the saved state/selection fields R+0x2C4 and R+0x2C6, then writes state value 3 to R+0x2C0 at 0x80077414.
+- Resource-1 helper 0x80076AFC starts at G+0x21F0 = (G+0x21E8)+8 and advances by 0x348. For each of its six rows, its R-loop pointer is therefore exactly the corresponding per-slot record base +8.
+- Accordingly, its state test at R-loop+0x2B8 reads per-slot-record+0x2C0. Its cleanup argument at R-loop+0x2C0 reads per-slot-record+0x2C8 — the child-slot index stored by 0x80077170.
+- When that record is in state 3 and the geometry/extent checks pass, 0x80076AFC calls 0x800205E0(child_slot_index, CTX), removing the child slot allocated for callback 0x80076FD4.
+
+### Distinction from the Resource-120 event callback
+
+The 0x8008F40C callback is separately registered by Resource-1 0x8007F4EC:
+- its own 0x8001FE88 allocation result is temporarily saved at the caller's stack+0x238;
+- that result is passed to 0x800206C0 with callback target 0x8008F40C at 0x8007F56C;
+- it is not the per-slot record field R+0x2C8 consumed by 0x80076AFC.
+
+**Confirmed conclusion:** the previously identified pre-refresh removal path at 0x80076AFC targets the per-slot 0x80076FD4 registration whose child index is stored at per-slot-record+0x2C8. It does not target the separately allocated 0x8008F40C event callback. This is an identity proof from the allocation result, setter call, stored index, record-base arithmetic and cleanup read—not merely an inference from the callback names.
+
+**Boundary:** this proves what index 0x80076AFC removes. It does not by itself prove whether any other cleanup path removes/replaces the 0x8008F40C callback, nor whether the separate callback is dynamically dispatched in the user's specific scene. Continue with 0x800763E0 and any remaining pre-refresh helpers, without repeating 0x8001FE88 or 0x800205E0.
+
+No base EXE, Resource-1 bytes, EPICA resources, text, translations, font BMP, atlas, or metrics CSV changed.

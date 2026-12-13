@@ -6030,3 +6030,10 @@ The previous open item concerning the writer of `0x8006BCA8` is closed by the or
 - The previously analyzed 0x800205E0 contract removes/compacts a CTX-associated list entry. This happens before the later callback refresh.
 - Open: whether record+0x2C0 is the same index namespace and actual slot as a callback created by 0x8001FE88; no claim that it removes callback 0x8008F40C. Next trace producers of these six index fields and screen 0x800763E0.
 - See RESOURCE120 technical analysis note. No source or user assets changed.
+
+## 2026-12-13 callback-removal index identity resolved
+
+- 0x80077170 computes per-slot record R=G+0x21E8+index*0x348; allocates a CTX child slot with 0x8001FE88; stores its returned index at R+0x2C8; registers callback 0x80076FD4 via 0x800206C0.
+- 0x80077370 marks R+0x2C0=3. 0x80076AFC uses row base G+0x21F0 = G+0x21E8+8, so its +0x2B8 state read is R+0x2C0 and its +0x2C0 removal index is R+0x2C8.
+- Thus 0x80076AFC removes the child slot of the per-slot callback 0x80076FD4. It does not remove the separately allocated event callback 0x8008F40C from 0x8007F4EC.
+- See RESOURCE120 technical analysis note. Other potential removal paths remain separate; next screen 0x800763E0.
