@@ -5457,3 +5457,13 @@ The previous open item concerning the writer of `0x8006BCA8` is closed by the or
 - The previous checkpoint’s blanket withdrawal of C-relative bank geometry is superseded. The dispatcher index correction remains: state index35 (not 7) invokes `0x8007858C`.
 - Next: prove the full preconditions/producer for `0x8001AF04`’s state35 branch and determine selector `0x8006819C` at the subsequent index-35 handler entry.
 
+
+
+## 2026-12-13 checkpoint — PAD mapper refresh precedes the state-0 handler that can enter state 35
+
+- **Confirmed loop order:** if `object+0x19E` is not complete, `0x80019B7C` calls `0x80019CE8` at `0x80019C3C`, then repeats at `0x80019BF4`. `0x80019CE8` invokes input checker `0x80012D80` at `0x80019D3C` before the next dispatcher iteration.
+- In `0x80012D80`, the secondary-resource gate tests the old `0x80063AA8/0x80063AB6` values before mapper calls at `0x80012E50/0x80012E60). The first mapper call uses descriptor `0x80053558`, whose pointers target current-state `0x80063AA8` and rising-edge `0x80063AB6`.
+- For type-nibble-4 digital reports, `0x80013190` writes `AA8 = ~((record[2]<<8)|record[3])` and `AB6 = new & (old ^ new)`. The subsequent state-0 dispatcher iteration therefore reads the refreshed values in `0x8001AF04`.
+- **Result:** the state-35 trigger `AA8&0x0010` + `AB6&0x1000` is driven by the current/edge fields produced in the preceding PAD mapper pass. No physical button label is assigned.
+- Next: establish the earlier `0x8001AF04` object guards and trace selector `0x8006819C` around the actual state-35 dispatch.
+

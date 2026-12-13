@@ -9746,3 +9746,13 @@ Local full-original integration was also rerun: one variable-length ID482 string
 - Thus the blanket withdrawal of C-relative bank geometry is superseded for this conditional path. Raw stack overlaps remain intermediate only: selector at state35 entry and final values still open.
 - Next exact task: prove all earlier state-0 guards (including object slot fields and 0x16E bit), determine sources/active lifetime for global bits 0x3AA8.bit4 and 0x3AB6.bit12, and compute `0x8006819C` at the ensuing index-35 invocation.
 
+
+
+## 2026-12-13 handoff — state-35 trigger bits traced to the refreshed PAD mapper
+
+- Verified parent `main`: d82de4ca985de6686f1e315f8ef3ed8e949ea6f6.
+- Wait-loop order: dispatcher returns → if latch is false, `0x80019CE8` runs and calls `0x80012D80` at 0x80019D3C → next iteration at 0x80019BF4.
+- In `0x80012D80`, legacy secondary-resource gate tests old AA8/AB6 values before input mapping. Port-1 mapper `0x80013190` then writes current state to `0x80063AA8` and rising-edge mask to `0x80063AB6` via descriptor `0x80053558`.
+- For digital report type nibble4: `AA8=~((record[2]<<8)|record[3])`; `AB6=new&(old^new)`. Thus next iteration’s state-0 handler `0x8001AF04` reads refreshed masks; trigger is numeric `AA8&0x10` and `AB6&0x1000`.
+- Next: finish exact object guard(s) in 1AF04; then follow selector `0x8006819C` through 12D80 and 19CE8 toggle callsites to its value at index35 entry. Keep physical button names unassigned.
+

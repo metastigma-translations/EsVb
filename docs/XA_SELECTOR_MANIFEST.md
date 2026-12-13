@@ -4034,3 +4034,14 @@ This extends the corrected state-table finding: although state 7 does not dispat
 - **Open:** the full earlier guard conditions inside `0x8001AF04`, the runtime production/lifetime of bits `G+0x3AA8.bit4` and `G+0x3AB6.bit12`, whether the state-35 branch is reached in the specific startup execution, and the live incoming SP at `0x8007858C` after this dynamic transition.
 - The old C-relative bank aliases remain withdrawn. This establishes a route to the handler, but the exact SP at its actual entry must be recomputed from the state-0 handler and wait-loop frame, not borrowed from earlier loader-time stack contents.
 
+
+
+### Confirmed input-refresh timing for the state-35 trigger
+
+- In the `0x80019B7C` wait loop, if the completion latch is still false after the dispatcher, the branch at `0x80019C3C` calls `0x80019CE8` and then repeats the loop at `0x80019BF4`.
+- `0x80019CE8` clears the transient fields at object offsets `+0x4680/+0x4684/+0x4686), performs its update helpers, and calls input checker `0x80012D80` at `0x80019D3C`. Therefore the PAD refresh happens before the next iteration's `0x8001E094 → 0x8001C480` dispatch.
+- Inside `0x80012D80`, the secondary-resource gate reads `0x80063AA8) and `0x80063AB6` at `0x80012E0C–0x80012E30` **before** it invokes mapper `0x80013190` for port 1 at `0x80012E50` and port 2 at `0x80012E60`.
+- For a digital PAD report (input type nibble 4), `0x80013190` writes current active-high state `~((record[2]<<8)|record[3])` through descriptor `0x80053558+0` to `0x80063AA8), then writes rising-edge mask `new & (old ^ new)` through descriptor `+4` to `0x80063AB6`.
+- Consequently, after `0x80019CE8 → 0x80012D80` returns, the next state-0 dispatcher handler `0x8001AF04` reads the newly mapped current/edge fields. Its trigger bits `AA8&0x0010` and `AB6&0x1000` are sourced from the first PAD slot's current state and newly pressed edge, respectively.
+- This identifies the state-35 branch as an input-conditioned route. The bit labels remain numeric here; no physical button names are assigned.
+
