@@ -9909,3 +9909,12 @@ Local full-original integration was also rerun: one variable-length ID482 string
 - No direct 0x800422AC, COP0 Status, 0x8006819C selector, or Timer-2 registration writes occur in the static callback/formatter tree.
 - Scope stops at BIOS B(35h); activation still depends on C276>=2 / dynamic setter 30E94. Next: find any dynamic setter route or document that static EXE has no direct route, then inspect state-35 caller ordering and Timer-2 callback active bit at the latch window.
 
+
+## 2026-12-13 handoff — 0x8006C270 is Resource-1 static data; other overlays remain to check
+
+- Verified parent main: 4c895c22596614391e297c81fcabf977bfec13d3.
+- Original EPICA ID1 payload: file offset 0x25800, stored length 0x2C648. Resource-1 fixed overlay base 0x8006BDB8 maps runtime VA 0x8006C270 to payload +0x4B8.
+- Bytes at +0x4B8: 83 67 00 00 49 4E 44 45 58 20 45 52 52 4F 52 20 3E 20 4D 49 44 49 4E 46 4F 00; ASCII begins +0x4BC: INDEX ERROR > MIDIINFO. It is not a callback pointer in Resource 1.
+- Do not conflate this with base-EXE 0x8005C270=0x80030310. Resource 1/3 share a fixed overlay window, so the same VA can have different contents when a different resource is loaded.
+- Next: inspect ID3 payload at +0x4B8 and trace which overlay is active on the user's 0x8006C270 callback-initializer path. Then continue the Timer-2/state-35 baseline analysis; no P1/P2 or resource-wide scans.
+

@@ -4182,6 +4182,19 @@ The three direct callees used by the state-35 overlay save/restore path have bee
 - The consumer's early exit at `0x800331E4` (GPU status bit `0x10000000` already set) bypasses the mask. Thus actual masking is state-dependent, not unconditional for every call.
 - **Boundary:** static code proves the mask stores/restores and the callback call occurs inside the protected region. It does not prove which queue callback is pending in the exact state-35 pass or how long the queue consumer remains masked in a target run.
 
+
+#### Address-space correction — 0x8006C270 is Resource-1 static string data at overlay base 0x8006BDB8
+
+- The original EPICA.BIN used for this analysis has SHA-256 cc3ad5580d3705cf428abd9058a35ffab08f8f61a61d2399e48874c789b5236e.
+- Its ID1 directory entry is stored at absolute EPICA offset 0x25800, length 0x2C648.
+- The already loader-confirmed Resource-1 overlay base is 0x8006BDB8. Therefore runtime VA 0x8006C270 maps to Resource-1 payload offset:
+  0x8006C270 - 0x8006BDB8 = 0x4B8.
+- Original ID1 bytes at payload offset 0x4B8 are:
+  83 67 00 00 49 4E 44 45 58 20 45 52 52 4F 52 20 3E 20 4D 49 44 49 4E 46 4F 00.
+  The ASCII portion beginning at +0x4BC is INDEX ERROR > MIDIINFO; the leading 83 67 00 00 belongs to the preceding encoded string/data.
+- **Confirmed for Resource 1's active overlay image:** 0x8006C270 is inside this static string/data region, not a callback pointer slot in the Resource-1 payload as stored on disc.
+- **Important scope limit:** resources 1 and 3 are alternative fixed-base overlays, so the same runtime VA can hold different bytes when another overlay is loaded. This finding does not rule out a different meaning for 0x8006C270 while Resource 3 or another image occupies the overlay window. Do not equate it with base-EXE diagnostic callback slot 0x8005C270 (which contains 0x80030310); they are separate addresses in separate address-space contexts.
+
 #### Confirmed — diagnostic callback descendants do not mask IRQs or write selector state
 
 - Fixed diagnostic target `0x80030310` has a 0x18-byte frame and makes a single direct call to formatter `0x80030350` at `0x80030334`.

@@ -5613,3 +5613,11 @@ The previous open item concerning the writer of `0x8006BCA8` is closed by the or
 - The static callback/formatter tree has no `0x800422AC` call, no COP0 Status manipulation, no direct `0x8006819C` access, and no direct Timer-2 callback registration changes.
 - **Boundary:** BIOS B(35h) internals are not disassembled here; diagnostic-path activation remains dependent on `0x8005C276 >= 2` and a possible dynamic call to `0x80030E94`. This is not a proof that the callback is active in the state-35 sequence.
 
+
+## 2026-12-13 address-space correction — Resource-1 VA 0x8006C270 maps to static string bytes
+
+- **Confirmed:** original EPICA ID1 payload begins at absolute file offset 0x25800, size 0x2C648; Resource-1 overlay base is 0x8006BDB8. Thus runtime 0x8006C270 maps to payload offset 0x4B8.
+- Original payload bytes at +0x4B8 are 83 67 00 00 49 4E 44 45 58 20 45 52 52 4F 52 20 3E 20 4D 49 44 49 4E 46 4F 00; the ASCII string at +0x4BC is INDEX ERROR > MIDIINFO. It is static data, not a callback pointer in Resource 1.
+- **Scope:** fixed-base overlays can replace one another. The same VA might contain something else under Resource 3 or another overlay; inspect the active overlay identity before treating 0x8006C270 as a global. Keep it distinct from base-EXE slot 0x8005C270=0x80030310.
+- Next: inspect the same payload-relative address in other fixed-base overlays, especially Resource 3, then trace any actual writer/initializer the user-provided 0x8006C270 reference was pointing to.
+
