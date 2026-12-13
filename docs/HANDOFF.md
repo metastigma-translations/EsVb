@@ -10270,3 +10270,15 @@ Source: original PS-X EXE SHA-256 c36a188db515e05cbd86a70b61e787276edfdbcc234e57
 - The callback target is an internal continuation, not a standalone function. The inspected branch scans 32 unit records at `state+0x1A8`, stride `0x84`; its direct JAL target is helper `0x80087518`, a read-only unit-index lookup. It sets/clears bits in global `state+0x1258`.
 - No direct construction/use of event CTX or store to CTX+0x2A appears in this inspected branch. This does not yet rule out every indirect path/callback.
 - Next: bound callback continuation and enumerate all children on event CTX, then establish runtime bias at glyph call. Details in technical note.
+
+## 2026-12-13 checkpoint — multiple callbacks registered on the shared event CTX
+
+- Confirmed four shared-CTX callbacks:
+  - 0x8007F56C → 0x8008F40C, data 0.
+  - 0x8007DD8C → 0x8008D69C, data 0.
+  - 0x8007EB88 → 0x8008D69C, data 0.
+  - 0x800786BC → 0x80087B68, data pointer sp+0xD18.
+- For the first three additional setup paths, the caller forms CTX=*(0x80066628)+0x142C and passes it in a3 to 0x800206C0; exact source registers and instructions are in technical note.
+- The previous callback 0x8008F40C branch scan alone cannot close the writer audit. Targets 0x8008D69C and 0x80087B68 and their user-data contracts remain open.
+- 0x80077284 is not counted yet because its $s17+0x142C base is not yet proven identical to global CTX.
+- Next: trace both new callback targets. No game/font data changed.

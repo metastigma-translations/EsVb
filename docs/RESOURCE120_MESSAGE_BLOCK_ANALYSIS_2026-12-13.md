@@ -340,3 +340,49 @@ The base-EXE refresh loop `0x8001E880` loads callback from child-record +0x38 an
 **Not proven:** that every path reachable from the continuation has now been exhaustively bounded; other child callbacks (if any) on the same CTX; or that no helper with opaque side effects exists beyond the inspected branch. Therefore this is not yet a global proof that the effective glyph bias cannot be changed after initialization.
 
 Next: finish callback continuation bounds and list every child callback attached to the event CTX; then trace event context state across the render call to establish the value actually read at `0x8001F078`. No source/game/font files changed.
+
+## 2026-12-13 additional confirmed child callbacks on the same global event CTX
+
+A wider scan of every direct Resource-1 call to base-EXE callback setter 0x800206C0 finds additional registrations which explicitly pass the same global CTX = *(0x80066628)+0x142C. The earlier callback-only conclusion for 0x8008F40C was incomplete.
+
+### Confirmed shared-CTX registrations
+
+1. **Resource-1 callsite 0x800786BC**
+   - State pointer was loaded from global 0x80066628 into $s23 at 0x800785B4.
+   - At 0x8007868C, $fp = $s23+0x142C = CTX.
+   - Child initializer 0x8001FE88 is called at 0x80078698 with a1=CTX and a0=0x40; delay slot stores the same type halfword to CTX+0x16.
+   - Callback target is built as 0x80087B68 at 0x800786A0–0x800786A4.
+   - User data a1 is the stack buffer pointer sp+0xD18 at 0x800786A8.
+   - Child index is copied into a2 at 0x800786B0–0x800786B8; a3=CTX in the delay slot at 0x800786C0.
+   - Setter call: 0x800786BC → 0x800206C0.
+
+2. **Resource-1 callsite 0x8007DD8C**
+   - Function prologue loaded global state into $s20 at 0x8007DCAC.
+   - At 0x8007DCE8 (delay slot of the initial conditional branch), $s21=$s20+0x142C=CTX.
+   - Child initializer 0x8001FE88 at 0x8007DD6C uses a1=CTX; the delay slot writes child type 0x64 to CTX+0x16.
+   - Callback target is built as 0x8008D69C at 0x8007DD74–0x8007DD78.
+   - User data a1=0 at 0x8007DD7C.
+   - Child index becomes a2 at 0x8007DD84–0x8007DD88; a3=CTX in the delay slot at 0x8007DD90.
+   - Setter call: 0x8007DD8C → 0x800206C0.
+
+3. **Resource-1 callsite 0x8007EB88**
+   - The function's global state pointer is in $s20; at 0x8007EB48, $s21=$s20+0x142C=CTX.
+   - Child initializer 0x8001FE88 at 0x8007EB68 uses a1=CTX; delay slot writes child type 0x64 to CTX+0x16.
+   - Callback target is 0x8008D69C at 0x8007EB70–0x8007EB74.
+   - User data a1=0 at 0x8007EB78.
+   - Child index becomes a2 at 0x8007EB80–0x8007EB84; a3=CTX in delay slot 0x8007EB8C.
+   - Setter call: 0x8007EB88 → 0x800206C0.
+
+4. **Previously confirmed callsite 0x8007F56C**
+   - Installs callback 0x8008F40C on global CTX with user data 0 (full evidence in the earlier callback subsection).
+
+The setter 0x800206C0 stores function pointer at child-record +0x38 and user data at +0x3C in the 0x40-stride child array rooted at CTX+0x38. Therefore the three callsites above and the previous 0x8007F56C registration are all explicitly attached to the same event text context.
+
+### Important remaining scope
+
+- Callback target 0x80087B68 receives a stack-buffer pointer as user data. Its body and lifetime need tracing.
+- Callback target 0x8008D69C is registered twice with user data zero. Its body needs tracing.
+- The separate callsite 0x80077284 also calls 0x800206C0, but its context is formed from $s17+0x142C; the available excerpt has not yet proved that $s17 is the global state pointer. Do not include it in the confirmed shared-CTX set until that is proven.
+- The effective event-text glyph bias remains open until all callbacks on this CTX have been traced sufficiently to bound their writes.
+
+Next: inspect callback continuations 0x8008D69C and 0x80087B68, including indirect descendants and user-data lifetime; then prove whether they can alter CTX+0x2A. No binary/font/resource data changed.

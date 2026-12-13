@@ -5934,3 +5934,9 @@ The previous open item concerning the writer of `0x8006BCA8` is closed by the or
 - Registered callback `0x8008F40C` was traced through its inspected command-state continuation. It scans unit records, uses read-only helper `0x80087518`, and updates global `state+0x1258) flag bits.
 - No direct event-context `+0x2A) write appears in this branch. Callback is an internal continuation; this is not a whole-program no-writer proof. Other paths/callback entries and runtime ordering remain open.
 - No game/font/data edits. Full addresses in RESOURCE120 technical analysis note.
+
+## 2026-12-13 multiple callback registrations on event CTX
+
+- Confirmed shared CTX registrations: 0x8007F56C → 0x8008F40C (data 0); 0x8007DD8C and 0x8007EB88 → 0x8008D69C (data 0); 0x800786BC → 0x80087B68 (user data sp+0xD18). All explicitly pass *(0x80066628)+0x142C to setter 0x800206C0.
+- Remaining callbacks 0x8008D69C and 0x80087B68 need tracing before effective glyph bias can be finalized. Callsite 0x80077284 excluded until its context alias is proved.
+- Detailed xrefs in RESOURCE120 technical analysis note.
