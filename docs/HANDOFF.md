@@ -10409,3 +10409,12 @@ Source: original PS-X EXE SHA-256 c36a188db515e05cbd86a70b61e787276edfdbcc234e57
 - The caller also calls 0x80020734 / 0x800206DC within the previously user-reviewed 0x205A8–0x2077C region; that region was not re-analyzed.
 - No direct callback-list removal/registration is shown by 0x800763E0. The relationship of G+0x146C/G+0x146E to the 0x8008F40C slot remains unproved.
 - Full scope and instruction references in RESOURCE120 technical analysis note. No binaries/assets changed.
+
+## 2026-12-13 critical correction — callback target from 0x8007F56C is 0x8007F40C
+
+- Exact Resource-1 target construction: 0x8007F554 LUI a0,0x8008; 0x8007F558 ADDIU a0,a0,0xF40C (signed immediate -0x0BF4). Result = 0x8007F40C, not 0x8008F40C.
+- 0x8007F56C passes this pointer to 0x800206C0. Thus the previous S21/stack mismatch analysis for internal continuation 0x8008F40C does not apply to this registered callback; that ABI-mismatch claim is withdrawn for this route.
+- Actual 0x8007F40C is a standalone function: own 0x20-byte frame, saves ra/s0–s2, loads global state through 0x80066628, uses state+0x3854 and state+0x1384, calls 0x80016448 on its common tail, restores registers and returns at 0x8007F4E4.
+- The callback ignores incoming a0/user data, does not consume S21, and does not rely on an inherited 0x30-byte frame. This resolves the apparent ABI mismatch for the 0x7F56C registration.
+- Address derivation, exact instructions, and explicit retraction are recorded in docs/RESOURCE120_MESSAGE_BLOCK_ANALYSIS_2026-12-13.md. No binaries/assets changed.
+- Next: trace the actual 0x8007F40C callback's state==4 conditional side effects only as needed to determine whether it affects Resource120 event-text context state; do not resume analysis of the unrelated 0x8008F40C continuation unless a real reference is found.

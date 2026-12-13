@@ -6045,3 +6045,10 @@ The previous open item concerning the writer of `0x8006BCA8` is closed by the or
 - Calls to 0x80020734 / 0x800206DC are in the previously user-reviewed 0x205A8–0x2077C range and were not revisited.
 - This is a bounded direct-path result, not a proof over all graphics-helper descendants. The identity of the two text child indices relative to callback 0x8008F40C remains open.
 - See RESOURCE120 technical analysis note; no game/user asset changes.
+
+## 2026-12-13 correction — 0x8007F56C callback target is 0x8007F40C
+
+- The original code at 0x8007F554/0x8007F558 computes callback address 0x8007F40C (LUI 0x8008 plus signed ADDIU immediate 0xF40C = -0x0BF4), not 0x8008F40C.
+- 0x8007F40C is a standalone function with its own 0x20-byte frame and save/restore sequence. It loads global state via 0x80066628, uses fields +0x3854/+0x1384 and calls 0x80016448; it ignores incoming a0 and does not use S21.
+- Retract the prior ABI mismatch conclusion for callback registration 0x8007F56C; the mismatch described code at 0x8008F40C, which is not the address constructed by that registration.
+- Full evidence/retraction in docs/RESOURCE120_MESSAGE_BLOCK_ANALYSIS_2026-12-13.md. No executable, resource or user assets changed.

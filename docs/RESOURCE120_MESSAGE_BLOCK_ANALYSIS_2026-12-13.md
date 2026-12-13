@@ -854,3 +854,35 @@ This routine does pass the shared CTX to text helpers:
 This screens the direct 0x800763E0 path for callback membership changes without repeating the earlier P0/texture census or the user's 0x205A8–0x2077C analysis.
 
 No game binary, EPICA resource, text, translation, font BMP, atlas, or user metrics CSV changed.
+
+
+## 2026-12-13 critical address correction — registration at 0x8007F56C targets 0x8007F40C, not 0x8008F40C
+
+The prior section titled “callback dispatch contract discrepancy — 0x8008F40C” is **withdrawn for the callback installed by Resource-1 callsite 0x8007F56C**. The registration target was miscomputed by 0x10000. The exact original Resource-1 instructions resolve it unambiguously:
+
+- 0x8007F554: LUI a0, 0x8008 -> a0 = 0x80080000.
+- 0x8007F558: ADDIU a0, a0, 0xF40C. The immediate is sign-extended (-0x0BF4), so the effective value is 0x80080000 - 0x0BF4 = **0x8007F40C**.
+- 0x8007F56C then passes this a0 to callback setter 0x800206C0. The setter therefore stores callback pointer 0x8007F40C, not 0x8008F40C.
+
+### Actual callback function at 0x8007F40C
+
+Original Resource-1 disassembly establishes a standalone function beginning exactly at 0x8007F40C:
+
+- 0x8007F40C: allocates its own 0x20-byte stack frame.
+- 0x8007F414–0x8007F428: saves s0, ra, s2 and s1 in that frame.
+- 0x8007F418: loads global state pointer from 0x80066628 into s0.
+- 0x8007F42C: loads state halfword +0x3854 into s1.
+- 0x8007F430: loads the object pointer from state+0x1384 into s2.
+- The branch at 0x8007F434 selects an optional record/packet update path when s1 == 4; both paths rejoin at 0x8007F4C0.
+- The common tail calls 0x80016448, restores ra/s2/s1/s0 at 0x8007F4D0–0x8007F4DC, releases its own 0x20-byte frame at 0x8007F4E0 and returns at 0x8007F4E4 (delay slot 0x8007F4E8).
+- The incoming a0/user-data value is not read before being overwritten for the helper call; the function does not consume incoming s21 and does not rely on a caller-provided 0x30-byte frame.
+
+This is compatible with the generic callback calling contract at the level inspected: it establishes its own frame, saves/restores the callee-saved registers it uses, uses the global state base it explicitly loads, and ignores the supplied user-data value 0. No S21/stack-layout mismatch is present for the actual callback installed at 0x8007F56C.
+
+### What 0x8008F40C is — and is not
+
+0x8008F40C remains an internal continuation inside the separate Resource-1 function beginning at 0x8008DB4C. Its earlier CFG and S21/frame observations describe that code address, but they do **not** describe the registered callback from 0x8007F56C. The original Resource-1 image and base EXE were scanned for direct J/JAL targets, literal pointer words and adjacent LUI+ADDIU/ORI constructions of 0x8008F40C; no registration reference to that address was found. The only matching callback-address construction at 0x8007F554/0x8007F558 builds 0x8007F40C.
+
+**Corrected conclusion:** the previously asserted ABI mismatch between dispatcher 0x8001E880 and callback 0x8008F40C is not applicable to the registration at 0x8007F56C. The actual registered target is the standalone function 0x8007F40C and it has a conventional 0x20-byte prologue/epilogue. Do not describe this callback registration as a call into the 0x8008DB4C continuation.
+
+No game binary, EPICA resource, text, translations, font BMP, atlas, metrics CSV or executable was modified; this is a documentation correction based on original bytes.
