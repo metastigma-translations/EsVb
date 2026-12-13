@@ -5252,3 +5252,12 @@ The previous open item concerning the writer of `0x8006BCA8` is closed by the or
 - Next: trace stack reach/write footprints of raw loader `0x8001479C` and the remainder of `0x80016E6C → 0x80017070 → 0x80012BE4`; then inspect later setup before the renderer.
 - Overall progress remains 75.5% / VAB-SEQ 70.8%; no denominator change.
 
+
+
+## 2026-12-13 checkpoint — raw ID9–12 payload destination does not alias FT4 packet banks
+
+- **Confirmed:** `0x80016E6C` passes its caller-owned graphics workspace in `a1` to raw loader `0x8001479C` for IDs9, 10 and 12; ID11 receives a separate caller-provided pointer from global `0x800665A4`. Loader entry stores `a1) in `s5), sets `s2=s5), and transfers each full/partial payload chunk through `s2). Its local transfer descriptor is `sp+0x18), not the payload destination.
+- IDs9/10 then pass the same workspace to `0x80013560`; its RECT descriptors are local to the parser frame (`sp+0x14`, optional `sp+0x20)) and the parser submits LoadImage work through `0x80031348`.
+- **Scoped negative result:** resource payload DMA itself does not land on the four FT4 bank CBA/TPAGE aliases. Still open: nested raw-loader command/transfer helper stack side effects and the deeper LoadImage queue/callback chain. Do not mark the entire ID9–12 phase as non-writer yet.
+- Next: audit exact nested stack writes in `0x8003E14C → 0x8003EF64 → 0x8003EA1C` and `0x8003E2B8 → 0x8003F950`; then inspect `0x80013560 → 0x80031348 → 0x80032F10` callback descendants for the same aliases.
+

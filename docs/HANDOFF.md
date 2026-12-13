@@ -9520,3 +9520,14 @@ Local full-original integration was also rerun: one variable-length ID482 string
 - Next exact task: inspect stack writes and maximum nested frames of raw loader 0x8001479C plus 0x80013560 parser for IDs9–12, then 17070/12BE4 follow-up and the post-loader preparation to the dispatcher.
 - Do not repeat P0/P1 structure, P2 decode census, root 4bpp/CLUT proof, or the container classification scan. No binary/tool/font/glyph/atlas/translation changes.
 
+
+
+## 2026-12-13 handoff — raw ID9–12 loader destination traced; nested helper stack effects next
+
+- Verified parent `main`: 9a7e8ac922289cff5ca9c42ebed3eab913c06c64.
+- Confirmed: in `0x80016E6C`, IDs9/10/12 are loaded by `0x8001479C` into caller-owned workspace `s0); ID11 receives caller pointer `*(0x800665A4)`. Loader saves `a1) in `s5), sets `s2=s5), and CD payload transfers use `s2). Local transfer descriptor is `sp+0x18`, not the payload buffer.
+- IDs9 and 10 immediately call `0x80013560`, whose RECT data is local to that parser frame; LoadImage goes through `0x80031348`.
+- Scoped result only: raw resource bytes are not DMA-written into FT4 packet bank stack addresses. Do not yet rule out writes from nested transfer helper or LoadImage callback frames.
+- Next exact audit: `0x8003E14C → 0x8003EF64 → 0x8003EA1C`, `0x8003E2B8 → 0x8003F950`, and `0x80013560 → 0x80031348 → 0x80032F10` descendants. Compare every reachable store with C−0x2F2/C−0x2EA/C−0x1B2/C−0x1AA.
+- P2 fields remain Open; no binary/tool/font/glyph/atlas/translation changed.
+

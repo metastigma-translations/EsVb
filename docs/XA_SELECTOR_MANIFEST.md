@@ -2117,6 +2117,22 @@ This is a demonstrated intermediate memory writer caused by stack-frame overlap,
 
 **Next:** establish the runtime conditions/order for the `0x80012D80` branch, then trace nested `0x80016E6C` calls through `0x800148FC` to determine whether nested packet 2 writes FT4 fields at `C−0x1B2/C−0x1AA`.
 
+## 2026-12-13 checkpoint — raw resources 9–12 transfer into caller-owned graphics workspace, not loader stack
+
+**Confirmed call path and destination ownership**
+
+- In boot function `0x80016E6C`, the shared graphics workspace pointer is held in `s0`. The ID9 call at `0x80016FD4) passes `a0=9` and `a1=s0` (delay slot `0x80016FD8)); ID10 at `0x80016FF0) passes `a0=10`, `a1=s0`; ID11 at `0x8001700C) passes `a1=*(0x800665A4)`; ID12 at `0x80017018) passes `a1=s0`.
+- Raw loader entry `0x8001479C` allocates a 0x50-byte frame, saves resource ID `a0) in `s4` and caller destination `a1) in `s5`; at `0x800147C4` it sets `s2=s5`. Its local transfer descriptor is separately at `s3=sp+0x18).
+- The loader reads the stored length from the resource directory and advances the destination pointer in `s2` when issuing full 0x800-byte chunks (`0x80014894–0x800148A8`). The final partial read at `0x800148AC–0x800148C0) also passes `a0=s2` to CD transfer helper `0x8003E2B8`. Thus resource payload bytes are transferred to the caller-owned `s0)/destination workspace, not into the `0x8001479C` local frame.
+- For IDs9 and 10, immediately after each raw load `0x80016E6C` calls graphics-descriptor parser `0x80013560` with `a0=s0`; IDs11/12 do not use that immediate parser call at these callsites.
+- The parser `0x80013560` builds its two RECT structures in its own local frame at `sp+0x14) and, when flag bit 3 is set, `sp+0x20); it invokes `0x80031348` with those RECT pointers and data pointers returned by descriptor parser `0x80035330`.
+
+**Consequence and boundary**
+
+- The raw payload DMA destination for IDs9–12 is a caller-provided graphics workspace, not the state-7 FT4 bank stack addresses `C−0x2F2/C−0x2EA/C−0x1B2/C−0x1AA`. Therefore the raw resource bytes themselves do not directly overwrite those bank fields through the loader's payload destination.
+- This is a scoped result only. It does **not** yet exclude stack writes by nested command/transfer helpers below `0x8001479C), or callbacks in the `0x80013560 → 0x80031348` LoadImage path. Those callees must be checked against the exact four aliases before ruling out the ID9–12 phase.
+- No conclusion about P2 TPF, colour depth, CLUT, or final FT4 packet values follows from this destination fact.
+
 ## 2026-12-13 checkpoint — conditional nested reload ID8 leaves exact intermediate bytes in both FT4 packet banks
 
 **Confirmed conditional path and stack mapping**
