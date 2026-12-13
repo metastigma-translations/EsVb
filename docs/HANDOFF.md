@@ -10486,3 +10486,11 @@ Source: original PS-X EXE SHA-256 c36a188db515e05cbd86a70b61e787276edfdbcc234e57
 - Callback-address reminder: setter `0x800786BC` registers `0x80077B68`, not `0x80087B68`. The callback's user-data buffer goes to Resource-7 ASCII renderer `0x80081060`, which advances its separate sprite cursor by six pixels. It is not part of the ID5 event-message advance formula.
 - Keep ASCII space/LF special handling and the full 12-pixel wrap guard separate from ordinary-glyph step.
 - **Remaining limit:** no live emulator register capture at `0x8001F078` was available. Do not repeat the callback address, slot/context, `0x800205A8–0x8002077C`, or `0x1456` scans. The static mechanism is resolved; the only additional proof would be a runtime sample during the actual combat message. No game binary, EPICA, text, translation, BMP, atlas or metrics data changed.
+
+
+## 2026-12-14 handoff — event-slot X/Y isolation; next inspect child-coordinate producers
+
+- **Confirmed checkpoint:** `0x800201D4` saves shared CTX+0x18/+0x1A, loads selected child-record +0x0C/+0x0E, calls CP932 parser, then restores the shared coordinates. The two event objects have separate child indices even though both store the same CTX pointer.
+- **Confirmed:** parser `0x8001F1CC` returns its ordinary-glyph count (`$s4`), not a pixel width. `0x800201D4` uses this for progress counters; actual pixel advance is still performed by `0x8001EDF4` via metric+bias.
+- **Open next action:** trace writers of the selected child-record +0x0C/+0x0E fields, narrowly around repeated parser batches dispatched by Resource-1 updater `0x80093CE4`. Establish whether the stored origin changes between calls; do not infer continuation from the shared descriptor or parser return count.
+- **Do not repeat:** the already reviewed context/slot creation, `0x800205A8–0x8002077C`, or `0x1456` writer analysis. No binary, EPICA, translation, BMP, atlas or metrics data changed.
