@@ -6262,3 +6262,10 @@ Reason: ADDIU sign-extends the low 16-bit immediate. Function prologues/epilogue
 - If +0x14 is zero, parsing continues at `0x800202D8). If nonzero, `0x800202CC/0x800202D4` decrements and stores it, then returns before parser entry through `0x80020578`.
 - This +0x14 path returns current `$s4` (0 or -1), not forced status 1; therefore it differs from the +0x16 gate. Both are separate from per-glyph X advance.
 - **Open:** positive-value producer and semantic name for +0x14. Do not label it as frame/line/animation delay until independently established. Full bounds in the Resource120 technical note.
+
+
+## 2026-12-14 first Resource120 prefix consumer does not write event countdowns
+
+- **Confirmed:** Resource-1 helper `0x800775CC`, called for the first block-prefix byte from `0x800943B8), uses the block data as a lookup/source for a graphics upload. It prepares a 20×200 image RECT and a separate 32×1 rectangle, issuing two `0x80031348` LoadImage calls.
+- Its direct global write is a toggle of upload-bank selector `0x80097638`; no event-object pointer is formed and no direct event-object+0x14/+0x16 store is present in the helper body.
+- **Bounded exclusion:** this first-prefix consumer is not the direct producer of event+0x14. The other prefix bytes are not reclassified here; avoid repeating the earlier prefix/state analysis. Full scope in the Resource120 technical note.
