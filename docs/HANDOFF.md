@@ -10215,3 +10215,12 @@ Source: original PS-X EXE SHA-256 c36a188db515e05cbd86a70b61e787276edfdbcc234e57
 - This is the first confirmed runtime consumer edge from the ID120 buffer into Resource-1 overlay code. Still open: exact source string pointer passed to text processing, three-byte prefix semantics and renderer/advance path.
 - Full instruction chain stored in `docs/RESOURCE120_MESSAGE_BLOCK_ANALYSIS_2026-12-13.md`.
 - Next: trace `0x800205A8`, `0x800775CC`, and xrefs to `0x8009430C`. Analysis-only; no game/font/translation assets changed.
+
+## 2026-12-13 checkpoint — Resource120 event text proven through ID5 CP932 parser
+
+- Correction: 0x8009430C is not a function entry; it is an instruction inside resolver function 0x800942F8.
+- Resource-1 event command dispatcher 0x80092E5C uses the 41-entry table at 0x8006C46C. Entries 3 and 4 dispatch to 0x80092FAC and 0x80093030; both call 0x800942F8 with the command's selected block index.
+- 0x800942F8 resolves the event block from the loaded 120–175 buffer, computes block+3, and stores that CP932 pointer in per-event slot state+slot_index*24+0x14AC.
+- 0x80093E5C calls 0x800201D4 for that slot. 0x800201D4 obtains the text context pointer from slot+4, prepares the string and calls 0x8001F1CC at 0x8002048C. The parser uses glyph helper 0x8001EDF4; advance formula is metric table + context bias +0x2A.
+- Thus Resource120 event messages do go through ID5/CP932, not ID7 ASCII. What remains unproved is the actual context+0x2A value for this path and its scene selection. Exact evidence saved in technical note.
+- Next: trace writer/initializer of the text-context pointer and its +0x2A field; no binary/font/translation edits.

@@ -5890,3 +5890,11 @@ The previous open item concerning the writer of `0x8006BCA8` is closed by the or
 - Resource-1 `0x8009430C` reads that same buffer, parses its BE16 header table base and selected BE16 block offset, then reads block prefix bytes +0/+1/+2 (the first is passed to `0x800775CC`).
 - This proves the Resource-120 event-bank is consumed at runtime by Resource-1 overlay code. It does not yet prove the text at +3 reaches `0x8001F1CC) or any particular renderer.
 - Next: disassemble `0x800205A8`, `0x800775CC), and direct callers of `0x8009430C`. No source/game/font files changed.
+
+## 2026-12-13 end-to-end Resource120 → CP932 renderer confirmed
+
+- Corrected boundary: resolver function entry is 0x800942F8; 0x8009430C is an instruction within it.
+- Resource-1 command interpreter entries 3/4 (0x80092FAC / 0x80093030) call 0x800942F8, which stores the selected event block's block+3 CP932 string pointer into state + slot_index*24 + 0x14AC.
+- 0x80093E5C → 0x800201D4 → 0x8001F1CC → 0x8001EDF4 is the text consumer/glyph path. Resource120 messages use the ID5 proportional CP932 renderer, not ID7 fixed-six-pixel ASCII renderer.
+- Open: exact context+0x2A bias value/initializer for this event-message context, context wrap parameters and proof which game scene picks resource 120. See technical note for full instruction evidence.
+- Analysis only; no EXE, EPICA, text, translation, BMP, atlas or metrics changed. Aggregate percentages unchanged.

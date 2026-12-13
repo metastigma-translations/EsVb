@@ -176,3 +176,39 @@ This is a runtime consumer of the Resource-120 event-bank layout: the overlay do
 Next: disassemble `0x800205A8`, `0x800775CC`, and the caller(s) of `0x8009430C`; prove how block+3 is passed into the text processor and which renderer handles it.
 
 No binary, resource, translation, font, glyph BMP, atlas, or metrics CSV changed.
+
+
+## 2026-12-13 confirmed end-to-end event text path — ID120 block text reaches CP932/ID5 parser
+
+### Correction to previous entry-point label
+
+The earlier wording that called 0x8009430C a separate helper entry is corrected. The function entry is 0x800942F8; 0x8009430C is an instruction inside its prologue/body (ori $7,$7,0x963B4). The resolver code and dataflow recorded below remain valid; only the function boundary label is corrected.
+
+### Event script dispatcher to event block
+
+- Resource-1 function 0x80092E5C reads the current event-command byte from state+0x122C, stores the sign-extended value at interpreter-state +0x4, and dispatches values 0–40 via the 41-entry handler table at resource-1 VA 0x8006C46C (resource-relative offset 0x6B4).
+- The table entries were read directly from the original Resource-1 payload. Entry 3 points to 0x80092FAC; entry 4 points to 0x80093030.
+- Handler entry 3 (0x80092FAC) and handler entry 4 (0x80093030) each parse an event command's actor/unit selector and then call 0x800942F8:
+  - Handler 3: jal 0x800942F8 at 0x80093008; delay-slot move a0,s0; a1 was loaded from command byte +1 at 0x80093000; signed a2 from command byte +2 at 0x80093004.
+  - Handler 4: jal 0x800942F8 at 0x80093080; delay-slot move a0,s0; a1 from command byte +1 at 0x80093078; signed a2 from command byte +2 at 0x8009307C.
+- Resolver 0x800942F8 reads the loaded Resource-120-family buffer rooted at state+0x963B4, resolves the BE16 block-table base and selected BE16 relative block offset, and computes block+3 as the CP932 text pointer.
+- It stores that pointer into per-event state slot state + slot_index*24 + 0x14AC at 0x800943A4 (the sw s21,0x14AC(s20) delay slot, with s21=block+3).
+- 0x800943A0 calls 0x800205A8 to initialize/update the descriptor associated with that slot. It then processes the 3 opaque prefix bytes for graphics/state metadata; no semantic meaning is assigned to those prefix bytes here.
+
+### Stored CP932 text pointer to parser invocation
+
+- Resource-1 routine 0x80093E5C computes a0 = state + slot_index*24 + 0x14AC and calls base-EXE function 0x800201D4 at 0x80093E60 (delay slot 0x80093E64 supplies the slot pointer).
+- In 0x800201D4, s0=a0; it obtains the text context pointer from word[s0+4] into s18, uses the selected slot data at word[s0+0], and builds a temporary normalized text byte buffer while preserving CP932 double-byte sequences and selected single-byte/control cases.
+- At 0x80020480, it sets a0=sp+0x10; at 0x80020488, it sets a1=s18; 0x8002048C calls the generic CP932 parser 0x8001F1CC. The delay slot writes lh s0+8 into context-associated slot field +0x98.
+- 0x8001F1CC is the previously traced glyph parser: ordinary characters call 0x8001EDF4; ASCII space and LF use separate paths. The ordinary-glyph X update within 0x8001EDF4 is new_X = old_X + advance_table[lookup] + context_bias_0x2A.
+- The normal per-event text render/update loop therefore uses the ID5/CP932 glyph path for the string pointer selected from the ID120–175 event-bank. This distinguishes it from the separate Resource-7 fixed-six-pixel ASCII HUD renderer at 0x80081060.
+
+### Evidence boundary / next
+
+**Confirmed end-to-end static dataflow:** event command → event-bank resolver 0x800942F8 → selected block+3 CP932 pointer → per-slot state +0x14AC → 0x800201D4 → 0x8001F1CC → ordinary glyph helper 0x8001EDF4.
+
+**Still open:** the exact runtime initialization/value of this text context's +0x2A bias; whether it is zero, one, or otherwise for the combat-message path; its context-specific line width and wrap settings; and which actual scene selects resource ID120/index 0 in the 56-row table. No emulator capture was used, so this is static source proof of the route, not a visual reproduction of the reported symptom.
+
+Next: trace how word[slot+4] obtains its text context pointer, how that context's +0x2A field is initialized, and whether any later writer modifies it before the parser call. Analyze only.
+
+No game binary, EPICA payload, text bank, translations, font BMP, glyph map, atlas, or user metrics CSV was modified.
