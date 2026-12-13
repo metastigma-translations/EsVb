@@ -4183,6 +4183,33 @@ The three direct callees used by the state-35 overlay save/restore path have bee
 - **Boundary:** static code proves the mask stores/restores and the callback call occurs inside the protected region. It does not prove which queue callback is pending in the exact state-35 pass or how long the queue consumer remains masked in a target run.
 
 
+
+#### Resource-2 address mapping — 0x8006C270 is an instruction in the stream-object initializer
+
+**Confirmed overlay identity and entry path**
+
+- Base boot dispatcher function at runtime 0x80015DE0 obtains a selector value from helper 0x80013AD4, bounds it to 0..12, and dispatches through the 13-entry handler pointer table at base address 0x800101D4.
+- One handler block begins at boot runtime 0x80015E4C. It calls resource loader 0x80014748 with resource ID **2** (argument in the JAL delay slot at 0x80015E54), placing that overlay into its fixed execution window at 0x8006BDB8.
+- After the ID2 load returns, the same handler directly calls Resource-2 runtime 0x8006C6D0 twice:
+  - first call at 0x80015E60, arguments a0=3, a1=1, a2=0x55F;
+  - second call at 0x80015E70, arguments a0=4, a1=1, a2=0x55F.
+- Resource-2 function 0x8006C6D0 makes the internal direct call to 0x8006C244 at 0x8006C77C, passing sign-extended a0, its saved a1 and a2.
+
+**Meaning of the exact VA 0x8006C270 under Resource 2**
+
+- Resource-2 function 0x8006C244 begins with addiu sp,sp,-0x38 at 0x8006C244.
+- At 0x8006C26C it saves ra; at **0x8006C270** it executes sw s3,0x2C(sp). This is a local callee-save store in the initializer's stack frame, not a global variable address or callback pointer.
+- In the same function, allocator 0x80013418 creates an object whose base is stored at global 0x80081A18 (store at 0x8006C2A0). The first three object dwords receive the three input arguments at +0x00/+0x04/+0x08; several further buffer pointers and fixed size/geometry fields are initialized.
+- It obtains the current selector through 0x80034450 and stores it in object +0x38 at 0x8006C33C.
+- It then calls 0x8006FCF4 and 0x8006FF90, calls 0x8003DBF0 with the allocated ring buffer, and calls 0x80041110 with the stream configuration. The subsequent loop invokes CD command helper 0x8003E14C (command 2, a2=0) and polls 0x80040E90(0x1E0); this is the same executable path family already identified as PsyQ streaming/CD service setup.
+- A separate overlay-2 helper 0x8006C518 checks object/state at global 0x80081A1C, and the initializer ultimately clears that global at 0x8006C440 on its normal completion path.
+
+**Scope**
+
+- **Confirmed:** when Resource 2 is the active overlay, runtime VA 0x8006C270 is the stack-save instruction above. It is not a callback pointer.
+- Resource 1 maps the same VA to static string bytes at payload +0x4B8; this remains true only while Resource 1 is active. The shared overlay window is context-dependent.
+- **Open:** semantic labels for the three Resource-2 initializer arguments, the full meaning of the object at 0x80081A18, and whether any later function installs callbacks into this stream object. Do not call 0x8006C244 a callback initializer solely because it sets up the ring/stream.
+
 #### Address-space correction — 0x8006C270 is Resource-1 static string data at overlay base 0x8006BDB8
 
 - The original EPICA.BIN used for this analysis has SHA-256 cc3ad5580d3705cf428abd9058a35ffab08f8f61a61d2399e48874c789b5236e.

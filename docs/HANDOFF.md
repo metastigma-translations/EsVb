@@ -9918,3 +9918,12 @@ Local full-original integration was also rerun: one variable-length ID482 string
 - Do not conflate this with base-EXE 0x8005C270=0x80030310. Resource 1/3 share a fixed overlay window, so the same VA can have different contents when a different resource is loaded.
 - Next: inspect ID3 payload at +0x4B8 and trace which overlay is active on the user's 0x8006C270 callback-initializer path. Then continue the Timer-2/state-35 baseline analysis; no P1/P2 or resource-wide scans.
 
+
+## 2026-12-13 handoff — Resource-2 overlay-specific VA 0x8006C270 mapping confirmed
+
+- Verified parent main: 87466a3788963da7a63ddd9e57f6443b1c97bbc5.
+- Boot dispatcher 0x80015DE0's 13-entry handler table is based at 0x800101D4. Its handler block 0x80015E4C loads EPICA ID2 using 0x80014748, then directly invokes Resource-2 0x8006C6D0 twice (0x80015E60/0x80015E70) with (3,1,0x55F) and (4,1,0x55F).
+- Resource-2 0x8006C6D0 calls 0x8006C244 at 0x8006C77C. At runtime 0x8006C270 inside Resource 2, instruction is sw s3,0x2C(sp) in the initializer's local frame; it is not a global/callback pointer.
+- Function 0x8006C244 creates object at global 0x80081A18, copies args into it, allocates associated buffers, gets selector via 0x80034450, calls 0x8003DBF0 (ring setup) and 0x80041110 (stream setup), then runs CD command/poll loops.
+- Next: decode which boot dispatch-table selector maps to handler 0x80015E4C, trace active overlay entry/re-entry and the stream object's callback registration/lifecycle. Do not interpret 0x8006C270 without overlay identity or repeat prior P2/EPICA scans.
+

@@ -5621,3 +5621,11 @@ The previous open item concerning the writer of `0x8006BCA8` is closed by the or
 - **Scope:** fixed-base overlays can replace one another. The same VA might contain something else under Resource 3 or another overlay; inspect the active overlay identity before treating 0x8006C270 as a global. Keep it distinct from base-EXE slot 0x8005C270=0x80030310.
 - Next: inspect the same payload-relative address in other fixed-base overlays, especially Resource 3, then trace any actual writer/initializer the user-provided 0x8006C270 reference was pointing to.
 
+
+## 2026-12-13 checkpoint — Resource 2 call path resolves the overlay-specific meaning of VA 0x8006C270
+
+- **Confirmed:** base dispatcher 0x80015DE0 has a 13-entry table at 0x800101D4. Its handler block at 0x80015E4C loads EPICA resource ID2 through 0x80014748 and then calls Resource-2 0x8006C6D0 twice at 0x80015E60/0x80015E70, with arguments (3,1,0x55F) and (4,1,0x55F).
+- 0x8006C6D0 calls 0x8006C244 at 0x8006C77C. In Resource 2, 0x8006C270 is the instruction sw s3,0x2C(sp) in the 0x38-byte initializer frame, not a global/callback address.
+- 0x8006C244 allocates and stores a stream-related object pointer in global 0x80081A18, copies caller arguments to object +0/+4/+8, sets buffer/size fields, records current selector at object +0x38, then calls 0x8003DBF0 and 0x80041110 before CD command/poll loops.
+- **Open:** semantic names for args and object fields; callback installation/producer downstream. Resource 1 and Resource 2 share overlay base 0x8006BDB8, so VA 0x8006C270 must always be interpreted with the active overlay identified.
+
