@@ -1318,3 +1318,41 @@ The exact Resource120 event-object fields remain `G+0x14C2` and `G+0x14DA`. The 
 **Next:** continue only through dataflow paths that actually carry either event-object pointer (from `0x800942F8` / `0x80093CE4`) into a writer or indirect helper. Do not resume generic +0x16 offset matching or revisit the already closed context/slot/prefix, `0x800205A8–0x8002077C), or `0x1456` passes.
 
 No EXE, Resource-1/2/3/0 overlay, EPICA, text, translation, font BMP, atlas, or user metrics data was modified.
+
+
+## 2026-12-14 direct-call census — generic 0x800201D4 clients outside Resource-1
+
+An aligned JAL-target scan of the decoded fixed-window overlay payloads `resource0.bin` through `resource3.bin` was followed by caller-side argument reconstruction for the direct references to base-EXE wrapper `0x800201D4`.
+
+### Confirmed Resource-1 event-object callers
+
+The only direct JAL sites to `0x800201D4` in Resource-1 are:
+`0x80093E60`, `0x80093EA8`, `0x80093F4C`, `0x80093F84`, `0x80093FA4), and `0x80093FC4`.
+
+Each uses the same pointer construction in its delay slot:
+`a0 = G + (u16[interpreter+6] * 0x18) + 0x14AC`, with `G=*(0x80066628)`.
+This is the already-established selected Resource120 event-object array. No other direct JAL caller of `0x800201D4` was found in the Resource-1 payload.
+
+### Resource-0 callers — different pointer sources in the inspected callsites
+
+Resource-0 contains 12 direct JAL callsites:
+`0x8006F364`, `0x80071440`, `0x80077238`, `0x800772E8`, `0x80077304`, `0x800774D4`, `0x8007DAB8`, `0x8007DB40`, `0x8007DB78`, `0x80081B68`, `0x80084AA8), and `0x8008A388`.
+
+Exact arguments established for the first three caller families:
+- `0x8006F364`: delay slot passes `a0=s5+0x5C). In the containing Resource-0 function `0x8006DCD0`, `0x8006DCE0` loads `s5=*(0x8009FC50)`.
+- `0x80071440`: delay slot passes `a0=s4+0x5C). Function entry `0x8007138C` loads `s4=*(0x8009FC5C)` at `0x80071398`.
+- `0x80077238`, `0x800772E8), and `0x80077304`: each passes `a0=s2+0x58). Their containing function `0x80076FE4` loads `s2=*(0x8009FC68)` at `0x80076FF0`. The adjacent `0x800774D4` lies in the same Resource-0 text-update region and uses the same `s2+0x58) object.
+
+These caller-side roots are distinct global pointer slots from Resource120's `*(0x80066628)`; the corresponding callsites do not construct the Resource120 event-object expression `G + slot*0x18 + 0x14AC`. This is pointer-provenance evidence, **not** a whole-program proof that values loaded from the different global slots can never alias the same allocation.
+
+The remaining Resource-0 callsites use computed pointers based on their local `s2`/`s0` structures and indexed subranges (including 0x18-byte index scaling with constants `0xEA80/0xEAB0)); their complete root/alias chains are not yet closed. They must not be reclassified as Resource120 event objects from the numeric stride or the common callee alone.
+
+### Resource-2 / Resource-3 direct-call result
+
+The aligned direct-JAL scan found no call to `0x800201D4` in the decoded Resource-2 or Resource-3 payloads. These overlays do contain direct callers of the fresh-text wrapper `0x80020028`, but those are not direct references to the cursor-update wrapper and do not by themselves establish any write to Resource120 event-object+0x16.
+
+### Scope and next action
+
+**Confirmed:** all six direct Resource-1 callers of `0x800201D4` are the selected Resource120 event-object path; the other 12 direct callers reside in Resource-0 and use different caller-side object expressions in the families above; no direct callers were found in Resource-2 or Resource-3.
+
+**Open:** resolve the roots/alias chains for the remaining computed Resource-0 callers only if they can carry the actual Resource120 event-object pointer. The next useful test is whether any caller receives/stores a pointer derived from `G+0x14AC` or `G+0x14C4`; do not infer alias from `+0x5C`, `+0x58`, `0xEA80), or a 0x18 stride alone. No binary or user asset was modified.
