@@ -6016,3 +6016,9 @@ The previous open item concerning the writer of `0x8006BCA8` is closed by the or
 - `0x8001FE88` allocates a free slot, links its index at active-list record +0x16, increments active count, and returns the index. `0x800206C0` then writes callback +0x38 and user data +0x3C in that slot.
 - The 0x8F40C registration at `0x8007F56C` therefore has an active-list link. `0x8001E880` scans all 32 records, skips -1 links, follows the link and calls any non-null callback pointer.
 - This proves list membership/dispatch eligibility. Actual callback execution in the specific route still requires the later refresh to be reached and no intervening record removal; callback ABI mismatch remains unresolved. Full evidence in RESOURCE120 analysis note.
+
+## 2026-12-13 post-state helper 0x80019DAC audited
+
+- Complete function `0x80019DAC–0x8001A15C`: direct stores only at state offsets `+0x190`, `+0x70`, `+0x72`, `+0x1254`, `+0x5C`, `+0x186`, `+0x188`, `+0x16A`, `+0x74), and `+0x68); no JAL/JALR and return at `0x8001A158`.
+- No direct change to shared event CTX child metadata, callback list links or slot callback/data fields. Therefore it is not an intervening unlink/replace operation.
+- Remaining post-state helpers to screen: `0x80076AFC), `0x800763E0). Full details in Resource120 technical note.

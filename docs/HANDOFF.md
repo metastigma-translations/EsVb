@@ -10375,3 +10375,11 @@ Source: original PS-X EXE SHA-256 c36a188db515e05cbd86a70b61e787276edfdbcc234e57
 - `0x8001E880` scans all 32 outer rows, skips link -1, follows +0x16 to the callback slot, then invokes a nonzero ptr at slot+0x38 with data at +0x3C using `jalr 0x8001EA90`.
 - Thus 0x8F40C is linked into the exact list the refresher traverses; callback dispatch eligibility is structurally confirmed. Still open: whether post-state helpers can remove/replace it before refresh, the exact loop condition at state+0x19E for this route, and the callback's incompatible internal-entry register/frame contract.
 - Full addresses in RESOURCE120 analysis note. No source/game/font/translation assets changed.
+
+## 2026-12-13 checkpoint — post-state helper 0x80019DAC ruled out as callback-list mutator
+
+- Original EXE function `0x80019DAC` was disassembled through its only return at `0x8001A158`.
+- Complete direct-store list: state offsets `+0x190`, `+0x70`, `+0x72`, `+0x1254`, `+0x5C`, `+0x186`, `+0x188`, `+0x16A`, `+0x74`, and `+0x68). No stores to event CTX child metadata/list/records; no JAL/JALR calls.
+- Thus this helper cannot unlink or replace callbacks between `0x8001C480) and `0x8001E880).
+- See technical note `docs/RESOURCE120_MESSAGE_BLOCK_ANALYSIS_2026-12-13.md`.
+- Next: check remaining post-state helpers `0x80076AFC` and `0x800763E0` only for event CTX allocation/list mutations. No game/user assets changed.

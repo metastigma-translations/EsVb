@@ -722,3 +722,35 @@ In `0x8001E880`:
 **Remaining activation/order condition:** the actual refresher is reached from `0x80019CE8` after the outer state-dispatch pass, provided `state+0x19E != 1). The state-base identity has been confirmed in the previous checkpoint. Still check whether any of the intervening post-state helpers removes/replaces this record before the refresh, and resolve the separately documented callback ABI/frame mismatch before claiming the observed run necessarily completes the callback.
 
 No user asset or game binary was modified.
+
+## 2026-12-13 post-state helper audit — 0x80019DAC cannot unlink or replace event callbacks
+
+Original PS-X EXE SHA-256: `c36a188db515e05cbd86a70b61e787276edfdbcc234e5783dffb7795ba24782a`.
+
+The complete straight-line/branch body of helper `0x80019DAC` was disassembled from the original executable through its return at `0x8001A158` (delay slot `0x8001A15C`).
+
+### Direct effects
+
+The base pointer is loaded from `*(0x80066628)` into `$a1`. Every direct store in this function writes only these global-state offsets:
+
+- `+0x190` (two conditional halfword stores);
+- `+0x70` and `+0x72` (coordinate/extent halfword updates);
+- `+0x1254` (one word store);
+- `+0x5C`, `+0x186`, `+0x188`;
+- `+0x16A`;
+- `+0x74`;
+- `+0x68` (one word store at the return tail).
+
+The complete function contains **no JAL/JALR** and returns at `0x8001A158`.
+
+### Relevance to the callback active-list question
+
+Shared event context is `CTX=*(0x80066628)+0x142C`; its child-list metadata is rooted at `CTX+0x30`, its 32×0x40 callback/child records at `CTX+0x38), link halfwords at child-record +0x16, and callback/user-data fields at +0x38/+0x3C.
+
+The observed `0x80019DAC` store offsets do not overlap any of those locations, and the function makes no indirect or direct calls which could mutate them. Therefore this post-state helper cannot directly or transitively unlink, free, or replace a callback record during the interval between state dispatch and the later `0x8001E880` refresh.
+
+This finding is strictly limited to `0x80019DAC`; it does not claim that every post-state helper has been audited. `0x80076AFC` and `0x800763E0` remain separate callsites, and the `0x80076AFC → 0x800205E0` context-related operation is not reinterpreted here because the `0x800205A8–0x8002077C` range has already been separately inspected.
+
+**Next:** classify the remaining post-state helpers `0x80076AFC` and `0x800763E0` only for writes/calls that can affect CTX allocation, list metadata, active links, or callback pointers. Do not redo the callback allocator/dispatcher disassembly. Keep the `0x8008F40C` internal-entry ABI mismatch as a separate issue.
+
+No game binary, EPICA payload, text, font, glyph BMP, atlas, metrics CSV or translation data changed.
