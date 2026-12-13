@@ -1108,3 +1108,28 @@ The registered callback body does not call the ID5 parser/glyph helper and has n
 **Not claimed:** no emulator/runtime register capture was available, so this does not report a live `CTX+0x2A` sample from a particular combat frame. The result is the exact static mechanism and the value installed by the verified initializer, not a claim that every possible unexamined pointer alias in the whole program has been dynamically excluded.
 
 No executable, EPICA resource, text bank, translation, font BMP, glyph map, atlas, or user metrics CSV was modified.
+
+
+## 2026-12-14 event-slot cursor isolation — shared CTX does not imply a shared continuing X/Y
+
+A separate base-EXE caller audit of `0x800201D4` establishes how the two Resource-1 event objects use the common render descriptor:
+
+- Resource-1 setup `0x800927B8` stores the same `CTX=global_state+0x142C` pointer in both event objects at `0x80092818` and `0x800928A0`. It calls `0x8001FE88` separately for the two objects; each returned child index is stored in that object's `+0x08` field at `0x80092820` and `0x800928AC`.
+- At base-EXE entry `0x800201D4`, `0x80020200` loads CTX from object+4, `0x80020208` loads the child-record-array pointer from CTX+0x38, and `0x80020214–0x80020210` use the selected object+8 index shifted by six to form the 0x40-byte child record.
+- Before parsing, `0x80020428` and `0x8002042C` save the current shared-descriptor X/Y (CTX+0x18/+0x1A) in callee-saved registers. `0x80020430` loads the selected child record's halfword +0x0C into CTX+0x18; `0x8002043C` loads child +0x0E into CTX+0x1A.
+- The normalized text is passed to `0x8001F1CC` at `0x8002048C`. On return, `0x80020530` and `0x80020534` restore the caller's original CTX+0x18/+0x1A values. The routine does not copy the resulting parser X/Y back into the child record's +0x0C/+0x0E fields in this path.
+- Thus the glyph helper's per-character metric+bias updates accumulate in the descriptor only during this parser invocation. The wrapper brackets that scratch coordinate state with the selected child record's stored origin and restores the shared descriptor afterward. One event object's cursor does not remain in the shared CTX for the other object merely because both point to the same descriptor.
+
+### Parser return value is glyph-count progress, not pixel advance
+
+- `0x8001F1CC` initializes `$s4=0` at `0x8001F1E4`; the ordinary two-byte glyph path increments it at `0x8001F29C`, and the ordinary single-byte path increments it at `0x8001F304`. At `0x8001FA0C` it returns `$s4` in `$v0`.
+- The ASCII-space and LF branches are handled separately and do not increment `$s4` at their branch sites. This count is therefore not the pixel width and must not be used as a substitute for the metric+bias X update.
+- `0x800201D4` treats the returned value as progress/count: it appends it to the count list rooted at CTX+0x30, increments that list's count, and adds it to child-record +0x04 and event-object +0x12 (`0x80020498–0x800204AC`, `0x800204B4–0x800204BC`, and `0x800204E4–0x800204E8`). The pixel X movement remains the writes made by `0x8001EDF4` to CTX+0x18.
+
+### Consequence and remaining question
+
+**Confirmed:** two event objects share the descriptor pointer but have separately allocated child indices; each `0x800201D4` call selects the object's own child record, loads its +0x0C/+0x0E coordinate pair, parses using the shared descriptor, and restores the prior shared X/Y. The parser return is a glyph-count/progress value, not width.
+
+**Not yet concluded:** whether another state/command path updates a selected child's +0x0C/+0x0E between successive parser batches, or whether the base coordinate deliberately remains fixed for the lifetime of that child. Do not infer this from the shared CTX pointer or from the object progress counter. Next trace only producers/writers of those two selected child-record fields as they relate to the repeated `0x93CE4` update paths; do not redo the prior slot/context setup or the excluded `0x205A8–0x2077C` and `0x1456` investigations.
+
+No EXE, Resource-1, EPICA, text, translation, font BMP, atlas, or user metrics file was modified.
