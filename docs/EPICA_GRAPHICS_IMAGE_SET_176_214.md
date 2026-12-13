@@ -84,9 +84,7 @@ Across all 39 resources:
 
 ### P1 geometry directory and tuples
 
-The P1 descriptor array begins at **P1+0**; there is no separate two-byte length prefix before it. Every descriptor is `{offset_in_halfwords:u16, tuple_count:u16}`, followed by four-byte tuples at the descriptor's target.
-
-The first descriptor is also the directory-boundary marker: its first field is the byte-size of the descriptor array expressed in 16-bit halfwords. Therefore `descriptor_count = first_descriptor.offset_in_halfwords / 2`. For example, `0x24 / 2 = 18` descriptors; resource ID200 (`0xC8`) has `0x32 / 2 = 25`. The first descriptor is included in that count and is the valid P1 group 0, not a standalone header. This is confirmed against the original boot loader and the Resource-1 consumer; see [the P1 directory correction and byte-level validation](EPICA_P1_DIRECTORY_FORMAT_2026-12-13.md) for the exact MIPS addresses, source offsets and 39-resource census.
+P1 starts with a halfword value directory_halfwords; the number of 4-byte directory descriptors is directory_halfwords / 2. Every descriptor is {offset_in_halfwords:u16, tuple_count:u16}; each tuple is four bytes.
 
 - 38 resources have 18 P1 group descriptors; ID 0xC8 has 25.
 - Across all resources: 709 group descriptors and 2,934 source tuples.
