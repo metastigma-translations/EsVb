@@ -9726,3 +9726,13 @@ Local full-original integration was also rerun: one variable-length ID482 string
 - **Next exact action:** locate all writers of `G+0x16C` / value 35 (0x23), indirect or direct callers of dispatcher `0x8001C480`, and any direct/indirect call to `0x8007858C`; prove its real caller and stack anchor. Only then resume P2 packet field provenance.
 - Aggregate remains 75.5%; VAB/SEQ 70.8%. No binaries/tools/assets modified.
 
+
+
+## 2026-12-13 handoff — real index-35 writer found; recompute handler stack from state-0 transition
+
+- Verified parent `main`: be8b02ad1246a930bde9866e361ce59e2579c509.
+- State-0 table thunk `0x8001C4C4` calls `0x8001AF04`. With its earlier guards passed, if `G+0x3AA8.bit4` and `G+0x3AB6.bit12` are set, `0x8001AFC4` loads literal 0x23 and delay-slot store `0x8001AFCC` writes it to `G+0x16C`.
+- The same `0x80019B7C` wait loop then returns to its next iteration: `0x8001E094` exits early for the now-nonzero state 35, dispatcher selects table index35 at `0x80011280 → 0x8001C514 → 0x8007858C`.
+- **Next:** trace every precondition in `0x8001AF04` before the flag tests, determine the producers of `0x80063AA8.bit4` / `0x80063AB6.bit12`, and calculate the exact dynamic SP at the index-35 `0x8007858C` call. Only then derive actual P1 bank absolute addresses.
+- Do not use prior C-relative alias notes; do not redo closed P0/P1/P2 format or decoder work. No binary/tool/assets changed.
+

@@ -5438,3 +5438,11 @@ The previous open item concerning the writer of `0x8006BCA8` is closed by the or
 - **Next:** identify an actual caller/state producer that sets `G+0x16C=35` or otherwise enters `0x8007858C`; derive its true incoming SP, then restart the live-bank provenance analysis from that path. Do not repeat the already established P0/P1/P2 format, decoder census, or root 4bpp/CLUT trace.
 - Overall documentation percentage remains 75.5%; VAB/SEQ 70.8%. This is a correction of an earlier interpretation, not a progress-denominator change. No EPICA/EXE bytes, tools, fonts, glyphs, atlases or translations were changed.
 
+
+
+## 2026-12-13 checkpoint — state-0 handler explicitly writes state 35, providing a path to P1/FT4 handler
+
+- **Confirmed:** dispatcher index 0 uses thunk `0x8001C4C4 → 0x8001AF04`. In `0x8001AF04`, if earlier object/state guards pass, `G+0x3AA8.bit4` is set and `G+0x3AB6.bit12` is set, the code reaches `0x8001AFC4–0x8001AFCC`, loads literal `0x23`, and stores it to `G+0x16C`.
+- **Confirmed:** this state-0 handler is called by the same 42-state dispatcher used in the `0x80019B7C` wait loop. After it writes state 35, the next loop iteration passes through `0x8001E094` (nonzero state early exit) and dispatches index 35; table index 35 points via `0x8001C514` to Resource-1 `0x8007858C`.
+- **Open:** full earlier guards and runtime production of bits 0x10 / 0x1000; whether the branch is reached for the actual start sequence; exact SP when the dynamic state-35 entry calls 0x7858C. Prior C-relative bank aliases remain withdrawn pending that stack trace.
+

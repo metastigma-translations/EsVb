@@ -3988,3 +3988,30 @@ For an ID9/ID10 descriptor passed to the image parser:
 - **Confirmed boundary:** the diagnostic and recovery descendants do not add another CBA/TPAGE stack writer. The conditional `sw s17,0x1C(sp)` at `0x80041F28` remains the only identified overlap in this LoadImage poll chain.
 - **Open remains:** whether the queued path can see bit `0x400` clear again after `0x800331C0` has observed it set; this requires runtime/hardware state evidence, not another static stack-size calculation.
 
+
+
+## 2026-12-13 checkpoint — state-0 dispatcher handler can set state 35 and re-enter the P1/FT4 handler
+
+This extends the corrected state-table finding: although state 7 does not dispatch the P1/FT4 handler, the known `0x80019B7C` wait loop can reach state 35 through its state-0 handler.
+
+### Exact dispatcher and state-0 handler path
+
+- Dispatcher `0x8001C480` reads `G+0x16C` and jumps through table `0x800111F4`.
+- Table index 0 selects thunk `0x8001C4C4`; that thunk directly calls `0x8001AF04` and then returns through `0x8001C674`.
+- In `0x8001AF04`, after initial per-object / state checks, the branch at `0x8001AF88–0x8001AF8C` requires `(lhu(G+0x3AA8) & 0x0010) != 0). The path then tests `(lhu(G+0x3AB6) & 0x1000)` at `0x8001AF9C–0x8001AFA0`.
+- When both bits are set, the path calls `0x80077170` at `0x8001AFA8`, then calls `0x80077370` at `0x8001AFBC`; it loads literal `0x23` at `0x8001AFC4` and stores it to `G+0x16C` in the delay slot at `0x8001AFCC`.
+- Thus the exact state-35 writer is `sh 0x23,0x16C(G)` at `0x8001AFCC`, reached from dispatcher index 0 when those two global bits are set and the function’s earlier guards have passed.
+
+### How this reaches Resource-1 P1/FT4 handler 0x8007858C
+
+- The already documented `0x80019B7C` loop calls `0x8001E094` first and dispatcher `0x8001C480` second on each iteration.
+- The wait setup initially sets state 40. When handler `0x8001C620` completes it clears state to 0. If `0x8001E094` does not take one of its documented state-41 transition branches, the same iteration dispatches state 0, selecting `0x8001C4C4 → 0x8001AF04`.
+- If the guards and both flag bits in `0x8001AF04` pass, that handler writes state 35. The next wait-loop iteration sees nonzero state 35 at `0x8001E094` and takes its early exit, then dispatcher `0x8001C480` selects table index 35.
+- Index 35 entry `0x80011280` points to `0x8001C514`; that thunk calls Resource-1 runtime `0x8007858C`, which is the P1/FT4 packet builder entry path.
+
+### Evidence boundary
+
+- **Confirmed:** a static state-0 → state-35 path exists in the same `0x80019B7C` wait loop; `0x8001AFCC` is an explicit writer of state 35, and index 35 is the table entry for `0x8007858C`.
+- **Open:** the full earlier guard conditions inside `0x8001AF04`, the runtime production/lifetime of bits `G+0x3AA8.bit4` and `G+0x3AB6.bit12`, whether the state-35 branch is reached in the specific startup execution, and the live incoming SP at `0x8007858C` after this dynamic transition.
+- The old C-relative bank aliases remain withdrawn. This establishes a route to the handler, but the exact SP at its actual entry must be recomputed from the state-0 handler and wait-loop frame, not borrowed from earlier loader-time stack contents.
+
