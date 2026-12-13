@@ -10503,3 +10503,11 @@ Source: original PS-X EXE SHA-256 c36a188db515e05cbd86a70b61e787276edfdbcc234e57
 - Related fresh-text wrapper `0x80020028 → 0x80020050` initializes from child+0x08/+0x0A and commits into +0x0C/+0x0E, with shared CTX restored afterwards.
 - The parser's own glyph count is internal progress accounting; do not identify it as pixels or as the wrapper's completion status.
 - **Next:** trace the event object's child index lifetime only as needed to establish that the same child record is selected across the repeated `0x93CE4` calls. Do not repeat allocator/slot initialization, `0x800205A8–0x8002077C`, or `0x1456` scans. Full instructions and explicit correction are in the Resource120 technical note. No binaries/user assets changed.
+
+
+## 2026-12-14 handoff — same child record is reused across repeated event batches
+
+- **Confirmed:** `0x80093CE4` reloads the same interpreter+0x06 slot index and rebuilds the same event-object address for each repeated `0x800201D4` call. State-3 repeated calls occur at `0x80093EA8`; state-4 calls occur at `0x80093F4C`, `0x80093F84`, `0x80093FA4`, and `0x80093FC4`.
+- `0x800201D4` reads event-object+0x08 as child index and does not directly write it. `0x80093CE4` does not directly write its selected slot index +0x06. There are no other calls between repeated invocations.
+- Together with the coordinate commit at `0x8002051C/0x80020528`, the repeated loop resumes the same child cursor across batches. The shared CTX X/Y restoration is scratch-state hygiene, not a cursor reset.
+- **Next:** inspect how the event text path distinguishes its intermediate return statuses (0, 1, -1) and how these interact with the batch loops, without redoing the already completed state/slot scans. Preserve the limit: direct-path proof only, no global alias scan. No game/user assets changed.
