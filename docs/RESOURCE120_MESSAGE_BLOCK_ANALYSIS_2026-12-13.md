@@ -1277,3 +1277,44 @@ The remaining Resource-1 immediate-`+0x16` stores examined in the same aligned s
 **Remaining open boundary:** this is a bounded direct-instruction/base-provenance audit of Resource-1 candidates. It does not exclude a write through a pointer alias in another overlay or an indirect helper not yet traced. Do not convert the negative scan into a whole-program no-writer claim.
 
 No executable, Resource-1, EPICA, text, translation, font BMP, atlas, or user metrics data was modified.
+
+
+## 2026-12-14 critical base-identity corrections — apparent +0x16 writes are not Resource120 event-object writes
+
+This checkpoint corrects three earlier candidate classifications. The decisive distinction is the base register, not the numeric displacement.
+
+### Retraction 1: 0x80092804 is CTX+0x16, not event-object+0x16
+
+In Resource-1 setup function `0x800927B8`:
+- `0x800927F8` forms event object 0 at `s6 = G+0x14AC), where `G=*(0x80066628)`.
+- `0x800927FC` independently forms shared render descriptor `s0 = CTX = G+0x142C`.
+- `0x80092804` executes `sh zero,0x16(s0)`; this is `CTX+0x16 = G+0x1442`, not event object 0 +0x16 (`G+0x14C2`).
+- Event object 0 is passed to the child initializer at `0x80092814); child index is stored at object+8 at `0x80092820). The `+0x16` field of that event object is not explicitly written by this instruction.
+- The second event object is formed as `G+0x14C4` at `0x80092878`; the same CTX is passed in its object+4 at `0x800928A0`.
+
+**Retraction:** withdraw the previous statement that Resource-1 setup explicitly zeroes event-slot 0's object+0x16 at `0x80092804`. It zeroes the shared descriptor's +0x16 field.
+
+### Retraction 2: 0x8009333C and 0x800933F8 write the event interpreter, not an event object
+
+Resource-1 dispatcher `0x80092E5C` loads `G=*(0x80066628)` into `$s2` at `0x80092E68), then sets `$s1=G+0x122C` at `0x80092E80`. This is the event-command interpreter state.
+
+- `0x8009333C` is `sh v1,0x16($s1)` and therefore writes `G+0x1242`.
+- `0x800933F8` writes the same `$s1+0x16` field from a later branch.
+- The selected Resource120 event objects are separately `G+0x14AC` and `G+0x14C4); their +0x16 fields are `G+0x14C2` and `G+0x14DA`. The interpreter stores are not aliases of either event-object field.
+
+### Other cross-overlay candidate bases
+
+- Resource-3 stores at `0x800818E0`, `0x800818F0), and `0x80081ACC` use a table rooted at Resource-3 global `0x80086148`. Its initializer stores the return from heap allocator wrapper `0x80015FCC` at `0x8007FC90`; that wrapper allocates through `0x80013418`. The callers of `0x80081830` pass an index; the function computes a separate indexed-table address from this allocated root using `0x40D48 + index*0x5C00`. No pointer alias from this allocation to `G) or either Resource120 event object is established. Do not treat matching +0x14C2/+0x14C4/+0x14DA offsets as an event-object write.
+- Resource-0 records updated at `0x80079910` and `0x80079AB8` are addressed through `t0 = *(0x8009FC8C) + index*0x28`. The pointer at `0x8009FC8C` is initialized from the heap allocator wrapper `0x80081F78 → 0x80013418` at `0x80081234`; it is a separate 0x28-stride allocated record pool. The calls to `0x8007983C` come from `0x80077B20` and `0x8007A0E4`, which pass a record index, not a Resource120 event-object pointer. The +0x16 fields in this pool do not prove an event-object write.
+- Resource-1 descriptor writes around `0x80092AE4`, `0x80092B90), and `0x80092D54` are based on draw/rectangle records derived from `state+0x1384), not the event-object addresses. Resource-1 writes at `0x80095594` and `0x800965C8` are based on `CTX=G+0x142C), so they target CTX+0x16. These are not object+0x16.
+- Resource-2 immediate-`+0x16` stores inspected in this pass target local geometry/draw descriptors or a separately initialized child descriptor; no event-object pointer provenance was established.
+
+### Corrected bounded result
+
+The exact Resource120 event-object fields remain `G+0x14C2` and `G+0x14DA`. The candidate stores above have now been assigned different bases and are explicitly excluded from the event-object producer list.
+
+**Retract:** the previous handoff/status reference to `0x80092804` as an explicit zero of event-object+0x16 is wrong; it is CTX+0x16. This also means the positive-value producer/initial value of each event object's +0x16 remains open. The only event-object+0x16 mutation directly confirmed in the earlier wrapper audit is the conditional decrement/clear inside `0x800201D4`; do not infer an initial value or semantic name from it.
+
+**Next:** continue only through dataflow paths that actually carry either event-object pointer (from `0x800942F8` / `0x80093CE4`) into a writer or indirect helper. Do not resume generic +0x16 offset matching or revisit the already closed context/slot/prefix, `0x800205A8–0x8002077C), or `0x1456` passes.
+
+No EXE, Resource-1/2/3/0 overlay, EPICA, text, translation, font BMP, atlas, or user metrics data was modified.
