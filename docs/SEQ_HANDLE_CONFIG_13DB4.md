@@ -2117,3 +2117,26 @@ The same Resource-1 function/caller audit closes the other three outstanding add
 - `0x8006DDC4`: entry at payload offset `0x200C`, called from `0x8006D1E4`; builds the descriptor at `G+0x240`, reads global `0x80066598` (W_FONT), and calls `0x80085EB8 → 0x80085FAC`. The latter relocates the first two offsets of the expanded resource-6 buffer. This also supersedes any EXE-only conclusion that W_FONT has no runtime reader.
 
 Source bookmark for the boot writer: `boot.dis:7190–7470`; exact call/lookup/store sequence is `boot.dis` lines 7239–7253. Full evidence and remaining semantic limits: `docs/RESOURCE1_OVERLAY_FUNCTIONS_AND_WFONT_AUDIT_2026-12-11.md`.
+
+## 14. Corrected callback lifetime and cadence on the state-35 wait-loop (2026-12-13)
+
+This section supersedes the earlier conclusion that `0x80013B18` is delivered by the every-other-IRQ Timer-2 wrapper during the state-35 route. The correct setup is a temporary wrapper on CPU IRQ0/VBlank, retained until the wait-loop exit cleanup.
+
+### 14.1 Installation and removal
+
+1. `0x80019B7C` calls `0x80017530` at `0x80019B8C`.
+2. `0x80017530` calls `0x80013C0C` at `0x80017648`; the latter reaches `0x800476C4 → 0x80047494(1)`. This installs `0x80047704` at CPU IRQ0 and chains the saved previous handler with callback `0x80013B18`.
+3. `0x80017530` returns at `0x800176A8`; it does not call `0x80013F40` and does not restore IRQ0.
+4. The wait loop checks object+`0x19E` at `0x80019C2C` and branches to exit when it is 1 at `0x80019C34`. Exit at `0x80019C4C` calls separate function `0x800176AC`.
+5. `0x800176AC` calls `0x80013F40` at `0x80017784`; `0x80013F40` calls `0x80044854`, which restores the previously saved IRQ0 handler from `0x80062FA4`. Therefore the VBlank wrapper is active throughout the retry loop and is removed on loop exit.
+
+### 14.2 Selector-toggle accounting
+
+- The setup function calls `0x80016144` at `0x80017548`; that function makes an unconditional call to `0x800345F0` at `0x80016208`. This adds one mainline selector-toggle call before the initial refresh.
+- Existing wait-loop refresh count remains 33 by state-35 write and 34 by first state-35 handler entry. In the no-interrupt path, if every refresh takes the latch-set branch at `0x80012DE0`, the corresponding mainline baseline is 34 calls at the state-35 write and 35 at first handler entry (relative to selector value at setup entry).
+- Callback `0x80013B18` can run on VBlank while the wait loop is active. It tests the same `0x80063ABC` latch, calls `0x800345F0` when set, and clears the latch in the delay slot before updater traversal. Depending on interrupt landing relative to the mainline read/branch/store, it can consume a mainline toggle or add a nested toggle; exact parity is not statically determined.
+- The `0x80029058` call to `0x80016144` occurs after `0x80019B7C` returns. The calls at `0x80017A08/0x80017C28` are in a distinct `0x8001B5DC → 0x80017098 → 0x80017974` chain and are not part of this confirmed wait-loop call graph.
+- GPU queue masking in `0x800331C0` is bounded and occurs downstream of the selector store at `0x80034678`; it is not an atomic guard around the selector RMW.
+- The direct callback registration wrappers remain distinct: `0x80042190` uses object +4 → DMA setter `0x80042BAC`; `0x800421C0/0x800421F4` use object +0x14 → software callback setter `0x80042984`.
+
+**Open:** exact runtime VBlank landing and its interaction with the non-atomic selector read/modify/write; no absolute selector value is assigned.

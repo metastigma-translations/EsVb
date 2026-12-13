@@ -5754,3 +5754,15 @@ The previous open item concerning the writer of `0x8006BCA8` is closed by the or
 - The count is mainline-only. Timer-2 asynchronous toggles remain outside this count; no final selector parity is claimed.
 - **Next:** prove the exact Timer-2 registration route and whether its callback can be active during the latch window. Then classify the remaining selector RMW interleavings. Do not revisit the already-complete 32-call countdown or state-35 guards.
 - Overall aggregate remains **75.5%**; VAB/SEQ remains **70.8%**. Denominator unchanged; no game binary, resource, font, glyph, atlas, or translation data changed.
+
+## 2026-12-13 correction — VBlank callback remains installed across the state-35 wait-loop
+
+- Original PS-X EXE SHA-256: `c36a188db515e05cbd86a70b61e787276edfdbcc234e5783dffb7795ba24782a`.
+- `0x80019B7C → 0x80017530` sets up the wait. `0x80017530` calls `0x80016144` at `0x80017548`; that function unconditionally calls `0x800345F0` at `0x80016208`. Count this one pre-loop mainline selector-toggle call.
+- `0x80017530` installs IRQ0 wrapper `0x80047704` through `0x80013C0C → 0x80047494(1)` at `0x80017648`. It ends at `0x800176A8`; it does **not** restore the handler.
+- Wait-loop exit is `0x80019C4C → 0x800176AC`, reached only when the object halfword at +0x19E equals 1 (read `0x80019C2C`, compare `0x80019C34`). The separate exit function `0x800176AC` calls `0x80013F40) at `0x80017784`; that calls `0x80044854), which restores the saved IRQ0 handler from `0x80062FA4`. Hence `0x80013B18` remains the chained VBlank/IRQ0 callback during the actual retry loop.
+- The earlier claim that the callback is removed before the wait-loop is withdrawn. It can overlap `0x80012DB8–0x80012DF4`; exact runtime landing remains unobserved.
+- Existing refresh count remains **33 passes at the state-35 write / 34 passes at first state-35 handler entry**. Adding the unconditional `17548 → 16144 → 16208` call gives a no-interrupt mainline baseline of **34 selector-toggle calls at the state-35 write / 35 at handler entry**, if every refresh latch test takes the toggle branch. These are counts relative to selector state at entry to `0x80017530`; asynchronous VBlank callback invocations can consume or add a toggle, so they are not final parity.
+- The direct `0x800345F0` call at `0x80029058` is after `0x80019B7C` returns and is excluded. Calls at `0x80017A08/0x80017C28` are on the separate `1B5DC → 17098 → 17974` route; no direct call-graph evidence places them in the current `29050 → 19B7C` path.
+- `0x800331C0` masks/restores I_MASK only in its bounded GPU queue consumer, after the selector store at `0x80034678`; it does not serialize the entire `0x800345F0` RMW. The vtable mapping stays: `0x80042190` → DMA setter `0x80042BAC`; `0x800421C0/0x800421F4` → software callback setter `0x80042984`.
+- **Next:** bound possible VBlank landing and stale/nested selector RMW effects; do not redo state-40 countdown or `0x8001AF04` guards. Aggregate and VAB/SEQ progress unchanged at 75.5% / 70.8%; no executable or resource payload changed.

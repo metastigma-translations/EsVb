@@ -4516,3 +4516,18 @@ This supersedes the earlier wording in the Timer-2/shared-latch checkpoint that 
 - **Latch evidence:** the original base EXE's direct-offset census finds the only explicit store to object+0x19E at `0x8001C670`, in the state-41 handler. No direct +0x19E access was found in the four extracted resource overlays. This supports the zero-latch count above on the route before the first state-35 dispatch; it does not rule out every possible aliased pointer write.
 
 **Still open:** Timer-2 registration/interrupt interleaving may add, replace, or overwrite selector toggles. The count above must not be used by itself to assign the selector value at state-35 entry.
+
+## 2026-12-13 correction — callback lifetime and pre-loop selector toggle on the state-35 route
+
+**Wait-loop route from the original EXE:**
+
+- `0x80019B7C` calls setup `0x80017530` at `0x80019B8C`.
+- Setup unconditionally calls `0x80016144` at `0x80017548`; `0x80016144` unconditionally calls selector helper `0x800345F0` at `0x80016208`. This is one confirmed pre-loop toggle call.
+- Setup installs CPU IRQ0 wrapper `0x80047704` through `0x80013C0C → 0x80047494(1)` at `0x80017648`. The wrapper chains saved handler `0x80042918` and callback `0x80013B18` from `0x80062FA0`.
+- Do not confuse the end of `0x80017530` (`0x800176A8`) with cleanup. The restore function is separate `0x800176AC), called at wait-loop exit by `0x80019C4C) only after object+`0x19E == 1` (load at `0x80019C2C`, branch at `0x80019C34`). It calls `0x80013F40` at `0x80017784`, which reaches `0x80044854` and reinstalls the previous IRQ0 handler saved at `0x80062FA4`. Thus the callback remains installed through the incomplete-dispatch retry passes.
+- VBlank/IRQ0 callback `0x80013B18` reads latch `0x80063ABC` at `0x80013B24`; when set it calls `0x800345F0` at `0x80013B34`, then clears the latch in delay slot `0x80013B40` before `0x80043064`. It can therefore interleave with each mainline `0x80012D80` latch window; no actual interrupt landing or final parity is claimed.
+- Mainline refresh count remains 33 passes at state-35 write and 34 at first state-35 handler entry. Including the pre-loop `17548 → 16144 → 16208` call gives a no-interrupt baseline of 34 direct selector-toggle calls at state-35 write and 35 at first handler entry, provided each refresh call reaches its `0x80012DE0` branch. The callback can change the number/order, and calls are relative to the selector at entry to `0x80017530`.
+- `0x80029058 → 0x80016144 → 0x80016208` is post-loop and excluded. `0x80017A08/0x80017C28` are on separate `0x8001B5DC → 0x80017098 → 0x80017974` path; they are not added without proof that this path feeds the current wait invocation.
+- The GPU queue consumer at `0x800331C0` restores I_MASK before returning. It is reached in the graphics path after selector store `0x80034678`; this bounded mask does not protect the selector RMW itself.
+
+**Supersedes all previous statements in this file that the state-35 wait-loop callback is Timer-2/IRQ6 or that wrapper `0x80047704` is removed before entering the retry loop.**
