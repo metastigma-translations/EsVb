@@ -2133,6 +2133,18 @@ This is a demonstrated intermediate memory writer caused by stack-frame overlap,
 - This is a scoped result only. It does **not** yet exclude stack writes by nested command/transfer helpers below `0x8001479C), or callbacks in the `0x80013560 → 0x80031348` LoadImage path. Those callees must be checked against the exact four aliases before ruling out the ID9–12 phase.
 - No conclusion about P2 TPF, colour depth, CLUT, or final FT4 packet values follows from this destination fact.
 
+**Additional confirmed negative result — raw-loader command helper does not copy output into its stack parameters**
+
+- Every raw-loader call to `0x8003E14C` supplies `a2=0):
+  - command `0x0E` at `0x800147D8) with `a1=sp+0x28), `a2=0);
+  - command `0x02` at `0x80014820) with `a1=sp+0x10), `a2=0);
+  - command `0x06` at `0x80014838) with `a1=0), `a2=0);
+  - command `0x09` at `0x800148CC) with `a1=0), `a2=0).
+- `0x8003E14C` preserves this value as its `s2) argument when it calls `0x8003EF64`; `0x8003EF64` preserves it as `s6).
+- In `0x8003EF64), the optional seven-byte copy from the global output buffer `0x800784B0) occurs only in the nonzero-`a2` branch at `0x8003F308–0x8003F320). With `s6=0), execution branches to `0x8003F324` and skips every `sb ...,0(a2)` in that copy loop.
+- The `0x8003EA1C` call made inside `0x8003EF64` is invoked with `a0=0), `a1=0) at `0x8003F024–0x8003F028); it does not receive the raw-loader stack parameter pointer `sp+0x28) or `sp+0x10).
+- **Scope:** this closes only the optional output-copy-back path for raw-loader commands. It does not yet rule out writes made by global CD callbacks, their indirect handlers, or other branches of the command service.
+
 **Additional confirmed negative result — CD transfer control helper**
 
 - Raw loader data reads call `0x8003E2B8` with `a0=s2` (current caller-owned payload destination). The wrapper at `0x8003E2B8` allocates only 0x18 bytes, saves RA at `sp+0x10`, and calls `0x8003F950`.

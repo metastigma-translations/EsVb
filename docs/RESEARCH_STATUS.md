@@ -5269,3 +5269,11 @@ The previous open item concerning the writer of `0x8006BCA8` is closed by the or
 - In the nested ID9–12 loader, `0x8003E2B8` SP=C−0x118; bank1 aliases are C−0x1B2/C−0x1AA (0x9A/0x92 below its SP), bank0 farther below. The helper frame cannot overlap the bank fields.
 - This is a scoped negative result for the CD control helper only. The command setup path `0x8003E14C → 0x8003EF64` and LoadImage callback descendants remain under review.
 
+
+
+## 2026-12-13 checkpoint — raw-loader command service cannot copy optional status bytes back to its stack arguments
+
+- **Confirmed:** raw-loader commands `0x0E`, `0x02`, `0x06), and `0x09` all invoke `0x8003E14C` with `a2=0). The wrapper passes that value into `0x8003EF64` as `a2/s6).
+- `0x8003EF64` copies seven bytes from global `0x800784B0` only when `a2 != 0` (`0x8003F308–0x8003F320)); with the actual raw-loader arguments it skips that branch. Its internal call to `0x8003EA1C` is made with `a0=0,a1=0), not with the raw-loader's local parameter block.
+- **Scope:** this excludes the optional return-copy path only. Global CD callback side effects and other command-service paths remain to be checked.
+

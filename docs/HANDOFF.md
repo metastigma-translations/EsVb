@@ -9541,3 +9541,13 @@ Local full-original integration was also rerun: one variable-length ID482 string
 - Still open: command setup path `0x8003E14C → 0x8003EF64 → 0x8003EA1C` and LoadImage callback descendants.
 - Next: trace exact nested stack writes of those remaining chains. Do not redo the raw resource destination mapping.
 
+
+
+## 2026-12-13 handoff — raw command helper optional copy-back excluded
+
+- Verified parent `main`: 903788537b65de45ea8bdf72cc498777e175098e.
+- All `0x8001479C` calls to `0x8003E14C` (commands 0x0E / 0x02 / 0x06 / 0x09) pass `a2=0). `0x8003E14C` forwards it as a2 to `0x8003EF64), which preserves it as s6.
+- The seven-byte output copy in `0x8003EF64` at 0x8003F308–0x8003F320 is guarded by `a2 != 0); it is skipped for all raw-loader calls. Its call to `0x8003EA1C` passes a0=a1=0.
+- This rules out only the optional copy-back into the rawloader stack parameters. Global CD callbacks and other indirect effects remain open.
+- Next: finish the command-service descendant write audit, then inspect the ID9/10 LoadImage callback chain.
+
