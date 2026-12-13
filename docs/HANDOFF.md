@@ -10232,3 +10232,10 @@ Source: original PS-X EXE SHA-256 c36a188db515e05cbd86a70b61e787276edfdbcc234e57
 - Thus both 24-byte event slots share the same CP932 render context. Per-message string pointer is at slot+0; context pointer at slot+4.
 - Context X/Y setup and exact code addresses documented in `docs/RESOURCE120_MESSAGE_BLOCK_ANALYSIS_2026-12-13.md`.
 - Next: prove the effective value of `state+0x1456` (context+0x2A) at parser invocation and rule out later writers. No game/font/user metrics data changed.
+
+## 2026-12-13 checkpoint — later glyph-bias writer copies state+0x14D4
+
+- The shared event text context is `state+0x142C); its glyph-bias field is `state+0x1456`.
+- Resource-1 instruction `0x8006F93C` loads `lhu $6,0x14D4($17)`; instruction `0x8006FA04` stores `sh $6,0x1456($17)`. Register `$6` is not overwritten between these instructions. The conditional route around the earlier transform loop rejoins before this load/store, so the common store is reached on both branches.
+- Thus the context bias is later copied from state halfword +0x14D4 and may supersede initializer value 1. Its source writer, runtime value, and timing against message rendering remain open.
+- Full addresses/evidence: `docs/RESOURCE120_MESSAGE_BLOCK_ANALYSIS_2026-12-13.md`.

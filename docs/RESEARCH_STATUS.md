@@ -5904,3 +5904,9 @@ The previous open item concerning the writer of `0x8006BCA8` is closed by the or
 - Both event slots `state+0x14AC` and `state+0x14C4` are initialized by Resource-1 setup `0x800927B8` with the same renderer-context pointer `state+0x142C` in slot+4 (stores at `0x80092818` and `0x800928A0`).
 - This proves the Resource120 event strings use the shared CP932 render context associated with these slots.
 - Open: effective `context+0x2A` bias during rendering; scan post-initialization writers. Full addresses in technical note.
+
+## 2026-12-13 later writer to shared CP932 glyph bias
+
+- Resource-1 `0x8006F93C` loads `state+0x14D4` into $6; `0x8006FA04` stores it to `state+0x1456` (shared context+0x2A). No intervening write to $6.
+- Effective bias is therefore not guaranteed to remain the initializer's 1. Source writer of +0x14D4, actual runtime value, and execution ordering remain open.
+- Details in `docs/RESOURCE120_MESSAGE_BLOCK_ANALYSIS_2026-12-13.md`. No source/game data changed.

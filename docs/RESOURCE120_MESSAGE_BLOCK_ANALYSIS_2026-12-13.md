@@ -232,3 +232,20 @@ This directly proves that the CP932 event string pointer stored by resolver `0x8
 **Still open:** the exact effective contents of descriptor `state+0x1456` (= context+0x2A) at the moment of each parser call, including any later writes after the two initializers `0x80017940 → 0x8001942C` and `0x800188EC → 0x8001942C`. The current tracked EXE patch changes the initializer's original zero store at `0x800194B0` to store the already loaded value 1, but the post-initialization write scan is still in progress.
 
 No game binary, resource, text, glyph, atlas, BMP, metrics or translation data changed.
+
+## 2026-12-13 confirmed later writer — glyph-bias field is copied from state+0x14D4
+
+The prior checkpoint established that the shared event text context is `state+0x142C`; the glyph bias field is therefore `state+0x1456` (`context+0x2A`).
+
+A Resource-1 overlay code path later writes this exact field:
+
+- `0x8006F93C`: `lhu $6,0x14D4($17)` (unsigned halfword load from the state block).
+- `0x8006FA04`: `sh $6,0x1456($17)` (store the loaded halfword into the shared text context's +0x2A bias).
+- No instruction between these two addresses writes register `$6`; the value used by the store is the halfword previously read from `state+0x14D4`.
+- The store is reached through the common continuation at `0x8006F92C). The conditional branch at `0x8006F848` may skip the preceding transform loop and jump directly to that continuation, but it does not skip the read at `0x8006F93C` or the store at `0x8006FA04`.
+
+**Confirmed conclusion:** the later effective glyph-bias candidate is copied from `state+0x14D4`; it is not intrinsically fixed at 1 by the earlier `0x8001942C` initializer. The earlier initializer sets the initial context field, but this Resource-1 routine can overwrite it with the current state halfword.
+
+**Open:** who writes `state+0x14D4`, whether its value is 0/1/other for the event-message path, and when this Resource-1 calculation runs relative to `0x800201D4 → 0x8001F1CC`. Do not claim the effective combat-message bias is known yet.
+
+No game/resource/font/translation files changed.
