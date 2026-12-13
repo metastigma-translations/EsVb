@@ -10342,3 +10342,11 @@ Source: original PS-X EXE SHA-256 c36a188db515e05cbd86a70b61e787276edfdbcc234e57
 - Frame discrepancy: dispatcher keeps its 0x458-byte frame active and saved RA/S21 at +0x454/+0x444; callback epilogue reads RA/S21 from +0x2C/+0x24 and pops 0x30 bytes.
 - **Confirmed only as a static contract mismatch if this record is dispatched.** It is not yet proof that the callback executes in the user's scene or that the game is defective. Resolve child-record active/dispatch conditions and any alternate invocation path before drawing runtime conclusions.
 - Full evidence: `docs/RESOURCE120_MESSAGE_BLOCK_ANALYSIS_2026-12-13.md`. Next: establish whether record installed at `0x8007F56C` is actually reached by `0x8001E880` after setup. No game/user assets changed.
+
+## 2026-12-13 callback-registration activation path confirmed
+
+- Resource-1 registration routine `0x8007F4EC` has two direct base-EXE callers: `0x8001B018` in state handler `0x8001AF04), and `0x8001E454` in helper `0x8001E438).
+- State dispatcher `0x8001C480` maps entry 0 to `0x8001AF04` at `0x8001C4C4`. Its conditional path reaches `0x8001B018` only when state+0x16E bit 1 is clear, `0x80063AA8` bit 4 is set, `0x80063AB6` bit 12 is clear, bit 14 is clear and bit 13 is set.
+- Before registration, this branch calls `0x80077370(state+0x170, 1)`. The callback registration itself reads CTX internally.
+- The second caller `0x8001E438` has no direct JAL xref in the original EXE; its runtime reachability remains open.
+- This proves conditional registration is connected to a base-EXE state handler, but not yet that `0x8001E880` later dispatches this record or resolves the S21/stack mismatch. Next: establish order from state handler to shared-context refresh/update. Exact evidence in the Resource120 technical note.

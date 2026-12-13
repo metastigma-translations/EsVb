@@ -5988,3 +5988,10 @@ The previous open item concerning the writer of `0x8006BCA8` is closed by the or
 - Registered callback `0x8008F40C` uses S21 as an address base for state offset +0x1258 before assigning it; its epilogue reads S21 from SP+0x24. Dispatcher instead saves S21 at SP+0x444 in a 0x458-byte frame and keeps that frame active at jalr.
 - This is a confirmed static calling-context mismatch **conditional on the callback record being dispatched**, not proof of runtime execution or a game defect.
 - Next: prove registration-to-iteration reachability and active-state gating. Full addresses in RESOURCE120 technical analysis note. No source/game/font/translation files changed.
+
+## 2026-12-13 callback-registration path traced to state handler
+
+- Base EXE dispatcher `0x8001C480) selects handler entry 0 `0x8001AF04`; that handler directly calls Resource-1 `0x8007F4EC` at `0x8001B018`.
+- This path is conditional on `state+0x16E bit 0x2=0`, `0x80063AA8 bit 0x10=1`, `0x80063AB6 bit 0x1000=0`, bit `0x4000=0`, bit `0x2000=1`. It calls `0x80077370(state+0x170,1)` immediately before registration.
+- A second direct call exists at `0x8001E454) from `0x8001E438`; no direct caller of that helper was found, so it remains unclassified.
+- This proves the callback-registration routine is conditionally reachable from a state-dispatch path, not that the record is later reached by `0x8001E880`. Next: trace execution ordering between state handler and shared-context refresh. Full detail in RESOURCE120 analysis note.

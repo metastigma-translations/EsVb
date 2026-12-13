@@ -596,3 +596,33 @@ Thus the callback body treats the incoming `$s21` as an address base, whereas th
 **Not concluded:** this does not establish that the callback record is active/reached in the user's specific scene, that the call necessarily executes in the observed runtime state, or whether another untraced setup/dispatch route supplies a compatible stack/register context. Do not call this a confirmed game defect or infer that the callback corrupts memory until its active-state/dispatch condition is resolved.
 
 Next: prove when the shared-CTX child table is traversed after registration `0x8007F56C`, identify whether this specific record is included in the `0x8001E880` iteration, and establish the actual dynamic entry path (including any state gate outside the callback body). Keep this separate from the already completed 0x205A8–0x2077C and 0x1456 audits. No EXE, EPICA, text, glyph, atlas, BMP, metrics or translation data changed.
+
+## 2026-12-13 registration routine reachability — base-EXE callers of Resource-1 0x8007F4EC
+
+The callback-registration routine previously examined at Resource-1 VA `0x8007F4EC` has two direct JAL callers in the original base EXE:
+
+1. `0x8001B018 → 0x8007F4EC`
+2. `0x8001E454 → 0x8007F4EC`
+
+### First caller: selected state-handler case
+
+- The base-EXE state dispatcher at `0x8001C480` reads the current state from `state+0x16C), indexes its 42-entry table at `0x8001D1F4), and dispatches table entry 0 to handler `0x8001AF04` via `jal 0x8001AF04` at `0x8001C4C4`.
+- Handler `0x8001AF04` contains the direct call to `0x8007F4EC` at `0x8001B018`.
+- The callsite is conditional. The static path reaching `0x8001B018` requires:
+  - state halfword `state+0x16E` bit `0x0002` clear (branch at `0x8001AF74`);
+  - global halfword `0x80063AA8` bit `0x0010` set (test at `0x8001AF88–0x8001AF8C`);
+  - global halfword `0x80063AB6` bit `0x1000` clear (test at `0x8001AF9C–0x8001AFA0`);
+  - the same `0x80063AB6` bit `0x4000` clear, then bit `0x2000` set (test/branch at `0x8001AFD0–0x8001AFF4`).
+- Before calling the registration routine, this path calls `0x80077370` with `a0 = lh[state+0x170]` and `a1=1` at `0x8001B010`. The call to `0x8007F4EC` itself has no special arguments in its delay slot; the routine reads the shared state/context global internally.
+
+This proves that the 0x7F4EC registration routine is connected to an executable base-EXE state-dispatch path, not merely an unreferenced block of Resource-1 code. Activation still depends on the state/flag condition above.
+
+### Second caller
+
+The second direct call is at `0x8001E454`, inside base-EXE helper entry `0x8001E438`. That helper first calls `0x80077370` with `a0=lh[state+0x170]`, `a1=1`, then calls `0x8007F4EC`. A direct JAL xref to entry `0x8001E438` was not found in the supplied base EXE; the reachability of this second caller is therefore left open.
+
+### Relevance to callback-dispatch contract
+
+The first route proves conditional registration of callback `0x8008F40C` on the shared event CTX. It does **not** by itself prove the callback is later traversed by dispatcher `0x8001E880` after that registration, nor resolve the previously documented S21/stack-layout mismatch. The next check is the order and call graph between state case `0x8001AF04`, the shared-context refresh at `0x80019CE8 → 0x8001E880`, and the later event update/glyph-render path.
+
+No executable, Resource-1 bytes, EPICA resources, event text, font, atlas, BMP, metrics or translation data changed.
