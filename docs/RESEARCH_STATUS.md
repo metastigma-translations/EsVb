@@ -5605,3 +5605,11 @@ The previous open item concerning the writer of `0x8006BCA8` is closed by the or
 - **Mode boundary:** initializer 0x80030D20 zero-clears block 0x8005C274..0x8005C2F3, including mode byte 0x8005C276. Setter 0x80030E94 writes that byte, but no direct JAL to 0x80030E94 appears in the supplied base EXE. Indirect/computed use remains Open.
 - Next: trace any indirect caller/registration of 0x80030E94 and inspect diagnostic formatter 0x80030310 descendants for effects relevant to the selector's read/modify/write interval. Do not repeat the already-proven static callback address or 32DFC method target.
 
+
+
+## 2026-12-13 checkpoint — C270 diagnostic callback does not mask IRQs or write selector
+
+- **Confirmed:** `0x80030310` calls only formatter `0x80030350`; that formatter writes through `0x80030AB0` into global diagnostic buffer `0x80066770` and optionally flushes via `0x80030BAC → 0x80030D10` (BIOS B(35h) trampoline).
+- The static callback/formatter tree has no `0x800422AC` call, no COP0 Status manipulation, no direct `0x8006819C` access, and no direct Timer-2 callback registration changes.
+- **Boundary:** BIOS B(35h) internals are not disassembled here; diagnostic-path activation remains dependent on `0x8005C276 >= 2` and a possible dynamic call to `0x80030E94`. This is not a proof that the callback is active in the state-35 sequence.
+

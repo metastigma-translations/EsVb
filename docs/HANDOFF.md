@@ -9900,3 +9900,12 @@ Local full-original integration was also rerun: one variable-length ID482 string
 - `0x80030D20` clears block 0x8005C274..0x8005C2F3, including C276=0, at 0x80030D88–0x80030D9C. Setter 0x80030E94 can change C276; no direct JAL to it appears in the base disassembly.
 - Open: find any indirect/computed caller of 0x80030E94 and establish C276 at the exact 345F0 call. Next also inspect diagnostic callback 0x80030310 descendants for stack/IRQ effects. Do not claim callback is active just because its pointer exists.
 
+
+
+## 2026-12-13 handoff — diagnostic callback descendants have no EXE IRQ/selector side effects
+
+- Verified parent `main`: 347fb42d4f0120d0546e57c25598b1e66f1ba87f.
+- `0x80030310 → 0x80030350`; formatter uses parser jump table and only calls `0x80030AB0` (append to global 0x80066770) and `0x80030BAC → 0x80030D10` (BIOS B(35h) trampoline).
+- No direct 0x800422AC, COP0 Status, 0x8006819C selector, or Timer-2 registration writes occur in the static callback/formatter tree.
+- Scope stops at BIOS B(35h); activation still depends on C276>=2 / dynamic setter 30E94. Next: find any dynamic setter route or document that static EXE has no direct route, then inspect state-35 caller ordering and Timer-2 callback active bit at the latch window.
+

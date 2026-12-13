@@ -4182,6 +4182,16 @@ The three direct callees used by the state-35 overlay save/restore path have bee
 - The consumer's early exit at `0x800331E4` (GPU status bit `0x10000000` already set) bypasses the mask. Thus actual masking is state-dependent, not unconditional for every call.
 - **Boundary:** static code proves the mask stores/restores and the callback call occurs inside the protected region. It does not prove which queue callback is pending in the exact state-35 pass or how long the queue consumer remains masked in a target run.
 
+#### Confirmed — diagnostic callback descendants do not mask IRQs or write selector state
+
+- Fixed diagnostic target `0x80030310` has a 0x18-byte frame and makes a single direct call to formatter `0x80030350` at `0x80030334`.
+- Formatter `0x80030350` uses its own 0x78-byte frame and a parser jump table for format tokens. Its only direct call targets are:
+  - `0x80030AB0`, which appends bytes to global output buffer `0x80066770` and updates its global write cursor;
+  - `0x80030BAC`, which flushes that buffer through `0x80030D10`.
+- `0x80030BAC` calls only `0x80030D10`; the latter is a BIOS B(35h) trampoline (`t2=0xB0), `t1=0x35)), not an EXE callback pointer. No other direct JAL/JALR descendants are present in this formatter tree.
+- The complete static range `0x80030310–0x80030D10` contains no call to `0x800422AC`, no COP0 Status read/write, no direct access to selector `0x8006819C`, and no direct call that registers/unregisters Timer-2 callback slot 6.
+- **Scope:** this rules out explicit IRQ-mask changes and direct selector writes in the diagnostic callback/formatter tree. It does not prove BIOS B(35h)'s internal behavior, nor does it prove the diagnostic path is entered; that still depends on `0x8005C276 >= 2` and a runtime route to setter `0x80030E94`.
+
 #### Confirmed correction — pre-store helpers have a mode-gated diagnostic callback
 
 The previous statement that the pre-store helpers have no relevant indirect callbacks was too broad. Their mode-gated diagnostic route is now explicit:
