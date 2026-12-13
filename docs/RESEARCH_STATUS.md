@@ -5277,3 +5277,11 @@ The previous open item concerning the writer of `0x8006BCA8` is closed by the or
 - `0x8003EF64` copies seven bytes from global `0x800784B0` only when `a2 != 0` (`0x8003F308–0x8003F320)); with the actual raw-loader arguments it skips that branch. Its internal call to `0x8003EA1C` is made with `a0=0,a1=0), not with the raw-loader's local parameter block.
 - **Scope:** this excludes the optional return-copy path only. Global CD callback side effects and other command-service paths remain to be checked.
 
+
+
+## 2026-12-13 checkpoint — raw-loader command callbacks do not receive FT4 bank pointers
+
+- **Confirmed:** `0x8003EF64 → 0x8003EA1C` passes `a0=0,a1=0` in the raw-loader command path (call at `0x8003F024`, delay slot `0x8003F028`).
+- `0x8003EA1C` conditionally calls global callback pointer `0x80061960` with `a1=0x800784B8`, and `0x8006195C` with `a1=0x800784B0`. These are global buffers, not stack or FT4-bank pointers.
+- **Open:** callback implementations can still change globals or other memory; setters/registrations and targets need separate tracing. This closes only the absence of an explicit FT4-bank argument in the callbacks.
+

@@ -9551,3 +9551,13 @@ Local full-original integration was also rerun: one variable-length ID482 string
 - This rules out only the optional copy-back into the rawloader stack parameters. Global CD callbacks and other indirect effects remain open.
 - Next: finish the command-service descendant write audit, then inspect the ID9/10 LoadImage callback chain.
 
+
+
+## 2026-12-13 handoff — 0x8003EA1C callback argument provenance established
+
+- Verified parent `main`: cb9577f5a5b7f1f6dded97c1a183d6ca0bcd492a.
+- In the raw-loader command path, `0x8003EF64` calls `0x8003EA1C` with `a0=0,a1=0` (0x8003F024 / delay 0x8003F028).
+- `0x8003EA1C` uses global callback pointers `0x80061960` and `0x8006195C`; if installed, their explicit `a1) outputs are global buffers `0x800784B8` and `0x800784B0`. Neither callback receives the FT4 bank pointers.
+- Open: find callback setter/registration callsites and actual targets; arbitrary callback side effects beyond their arguments remain possible.
+- Next: inspect callers of setters `0x8003DEB4` (pointer 6195C) and `0x8003DEC8` (pointer 61960), beginning with resource/stream setup at 0x80040xxx and loader setup at 0x80014xxx. Then follow target implementations.
+

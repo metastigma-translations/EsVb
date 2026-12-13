@@ -2133,6 +2133,15 @@ This is a demonstrated intermediate memory writer caused by stack-frame overlap,
 - This is a scoped result only. It does **not** yet exclude stack writes by nested command/transfer helpers below `0x8001479C), or callbacks in the `0x80013560 → 0x80031348` LoadImage path. Those callees must be checked against the exact four aliases before ruling out the ID9–12 phase.
 - No conclusion about P2 TPF, colour depth, CLUT, or final FT4 packet values follows from this destination fact.
 
+**Additional confirmed boundary — 0x8003EA1C global callbacks receive global buffers, not FT4 bank pointers**
+
+- In `0x8003EF64`, the raw-loader command path reaches `0x8003F024` when the status branch falls through or the caller's command-parameter pointer `s0) is nonzero. Its delay slot sets `a0=0) at `0x8003EFE4`; the call delay slot at `0x8003F028` sets `a1=0). Thus the nested call to `0x8003EA1C` receives exactly `a0=0, a1=0` for this path.
+- `0x8003EA1C` saves those values as `s6=a0) and `s7=a1) at `0x8003EA24/0x8003EA2C`. It conditionally loads global callback pointers:
+  - `0x8003EBA4`: `lw v0,0x80061960`; if nonzero, `jalr v0` at `0x8003EBBC` with `a0=lbu(s5)` and `a1=0x800784B8` in the delay slot.
+  - `0x8003EBD4`: `lw v0,0x8006195C`; if nonzero, `jalr v0` at `0x8003EBEC` with `a0=lbu(s2)` and `a1=0x800784B0` in the delay slot.
+- Neither indirect callback receives the raw-loader argument blocks (`sp+0x28` / `sp+0x10`) or either FT4 bank pointer. Their explicit output argument is one of two global buffers.
+- **Confidence boundary:** callback implementations can still mutate global state or other memory through their own code; the callback targets themselves and their broader side effects remain to be resolved. This only proves no FT4-bank pointer is passed as an argument in the raw-loader invocation.
+
 **Additional confirmed negative result — raw-loader command helper does not copy output into its stack parameters**
 
 - Every raw-loader call to `0x8003E14C` supplies `a2=0):
