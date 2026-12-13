@@ -1218,3 +1218,20 @@ The caller-visible return from `0x800201D4` is not that parser count:
 **Confirmed distinction:** ordinary-glyph count (inner parser result), X/Y advance (metric byte + descriptor bias per ordinary glyph), and event-update status (outer `0x201D4` return) are three separate quantities.
 
 **Open:** semantic name/purpose of event-object halfword +0x16 beyond its exact decrement/nonzero return-1 condition. Do not assign it a meaning such as “line”, “page”, or “batch length” without further producer/consumer evidence.
+
+
+## 2026-12-14 event-object +0x16 counter — exact local contract, producer still open
+
+The special return status 1 from `0x800201D4` is controlled by a halfword in the event-object itself, not by the child-record cursor or the parser's glyph count.
+
+- The routine tests event-object halfword `+0x16` at `0x8002027C` and again at `0x800202A0`.
+- If it is nonzero, `0x800202A8` decrements it and `0x800202AC` stores the decremented value back to the same event-object+0x16 field.
+- If the decremented value is still nonzero, the branch at `0x800202B4` exits through `0x8002057C` with return value 1 provided in the delay slot at `0x800202B8`.
+- If the decrement reaches zero, the routine clears event-object+0x14 at `0x800202BC` and continues through the normal update path.
+- Separately, when event-object+0x12 equals -1, the initialization branch at `0x8002021C–0x80020230` clears event-object+0x14 and +0x16 before proceeding. Resource-1 setup also explicitly clears +0x16 for the first event slot at `0x80092804`.
+
+**Confirmed local contract:** +0x16 behaves as a decrementing nonzero counter for this branch; it causes status 1 only when its post-decrement value remains nonzero. When the object's +0x12 sentinel indicates initialization, +0x14/+0x16 are reset to zero.
+
+**Open:** the positive-value producer for Resource120 event-object+0x16 has not been identified, and the field's higher-level semantic name is not assigned. The checked direct caller loop `0x80093CE4` does not write the event object's +0x16; it only calls `0x800201D4`. Do not infer this is a line count, page count, frame delay, or message length until a producer is traced. Preserve the exact instruction-level condition above.
+
+No executable, Resource-1 overlay, EPICA, text, translation, font BMP, atlas, or user metrics data was modified.
