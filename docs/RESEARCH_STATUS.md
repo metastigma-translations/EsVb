@@ -5735,3 +5735,12 @@ The previous open item concerning the writer of `0x8006BCA8` is closed by the or
 - The scheduler 0x80032F10 and queue consumer 0x800331C0 provide readiness/wait/queue handling before the callback writes the DMA registers.
 - Sources recorded in XA_SELECTOR_MANIFEST.md: PSX-SPX GPU/DMA and DMA Channels sections. This confirms transport type, not the meaning or texture depth of every GP0 packet.
 
+
+
+## 2026-12-13 checkpoint — Resource-2 five-node list contains flat modulated opaque FT4 packets
+
+- **Confirmed source stores:** 0x8006D62C initializes every node through 0x80033E30 with DMA tag length byte +3=0x09 and GP0 opcode byte +7=0x2C; it writes RGB 0x80/0x80/0x80 to node+4..+6.
+- The GP0 command word is therefore 0x2C808080. PSX-SPX bitfield confirms flat shading, four vertices, texture mapping enabled, opaque (no semi-transparency), modulated texture colour.
+- DMA tag count 9 means nine GP0 words after the tag: command + eight parameter words, matching a textured quadrilateral.
+- Each of the five 0x28-stride nodes begins with this FT4 command. Next: decode eight parameters (XY/UV/CBA/TPAGE) per node and separate fields written vs inherited/zero-filled.
+

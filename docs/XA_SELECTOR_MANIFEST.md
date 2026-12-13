@@ -4209,6 +4209,25 @@ The earlier wording that described a pointer read from record+4 was incorrect. T
 - Therefore 0x8006D344 sets a0 = [base+4]+0x3C = base+0x50 on every pass; a1 is each successive record. It calls 0x80033DA0 five times, inserting those five records, one at a time, into the **same link head at base+0x50**.
 - This is consistent with a PS1 DMA/ordering-table packet chain. The precise submission/consumer of this newly built list remains to be traced; do not infer draw order or high-level object names yet.
 
+#### Confirmed — all five Resource-2 nodes carry a 9-word GP0 FT4 command
+
+- In Resource-2 builder 0x8006D62C, each node starts at base+0x58+i*0x28 and is initialized by base helper 0x80033E30:
+  - store byte 0x09 at node+0x03 (DMA tag's extra-word count);
+  - store byte 0x2C at node+0x07 (GP0 command byte).
+- The same builder writes RGB bytes 0x80, 0x80, 0x80 at node+0x04, +0x05, +0x06. Therefore the first GP0 word at node+0x04 is exactly 0x2C808080.
+- DMA2 linked-list semantics: tag high byte 0x09 means nine additional 32-bit words follow the tag. These are one GP0 command word plus eight parameter words.
+- PSX-SPX GP0 polygon opcode fields decode command 0x2C as:
+  - polygon command class (top bits 001);
+  - flat shading (IIP=0);
+  - four vertices (VTX=1);
+  - texture mapping enabled (TME=1);
+  - semi-transparency off / opaque (ABE=0);
+  - texture modulation enabled (TGE=0).
+- Thus each of the five nodes starts with GP0 command word 0x2C808080: flat-shaded, textured, opaque, modulated quadrilateral (FT4). The DMA tag length 9 matches the nine GP0 words required for this textured quad.
+- **Scope:** this identifies the primitive class and command flags. The remaining eight GP0 words still need to be decoded individually for XY, UV, CLUT, TPAGE and fourth-vertex data. It does not yet prove the actual pixel depth or which CBA/TPAGE region supplies the texture.
+
+**Hardware reference:** PSX-SPX, Render Polygon Commands: https://psx-spx.consoledev.net/dev/ps1/gpu/render-polygon-commands/ and DMA Channels: https://psx-spx.consoledev.net/dev/ps1/system/dmachannels/.
+
 #### Confirmed hardware semantics — Resource-2 list is a PS1 DMA2 linked-list transfer
 
 PSX-SPX's GPU/DMA specification matches the exact values written by 0x80032E74:

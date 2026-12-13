@@ -10040,3 +10040,12 @@ Local full-original integration was also rerun: one variable-length ID482 string
 - Each tag: high byte gives additional 32-bit words; low24 gives next-node address/end marker.
 - Next: inspect Resource-2 five node headers and the 16-byte descriptor (tag high bytes, next links, GP0 commands) to compute their exact lengths and graph order. Confirm termination marker and whether the 16-byte descriptor is itself a DMA node or a link node. Keep semantic labels Open until GP0 opcode fields are decoded.
 
+
+
+## 2026-12-13 handoff — Resource-2 DMA nodes identified as FT4 GP0 packets
+
+- Verified parent main: 28fed79082c805bd294af62fb3253d3102c42062.
+- In 0x8006D62C each of five nodes receives tag byte +3=0x09 and command byte +7=0x2C from 0x80033E30; RGB bytes at +4..+6 are 0x80,0x80,0x80. GP0 word = 0x2C808080.
+- PSX-SPX confirms this is flat-shaded, 4-vertex, textured, opaque, modulated polygon (FT4). DMA tag count 9 gives one GP0 command + eight parameter words.
+- Next: map the eight words at node+8..+0x24 into vertex XY, UV, CLUT and TPAGE; verify any unwritten halfwords from allocator/zero-init before assigning final packet values. Do not infer pixel depth from the opcode alone.
+
