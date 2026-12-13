@@ -6254,3 +6254,11 @@ Reason: ADDIU sign-extends the low 16-bit immediate. Function prologues/epilogue
 - **Confirmed numerical relation:** slot 0 starts at Y `0x13` with event+0x0C `0x42`; slot 1 starts at Y `0xB4` with event+0x0C `0xE3`. Both thresholds are exactly `0x2F` (47) below the initial Y.
 - **Inferred:** event+0x0C likely represents a per-slot vertical threshold/boundary. Do not assign “bottom edge”, line limit, or box height as Confirmed until child+0x12 meaning is traced.
 - The Resource120-specific producer of child+0x12 remains unresolved outside the user-excluded `0x800205A8–0x8002077C` range; do not reopen that range. Full evidence and inference boundary in the technical note.
+
+
+## 2026-12-14 event-object+0x14 early-return gate separated from +0x16
+
+- **Confirmed:** after +0x16 reaches zero, `0x800202BC` clears event-object+0x14. The routine then tests +0x14 at `0x800202C0–0x800202C8`.
+- If +0x14 is zero, parsing continues at `0x800202D8). If nonzero, `0x800202CC/0x800202D4` decrements and stores it, then returns before parser entry through `0x80020578`.
+- This +0x14 path returns current `$s4` (0 or -1), not forced status 1; therefore it differs from the +0x16 gate. Both are separate from per-glyph X advance.
+- **Open:** positive-value producer and semantic name for +0x14. Do not label it as frame/line/animation delay until independently established. Full bounds in the Resource120 technical note.
