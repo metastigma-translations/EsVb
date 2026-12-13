@@ -2133,6 +2133,16 @@ This is a demonstrated intermediate memory writer caused by stack-frame overlap,
 - This is a scoped result only. It does **not** yet exclude stack writes by nested command/transfer helpers below `0x8001479C), or callbacks in the `0x80013560 → 0x80031348` LoadImage path. Those callees must be checked against the exact four aliases before ruling out the ID9–12 phase.
 - No conclusion about P2 TPF, colour depth, CLUT, or final FT4 packet values follows from this destination fact.
 
+**Confirmed callback registration path and fixed targets**
+
+- Boot routine entry `0x8001464C) calls `0x8003DC20) at `0x80014658`. The latter makes up to four attempts to call `0x8003DD6C(1)` (call at `0x8003DC30), and registers callbacks only on a successful return value of 1.
+- On that success branch:
+  - `0x8003DC48) calls setter `0x8003DEB4` with `a0=0x8004DCA4`; the setter's delay-slot store at `0x8003DEC4) writes this pointer to global slot `0x8006195C`.
+  - `0x8003DC54) calls setter `0x8003DEC8` with `a0=0x8004DCCC`; its delay-slot store at `0x8003DED8` writes this pointer to global slot `0x80061960`.
+  - It then calls `0x80040E58` and `0x80040E6C(0)` before returning success.
+- The retry counter in `0x8003DC20` starts at four and decrements after a failed `0x8003DD6C(1)`; after four failures it takes the diagnostic path and returns zero without installing these two callback pointers.
+- These are the exact fixed callback values used later by `0x8003EA1C` when their global slots are nonzero. Their high-level semantic labels are not assigned here.
+
 **Additional confirmed boundary — 0x8003EA1C global callbacks receive global buffers, not FT4 bank pointers**
 
 - In `0x8003EF64`, the raw-loader command path reaches `0x8003F024` when the status branch falls through or the caller's command-parameter pointer `s0) is nonzero. Its delay slot sets `a0=0) at `0x8003EFE4`; the call delay slot at `0x8003F028` sets `a1=0). Thus the nested call to `0x8003EA1C` receives exactly `a0=0, a1=0` for this path.

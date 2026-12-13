@@ -9561,3 +9561,14 @@ Local full-original integration was also rerun: one variable-length ID482 string
 - Open: find callback setter/registration callsites and actual targets; arbitrary callback side effects beyond their arguments remain possible.
 - Next: inspect callers of setters `0x8003DEB4` (pointer 6195C) and `0x8003DEC8` (pointer 61960), beginning with resource/stream setup at 0x80040xxx and loader setup at 0x80014xxx. Then follow target implementations.
 
+
+
+## 2026-12-13 handoff — callback registration targets found; continue target-body analysis
+
+- Verified parent `main`: 3881750cd950aa4248c193f3464cb28399f68b2a.
+- Boot `0x8001464C` calls `0x8003DC20` at 0x80014658. It retries `0x8003DD6C(1)` up to four times; success installs:
+  - `0x8006195C = 0x8004DCA4` (setter 0x8003DEB4 from 0x8003DC48);
+  - `0x80061960 = 0x8004DCCC` (setter 0x8003DEC8 from 0x8003DC54).
+- Failure path returns zero after four attempts and does not install these pointers.
+- Their high-level semantics remain unnamed. Next inspect callback bodies starting exactly at 0x8004DCA4 and 0x8004DCCC, their callees (notably 0x8004E55C), and direct/global write footprints against the FT4 bank addresses. Do not equate their code region with a semantic subsystem until the accessed hardware/state is traced.
+

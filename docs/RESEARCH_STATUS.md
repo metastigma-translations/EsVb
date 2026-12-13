@@ -5285,3 +5285,12 @@ The previous open item concerning the writer of `0x8006BCA8` is closed by the or
 - `0x8003EA1C` conditionally calls global callback pointer `0x80061960` with `a1=0x800784B8`, and `0x8006195C` with `a1=0x800784B0`. These are global buffers, not stack or FT4-bank pointers.
 - **Open:** callback implementations can still change globals or other memory; setters/registrations and targets need separate tracing. This closes only the absence of an explicit FT4-bank argument in the callbacks.
 
+
+
+## 2026-12-13 checkpoint — global raw-loader callbacks registered from boot initialization
+
+- **Confirmed:** boot routine `0x8001464C` calls `0x8003DC20` at `0x80014658`. The setup routine attempts `0x8003DD6C(1)` up to four times; only a return value of 1 takes the registration branch.
+- Success stores `0x8006195C = 0x8004DCA4` via `0x8003DEB4` at `0x8003DC48), and `0x80061960 = 0x8004DCCC` via `0x8003DEC8` at `0x8003DC54`.
+- Four failed attempts leave this registration path without installing the fixed callback targets and take the diagnostic/zero-return path.
+- Callback high-level semantics remain Open. This identifies the precise source and condition for the two callback pointers previously found in `0x8003EA1C`.
+
