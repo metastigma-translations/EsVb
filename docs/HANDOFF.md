@@ -10597,3 +10597,12 @@ Source: original PS-X EXE SHA-256 c36a188db515e05cbd86a70b61e787276edfdbcc234e57
 - This is not Resource120 CTX `*(0x80066628)+0x142C`; no pointer-transfer alias is established. Do not use this as the Resource120 child+0x12 initializer.
 - **Remaining blocker/boundary:** no Resource120-specific child+0x12 producer has been established outside the already user-reviewed `0x800205A8–0x8002077C` range. Do not re-open that range. Continue only on other confirmed producers/consumers or exact pointer transfers outside it.
 - Full candidate/caller proof is in the Resource120 technical note. No source/game/user asset changes.
+
+
+## 2026-12-14 handoff — event-object+0x16 initial allocation baseline confirmed
+
+- Direct chain: `0x80029050 → 0x80019B7C → 0x80017530` (`0x80019B8C` calls the constructor).
+- `0x80017530` allocates `0x9B164) bytes via `0x80013418`, stores the base at global `0x80066628` in the delay slot at `0x800175CC`, and calls `0x800300F0` to byte-zero the entire allocation. The memset loop is confirmed at `0x80030108–0x80030114`.
+- Therefore event object 0 +0x16 (`G+0x14C2`) and object 1 +0x16 (`G+0x14DA`) are zero immediately after initial allocation.
+- **Scope:** this is allocation-time baseline, not a claim that the fields remain zero after all setup/runtime work. The known threshold branch inside `0x800201D4` can set them later.
+- **Next:** continue only on exact later writers to event+0x0C/+0x10 or child+0x0E/+0x12 that affect the threshold; preserve the open semantic labels. Do not repeat allocator/slot/context setup or excluded `0x800205A8–0x8002077C)/`0x1456` passes. No binary or user asset changes.
