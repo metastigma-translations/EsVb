@@ -10476,3 +10476,13 @@ Source: original PS-X EXE SHA-256 c36a188db515e05cbd86a70b61e787276edfdbcc234e57
 - Callback 0x80076FD4 returns at 0x80077168 (delay slot 0x8007716C). Its direct JAL targets are 0x80033ED0, 0x80033DA0, 0x80033DE0, 0x80033DA0 and 0x80016448.
 - A separate function starts at 0x80077170 with a new 0x28-byte prologue; its call to 0x800774AC at 0x80077214 is not a callback descendant.
 - Retract the statements that 76FD4 calls 774AC or has that CTX-related descendant. Full function boundary evidence in RESOURCE120 technical analysis note.
+
+
+## 2026-12-14 handoff — Resource120 glyph advance and callback path separated
+
+- **Technical-note commit:** 0552ee74a6d75df3a4be474ddc186fd6078202d1; **status commit:** 87f4938b9091b0b33ae268335a090a558b4ffa6c.
+- The effective static ordinary-glyph formula for Resource120 CP932 text is `new_X = old_X + ID5_metric[lookup] + s16[CTX+0x2A]`. The event slots share `CTX=global_state+0x142C); the parser reaches `0x8001EDF4` through `0x800201D4 → 0x8001F1CC`.
+- In the current Russian EXE patch, initializer `0x8001942C` writes 1 at `CTX+0x2A` (the two direct shared-context callers are `0x80017940` and `0x800188EC`). Thus each ordinary glyph's real pen step is its configured ID5 metric byte plus 1 pixel. The CSV metric and glyph bitmap are not changed by this bias.
+- Callback-address reminder: setter `0x800786BC` registers `0x80077B68`, not `0x80087B68`. The callback's user-data buffer goes to Resource-7 ASCII renderer `0x80081060`, which advances its separate sprite cursor by six pixels. It is not part of the ID5 event-message advance formula.
+- Keep ASCII space/LF special handling and the full 12-pixel wrap guard separate from ordinary-glyph step.
+- **Remaining limit:** no live emulator register capture at `0x8001F078` was available. Do not repeat the callback address, slot/context, `0x800205A8–0x8002077C`, or `0x1456` scans. The static mechanism is resolved; the only additional proof would be a runtime sample during the actual combat message. No game binary, EPICA, text, translation, BMP, atlas or metrics data changed.
