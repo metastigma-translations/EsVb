@@ -10049,3 +10049,12 @@ Local full-original integration was also rerun: one variable-length ID482 string
 - PSX-SPX confirms this is flat-shaded, 4-vertex, textured, opaque, modulated polygon (FT4). DMA tag count 9 gives one GP0 command + eight parameter words.
 - Next: map the eight words at node+8..+0x24 into vertex XY, UV, CLUT and TPAGE; verify any unwritten halfwords from allocator/zero-init before assigning final packet values. Do not infer pixel depth from the opcode alone.
 
+
+
+## 2026-12-13 handoff — exact mainline refresh count before state-35 handler
+
+- Verified parent `main`: `e5e44f972ec9058e51f693242b96e58cc04e0cef`.
+- Original source re-read: executable SHA-256 `c36a188db515e05cbd86a70b61e787276edfdbcc234e5783dffb7795ba24782a`.
+- On the immediate successful 40→0→35 route: `0x80019BEC` is initial refresh #1; the 32 state-40 dispatches each lead to one `0x80019CE8 → 0x80012D80` retry refresh; after the successful state-0 handler writes state 35 at `0x8001AFCC`, one final refresh occurs before the first state-35 dispatch.
+- **Count:** 33 completed mainline passes at the state-35 write; 34 at first state-35 handler entry (`0x8001C514 → 0x8007858C`). More state-0 retries add one pass each. This is not a final selector parity because Timer-2 interleaving remains open.
+- **Next action:** close the static callback registration question: identify the sole producer of queue `0x80063A10`, distinguish it from Timer-2 callback `0x80013B18`, then check the conditional Timer-2 setup branch in `0x80012D80`. Continue with IRQ mask / dispatch timing only after those registration facts are documented.

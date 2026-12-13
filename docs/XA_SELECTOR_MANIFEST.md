@@ -4500,3 +4500,19 @@ This supersedes the earlier wording in the Timer-2/shared-latch checkpoint that 
 - If the state-35 transition later succeeds through the 40→0→35 route, the 32 state-40 dispatcher calls themselves are now a fixed, proven count.
 - This does **not** yet give the complete selector parity: a normal `0x80012D80` pass toggles once, and the wait loop may invoke it once after each incomplete dispatcher iteration; the initial call at `0x80019BEC` also toggles once. The number of completed `0x80019CE8` refreshes and any invocation of `0x80013B18`/other toggle wrappers must still be bounded before assigning the selector at index-35 handler entry.
 
+
+
+## 2026-12-13 checkpoint — exact mainline refresh count to the first state-35 dispatch
+
+**Source:** original executable, SHA-256 `c36a188db515e05cbd86a70b61e787276edfdbcc234e5783dffb7795ba24782a`.
+
+- `0x80019B7C` enters the wait loop. Before its first dispatcher call, `0x80019BEC` unconditionally calls `0x80012D80` (initial refresh #1).
+- Each iteration calls dispatcher `0x8001C480` at `0x80019C0C`, then tests the object halfword at `0x80019C2C` (object+0x19E). When it is not 1, `0x80019C3C` calls `0x80019CE8`; that function reaches exactly one `0x80012D80` call at `0x80019D3C`.
+- On the immediate successful `state 40 → state 0 → state 35` route, the state-40 handler `0x8001C620` is dispatched 32 times. Its 32nd call clears state 40 at `0x8001C638`. Before state 41 is dispatched, the object+0x19E latch remains zero on this route, so each of those 32 dispatcher calls takes one refresh.
+- The next dispatcher invocation is the state-0 handler `0x8001C4C4`, which calls `0x8001AF04`. On the successful guarded branch, state 35 is written at `0x8001AFCC`. The wait loop then performs one more `0x80019CE8 → 0x80012D80` refresh before its next dispatcher invocation reaches state-35 table entry `0x8001C514` and Resource-1 handler `0x8007858C`.
+- **Exact count on this route:** at the instruction that writes state 35, 33 mainline `0x80012D80` passes have completed (1 initial + 32 after state-40 dispatches). At the first entry to the state-35 handler, 34 passes have completed (one additional refresh after the state-35 write).
+- Each ordinary `0x80012D80` pass performs one mainline selector-toggle call at `0x80012DE0` when its latch test sees 1. Thus the no-interrupt baseline is 33 mainline toggles by the state-35 write and 34 by the first state-35 handler entry. This is a count of the mainline passes, **not** a final selector value or a guarantee against asynchronous Timer-2 interleaving.
+- **Scope/condition:** 34 is for the immediate successful state-0 transition on the 40→0→35 route. If the state-0 guard/input check does not succeed at its first opportunity, every additional wait-loop retry adds another refresh pass.
+- **Latch evidence:** the original base EXE's direct-offset census finds the only explicit store to object+0x19E at `0x8001C670`, in the state-41 handler. No direct +0x19E access was found in the four extracted resource overlays. This supports the zero-latch count above on the route before the first state-35 dispatch; it does not rule out every possible aliased pointer write.
+
+**Still open:** Timer-2 registration/interrupt interleaving may add, replace, or overwrite selector toggles. The count above must not be used by itself to assign the selector value at state-35 entry.

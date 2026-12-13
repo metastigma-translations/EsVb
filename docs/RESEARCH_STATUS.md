@@ -5744,3 +5744,13 @@ The previous open item concerning the writer of `0x8006BCA8` is closed by the or
 - DMA tag count 9 means nine GP0 words after the tag: command + eight parameter words, matching a textured quadrilateral.
 - Each of the five 0x28-stride nodes begins with this FT4 command. Next: decode eight parameters (XY/UV/CBA/TPAGE) per node and separate fields written vs inherited/zero-filled.
 
+
+
+## 2026-12-13 checkpoint — exact 33/34 refresh count on the state-40 → state-0 → state-35 route
+
+- **Confirmed from the original executable** (SHA-256 `c36a188db515e05cbd86a70b61e787276edfdbcc234e5783dffb7795ba24782a`): `0x80019BEC` performs one initial `0x80012D80` refresh. Each non-latched wait-loop iteration calls `0x80019CE8`, which performs exactly one more `0x80012D80` at `0x80019D3C`.
+- The immediate successful path contains 32 state-40 dispatcher calls, then one successful state-0/`0x8001AF04` call that writes state 35 at `0x8001AFCC`. The post-dispatch loop still refreshes once before entering state-35 handler `0x8007858C`.
+- Therefore **33 mainline refresh/toggle passes have completed at the state-35 write; 34 have completed at first state-35 handler entry**. This assumes the state-0 guard/input check succeeds at its first opportunity. Additional state-0 retries add further passes.
+- The count is mainline-only. Timer-2 asynchronous toggles remain outside this count; no final selector parity is claimed.
+- **Next:** prove the exact Timer-2 registration route and whether its callback can be active during the latch window. Then classify the remaining selector RMW interleavings. Do not revisit the already-complete 32-call countdown or state-35 guards.
+- Overall aggregate remains **75.5%**; VAB/SEQ remains **70.8%**. Denominator unchanged; no game binary, resource, font, glyph, atlas, or translation data changed.
