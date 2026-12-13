@@ -10188,3 +10188,12 @@ Source: original PS-X EXE SHA-256 c36a188db515e05cbd86a70b61e787276edfdbcc234e57
 - Ordinary-character X increment following `0x8001EDF4` remains open; Resource120 → CP932 parser connection remains open.
 - Detailed evidence: `docs/RESOURCE120_MESSAGE_BLOCK_ANALYSIS_2026-12-13.md`.
 - Next: trace normal-glyph post-helper path around `0x8001F9FC` and inspect caller object initialization. No binary/font/user CSV edits.
+
+## 2026-12-13 checkpoint — exact ID5 normal-glyph X increment isolated
+
+- **Confirmed in original EXE:** `0x8001EDF4` obtains the advance byte from `byte[*(font_descriptor+8) + lookup]` on the metric branch. Original threshold at `0x8001F02C` is 280; the patcher raises it to 752. `0x8001F078–0x8001F084` add descriptor bias `context+0x2A` to the metric and then to pen X `context+0x18`; store at `0x8001F08C`.
+- Formula: `new_X = old_X + advance_table[lookup] + context_bias_0x2A`. Fallback is 12 when outside the metric range.
+- The subsequent right-boundary check is independent: `context+0x26` compares against X+12 and performs line wrapping via left margin `+0x24` and line step `+0x28`.
+- **Not proved:** Resource120 event-block strings are passed to this ID5 glyph routine. Do not apply this formula to ID120's combat messages until that runtime source-pointer edge is traced.
+- Full addresses and threshold semantics saved in `docs/RESOURCE120_MESSAGE_BLOCK_ANALYSIS_2026-12-13.md`.
+- **Next:** inspect caller object initialization (fields +0x18/+0x2A/+0x26) and prove whether a block from ID120 populates the string pointer passed to either CP932 parser caller. Analysis-only; no user CSV/BMP/game data modifications.

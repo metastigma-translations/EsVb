@@ -5870,3 +5870,9 @@ The previous open item concerning the writer of `0x8006BCA8` is closed by the or
 - `0x8001FE3C` is a line-wrap guard: compares current X + 12 against `context+0x26`; on overflow sets X=`context+0x24` and Y += `context+0x28`.
 - Called from ASCII-space branch; that branch adds 10 to X before the guard. Do not treat +12 as glyph width/advance.
 - Still open: normal-glyph advance after `0x8001EDF4`, and runtime link from Resource120 to parser callers. See `docs/RESOURCE120_MESSAGE_BLOCK_ANALYSIS_2026-12-13.md`.
+
+## 2026-12-13 confirmed ID5 glyph advance operation
+
+- Original EXE routine `0x8001EDF4`: metric lookup reads `byte[*(font_descriptor+8)+lookup]`; original lower threshold is 280 at `0x8001F02C), patch raises it to 752; pen update `0x8001F078–0x8001F08C` adds descriptor bias `context+0x2A` then stores `X += metric + bias` at context `+0x18`.
+- Independent wrap check uses X+12 and boundary `context+0x26`; it is not advance.
+- **Open:** Resource120-to-ID5 parser dataflow is still not established. See `docs/RESOURCE120_MESSAGE_BLOCK_ANALYSIS_2026-12-13.md`. No source/game/font files changed. Progress percentages unchanged.

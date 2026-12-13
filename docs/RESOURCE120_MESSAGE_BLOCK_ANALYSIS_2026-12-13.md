@@ -86,3 +86,26 @@ The CP932 parser calls this helper only from its ASCII-space branch at `0x8001F3
 **Evidence boundary:** `0x8001FE3C` determines whether to wrap based on a 12-pixel full cell. It is not the normal-glyph advance source. The observed 10-pixel increment in the space branch is a separate, explicitly confirmed spacing operation for this parser. The ordinary-glyph X increment after `0x8001EDF4` remains to be isolated. Resource 120 is not yet linked to this parser.
 
 No binary, resource, metrics, glyph art, or translation was changed.
+
+## 2026-12-13 confirmed operation — ID5 ordinary-glyph X advance is a metric-table lookup plus descriptor bias
+
+The original PS-X EXE glyph routine at `0x8001EDF4` contains the actual pen-X update. The instruction path is independent of the line-wrap helper `0x8001FE3C`:
+
+1. The glyph lookup/index is in `$11`; the active font descriptor pointer is in `$13`; the text context pointer is in `$6`.
+2. The normal proportional-metric branch checks the lookup against the configured threshold:
+   - `0x8001F024` checks `lookup < 0x2F0` (752), as an upper safety bound.
+   - `0x8001F02C` is the lower threshold instruction. In the unmodified original EXE it is `slti $2,$11,0x118` (280); the existing patcher changes only this immediate to `0x2F0` so lookups 0–751 use metrics.
+   - If the lookup is below the lower threshold, `0x8001F040–0x8001F04C` loads one unsigned-byte metric from `byte[*(font_descriptor+8) + lookup]` into `$10`.
+   - If it is not below the lower threshold, or is outside the upper limit, the original code uses fallback advance 12 at `0x8001F038`.
+3. `0x8001F078` loads the signed per-text-object bias from `context+0x2A`; `0x8001F080` adds it to the glyph metric; `0x8001F084` adds that result to the current pen X from `context+0x18`; `0x8001F08C` stores the new X.
+4. If right-boundary field `context+0x26` is active, the following code checks the full 12-pixel draw cell and performs a line wrap if necessary. That check does not replace the calculated metric advance.
+
+Thus the normal branch's pen update is:
+
+`new_X = old_X + advance_table[lookup] + context_bias_0x2A`
+
+The advance table pointer comes from the active font descriptor at `+0x08); for the extended ID5 resource the tracked build places the 752-byte table at ID5 offset `0xD418`. The current EXE patch raises the metric lookup threshold from 280 to 752; it does not change any value in the user metrics CSV at runtime by itself.
+
+**Important boundary:** this confirms how the ID5 text renderer advances ordinary glyphs. It still does not prove that Resource 120 is submitted to this path. The Resource-120 event-bank block-selection/dataflow chain remains open. Do not use this discovery to claim the combat-message spacing bug is solved until that edge is confirmed.
+
+Source: exact original executable SHA-256 `c36a188db515e05cbd86a70b61e787276edfdbcc234e5783dffb7795ba24782a`; instructions `0x8001F024`, `0x8001F02C`, `0x8001F038`, `0x8001F040–0x8001F04C`, and `0x8001F078–0x8001F08C`.
