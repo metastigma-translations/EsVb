@@ -5647,3 +5647,11 @@ The previous open item concerning the writer of `0x8006BCA8` is closed by the or
 - This proves the Resource-2 overlay is reachable through a distinct route, despite slot3 being unselected by the current 0x80015DE0 / 0x80013AD4 dispatch path.
 - Next: trace the outer state/event owner of 0x80029B04 and the internal dispatch/table in overlay 2 beginning at 0x8006CF94; establish whether that chain reaches 0x8006C244 / 0x80081A18.
 
+
+
+## 2026-12-13 checkpoint — Resource-2 five-stage dispatcher contains a conditional route to the 0x8006C270 initializer
+
+- **Confirmed:** Resource-2 function 0x8006CF94 sets s19=0 and dispatches through a five-entry handler table at payload +0x34 / runtime VA 0x8006BDEC. Entries are [0x8006D000, 0x8006D0D8, 0x8006D1B0, 0x8006D1E8, 0x8006D228].
+- Handler 4 at 0x8006D228 calls Resource-2 function 0x8006C6D0 at 0x8006D234 with arguments (5,1,0x23F). 0x8006C6D0 then calls 0x8006C244 at 0x8006C77C; instruction 0x8006C270 in that initializer is its stack save.
+- **Open:** whether actual stage progression reaches handler4 during the 0x80029B2C → 0x8006CF94 route. Stages0–3 transition/return conditions and the success outcome of the stage4 call remain to be established.
+

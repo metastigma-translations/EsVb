@@ -4185,6 +4185,22 @@ The three direct callees used by the state-35 overlay save/restore path have bee
 
 
 
+#### Resource-2 internal dispatcher — five-stage table can conditionally reach 0x8006C244
+
+- Resource-2 function 0x8006CF94 is a five-stage indirect dispatcher. It initializes stage index s19=0 at 0x8006CFD0, checks s19<5 at 0x8006CFE0, calculates table entry address from s19*4, loads the handler pointer and jumps through jr at 0x8006CFF8.
+- The five 32-bit handler pointers are stored at Resource-2 payload offset +0x34 (runtime base 0x8006BDB8 → VA 0x8006BDEC):
+  | Stage | Handler VA |
+  |---:|---:|
+  | 0 | 0x8006D000 |
+  | 1 | 0x8006D0D8 |
+  | 2 | 0x8006D1B0 |
+  | 3 | 0x8006D1E8 |
+  | 4 | 0x8006D228 |
+- The dispatcher calls setup helpers 0x8006D484, 0x8006D594, then 0x8006D2B0(4) before entering the stage loop. Handlers update s19 and can repeat earlier stages; this is a staged state machine, not a single straight-line call sequence.
+- Stage-4 handler begins at 0x8006D228. It sets a0=5, a1=1, a2=0x23F and calls Resource-2 function 0x8006C6D0 at 0x8006D234.
+- In function 0x8006C6D0, the direct call at 0x8006C77C enters initializer 0x8006C244. Thus if the five-stage dispatcher reaches handler 4, the call chain reaches the stream-object initializer whose prologue includes instruction 0x8006C270 (sw s3,0x2C(sp)).
+- **Conditionality:** the current static disassembly proves the table, handler and nested call edges. It does not yet prove that a particular execution of 0x8006CF94 advances to stage 4, nor whether the stage-4 operation succeeds and completes the initializer. The external caller at 0x80029B34 supplies one confirmed entry to 0x8006CF94; the transition conditions inside stages 0–3 remain to be resolved.
+
 #### Additional active Resource-2 entry — boot loader 0x80029B2C enters overlay function 0x8006CF94
 
 - A separate base-EXE function around runtime VA 0x80029B04 does not use the 0x80015DE0 dispatch table. It loads Resource ID2 directly at:

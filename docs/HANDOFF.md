@@ -9944,3 +9944,13 @@ Local full-original integration was also rerun: one variable-length ID482 string
 - This is independent of 0x80015DE0 table slot3 (that specific dispatcher call still selects slot0 because 0x80013AD4 returns zero).
 - Next exact task: disassemble Resource-2 0x8006CF94 through its switch table, identify the 0x80077514 table consumer/entry map and follow indirect dispatch to 0x8006C6D0 / 0x8006C244. Do not redo P2 or EPICA resource inventories.
 
+
+
+## 2026-12-13 handoff — Resource-2 stage dispatcher mapped; trace stage progression next
+
+- Verified parent main: 27c12e286a6204111963930be5c9013bc48d75b5.
+- Resource-2 0x8006CF94 is a five-stage dispatcher, s19=0..4, with pointer table at Resource-2 +0x34 / VA 0x8006BDEC:
+  0→0x8006D000, 1→0x8006D0D8, 2→0x8006D1B0, 3→0x8006D1E8, 4→0x8006D228.
+- Stage4 handler 0x8006D228 calls 0x8006C6D0(5,1,0x23F) at 0x8006D234; that function calls initializer 0x8006C244 at 0x8006C77C. Thus stage4 conditionally reaches the stream-object initializer; 0x8006C270 itself is the local stack-save instruction.
+- Next: trace return/transition logic in stages0–3 and their calls (especially 0x8006CC48, 0x8006D2B0, 0x8006D3B0, 0x8006D344/0x8006D42C) to determine when stage4 is reached and how caller 0x80029B04 handles the result. Then inspect object callbacks/teardown around global 0x80081A18/0x80081A1C.
+
