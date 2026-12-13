@@ -10623,3 +10623,11 @@ Source: original PS-X EXE SHA-256 c36a188db515e05cbd86a70b61e787276edfdbcc234e57
 - The next gate tests +0x14: zero continues into parser normalization at `0x800202D8); nonzero is decremented/stored at `0x800202CC/0x800202D4` and returns before parsing via `0x80020578`.
 - This path returns existing `$s4` (0 or -1), not special +0x16 status 1. Keep +0x14 and +0x16 separate.
 - **Open:** positive-value producer and semantic meaning of +0x14. Do not assign frame/line/timer semantics without evidence. Full bounded sequence in the technical note; no assets changed.
+
+
+## 2026-12-14 handoff — 0x800775CC first-prefix path excluded from event+0x14 producer
+
+- The first block-prefix byte is passed to `0x800775CC`; its body uses block data to prepare an image source and submits two LoadImage RECTs through `0x80031348` (20×200 image plus 32×1 palette/CLUT-like rectangle).
+- Its direct global store toggles upload-bank selector `0x80097638`; it does not form a Resource120 event-object pointer or directly write event+0x14/+0x16.
+- Therefore this first-prefix image upload helper is not the direct producer of event+0x14. Do not reopen the other prefix bytes or prior state/context analysis in this pass.
+- **Open:** positive-value producer and semantic role of event-object+0x14 remain unresolved; the child+0x12 producer outside the excluded range is also unresolved. Keep both open rather than infer a timer name. Full bounded body result in Resource120 technical note. No assets changed.
