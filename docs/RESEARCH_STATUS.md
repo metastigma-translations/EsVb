@@ -6128,3 +6128,13 @@ Reason: ADDIU sign-extends the low 16-bit immediate. Function prologues/epilogue
 - **Confirmed:** parser `0x8001F1CC` returns the ordinary-glyph count in `$s4`, not pixel width. Wrapper `0x800201D4` uses that count for progress metadata; the real pixel increment remains ID5 metric + descriptor bias inside `0x8001EDF4`.
 - **Consequence:** X movement accumulated during one parser call is scoped to the selected child's coordinate origin and is not left in the shared CTX for the other event object.
 - **Open:** whether another producer updates a selected child record's +0x0C/+0x0E between successive parser batches. Next inspect only those field writers in relation to the `0x80093CE4` update loop. No game/user assets changed. Full evidence in `docs/RESOURCE120_MESSAGE_BLOCK_ANALYSIS_2026-12-13.md`.
+
+
+## 2026-12-14 correction — Resource120 event cursor persists across parser batches
+
+- **Correction/retraction:** the preceding note incorrectly stated that `0x800201D4` did not copy its final X/Y to the selected child record. Correct EXE mapping (load VA `0x80010000`, file payload offset `0x800`) and direct instruction check show that `0x8002051C` stores CTX+0x18 to selected child+0x0C and `0x80020528` stores CTX+0x1A to child+0x0E; only afterwards are shared CTX X/Y restored at `0x80020530/0x80020534`.
+- **Confirmed:** before parsing, `0x800201D4` loads saved child+0x0C/+0x0E into CTX X/Y; it therefore resumes from the previous cursor and persists the new end position. The parser return count is used internally for progress accounting; it is not pixel width and is not the caller-visible continuation status of `0x800201D4`.
+- **Confirmed:** Resource-1 updater `0x80093CE4` invokes this same cursor-committing routine once or up to four times depending on state/flag branch (`0x80093E60), `0x80093EA8`, `0x80093F4C`, `0x80093F84`, `0x80093FA4`, `0x80093FC4`). Each completed batch can feed the next from the newly saved child coordinates.
+- **Related path:** `0x80020028 → 0x80020050` starts from child+0x08/+0x0A and also commits final X/Y to child+0x0C/+0x0E (`0x80020134/0x80020140`), then restores shared CTX X/Y.
+- **Consequence:** metric+bias advances are persistent across Resource120 batch boundaries for the same selected child. The previous conclusion that shared CTX restoration discarded the saved cursor was wrong; only the shared scratch state is restored, not the child record.
+- Full corrected address evidence and retraction are in `docs/RESOURCE120_MESSAGE_BLOCK_ANALYSIS_2026-12-13.md`. Analysis only; no game/user assets changed.
