@@ -9531,3 +9531,13 @@ Local full-original integration was also rerun: one variable-length ID482 string
 - Next exact audit: `0x8003E14C → 0x8003EF64 → 0x8003EA1C`, `0x8003E2B8 → 0x8003F950`, and `0x80013560 → 0x80031348 → 0x80032F10` descendants. Compare every reachable store with C−0x2F2/C−0x2EA/C−0x1B2/C−0x1AA.
 - P2 fields remain Open; no binary/tool/font/glyph/atlas/translation changed.
 
+
+
+## 2026-12-13 handoff — raw CD data-transfer control path excluded as FT4 stack writer
+
+- Verified parent `main`: cb2063a51496e50718ac410d8fd80ba975170b01.
+- `0x8001479C` payload reads call `0x8003E2B8(a0=s2)`. Wrapper frame is only 0x18, then it calls leaf `0x8003F950`; the leaf has no frame/calls and writes through global CD control pointers, not the caller stack.
+- Nested rawloader SP=C−0x100; wrapper SP=C−0x118. Bank1 aliases are 0x9A/0x92 below the wrapper SP; bank0 farther below. This transfer-control helper cannot hit the FT4 bank fields.
+- Still open: command setup path `0x8003E14C → 0x8003EF64 → 0x8003EA1C` and LoadImage callback descendants.
+- Next: trace exact nested stack writes of those remaining chains. Do not redo the raw resource destination mapping.
+

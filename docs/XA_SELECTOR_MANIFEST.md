@@ -2133,6 +2133,15 @@ This is a demonstrated intermediate memory writer caused by stack-frame overlap,
 - This is a scoped result only. It does **not** yet exclude stack writes by nested command/transfer helpers below `0x8001479C), or callbacks in the `0x80013560 → 0x80031348` LoadImage path. Those callees must be checked against the exact four aliases before ruling out the ID9–12 phase.
 - No conclusion about P2 TPF, colour depth, CLUT, or final FT4 packet values follows from this destination fact.
 
+**Additional confirmed negative result — CD transfer control helper**
+
+- Raw loader data reads call `0x8003E2B8` with `a0=s2` (current caller-owned payload destination). The wrapper at `0x8003E2B8` allocates only 0x18 bytes, saves RA at `sp+0x10`, and calls `0x8003F950`.
+- `0x8003F950` has no stack-frame prologue, no JAL/JALR calls, and no stack-relative stores. Its writes are through pointers loaded from global CD control/descriptor fields `0x80061C24), `0x80061C30), `0x80061C34), `0x80061C58), `0x80061C5C), `0x80061C60), `0x80061C64), and `0x80061C68`.
+- In the nested raw-loader call, `0x8001479C` SP is `C−0x100`; `0x8003E2B8` SP is `C−0x118`. The bank1 CBA/TPAGE aliases are still 0x9A/0x92 bytes below that wrapper SP; bank0 aliases are farther below. This helper path cannot hit them with its local frame, and the leaf control routine does not use the caller stack as a destination.
+- Scope: this excludes the `0x8003E2B8 → 0x8003F950` control path only. It does not exclude CD IRQ/DMA completion writes to the caller's payload destination (which is the intended workspace), nor the separate command setup chain `0x8003E14C → 0x8003EF64` or LoadImage callback path.
+
+
+
 ## 2026-12-13 checkpoint — conditional nested reload ID8 leaves exact intermediate bytes in both FT4 packet banks
 
 **Confirmed conditional path and stack mapping**

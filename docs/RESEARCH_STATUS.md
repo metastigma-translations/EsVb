@@ -5261,3 +5261,11 @@ The previous open item concerning the writer of `0x8006BCA8` is closed by the or
 - **Scoped negative result:** resource payload DMA itself does not land on the four FT4 bank CBA/TPAGE aliases. Still open: nested raw-loader command/transfer helper stack side effects and the deeper LoadImage queue/callback chain. Do not mark the entire ID9–12 phase as non-writer yet.
 - Next: audit exact nested stack writes in `0x8003E14C → 0x8003EF64 → 0x8003EA1C` and `0x8003E2B8 → 0x8003F950`; then inspect `0x80013560 → 0x80031348 → 0x80032F10` callback descendants for the same aliases.
 
+
+
+## 2026-12-13 checkpoint — raw CD transfer-control helper adds no FT4-bank stack writes
+
+- **Confirmed:** raw-loader payload transfer goes through `0x8003E2B8`, a 0x18-byte wrapper that calls leaf `0x8003F950`. The leaf has no stack frame, no further calls, and writes only through global CD-control/descriptor pointers; it has no stack-relative destination.
+- In the nested ID9–12 loader, `0x8003E2B8` SP=C−0x118; bank1 aliases are C−0x1B2/C−0x1AA (0x9A/0x92 below its SP), bank0 farther below. The helper frame cannot overlap the bank fields.
+- This is a scoped negative result for the CD control helper only. The command setup path `0x8003E14C → 0x8003EF64` and LoadImage callback descendants remain under review.
+
