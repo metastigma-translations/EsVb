@@ -1661,3 +1661,65 @@ Because Resource-1 setup passes the exact `CTX=G+0x142C` used by the Resource120
 The unrelated `0x8008690C` finding remains excluded: its direct callers pass descriptor `state+0x240`, not Resource120 `CTX=G+0x142C`.
 
 No executable, overlay, EPICA, text, translation, font BMP, atlas, or user metrics data was modified.
+
+
+## 2026-12-14 Event120 event-object+0x14 producer resolved
+
+The direct producer of the independent event-object+0x14 field is in base-EXE function \`0x800201D4\`. Its source is the same event object's +0x0A field; no external callback is needed to explain the assignment.
+
+### Exact branch and store in 0x800201D4
+
+In this function, \`$16\` is the event-object pointer and \`$17\` is the selected Resource120 child-record pointer. This distinction matters because the child record and event object both have fields at offset +0x12/+0x14.
+
+- \`0x800202C0\`: signed load of event-object+0x14.
+- \`0x800202C4\`: unsigned load of the same field for decrement.
+- If event-object+0x14 is nonzero, \`0x800202CC\` computes value minus one; the branch at \`0x800202D0\` reaches the return/continuation path, and its delay slot \`0x800202D4\` stores the decremented value back to event-object+0x14.
+- If event-object+0x14 is zero, execution falls through:
+  - \`0x800202D8\` loads event-object+0x00.
+  - \`0x800202DC\` loads event-object+0x0A.
+  - \`0x800202E4\` stores that +0x0A value to event-object+0x14.
+
+Therefore the observed transition is exactly: when +0x14 is zero, copy +0x0A into +0x14; when +0x14 is nonzero, decrement it by one. This is separate from the event+0x16 status/countdown logic and from the child-record cursor fields.
+
+### Where event-object+0x0A is initialized
+
+Resource-1 setup function \`0x800927B8\` initializes both Event120 slots using the same global word:
+
+- Slot 0: \`0x80092834\` loads \`u16[0x800665A0]\`; \`0x80092844\` computes \`2 - value\`; the call to \`0x800205A8\` is followed by delay-slot store \`0x8009284C\`, which writes the result to slot-0 event-object+0x0A.
+- Slot 1: \`0x800928A4\` loads the same global halfword; \`0x800928BC\` computes \`2 - value\`; the call to \`0x800205A8\` is followed by delay-slot store \`0x800928C4\`, which writes the result to slot-1 event-object+0x0A.
+
+The analysis uses only the visible call arguments and the delay-slot writes; the body of the user-excluded \`0x800205A8–0x8002077C\` range was not reopened.
+
+### Runtime refresh and four-pass path in Resource-1 0x80093CE4
+
+The Resource-1 update function \`0x80093CE4\` uses the selected slot index from its scheduler/event state record and derives the event object as \`G + 0x14AC + index*0x18\`, where \`G = *(0x80066628)\`.
+
+Two paths are visible:
+
+- Without global flag bit \`0x40\` at \`0x80063AA8\`, it makes one call to \`0x800201D4\` for the selected event object (\`0x80093E60\`).
+- With bit \`0x40\` set, it enters the repeated-update path:
+  - \`0x80093E8C\` clears the selected event object's +0x0A.
+  - \`0x80093EA8\` calls \`0x800201D4\` for that same selected event object.
+  - The loop counter is capped at four calls; it can also exit early when the updater returns status 1.
+  - \`0x80093EF4\` then writes \`2 - u16[0x800665A0]\` back to the selected event object's +0x0A.
+
+This ties the per-slot +0x0A source to both initial setup and the live dispatcher refresh. Since \`0x800201D4\` copies +0x0A into +0x14 when +0x14 is zero, this is a confirmed producer chain for event-object+0x14.
+
+### Upstream value at 0x800665A0 remains unresolved
+
+An aligned static scan of direct stores to the fixed global address in the base EXE and overlay Resources 0–3 identified these code sites:
+
+- Base EXE \`0x80027638\`: stores the byte loaded from an object at +0x12.
+- Base EXE \`0x80029B0C\`: stores literal 1.
+- Resource-1 \`0x8007AAF8\`: stores the signed byte loaded from the current input/object at +0x04.
+- Resource-2 \`0x8006D880\`: stores the signed halfword loaded from the current object at +0x90.
+
+These direct stores prove that \`0x800665A0\` is not a fixed compile-time constant. Their higher-level semantic meaning and which producer is active in a particular Event120 scenario remain open; do not assign a name or interpretation to this global without tracing its owning callers/state.
+
+### Conclusion boundary
+
+**Confirmed:** event-object+0x14 is loaded/decremented when nonzero and is reloaded from event-object+0x0A when zero. Resource-1 setup and the flagged four-pass update path both supply event-object+0x0A as \`2 - u16[0x800665A0]\`.
+
+**Still open:** the semantic owner/value selection of global \`0x800665A0\`; the later positive-value producer for the distinct Resource120 child-record+0x12; and the exact semantics of the 47-pixel vertical threshold at event-object+0x0C.
+
+The child-record+0x12 allocation-time zero at \`0x8001FED8\` and its conditional decrement at \`0x8002029C\` remain separate findings. Do not confuse event-object+0x12 parser progress with child-record+0x12. No excluded range or \`0x1456\` work was repeated. No executable, overlay, EPICA, text, translation, font BMP, atlas, or user metrics data was modified.

@@ -10640,3 +10640,13 @@ Source: original PS-X EXE SHA-256 c36a188db515e05cbd86a70b61e787276edfdbcc234e57
 - **Confirmed:** the allocation-time value of child+0x12 for both Resource120 event-slot child records is zero. This is the correctly rooted Resource120 writer; do not confuse it with `0x8008690C`, whose callers use another descriptor rooted at `state+0x240`.
 - `0x800201D4` already has a separate conditional runtime update at `0x8002029C` that stores child+0x12 minus child+0x0E while event+0x16 is active. This does not identify the later positive/nonzero writer.
 - **Next:** trace only later writes that can make this exact Resource120 child+0x12 nonzero, using the established CTX/child pointer provenance and avoiding `0x800205A8–0x8002077C` and `0x1456`. Keep the positive writer open until an exact store through the Resource120 child pointer is shown. No executable or user asset changed.
+
+
+## 2026-12-14 handoff — event-object+0x14 producer resolved
+
+- In base EXE \`0x800201D4\`, \`$16\` is the event object and \`$17\` is the selected child record. If event+0x14 is nonzero, \`0x800202CC\` computes value-1 and \`0x800202D4\` stores it. If zero, \`0x800202DC\` reads event+0x0A and \`0x800202E4\` stores it to event+0x14.
+- Resource-1 setup \`0x800927B8\` initializes both event-slot +0x0A fields with \`2-u16[0x800665A0]\`; stores are delay-slot instructions at \`0x8009284C\` and \`0x800928C4\`.
+- Resource-1 dispatcher \`0x80093CE4\` selects event object \`G+0x14AC+index*0x18\`. If bit \`0x40\` of \`0x80063AA8\` is set, it clears event+0x0A at \`0x80093E8C\`, calls updater \`0x800201D4\` up to four times from \`0x80093EA8\` (early exit on status 1), then refreshes event+0x0A with \`2-u16[0x800665A0]\` at \`0x80093EF4\`. Without that bit, one updater call occurs at \`0x80093E60\`.
+- **Confirmed:** direct event+0x14 producer chain is closed. **Open:** semantic ownership and active value selection of global \`0x800665A0\`; later positive producer for distinct child-record+0x12; semantics of the 47-pixel vertical threshold remain Inferred.
+- Static direct global writes to \`0x800665A0\` found in the analyzed code are base EXE \`0x80027638\` (byte from object+0x12), base EXE \`0x80029B0C\` (literal 1), Resource-1 \`0x8007AAF8\` (signed byte from +0x04), and Resource-2 \`0x8006D880\` (signed halfword from +0x90). Trace owning callers before assigning the global a semantic name.
+- Child+0x12 remains distinct: initialized zero by Resource120 allocator \`0x8001FE88\` at \`0x8001FED8\`; runtime conditional subtract is \`0x8002029C\`. Do not conflate any event-object+0x12 parser-progress writes with child+0x12. No excluded \`0x800205A8–0x8002077C\` or \`0x1456\` analysis repeated. No executable or user asset changed.
