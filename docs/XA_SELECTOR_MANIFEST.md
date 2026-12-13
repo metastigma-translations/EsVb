@@ -4182,6 +4182,23 @@ The three direct callees used by the state-35 overlay save/restore path have bee
 - The consumer's early exit at `0x800331E4` (GPU status bit `0x10000000` already set) bypasses the mask. Thus actual masking is state-dependent, not unconditional for every call.
 - **Boundary:** static code proves the mask stores/restores and the callback call occurs inside the protected region. It does not prove which queue callback is pending in the exact state-35 pass or how long the queue consumer remains masked in a target run.
 
+#### Confirmed correction — pre-store helpers have a mode-gated diagnostic callback
+
+The previous statement that the pre-store helpers have no relevant indirect callbacks was too broad. Their mode-gated diagnostic route is now explicit:
+
+- Global mode byte is `0x8005C276), formed in these functions as `0x80060000−0x3D8A`.
+- In helper `0x800318CC):
+  - `0x800318EC` reads `0x8005C276`; `sltiu` at `0x800318F4` skips the diagnostic path when mode is 0 or 1.
+  - For mode >=2, `0x80031900–0x80031918` loads callback pointer from `0x8005C270` and invokes it indirectly at `0x80031914`, passing diagnostic format string `0x80011F04` and the helper's input descriptor.
+  - It later calls the method pointer at `*(0x8005C22C+0x10)=0x80032DFC` through JALR at `0x80031948`.
+- In helper `0x80031004):
+  - `0x8003101C` reads the same mode byte; `0x80031024` skips the diagnostic path for modes 0/1.
+  - For mode >=2, `0x80031030–0x80031048` loads the same callback `0x8005C270) and calls it indirectly at `0x80031044`, passing format string `0x80011E04` and its argument.
+  - It then uses method pointer `*(0x8005C22C+0x10)=0x80032DFC` at `0x80031080`.
+- The static callback pointer at `0x8005C270` is `0x80030310` (the LoadImage/RECT diagnostic formatter already identified above). This is not the GPU backend pointer at `0x80062EA4); the two callback families must remain distinct.
+- **Mode-value boundary:** boot setup `0x80030D20` clears the state block `0x8005C274..0x8005C2F3` through `0x80033D04` at `0x80030D88–0x80030D9C`, so this initialization sets `0x8005C276=0`. The same EXE contains setter `0x80030E94), which can store its argument to this mode byte, but no direct JAL call to `0x80030E94` appears in the supplied base disassembly. Runtime/indirect setter use is not yet excluded.
+- **Open:** whether any computed/indirect path changes `0x8005C276) to >=2 before the state-35 selector-toggle call. Until that is resolved, the diagnostic JALR remains a conditional path, not a proven active callback during this window.
+
 #### Confirmed instruction ordering — 0x800345F0 is a non-atomic selector read/modify/write
 
 - The helper first reads `0x8006819C` at `0x800345F4` to select the per-selector table entries used for its work.

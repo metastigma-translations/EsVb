@@ -9890,3 +9890,13 @@ Local full-original integration was also rerun: one variable-length ID482 string
 - Earlier simple one-or-two parity cases are superseded by this RMW race. Don't assign a fixed final bank until the exact IRQ timing/window is established.
 - Next: (1) audit remaining indirect behavior in 318CC/31004 pre-store calls; (2) establish Timer-2 enabled/active during the 12DB8–12DF4 latch interval; (3) derive the baseline number of 12D80 passes before the successful state-0→35 dispatch, separately from asynchronous callback races.
 
+
+
+## 2026-12-13 handoff — diagnostic JALR in pre-store selector helpers is mode-gated
+
+- Verified parent `main`: b203b911a7fd793e9a15aefc9cdcbe8e4658a67d.
+- Correction to prior scope: `0x800318CC` and `0x80031004` each have an indirect diagnostic callback path, but only when `0x8005C276 >= 2). Both load callback `0x8005C270=0x80030310`; call sites are 0x80031914 and 0x80031044 with format pointers 0x80011F04 / 0x80011E04.
+- Both then invoke static LoadImage dispatch-method entry `0x80032DFC` via table `0x8005C22C+0x10`; this method is separate from the C270 diagnostic callback and the 62EA4 runtime Timer-2 API table.
+- `0x80030D20` clears block 0x8005C274..0x8005C2F3, including C276=0, at 0x80030D88–0x80030D9C. Setter 0x80030E94 can change C276; no direct JAL to it appears in the base disassembly.
+- Open: find any indirect/computed caller of 0x80030E94 and establish C276 at the exact 345F0 call. Next also inspect diagnostic callback 0x80030310 descendants for stack/IRQ effects. Do not claim callback is active just because its pointer exists.
+

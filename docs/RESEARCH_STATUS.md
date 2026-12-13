@@ -5595,3 +5595,13 @@ The previous open item concerning the writer of `0x8006BCA8` is closed by the or
 - This supersedes the earlier simplified one-/two-toggle parity description. Exact final selector is runtime-interleaving dependent unless IRQ scheduling/order is proven.
 - Next: verify any indirect/platform callbacks in the pre-store helper sequence, establish Timer-2 active/IRQ-enabled state during the narrow ABC interval, then compute only the non-racy refresh-call baseline. No final parity asserted.
 
+
+
+## 2026-12-13 checkpoint — mode-gated diagnostic callbacks in selector pre-store helpers
+
+- **Confirmed:** `0x800318CC` reads mode byte `0x8005C276` at 0x800318EC; for mode >=2 it invokes callback `*(0x8005C270)=0x80030310` through JALR at 0x80031914, with diagnostic format pointer 0x80011F04. It later invokes method `*(0x8005C22C+0x10)=0x80032DFC` at 0x80031948.
+- **Confirmed:** `0x80031004` reads the same mode at 0x8003101C; for mode >=2 it invokes the same diagnostic callback at 0x80031044 with format pointer 0x80011E04, then invokes method 0x80032DFC at 0x80031080.
+- These indirect calls were omitted in the earlier “no indirect pre-store calls” shorthand; that wording is superseded. The callback pointer 0x8005C270 is the LoadImage diagnostic formatter, distinct from the runtime API table at 0x80062EA4.
+- **Mode boundary:** initializer 0x80030D20 zero-clears block 0x8005C274..0x8005C2F3, including mode byte 0x8005C276. Setter 0x80030E94 writes that byte, but no direct JAL to 0x80030E94 appears in the supplied base EXE. Indirect/computed use remains Open.
+- Next: trace any indirect caller/registration of 0x80030E94 and inspect diagnostic formatter 0x80030310 descendants for effects relevant to the selector's read/modify/write interval. Do not repeat the already-proven static callback address or 32DFC method target.
+
