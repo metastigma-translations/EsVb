@@ -10564,3 +10564,12 @@ Source: original PS-X EXE SHA-256 c36a188db515e05cbd86a70b61e787276edfdbcc234e57
 - Resource-2 and Resource-3 have no aligned direct JAL calls to `0x800201D4`.
 - **Conclusion boundary:** only Resource-1's six direct calls are confirmed Resource120 event-object users. No direct Resource-0 caller derives the pointer from `G=*(0x80066628)`; no cross-family pointer transfer was identified. Do not claim global impossibility of aliasing without evidence.
 - **Next:** resume search for a concrete pointer transfer into either `G+0x14AC` or `G+0x14C4`, not another same-offset scan. The positive writer/initial value of event-object+0x16 remains open. No source/game/user assets changed.
+
+
+## 2026-12-14 correction — event-object +0x16 producer found inside 0x800201D4
+
+- **Retract:** previous handoff claim that event-object+0x16 had no positive producer.
+- **Confirmed:** `0x800201D4` tests signed `event+0x0C < child+0x0E + child+0x12` (`0x80020254–0x80020264)). If true, it copies unsigned `event+0x10` to `event+0x16` at `0x80020270/0x80020278`. Setup provides event+0x10 = 8 for both slots at `0x80092840`.
+- While +0x16 is nonzero, the function subtracts child+0x0E from child+0x12, then decrements event+0x16; post-decrement nonzero returns status 1. If event+0x12 == -1, it clears event+0x14/+0x16 and initializes event+0x12 from child+0x02.
+- **Open:** semantic labels and producers of event+0x0C/+0x10 and child+0x02/+0x0E/+0x12. These exact source fields are the next target; do not redo context/slot allocator, `0x800205A8–0x8002077C), or `0x1456`.
+- Full base-EXE instruction evidence/retraction is in the Resource120 technical note. No source/game/user assets changed.
