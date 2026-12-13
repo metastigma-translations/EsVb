@@ -5725,3 +5725,13 @@ The previous open item concerning the writer of `0x8006BCA8` is closed by the or
 - Therefore the chain 0x8006D344 (five packet nodes) + 0x8006D42C/0x80034318 (additional 16-byte descriptor) → [block+0x10] head → 0x80031690 → 0x80032F10 list-mode → 0x80032E74 directly starts GPU DMA channel 2 from that linked list.
 - **Open:** exact bitfield/command interpretation and packet opcodes; this result alone does not determine P2 pixel depth, CBA, or TPAGE.
 
+
+
+## 2026-12-13 checkpoint — Resource-2 packet list is confirmed PS1 GPU DMA2 linked-list mode
+
+- **Hardware-spec cross-check:** PSX-SPX defines GP1(04h) value 2 as CPU-to-GP0 DMA request mode; CHCR 0x01000401 as RAM→GPU, linked-list sync and DMA enable; BCR is unused in linked-list mode.
+- Linked-list tags are 32-bit words: high byte = additional word count, low 24 bits = next-node address/end marker.
+- Resource-2 callback 0x80032E74 writes those exact launch values: GP1 0x04000002, DMA2 MADR=list_head, BCR=0, CHCR=0x01000401. The Resource-2 chain is therefore definitively a PS1 GPU DMA2 linked list.
+- The scheduler 0x80032F10 and queue consumer 0x800331C0 provide readiness/wait/queue handling before the callback writes the DMA registers.
+- Sources recorded in XA_SELECTOR_MANIFEST.md: PSX-SPX GPU/DMA and DMA Channels sections. This confirms transport type, not the meaning or texture depth of every GP0 packet.
+

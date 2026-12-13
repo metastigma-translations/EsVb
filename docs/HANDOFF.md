@@ -10031,3 +10031,12 @@ Local full-original integration was also rerun: one variable-length ID482 string
 - List-mode callback 0x80032E74 writes GP1=0x04000002; MADR=list_head; BCR=0; CHCR=0x01000401. This launches the linked list built by Resource-2 at block+0x50.
 - Next: verify GP1 DMA-direction and CHCR linked-list bit semantics against PS1 hardware docs, then decode the DMA packet/tag and GP0 command fields in the five 0x28-byte nodes and descriptor. Keep pixel depth/CBA/TPAGE independent.
 
+
+
+## 2026-12-13 handoff — GPU DMA2 linked-list mode confirmed against PSX-SPX
+
+- Verified parent main: 9765a39f76d588d7c842fd0871890a52cdd4dc41.
+- 0x80032E74 writes GP1(04h)=2, DMA2 MADR=list_head, BCR=0, CHCR=0x01000401. PSX-SPX confirms this exact sequence launches RAM→GPU DMA2 in linked-list mode; BCR is unused.
+- Each tag: high byte gives additional 32-bit words; low24 gives next-node address/end marker.
+- Next: inspect Resource-2 five node headers and the 16-byte descriptor (tag high bytes, next links, GP0 commands) to compute their exact lengths and graph order. Confirm termination marker and whether the 16-byte descriptor is itself a DMA node or a link node. Keep semantic labels Open until GP0 opcode fields are decoded.
+

@@ -4209,6 +4209,22 @@ The earlier wording that described a pointer read from record+4 was incorrect. T
 - Therefore 0x8006D344 sets a0 = [base+4]+0x3C = base+0x50 on every pass; a1 is each successive record. It calls 0x80033DA0 five times, inserting those five records, one at a time, into the **same link head at base+0x50**.
 - This is consistent with a PS1 DMA/ordering-table packet chain. The precise submission/consumer of this newly built list remains to be traced; do not infer draw order or high-level object names yet.
 
+#### Confirmed hardware semantics — Resource-2 list is a PS1 DMA2 linked-list transfer
+
+PSX-SPX's GPU/DMA specification matches the exact values written by 0x80032E74:
+
+- GP1(04h), at 0x1F801814, uses bits 0–1 for DMA direction. Value 2 selects CPU-to-GP0 DMA request mode.
+- DMA channel 2 registers are MADR=0x1F8010A0, BCR=0x1F8010A4, CHCR=0x1F8010A8.
+- CHCR=0x01000401 selects RAM-to-GPU direction, linked-list synchronization mode, and DMA start/enable.
+- In DMA2 linked-list mode, BCR is unused; transfer follows node tags until an end marker. Each node header's bits 0–23 are the next-node address (or end marker), and bits 24–31 are the number of additional 32-bit words in that node.
+- Thus 0x80032E74's writes GP1=0x04000002, MADR=list_head, BCR=0, CHCR=0x01000401 are an exact PS1 GPU DMA2 linked-list launch, not merely a generic queue callback.
+- The scheduler path 0x80032F10 / queue consumer 0x800331C0 checks GPU readiness and runs the list handler. The low-level handler itself performs the final register writes.
+
+**Sources**
+- PSX-SPX, GPU/DMA channel overview and DMA2 linked mode: https://psx-spx.consoledev.net/graphicsprocessingunitgpu/
+- PSX-SPX, DMA Channels / linked-list node header format: https://psx-spx.consoledev.net/dev/ps1/system/dmachannels/
+- PSX-SPX, GP1(04h) DMA direction: https://psx-spx.consoledev.net/graphicsprocessingunitgpu/#gp1-04h
+
 #### Confirmed — list-mode handler 0x80032E74 starts GPU channel-2 linked-list DMA
 
 Original PS-X EXE initialized words at file offsets 0x4CB7C–0x4CB88 provide the hardware register pointers used by the handler:
