@@ -9984,3 +9984,12 @@ Local full-original integration was also rerun: one variable-length ID482 string
 - Resource-2 call has a1=record and a0=*(record+4)+0x3C; it inserts the record into the list at that link address. The owning list and pointer-field semantics are still Open.
 - Next: trace writers of record+4 pointer and the node's +0x3C link field; continue 6CF94 stage0–3 and outer 29B04 result handling. Do not call this a two-value swap.
 
+
+## 2026-12-13 handoff correction — one shared DMA link head for Resource-2 five-record list
+
+- Verified parent main: 4d95a6e6a6f6ae54038dd1080dd45374ae1f566d.
+- 0x8006D344: s17=[context+0] is the chosen 0x168-byte block base; loop record a1=s17+0x58+i*0x28. Its instruction lw a0,4(s17) reads the block's fixed +4 field, not current record+4.
+- Builder 0x8006D62C sets [base+4]=base+0x14 at 0x8006D678. Hence a0=base+0x50 remains constant across loop; five nodes are inserted at base+0x58, +0x80, +0xA8, +0xD0, +0xF8.
+- 0x80033DA0 is a linked-list insertion: node link gets old successor from head; head points to node; high bytes preserved. Supersedes the previous record+4 / independent-link interpretation.
+- Next: trace which code consumes/submits the shared list rooted at base+0x50; identify what chooses the active block (selector in context+4); continue Resource-2 stage0–3 progression. No more analysis of unrelated EPICA inventories.
+

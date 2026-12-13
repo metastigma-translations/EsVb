@@ -5680,3 +5680,11 @@ The previous open item concerning the writer of `0x8006BCA8` is closed by the or
 - In Resource-2 loop 0x8006D344, a1 is the current record; a0 is *(record+4)+0x3C. The current record is inserted at that link location. Which exact owner list this represents remains Open.
 - The formulas in prior checkpoint were correct; its operation label and interpretation were not. No tag/texture/material semantics are inferred.
 
+
+## 2026-12-13 correction — Resource-2 records are inserted into one shared DMA link head
+
+- **Confirmed correction:** 0x8006D344 loads s17=[context+0] as the selected 0x168-byte block base. In its five-pass loop, lw a0,4(s17) reads the same block-level pointer every time; it does not read current record+4. The current record is a1=s17+0x58+i*0x28.
+- Resource-2 0x8006D62C sets [base+4]=base+0x14 at 0x8006D678 (delay slot), so a0=[base+4]+0x3C=base+0x50. The five a1 nodes are base+0x58, +0x80, +0xA8, +0xD0, +0xF8.
+- 0x80033DA0 inserts each node at the same link head: node link receives old head successor; head link is rewritten to the node address; both high tag/length bytes remain intact.
+- This supersedes both previous statements that the pointer came from each record+4 and that five separate links were being edited. The five records are inserted into one shared list. Exact OT consumer/submission and rendering semantics remain Open.
+

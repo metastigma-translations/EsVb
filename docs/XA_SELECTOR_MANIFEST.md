@@ -4185,35 +4185,29 @@ The three direct callees used by the state-35 overlay save/restore path have bee
 
 
 
-#### Corrected — base helper 0x80033DA0 inserts a link node; it does not exchange two low-24 fields
 
-The MIPS stores at 0x80033DC0 and 0x80033DD8 implement a linked-list insertion. Let A=[a0] and B=[a1] before the call:
+#### Corrected — base helper 0x80033DA0 inserts a DMA/OT node at a shared link head
 
-- 0x80033DB0–0x80033DC0 computes and stores at [a1]:
-  B' = (B & 0xFF000000) | (A & 0x00FFFFFF).
-  The word at a1 keeps its own top byte and receives the old low-24 link from [a0].
-- 0x80033DC4–0x80033DD8 computes and stores at [a0]:
-  A' = (A & 0xFF000000) | (a1 & 0x00FFFFFF).
-  The word at a0 keeps its own top byte and now links to the a1 address truncated to 24 bits.
-- Therefore the high 8-bit tag/length field of each word is preserved. The low-24 link of the a1 node is set to the previous successor, then the a0 link is redirected to a1. This is a link splice / insertion, not a swap of two stored low-24 values.
+The bit-level operation (confirmed from 0x80033DA0) is a link splice, not a two-value swap. Let A=[a0] and B=[a1]:
 
-#### Resource-2 five-record use
+- [a1] becomes (B & 0xFF000000) | (A & 0x00FFFFFF): the inserted node receives the previous low-24 successor of the head link.
+- [a0] becomes (A & 0xFF000000) | (a1 & 0x00FFFFFF): the head link now points to the inserted node.
+- The high 8-bit tag/length byte of each word is preserved. The a1 low-24 source is the node address itself, not the old contents of [a1].
 
-- At 0x8006D344–0x8006D38C, a0 = *(record+4)+0x3C and a1 = record.
-- For each of the five 0x28-stride records:
-  - the destination word at *(record+4)+0x3C receives the previous low-24 link from [record], with its original high byte preserved;
-  - [record] receives the low-24 address of the record itself, with its original high byte preserved.
-- Thus each record is inserted at the link field identified by its +4 pointer plus 0x3C. The exact owning list and record semantic labels remain **Open** until the producer and consumer of those pointer fields are traced.
+#### Resource-2 five-record use — one shared head, five inserted nodes
 
-#### Confirmed — Resource-2 setup initializes a five-record 0x28-stride context list
+The earlier wording that described a pointer read from record+4 was incorrect. The actual register base is constant across the loop:
 
-- Resource-2 helper 0x8006D484 creates an allocation with size argument 0x200A4 through allocator 0x80015FCC at 0x8006D4A0, and stores the returned pointer in global 0x80066570 at 0x8006D4BC.
-- It then allocates two 0x168-byte blocks through 0x80015FCC and stores their returned pointers at offsets +0x04 and +0x08 of the context structure pointed to by global 0x80066570 (stores at 0x8006D4D4 and 0x8006D4E8).
-- After these initializations, it calls 0x8006D5C0, 0x8006D62C for each of the two allocated blocks, 0x8006D73C, and Timer-2 setup helper 0x80013C0C.
-- Resource-2 helper 0x8006D344 reads the context pointer from global 0x80066570 and its first field at offset +0 to obtain a secondary base pointer. It starts at context-relative record offset +0x58, increments the offset by 0x28 each iteration, and performs exactly five iterations (counter s18 from 0 through 4).
-- For each record, it loads the pointer field at record+0x04, adds 0x3C to that pointer for argument a0, passes the record address as a1, and calls base helper 0x80033DA0 at 0x8006D380.
-- **Confirmed structure boundary:** there are five consecutive 0x28-byte records beginning at context+0x58, each containing at least a pointer at +0x04. The helper called per record is 0x80033DA0.
-- **Open semantics:** the record types, meanings of their pointer fields, and whether the five records correspond to the five switch stages of 0x8006CF94 are not established. Do not equate the record count with the five stage handlers without a proven data-flow link.
+- At 0x8006D3B0, the current object/context selects one of two 0x168-byte blocks allocated at context+4 and context+8. The chosen block pointer is stored in context+0.
+- 0x8006D344 loads that selected block pointer into s17 from [context+0].
+- The loop initializes s16=0x58. On each pass, a1 = s17+s16 (the current 0x28-byte record), then s16 advances by 0x28.
+- Crucially, the load at 0x8006D378 is lw a0,4(s17), where s17 is the selected block base, not the current record address. It is the same block-level pointer on every iteration.
+- Resource-2 builder 0x8006D62C initializes that block:
+  - at 0x8006D674 it writes 4 to [base+0];
+  - at 0x8006D678 it writes base+0x14 to [base+4] (the delay slot of the 0x80033E30 call);
+  - it creates five records at base+0x58, +0x80, +0xA8, +0xD0, +0xF8, each 0x28 bytes, and sets their DMA tag/header and packet bytes.
+- Therefore 0x8006D344 sets a0 = [base+4]+0x3C = base+0x50 on every pass; a1 is each successive record. It calls 0x80033DA0 five times, inserting those five records, one at a time, into the **same link head at base+0x50**.
+- This is consistent with a PS1 DMA/ordering-table packet chain. The precise submission/consumer of this newly built list remains to be traced; do not infer draw order or high-level object names yet.
 
 #### Resource-2 internal dispatcher — five-stage table can conditionally reach 0x8006C244
 
