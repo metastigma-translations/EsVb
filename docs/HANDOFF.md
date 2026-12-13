@@ -10263,3 +10263,10 @@ Source: original PS-X EXE SHA-256 c36a188db515e05cbd86a70b61e787276edfdbcc234e57
 - It then calls `0x800206C0` with callback address `0x8008F40C`, user data 0, child index from the initializer, and a3=CTX. Setter stores callback at child+0x38 and data at child+0x3C in the 0x40-stride child array rooted at CTX+0x38.
 - This confirms a nonzero callback on the shared event text context, reachable via `0x8001E880 → jalr`. The callback target is a continuation address inside a larger overlay routine; its exact body/side effects remain open. No claim yet that it writes CTX+0x2A.
 - See `docs/RESOURCE120_MESSAGE_BLOCK_ANALYSIS_2026-12-13.md`; next trace callback register contract and downstream writes.
+
+## 2026-12-13 checkpoint — callback 0x8008F40C branch inspected
+
+- Confirmed registration on shared event CTX remains: Resource-1 `0x8007F4EC` installs callback `0x8008F40C`, user data 0, via `0x800206C0`.
+- The callback target is an internal continuation, not a standalone function. The inspected branch scans 32 unit records at `state+0x1A8`, stride `0x84`; its direct JAL target is helper `0x80087518`, a read-only unit-index lookup. It sets/clears bits in global `state+0x1258`.
+- No direct construction/use of event CTX or store to CTX+0x2A appears in this inspected branch. This does not yet rule out every indirect path/callback.
+- Next: bound callback continuation and enumerate all children on event CTX, then establish runtime bias at glyph call. Details in technical note.

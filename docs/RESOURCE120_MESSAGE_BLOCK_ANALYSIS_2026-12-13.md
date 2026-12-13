@@ -316,3 +316,27 @@ Therefore the shared event context created from `*(0x80066628)+0x142C` owns at l
 Next: trace the callback target from `0x8008F40C` through its full control-flow region; identify the caller-preserved register contract at the `jalr` site in `0x8001E880`; and audit each call/store reached before callback return for CTX+0x2A or X writes.
 
 No game binary, resource, text, translation, font, glyph BMP, atlas or metrics data changed.
+
+## 2026-12-13 callback target inspection — registered event-CTX continuation does not directly write glyph bias
+
+Callback `0x8008F40C` is confirmed registered on the shared event CTX by Resource-1 function `0x8007F4EC` (see previous section). The target is an internal continuation label in a larger Resource-1 event/state routine, so this finding is deliberately limited to the inspected branch rather than treating it as a standalone function.
+
+### Callback-dispatch calling contract
+
+The base-EXE refresh loop `0x8001E880` loads callback from child-record +0x38 and user data from +0x3C, then executes `jalr callback` at `0x8001EA90`. For this registration, a0 = 0. The callback target also depends on callee-saved state carried through the outer call; its control-flow context is not equivalent to a normal one-argument C function.
+
+### Inspected target path
+
+- At `0x8008F40C`, execution continues a unit-array scan which indexes 32 entries rooted at `state+0x1A8`, stride `0x84`.
+- The scan tests each record's byte at +0x1E and, on the alternate branch, follows a pointer at record+0x10 to inspect its first byte. It then rejoins the state checks beginning at `0x8008F41C`.
+- Direct calls from the inspected continuation path target `0x80087518). That helper scans the same 32-entry unit array and returns a matching index (or -1); it contains no stores.
+- The state updates visible in this callback continuation write flag bits at global `state+0x1258` (for example `0x8008F4A4`, `0x8008F524`, `0x8008F5C8`, and corresponding later cases). The block does not form `CTX = state+0x142C`, does not use a pointer to CTX, and contains no direct store to `CTX+0x2A`.
+- In the disassembled continuation from `0x8008F40C` through the immediately subsequent command-state cases, the only direct JAL target is the unit-selection helper `0x80087518`; no call from this branch directly enters the text-context initializer, glyph parser, or a setter for context fields.
+
+### Result boundary
+
+**Confirmed for this callback branch:** it scans unit records and updates global state flag bits; its direct helper is a read-only unit-index lookup. No direct CTX+0x2A write is present in the inspected branch.
+
+**Not proven:** that every path reachable from the continuation has now been exhaustively bounded; other child callbacks (if any) on the same CTX; or that no helper with opaque side effects exists beyond the inspected branch. Therefore this is not yet a global proof that the effective glyph bias cannot be changed after initialization.
+
+Next: finish callback continuation bounds and list every child callback attached to the event CTX; then trace event context state across the render call to establish the value actually read at `0x8001F078`. No source/game/font files changed.

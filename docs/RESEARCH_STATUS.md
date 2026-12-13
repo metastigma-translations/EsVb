@@ -5928,3 +5928,9 @@ The previous open item concerning the writer of `0x8006BCA8` is closed by the or
 - Resource-1 `0x8007F4EC` sets up CTX=`*(0x80066628)+0x142C`, initializes one child record and calls `0x800206C0` to store callback `0x8008F40C` with callback data 0 in that record.
 - Callback dispatch path is `0x80019D28 → 0x8001E880 → jalr`. Callback body/contract is still open; do not conclude whether it modifies bias until traced.
 - Full addresses in technical note. No source/game/font data changed.
+
+## 2026-12-13 event-context callback branch scan
+
+- Registered callback `0x8008F40C` was traced through its inspected command-state continuation. It scans unit records, uses read-only helper `0x80087518`, and updates global `state+0x1258) flag bits.
+- No direct event-context `+0x2A) write appears in this branch. Callback is an internal continuation; this is not a whole-program no-writer proof. Other paths/callback entries and runtime ordering remain open.
+- No game/font/data edits. Full addresses in RESOURCE120 technical analysis note.
