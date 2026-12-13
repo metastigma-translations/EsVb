@@ -5360,3 +5360,14 @@ The previous open item concerning the writer of `0x8006BCA8` is closed by the or
 - RECT1 `(896,250,64,6)`, data 768 bytes; RECT2 `(896,0,64,200)`, data 25,600 bytes. The second transfer descriptor is 64 VRAM words ×200 rows; bitness is verified separately from runtime TPAGE, not inferred from byte count.
 - This is an independent raw-source revalidation of the already-documented ID7 extraction, not a change to the original archive or to research denominator.
 
+
+
+## 2026-12-13 checkpoint — ID7 runtime TPAGE confirms 4bpp and 256×200 pixels
+
+- Resource-1 initializer `0x80080F50` (resource-1 offset 0x15198) sets `a0=s3+0xA754), `a1=0), `a2=1), calls `0x80033ED0) and sets `a3=0x2E) in the JAL delay slot.
+- Original EXE helper `0x80033ED0` at file offset 0x246D0 writes packet+4 = `0xE100022E). This result depends on executing the branch delay slot `andi v0,a3,0x09FF` at 0x80033EE8 even though the branch at 0x80033EE4 is taken.
+- TPAGE TPF=(0x022E>>7)&3=0 → **4bpp**; TBX=14 → VRAM X=896 words; TBY=0. This exactly matches the ID7 image upload RECT x=896,y=0,w=64 VRAM words,h=200 rows.
+- 4bpp means four texels per 16-bit VRAM word: width=64×4=256 pixels; height=200; decoded image=**256×200 pixels**. Expected raw size 256×200/2=25,600 bytes, matching the original image payload exactly.
+- Conclusion: ID7 is not 8bpp or 16bpp; it is a 256×200 4bpp texture. The 25,600-byte size alone was not used to assign bpp.
+- No change to source assets or project progress denominator.
+

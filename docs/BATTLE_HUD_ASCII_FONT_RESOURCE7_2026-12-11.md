@@ -165,3 +165,59 @@ Source: `Epica Stella (Japan).zip`; the EPICA.BIN and SLPS_014.65 hashes match t
 
 **Size conclusion (independent of texture bpp):** the upload descriptor describes a 64-word ×200-row VRAM transfer. Its texel width depends on the runtime TPAGE mode; the 25,600-byte payload alone does not distinguish 4bpp/8bpp/16bpp. The runtime DR_TPAGE check is recorded in the next section below; do not infer bitness solely from transfer size.
 
+
+
+## 2026-12-13 independent runtime proof of ID7 texture bpp and pixel dimensions
+
+The 4bpp result is determined by the runtime DR_TPAGE packet, not inferred from the 25,600-byte transfer length.
+
+### Resource-1 initializer callsite
+
+- Resource-1 image is loaded at runtime base `0x8006BDB8`; function VA `0x80080F50) is at resource-1 offset `0x15198`.
+- At resource-1 offsets `0x151F0–0x15204`, the initializer:
+  - sets `a0 = s3 + 0xA754` (the draw-mode packet);
+  - sets `a1=0`;
+  - sets `a2=1`;
+  - calls boot-EXE helper `0x80033ED0`;
+  - sets `a3=0x2E` in the JAL delay slot.
+- The original `SLPS_014.65` has load address `0x80010000); helper `0x80033ED0` maps to file offset `0x246D0`.
+
+### Helper instruction proof
+
+At `0x80033ED0), the exact words are:
+
+| VA | Instruction word | Effect |
+|---:|---:|---|
+| 0x80033ED0 | `24020001` | `v0=1` |
+| 0x80033ED4 | `A0820003` | packet byte +3 = 1 |
+| 0x80033ED8 | `10C00002` | branch if a2==0; delay slot still executes |
+| 0x80033EDC | `3C03E100` | `v1=0xE1000000` |
+| 0x80033EE0 | `34630200` | `v1=0xE1000200` |
+| 0x80033EE4 | `10A00002` | branch if a1==0; delay slot still executes |
+| 0x80033EE8 | `30E209FF` | delay slot: `v0=a3 & 0x09FF = 0x002E` |
+| 0x80033EEC | `34420400` | skipped because a1==0 |
+| 0x80033EF0 | `00621025` | `v0 = 0xE1000200 | 0x002E` |
+| 0x80033EF4 | `03E00008` | return |
+| 0x80033EF8 | `AC820004` | delay slot: store v0 to packet+4 |
+
+The result written to packet+4 is exactly **`0xE100022E`**. The second branch's delay-slot ANDI is essential; omitting MIPS delay-slot execution would produce the wrong result.
+
+### DR_TPAGE decode and texture dimensions
+
+For `DR_TPAGE=0xE100022E`, lower TPAGE field is `0x022E`:
+
+- `TPF = (0x022E >> 7) & 3 = 0` → PS1 **4bpp**.
+- `TBX = 0x022E & 0x0F = 14` → VRAM X = `14×64 = 896) words.
+- `TBY = (0x022E >> 4) & 1 = 0` → VRAM Y = 0.
+- The ID7 image upload is `(x=896,y=0,w=64 VRAM words,h=200 rows)`, exactly the selected page origin and horizontal page width.
+
+One 16-bit VRAM word stores four 4bpp texels. Therefore:
+- pixel width = `64×4 = 256` texels;
+- pixel height = `200` rows;
+- image dimensions = **256×200 pixels**;
+- raw bytes = `256×200÷2 = 25,600`, exactly equal to the original RECT payload.
+
+The focused export's `ID7_page_256x200_CLUT_3F38.png` is also `256×200` RGBA; it is a decoded preview, while the TPAGE instruction above is the runtime proof of 4bpp.
+
+**Confirmed conclusion:** EPICA resource ID7 image is a **256×200, 4bpp indexed texture**. Its 25,600-byte payload and the 64×200 VRAM-word RECT agree with the runtime-selected TPF=0 page. It is not 128×200 8bpp or 64×200 16bpp.
+

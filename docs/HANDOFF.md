@@ -9641,3 +9641,14 @@ Local full-original integration was also rerun: one variable-length ID482 string
 - RECT1 palette upload: x896,y250,64 VRAM words×6 rows=768 bytes. RECT2 image upload: x896,y0,64 VRAM words×200 rows=25,600 bytes; decoded payload ends exactly at 0x6720.
 - Next: independently verify the actual runtime DR_TPAGE packet/TPF bits in original EXE+Resource1 setup, then calculate pixel dimensions from the proven bpp. Do not equate 25,600 bytes directly with one bpp.
 
+
+
+## 2026-12-13 handoff — ID7 4bpp / 256×200 texture proof complete
+
+- Verified parent `main`: 8003b9fda2964a6ddfbe52e428deb861ba97ec04.
+- Runtime callsite: Resource-1 VA 0x80080F50 / offset 0x15198 calls EXE helper 0x80033ED0 with a1=0, a2=1, a3=0x2E (delay slot).
+- Original EXE helper at file offset 0x246D0 builds DR_TPAGE 0xE100022E. The branch at 0x80033EE4 executes delay-slot ANDI at 0x80033EE8; resulting TPAGE is E100022E.
+- TPF=(0x22E>>7)&3=0 => 4bpp. TBX=14 => X=896 VRAM words; TBY=0. Matched upload RECT x896/y0/w64 words/h200 rows.
+- Dimensions = 64 VRAM words×4 texels/word = 256×200 pixels. Raw 4bpp storage = 25,600 bytes, exactly matches payload.
+- Confirmed: ID7 is a 256×200 4bpp indexed texture. Next optional check: revalidate active CLUT CBA 0x3F38 against palette RECT and original ID7 bytes; no need to redo font-glyph extraction or ASCII callsite census.
+
