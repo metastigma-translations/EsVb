@@ -9963,3 +9963,12 @@ Local full-original integration was also rerun: one variable-length ID482 string
 - 0x8006D344 follows context+0 as a base pointer, then walks five 0x28-stride records from context+0x58. For each, it passes record+4 pointer plus 0x3C and record pointer itself to 0x80033DA0.
 - The five records' semantic names and relationship to switch stages remain Open. Next trace 0x80033DA0 packet/queue writes and the producers of the five record pointer fields; continue stage0–3 transitions and outer 29B04 caller.
 
+
+
+## 2026-12-13 handoff — exact 0x80033DA0 bit operation established
+
+- Verified parent main: 93bda653c181b8ccf66e04bdd60c9d97363da55e.
+- Helper 0x80033DA0 exchanges the low 24 bits of words at a0 and a1 while preserving each word's high 8 bits. Formula: B'=(B&FF000000)|(A&00FFFFFF); A'=(A&FF000000)|(a1&00FFFFFF), where the second low24 source is the a1 address itself.
+- In the five-record loop, a0=*(record+4)+0x3C and a1=record, so it swaps these two low24 fields per record. Record semantic labels remain Open.
+- Next: trace writers of record+4 pointer fields and the destination word at pointer+0x3C; inspect other 33DA0 callers only where they write the same context. Continue stage0–3 transitions and outer 29B04 return path.
+

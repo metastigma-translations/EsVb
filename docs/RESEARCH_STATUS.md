@@ -5663,3 +5663,11 @@ The previous open item concerning the writer of `0x8006BCA8` is closed by the or
 - 0x8006D344 reads context+0 as a base pointer; iterates five records at context offsets +0x58, +0x80, +0xA8, +0xD0, +0xF8 (stride 0x28); each record's +4 pointer is advanced by 0x3C and passed with the record address to 0x80033DA0.
 - This confirms five records and the exact loop geometry. Record semantics and their relation (if any) to the five-stage switch in 0x8006CF94 remain Open.
 
+
+
+## 2026-12-13 checkpoint — 0x80033DA0 performs a low-24-bit field exchange in each Resource-2 list record
+
+- **Confirmed:** helper 0x80033DA0 computes B'=(B&0xFF000000)|(A&0x00FFFFFF), stores to [a1], then A'=(A&0xFF000000)|(a1&0x00FFFFFF), stores to [a0]. It exchanges the low 24 bits of the two words, preserving each high byte; the second source is the a1 pointer value itself.
+- In the Resource-2 loop, a0=*(record+4)+0x3C and a1=record. For each of five records, the low24 field at [record] is exchanged with low24 at [*(record+4)+0x3C].
+- **Open:** semantic labels for the preserved high-byte flags and the exchanged low24 address/index fields; no material/texture naming is assigned.
+

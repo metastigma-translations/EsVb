@@ -4185,6 +4185,19 @@ The three direct callees used by the state-35 overlay save/restore path have bee
 
 
 
+#### Confirmed — base helper 0x80033DA0 swaps the low 24 bits of two words
+
+The exact callee used by each five-record entry is a bitfield swap, not a bulk copy:
+
+- 0x80033DA0 loads word A = [a0] and word B = [a1].
+- It builds new B as (B & 0xFF000000) | (A & 0x00FFFFFF) and stores it at [a1] (instruction sequence 0x80033DB0–0x80033DC0).
+- It then builds new A as (A & 0xFF000000) | (a1 & 0x00FFFFFF) and stores it at [a0] in the delay slot at 0x80033DD8.
+- Thus the low 24-bit fields are exchanged while each destination word's high byte is preserved. The second operand used here is the **address** a1, truncated to 24 bits, not the previous value of [a1].
+- In the Resource-2 five-record loop at 0x8006D344–0x8006D38C, a0 = *(record+4)+0x3C and a1 = record. Therefore, for each of the five records, helper 0x80033DA0 exchanges:
+  - low24([record]) with low24(*(record+4)+0x3C);
+  - while preserving high8([record]) and high8(*(record+4)+0x3C).
+- **Open semantics:** the high-byte flags and low-24 pointer/address roles of these two words are not yet named. The operation is confirmed at bit level; do not describe it as a texture/colour/material swap without consumer evidence.
+
 #### Confirmed — Resource-2 setup initializes a five-record 0x28-stride context list
 
 - Resource-2 helper 0x8006D484 creates an allocation with size argument 0x200A4 through allocator 0x80015FCC at 0x8006D4A0, and stores the returned pointer in global 0x80066570 at 0x8006D4BC.
