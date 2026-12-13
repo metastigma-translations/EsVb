@@ -1933,6 +1933,17 @@ Each uploaded root tile is 6 VRAM halfwords wide by 24 rows. At 4bpp, each 16-bi
 3. Once the actual P2 TPAGE/CBA source is found, compute TPF and VRAM page/CLUT independently from the root 4bpp path.
 
 
+## Boot caller address correction — preserve .text offsets, correct runtime VAs
+
+The direct-call census and stack-frame sizes were right, but the caller addresses were reported as if the `.text` offsets were runtime VAs. The original boot disassembly labels show the required +`0x80010000` image base:
+
+- Caller function `.text+0x18F2C` is runtime VA **`0x80028F2C`**; its prologue allocates 0x60 bytes.
+- The direct JAL is at `.text+0x19050`, runtime VA **`0x80029050`**; bytes `DF 66 00 0C` target `0x80019B7C`.
+- Runtime VA `0x80019050` is a different instruction (`bgez $a0,0x8001905C`), not this callsite.
+- The call at `0x80029050` is inside the 0x60-byte frame established by `0x80028F2C). Therefore define **C as SP immediately before runtime call `0x80029050 → 0x80019B7C`**.
+
+**Important:** this is an address-label correction, not a change to the relative stack arithmetic. C remains the exact pre-call SP used in the existing derivations; downstream frames and relative positions (`C−0x20`, dispatcher `C−0x38`, state-35 handler `C−0x1038`, candidate banks `C−0x300/C−0x1C0`) remain valid for the proven dynamic state-35 path. The earlier blanket withdrawal was based on the separate dispatcher-index error and has already been superseded by the proven state0→35 route; this correction only fixes the caller's runtime VA.
+
 ## Correction — Resource-1 P1/FT4 handler is dispatcher index 35 (0x23), not index 7
 
 This corrects the dispatcher-table interpretation recorded below and in older checkpoints. The original PS-X EXE table and the instruction at its selected target establish the correct index.
@@ -1949,7 +1960,7 @@ This corrects the dispatcher-table interpretation recorded below and in older ch
 
 ### Consequences for the previously analysed 0x80019B7C path
 
-- The known preparation/wait path is `0x80018F2C → 0x80019B7C`. The latter repeatedly calls dispatcher `0x8001C480` from its wait loop at `0x80019C0C).
+- The known preparation/wait path is `0x80028F2C → 0x80029050 → 0x80019B7C`. The latter repeatedly calls dispatcher `0x8001C480` from its wait loop at `0x80019C0C).
 - The same-object wait-loop state lifecycle is already independently documented at “0x80019B7C resolution: the wait loop itself advances object state 40 → 0 → 41” (later in this manifest): setup writes state 40 at `0x80017688`; handler `0x8001C620` clears it to 0; `0x8001E094` may advance it to 41; handler `0x8001C65C` completes the latch.
 - Therefore this known `0x80019B7C` wait loop dispatches states 40, 0 and 41 as proven by that state lifecycle. It does **not** provide evidence that dispatcher index 35 / `0x8007858C` is invoked. The earlier label “state-7 Resource-1 handler” was wrong.
 - Any invocation of the P1/FT4 builder must be tied to a separate proven path that sets `G+0x16C=35` and enters dispatcher `0x8001C480), or to a different proven caller. The current `0x80019B7C` preparation sequence alone does not establish that entry.
@@ -1976,12 +1987,12 @@ This corrects the dispatcher-table interpretation recorded below and in older ch
 2. Establish that caller’s SP before `0x8007858C` and derive the actual stack bank addresses from that call chain.
 3. Re-evaluate the P2 CBA/TPAGE source only against those live handler-local packet addresses.
 
-Do not reuse the `C` anchor from `0x80019050` as a P1 packet-bank anchor unless a call to `0x8007858C` is actually proven on that path.
+Do not reuse the `C` anchor from runtime call `0x80029050` as a P1 packet-bank anchor unless a call to `0x8007858C` is actually proven on that path.
 
 ## Direct caller of 0x80019B7C — object setup and wait loop, not a proven index-35 P1/FT4 dispatch
 
 - Full direct-JAL scan finds one callsite to `0x80019B7C`, at boot raw offset `0x19050`. Its caller begins at `0x18F2C), allocates a 0x60-byte frame and builds the null-terminated optional-object pointer list.
-- The setup path is `0x80018F2C → 0x80019B7C`. The latter calls dispatcher `0x8001C480` repeatedly within its wait loop, but the known object-state sequence is 40→0→41. This does not establish state 35.
+- The setup path is `0x80028F2C → 0x80029050 → 0x80019B7C`. The latter calls dispatcher `0x8001C480` repeatedly within its wait loop, but the known object-state sequence is 40→0→41. This does not establish state 35.
 - Correct table interpretation: index 35 at table entry `0x80011280` points to thunk `0x8001C514`, which calls `0x8007858C`. Index 7 at `0x80011210` points to generic epilogue `0x8001C674`.
 - The object setup, optional pointer-list grammar and wait-loop state lifecycle remain confirmed. The former statement “For state 7, the table resolves to 0x8007858C” is superseded.
 - **Open:** callers or producers of dispatcher index 35 and their precise stack anchor. The old `C=SP at 0x80019050` value cannot be used to assign absolute P1-bank addresses to this wait loop.
@@ -2038,7 +2049,7 @@ LoadImage RECT width is measured in 16-bit VRAM words, not texture texels. The P
 
 This section supersedes the earlier speculative statement that a saved return address landed on a P2 CBA halfword. The prior calculation omitted the 0x18-byte state dispatcher frame.
 
-Define **C** as the value of SP immediately before the direct JAL at boot VA 0x80019050 (caller of 0x80019B7C).
+Define **C** as SP immediately before the direct JAL at runtime VA 0x80029050 (`.text+0x19050`, caller function runtime VA 0x80028F2C).
 
 Confirmed frame sizes and call path before state dispatch:
 - 0x80019B7C: 0x20-byte frame;
@@ -2064,11 +2075,11 @@ State-7 stack:
 
 The earlier withdrawal of all C-relative bank observations was too broad. The original handler-index correction is valid, but the same `0x80019B7C` wait loop **can** enter index 35 through its state-0 handler when the conditions below are met. On that exact branch, the old C anchor is in fact the correct stack anchor.
 
-Define `C` as SP immediately before `0x80018F2C` calls `0x80019B7C` at boot VA `0x80019050`.
+Define `C` as SP immediately before runtime call `0x80029050 → 0x80019B7C`, inside caller `0x80028F2C`.
 
 #### Exact state-0 → state-35 transition and stack unwind
 
-- `0x80018F2C` owns the 0x60-byte frame at the call; `0x80019B7C` subtracts 0x20, so its wait-loop SP is `C−0x20`.
+- `0x80028F2C` owns the 0x60-byte frame at the call; `0x80019B7C` subtracts 0x20, so its wait-loop SP is `C−0x20`.
 - At loop callsite `0x80019C0C`, dispatcher `0x8001C480` subtracts 0x18; dispatcher SP is `C−0x38`.
 - When object state is 0, table index 0 enters thunk `0x8001C4C4`, which calls `0x8001AF04`. That function subtracts 0x20, so its SP is `C−0x58`. Its frame is fully restored before the dispatcher’s shared epilogue restores the 0x18-byte dispatcher frame.
 - If `0x8001AF04` reaches its state-35 store at `0x8001AFCC`, it writes `0x23` to `G+0x16C`. The current wait-loop iteration returns to `0x80019B7C); the next iteration starts again at `0x80019BF4). `0x8001E094` sees nonzero state 35 and takes its early exit, then `0x80019C0C` calls the dispatcher again.
@@ -2116,7 +2127,7 @@ The earlier raw memory observations remain real. With the conditional C-anchored
 - After the original `0x80017D3C` loader chain returns, boot function `0x80019B7C` calls `0x80012D80` at `0x80019BEC`. In `0x80012D80`, the branch at `0x80012E38` calls `0x80012BE4` when all three conditions hold: global `0x80063AA4 == 1`; `(*(u16*)0x80063AA8 & 0x010F) == 0x010F`; and `(*(u16*)0x80063AB6 & 0x0800) != 0`.
 - `0x80012BE4` calls `0x80017070` at `0x80012D40`; `0x80017070` calls `0x80016E6C` at `0x80017078`.
 - `0x80016E6C` makes repeated calls to the same `0x800148FC` loader used in the original P1 path: resource IDs 5 and 6 at `0x80016EE0` and `0x80016F04), then IDs 7 and 8 at `0x80016F9C` and `0x80016FB8`. It also calls `0x8001479C` for IDs 9–12.
-- Relative to original anchor C (SP immediately before boot call `0x80019050 → 0x80019B7C)), the nested call frames are: `0x80019B7C` = `C−0x20`; `0x80012D80` = `C−0x40`; `0x80012BE4` = `C−0x70`; `0x80017070` = `C−0x88`; `0x80016E6C` = `C−0xB0`; nested `0x800148FC` = `C−0x8F8`.
+- Relative to original anchor C (SP immediately before boot call `0x80029050 → 0x80019B7C)), the nested call frames are: `0x80019B7C` = `C−0x20`; `0x80012D80` = `C−0x40`; `0x80012BE4` = `C−0x70`; `0x80017070` = `C−0x88`; `0x80016E6C` = `C−0xB0`; nested `0x800148FC` = `C−0x8F8`.
 - Applying the already-proven `0x800148FC` packet-bank layout to this second invocation gives bank 0 at `C−0x218) and bank 1 at `C−0xD8). The nested bank 0/bank 1 packet ranges therefore intersect the earlier P1 bank ranges `[C−0x300,C−0x80)`.
 - The earlier packet bank-1 CBA/TPAGE aliases `C−0x1B2` and `C−0x1AA` map into nested invocation bank 0, packet index 2, at packet offsets `+0x16` and `+0x1E), respectively. These are addresses within the nested 0x28-byte packet slot.
 
@@ -2244,7 +2255,7 @@ Cross-reference to the conditional reload path:
   - `(lhu(0x80063AA8) & 0x010F) == 0x010F`;
   - `(lhu(0x80063AB6) & 0x0800) != 0`.
 - On that branch: `0x80012D80 → 0x80012BE4 → 0x80017070 → 0x80016E6C`. The latter loads compressed resources 5, 6, 7 and 8 through `0x800148FC`; its ID8 call is at `0x80016FB8`.
-- Relative to anchor C (SP immediately before `0x80019050 → 0x80019B7C`), this nested ID8 loader invocation has SP `C−0x8F8`; its 0x800-byte input buffer is `SP+0x10 = C−0x8E8`.
+- Relative to anchor C (SP immediately before `0x80029050 → 0x80019B7C`), this nested ID8 loader invocation has SP `C−0x8F8`; its 0x800-byte input buffer is `SP+0x10 = C−0x8E8`.
 - The two previously mapped FT4 banks are still at bank0 CBA/TPAGE `C−0x2F2 / C−0x2EA`, and bank1 `C−0x1B2 / C−0x1AA`. Relative to this nested ID8 input buffer, those four addresses are buffer offsets `0x5F6`, `0x5FE`, `0x736`, and `0x73E`.
 
 **Confirmed ID8 input-buffer contents at the end of its final read/decode**
@@ -3965,7 +3976,7 @@ This closes the producer and static value-domain questions, not the semantic lab
 
 ### Confirmed stack and callback path
 
-Use the existing anchor **C**: SP immediately before the boot call `0x80019050 → 0x80019B7C`. On the conditional ID9/ID10 startup reload path, the current object loader has SP `C−0xB0) at `0x80016E6C`.
+Use the existing anchor **C**: SP immediately before runtime call `0x80029050 → 0x80019B7C`. On the conditional ID9/ID10 startup reload path, the current object loader has SP `C−0xB0) at `0x80016E6C`.
 
 For an ID9/ID10 descriptor passed to the image parser:
 

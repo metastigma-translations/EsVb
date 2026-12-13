@@ -5527,3 +5527,13 @@ The previous open item concerning the writer of `0x8006BCA8` is closed by the or
 - None of these three bodies has a direct selector `0x8006819C) reference or a nested call. This closes their call-tree descendants but not arbitrary pointer aliasing: pointer targets are descriptor/list data and have not been exhaustively proven disjoint from all globals.
 - Next: trace wait-loop counter sources `0x80063A4C/0x80063A4E/0x80063A50) and any indirect 13B34 caller; derive actual number of 12D80 toggles before state35 entry.
 
+
+
+## 2026-12-13 address correction — C anchor is the pre-call SP at runtime VA 0x80029050
+
+- **Confirmed from boot disassembly:** caller function begins at runtime VA `0x80028F2C` (0x60-byte frame). Its direct JAL is runtime VA `0x80029050`, whose `.text` offset is 0x19050; that JAL targets `0x80019B7C`.
+- Runtime VA `0x80019050` is an unrelated `bgez` instruction. Earlier references incorrectly used the .text offset 0x19050 as though it were a runtime VA and also labelled caller as 0x80018F2C.
+- **C definition corrected:** SP immediately before runtime call `0x80029050 → 0x80019B7C`, in the 0x60-byte caller frame at 0x80028F2C.
+- Relative SP arithmetic remains unchanged because the caller frame size and pre-call SP anchor are the same: wait-loop SP=C−0x20; dispatcher SP=C−0x38; dynamic state-35 handler SP=C−0x1038; candidate banks at C−0x300/C−0x1C0. This corrects VAs only, not the relative offsets.
+- This supersedes older address labels 0x80018F2C/0x80019050 in this one call-chain context; other uses of those numeric addresses elsewhere must be assessed independently.
+

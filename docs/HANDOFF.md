@@ -9818,3 +9818,12 @@ Local full-original integration was also rerun: one variable-length ID482 string
 - Caveat retained: 1FE88/205E0 use pointer-chasing stores; no direct selector access is proven, but pointer disjointness from every global has not been exhaustively established.
 - Next: analyse writers and lifecycle of wait readiness counters `0x80063A4C/4E/50`; then check any indirect caller/order for `0x80013B34` and calculate selector parity at index-35 handler entry.
 
+
+
+## 2026-12-13 handoff — corrected runtime caller VA for C-relative stack analysis
+
+- Verified parent `main`: 20287faad6d09a3730fe7d0eb85b8d8c0d031086.
+- Direct call is at runtime VA `0x80029050` (boot .text offset 0x19050), target `0x80019B7C`; caller runtime VA `0x80028F2C`, frame size 0x60. Runtime `0x80019050` is an unrelated BGEZ instruction.
+- Define C as SP immediately before JAL at 0x80029050. Relative stack calculations remain: 19B7C SP=C−0x20; dispatcher SP=C−0x38; index35 handler SP=C−0x1038; candidate bank bases C−0x300/C−0x1C0. The VA correction does not change those deltas.
+- Next: use current corrected C definition; continue exact wait-loop counter and selector parity analysis. Do not mix .text offsets with runtime VAs elsewhere.
+
