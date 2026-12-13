@@ -6,7 +6,7 @@ The ID5 draw cell stays **12×13**. The patch changes only the horizontal pen ad
 
 In the original glyph routine at VA `0x8001EDF4`, the advance table base comes from ID5 header `+0x08`. The original executable reads that table only for CP932 lookup indices below 280. Russian letters use indices 564–596 and 612–644, so they currently take the fixed advance of 12.
 
-The original executable already has an upper-bound check for 752 at file offset `0xF824`. The patch changes the lower metric threshold at file offset `0xF82C` / VA `0x8001F02C` from `0x0118` (280) to `0x02F0` (752). It also redirects ASCII `-` through the single-byte remap table at `0x4B0D2`, replacing `81 7C` with `84 B2` (lookup 677 → GID 35). The em dash is packed as `84 B4` (lookup 679 → GID 14). Four EXE bytes change in total.
+The original executable already has an upper-bound check for 752 at file offset `0xF824`. The patch changes the lower metric threshold at file offset `0xF82C` / VA `0x8001F02C` from `0x0118` (280) to `0x02F0` (752). It also redirects ASCII `-` through the single-byte remap table at `0x4B0D2`, replacing `81 7C` with `84 B2` (lookup 677 → GID 35). The em dash is packed as `84 B4` (lookup 679 → GID 14). The 2026-12-13 battle-map correction also changes the ID5 descriptor store at file offset `0x9CB0` / VA `0x800194B0` from `sh $zero,0x2A($a0)` to `sh $a2,0x2A($a0)`. `$a2` is already `1` for the shadow pass, so this gives the Resource-1 battle-map text path the same one-pixel extra pen advance as ordinary dialogue. Five byte values change across these three EXE patch regions; no user CSV width or glyph bitmap is modified by this correction.
 
 ## ID5 extension
 
@@ -140,3 +140,10 @@ The BMP contains two different short horizontal glyphs in separate cells:
 The previous `patch_punctuation()` implementation aliased CP932 lookup 28 to GID 14 but skipped writing the BMP cell for that glyph. This left the original Japanese long horizontal-bar bitmap in GID 14. The importer now writes the actual row 7 / column 10 cell into GID 14. The unit test verifies that its 26-byte glyph record comes from that BMP cell and differs from the original GID 14.
 
 For a previously assembled EPICA, the same bitmap/lookup repair functions are available as Python modules (`patch_epica_dash_bitmap.py` and `patch_epica_marker_slots.py`) for scripted maintenance. The marker-slot helper also reads the designated blank cell from the BMP; they have no additional BAT wrappers. The supported end-user full build remains the two-file PREPARE/APPLY sequence above.
+
+
+## Battle-map dialogue spacing normalization (2026-12-13)
+
+Ordinary dialogue and battle-map text use different ID5 descriptor settings. The Resource-1 battle-map text object points at the shared descriptor `global+0x142C`, whose original `+0x2A` cursor bias was zero. The ordinary dialogue path already has a one-pixel bias to place the next glyph after the generated down/right shadow.
+
+The patcher now changes one instruction at PS-X file offset `0x9CB0` / VA `0x800194B0`, reusing `$a2=1` from the existing shadow setup. This affects the battle-map descriptor only. It does not change `RU_CP932_88_metrics.csv`, the source BMP, ID5 glyph records, or the ordinary dialogue descriptor. The EXE patcher checks the original instruction plus the `$a2=1` and shadow-store preconditions before writing.

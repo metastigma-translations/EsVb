@@ -29,7 +29,7 @@ def main() -> int:
     print(f"Output: {output}")
     print(f"Size: {len(patched):,} bytes")
     print(f"SHA-256: {sha(patched)}")
-    print("Changed only: metric threshold at 0xF82C; ASCII '-' remap 81 7C -> 84 B2 at 0x4B0D2.")
+    print("Changed only: metric threshold at 0xF82C; ASCII '-' remap at 0x4B0D2; battle-map ID5 advance bias at VA 0x800194B0 (0 -> 1).")
     print("No EPICA, text bank or BMP was opened.")
     return 0
 

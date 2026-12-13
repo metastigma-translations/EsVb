@@ -5805,3 +5805,13 @@ The previous open item concerning the writer of `0x8006BCA8` is closed by the or
 - **Scope:** `apply_ru_font.py`, its regression test, and font instructions/status notes only. The user's `RU_CP932_88_metrics.csv`, glyph map, punctuation map, BMP pixels, EPICA resources, EXE, and translation files are not changed.
 - **Structural mapping remains separate:** the CP932 lookup-to-GID routes are still validated; these determine which glyph a character selects and do not prescribe its editable width.
 - **Next:** verify the new proportional-font test workflow on the resulting commit and confirm `main` points to it.
+
+
+## 2026-12-13 checkpoint — battle-map ID5 advance bias normalized in the EXE patcher
+
+- **Confirmed:** Resource-1 text objects use the shared ID5 descriptor at `global+0x142C` (`0x800927FC` forms the pointer; `0x80092818` stores it in the text object; `0x80020200` reads it from `object+4`).
+- **Confirmed:** EXE helper `0x8001942C` initializes that descriptor. `$a2=1` is loaded at `0x80019474` and used by `0x800194A0` to enable the generated shadow. The original instruction at `0x800194B0` stored `$zero` into descriptor `+0x2A`; the renderer adds this field to every glyph advance.
+- **Fix:** patch only file offset `0x9CB0` / VA `0x800194B0` from `A480002A` to `A486002A` (`sh $a2,0x2A($a0)`). This gives the Resource-1 battle-map text path the same one-pixel post-glyph offset as ordinary dialogue; it does not change glyph width or CSV metrics.
+- Added strict checks for the `$a2=1` load and shadow-flag store, plus tests asserting the exact five changed byte positions across three EXE patch ranges.
+- Scope: `tools/font/apply_ru_font.py`, `tools/font/patch_ru_exe.py`, tests, and technical documentation. No BMP, metrics, EPICA payload, glyph art, text bank or translation changed.
+- **Validation:** regression workflow is triggered by this commit; emulator/in-game visual comparison remains outstanding.

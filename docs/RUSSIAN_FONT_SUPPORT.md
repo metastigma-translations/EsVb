@@ -399,9 +399,9 @@ The original `SLPS_014.65` was disassembled directly. The Cyrillic path does **n
    - Otherwise, the code checks `index < 752` and, in the delay slot at `0x8001F02C`, checks `index < 280`.
    - Only indices **below 280** branch to `0x8001F040` and read a variable advance byte from the relocated pointer at font header `+8`, indexed by the character index.
    - Indices 280 and above take the fixed-width path at `0x8001F038–0x8001F03C`, whose delay slot sets `$t2 = 12`. Indices 752 and above also take this 12-pixel path.
-4. Descriptor `+0x2A` is then added to the chosen advance at `0x8001F074–0x8001F080`. Both actual ID5 renderer initializers set this field to zero:
+4. Descriptor `+0x2A` is then added to the chosen advance at `0x8001F074–0x8001F080`. In the unpatched original EXE, the two base ID5 initializers set this field to zero:
    - `0x800166D8`: `sh $zero, 42($a0)`.
-   - `0x800194B0`: `sh $zero, 42($a0)`.
+   - `0x800194B0`: `sh $zero, 42($a0)`; this is the initializer for the shared `global+0x142C` descriptor used by Resource-1 battle-map text. The Russian-font EXE patch described in §20 changes only this second store to `sh $a2,42($a0)`, where `$a2` is already `1` for the shadow pass.
 
 ### Result for Russian
 
@@ -640,7 +640,7 @@ Encoding limitation: CP932 encodes the 66 Cyrillic letters including Ё/ё, but 
 
 ## 18. 2026-12-12 correction — independent custom punctuation paths
 
-The previous V15 EXE changed only the metric-threshold instruction at file offset `0xF82C`. It left the original ASCII single-byte remap table unchanged, so literal ASCII hyphen `-` continued to resolve through the original CP932 `81 7C` entry. The corrected EXE also changes table entry 5 at PS-X file offset `0x4B0D2` from `81 7C` to `84 B2`. This is a separate two-byte data edit; four EXE bytes change in total including the metric threshold.
+The previous V15 EXE changed only the metric-threshold instruction at file offset `0xF82C`. It left the original ASCII single-byte remap table unchanged, so literal ASCII hyphen `-` continued to resolve through the original CP932 `81 7C` entry. The corrected EXE also changes table entry 5 at PS-X file offset `0x4B0D2` from `81 7C` to `84 B2`. This is a separate two-byte data edit; four EXE bytes changed in total at that stage, before the battle-map descriptor correction in §20.
 
 The em dash is emitted by the text packer as `84 B4`. Its target lookup is 679 → GID 14, advance 6. The ASCII hyphen marker is lookup 677 → GID 35, advance 3.
 
@@ -663,3 +663,31 @@ The correction writes the row 7 / column 10 bitmap into primary glyph GID 14. Th
 The full BMP importer now writes GID 14 from the specified cell. The new `patch_dash_bitmap()` operation provides a repair path for an already assembled EPICA whose ID5 has the expanded header: it changes only the 26-byte bitmap record for GID 14, checks the exact source cell, and preserves every other ID5 byte. `patch_epica_dash_bitmap.py` runs this operation through EPICA unpack/pack/unpack and verifies all 702 resources. The original EPICA and BMP are never overwritten.
 
 The regression suite now checks that GID 14's bitmap bytes equal the record extracted from the BMP's row 7 / column 10 cell and are not equal to the old GID 14 bytes. CI passes on Linux and Windows.
+
+
+## 20. 2026-12-13 — battle-map ID5 advance bias normalized to match ordinary dialogue
+
+The user verified in-game that an advance equal to the visible glyph width works in ordinary dialogue: the game synthesizes the one-pixel down/right shadow, then places the next glyph after it. In battle-map dialogue, the same configured advance left the first pixel of the next glyph over the previous glyph's shadow. This is a path-specific cursor-spacing difference, not a BMP or glyph-width defect.
+
+### Confirmed descriptor path
+
+- Resource-1 text-object initializer `0x800927B8` loads the shared game object pointer from `0x80066628` at `0x800927C4`.
+- It forms the ID5 descriptor pointer `global+0x142C` at `0x800927FC` and stores that pointer into the text object at `0x80092818` (`object+4`).
+- The common text routine `0x800201D4` reads that pointer from `object+4` at `0x80020200`.
+- The descriptor is initialized by EXE helper `0x8001942C`. Its callers at `0x80017940` and `0x800188EC` both pass the same shared object base plus `0x142C`.
+- In that initializer, `0x80019474` loads `$a2=1`; `0x800194A0` uses it to set descriptor `+0x1E`, enabling the generated glyph shadow. The original store at `0x800194B0` was `sh $zero,0x2A($a0)`, so the battle-map text pen advanced by the glyph metric plus zero.
+- The common renderer adds descriptor `+0x2A` to the selected glyph advance before updating X. Ordinary Resource-0 text descriptors use a one-pixel bias; the Resource-1 shared descriptor was the differing path.
+
+### Scoped EXE correction
+
+- Patch the single instruction at PS-X file offset `0x9CB0` (runtime VA `0x800194B0`) from `A480002A` (`sh $zero,0x2A($a0)`) to `A486002A` (`sh $a2,0x2A($a0)`).
+- `$a2` is still `1` at that instruction: its load at file offset `0x9C74` and the existing shadow store at `0x9CA0` are checked as preconditions by `apply_ru_font.py`.
+- This sets only the shared Resource-1 `global+0x142C` descriptor's `+0x2A` to `1`, preserving the existing shadow pass and matching ordinary-dialogue placement.
+- The separate ID5 initializer at `0x800166D8`, Resource-0 overlay descriptors, the glyph BMP, `RU_CP932_88_metrics.csv`, ID5 bitmap/lookup data and all advance values remain unchanged.
+- The EXE patcher now changes three verified regions: the proportional-metric threshold, ASCII hyphen remap, and this one battle-map descriptor store. Five byte values differ across those regions (the new MIPS instruction changes one byte); all other EXE bytes are asserted unchanged.
+
+### Validation boundary
+
+- Static precondition and byte-difference checks are in `tools/font/tests/test_apply_ru_font.py`.
+- The patch is included in both `apply_ru_font.py` and the standalone `patch_ru_exe.py` entry point.
+- Final visual equivalence still requires the user to build with the patched EXE and compare ordinary dialogue against battle-map dialogue in-game; no emulator result is claimed here.

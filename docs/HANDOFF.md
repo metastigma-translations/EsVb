@@ -10118,3 +10118,13 @@ Source: original PS-X EXE SHA-256 c36a188db515e05cbd86a70b61e787276edfdbcc234e57
 - **Scope:** `apply_ru_font.py`, its regression test, and font instructions/status notes only. The user's `RU_CP932_88_metrics.csv`, glyph map, punctuation map, BMP pixels, EPICA resources, EXE, and translation files are not changed.
 - **Structural mapping remains separate:** the CP932 lookup-to-GID routes are still validated; these determine which glyph a character selects and do not prescribe its editable width.
 - **Next:** verify the new proportional-font test workflow on the resulting commit and confirm `main` points to it.
+
+
+## 2026-12-13 handoff — battle-map text advance correction
+
+- Parent `main` before this checkpoint: `0ec3042be7fbcf082d52d158b056d7367c3b5ff1`.
+- Original `SLPS_014.65` was re-read from the Library archive and its SHA-256 verified as `c36a188db515e05cbd86a70b61e787276edfdbcc234e5783dffb7795ba24782a`.
+- Confirmed Resource-1 text objects use the ID5 descriptor at shared object `+0x142C`; helper `0x8001942C` initializes it. The original `0x800194B0` store wrote zero to descriptor `+0x2A`, unlike the one-pixel bias used by ordinary Resource-0 text descriptors.
+- Selected fix: reuse `$a2=1` already set at `0x80019474` and used for the shadow at `0x800194A0`; patch only the store at file offset `0x9CB0` / VA `0x800194B0` from `sh $zero,0x2A($a0)` to `sh $a2,0x2A($a0)`.
+- Updated the EXE patcher, standalone EXE tool and regression tests. No BMP, metrics CSV, EPICA resource, ID5 glyph/lookup data, translated text or original input files were modified.
+- **Next:** verify the commit and `main`, run the proportional-font workflow on Windows/Linux, then have the user build and visually compare ordinary and battle-map dialogue. Do not change global advance values to compensate for this path-specific bias.

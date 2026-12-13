@@ -41,6 +41,18 @@ EXE_ASCII_HYPHEN_OFFSET = 0x4B0D2
 EXE_ASCII_HYPHEN_OLD = bytes.fromhex("81 7C")
 EXE_ASCII_HYPHEN_NEW = bytes.fromhex("84 B2")
 
+# Resource-1 battle-map text uses the shared ID5 descriptor at global+0x142C.
+# In 0x8001942C, $a2 is loaded with 1 at 0x80019474 and used to enable
+# the generated shadow at 0x800194A0. Reuse it for descriptor+0x2A so
+# the next glyph starts after the one-pixel shadow, matching Resource 0.
+EXE_BATTLE_TEXT_ADVANCE_BIAS_LOAD_OFFSET = 0x9C74
+EXE_BATTLE_TEXT_ADVANCE_BIAS_LOAD_EXPECTED = bytes.fromhex("01 00 06 24")  # addiu $a2,$zero,1
+EXE_BATTLE_TEXT_SHADOW_STORE_OFFSET = 0x9CA0
+EXE_BATTLE_TEXT_SHADOW_STORE_EXPECTED = bytes.fromhex("1E 00 86 A4")  # sh $a2,0x1E($a0)
+EXE_BATTLE_TEXT_ADVANCE_BIAS_OFFSET = 0x9CB0  # VA 0x800194B0
+EXE_BATTLE_TEXT_ADVANCE_BIAS_OLD = bytes.fromhex("2A 00 80 A4")  # sh $zero,0x2A($a0)
+EXE_BATTLE_TEXT_ADVANCE_BIAS_NEW = bytes.fromhex("2A 00 86 A4")  # sh $a2,0x2A($a0)
+
 MARKER_SLOT_START = 658
 MARKER_SLOT_CHARS = (" ", ",", ".", "・", ":", ";", "?", "!", "/", "…",
                      "(", ")", "«", "»", "「", "」", "『", "』", "+", "-", "%", "—")
@@ -468,20 +480,27 @@ def patch_exe(original: bytes):
         raise ValueError("Existing upper-bound check at 0xF824 is not index < 752.")
     if original[EXE_ASCII_HYPHEN_OFFSET:EXE_ASCII_HYPHEN_OFFSET + 2] != EXE_ASCII_HYPHEN_OLD:
         raise ValueError("Unexpected ASCII '-' remap pair at 0x4B0D2; refusing to patch a different table.")
+    if original[EXE_BATTLE_TEXT_ADVANCE_BIAS_LOAD_OFFSET:EXE_BATTLE_TEXT_ADVANCE_BIAS_LOAD_OFFSET + 4] != EXE_BATTLE_TEXT_ADVANCE_BIAS_LOAD_EXPECTED:
+        raise ValueError("Unexpected $a2=1 initializer at VA 0x80019474; refusing to change battle text advance.")
+    if original[EXE_BATTLE_TEXT_SHADOW_STORE_OFFSET:EXE_BATTLE_TEXT_SHADOW_STORE_OFFSET + 4] != EXE_BATTLE_TEXT_SHADOW_STORE_EXPECTED:
+        raise ValueError("Unexpected shadow-flag store at VA 0x800194A0; refusing to reuse $a2.")
+    if original[EXE_BATTLE_TEXT_ADVANCE_BIAS_OFFSET:EXE_BATTLE_TEXT_ADVANCE_BIAS_OFFSET + 4] != EXE_BATTLE_TEXT_ADVANCE_BIAS_OLD:
+        raise ValueError("Unexpected battle text advance-bias store at VA 0x800194B0.")
     patched = bytearray(original)
     patched[EXE_PATCH_OFFSET:EXE_PATCH_OFFSET + 4] = EXE_NEW
     patched[EXE_ASCII_HYPHEN_OFFSET:EXE_ASCII_HYPHEN_OFFSET + 2] = EXE_ASCII_HYPHEN_NEW
+    patched[EXE_BATTLE_TEXT_ADVANCE_BIAS_OFFSET:EXE_BATTLE_TEXT_ADVANCE_BIAS_OFFSET + 4] = EXE_BATTLE_TEXT_ADVANCE_BIAS_NEW
     result = bytes(patched)
-    if sum(a != b for a, b in zip(original, result)) != 4:
-        raise AssertionError("Expected exactly four changed EXE bytes: metric threshold + ASCII '-' pair.")
-    changed_ranges = sorted(((EXE_PATCH_OFFSET, 4), (EXE_ASCII_HYPHEN_OFFSET, 2)))
+    if sum(a != b for a, b in zip(original, result)) != 5:
+        raise AssertionError("Expected five changed EXE bytes across metric threshold, ASCII '-' mapping and battle descriptor bias.")
+    changed_ranges = sorted(((EXE_PATCH_OFFSET, 4), (EXE_ASCII_HYPHEN_OFFSET, 2), (EXE_BATTLE_TEXT_ADVANCE_BIAS_OFFSET, 4)))
     cursor = 0
     for offset, size in changed_ranges:
         if result[cursor:offset] != original[cursor:offset]:
             raise AssertionError(f"Unexpected EXE change before offset {offset:#x}.")
         cursor = offset + size
     if result[cursor:] != original[cursor:]:
-        raise AssertionError("EXE bytes outside the metric instruction and ASCII '-' pair changed.")
+        raise AssertionError("EXE bytes outside the three verified patch ranges changed.")
     return result
 
 
@@ -659,7 +678,7 @@ def main():
     print(f"ASCII space: lookup 658 -> GID 437; configured width {marker_widths[' ']} px; blank bitmap copied from BMP row 6 / column 0.")
     print(f"Custom ASCII '-' uses lookup 677 -> GID 35 (configured width {marker_widths['-']} px); em dash uses 679 -> GID 14 (configured width {marker_widths['—']} px).")
     print("Original Latin metrics preserved; untouched indices 280..751 default to 12.")
-    print("EXE: metric threshold 280 -> 752 and ASCII '-' remap 81 7C -> 84 B2 (4 bytes total).")
+    print("EXE: metric threshold 280 -> 752; ASCII '-' remap 81 7C -> 84 B2; battle-map ID5 descriptor +0x2A set to 1 (one extra X pixel).")
     try:
         shutil.copytree(workdir, outdir)
         (outdir / "resources/0005.bin").write_bytes(patched_id5)

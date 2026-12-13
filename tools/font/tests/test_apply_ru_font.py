@@ -338,34 +338,52 @@ class ProportionalRussianFontTests(unittest.TestCase):
 
         self.assertEqual((glyph_count, metric_count, lookup_count), (21, 22, 1))
 
-    def test_exe_patch_changes_only_the_two_immediate_bytes(self):
-        exe_size = value("EXE_SIZE", "EXPECTED_EXE_SIZE")
-        patch_offset = patcher.EXE_PATCH_OFFSET
-        upper_offset = (
-            patcher.EXE_UPPER_OFFSET
-            if hasattr(patcher, "EXE_UPPER_OFFSET")
-            else patcher.EXE_UPPER_BOUND_OFFSET
-        )
-        old_ins = patcher.EXE_OLD if hasattr(patcher, "EXE_OLD") else patcher.EXE_OLD_INSTRUCTION
-        new_ins = patcher.EXE_NEW if hasattr(patcher, "EXE_NEW") else patcher.EXE_NEW_INSTRUCTION
-        upper_ins = (
-            patcher.EXE_UPPER_EXPECTED
-            if hasattr(patcher, "EXE_UPPER_EXPECTED")
-            else patcher.EXE_UPPER_BOUND_INSTRUCTION
-        )
-        original = bytearray(exe_size)
-        original[patch_offset:patch_offset + 4] = old_ins
-        original[upper_offset:upper_offset + 4] = upper_ins
+    def _make_exe_patch_fixture(self):
+        original = bytearray(patcher.EXE_SIZE)
+        original[patcher.EXE_PATCH_OFFSET:patcher.EXE_PATCH_OFFSET + 4] = patcher.EXE_OLD
+        original[patcher.EXE_UPPER_OFFSET:patcher.EXE_UPPER_OFFSET + 4] = patcher.EXE_UPPER_EXPECTED
         original[patcher.EXE_ASCII_HYPHEN_OFFSET:patcher.EXE_ASCII_HYPHEN_OFFSET + 2] = patcher.EXE_ASCII_HYPHEN_OLD
-        sha_name = "EXE_SHA" if hasattr(patcher, "EXE_SHA") else "EXPECTED_EXE_SHA"
-        with mock.patch.object(patcher, sha_name, sha(original)):
+        original[patcher.EXE_BATTLE_TEXT_ADVANCE_BIAS_LOAD_OFFSET:patcher.EXE_BATTLE_TEXT_ADVANCE_BIAS_LOAD_OFFSET + 4] = patcher.EXE_BATTLE_TEXT_ADVANCE_BIAS_LOAD_EXPECTED
+        original[patcher.EXE_BATTLE_TEXT_SHADOW_STORE_OFFSET:patcher.EXE_BATTLE_TEXT_SHADOW_STORE_OFFSET + 4] = patcher.EXE_BATTLE_TEXT_SHADOW_STORE_EXPECTED
+        original[patcher.EXE_BATTLE_TEXT_ADVANCE_BIAS_OFFSET:patcher.EXE_BATTLE_TEXT_ADVANCE_BIAS_OFFSET + 4] = patcher.EXE_BATTLE_TEXT_ADVANCE_BIAS_OLD
+        return original
+
+    def test_exe_patch_normalizes_battle_map_text_advance_without_touching_other_bytes(self):
+        original = self._make_exe_patch_fixture()
+        with mock.patch.object(patcher, "EXE_SHA", sha(original)):
             patched = patcher.patch_exe(bytes(original))
-        self.assertEqual(patched[patch_offset:patch_offset + 4], new_ins)
+
         self.assertEqual(
-            patched[patcher.EXE_ASCII_HYPHEN_OFFSET:patcher.EXE_ASCII_HYPHEN_OFFSET + 2],
-            bytes.fromhex("84 B2"),
+            patched[patcher.EXE_BATTLE_TEXT_ADVANCE_BIAS_OFFSET:patcher.EXE_BATTLE_TEXT_ADVANCE_BIAS_OFFSET + 4],
+            patcher.EXE_BATTLE_TEXT_ADVANCE_BIAS_NEW,
         )
-        self.assertEqual(sum(a != b for a, b in zip(original, patched)), 4)
+        # Only the third byte of this store instruction changes: $zero -> $a2.
+        self.assertEqual(patched[patcher.EXE_BATTLE_TEXT_ADVANCE_BIAS_OFFSET + 2], 0x86)
+        changed_positions = [i for i, (a, b) in enumerate(zip(original, patched)) if a != b]
+        self.assertEqual(
+            changed_positions,
+            sorted([
+                patcher.EXE_PATCH_OFFSET,
+                patcher.EXE_PATCH_OFFSET + 1,
+                patcher.EXE_ASCII_HYPHEN_OFFSET,
+                patcher.EXE_ASCII_HYPHEN_OFFSET + 1,
+                patcher.EXE_BATTLE_TEXT_ADVANCE_BIAS_OFFSET + 2,
+            ]),
+        )
+        self.assertEqual(patched[patcher.EXE_BATTLE_TEXT_ADVANCE_BIAS_LOAD_OFFSET:patcher.EXE_BATTLE_TEXT_ADVANCE_BIAS_LOAD_OFFSET + 4], patcher.EXE_BATTLE_TEXT_ADVANCE_BIAS_LOAD_EXPECTED)
+        self.assertEqual(patched[patcher.EXE_BATTLE_TEXT_SHADOW_STORE_OFFSET:patcher.EXE_BATTLE_TEXT_SHADOW_STORE_OFFSET + 4], patcher.EXE_BATTLE_TEXT_SHADOW_STORE_EXPECTED)
+
+    def test_exe_patch_refuses_unverified_battle_advance_register_setup(self):
+        for offset, message in (
+            (patcher.EXE_BATTLE_TEXT_ADVANCE_BIAS_LOAD_OFFSET, "Unexpected \\$a2=1 initializer"),
+            (patcher.EXE_BATTLE_TEXT_SHADOW_STORE_OFFSET, "Unexpected shadow-flag store"),
+            (patcher.EXE_BATTLE_TEXT_ADVANCE_BIAS_OFFSET, "Unexpected battle text advance-bias store"),
+        ):
+            original = self._make_exe_patch_fixture()
+            original[offset:offset + 4] = bytes(4)
+            with self.subTest(offset=hex(offset)), mock.patch.object(patcher, "EXE_SHA", sha(original)):
+                with self.assertRaisesRegex(ValueError, message):
+                    patcher.patch_exe(bytes(original))
 
     def test_workdir_validation_detects_mixed_or_modified_resources(self):
         with tempfile.TemporaryDirectory() as tmp:
