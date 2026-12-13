@@ -10305,3 +10305,11 @@ Source: original PS-X EXE SHA-256 c36a188db515e05cbd86a70b61e787276edfdbcc234e57
 - Containing prologue `0x8008DB4C–0x8008DB78` allocates 0x30 bytes and saves RA/s0–s6; selector at state+0x1380 becomes $s20. Callback address lies later and does not execute that prologue.
 - Common epilogue `0x800924EC–0x80092514` restores the frame and returns at 0x80092510.
 - Previous limited inspection of the callback code to around 0x8F800 is not a complete CFG. Continue from 0x8008F40C to shared exit 0x80092510; determine how the active frame/register context is guaranteed.
+
+## 2026-12-13 checkpoint — callback 0x8008F40C direct suffix scanned through common epilogue
+
+- Callback target is an internal entry in function `0x8008DB4C`; direct paths reach the shared tail at `0x8008F3A8` and common epilogue `0x80092510`.
+- Instruction scan across `0x8008F3A8–0x80092514`: 74 direct stores, all to `state+0x1258); no direct CTX+0x2A / displacement +0x1456 write.
+- 141 direct JALs: 140 to read-only `0x80087518`, one to event updater `0x800926C8` at 0x800924E0. No JALR within the suffix; only JR is common epilogue 0x92510.
+- This bounds direct side effects only. Nested 0x926C8 and internal-entry stack/register contract remain open.
+- Next: trace nested update ordering and remaining callback-setter site 0x80077284. Details in technical note.

@@ -454,3 +454,22 @@ A full-range disassembly check shows that the callback pointer `0x8008F40C` is a
 **Correction to scope:** prior callback scans which stopped around `0x8008F800` inspected only part of the containing function. They are not a complete direct-control-flow proof for callback `0x8008F40C`. The current callback's complete containing function must be analyzed through the common epilogue `0x80092510`, while accounting for the internal-entry register/stack contract. Do not treat the prologue at `0x8008DB4C` as executed by the callback itself.
 
 Next: reconstruct the full direct-flow graph from callback entry `0x8008F40C` through the common exit `0x80092510`; classify every call, direct store, and state-dependent branch reachable from this internal entry. Only then bound its possible effects on shared event CTX. No binaries or user assets modified.
+
+## 2026-12-13 direct-effects scan — callback 0x8008F40C connected continuation suffix
+
+Starting from registered internal entry `0x8008F40C`, its direct branch paths can reach the preceding shared tail at `0x8008F3A8` and then continue through the state-selector cases to the common epilogue at `0x80092510`. The relevant inspected suffix is `0x8008F3A8..0x80092514`.
+
+A complete instruction scan of this suffix records:
+
+- **74 direct store instructions** (SW/SH/SB/SWL/SWR). All 74 are stores to displacement `+0x1258` from state-base registers `$18` or `$21`. No direct store in this suffix targets displacement `+0x2A`, `+0x1456`, or any field of the event text context descriptor at `state+0x142C).
+- **141 direct JAL instructions**: 140 call `0x80087518`, the previously verified read-only unit-index search helper; one call at `0x800924E0` targets `0x800926C8`.
+- **No JALR** occurs in this suffix. The only JR is the containing function's common epilogue at `0x80092510`.
+- Direct state stores in this suffix are therefore limited to global `state+0x1258` flag bits. The code performs repeated unit/selector comparisons using state fields such as `+0x1540` and `+0x1554`; those are reads in the inspected suffix.
+
+### What this does and does not establish
+
+**Confirmed for the direct suffix:** no direct write to the event context's glyph bias `CTX+0x2A`; 74 stores are all `state+0x1258); 140 unit-index helper calls and one event-update call are the only direct callees.
+
+**Still open:** the one call to `0x800926C8` enters a separately traced event-update routine which processes commands and can run other event operations. Also unresolved is the stack/register contract that makes internal entry `0x8008F40C` valid when invoked from the base callback dispatcher; do not treat the containing function's prologue as executed by the internal entry. The current result bounds direct suffix writes but is not a whole-program alias proof for every nested path.
+
+Next: prove the 0x926C8 descendant call/order relative to rendering and check the remaining CTX callback registrations/aliases, especially setter site `0x80077284`. Keep actual effective bias conclusions restricted to proven execution order and writers. No binary or font assets changed.

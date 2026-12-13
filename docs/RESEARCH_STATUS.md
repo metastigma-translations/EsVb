@@ -5958,3 +5958,8 @@ The previous open item concerning the writer of `0x8006BCA8` is closed by the or
 
 - `0x8008F40C` is an internal entry in Resource-1 function `0x8008DB4C`, not a standalone function. Prologue at 0x8DB4C saves a 0x30-byte frame; common epilogue at 0x92510 restores it.
 - Earlier partial inspection up to 0x8F800 is incomplete for this callback. Need reconstruct direct-flow and call/store effects through 0x92510 before making any conclusion about event-CTX writers.
+
+## 2026-12-13 callback 0x8008F40C direct suffix result
+
+- Direct-flow suffix `0x8008F3A8–0x80092514`: 74 stores all target state+0x1258; no direct write to shared event CTX+0x2A. 140 calls to read-only 0x80087518, one call to 0x800926C8; no JALR; common JR at 0x92510.
+- This does not close nested 0x926C8 descendants or resolve the internal-entry stack/register contract. Do not claim a whole-program no-writer proof.
