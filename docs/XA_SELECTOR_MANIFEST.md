@@ -4101,3 +4101,13 @@ AND `(G+0x3AB6 & 0x1000) != 0`.
 
 The earlier helper calls at `0x8001A214` and `0x80080F10` are part of the guarded path, but no return-value predicate is observed before the state-35 flag tests.
 
+
+
+### Confirmed fast-return of helper 0x8001A214 on the state-35 path
+
+- `0x8001AF58` calls `0x8001A214` before the `G+0x16E.bit1` and PAD-edge guards.
+- At entry to `0x8001A214`, instructions `0x8001A220–0x8001A230` read `G+0x3AA8`, mask `0x0010), and branch directly to `0x8001A644` when the bit is set.
+- `0x8001A644–0x8001A650` is the function epilogue (restore RA, add back 0x38 to SP, return). It bypasses the rest of `0x8001A214`, including its state/coordinate updates.
+- The later state-35 condition requires exactly that same `G+0x3AA8.bit4` to be set at `0x8001AF88). Thus every execution that passes the current-state bit test for state35 also takes the early-return branch in `0x8001A214`.
+- **Confirmed consequence:** on the successful state-35 path, `0x8001A214` contributes only its entry check and early return; its large body does not run. The subsequent `0x80080F10` accessor still executes.
+

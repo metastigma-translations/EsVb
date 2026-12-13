@@ -9787,3 +9787,11 @@ Local full-original integration was also rerun: one variable-length ID482 string
 - Then current PAD state `G+0x3AA8.bit4` and new-edge `G+0x3AB6.bit12` must both be set to write state35 at 1AFCC.
 - Next: trace O+1C9/+16E bit1 producers; audit 1A214/80F10/77170/77370 side effects on selector/state; count wait-loop refresh passes to get selector parity at the P1 handler.
 
+
+
+## 2026-12-13 handoff — 1A214 is bypassed on successful state-35 transition
+
+- Verified parent `main`: 3458f2a86b3bc3712a8b72b2ed50a7e5ef6706ce.
+- AF04 calls 1A214, whose entry checks `G+0x3AA8.bit4` and branches to epilogue 1A644 when set. The later state35 trigger requires that same bit, so a successful state35 route always fast-returns from 1A214. Its main body is not executed. 80F10 still follows.
+- Next: analyze resource-1 overlay 77170/77370 (including 774AC) for the transient state8/snapshot restore, then determine whether any calls affect selector or only object/state metadata. Continue parity calculation from initial 12D80 and 19CE8 loop passes.
+

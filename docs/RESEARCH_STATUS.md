@@ -5498,3 +5498,11 @@ The previous open item concerning the writer of `0x8006BCA8` is closed by the or
 - **Open:** semantic labels/lifecycle of O+0x1C9 and global object flag +0x16E bit1, and whether their values allow the branch in the target sequence. No user-facing physical PAD button label inferred.
 - Next: inspect 1A214, 80F10 and 77170/77370 only for side effects on the state/selector; then compute P1 selector parity from actual number of wait-loop refreshes.
 
+
+
+## 2026-12-13 checkpoint — state-35 predicate forces helper 0x8001A214 to fast-return
+
+- **Confirmed:** AF04 calls `0x8001A214` before testing PAD bits. At 1A214 entry, `0x8001A220–0x8001A230` tests `G+0x3AA8 & 0x10`; if set, it branches directly to epilogue 1A644–1A650.
+- The state-35 branch later requires this same bit to be set at 1AF88. Therefore any successful state-35 transition necessarily bypasses the rest of 1A214’s body; it only performs this check and returns. 80F10 still executes afterwards.
+- Next: characterize 77170/77370 effects and the wait-loop toggle parity; avoid re-auditing 1A214’s skipped body.
+
