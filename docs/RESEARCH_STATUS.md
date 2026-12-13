@@ -5671,3 +5671,12 @@ The previous open item concerning the writer of `0x8006BCA8` is closed by the or
 - In the Resource-2 loop, a0=*(record+4)+0x3C and a1=record. For each of five records, the low24 field at [record] is exchanged with low24 at [*(record+4)+0x3C].
 - **Open:** semantic labels for the preserved high-byte flags and the exchanged low24 address/index fields; no material/texture naming is assigned.
 
+
+
+## 2026-12-13 correction — 0x80033DA0 is a linked-list insertion, not a low-24 swap
+
+- **Confirmed exact operation:** for A=[a0], B=[a1], store B'=(B&0xFF000000)|(A&0x00FFFFFF) to [a1], then store A'=(A&0xFF000000)|(a1&0x00FFFFFF) to [a0]. Both high bytes are preserved.
+- This means the old low-24 successor from [a0] is moved into the a1 node, then [a0] is relinked to address a1. It is a link splice/insertion; the previous checkpoint's “low24 fields are exchanged” wording is withdrawn.
+- In Resource-2 loop 0x8006D344, a1 is the current record; a0 is *(record+4)+0x3C. The current record is inserted at that link location. Which exact owner list this represents remains Open.
+- The formulas in prior checkpoint were correct; its operation label and interpretation were not. No tag/texture/material semantics are inferred.
+

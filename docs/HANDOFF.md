@@ -9972,3 +9972,15 @@ Local full-original integration was also rerun: one variable-length ID482 string
 - In the five-record loop, a0=*(record+4)+0x3C and a1=record, so it swaps these two low24 fields per record. Record semantic labels remain Open.
 - Next: trace writers of record+4 pointer fields and the destination word at pointer+0x3C; inspect other 33DA0 callers only where they write the same context. Continue stage0–3 transitions and outer 29B04 return path.
 
+
+
+## 2026-12-13 correction — fix 0x80033DA0 interpretation before tracing record producers
+
+- Verified parent main: bf4571d339abfa8e05c0e4c44b75bb4ab117fe2a.
+- Supersede bf4571d's “low24 swap” wording. 0x80033DA0:
+  - [a1] = ([a1]&0xFF000000) | ([a0]&0x00FFFFFF)
+  - [a0] = ([a0]&0xFF000000) | (a1&0x00FFFFFF)
+- Thus it inserts node a1 at link field a0: a1's link is set to the old successor, then a0 links to a1. High tag/length bytes are preserved.
+- Resource-2 call has a1=record and a0=*(record+4)+0x3C; it inserts the record into the list at that link address. The owning list and pointer-field semantics are still Open.
+- Next: trace writers of record+4 pointer and the node's +0x3C link field; continue 6CF94 stage0–3 and outer 29B04 result handling. Do not call this a two-value swap.
+

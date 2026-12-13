@@ -4185,18 +4185,25 @@ The three direct callees used by the state-35 overlay save/restore path have bee
 
 
 
-#### Confirmed — base helper 0x80033DA0 swaps the low 24 bits of two words
+#### Corrected — base helper 0x80033DA0 inserts a link node; it does not exchange two low-24 fields
 
-The exact callee used by each five-record entry is a bitfield swap, not a bulk copy:
+The MIPS stores at 0x80033DC0 and 0x80033DD8 implement a linked-list insertion. Let A=[a0] and B=[a1] before the call:
 
-- 0x80033DA0 loads word A = [a0] and word B = [a1].
-- It builds new B as (B & 0xFF000000) | (A & 0x00FFFFFF) and stores it at [a1] (instruction sequence 0x80033DB0–0x80033DC0).
-- It then builds new A as (A & 0xFF000000) | (a1 & 0x00FFFFFF) and stores it at [a0] in the delay slot at 0x80033DD8.
-- Thus the low 24-bit fields are exchanged while each destination word's high byte is preserved. The second operand used here is the **address** a1, truncated to 24 bits, not the previous value of [a1].
-- In the Resource-2 five-record loop at 0x8006D344–0x8006D38C, a0 = *(record+4)+0x3C and a1 = record. Therefore, for each of the five records, helper 0x80033DA0 exchanges:
-  - low24([record]) with low24(*(record+4)+0x3C);
-  - while preserving high8([record]) and high8(*(record+4)+0x3C).
-- **Open semantics:** the high-byte flags and low-24 pointer/address roles of these two words are not yet named. The operation is confirmed at bit level; do not describe it as a texture/colour/material swap without consumer evidence.
+- 0x80033DB0–0x80033DC0 computes and stores at [a1]:
+  B' = (B & 0xFF000000) | (A & 0x00FFFFFF).
+  The word at a1 keeps its own top byte and receives the old low-24 link from [a0].
+- 0x80033DC4–0x80033DD8 computes and stores at [a0]:
+  A' = (A & 0xFF000000) | (a1 & 0x00FFFFFF).
+  The word at a0 keeps its own top byte and now links to the a1 address truncated to 24 bits.
+- Therefore the high 8-bit tag/length field of each word is preserved. The low-24 link of the a1 node is set to the previous successor, then the a0 link is redirected to a1. This is a link splice / insertion, not a swap of two stored low-24 values.
+
+#### Resource-2 five-record use
+
+- At 0x8006D344–0x8006D38C, a0 = *(record+4)+0x3C and a1 = record.
+- For each of the five 0x28-stride records:
+  - the destination word at *(record+4)+0x3C receives the previous low-24 link from [record], with its original high byte preserved;
+  - [record] receives the low-24 address of the record itself, with its original high byte preserved.
+- Thus each record is inserted at the link field identified by its +4 pointer plus 0x3C. The exact owning list and record semantic labels remain **Open** until the producer and consumer of those pointer fields are traced.
 
 #### Confirmed — Resource-2 setup initializes a five-record 0x28-stride context list
 
