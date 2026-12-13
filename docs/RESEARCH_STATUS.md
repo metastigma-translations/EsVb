@@ -6110,3 +6110,12 @@ Reason: ADDIU sign-extends the low 16-bit immediate. Function prologues/epilogue
 - 0x80076FD4 returns at 0x80077168; its direct callees are 0x80033ED0, 0x80033DA0, 0x80033DE0, 0x80033DA0 and 0x80016448.
 - 0x80077170 is a separate function with a new prologue; the call to 0x800774AC at 0x80077214 belongs to that next per-slot setup/producer routine, not callback 76FD4.
 - Retract earlier statements that 76FD4 calls 774AC or that this callback has a CTX-related 774AC descendant. Its bounded callback body has no CP932/event interpreter or CTX+0x2A write. See technical note.
+
+
+## 2026-12-14 Resource120 real glyph advance resolved statically
+
+- **Confirmed:** Resource120 event strings flow through `0x800942F8 → 0x800201D4 → 0x8001F1CC → 0x8001EDF4` using the shared descriptor `global_state+0x142C`.
+- **Confirmed:** ordinary-glyph X increment is `ID5_metric[lookup] + s16[CTX+0x2A]`. In the current patched EXE, `0x8001942C` stores 1 into this field at the two verified shared-context callsites; therefore the step is the configured ID5 metric byte plus exactly one pixel. This does not alter CSV widths or glyph artwork.
+- **Confirmed:** setter `0x800786BC` registers `0x80077B68`, not `0x80087B68`. The real callback calls the ID7 ASCII renderer `0x80081060`, whose independent cursor step is six pixels; it is not the Resource120/ID5 CP932 advance path.
+- ASCII space/LF handling and the 12-pixel wrap guard remain separate from ordinary-glyph advance.
+- **Open boundary:** static mechanism and initializer value are proven; a live `CTX+0x2A` sample during a specific combat message still requires an emulator/runtime trace. Full address-level evidence and callback retraction are in `docs/RESOURCE120_MESSAGE_BLOCK_ANALYSIS_2026-12-13.md`. Analysis only; no executable or user font/translation assets changed.
