@@ -9694,3 +9694,14 @@ Local full-original integration was also rerun: one variable-length ID482 string
 - The dedicated hash-pinned font builder edits one nibble at offset 0x320+y*128+x//2 and validates every pixel outside approved target glyph cells. This is the correct data model for HUD-font edits, not generic TIM indices import.
 - No edit was run; preserve the user's no-unapproved-glyph-change constraint. Original EPICA and glyph assets remain unchanged.
 
+
+
+## 2026-12-13 handoff — queued LoadImage polling branch and bank-1 TPAGE overlap
+
+- Verified parent `main`: 89aab130d1b8087ee58fd69ee228e5ef41d2a882.
+- New confirmed conditional writer: queued ID9/ID10 callback path is `0x80013560 → 0x80031348 → 0x80032F10 → 0x800331C0 → 0x80032940`. Relative SPs: C−0xE8, C−0x108, C−0x130, C−0x150, C−0x180.
+- If final handler 0x32940 sees `*(0x8005C37C)&0x400 == 0` at 0x80032A40, it calls 0x336E0 → 0x41F10. In this queued frame 41F10 SP=C−0x1C8; 0x80041F28 saves s17 at +0x1C, writing C−0x1AC..C−0x1A9. s17 is the RECT pointer, so bank-1 TPAGE C−0x1AA..C−0x1A9 receives high16(RECT*). The adjacent CBA halfword C−0x1B2..C−0x1B1 is not touched by this store.
+- Direct callback from 0x32F10 without 0x331C0 is shallower (41F10 SP=C−0x1A8) and does not overlap.
+- Queue consumer 0x331C0 waits for bit 0x400 at 0x8005C37C to become set before calling the handler; 0x32940 tests it again. **Open:** can it clear between those tests in this runtime sequence? Also inspect 0x336E0 timeout/error descendants and the actual packet after the optional poll.
+- No P2 TPF/CLUT assignment yet. Continue from this exact status transition / callback branch; do not redo ID9/ID10 loader destination or 42190 callback audits.
+

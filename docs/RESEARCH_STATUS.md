@@ -5407,3 +5407,13 @@ The previous open item concerning the writer of `0x8006BCA8` is closed by the or
 - Dedicated build_battle_ru_atlas.py uses offset 0x320+y*128+x//2 and modifies an individual nibble; it verifies the source SHA and preserves every non-target glyph pixel.
 - **Confirmed workflow boundary:** do not edit the 128×200 TIM indices PNG and import it as a way to patch HUD glyphs. Use the nibble-aware 256×200 path only for an explicitly approved glyph edit. No edit was performed here.
 
+
+
+## 2026-12-13 checkpoint — queued LoadImage wait path can overwrite bank-1 TPAGE via a RECT-pointer save
+
+- **Confirmed:** ID9/ID10 LoadImage chain stack depths are parser 0x13560 SP=C−0xE8, wrapper 0x31348 SP=C−0x108, scheduler 0x32F10 SP=C−0x130, optional queue consumer 0x331C0 SP=C−0x150, final handler 0x32940 SP=C−0x180.
+- On the queued route, if handler 0x32940 sees bit 0x400 clear at 0x8005C37C, it calls 0x336E0 → 0x41F10. The latter SP is C−0x1C8; its prologue store `sw s17,0x1C(sp)` at 0x80041F28 covers C−0x1AC..C−0x1A9, including bank-1 TPAGE C−0x1AA..C−0x1A9. Since s17 is the RECT pointer, the intermediate TPAGE becomes high16(RECT*). The other nearby stores do not cover bank-1 CBA C−0x1B2..C−0x1B1.
+- Direct-submit path without consumer 0x331C0 is shallower: 0x41F10 SP=C−0x1A8, and its saved s17 does not overlap the bank fields.
+- **Open:** the queue consumer waits for the same GPU status bit 0x400 to become set before calling the handler, which then tests it again. It is not yet demonstrated that the bit clears again between those two tests in the relevant runtime sequence. This is a conditional stack-overlap writer, not a proven final TPAGE value.
+- Next: inspect the remainder of 0x336E0's timeout/error path and determine whether any reachable status transition permits the queued handler to take the overlapping 0x41F10 poll branch; then continue final packet selection/submission tracing.
+

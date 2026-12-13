@@ -4004,3 +4004,40 @@ Resource-1's `lh(*(O+0)+0x3A)` reads **input descriptor D+0x3A**, not a parent-o
 The exhaustive map census across all 56 boot descriptor rows confirms nonempty cell codes `0..6,8..11` (0xFF is empty; code 7 absent) and actual D+0x3A outputs 0/1/2/3 with counts 10,890 / 3,558 / 759 / 297. Values 2 and 3 are present in actual source maps. See `docs/SEQ_MAP_CELL_D3A_AUDIT_2026-12-10.md` and tool `tools/japanese/scan_map_cell_codes.py`.
 
 This closes the producer and static value-domain questions, not the semantic labels of 0..3 or the runtime coordinate selection path. Keep D+0x3A distinct from state arrays, resource-1 object fields at +0x14EE, and the unrelated structure that stores to +0x3A through global base 0x800665B8.
+
+
+## 2026-12-13 checkpoint — queued LoadImage polling can overlap the bank-1 TPAGE word
+
+### Confirmed stack and callback path
+
+Use the existing anchor **C**: SP immediately before the boot call `0x80019050 → 0x80019B7C`. On the conditional ID9/ID10 startup reload path, the current object loader has SP `C−0xB0) at `0x80016E6C`.
+
+For an ID9/ID10 descriptor passed to the image parser:
+
+| Function | Frame | SP relative to C |
+|---|---:|---:|
+| `0x80016E6C` caller | existing | `C−0xB0` |
+| `0x80013560` descriptor parser | `0x38` | `C−0xE8` |
+| `0x80031348` LoadImage wrapper | `0x20` | `C−0x108` |
+| `0x80032F10` scheduler | `0x28` | `C−0x130` |
+| `0x800331C0` queue consumer, if used | `0x20` | `C−0x150` |
+| `0x80032940` final LoadImage handler, queued path | `0x30` | `C−0x180` |
+
+- Parser `0x80013560` constructs RECT #1 at its `sp+0x14` and optional RECT #2 at `sp+0x20`; those pointers are passed unchanged through `0x80031348`.
+- `0x80031348` obtains handler `0x80032940` and scheduler `0x80032F10` from the static table at `0x8005C22C). The scheduler stores callback, RECT pointer and image-data pointer in the queue record when taking its queue branch.
+- The queue branch reaches `0x800331C0` at scheduler instruction `0x80033180`; the consumer calls the stored callback at `0x80033310`. Thus the queued callback enters `0x80032940` with the original RECT pointer in `a0`.
+- At handler instruction `0x80032948`, `s17` is set to that RECT pointer and remains the saved callee-register value while the handler runs.
+
+### Conditional TPAGE alias write
+
+- In the final handler, `0x80032A40` branches around the polling call when bit `0x400` is set in the value read through global pointer slot `0x8005C37C). If the bit is clear, `0x80032A4C` calls `0x800336E0`.
+- `0x800336E0` allocates `0x20) bytes and calls `0x80041F10`; the latter allocates `0x28) bytes. On the queued callback path, `0x80041F10` therefore has SP `C−0x1C8`.
+- At `0x80041F28`, its ordinary callee-save instruction `sw s17,0x1C(sp)` writes four bytes at `C−0x1AC..C−0x1A9`. The bank-1 FT4 TPAGE halfword is at `C−0x1AA..C−0x1A9`; it is exactly the upper halfword of this saved RECT pointer. The intermediate bytes written to TPAGE are therefore `high16(RECT*)`, not an explicitly assigned texture-page value.
+- In the same `0x80041F10` frame, the other nearby stores are `sw v0,0x10(sp)` at `C−0x1B8..C−0x1B5`, `sw s16,0x18(sp)` at `C−0x1B0..C−0x1AD`, and `sw ra,0x20(sp)` at `C−0x1A8..C−0x1A5`. None covers bank-1 CBA at `C−0x1B2..C−0x1B1`; this particular overlap writes TPAGE only.
+- **Direct-submit contrast:** when `0x80032F10` calls `0x80032940` directly without going through `0x800331C0`, the corresponding `0x80041F10` SP is `C−0x1A8`; its `sw s17,0x1C(sp)` is at `C−0x18C..C−0x189` and does not overlap either bank-1 field.
+
+### Runtime-condition boundary
+
+- In the current startup setup, `0x80030D20` sets queue mode `0x8005C275=1` and clears the `0x8005C274..0x8005C2F3` state block, including queue indices and optional callback `0x8005C280`. `0x80032F10` takes its queued path when its ring/GPU/callback tests require it; otherwise it can call `0x80032940` directly.
+- Before calling the queued handler, `0x800331C0` polls the same `0x8005C37C` status bit `0x400` and reaches the callback only after the bit is observed set. The final handler tests it again at `0x80032A40`. Therefore the stack-overlap write is a **confirmed conditional code path**, but whether the bit can become clear again between the consumer's poll and the handler's poll in the target startup execution is **Open**.
+- This is not a final P2 texture-state result. Do not assign P2 TPF/CLUT or treat `high16(RECT*)` as an intended TPAGE. The final selected bank and actual packet-at-submission state remain unresolved.
