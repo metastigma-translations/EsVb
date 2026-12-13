@@ -1449,3 +1449,26 @@ Trace only the data producers for the exact fields used by this comparison and i
 Use the already established selected child-record pointer and caller dataflow; do not redo context/slot creation, `0x800205A8–0x8002077C), or `0x1456` scans.
 
 No executable, Resource-1, EPICA, text, translation, font BMP, atlas, or user metrics file was modified.
+
+
+## 2026-12-14 event-object +0x12 progress cursor — parser glyph count is accumulated and bounded to a child range
+
+The corrected `0x800201D4` continuation after `jal 0x8001F1CC` gives the exact update rule for event-object+0x12.
+
+- `0x80020494–0x80020498`: loads the current event-object+0x12 into `$v0) and receives the inner parser's ordinary-glyph count in `$v0) from the call result; the count is moved to `$a1).
+- `0x8002049C–0x800204A8`: increments the context-associated count-list index at CTX+0x30 and records the parser glyph count in that list.
+- `0x800204B0–0x800204BC`: increments selected child-record+0x04 by the parser glyph count; clamps it to child-record+0x06 if the accumulated value exceeds that bound.
+- `0x800204DC–0x800204E8`: reads event-object+0x12, adds the ordinary-glyph count, and stores the result back to event-object+0x12.
+- `0x800204F0–0x80020510`: computes the upper bound `child+0x06 + child+0x02). If the new event-object+0x12 is not below this bound, delay-slot store `0x80020510` resets event-object+0x12 to child+0x02.
+
+The same function's first-use path at `0x80020214–0x80020230` initializes event-object+0x12 from child+0x02 when the field is -1. Thus the event-object field is maintained within the half-open range beginning at child+0x02 and ending at child+0x02+child+0x06; parser glyph-count progress advances it, and reaching the upper bound resets it to the range start.
+
+**Confirmed arithmetic, semantic limit:** this is a bounded progress/index cursor updated by the number of ordinary glyphs processed. Do not equate it with pixel X advance or assign a higher-level name (animation frame, page, or line) without tracing the string/child-table producer.
+
+This cursor is separate from the event-object+0x16 countdown:
+- +0x12: initialized from child+0x02, incremented by parser glyph count, wrapped to child+0x02 at child+0x02+child+0x06.
+- +0x16: conditionally loaded from event-object+0x10 when signed `child+0x0E + child+0x12 > event+0x0C`, then decremented while nonzero.
+
+The latter comparison uses **child-record+0x12**, not event-object+0x12; those are different bases and different fields. Preserve that distinction.
+
+No executable or game/user asset was modified.
