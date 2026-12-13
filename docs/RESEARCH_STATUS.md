@@ -5302,3 +5302,12 @@ The previous open item concerning the writer of `0x8006BCA8` is closed by the or
 - Under the nested raw-loader anchor, wrapper SP=C−0x1C8; the single RA store lands at C−0x1B8..C−0x1B5, not on bank-1 CBA/TPAGE C−0x1B2/C−0x1AA. These wrappers do not pass through the raw status byte or global buffer pointer.
 - This closes these two game-code callback wrappers as bank-1 stack writers for the raw-loader path; no claim is made about BIOS implementation internals.
 
+
+
+## 2026-12-13 checkpoint — raw-loader callback slots are cleared before the conditional ID5–12 reload
+
+- **Confirmed order:** conditional 0x80012D80 branch calls 0x80012BE4; inside it, 0x8001464C (at 0x80012CF8) runs before 0x80017070 (at 0x80012D40), which enters 0x80016E6C and loads IDs5–12.
+- 0x8001464C initially calls 0x8003DC20 to register fixed wrappers. It then calls 0x80040C90 at 0x800146CC. That routine unconditionally sets a0=0 before calling setters 0x8003DEB4 (0x80040D10) and 0x8003DEC8 (0x80040D1C), clearing global callback slots 0x8006195C and 0x80061960.
+- Therefore both callback slots are NULL immediately before the 0x80017070 ID5–12 reload phase. 0x8003EA1C's indirect callback branches are guarded by nonzero slot values.
+- **Open:** verify that no later setter in 0x80017070 / 0x80016E6C / nested loader descendants re-installs callbacks. This checkpoint does not assume the NULL values persist beyond the traced point.
+

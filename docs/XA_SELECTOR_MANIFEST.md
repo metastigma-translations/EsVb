@@ -2134,6 +2134,18 @@ This is a demonstrated intermediate memory writer caused by stack-frame overlap,
 - No conclusion about P2 TPF, colour depth, CLUT, or final FT4 packet values follows from this destination fact.
 
 
+
+**Confirmed callback-slot lifetime in the conditional reload path**
+
+- The conditional branch in boot routine 0x80012D80 calls 0x80012BE4 at 0x80012E38. Inside 0x80012BE4, the fixed callback registration through 0x8001464C occurs at 0x80012CF8, before the resource reload helper 0x80017070 at 0x80012D40.
+- Inside 0x8001464C, callback setup first calls 0x8003DC20 at 0x80014658. Later, it calls 0x80040C90 at 0x800146CC with a0=4, a1=0x80063AF8 and a2=0x80.
+- In 0x80040C90, the two setter calls are unconditional on this path:
+  - a0 is explicitly set to zero at 0x80040D00; 0x80040D10 calls 0x8003DEB4, so its delay-slot store writes zero to 0x8006195C.
+  - a0 is explicitly set to zero again at 0x80040D18; 0x80040D1C calls 0x8003DEC8, so its delay-slot store writes zero to 0x80061960.
+- Thus the fixed callback values registered earlier by 0x8003DC20 are cleared again by 0x80040C90 **before** 0x8001464C returns and before 0x80017070 enters the ID5–12 loader phase.
+- The later 0x8003EA1C callback branch is guarded by each global slot being nonzero. At the hand-off from 0x80012BE4 to 0x80017070, both tested slots have just been set to NULL.
+- Confidence boundary: this establishes the values at this exact pre-reload point. Continue checking whether any later setter inside 0x80017070 / 0x80016E6C / nested loader descendants repopulates either slot; do not extend the NULL claim beyond the traced range without checking.
+
 **Correction — callback target address arithmetic and target-body effect (supersedes the preceding target values)**
 
 The preceding note incorrectly added the negative addiu displacement to the high-half literal. The exact MIPS arithmetic is:

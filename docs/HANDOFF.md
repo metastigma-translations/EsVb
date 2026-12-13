@@ -9581,3 +9581,12 @@ Local full-original integration was also rerun: one variable-length ID482 string
 - Raw-loader call-chain anchor: wrapper SP=C−0x1C8; RA save at C−0x1B8..C−0x1B5 does not touch bank-1 CBA/TPAGE C−0x1B2/C−0x1AA.
 - Next: verify no later 0x8003EA1C indirect/global callback writer or other nested raw-loader helper touches bank0/bank1 aliases; then return to LoadImage queue descendants and final bank selector/emission provenance.
 
+
+
+## 2026-12-13 handoff — callback slots cleared before nested resource reload; check for re-registration
+
+- Verified parent main: 1b87427a24a7c01ef27c547a17d4625d163f67c6.
+- Conditional branch 0x80012D80 → 0x80012BE4. In 0x80012BE4, 0x8001464C is called at 0x80012CF8 before 0x80017070 at 0x80012D40.
+- 0x8001464C calls 0x8003DC20 (fixed callback registration), then 0x80040C90 at 0x800146CC. In 0x80040C90, a0=0 is passed to 0x8003DEB4 at 0x80040D10 and to 0x8003DEC8 at 0x80040D1C, clearing slots 0x8006195C and 0x80061960.
+- Both slots are NULL at the immediate pre-ID5–12 reload boundary. Next: scan the exact 0x80017070 → 0x80016E6C → 0x800148FC/0x8001479C descendant graph for any setter/re-registration before each 0x8003EA1C check; then continue LoadImage callbacks and packet-bank provenance.
+
