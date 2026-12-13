@@ -6171,3 +6171,14 @@ Reason: ADDIU sign-extends the low 16-bit immediate. Function prologues/epilogue
 - Other aligned Resource-1 +0x16 stores screened to descriptor `state+0x142C`, graphics/draw records, W_FONT cache records, or generic descriptor child-array records; none is a confirmed event-object+0x16 producer. Full candidate list and address provenance are in `docs/RESOURCE120_MESSAGE_BLOCK_ANALYSIS_2026-12-13.md`.
 - **Bounded conclusion:** within the screened Resource-1 direct stores, no positive-value producer for Resource120 event-object+0x16 is confirmed. Existing decrement/reset in `0x800201D4` and slot-0 zero at `0x80092804` remain the only proven event-object mutations.
 - **Open:** another overlay or indirect pointer alias may still write the field; do not claim global absence. No executable or user assets changed.
+
+
+## 2026-12-14 correction — reclassify candidate +0x16 writes by exact base
+
+- **Retraction:** `0x80092804` is `sh zero,0x16(CTX)` with `CTX=G+0x142C), not a zero initialization of event-object 0 +0x16. Event object 0 is separately `G+0x14AC); its +0x16 is `G+0x14C2). Event object 1 is `G+0x14C4); its +0x16 is `G+0x14DA).
+- **Retraction:** Resource-1 stores `0x8009333C/0x800933F8` use `s1=G+0x122C` from dispatcher `0x80092E5C`; they write the interpreter's +0x16 (`G+0x1242`), not either event object.
+- Resource-3 stores `0x800818E0/0x800818F0/0x80081ACC` use a separately allocated indexed-table root at `0x80086148`; no alias to G/event objects is established.
+- Resource-0 stores `0x80079910/0x80079AB8` use a separate heap-backed 0x28-stride pool rooted at `0x8009FC8C`; callers provide record indexes, not Resource120 event-object pointers.
+- Other Resource-1 and Resource-2 +0x16 candidates inspected here resolve to CTX itself, interpreter state, or local graphics/draw descriptors. Full exact base evidence and retractions are in `docs/RESOURCE120_MESSAGE_BLOCK_ANALYSIS_2026-12-13.md`.
+- **Corrected bounded conclusion:** none of these candidates proves a positive write to event-object+0x16. The earlier claimed setup zero at `0x80092804` is withdrawn; object+0x16 initial value and positive producer remain open. The previously confirmed conditional decrement/clear in `0x800201D4` remains valid.
+- No game/user binaries or assets changed.
