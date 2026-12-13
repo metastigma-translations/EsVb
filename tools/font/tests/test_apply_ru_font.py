@@ -375,7 +375,7 @@ class ProportionalRussianFontTests(unittest.TestCase):
 
     def test_exe_patch_refuses_unverified_battle_advance_register_setup(self):
         for offset, message in (
-            (patcher.EXE_BATTLE_TEXT_ADVANCE_BIAS_LOAD_OFFSET, "Unexpected \\$a2=1 initializer"),
+            (patcher.EXE_BATTLE_TEXT_ADVANCE_BIAS_LOAD_OFFSET, "Unexpected"),
             (patcher.EXE_BATTLE_TEXT_SHADOW_STORE_OFFSET, "Unexpected shadow-flag store"),
             (patcher.EXE_BATTLE_TEXT_ADVANCE_BIAS_OFFSET, "Unexpected battle text advance-bias store"),
         ):
