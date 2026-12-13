@@ -4182,6 +4182,19 @@ The three direct callees used by the state-35 overlay save/restore path have bee
 - The consumer's early exit at `0x800331E4` (GPU status bit `0x10000000` already set) bypasses the mask. Thus actual masking is state-dependent, not unconditional for every call.
 - **Boundary:** static code proves the mask stores/restores and the callback call occurs inside the protected region. It does not prove which queue callback is pending in the exact state-35 pass or how long the queue consumer remains masked in a target run.
 
+#### Confirmed instruction ordering — 0x800345F0 is a non-atomic selector read/modify/write
+
+- The helper first reads `0x8006819C` at `0x800345F4` to select the per-selector table entries used for its work.
+- After preparatory calls `0x800318CC` (`0x80034628`) and `0x80031004(1)` (`0x80034630`), it reads the selector **again** at `0x80034660`.
+- At `0x8003466C`, it computes `new_selector = (current_selector < 1)`. The store to `0x8006819C` is the delay-slot instruction at `0x80034678) of `jal 0x80034570` at `0x80034674). The value is therefore committed only after the second read and immediately before the callee begins.
+- The already-established Timer-2 callback `0x80013B18` invokes this exact same helper `0x800345F0`. There is no lock around the second read/store pair in the helper itself. The pre-store callees `0x800318CC` / `0x80031004` and their statically resolved helpers `0x800321BC), `0x8003244C), `0x800324E4), `0x8003257C), `0x80033D04), and `0x80032DFC` have no direct `0x800422AC` or COP0 Status write in their bodies. (The later `0x80031700 → 0x80032F10 → 0x800331C0` path may mask IRQs, but it begins after the selector store.)
+- **Inferred race outcomes if Timer-2 IRQ is serviced while ABC remains 1:**
+  1. **Before the mainline second read at 0x80034660:** the callback can toggle first; the mainline then reads the callback's new value and toggles it again. The final selector can return to the original value.
+  2. **After the mainline second read but before delay-slot store at 0x80034678:** the callback can toggle from the old value, then the mainline commits its stale pre-interrupt complement. The callback's selector write is overwritten; the final selector reflects only one net toggle from the original value.
+  3. **After the mainline store at 0x80034678:** the callback reads the already-toggled selector and toggles it again. The final selector can return to the original value.
+- Therefore the previous simplified statement that an IRQ before/after the mainline branch yields only a fixed one-or-two-toggle parity is **superseded**. The final selector depends on the exact interruption point inside the non-atomic helper, not just the number of callback entries.
+- **Open:** whether Timer-2 actually pre-empts in any of these unmasked intervals on the target path, and whether the two pre-store helper calls have any runtime-selected indirect behavior beyond the statically traced targets. Do not assign a final selector value from static call counts alone.
+
 ### Confirmed — selector-toggle helper contains a nested, bounded I_MASK critical section
 
 - In `0x800345F0`, the selector value is written at `0x80034678` (delay slot of `jal 0x80034570` at `0x80034674)). It then calls `0x80034460` at `0x8003467C` before returning.

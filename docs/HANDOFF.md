@@ -9880,3 +9880,13 @@ Local full-original integration was also rerun: one variable-length ID482 string
 - This is another bounded critical section inside `0x800345F0)'s graphics chain. It does not cover the full toggle helper; after consumer return the Timer-2 IRQ can again be serviced before ABC clears at 0x80012DF4.
 - Next: trace the callback and exact caller path for the two queue records that can be pending here; then test whether the ABC interval is actually interruptible in all target-state branches. Do not recalculate already-saved 32-call timer.
 
+
+
+## 2026-12-13 handoff — selector toggle is a non-atomic read/modify/write under Timer-2 re-entry
+
+- Verified parent `main`: c25c6ae19a3f4fdb016b2706cab977985c7ff784.
+- `0x800345F0` performs a second selector load at 0x80034660; computes complement at 0x8003466C; stores in delay slot 0x80034678. It calls `0x800318CC`/ `0x80031004(1)` before that read; the statically resolved helpers show no direct I_MASK or COP0 Status writes. The nested GPU queue masking happens after the store through 34570/34460 → 31700 → 32F10/331C0.
+- Timer-2 callback 13B18 calls the same 345F0 helper. If IRQ arrives before the second read, mainline reads the callback's new selector and toggles again; if it arrives after read/before store, mainline may overwrite the nested callback's selector with stale value; if after store, callback toggles from the new value. The final selector isn't determined by callback count alone.
+- Earlier simple one-or-two parity cases are superseded by this RMW race. Don't assign a fixed final bank until the exact IRQ timing/window is established.
+- Next: (1) audit remaining indirect behavior in 318CC/31004 pre-store calls; (2) establish Timer-2 enabled/active during the 12DB8–12DF4 latch interval; (3) derive the baseline number of 12D80 passes before the successful state-0→35 dispatch, separately from asynchronous callback races.
+

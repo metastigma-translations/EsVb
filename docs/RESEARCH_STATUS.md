@@ -5585,3 +5585,13 @@ The previous open item concerning the writer of `0x8006BCA8` is closed by the or
 - It restores the prior mask at `0x80033378). If the initial status bit is already set, it returns through the early branch without masking.
 - This creates another bounded masked interval within the graphics work called by `0x800345F0); it still does not make the entire selector toggle helper or ABC latch window atomic. Timer-2 service may run after consumer restore and before ABC clear; the exact runtime interleaving is Open.
 
+
+
+## 2026-12-13 checkpoint — selector helper read/modify/write can lose a nested Timer-2 toggle
+
+- **Confirmed:** `0x800345F0` reads selector a second time at `0x80034660`, computes `selector<1` at `0x8003466C`, and commits to `0x8006819C` in the delay slot at `0x80034678). The Timer-2 callback invokes the same helper.
+- Preparatory calls `0x800318CC) and `0x80031004(1)` precede that second read; their statically resolved direct callees do not call I_MASK helper `0x800422AC) or write COP0 Status. The later nested GPU queue path that masks I_MASK begins only after the selector store.
+- **Inferred reentrancy consequences:** if Timer-2 pre-empts before the second read, the mainline can read/toggle the callback's new value; if it pre-empts after that read but before the store, the mainline can overwrite the callback's store with a stale value; if it pre-empts after the store, it toggles the new value again. Thus the last case may produce two net toggles, the first can also produce two sequential toggles (returning to original), and the middle case can lose one update.
+- This supersedes the earlier simplified one-/two-toggle parity description. Exact final selector is runtime-interleaving dependent unless IRQ scheduling/order is proven.
+- Next: verify any indirect/platform callbacks in the pre-store helper sequence, establish Timer-2 active/IRQ-enabled state during the narrow ABC interval, then compute only the non-racy refresh-call baseline. No final parity asserted.
+
