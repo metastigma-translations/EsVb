@@ -2117,6 +2117,38 @@ This is a demonstrated intermediate memory writer caused by stack-frame overlap,
 
 **Next:** establish the runtime conditions/order for the `0x80012D80` branch, then trace nested `0x80016E6C` calls through `0x800148FC` to determine whether nested packet 2 writes FT4 fields at `C−0x1B2/C−0x1AA`.
 
+## 2026-12-13 checkpoint — conditional nested reload ID8 leaves exact intermediate bytes in both FT4 packet banks
+
+**Confirmed conditional path and stack mapping**
+
+- The main preparation path calls `0x80012D80` at boot VA `0x80019BEC` before dispatching state 7. Inside `0x80012D80`, the nested resource reload is taken only when:
+  - `lw(0x80063AA4) == 1`;
+  - `(lhu(0x80063AA8) & 0x010F) == 0x010F`;
+  - `(lhu(0x80063AB6) & 0x0800) != 0`.
+- On that branch: `0x80012D80 → 0x80012BE4 → 0x80017070 → 0x80016E6C`. The latter loads compressed resources 5, 6, 7 and 8 through `0x800148FC`; its ID8 call is at `0x80016FB8`.
+- Relative to anchor C (SP immediately before `0x80019050 → 0x80019B7C`), this nested ID8 loader invocation has SP `C−0x8F8`; its 0x800-byte input buffer is `SP+0x10 = C−0x8E8`.
+- The two previously mapped FT4 banks are still at bank0 CBA/TPAGE `C−0x2F2 / C−0x2EA`, and bank1 `C−0x1B2 / C−0x1AA`. Relative to this nested ID8 input buffer, those four addresses are buffer offsets `0x5F6`, `0x5FE`, `0x736`, and `0x73E`.
+
+**Confirmed ID8 input-buffer contents at the end of its final read/decode**
+
+- Original EPICA directory entry ID8: stored payload offset `0x92800`, stored size `0x32E8`.
+- Loader `0x800148FC` reads full `0x800)-byte chunks into the same local input buffer while more than `0x800) bytes remain, then performs one final partial read. For `0x32E8), six full chunks are followed by a final `0x2E8)-byte read.
+- The final partial read overwrites buffer offsets `0x000–0x2E7`; it does not clear the remaining tail. Therefore offsets `0x5F6`, `0x5FE`, `0x736`, and `0x73E` retain bytes from the preceding full chunk, which was stored-resource range `0x2800–0x2FFF).
+- Exact bytes from the original EPICA ID8 payload:
+  - resource offset `0x2DF6` / absolute EPICA offset `0x955F6`: `99 99` → LE16 `0x9999`;
+  - resource offset `0x2DFE` / absolute `0x955FE`: `02 BC` → `0xBC02`;
+  - resource offset `0x2F36` / absolute `0x95736`: `DD 94` → `0x94DD`;
+  - resource offset `0x2F3E` / absolute `0x9573E`: `17 44` → `0x4417`.
+- Thus immediately after ID8's last input read, and still after the decoder because `0x800153C8` reads the input pointer in `a0) while writing decoded bytes to its separate global ring/output state, the intermediate bank fields are:
+  - bank0 CBA=`0x9999`, TPAGE=`0xBC02`;
+  - bank1 CBA=`0x94DD`, TPAGE=`0x4417`.
+
+**Confidence boundary**
+
+- These values are **intermediate contents after the ID8 loader invocation on the conditional branch**, not proven values at state-7 packet emission. The subsequent raw loads of IDs 9–12 in `0x80016E6C`, its trailing setup, the return through `0x80017070), and later preparation calls still need to be checked for writes to the same addresses.
+- This is not a P2 material/CLUT/TPF interpretation. Do not label these residual words as intended texture state.
+- If the three gate conditions are false, this nested ID8 overwrite path is not taken; the prior main-load stack contents remain subject to the other already documented writers.
+
 ## 2026-12-09 checkpoint: resource-3 payload contains a temporary mask of global 0x80063AA8
 
 **Confirmed from static payload bytes:**

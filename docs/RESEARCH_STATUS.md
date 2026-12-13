@@ -5240,3 +5240,15 @@ The previous open item concerning the writer of `0x8006BCA8` is closed by the or
 - IDs 9 and 10 are confirmed raw custom startup-graphics descriptors loaded through `0x8001479C`, not outer-LZSS streams.
 - The remaining 435 resource IDs remain unclassified/open, not presumed raw.
 - This is a documentation reconciliation only; the original resource census is not being repeated.
+
+
+## 2026-12-13 checkpoint — nested conditional ID8 reload overwrites both FT4 banks with intermediate input-buffer tail bytes
+
+- **Conditional call path confirmed:** `0x80019B7C → 0x80012D80`; if the three recorded gate predicates pass, `0x80012D80 → 0x80012BE4 → 0x80017070 → 0x80016E6C). The nested `0x80016E6C` loads ID8 through `0x800148FC` at `0x80016FB8).
+- Nested ID8 loader SP is `C−0x8F8`; input buffer = `C−0x8E8). The bank CBA/TPAGE addresses map to input-buffer offsets bank0 `0x5F6/0x5FE`, bank1 `0x736/0x73E`.
+- Original ID8 stored payload is offset `0x92800), size `0x32E8`: six `0x800)-byte reads, then a final `0x2E8)-byte read. The final partial read leaves the remainder of the input buffer from the preceding full chunk (resource offsets `0x2800–0x2FFF`).
+- At the four aliased offsets the original ID8 bytes are `99 99`, `02 BC`, `DD 94`, `17 44`. Immediately after this load/decode the intermediate bank values are bank0 CBA/TPAGE `0x9999/0xBC02`; bank1 `0x94DD/0x4417`. Decoder `0x800153C8` reads the source pointer and writes output to separate global decode state.
+- **Not final:** raw loads IDs9–12 and trailing setup after ID8, plus later preparation before state-7, have not yet been ruled out as subsequent writers. These values do not identify an intended P2 texture mode.
+- Next: trace stack reach/write footprints of raw loader `0x8001479C` and the remainder of `0x80016E6C → 0x80017070 → 0x80012BE4`; then inspect later setup before the renderer.
+- Overall progress remains 75.5% / VAB-SEQ 70.8%; no denominator change.
+

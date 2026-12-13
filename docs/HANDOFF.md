@@ -9508,3 +9508,15 @@ Local full-original integration was also rerun: one variable-length ID482 string
 - Current compression inventory (supersedes historical summaries): 73 external LZSS + 192 internal = 265 confirmed LZSS IDs; IDs9/10 are raw; 435 IDs remain open/unclassified. Do not re-scan.
 - Exact next actions: (1) audit post-0x80017D3C setup and nested 0x80012D80 stack writes at both banks' fields; (2) establish selector 0x8006819C at state-7 P2 packet emission; (3) follow the selected packet through final submission.
 - Aggregate remains 75.5%; VAB/SEQ 70.8%. No binary, resource, tool, glyph, font, atlas, or translation changes.
+
+
+## 2026-12-13 handoff — continue after nested ID8 intermediate bank overwrite
+
+- Verified parent `main`: 84152610452280e43de119153bd3a8054b0ffdca.
+- Conditional path: `0x80019B7C → 0x80012D80` (three gate conditions) → `0x80012BE4 → 0x80017070 → 0x80016E6C`; nested ID8 is loaded at `0x80016FB8` via `0x800148FC`.
+- Nested loader SP=C−0x8F8; input buffer=C−0x8E8. Bank0 CBA/TPAGE map to offsets 0x5F6/0x5FE; bank1 to 0x736/0x73E.
+- Original ID8 payload: EPICA offset 0x92800, stored length 0x32E8; six full 0x800 reads then final 0x2E8 read. The four buffer locations survive in the tail from the preceding full chunk (resource offsets 0x2DF6/0x2DFE/0x2F36/0x2F3E) with bytes 99 99 / 02 BC / DD 94 / 17 44.
+- Intermediate post-ID8 values: bank0 CBA/TPAGE=0x9999/0xBC02; bank1=0x94DD/0x4417. These are **not final render-time values**. Subsequent raw IDs9–12, 16E6C tail, 17070/12BE4 return path and the later main setup remain to be checked.
+- Next exact task: inspect stack writes and maximum nested frames of raw loader 0x8001479C plus 0x80013560 parser for IDs9–12, then 17070/12BE4 follow-up and the post-loader preparation to the dispatcher.
+- Do not repeat P0/P1 structure, P2 decode census, root 4bpp/CLUT proof, or the container classification scan. No binary/tool/font/glyph/atlas/translation changes.
+
