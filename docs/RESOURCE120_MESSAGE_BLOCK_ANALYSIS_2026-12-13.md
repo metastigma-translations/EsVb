@@ -1060,3 +1060,51 @@ The previous callback summary incorrectly included the call to 0x800774AC in the
 This also corrects the earlier callback-callgraph summary: 0x80076FD4 direct list is 33ED0, 33DA0, 33DE0, 33DA0, 16448 — without 774AC.
 
 No game binary, EPICA resources, text, translations, font BMP, atlas, metrics CSV or executable was modified.
+
+
+## 2026-12-14 static advance resolution — Resource120 CP932 messages versus the ID7 callback
+
+### Confirmed: the actual per-glyph X step
+
+The already-proven Resource120 dataflow and the ID5 cursor update now join at one concrete field:
+
+- Event-bank resolver `0x800942F8` stores the selected block+3 CP932 pointer in event slot+0.
+- Setup `0x800927B8` stores the same shared descriptor pointer `CTX = *(0x80066628)+0x142C` in event slot+4. Both event slots use this descriptor.
+- Resource-1 text update `0x80093E5C → 0x800201D4 → 0x8001F1CC` passes that string and descriptor to the CP932 parser. Ordinary characters reach `0x8001EDF4`.
+- At `0x8001EDF4`, `0x8001F078` reads signed halfword `CTX+0x2A`; `0x8001F080` adds it to the selected metric; `0x8001F084` adds that sum to current X at `CTX+0x18`; `0x8001F08C` stores the new X.
+
+For an ordinary glyph, therefore:
+
+`new_X = old_X + ID5_metric[lookup] + s16[CTX+0x2A]`
+
+The metric is the unsigned byte addressed by the active ID5 descriptor's +0x08 table pointer plus the glyph lookup index. In the current Russian build, the table is at ID5 offset `0xD418`; the EXE threshold patch makes indices 0–751 use this table. Russian custom lookup ranges 564–596 and 612–644, and the custom punctuation marker range 658–679, are inside that range. Their configured metric byte is selected from the ID5 table populated from the metrics CSV.
+
+### Confirmed: what the battle descriptor patch contributes
+
+The two direct callers of `0x8001942C`, at `0x80017940` and `0x800188EC`, pass the actual shared descriptor `CTX = global_state+0x142C`. Within the initializer, `0x80019474` sets `$a2=1`; the current patch changes the store at `0x800194B0` from `sh $zero,0x2A($a0)` to `sh $a2,0x2A($a0)`.
+
+Consequently, after this initializer in the current patched executable, the ordinary CP932 glyph step is:
+
+`new_X = old_X + ID5_metric[lookup] + 1`
+
+That is exactly one additional X pixel per ordinary glyph. It does not change `advance_px` in the user's CSV, the glyph bitmap, or the ID5 metric byte. It adds a descriptor-level cursor bias after the table lookup. In the unmodified executable the same initializer stored zero, so the step was just the metric byte.
+
+The parser's ASCII space and line-feed branches remain special cases and do not use this ordinary-glyph formula. The 12-pixel line-wrap/draw-cell guard is also separate from the pen increment.
+
+### Confirmed: corrected callback is not an input to this ID5 advance
+
+The setter at `0x800786BC` constructs callback target `0x80077B68`, not `0x80087B68` (the low `ADDIU` immediate is sign-extended). The actual callback consumes the registered user-data buffer from the caller's stack and calls Resource-7 renderer `0x80081060` at `0x80077CB0`. That renderer emits ID7 ASCII sprites and advances its own cursor by six pixels per visible character.
+
+This is a distinct rendering path:
+- callback `0x80077B68 → 0x80081060`: ID7 ASCII sprite rendering, fixed six-pixel cursor step;
+- event message `0x800942F8 → 0x800201D4 → 0x8001F1CC → 0x8001EDF4`: ID5 proportional CP932 rendering, metric-table byte plus descriptor bias.
+
+The registered callback body does not call the ID5 parser/glyph helper and has no direct store to the shared descriptor bias or its X field. Its six-pixel ASCII step is therefore not added to, nor substituted for, the Resource120 CP932 glyph step. The previous analysis of `0x80087B68` is not applicable to this registered callback; the actual target and the signed-immediate correction above supersede it.
+
+### Evidence boundary
+
+**Confirmed statically:** the Resource120 string uses the shared ID5 descriptor; the per-character cursor update adds the metric-table byte and descriptor bias; the current initializer writes bias 1; and the corrected registered ID7 callback is a separate fixed-six-pixel route.
+
+**Not claimed:** no emulator/runtime register capture was available, so this does not report a live `CTX+0x2A` sample from a particular combat frame. The result is the exact static mechanism and the value installed by the verified initializer, not a claim that every possible unexamined pointer alias in the whole program has been dynamically excluded.
+
+No executable, EPICA resource, text bank, translation, font BMP, glyph map, atlas, or user metrics CSV was modified.
