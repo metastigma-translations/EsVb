@@ -1235,3 +1235,45 @@ The special return status 1 from `0x800201D4` is controlled by a halfword in the
 **Open:** the positive-value producer for Resource120 event-object+0x16 has not been identified, and the field's higher-level semantic name is not assigned. The checked direct caller loop `0x80093CE4` does not write the event object's +0x16; it only calls `0x800201D4`. Do not infer this is a line count, page count, frame delay, or message length until a producer is traced. Preserve the exact instruction-level condition above.
 
 No executable, Resource-1 overlay, EPICA, text, translation, font BMP, atlas, or user metrics data was modified.
+
+
+## 2026-12-14 bounded Resource-1 store-candidate audit — 0x14C4 offset collision excluded
+
+The direct-store candidate scan for the unresolved Resource120 event-object halfword +0x16 found two instructions with immediate +0x14C4, but their base pointer provenance is a different indexed object family.
+
+### Actual event-object addresses
+
+Resource-1 setup/resolver evidence defines the two event objects as:
+- object 0: `G + 0x14AC`, with `G = *(0x80066628)`;
+- object 1: `G + 0x14C4`.
+
+Their respective +0x16 fields are therefore `G+0x14C2` and `G+0x14DA`. The event updater passes these event-object pointers to `0x800201D4`; that routine's direct +0x16 decrement/clear behavior remains the only confirmed mutation contract so far, in addition to the explicit slot-0 zero initialization at `0x80092804`.
+
+### Candidate stores 0x80070444 and 0x80070500 — different object base
+
+Both stores are in Resource-1's large indexed-object command processor beginning at `0x8006F53C`. Its prologue and address construction establish:
+
+- `0x8006F544`: incoming object index is retained in `$fp`.
+- `0x8006F564`: `$s4 = *(0x800A8398)`, a different global pointer slot from the event updater's `*(0x80066628)`.
+- `0x8006F54C–0x8006F590`: computes the indexed object base as `$s1 = $s4 + index*0x23E0 + 0x288`.
+- In the command branches around `0x80070414–0x80070444` and `0x80070450–0x80070500`, the code selects one of two object indices from `$fp` and the command operand, recomputes `$s4 + selected_index*0x23E0 + 0x288`, and stores at that calculated object base +0x14C4. The adjacent stores at +0x14C0 and the paired +0x14C4 value are part of the same indexed-object record.
+- This is not the event-object address formula `G + event_slot*0x18 + 0x14AC`. Matching +0x14C4 as a numeric displacement does not establish pointer aliasing. The computed root, slot stride, and fixed object sub-offset are different.
+
+Related loads at `0x80070CD0`, `0x80070CE0`, `0x80070D10), `0x80070D6C–0x80070DA8` also use this indexed-object base, so they do not supply a Resource120 event-object +0x16 producer either.
+
+### Other direct +0x16 store candidates screened by base construction
+
+The remaining Resource-1 immediate-`+0x16` stores examined in the same aligned scan resolve to other bases:
+- `0x8007A794`, `0x8007AE04`, `0x8007BFAC`, `0x8007C8E4`, `0x8007DD70`, `0x8007EB6C), and `0x8007F550` form the generic shared rendering descriptor at `state+0x142C`; those are descriptor fields, not event-object+0x16.
+- `0x800770C8` writes into a per-item graphics/draw record in callback `0x80076FD4`.
+- `0x8007BBF8` writes a graphics record at the computed `$s0) base.
+- `0x8007C364` writes a descriptor/packet record rooted at `$s1 = $s4+0x42D0`.
+- `0x800860F0` writes a 0x2C-stride draw record; its base is computed from the Resource-1 W_FONT/cache path.
+- `0x800869A8` is in the generic descriptor child-record helper `0x8008690C`; its `a3) is copied from incoming `a1), and the caller xrefs at `0x8006D2D8/0x8006D2F0` pass descriptor `s1 = state+0x240`, not either Resource120 event object.
+- `0x80086C28` compacts 0x40-stride child records through the descriptor child-array pointer at argument `a1+0x38); it is a child-array link-field operation, not a write to event-object+0x16.
+
+**Bounded result:** the aligned Resource-1 stores with immediate +0x16 that were identified do not establish a positive-value write to the Resource120 event-object halfword. The +0x14C4 stores are proven different indexed-object fields; the context/graphics/cache stores have separately established bases. The only confirmed Resource120 event-object +0x16 mutations remain the local decrement/reset in `0x800201D4` and slot-0 setup zero at `0x80092804`.
+
+**Remaining open boundary:** this is a bounded direct-instruction/base-provenance audit of Resource-1 candidates. It does not exclude a write through a pointer alias in another overlay or an indirect helper not yet traced. Do not convert the negative scan into a whole-program no-writer claim.
+
+No executable, Resource-1, EPICA, text, translation, font BMP, atlas, or user metrics data was modified.
