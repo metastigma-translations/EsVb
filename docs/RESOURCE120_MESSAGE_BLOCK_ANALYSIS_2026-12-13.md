@@ -1601,3 +1601,22 @@ The same `0x800201D4` body contains a second, independent event-object countdown
 **Open:** the positive-value producer(s) and higher-level meaning of event-object+0x14 have not been independently established in this checkpoint. The local clear/decrement contract is not enough to call it a frame delay, line delay, or animation timer. Do not combine it with +0x16 in the advance formula.
 
 No executable or game/user asset was modified.
+
+
+## 2026-12-14 first event-block prefix consumer 0x800775CC excluded as event-object countdown writer
+
+The first byte of the three-byte Resource120 block prefix is passed from resolver `0x800943B8–0x800943C0` to Resource-1 helper `0x800775CC`. A bounded direct-body inspection shows this consumer handles graphics upload data, not event-object+0x14/+0x16 state.
+
+- `0x800775D4` preserves incoming a0 as `s1` (the block-data base); incoming a2 is retained as `s3`.
+- `0x800775E4–0x8007761C` loads global state `G=*(0x80066628)`, reads the upload-bank selector at `0x80097638`, and forms a source buffer under `G+0x530B4` with an optional `0x780` bank offset.
+- `0x80077624–0x8007762C` uses the caller-supplied block index to read a BE16 entry from the block data and passes the resulting source address to `0x80015770`.
+- `0x80077630–0x80077634` toggles global selector `0x80097638`.
+- `0x80077640–0x80077670` prepares an image RECT and calls `0x80031348` (LoadImage). The rectangle dimensions are 20×200; destination X is selected between 904 and 924 from incoming `s3`.
+- `0x80077678–0x800776AC` prepares a second, 32×1 rectangle and calls `0x80031348` again, with destination X selected between 896 and 928 and Y=248. This is a separate palette/CLUT-like upload rectangle.
+- The function returns at `0x800776C8`. Its direct stores are stack RECT fields and the global upload selector `0x80097638); it does not form either Resource120 event-object pointer and has no direct store to event-object+0x14/+0x16.
+
+**Bounded exclusion:** the first prefix byte's known consumer is an image/palette upload path. It is not a direct producer of the second event-object countdown field +0x14 (nor +0x16). This does not classify the other two prefix bytes or claim that all descendants of the upload helper are globally state-neutral.
+
+The semantic roles of event-object+0x14 and the remaining prefix bytes remain open. No re-analysis was performed inside `0x800205A8–0x8002077C` or the previously excluded context/slot/prefix paths.
+
+No executable, Resource-1, EPICA, text, translation, font BMP, atlas, or user metrics data was modified.
