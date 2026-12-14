@@ -6407,3 +6407,11 @@ Reason: ADDIU sign-extends the low 16-bit immediate. Function prologues/epilogue
 - **Pointer qualification:** E880's target packet pointer includes a selector-dependent offset `0xB0 + 20*sign16[0x8006819C]`; keep the exact target subpacket role Open. Child+0x12 is proven as the Y value added in this transform, but its positive writer remains Open.
 - **Line step:** CTX+0x28 is initialized to 16; LF increments Y by 16 and resets X to CTX+0x24.
 - **Symptom boundary:** the per-slot 70-packet ring can replace earlier glyphs within one event object, but the two objects' assigned ranges `[0,70)` and `[70,140)` are disjoint. It does not by itself explain erasure across two separate slots. Screenshot/block/slot association remains Inferred. Next trace the per-child clip rectangle writers (+0x18/+0x1C), actual rectangle values and OT ordering for the two visible text rows.
+
+
+## 2026-12-14 Resource120 renderer backend handoff confirmed
+
+- **Confirmed:** `0x80019CE8` builds/links child sprite and area packets via `0x8001E880`, then calls `0x80035250(renderer)` at `0x80019D44`.
+- **Confirmed wrapper:** `0x80035250` passes `renderer+0x10` to `0x80031690`.
+- **Confirmed interface dispatch:** `0x80031690` optionally invokes the global callback at `0x8006C270` when `0x8006C276>=2`, then invokes the method pointer at `[ *(0x8006C26C) + 8 ]` with `a0=object+0x18` and `a1=renderer+0x10`.
+- **Open:** exact runtime method address in object+8 and the low-level GPU/OT transfer. Do not label this dispatch `DrawOTag` without resolving the function pointer.

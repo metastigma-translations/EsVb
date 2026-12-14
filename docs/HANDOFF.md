@@ -10834,3 +10834,12 @@ Do not yet claim the exact screenshot triggers the 70-glyph boundary. Next inspe
 - The per-glyph target inside CTX+0x34 uses a selector-dependent offset `0xB0 + 20*sign16[0x8006819C]`. Do not call it unconditionally the same record's fixed XY fields; exact output subpacket mapping remains open. Child+0x12 is still confirmed as the Y displacement input; positive producer not found.
 - Separate Event120 slot allocations are disjoint `[0,70)` and `[70,140)`. The 70-entry ring wrap can replace earlier glyphs within one long event object, but this alone cannot prove that a distinct top-name slot is overwritten. Screenshot-to-block/slot mapping remains inferred.
 - Next trace all proven writers of child+0x18/+0x1C and recover the draw-area rectangle values for the visible upper and lower text rows; compare their screen bounds and OT order. In parallel, resolve the selector-dependent packet offset before making exact SPRT claims. Analysis only; no binary or user assets changed.
+
+
+## 2026-12-14 checkpoint — Resource120 packet list reaches a runtime renderer interface
+
+- `0x80019CE8` calls `0x8001E880(OT+8, G+0x142C)` to update the Resource120 SPRT/DR_AREA packets, then calls `0x80035250(renderer)` after the updater (`0x80019D24–0x80019D48`).
+- `0x80035250` loads `renderer+0x10` and calls `0x80031690`.
+- `0x80031690` optionally dispatches the global callback at `0x8006C270` with `(0x8001EBDC, renderer+0x10)` when status byte `0x8006C276>=2`; then loads object pointer `*(0x8006C26C)` and calls its method at object+8 with `(object+0x18, renderer+0x10, 0, 0)`.
+- This confirms the transition from Resource120 packet preparation to the renderer backend interface. The actual method pointer is runtime data; no base-EXE direct store/xref was found for the global object slot. Keep `DrawOTag` / DMA submission semantics Open until that method target is resolved.
+- **Next:** identify the runtime initializer/registration for global `0x8006C26C` and its vtable method +8; in parallel, continue the exact writer audit for child+0x12 page Y-offset. No game/user assets changed.

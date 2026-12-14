@@ -2142,3 +2142,24 @@ The Resource120 refresh has now been connected to the base-EXE ordering-table he
 - The direct possible cause to test next is the per-child draw-area packet: identify writers and runtime values of row+0x18/+0x1C, determine which clip rectangle is installed before each child’s packets in OT order, and compare it with the upper-name and lower-message screen bounds. Also map the selector-dependent output subpacket within the `CTX+0x34` buffer before making any more exact SPRT field claims.
 
 No executable, Resource-1 overlay, EPICA data, text/translation, font BMP, atlas, or user graphics were modified.
+
+
+## 2026-12-14 Resource120 OT refresh reaches the renderer backend interface
+
+The Resource120 packet builder is now connected to the next dispatch stage in the base executable. The exact GPU/backend method target remains runtime-indirect.
+
+### Confirmed caller-side sequence
+
+- Base function `0x80019CE8` loads `G = *(0x80066628)` and `renderer = word[G+0x1384]` (`0x80019CF4–0x80019D00`). It calls `0x8001E880` with `a0 = word[renderer+0x04]+8` and `a1 = G+0x142C` (`0x80019D14–0x80019D30`).
+- After the child SPRT and DR_AREA packets are prepared/linked, the same function calls `0x80014A98`, then `0x80012D80`, then `0x80035250(renderer)` (`0x80019D34–0x80019D48`), followed by `0x80013AC4(0)`.
+- `0x80035250` is a thin wrapper: it loads `renderer+0x10` and calls `0x80031690` with that pointer (`0x80035250–0x8003526C`).
+- `0x80031690` first checks the byte at `0x8006C276`. When the value is at least 2, it loads the function pointer at `0x8006C270` and calls it with `(0x8001EBDC, renderer+0x10)` (`0x80031694–0x800316C8`). This optional path is a queued glyph-atlas/update callback; it is not the identified SPRT consumer.
+- The main dispatch then loads the interface object pointer from global `0x8006C26C`, reads the method pointer at object+8, and calls it with `(a0=object+0x18, a1=renderer+0x10, a2=0, a3=0)` (`0x800316CC–0x800316EC`).
+
+### Evidence boundary
+
+**Confirmed:** the Resource120 path links per-child SPRT and DR_AREA packets into the renderer's OT, then invokes a backend/interface method through the object at `0x8006C26C` using the active renderer data at `renderer+0x10`.
+
+**Open:** the runtime value of object+8 (the actual backend method address), the method's exact semantics, and the low-level GPU/OT transfer call. No static direct store to global `0x8006C26C` was located in the base-EXE disassembly, so its runtime constructor/registration path remains to be identified. Do not label `0x80031690` itself as `DrawOTag` or claim it directly submits DMA.
+
+No executable, Resource-1 overlay, EPICA, text, translations, font BMP, atlas, or user graphics were modified.
