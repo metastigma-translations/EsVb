@@ -25,18 +25,21 @@ jobs:
           python tools/japanese/extract_jp_text_tool.py --archive tools/Japanese_Text_Tools_0.4.0.zip --output tools/japanese/jp_text_tool.py
           python tools/japanese/patch_ascii_compat.py
 
-      - name: Verify the two original font BAT files
+      - name: Verify the two root BAT entry points
         shell: bash
         run: |
           set -euo pipefail
           python - <<'PY'
           from pathlib import Path
-          folder = Path("tools/font")
-          bats = sorted(p.name for p in folder.glob("*.bat"))
-          expected = ["APPLY_RU_FONT.bat", "PREPARE_RU_FONT.bat"]
-          if bats != expected:
-              raise SystemExit(f"Expected exactly {expected}, found {bats}")
-          print(f"Exactly two original font BAT files found: {bats}")
+          expected = ["01_UNPACK_AND_DUMP.bat", "02_BUILD_PATCH_REPACK.bat"]
+          root_bats = sorted(p.name for p in Path(".").glob("*.bat"))
+          if root_bats != expected:
+              raise SystemExit(f"Expected exactly {expected} in repository root, found {root_bats}")
+          for name, mode in zip(expected, ("unpack", "build")):
+              content = Path(name).read_text(encoding="utf-8-sig")
+              if f"workflow_two_bat.py {mode}" not in content:
+                  raise SystemExit(f"{name} does not route to workflow mode {mode}")
+          print(f"Exactly two root BAT entry points found: {root_bats}")
           PY
 
       - name: Build verified EPICA texture helper
@@ -157,17 +160,21 @@ jobs:
         with:
           python-version: "3.11"
 
-      - name: Test Windows PREPARE_TOOLS and Japanese marker install
+      - name: Smoke-test both root BAT entry points under CMD
         shell: pwsh
         run: |
-          python tools/japanese/extract_jp_text_tool.py --archive tools/Japanese_Text_Tools_0.4.0.zip --output tools/japanese/jp_text_tool.py
-          $out = & cmd.exe /d /s /c '"tools\japanese\PREPARE_TOOLS.bat" <NUL' 2>&1
-          $code = $LASTEXITCODE
-          $out | ForEach-Object { Write-Host $_ }
-          if ($code -ne 0) { throw "PREPARE_TOOLS.bat failed with exit code $code" }
-          if (!(Test-Path 'tools\japanese\jp_text_tool.py')) { throw 'jp_text_tool.py is missing at its final path' }
-          if ($out -match 'is not recognized|The system cannot find the path specified|Expand-Archive') {
-            throw 'CMD parsed a broken command/path or tried to run an archive extractor'
+          foreach ($name in @('01_UNPACK_AND_DUMP.bat', '02_BUILD_PATCH_REPACK.bat')) {
+            $text = [IO.File]::ReadAllText($name)
+            $text = $text.Replace("`r`n", "`n").Replace("`r", "`n").Replace("`n", "`r`n")
+            [IO.File]::WriteAllText($name, $text, [Text.UTF8Encoding]::new($false))
+            $out = & cmd.exe /d /s /c ('"' + $name + '" <NUL') 2>&1
+            $code = $LASTEXITCODE
+            $joined = ($out | Out-String)
+            if ($joined -match 'is not recognized|The system cannot find the path specified') {
+              throw "$name was parsed as an invalid CMD command"
+            }
+            if ($joined -notmatch 'ERROR:') { throw "$name did not stop at the missing-original-file guard" }
+            Write-Host "$name CMD parse OK (exit=$code)"
           }
 
       - name: Test the two original font BAT files under CMD
