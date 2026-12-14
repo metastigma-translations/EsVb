@@ -1937,3 +1937,43 @@ The preceding base helper `0x800193C0` does reserve two earlier rows with counts
 **Still open:** whether one invocation of `0x800201D4` can emit more glyph packets than the selected row's 70-record capacity before the post-parse cursor-bound check at `0x800204EC–0x80020510` wraps the event-object progress cursor. Also open are the true rendering/submission path and actual clipping/visible rectangle. A possible over-capacity write must be demonstrated by the input length/loop bound and packet-pointer increment, not inferred from the screenshot alone.
 
 No executable, Resource-1 overlay, EPICA, text, translations, font BMP, atlas, or user graphics were modified.
+
+## 2026-12-14 confirmed per-glyph batch / 70-packet ring reuse mechanism
+
+The Resource120 path now connects the text normalizer, glyph packet writer, cursor writeback, and the 70-entry per-row packet allocation. This is the first concrete mechanism that matches a lower text line progressively replacing the upper name in the same event string.
+
+### Normalizer splits ordinary text into short parser batches
+
+In `0x800201D4`, source bytes are normalized into a stack buffer at `sp+0x10` before the CP932 parser call:
+
+- The normalizer's batch flag `$8` starts at zero (`0x800202E0–0x800202F4`).
+- For a two-byte CP932 character, `0x80020328–0x8002033C` sets the batch flag to 1 unless the exact byte pair is `0x81 0x40). The two bytes are copied as one character; the flag causes the normalizer to stop this batch after that character at `0x800203DC–0x80020400`.
+- For single-byte input, printable byte ranges and LF also set the flag through `0x80020358–0x8002037C`. LF (`0x0A`) is copied, and the batch ends after it. The special `#` control sequence has a separate multi-byte copy path and is not generalized here.
+- The normalized batch is terminated at `0x80020400`; the parser is called at `0x8002048C`. There is no comparison against child+0x06 / the 70-packet capacity before this parser call in the inspected `0x800201D4` path.
+
+For ordinary CP932 two-byte glyphs other than the special `0x8140` pair, this means one glyph is normally passed per invocation. LF ends the current batch after the line-feed byte.
+
+### One glyph writes one 0x2C-byte packet
+
+- `0x8001F1CC` increments its returned glyph count once for each ordinary one- or two-byte glyph; LF and ASCII space use their separate paths.
+- `0x8001EDF4` writes the current text X/Y into the packet selected by the manager pointer at `CTX+0x30` (`0x8001EFF0–0x8001F008`), generates the glyph's staging pixels, and advances that packet pointer by `0x2C` bytes (`0x8001F0C0–0x8001F0D0`). Thus each ordinary glyph consumes one record from the shared `CTX+0x34` packet array.
+- The continuing wrapper sets the manager's current packet pointer from `event_object+0x12` as `CTX+0x34 + event_object+0x12*0x2C` before calling the parser (`0x80020444–0x8002046C)).
+
+### The cursor wraps at the 70-packet row boundary after parsing
+
+The Event120 allocator facts in the preceding checkpoint establish that a selected slot owns 70 records. In `0x800201D4`:
+
+- After the parser returns, `0x800204E4–0x800204E8` adds its glyph count to event-object+0x12.
+- Only after that parser call, `0x800204EC–0x80020510` compares the updated index with `child+0x02 + child+0x06`; when it reaches or exceeds the exclusive end, it resets event-object+0x12 to child+0x02.
+- The parser's writes therefore happen before the ring-wrap check. The same row's first packet index is reused after the total progress reaches 70.
+- The wrapper separately writes the resulting text X/Y back to child+0x0C/+0x0E at `0x8002051C` and `0x80020528`. The current pen position is not reset when event-object+0x12 wraps.
+
+### Why this matches the reported visual effect
+
+**Confirmed static mechanism:** a single event string has one 70-packet ring; successive ordinary CP932 glyph batches advance through it; LF ends a batch but does not reset the packet index; after the 70th glyph the next batch resumes at the first packet while the saved text pen retains its later/lower Y.
+
+**Inferred visual consequence:** if the upper speaker/name and lower dialogue are successive lines in the same Event120 text string, once their cumulative ordinary-glyph count exceeds 70, later lower-line glyphs reuse packet slots that previously held the upper name. Those slots now carry the lower line's X/Y and glyph data, so the upper name is progressively replaced/disappears as subsequent glyphs arrive. This is a much stronger match to the user's symptom than the excluded hypothesis of overlap between the two separate Event120 slot ranges; those ranges are disjoint.
+
+The screenshot alone does not establish the exact runtime block ID or count, so do not claim a live capture or the precise glyph at which the first overwrite occurs. The next verification is to map the displayed string's actual encoded glyph count and line boundaries, and then follow the packet records through the screen-facing draw/ordering path. No code change is proposed in this analysis checkpoint.
+
+No executable, Resource-1 overlay, EPICA data, text, translation, font BMP, atlas, or user graphics were modified.

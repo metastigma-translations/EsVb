@@ -6345,3 +6345,11 @@ Reason: ADDIU sign-extends the low 16-bit immediate. Function prologues/epilogue
 - **Confirmed Event120 setup:** Resource-1 `0x800927B8` resets CTX+0x16 to zero at `0x80092804`. Both calls at `0x80092814` and `0x8009289C` pass count 0x46 (70) and the same CTX. Therefore slot 0 gets packet range `[0,70)`; slot 1 gets `[70,140)`.
 - The slots have separate origins (Y=0x13 and Y=0xB4). Their packet-index ranges do not overlap; simple slot-range aliasing cannot explain the lower line erasing the upper name.
 - **Open:** whether one parser invocation can write beyond 70 packet records before the post-parser wrap check; actual visible-screen draw/submit path and clipping. No game/user assets changed.
+
+## 2026-12-14 likely cause of progressive upper-name replacement — 70-packet ring reuse
+
+- **Confirmed normalizer behavior:** `0x800201D4` sets a batch-stop flag for ordinary two-byte CP932 characters other than `0x8140`, and for LF; it calls `0x8001F1CC` after terminating the normalized buffer (`0x80020328–0x80020400`, parser call `0x8002048C`).
+- **Confirmed glyph packet step:** each ordinary glyph writes through the current `CTX+0x30` manager packet pointer, then advances it by 0x2C bytes (`0x8001EDF4`, `0x8001F0C0–0x8001F0D0)). The continuing wrapper selects the packet start from `CTX+0x34 + event-object+0x12*0x2C` before parser invocation (`0x80020444–0x8002046C`).
+- **Confirmed wrap order:** parser writes occur before event-object+0x12 is advanced and compared with `child+0x02 + child+0x06` (`0x800204E4–0x80020510)). At the 70-record limit it resets to the same child's start; child+0x0C/+0x0E text X/Y are then saved separately, so the lower-line pen position persists.
+- **Inferred visual consequence:** if the name and lower dialogue are in one Event120 text block, cumulative glyphs beyond 70 cause later lower-line glyphs to reuse the first packet records that had drawn the name, replacing them with lower-coordinate glyphs. This matches the reported progressive disappearance. It is not yet a runtime/emulator capture.
+- **Next:** verify the actual block's encoded glyph count and line boundaries, then identify the screen-facing display/ordering consumer. No game/user assets changed.

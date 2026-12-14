@@ -10740,3 +10740,22 @@ Trace the per-child packet range fields (+0x02/+0x04), then the ordering-table/d
 ### Conclusion and next step
 
 Simple overlap between the upper-name and lower-message packet allocations is excluded. Next inspect how much normalized source text one `0x800201D4` invocation can submit to `0x8001F1CC`, and whether the 70-record bound is enforced before or only after packet writes. If that path is bounded, continue to the actual GPU display/clip submission for the shared CTX packets. Keep the known user-excluded `0x800205A8–0x8002077C` region closed; no executable or user data changes.
+
+## 2026-12-14 renderer finding — 70-entry glyph ring reuses the upper line's packets
+
+### Confirmed static chain
+
+- Resource120 event text normalizer `0x800201D4` ends ordinary CP932 two-byte batches after one character (except the special `0x8140` pair) and ends a batch after LF. It calls parser `0x8001F1CC` at `0x8002048C`.
+- Each ordinary glyph writes its packet at current manager pointer and advances that pointer by 0x2C bytes (`0x8001EDF4`, `0x8001F0C0–0x8001F0D0)). Before parsing, `0x800201D4` points the manager at `CTX+0x34 + event-object+0x12*0x2C`.
+- After parsing, the glyph count is added to event-object+0x12. Only then does the wrapper compare against `child+0x02+child+0x06` and wrap to child+0x02 at the 70-record boundary (`0x800204E4–0x80020510)).
+- The same wrapper persists the resulting text X/Y into child+0x0C/+0x0E (`0x8002051C/0x80020528)); the pen does not reset with the packet index.
+
+### Inferred explanation of the symptom
+
+If the upper speaker/name and lower dialogue are lines of one Event120 string, they share the same 70-packet ring. After 70 ordinary glyphs, later lower-line glyphs reuse the initial packet slots while the cursor remains at the lower line's Y. This replaces the packet data/coordinates that had drawn the upper name, causing it to disappear progressively. This follows the static dataflow and directly matches the user's description, but it is still an inferred visual explanation until the exact runtime string and GPU draw path are traced.
+
+The two separate event-slot ranges themselves are disjoint ([0,70) and [70,140)); the likely overwrite is the ring reuse within one text string, not cross-slot range aliasing.
+
+### Next
+
+Check the screenshot's actual source block and encoded glyph count/line breaks; then trace the screen-facing display/ordering consumer to verify that reused packets are what the renderer presents. Analysis only; no binary or user art/font assets modified.
