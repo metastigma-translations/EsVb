@@ -2441,3 +2441,19 @@ A line-discrete version can use the existing per-child DR_AREA instead of deleti
 - The selected SPRT copy's screen-Y page mapping must be matched to the DR_AREA's +0xF0 adjustment when buffer selector 0 is active. The current static note proves the area-page adjustment and selector-specific SPRT copy, but not their exact Y-coordinate synchronization.
 - The per-row clip values must be applied only to the two Event120 child rows, not globally in the shared allocator.
 - No EXE, Resource-1 overlay, EPICA, text, font, atlas, BMP, metrics or user graphics were changed. This is a patch design, not a tested binary patch.
+
+
+## 2026-12-14 Resource120 smooth-scroll parameters located in Resource-1 setup
+
+The original archive was re-opened and Resource-1 was extracted from EPICA ID 1 (stored raw at EPICA offset 0x25800; runtime base 0x8006BDB8). The two Event120 slots share these setup constants:
+
+- `0x80092828` is `addiu s2,zero,2`; `0x8009283C` stores that value as slot-0 event-object+0x0E, and `0x800928B8` stores the same value as slot-1 event-object+0x0E.
+- `0x80092838` is `addiu s5,zero,8`; `0x80092840` and `0x800928BC` store that value as event-object+0x10 for slots 0 and 1.
+- The updater `0x800201D4` subtracts event-object+0x0E from child+0x12 and decrements event-object+0x16. If the post-decrement count remains nonzero, it returns before parsing. With parameters 2/8, the established result is eight 2-pixel refreshes. Proposed values 16/1 would produce one 16-pixel displacement; because the countdown reaches zero on that invocation, parser work can resume in the same updater call.
+- Static patch mapping in the original EPICA file: Resource-1 runtime VA `0x80092828` maps to resource-relative `0x26A70` / EPICA absolute `0x4C270` (word `0x24120002`); VA `0x80092838` maps to resource-relative `0x26A80` / EPICA absolute `0x4C280` (word `0x24150008`). Proposed replacement words are `0x24120010` and `0x24150001` respectively. No bytes were changed.
+
+### Important visual boundary
+
+One atomic 16-pixel shift gives these logical baselines: slot 0 `19,35,51,67 → 3,19,35,51`; slot 1 `180,196,212,228 → 164,180,196,212`. This is the requested row movement (row 2 occupies row 1; row 3 occupies row 2). However, the current confirmed Event120 GPU DR_AREA defaults still begin at Y=0, so the former first row at Y=3 is not removed by that full-screen clip alone.
+
+**Still required for the complete fix:** a slot-local, persistent top boundary at the original first-row baseline (slot 0 Y=19; slot 1 Y=180), or another independently proven mask/erase pass. Do not treat the two immediate changes as a complete patch. The Resource-1 callsites at `0x80092880` and `0x800928F8` pass rectangle-like values `(0,19,320,221)` and `(0,180,320,60)` to `0x8002077C`, but their effect is not reinterpreted here because the user-excluded `0x800205A8–0x8002077C` range must remain closed. No EXE, overlay, EPICA, text, font, atlas, BMP, metrics or user graphics changed.

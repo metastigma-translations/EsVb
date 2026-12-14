@@ -10965,3 +10965,11 @@ Find the matching SPRT for this actor-prefix image, but keep the message-panel s
 - Do not change glyph dimensions, font BMP, metrics CSV, or advance. The 70-packet wrap is not the primary explanation for the screenshot's gradual movement.
 - Before implementation, prove that the selected SPRT copy's screen-Y page coordinate matches the DR_AREA +0xF0 page shift and identify a slot-local write site; do not modify the common child allocator globally.
 - Current verified `main` base: `0581feb8ea5872ae0f7d3a4e3b68bfb5ea84d231`. This checkpoint changes documentation only; game/overlay/assets remain untouched.
+
+
+## 2026-12-14 follow-up — atomic scroll parameter locations confirmed, eviction clip still open
+
+- Original EPICA Resource-1 setup uses `0x80092828: addiu s2,zero,2` and `0x80092838: addiu s5,zero,8`; those registers populate both Event120 slots' scroll step and countdown.
+- Proposed values for one whole-line movement are 16 and 1. Original EPICA offsets: `0x4C270` (word `0x24120002`) and `0x4C280` (word `0x24150008`); replacement words would be `0x24120010` and `0x24150001`.
+- This preserves the existing row shift: slot 0 baselines `19,35,51,67 → 3,19,35,51`; slot 1 `180,196,212,228 → 164,180,196,212`.
+- Do not call this complete yet: the current DR_AREA starts at Y=0, so the outgoing row is still inside the full-frame clip. Prove a slot-local top edge at Y=19 / Y=180 or another actual mask before producing the patch. The `0x800205A8–0x8002077C` range remains excluded. No binary/assets changed.

@@ -6508,3 +6508,12 @@ Reason: ADDIU sign-extends the low 16-bit immediate. Function prologues/epilogue
 - **Proposed, not implemented:** make each Event120 child's clip top equal to its initial line Y (slot 0: 19; slot 1: 180), preserving the bottom edge, and replace the 8×2 px animation with one 16 px update (countdown 1, step 16). This moves the speaker row above its clip while moving the first dialogue row onto the clip boundary.
 - **Open before binary patch:** prove selected SPRT-copy Y alignment with the DR_AREA +0xF0 draw-page adjustment; identify a slot-local write site so other users of the shared CTX allocator are unaffected.
 - No executable, overlay or user assets changed.
+
+
+## 2026-12-14 Event120 control values confirmed; atomic movement alone does not evict the old row
+
+- Original Resource-1 setup uses shared `s2=2` (`0x80092828`) and `s5=8` (`0x80092838`) for both Event120 slots. They are stored as per-slot step +0x0E and scroll-count seed +0x10.
+- Candidate timing patch: `s2=16` and `s5=1`. The confirmed updater then subtracts 16 from child+0x12 once and reaches countdown zero, allowing the parser to resume in the same invocation.
+- Original EPICA absolute words: `0x4C270: 0x24120002 → 0x24120010`; `0x4C280: 0x24150008 → 0x24150001`. This is a proposed patch map only; no binary bytes changed.
+- Row positions after one 16px scroll: slot 0 `19,35,51,67 → 3,19,35,51`; slot 1 `180,196,212,228 → 164,180,196,212`.
+- **Not complete yet:** the full-frame DR_AREA starts at Y=0, so the old first row at Y=3 remains inside that clip. Need a verified slot-local top clip/mask at Y=19 / Y=180; do not modify the common child allocator globally or reopen `0x800205A8–0x8002077C`.
