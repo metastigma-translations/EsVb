@@ -10898,3 +10898,23 @@ Trace only proven writes to the actual Resource120 row (CTX+0x38, selected index
 - `0x80031690` invokes method `0x80032F10(callback=0x80032E74, data=renderer+0x10, 0, 0)`. The method maintains a 64-entry queue (`0x8005C39C/0x8005C3A0`, 0x60-byte descriptor stride) and services it through `0x800331C0`.
 - Callback `0x80032E74` configures GP1 at `0x1F801814` with `0x40000002`, DMA2 MADR at `0x1F8010A0` with the OT/list pointer, BCR at `0x1F8010A4` with zero, and CHCR at `0x1F8010A8` with `0x100`.
 - This resolves the static Resource120→OT→backend→DMA2 path. Do not claim a runtime emulator capture; the static instruction chain is sufficient to identify the queue and register programming.
+
+
+## 2026-12-14 primary cause of speaker-name disappearance — whole text row scroll
+
+### Confirmed static mechanism
+
+- Event120 updater `0x800201D4` compares saved pen Y `child+0x0E` plus scroll offset `child+0x12` to event boundary `event+0x0C` (`0x80020254–0x80020264`).
+- Both slots have a 47px threshold relative to their initial Y: slot 0 `0x13→0x42`; slot 1 `0xB4→0xE3`. LF/wrap line step is 16px.
+- When exceeded, event+0x10 is copied to event+0x16; setup value = 8. For each nonzero countdown step, the updater subtracts event+0x0E (=2) from child+0x12 and decrements event+0x16 (`0x8002028C–0x800202AC)). When countdown remains nonzero it returns status 1 before parser/normalizer (`0x800202B4–0x800202B8)).
+- The 2px displacement is consumed by `0x8001E880`, which adds child+0x12 to the Y of every active glyph SPRT in that child row. Therefore the speaker-name glyphs move together with the lower dialogue; they are not overwritten. Eight steps shift the whole text layer up by 16px.
+- Resource120 block 2 confirms speaker + dialogue are one CP932 string. Screenshot-to-block match remains Inferred, but this design explains why a long lower passage moves the already-rendered name too.
+
+### Separate ring mechanism
+
+The 70-packet ring wrap is independent. The supplied screenshot is approximately 60 ordinary glyphs, so ring wrap does not explain the shown gradual movement.
+
+### Next
+
+Find the dialogue-panel/background SPRT and determine its visible top/bottom bounds and OT order relative to the scrolling child. Confirm whether the shifted name leaves the panel or is covered by later-drawn panel geometry. No binary or user art/font changed.
+

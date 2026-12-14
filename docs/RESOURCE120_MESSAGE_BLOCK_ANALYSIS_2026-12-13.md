@@ -2277,3 +2277,36 @@ The preceding checkpoint used incorrect global addresses for the renderer backen
 **Correction:** withdraw the earlier claim that the object+8 backend method target and its global address were unresolved runtime data; the signed-offset correction and original static pointer table resolve them. Keep the hardware interpretation limited to the exact register writes above; do not infer a runtime emulator capture.
 
 No executable, Resource-1 overlay, EPICA, text, translations, font BMP, atlas, or user graphics were modified.
+
+
+## 2026-12-14 confirmed cause of progressive speaker-name disappearance — whole Event120 text layer scrolls
+
+The renderer evidence now joins the Event120 scroll state machine to the selected double-buffered SPRT records. This is the primary static explanation of the reported symptom; it is distinct from the 70-packet ring wrap.
+
+### Trigger and exact scroll amount
+
+- In `0x800201D4`, `$17` is the selected Resource120 child row and `$16` is the selected event object. At `0x80020254–0x80020264`, it compares `s16[child+0x0E] + s16[child+0x12]` against `s16[event+0x0C]`.
+- Slot 0 starts with pen Y `0x13` and threshold `0x42`; slot 1 starts with pen Y `0xB4` and threshold `0xE3`. Both thresholds are exactly 0x2F (47) pixels below their respective initial pen Y. The line step is 16 pixels.
+- If the current pen plus the scroll displacement exceeds the threshold, the routine copies `event+0x10` to `event+0x16` at `0x80020270–0x80020278`. Event setup configures `event+0x10 = 8` and `event+0x0E = 2` for both slots.
+- While `event+0x16` is nonzero, `0x8002028C–0x8002029C` performs `child+0x12 := child+0x12 - event+0x0E`, i.e. a 2-pixel upward shift per `0x800201D4` invocation. It then decrements `event+0x16` at `0x800202A0–0x800202AC`.
+- When the countdown remains nonzero, `0x800201D4` returns status 1 through `0x8002057C` at `0x800202B4–0x800202B8`, before its normalizer and CP932 parser call. A full eight-step scroll therefore shifts the selected child layer upward by 16 pixels (one text line) while temporarily pausing new glyph parsing.
+
+### Why the speaker name moves with the lower dialogue
+
+- The glyph helper `0x8001EDF4` stores each glyph's local X/Y in its packet record. The OT refresh `0x8001E880` iterates all active records of the selected child and adds that child's `+0x10/+0x12` to every glyph's local X/Y before writing the selected buffer's SPRT coordinates.
+- Thus changing child+0x12 does not move only the next glyph or the current lower line. It shifts **every active glyph packet owned by that child row**, including glyphs already rendered earlier in the same string.
+- Original Resource120 block 2 contains speaker name and dialogue as one CP932 string: `帝国兵２\r\n「この村に想機は\r\n　この２機しか無いようです。`. The screenshot-to-block identity is still Inferred, but the speaker and message being in the same source string is confirmed for this block. Consequently, when scrolling is triggered for that child, the speaker glyphs and lower dialogue glyphs share the same displacement.
+- The two per-buffer SPRT copies do not prevent this: `0x8001E880` updates whichever copy is currently selected by `0x8007019C`, using the same updated child+0x12 value. The next buffer pass uses its alternate copy and the same logical scroll displacement.
+
+### Conclusion and distinction from glyph-ring overwrite
+
+**Confirmed mechanism:** after the pen reaches the 47-pixel vertical threshold, Event120 reduces the child row's Y displacement by 2 pixels on each scroll step, for eight steps (16 pixels total); the renderer applies that displacement to every active glyph SPRT in the child.
+
+**Inferred visual consequence:** the speaker/name line moves upward together with the lower dialogue and can leave the dialogue panel's visible area as more lower lines are added. It appears to be erased, but the static code path shows a whole-layer scroll, not a write-over of the name's glyph packets.
+
+The 70-packet ring wrap is a separate mechanism. The supplied screenshot has about 60 visible ordinary glyphs, below the 70-record limit, so ring reuse is not the primary explanation for the described gradual movement. The ring may still matter for very long strings whose ordinary glyph count exceeds 70.
+
+### Remaining renderer task
+
+The per-child DR_AREA defaults to full 320×240, so it is not the 47-pixel dialogue-window clip. Next identify the message-panel/background sprite and establish its visible top/bottom bounds and OT order relative to the scrolling text. That will show exactly where the upward-moving name is covered or leaves the panel. No executable, overlay, EPICA, text, translations, font BMP, atlas, or user graphics changed.
+

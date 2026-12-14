@@ -6455,3 +6455,15 @@ Reason: ADDIU sign-extends the low 16-bit immediate. Function prologues/epilogue
 - **Confirmed DMA callback:** `0x80032E74` writes GP1 command `0x40000002` to `0x1F801814`, source pointer to DMA2 MADR `0x1F8010A0`, clears BCR `0x1F8010A4`, and writes CHCR `0x100` to `0x1F8010A8`.
 - **End-to-end static chain:** Resource120 updater → child SPRT/DR_AREA packets and OT linking → backend queue → callback → GPU/DMA2 register programming. No runtime execution trace is implied.
 - **Retraction:** the previous status that backend target/global remained unresolved and the addresses `0x8006C26C/270/276` are superseded by the corrected static `0x8005C26C/270/276` table/fields.
+
+
+## 2026-12-14 primary renderer cause identified — 47px threshold scrolls all active Event120 glyphs
+
+- **Confirmed trigger:** `0x800201D4` tests `child+0x0E + child+0x12 > event+0x0C` (`0x80020254–0x80020264`). Each slot's threshold is 47 px below its initial text Y: slot0 `0x13→0x42`, slot1 `0xB4→0xE3`. Text line step is 16 px.
+- **Confirmed scroll step:** on threshold, event+0x10 is copied to event+0x16; setup value is 8. While the countdown is nonzero, the updater writes `child+0x12 -= event+0x0E`; event+0x0E is 2. Thus each invocation moves the row upward by 2 px; eight steps yield 16 px total.
+- **Confirmed pause:** with the countdown still nonzero, `0x800201D4` returns status 1 before normalization / parser `0x8001F1CC` (`0x800202A0–0x800202B8`). The renderer still refreshes the active packets, so the movement is presented progressively rather than by rewriting text.
+- **Confirmed layer scope:** `0x8001E880` adds child+0x12 to the local Y of every active glyph SPRT in that child row. Previously rendered speaker/name glyphs move together with the lower dialogue.
+- **Conclusion:** the reported “upper name being erased” is statically explained as a whole-child upward scroll when the lower text advances beyond the 47-pixel threshold, not as the lower line overwriting the name.
+- **Separate mechanism:** 70-packet ring wrap remains real but the supplied screenshot is about 60 ordinary glyphs, below the ring limit; it is not the primary explanation for this effect.
+- **Open:** exact background/dialogue-panel sprite bounds and OT ordering, to identify where the upward-moving name is covered/leaves the panel. No game/user assets changed.
+
