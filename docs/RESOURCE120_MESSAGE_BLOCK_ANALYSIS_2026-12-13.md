@@ -1887,3 +1887,21 @@ The renderer path was re-read from the original base EXE (EXE payload load VA `0
 The screenshot symptom remains: a long lower text line progressively erases or overwrites the upper name line. The next step is to identify the screen-facing textured-quad/display-packet path that consumes the per-glyph records, then compare the destination rectangles and clipping/scissor behaviour for the name and message rows. Do not equate the atlas LoadImage rectangles with screen-space text rectangles.
 
 No executable, Resource-1 overlay, EPICA data, text, translations, font BMP, glyph map, atlas source, or user metrics CSV was modified.
+
+## 2026-12-14 screen-space glyph packet preparation — child+0x10/+0x12 offsets
+
+A renewed read of base-EXE function `0x8001E880` connects the previously unresolved Resource120 child-row fields to the actual per-glyph packet array. This does not identify their positive producers, but it establishes their use in screen-space packet preparation.
+
+- The routine selects the active child row from the array rooted at `CTX+0x38`, using the active-list link and 0x40-byte row stride (`0x8001E93C–0x8001E95C`).
+- It reads child-row `+0x02`, `+0x04), `+0x10), `+0x12), and `+0x14` at `0x8001E960–0x8001E974`. The row's `+0x02` value is converted to a 0x2C-byte packet-array offset; the packet-array base is loaded from `CTX+0x34) at `0x8001E990`.
+- For each active packet, it reads the first two halfwords from the selected 0x2C-byte record and adds child-row `+0x10` to the first coordinate and child-row `+0x12` to the second. It stores the results into packet offsets `+0x08` and `+0x0A` at `0x8001E9D8–0x8001E9F8`. These are the textured-quad XY fields; therefore child+0x10 is an X displacement and child+0x12 is a Y displacement in this pass.
+- A separate store at `0x8001EA3C` writes child+0x14 to packet/layout field +0x12. This is not a write to the child row and must remain distinct from the child+0x12 Y displacement.
+- After packet updates, the routine recomputes the selected child row and handles its callback at `0x8001EA74–0x8001EA90`; its later rectangle helper call is separate from the per-glyph XY writes.
+
+### Relevance to the screenshot symptom
+
+The lower message can affect the upper name only if the two text rows share/overlap packet ranges, their per-row offsets are changed incorrectly, or a later clipping/ordering operation reaches the upper row. The static path proves that child+0x12 participates in each selected row's Y placement; it does not yet prove which runtime producer assigns the offset or whether the name/message rows' packet ranges overlap.
+
+**Still open:** positive producers and actual values for the Resource120 child-row +0x10/+0x12 fields; per-event child+0x02/+0x04 packet-range assignment; and the display-list/ordering-table consumer that submits the prepared textured quads. Do not reopen the user-excluded `0x800205A8–0x8002077C` range.
+
+No executable, overlay, resource, translation, font BMP, atlas source, or user graphics data changed.

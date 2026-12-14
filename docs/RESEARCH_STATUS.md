@@ -6331,3 +6331,10 @@ Reason: ADDIU sign-extends the low 16-bit immediate. Function prologues/epilogue
 - **Confirmed atlas upload:** `0x8001EBDC` is called from `0x80020050` only when `CTX+0x22 == 1`; it flushes dirty glyph strips with LoadImage (`0x80031348`). Atlas cells are 3 VRAM words ×14 rows (12×14 pixels), arranged in columns of 18 indices.
 - **Boundary:** this describes pen movement and glyph-atlas uploads, not the visible screen-space draw rectangle. It does not yet explain why the lower line erases the upper name.
 - **Next:** trace the consumer of the per-glyph packet records and the textured-quad / display-list submission; compare name and message destination geometry and clipping. No game or user assets changed.
+
+## 2026-12-14 screen-space glyph-packet offset use confirmed
+
+- **Confirmed:** `0x8001E880` selects the active Resource120 child row and uses its `+0x02` as a 0x2C-byte offset into the packet array rooted at `CTX+0x34`.
+- **Confirmed:** for each active packet, child-row `+0x10` is added to the packet's first local coordinate and child-row `+0x12` to the second; the results are stored at packet `+0x08/+0x0A` (`0x8001E9D8–0x8001E9F8`). Thus these fields act as X/Y displacements in this packet-preparation pass.
+- **False-store distinction:** `0x8001EA3C` writes child+0x14 to packet/layout +0x12; it is still not a child+0x12 producer.
+- **Open:** positive producer/runtime values for child+0x10/+0x12; non-overlapping ranges for name/message; and the actual GPU ordering-table consumer of these packets. The symptom is not yet explained. Do not reopen `0x800205A8–0x2077C`.
