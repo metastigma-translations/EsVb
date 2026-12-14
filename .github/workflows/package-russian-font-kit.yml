@@ -180,7 +180,7 @@ jobs:
           python-version: "3.11"
 
       - name: Install runtime dependency for workflow smoke test
-        run: python -m pip install Pillow
+        run: py -3 -m pip install Pillow
 
       - name: Smoke-test both root BAT entry points under CMD
         shell: pwsh
