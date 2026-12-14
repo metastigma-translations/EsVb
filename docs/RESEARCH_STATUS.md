@@ -6446,3 +6446,12 @@ Reason: ADDIU sign-extends the low 16-bit immediate. Function prologues/epilogue
 - **Screenshot count:** visible text is approximately 60 packet glyphs (6 name + 32 first line + 22 second line, excluding ordinary spaces/LF). The confirmed 70-packet ring wrap therefore does not explain this screenshot absent extra encoded glyphs not visible. This count is manual, not byte-exact.
 - **Next:** prove exact child+0x12 row writer(s) and selector/page synchronization using CTX+0x38 provenance; then compare selected SPRT XY against E3/E4 page origin. No binary or user asset changes.
 
+
+## 2026-12-14 renderer backend resolved — static vtable method queues GPU DMA2
+
+- **Address correction:** `0x80031690` references global `0x8005C26C` (signed displacement `-0x3D94`), not `0x8006C26C`. The initialized global points to table `0x8005C22C`.
+- **Confirmed static table:** table+0x08 = method `0x80032F10`; table+0x18 = callback `0x80032E74`. `0x80031690` invokes the method with the callback and `renderer+0x10` (`0x800316D0–0x800316EC`).
+- **Confirmed queue:** `0x80032F10` maintains a 64-slot ring (`0x8005C39C/0x8005C3A0`, `&0x3F`) and stores callback/source/extra-argument descriptors at 0x60-byte stride under `0x800668E0`; it dispatches through `0x800331C0`.
+- **Confirmed DMA callback:** `0x80032E74` writes GP1 command `0x40000002` to `0x1F801814`, source pointer to DMA2 MADR `0x1F8010A0`, clears BCR `0x1F8010A4`, and writes CHCR `0x100` to `0x1F8010A8`.
+- **End-to-end static chain:** Resource120 updater → child SPRT/DR_AREA packets and OT linking → backend queue → callback → GPU/DMA2 register programming. No runtime execution trace is implied.
+- **Retraction:** the previous status that backend target/global remained unresolved and the addresses `0x8006C26C/270/276` are superseded by the corrected static `0x8005C26C/270/276` table/fields.

@@ -2251,3 +2251,29 @@ A manual count of the supplied screenshot text gives approximately 60 ordinary p
 
 Find the exact Resource120 child-row writer(s) for child+0x12 and establish whether the value is toggled/synchronized with selector 0x8007019C and the 0xF0 draw-page origin. Use only a proven CTX+0x38 row pointer and index/0x40 stride. Do not reopen the user-excluded 0x800205A8–0x8002077C region or previously excluded false candidates. No game binary, overlay, EPICA data, translation, font BMP, atlas, or user graphics changed.
 
+
+## 2026-12-14 correction — renderer backend vtable resolves statically to GPU DMA2 queue
+
+The preceding checkpoint used incorrect global addresses for the renderer backend because it did not sign-extend the MIPS `ADDIU` displacement. The actual interface globals and the backend method are now resolved from the original EXE.
+
+### Correct static object/table addresses
+
+- In `0x80031690`, `lui $2,0x8006; lw $2,-0x3D94($2)` resolves to global `0x8005C26C`, not `0x8006C26C`. Its initialized word in the original executable is `0x8005C22C`.
+- The static table at `0x8005C22C` contains method pointers. At offset +0x08 it contains `0x80032F10`; at offset +0x18 it contains `0x80032E74`.
+- `0x80031690` loads the table pointer from `0x8005C26C`, obtains `method = word[0x8005C22C+0x08]` and `callback = word[0x8005C22C+0x18]`, then invokes the method as `(a0=callback, a1=renderer+0x10, a2=0, a3=0)` (`0x800316D0–0x800316EC`). Thus neither pointer is unresolved runtime registration data.
+- The separate globals are `0x8005C270 = 0x80030310` (optional diagnostic/formatting callback) and status byte `0x8005C276`; the previous references to `0x8006C270/0x8006C276` are withdrawn.
+
+### Backend method 0x80032F10 and DMA callback 0x80032E74
+
+- `0x80032F10` accepts the callback pointer, renderer/OT data pointer, optional word count and extra argument. It tracks a 64-slot ring using globals `0x8005C39C` (write index) and `0x8005C3A0` (read index); indices wrap with `& 0x3F` (`0x80032F5C–0x80032F78`).
+- It queues callback/source/extra-argument fields in records with 0x60-byte stride under `0x800668E0` (`0x8003305C–0x80033158`), then advances the ring index and invokes queue service `0x800331C0` (`0x8003315C–0x80033184`). If the queue is full, it enters the wait/flush path through `0x800336E0` and `0x800331C0`.
+- The callback pointer supplied by the static table is `0x80032E74`. This routine writes GP1 DMA-direction command `0x40000002` to the register address stored at `0x8005C37C` (initialized to hardware address `0x1F801814`), writes the renderer OT/list pointer to the DMA2 MADR address stored at `0x8005C380` (`0x1F8010A0`), clears BCR through `0x8005C384` (`0x1F8010A4`), and writes control value `0x00000100` through `0x8005C388` (`0x1F8010A8`).
+- Queue service `0x800331C0` checks/dispatches queued entries and invokes the stored callback with its stored pointer/argument. Therefore the Resource120 handoff is not merely a generic software renderer call: the static backend method queues the prepared OT/list and the supplied callback programs the PS1 GPU DMA2 path.
+
+### Resource120 end-to-end rendering chain (static)
+
+`0x80019CE8` → `0x8001E880` (prepare/link Resource120 child SPRTs and DR_AREA) → `0x80035250` → `0x80031690` → static method `0x80032F10` → queue service `0x800331C0` → callback `0x80032E74` → GPU/DMA2 registers `0x1F801814` and `0x1F8010A0/0x1F8010A4/0x1F8010A8`.
+
+**Correction:** withdraw the earlier claim that the object+8 backend method target and its global address were unresolved runtime data; the signed-offset correction and original static pointer table resolve them. Keep the hardware interpretation limited to the exact register writes above; do not infer a runtime emulator capture.
+
+No executable, Resource-1 overlay, EPICA, text, translations, font BMP, atlas, or user graphics were modified.

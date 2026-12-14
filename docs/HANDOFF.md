@@ -10890,3 +10890,11 @@ Manual visible glyph count in the screenshot is approximately 60 (name=6, first 
 
 Trace only proven writes to the actual Resource120 row (CTX+0x38, selected index×0x40) at +0x12. Establish how that Y displacement tracks selector 0x8007019C and the per-page DR_AREA Y origin (+0xF0 for selector 0). Do not reopen 0x800205A8–0x8002077C or previously excluded false candidates. Analysis only; no binary/user assets changed.
 
+
+## 2026-12-14 checkpoint — Resource120 packet OT is connected to static GPU DMA2 backend
+
+- **MIPS address correction:** references using `lui 0x8006` + signed `-0x3D94/-0x3D90/-0x3D8A` resolve to globals `0x8005C26C/0x8005C270/0x8005C276`, not `0x8006C26C/270/276`.
+- Original EXE data at `0x8005C26C` contains pointer `0x8005C22C`; that static table contains method pointer `0x80032F10` at +0x08 and callback `0x80032E74` at +0x18.
+- `0x80031690` invokes method `0x80032F10(callback=0x80032E74, data=renderer+0x10, 0, 0)`. The method maintains a 64-entry queue (`0x8005C39C/0x8005C3A0`, 0x60-byte descriptor stride) and services it through `0x800331C0`.
+- Callback `0x80032E74` configures GP1 at `0x1F801814` with `0x40000002`, DMA2 MADR at `0x1F8010A0` with the OT/list pointer, BCR at `0x1F8010A4` with zero, and CHCR at `0x1F8010A8` with `0x100`.
+- This resolves the static Resource120→OT→backend→DMA2 path. Do not claim a runtime emulator capture; the static instruction chain is sufficient to identify the queue and register programming.
