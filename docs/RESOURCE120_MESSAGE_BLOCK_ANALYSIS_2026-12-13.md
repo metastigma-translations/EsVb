@@ -2310,3 +2310,33 @@ The 70-packet ring wrap is a separate mechanism. The supplied screenshot has abo
 
 The per-child DR_AREA defaults to full 320×240, so it is not the 47-pixel dialogue-window clip. Next identify the message-panel/background sprite and establish its visible top/bottom bounds and OT order relative to the scrolling text. That will show exactly where the upward-moving name is covered or leaves the panel. No executable, overlay, EPICA, text, translations, font BMP, atlas, or user graphics changed.
 
+
+## 2026-12-14 CP932 line pitch and 320-pixel wrap boundary complete the scroll geometry
+
+The context initializer `0x8001942C` provides the two remaining constants needed to relate the scroll trigger to normal text wrapping.
+
+### Exact context fields
+
+- Resource120 calls the initializer with `a1=0`, `a2=0` at base call sites `0x80017940` and `0x800188EC`.
+- `0x80019478` stores incoming `a1` into `CTX+0x24`, so the left text margin is 0.
+- `0x80019480` adds `0x140` to the same incoming `a1`; `0x80019484` stores it to `CTX+0x14`, and `0x800194A8` stores it to `CTX+0x26`. Thus the right wrap boundary `CTX+0x26` is 320 pixels.
+- `0x800194AC` loads literal `0x10`; `0x800194B0` stores it to `CTX+0x28`. The explicit LF and automatic-wrap paths both add this field to Y, so line pitch is 16 pixels.
+- The same initializer sets `CTX+0x12=0x140` (320-pixel width) and `CTX+0x14=0xF0` (240-pixel height), matching the 320×240 DR_AREA dimensions copied into each selected child row.
+
+### Numeric relation to the Event120 scroll threshold
+
+- Slot 0 starts at Y=19 and has threshold 66. With 16-pixel line pitch its row positions are 19, 35, 51, 67; the fourth line crosses the threshold because 67 > 66.
+- Slot 1 starts at Y=180 and has threshold 227. Its positions are 180, 196, 212, 228; again the fourth line crosses because 228 > 227.
+- Therefore both slots allow three 16-pixel lines before the fourth line triggers the 47-pixel scroll threshold.
+- A long line also triggers the same transition if its X coordinate crosses the 320-pixel boundary and the `0x8001EDF4` automatic-wrap guard advances Y by another 16 pixels.
+- Each scroll cycle applies eight 2-pixel reductions to child+0x12, for 16 pixels of upward movement in total, while parser execution is gated by event+0x16.
+
+### Stronger visual explanation
+
+**Confirmed static geometry:** 320-pixel line boundary; 16-pixel line pitch; three initial text lines fit before the fourth line crosses the 47-pixel threshold; each scroll countdown shifts every active sprite in the child by 16 pixels upward.
+
+**Inferred screenshot behavior:** when the lower line is long enough to auto-wrap to a fourth line (or the dialogue otherwise reaches the fourth row), the text layer scrolls upward. The speaker name moves with the lower dialogue: from Y=19 to Y=3 after one scroll cycle, then to Y=-13 after a second. At that point its SPRTs lie above the visible frame and are clipped, while later dialogue remains near the bottom of the text area. This is a direct geometric explanation for the progressive disappearance; no per-character erase operation is needed.
+
+This is static code/dataflow proof of the layout and scroll mechanism, not a runtime emulator trace. The exact Russian encoded block and exact screenshot event slot remain unverified. The independent 70-packet ring reuse remains a separate secondary mechanism.
+
+No executable, Resource-1 overlay, EPICA, text, translations, font BMP, atlas, or user graphics were modified.

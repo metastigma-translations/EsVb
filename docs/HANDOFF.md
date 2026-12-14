@@ -10918,3 +10918,11 @@ The 70-packet ring wrap is independent. The supplied screenshot is approximately
 
 Find the dialogue-panel/background SPRT and determine its visible top/bottom bounds and OT order relative to the scrolling child. Confirm whether the shifted name leaves the panel or is covered by later-drawn panel geometry. No binary or user art/font changed.
 
+
+## 2026-12-14 checkpoint — 320 px wrap / 16 px line pitch prove the fourth-line scroll
+
+- Resource120 initializer callsites pass `a1=0`, `a2=0`. Initializer stores `CTX+0x24=0` (left margin) at `0x80019478`, `CTX+0x26=0x140` (320-pixel right boundary) at `0x800194A8`, and `CTX+0x28=0x10` (16-pixel line pitch) at `0x800194B0`.
+- Slot0: initial Y=19, threshold66; text baselines 19,35,51,67. Slot1: initial Y=180, threshold227; baselines 180,196,212,228. Fourth line exceeds threshold for both slots.
+- A long line wrapping across 320 px advances Y by the same 16 px using the `0x8001FE3C` guard. Once the resulting pen+offset crosses threshold, the existing scroll countdown reduces child+0x12 by 2 px eight times (16 px per cycle), and every active SPRT uses that Y offset.
+- **Primary inferred symptom explanation:** the fourth line or a long lower-line wrap triggers scroll. The whole name+dialogue layer moves upward; name baseline goes 19→3→-13 over two scroll cycles and becomes clipped at the top, while new/lower text stays around the threshold. There is no need for a character-by-character erase routine.
+- Evidence is static; no emulator frame capture and no exact Russian ID120 translated bytes available. Exact screenshot slot/line count remains unverified. Continue with OT bucket ordering / identify background rectangle `0x800763E0` only if it can prove an overlay; otherwise keep it separate from the confirmed scroll geometry.

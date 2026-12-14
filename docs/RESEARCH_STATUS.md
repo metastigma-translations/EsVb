@@ -6467,3 +6467,11 @@ Reason: ADDIU sign-extends the low 16-bit immediate. Function prologues/epilogue
 - **Separate mechanism:** 70-packet ring wrap remains real but the supplied screenshot is about 60 ordinary glyphs, below the ring limit; it is not the primary explanation for this effect.
 - **Open:** exact background/dialogue-panel sprite bounds and OT ordering, to identify where the upward-moving name is covered/leaves the panel. No game/user assets changed.
 
+
+## 2026-12-14 text geometry confirms fourth-line scroll trigger
+
+- **Confirmed context constants:** Resource120 initializer gets `a1=a2=0`; `CTX+0x24=0` (left margin), `CTX+0x26=0x140` (right edge 320), `CTX+0x28=0x10` (line pitch 16 px). Stores are at `0x80019478`, `0x800194A8`, `0x800194B0`.
+- **Confirmed slot arithmetic:** slot 0 starts Y=19, threshold66; slot 1 starts Y=180, threshold227. With pitch16, both produce three non-scrolling line positions and a fourth at Y=67/228, which exceeds threshold by 1 px.
+- **Confirmed wrap interaction:** a long line crossing the 320-pixel `CTX+0x26` boundary triggers the same 16-pixel Y increment through `0x8001FE3C` from the glyph/space wrap path.
+- **Confirmed scroll effect:** each scroll cycle subtracts 2 px eight times from child+0x12; all active SPRTs receive that shared Y displacement. The sprite layer moves upward by 16 px per cycle while text parsing is gated.
+- **Inferred visual result:** a fourth line caused by a long lower row shifts the speaker name from Y=19 to 3, then -13 on the next cycle, clipping it above screen while lower dialogue remains. This is the primary geometric explanation for the symptom, but exact screenshot/runtime slot association is unverified.
