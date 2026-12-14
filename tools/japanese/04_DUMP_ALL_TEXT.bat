@@ -7,13 +7,13 @@ py -3 --version >nul 2>nul
 if errorlevel 1 set "PY=python"
 for %%F in ("tools\epica\unpack_resource_lzss.py" "tools\japanese\dump_lzss_dialogue.py" "tools\japanese\lzss_nested_text.py" "tools\japanese\jp_text_tool.py") do (
   if not exist "%%~F" (
-    echo ERROR: не найден %%~F. Сначала выполни PREPARE_TOOLS.bat.
+    echo ERROR: не найден %%~F. Сначала выполни tools\japanese\PREPARE_TOOLS.bat.
     pause
     exit /b 1
   )
 )
 if not exist "EPICA_work\manifest.json" (
-  echo ERROR: сначала распакуй EPICA.BIN через 02_UNPACK_EPICA.bat.
+  echo ERROR: сначала распакуй EPICA.BIN через tools\epica\02_UNPACK_EPICA.bat.
   pause
   exit /b 1
 )

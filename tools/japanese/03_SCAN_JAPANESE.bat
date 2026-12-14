@@ -6,7 +6,7 @@ set "PY=py -3"
 py -3 --version >nul 2>nul
 if errorlevel 1 set "PY=python"
 if not exist "EPICA_work\manifest.json" (
-  echo ERROR: сначала запусти 02_UNPACK_EPICA.bat.
+  echo ERROR: сначала запусти tools\epica\02_UNPACK_EPICA.bat.
   pause
   exit /b 1
 )

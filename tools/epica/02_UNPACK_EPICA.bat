@@ -38,7 +38,7 @@ echo === Этап 3: каталог 702 ресурсов, 213 TIM и 39 image-se
 %PY% "tools\epica\epica_texture_tool.pyz" prepare --workdir "EPICA_work" --epica-tool "tools\epica\epica_tool.py"
 if errorlevel 1 goto :fail
 echo OK: каталоги созданы в EPICA_work\catalog.
-echo Экспорт текстур и P0/P1/P2 graphics: tools\windows\08_BUILD_TEXTURE_CATALOG.bat
+echo Экспорт текстур и P0/P1/P2 graphics: tools\epica\08_BUILD_TEXTURE_CATALOG.bat
 pause
 exit /b 0
 :missing

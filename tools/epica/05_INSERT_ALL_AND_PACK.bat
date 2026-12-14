@@ -11,12 +11,12 @@ if not exist "EPICA.BIN" (
   goto :fail
 )
 if not exist "EPICA_work\manifest.json" (
-  echo ERROR: нет подготовленного EPICA_work. Сначала выполни 02_UNPACK_EPICA.bat.
+  echo ERROR: нет подготовленного EPICA_work. Сначала выполни tools\epica\02_UNPACK_EPICA.bat.
   goto :fail
 )
 for %%D in (dumps_A dumps_B dumps_C dumps_D_lzss_nested) do (
   if not exist "%%D" (
-    echo ERROR: нет %%D. Сначала выполни 04_DUMP_ALL_TEXT.bat.
+    echo ERROR: нет %%D. Сначала выполни tools\japanese\04_DUMP_ALL_TEXT.bat.
     goto :fail
   )
 )

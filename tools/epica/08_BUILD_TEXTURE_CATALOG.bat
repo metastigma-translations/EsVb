@@ -16,7 +16,7 @@ if not exist "tools\epica\epica_tool.py" (
   exit /b 1
 )
 if not exist "EPICA_work\manifest.json" (
-  echo ERROR: run 02_UNPACK_EPICA.bat first
+  echo ERROR: run tools\epica\02_UNPACK_EPICA.bat first
   pause
   exit /b 1
 )

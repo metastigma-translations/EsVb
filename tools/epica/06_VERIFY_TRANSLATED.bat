@@ -6,7 +6,7 @@ set "PY=py -3"
 py -3 --version >nul 2>nul
 if errorlevel 1 set "PY=python"
 if not exist "EPICA_TRANSLATED.BIN" ( echo ERROR: сначала создай EPICA_TRANSLATED.BIN. & pause & exit /b 1 )
-if not exist "EPICA_work_ABCD\ru_font_merge.json" ( echo ERROR: итоговое дерево не содержит слитый русский ID5. Сначала выполни обновлённый 05_INSERT_ALL_AND_PACK.bat. & pause & exit /b 1 )
+if not exist "EPICA_work_ABCD\ru_font_merge.json" ( echo ERROR: итоговое дерево не содержит слитый русский ID5. Сначала выполни обновлённый tools\epica\05_INSERT_ALL_AND_PACK.bat. & pause & exit /b 1 )
 if not exist "tools\font\merge_ru_font.py" ( echo ERROR: отсутствует tools\font\merge_ru_font.py. & pause & exit /b 1 )
 if not exist "dumps_D_lzss_nested\summary.json" ( echo ERROR: нет D JSON-дампов для проверки результата. & pause & exit /b 1 )
 if exist "EPICA_TRANSLATED_check\manifest.json" ( echo ERROR: EPICA_TRANSLATED_check уже существует. Переименуй старую папку. & pause & exit /b 1 )
