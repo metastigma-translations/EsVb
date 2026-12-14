@@ -20,8 +20,8 @@ TESTS = HERE / "tests"
 FIXTURE_PARTS = [TESTS / "fixture_b64" / f"part{i:02d}.b64" for i in range(5)]
 FIXTURE_SIZE = 8_548
 FIXTURE_SHA256 = "6607ffc6467afa0bf9661f74e3658146c95cd321555dc74ee5b91157b00ed2ab"
-PATCHED_PYZ_SIZE = 18_100
-PATCHED_PYZ_SHA256 = "893d306d74ebf1c9fb3903f6faa9798082843892dff3bbf4a2ada95dfc824829"
+PATCHED_PYZ_SIZE = 18_200
+PATCHED_PYZ_SHA256 = "21831690b6e4f85be4d28a8b167485b72fe9125dff5aed911d51286c6791646a"
 
 
 def decode_parts(paths: list[Path], label: str) -> bytes:
@@ -133,6 +133,36 @@ def patch_catalog_source(source: bytes) -> bytes:
         '        "tim_bpp_counts": dict(Counter(str(t["bpp"]) for t in textures)),\n'
         '        "excluded_nonstandard_tim_candidates": excluded_tim_candidates,\n',
         "catalog TIM exclusion report",
+    )
+
+    replace_once(
+        'def cmd_graphics_import(args: argparse.Namespace) -> int:\n',
+        'def copy_workdir_for_noop_import(workdir: Path, output: Path, message: str) -> int:\n'
+        '    """Preserve the source workdir when an import has no user edits."""\n'
+        '    shutil.copytree(workdir, output)\n'
+        '    print(message)\n'
+        '    print(f"Prepared unchanged workdir: {output}")\n'
+        '    return 0\n\n\n'
+        'def cmd_graphics_import(args: argparse.Namespace) -> int:\n',
+        "no-op import helper",
+    )
+    replace_once(
+        '    if not changed_ids:\n'
+        '        raise ValueError("no edited root CLUT, root tile, or decoded P2 block was found")\n',
+        '    if not changed_ids:\n'
+        '        return copy_workdir_for_noop_import(\n'
+        '            workdir, output, "No P0/P1/P2 or CLUT edits detected; original graphics preserved."\n'
+        '        )\n',
+        "no-op custom graphics import",
+    )
+    replace_once(
+        '    if not changed:\n'
+        '        raise ValueError("no edited image_data.bin, indices.png, or clut_data.bin files were found")\n',
+        '    if not changed:\n'
+        '        return copy_workdir_for_noop_import(\n'
+        '            workdir, output, "No TIM image or CLUT edits detected; original textures preserved."\n'
+        '        )\n',
+        "no-op TIM import",
     )
 
     patched = text.encode("utf-8")

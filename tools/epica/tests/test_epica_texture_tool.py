@@ -163,6 +163,26 @@ class EpicaTextureToolTests(unittest.TestCase):
         self.assertEqual(checked["p2_tiles_internal"][0]["decoded_data"], bytes(tile0))
         self.assertEqual(len(checked["p2_tiles_internal"]), 28)
 
+    def test_noop_import_passthrough_preserves_all_source_files(self):
+        with tempfile.TemporaryDirectory() as temp:
+            source = Path(temp) / "source"
+            output = Path(temp) / "output"
+            (source / "resources").mkdir(parents=True)
+            (source / "resources" / "0001.bin").write_bytes(b"unchanged resource bytes")
+            (source / "manifest.json").write_text("{}\n", encoding="utf-8")
+
+            result = TX.copy_workdir_for_noop_import(source, output, "No edits detected.")
+
+            self.assertEqual(result, 0)
+            self.assertEqual(
+                (output / "resources" / "0001.bin").read_bytes(),
+                b"unchanged resource bytes",
+            )
+            self.assertEqual(
+                (output / "manifest.json").read_text(encoding="utf-8"),
+                "{}\n",
+            )
+
     def test_root_tile_index_png_round_trip(self):
         from PIL import Image
         raw = bytes((i * 37 + 11) & 0xFF for i in range(0x120))
