@@ -1863,3 +1863,27 @@ A fresh bounded read of base-EXE function `0x8001E880` confirms a further consum
 **Still open:** the positive-value producer for Resource120 child+0x12. Existing confirmed writes remain allocator reset `0x8001FED8` and conditional subtraction `0x8002029C`. The user-excluded `0x800205A8–0x8002077C` range remains excluded. Do not treat the matching displacement at `0x8001EA3C` as evidence for the producer.
 
 No game binary, overlay, resource, translation, font, glyph BMP, atlas, or user metrics data was modified.
+
+## 2026-12-14 CP932 glyph-atlas upload geometry and line-feed coordinates
+
+The renderer path was re-read from the original base EXE (EXE payload load VA `0x80010000`, file payload offset `0x800`). This checkpoint separates text-pen coordinates from glyph-atlas VRAM upload geometry.
+
+### CP932 line feed and automatic wrap
+
+- The LF branch in `0x8001F1CC` is at `0x8001F34C–0x8001F364`. It reads current Y from `CTX+0x1A`, adds `CTX+0x28`, resets X to `CTX+0x24), and writes the new Y. The exact effects are `X := CTX+0x24` and `Y := old_Y + CTX+0x28`.
+- Ordinary-glyph output in `0x8001EDF4` separately reads the right-boundary field `CTX+0x26). When nonzero, after updating X it compares `X+12` to that limit; if the next 12-pixel cell crosses the limit, it also sets `X := CTX+0x24` and `Y := old_Y + CTX+0x28` (`0x8001F074–0x8001F0BC`). This is automatic wrapping, distinct from an explicit LF.
+- These branches move the pen only. They do not themselves establish the visible screen clipping or the reason the upper speaker line is erased.
+
+### Glyph bitmap staging and atlas upload
+
+- `0x8001EDF4` selects the glyph bitmap source from the active font descriptor, then expands it into a temporary 4bpp buffer. The conversion loop emits 13 rows of 6 bytes each (`0x8001EF04–0x8001EF3C)); it appends another 6 zero bytes (`0x8001EF40–0x8001EF4C)). The staging-buffer cursor therefore advances by 84 bytes per glyph at `0x8001EF50`.
+- The context's upload helper is `0x8001EBDC). Its caller is `0x80020050) at `0x800201A4), guarded by `CTX+0x22 == 1` (`0x80020194–0x800201A8`).
+- `0x8001EBDC` reads the dirty glyph-range list from the manager at `CTX+0x30), obtains the source buffer through `CTX+0x3C), and calls `0x80031348` (LoadImage) for each calculated strip (`0x8001EC64–0x8001ECE8`).
+- The strip calculation divides the glyph index by 18: the quotient selects the atlas column and the remainder selects the position within that column. Each strip rectangle is 3 VRAM words wide (12 pixels) and 14 pixels high per glyph; it is capped so a single upload does not cross the 18-position column boundary. The source pointer advances by 84 bytes per glyph. Thus the staging cell (12×14 pixels) and the atlas upload rectangle dimensions agree.
+- This is a glyph-atlas/VRAM upload path, not proof of a draw into the visible framebuffer. The atlas layout by itself does not explain the progressive disappearance of the upper speaker/name line.
+
+### Renderer investigation still open
+
+The screenshot symptom remains: a long lower text line progressively erases or overwrites the upper name line. The next step is to identify the screen-facing textured-quad/display-packet path that consumes the per-glyph records, then compare the destination rectangles and clipping/scissor behaviour for the name and message rows. Do not equate the atlas LoadImage rectangles with screen-space text rectangles.
+
+No executable, Resource-1 overlay, EPICA data, text, translations, font BMP, glyph map, atlas source, or user metrics CSV was modified.

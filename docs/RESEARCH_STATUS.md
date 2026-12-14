@@ -6322,3 +6322,12 @@ Reason: ADDIU sign-extends the low 16-bit immediate. Function prologues/epilogue
 - **Confirmed callback edge:** `0x8001E880` reads selected row+0x38 and, when nonzero, calls it with row+0x3C at `0x8001EA90`. Callback write to row+0x12 is not established.
 - **Open:** later positive producer for Resource120 child+0x12. Known row writes remain `0x8001FED8` allocation reset and `0x8002029C` conditional subtraction. Do not reopen `0x800205A8–0x8002077C`.
 - **Task handoff:** park this producer search and start a separate text-renderer investigation for the reported visual symptom: while a long lower text line is drawn, the upper speaker/name line is progressively erased/overwritten. First inspect line-feed Y changes, glyph destination rectangles, per-glyph transfer/clear regions, and the two event-slot draw/update routes. No binary or user asset changed.
+
+## 2026-12-14 CP932 glyph-atlas and LF renderer checkpoint
+
+- **Confirmed LF:** `0x8001F34C–0x8001F364` sets X to `CTX+0x24` and increments Y by `CTX+0x28`.
+- **Confirmed auto-wrap:** `0x8001EDF4) uses `CTX+0x26` as a nonzero right boundary; after the X step, if `X+12` crosses it, X resets to `CTX+0x24` and Y increments by `CTX+0x28`.
+- **Confirmed glyph staging:** `0x8001EDF4` outputs 13×6 bytes plus 6 zero bytes = 84 bytes per glyph; source pointer advances 84.
+- **Confirmed atlas upload:** `0x8001EBDC` is called from `0x80020050` only when `CTX+0x22 == 1`; it flushes dirty glyph strips with LoadImage (`0x80031348`). Atlas cells are 3 VRAM words ×14 rows (12×14 pixels), arranged in columns of 18 indices.
+- **Boundary:** this describes pen movement and glyph-atlas uploads, not the visible screen-space draw rectangle. It does not yet explain why the lower line erases the upper name.
+- **Next:** trace the consumer of the per-glyph packet records and the textured-quad / display-list submission; compare name and message destination geometry and clipping. No game or user assets changed.
