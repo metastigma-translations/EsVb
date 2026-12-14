@@ -16,6 +16,30 @@ EXPECTED_RESOURCE_COUNT = 702
 OVERLAY_FORMAT = "EsVb Russian font overlay"
 MERGE_FORMAT = "EsVb translated EPICA + Russian font merge"
 
+EVENT120_STEP_OFFSET = 0x26A70
+EVENT120_COUNT_OFFSET = 0x26A80
+EVENT120_OLD_INSTRUCTIONS = (
+    (EVENT120_STEP_OFFSET, bytes.fromhex("02001224"), bytes.fromhex("10001224")),
+    (EVENT120_COUNT_OFFSET, bytes.fromhex("08001524"), bytes.fromhex("01001524")),
+)
+
+
+def expected_resource_after_event120_patch(resource_id: int, data: bytes) -> bytes:
+    """Model only the two verified Resource-1 instruction changes in the packed output."""
+    if resource_id != 1:
+        return data
+    patched = bytearray(data)
+    for offset, old, new in EVENT120_OLD_INSTRUCTIONS:
+        current = bytes(patched[offset:offset + 4])
+        if current == old:
+            patched[offset:offset + 4] = new
+        elif current != new:
+            raise ValueError(
+                f"Resource-1 Event120 instruction mismatch at {offset:#x}: "
+                f"{current.hex()} (expected {old.hex()} or {new.hex()})"
+            )
+    return bytes(patched)
+
 
 def sha(data: bytes) -> str:
     return hashlib.sha256(data).hexdigest()
@@ -154,7 +178,9 @@ def merge_font_overlay(
     return report
 
 
-def verify_packed(workdir: Path, checkdir: Path, container_path: Path) -> dict:
+def verify_packed(
+    workdir: Path, checkdir: Path, container_path: Path, event120_atomic_scroll: bool = False
+) -> dict:
     work_manifest = read_json(workdir / "manifest.json")
     check_manifest = read_json(checkdir / "manifest.json")
     if work_manifest.get("format") != "EPICA.BIN resource directory":
@@ -180,7 +206,10 @@ def verify_packed(workdir: Path, checkdir: Path, container_path: Path) -> dict:
         actual_path = checkdir / rel
         if not expected_path.is_file() or not actual_path.is_file():
             raise FileNotFoundError(f"resource {rid}: packed/unpacked resource is missing")
-        if expected_path.read_bytes() != actual_path.read_bytes():
+        expected_bytes = expected_path.read_bytes()
+        if event120_atomic_scroll:
+            expected_bytes = expected_resource_after_event120_patch(rid, expected_bytes)
+        if expected_bytes != actual_path.read_bytes():
             raise ValueError(f"resource {rid}: packed/unpacked bytes differ")
         expected_tail = expected.get("tail_file")
         actual_tail = actual.get("tail_file")
@@ -204,6 +233,7 @@ def verify_packed(workdir: Path, checkdir: Path, container_path: Path) -> dict:
         "verified_resources": EXPECTED_RESOURCE_COUNT,
         "verified_id5_sha256": sha(id5_path.read_bytes()),
         "container_sha256": sha(container_path.read_bytes()),
+        "event120_atomic_scroll_verified": event120_atomic_scroll,
     }
     print(
         f"PASS: {result['verified_resources']}/{result['resource_count']} resources "
@@ -232,7 +262,13 @@ def build_parser() -> argparse.ArgumentParser:
     verify.add_argument("--workdir", required=True)
     verify.add_argument("--checkdir", required=True)
     verify.add_argument("--container", required=True)
-    verify.set_defaults(func=lambda a: verify_packed(Path(a.workdir), Path(a.checkdir), Path(a.container)))
+    verify.add_argument(
+        "--event120-atomic-scroll", action="store_true",
+        help="allow only the two verified Event120 instruction changes in decoded Resource-1",
+    )
+    verify.set_defaults(func=lambda a: verify_packed(
+        Path(a.workdir), Path(a.checkdir), Path(a.container), a.event120_atomic_scroll
+    ))
     return parser
 
 
