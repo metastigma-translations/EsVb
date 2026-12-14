@@ -6475,3 +6475,12 @@ Reason: ADDIU sign-extends the low 16-bit immediate. Function prologues/epilogue
 - **Confirmed wrap interaction:** a long line crossing the 320-pixel `CTX+0x26` boundary triggers the same 16-pixel Y increment through `0x8001FE3C` from the glyph/space wrap path.
 - **Confirmed scroll effect:** each scroll cycle subtracts 2 px eight times from child+0x12; all active SPRTs receive that shared Y displacement. The sprite layer moves upward by 16 px per cycle while text parsing is gated.
 - **Inferred visual result:** a fourth line caused by a long lower row shifts the speaker name from Y=19 to 3, then -13 on the next cycle, clipping it above screen while lower dialogue remains. This is the primary geometric explanation for the symptom, but exact screenshot/runtime slot association is unverified.
+
+
+## 2026-12-14 event-block image asset and reveal-pass distinction
+
+- **Confirmed:** 0x800942F8 → 0x800775CC passes the selected event block's prefix byte 0 as a texture selector for block 2. 0x800775CC resolves an offset through the object's halfword table, prepares the selected image through 0x80015770, then loads a 20×200 image at VRAM X=0x388 (slot 0) or 0x39C (slot 1), Y=0x30, plus a 32×1 CLUT at X=0x380/0x3A0, Y=0xF8. Image source banks are double-buffered at G+0x530B4 / G+0x53834 using global selector 0x80097638.
+- **Open semantic role:** the upload is confirmed but its use as a message panel/portrait/border is not. Find the SPRT with matching UV and CLUT before naming it.
+- **Confirmed unrelated transition:** Resource-1 0x800776D0 is called from 0x80094F28 and 0x80095154. Its ten iterations expand a DR_AREA from centre 32×24 to full 320×240, while building a full-screen semi-transparent RGB 16/16/16 GP0 0x28 polygon and submitting one frame each step. This is a reveal/wipe transition, not the persistent message panel and not the progressive Event120 scroll.
+- **Next:** map the uploaded image's UV/CLUT to the actual SPRT and determine its OT order versus the scrolling text. No game/user assets changed.
+

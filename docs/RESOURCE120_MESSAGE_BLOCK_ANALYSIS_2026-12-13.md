@@ -2340,3 +2340,37 @@ The context initializer `0x8001942C` provides the two remaining constants needed
 This is static code/dataflow proof of the layout and scroll mechanism, not a runtime emulator trace. The exact Russian encoded block and exact screenshot event slot remain unverified. The independent 70-packet ring reuse remains a separate secondary mechanism.
 
 No executable, Resource-1 overlay, EPICA, text, translations, font BMP, atlas, or user graphics were modified.
+
+
+## 2026-12-14 event-block auxiliary image upload and unrelated full-screen reveal routine
+
+### Confirmed prefix-0 image/CLUT upload at 0x800775CC
+
+For the selected block resolved by 0x800942F8, the first opaque prefix byte is passed to 0x800775CC at 0x800943C0. The call arguments are:
+- a0 = *(G + object_index*0x84 + 0x1B4), a1 = block[0], a2 = selected event-slot index; G = *(0x80066628).
+- 0x800775CC indexes a halfword offset table with a1*2, forms a source pointer within the event object's graphics data, and calls 0x80015770 to prepare/copy that image data.
+- It submits a LoadImage rectangle at VRAM (x=0x388 or 0x39C, y=0x30, w=20, h=200). The X choice is based on a2: slot 0 uses 0x388, slot 1 uses 0x39C.
+- It then submits a second LoadImage rectangle for a 32×1 CLUT at (x=0x380 or 0x3A0, y=0xF8, w=32, h=1), again chosen by slot 0/1.
+- The image-source bank is double-buffered through global 0x80097638: the helper selects source base G+0x530B4 or G+0x53834, then toggles the selector.
+
+For Resource120 block 2, the already documented prefix is 00 00 01, so its prefix-0 image selector passed to this loader is zero.
+
+**Evidence boundary:** this confirms an event-block-keyed 20×200 image and a 32-color CLUT upload associated with each event slot. It does not yet identify the image's semantic role (dialogue panel, portrait, border, or another event graphic), nor which screen-space SPRT uses the uploaded UV/CLUT. Do not label it as the dialogue window until that packet-to-texture link is proven.
+
+### 0x800776D0 is a full-screen reveal/wipe pass, not the persistent text panel
+
+Two Resource-1 dialogue/event state functions call 0x800776D0 at 0x80094F28 and 0x80095154 after their display setup calls.
+
+Static geometry inside 0x800776D0:
+- It calls 0x80019C74 to select/reset the render environment, then 0x80076AFC, 0x80019DAC and 0x800763E0 as the per-step renderer update.
+- A ten-iteration loop changes a DR_AREA rectangle from the centre outward: first effective rectangle 32×24 at the centre, then expands by 32 pixels horizontally and 24 vertically while moving the origin 16 pixels left and 12 pixels up each step; the tenth rectangle is 320×240.
+- It builds the DR_AREA E3/E4 packet with 0x80031E60 and inserts it into the renderer OT.
+- It separately builds a GP0 0x28 flat-shaded four-point polygon at render-object +0xAA3C with vertices (0,0), (320,0), (0,240), (320,240), RGB (16,16,16), and the semi-transparency bit set.
+- It builds an associated draw-mode packet at render-object +0xAA54 and submits a complete frame after each of the ten iterations through 0x80035250.
+
+**Confirmed bounded interpretation:** this routine performs a ten-frame expanding full-screen reveal under a semi-transparent dark overlay. Its geometry is a screen transition/wipe, not a persistent dialogue-panel rectangle and not the repeated per-message 2-pixel scroll. Do not attribute the screenshot's lower-line effect to this one-time transition pass.
+
+### Next proof target
+
+Find the SPRT whose UV/CLUT resolves to the event image uploaded by 0x800775CC; compare its screen position and OT insertion order with the scrolling text. This should identify whether the loaded 20×200 resource is the dialogue-window border/background or another event graphic. Do not reopen 0x800205A8–0x8002077C or any previously excluded candidate. No executable, overlay, resource, translation, font BMP, atlas, or user graphics changed.
+

@@ -10926,3 +10926,15 @@ Find the dialogue-panel/background SPRT and determine its visible top/bottom bou
 - A long line wrapping across 320 px advances Y by the same 16 px using the `0x8001FE3C` guard. Once the resulting pen+offset crosses threshold, the existing scroll countdown reduces child+0x12 by 2 px eight times (16 px per cycle), and every active SPRT uses that Y offset.
 - **Primary inferred symptom explanation:** the fourth line or a long lower-line wrap triggers scroll. The whole name+dialogue layer moves upward; name baseline goes 19→3→-13 over two scroll cycles and becomes clipped at the top, while new/lower text stays around the threshold. There is no need for a character-by-character erase routine.
 - Evidence is static; no emulator frame capture and no exact Russian ID120 translated bytes available. Exact screenshot slot/line count remains unverified. Continue with OT bucket ordering / identify background rectangle `0x800763E0` only if it can prove an overlay; otherwise keep it separate from the confirmed scroll geometry.
+
+
+## 2026-12-14 checkpoint — event prefix image asset found; reveal transition excluded
+
+### Confirmed
+- Event resolver 0x800942F8 passes block prefix byte 0 to 0x800775CC with the current event-slot index. The helper resolves an image-source offset from a per-object halfword table, prepares it through 0x80015770 and loads a 20×200 image plus a 32×1 CLUT. Slot 0 destinations: image (0x388,0x30,20,200), CLUT (0x380,0xF8,32,1); slot 1: image (0x39C,0x30,20,200), CLUT (0x3A0,0xF8,32,1). The source buffer alternates between G+0x530B4 and G+0x53834 via global 0x80097638.
+- Resource120 block 2 prefix[0] = 0, so its graphic selector is 0.
+- 0x800776D0 is a ten-frame expanding reveal: DR_AREA grows from centred 32×24 to 320×240, accompanied by a full-screen semi-transparent dark GP0 0x28 polygon (RGB 16/16/16); it submits a frame every iteration. It is not the text-window clip or the per-message scrolling effect.
+
+### Next
+Find the actual SPRT using the just-uploaded UV/CLUT and compare its screen position / OT insertion with the Event120 scroll layer. Its semantic role remains Open. Keep excluded 0x800205A8–0x8002077C closed; no binary or user assets changed.
+
