@@ -200,3 +200,4 @@ jobs:
             }
             Write-Host "$name CMD parse and missing-original guard PASS (exit=$code)"
           }
+          exit 0
