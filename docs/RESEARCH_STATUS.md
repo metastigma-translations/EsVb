@@ -6308,9 +6308,9 @@ Reason: ADDIU sign-extends the low 16-bit immediate. Function prologues/epilogue
 - **Open:** later positive producer for Resource120 child+0x12. No new producer was established by this candidate audit. Full pointer-provenance elimination: docs/RESOURCE120_MESSAGE_BLOCK_ANALYSIS_2026-12-13.md.
 
 
-## 2026-12-14 Resource120 post-allocation initializer audited
+## 2026-12-14 generic CTX row initializer 0x80020050 audited — Resource120 link not proven
 
-- Wrapper 0x8001FFB8 calls allocator 0x8001FE88 and then 0x80020050 with the returned child index and the same CTX.
-- In 0x80020050, $18 is CTX and $17 is proven child-row pointer computed from CTX+0x38 + index*0x40 (0x8002007C–0x8002008C).
-- Stores through this row pointer include +0x04, +0x0C, +0x0E and conditional +0x10. No store through $17 at +0x12 occurs in the function. Wrapper 0x80020028 also routes through 0x80020050 and adds no separate row+0x12 write.
-- **Conclusion:** the standard allocate-then-initialize path preserves the allocator's child+0x12 = 0. Later positive producer remains unresolved; 0x8002029C is still only the known conditional subtract.
+- Wrapper 0x8001FFB8 calls allocator 0x8001FE88 and then generic initializer 0x80020050 with the same context and returned row index.
+- Inside 0x80020050, $18 is the incoming context and $17 is computed from CTX+0x38 + index*0x40 (0x8002007C–0x8002008C). Writes through this row pointer include +0x04, +0x0C, +0x0E and conditional +0x10; no +0x12 store occurs through $17 in this function.
+- **Scope correction:** known callers of 0x8001FFB8 are 0x80019CE4 and 0x8001B0C4. Their arguments have not been proven to be Resource120 CTX=G+0x142C. The known Resource120 allocation calls at 0x800193C0 and 0x80092814/0x8009289C call 0x8001FE88 directly; no follow-up call to 0x80020050 from those specific sites has been demonstrated.
+- **Conclusion:** 0x80020050 is a generic no-+0x12 candidate, not a confirmed post-allocation step for the Resource120 Event slots. Resource120-proven child+0x12 writes remain 0x8001FED8 (allocation reset) and 0x8002029C (conditional subtract). Later positive producer remains unresolved.

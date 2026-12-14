@@ -10671,8 +10671,8 @@ Source: original PS-X EXE SHA-256 c36a188db515e05cbd86a70b61e787276edfdbcc234e57
 - **Next:** continue searching for a later positive write through the exact Resource120 child pointer; matching +0x12 displacement is insufficient. No positive producer confirmed.
 
 
-## 2026-12-14 handoff — standard Resource120 child initializer does not set +0x12
+## 2026-12-14 handoff — generic row initializer audited, Resource120 caller not proven
 
-- Wrapper 0x8001FFB8 calls allocator 0x8001FE88 and then 0x80020050. The initializer receives CTX, selected child index and caller arguments.
-- 0x80020050 proves $18=CTX and $17=CTX+0x38+(index*0x40). Its row writes include +0x04, +0x0C, +0x0E and conditional +0x10; it does not store child+0x12 through $17. The alternate wrapper 0x80020028 calls the same initializer.
-- **Next:** keep the later positive producer for Resource120 child+0x12 open. Standard allocation+initialization leaves the field at the allocator's zero baseline; only the conditional subtract at 0x8002029C is currently proven as a later child+0x12 write. No excluded range or user asset touched.
+- Generic wrapper 0x8001FFB8 calls allocator 0x8001FE88 and then 0x80020050. In 0x80020050, $18 is the incoming context and $17 is computed as CTX+0x38+(index*0x40). The function writes row+0x04/+0x0C/+0x0E and conditional +0x10; no store through $17 at +0x12 occurs.
+- **Scope correction:** wrapper callers found at 0x80019CE4 and 0x8001B0C4 are not proven to pass Resource120 CTX=G+0x142C. Resource120-specific allocation sites 0x800193C0 and Resource-1 0x80092814/0x8009289C call the allocator directly; no follow-up to 0x80020050 has been proven for those callsites. Treat 0x80020050 only as a generic candidate whose internal behaviour is known, not as the confirmed initializer for the two Resource120 event rows.
+- **Next:** continue tracing later positive writes into the exact Resource120 child row. Only 0x8001FED8 (allocation reset) and 0x8002029C (conditional subtract) are currently proven Resource120 child+0x12 stores. No excluded range or user asset was touched.

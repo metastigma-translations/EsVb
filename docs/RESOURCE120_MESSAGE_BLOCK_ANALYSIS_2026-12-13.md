@@ -1824,30 +1824,26 @@ This is a distinct 0xA0-stride table under the separate G+0x1384 pointer. Resour
 This candidate audit does not establish the later positive producer. Among the inspected direct +0x12-store sites, the Resource120-proven writes remain the allocation-time zero at 0x8001FED8 and the conditional subtract at 0x8002029C. No other direct +0x12 store has yet been proven to receive the allocated Resource120 child-row pointer. The positive-value source remains open; do not infer it from matching field displacement alone.
 
 
-## 2026-12-14 post-allocation row initializer 0x80020050 does not write child+0x12
+## 2026-12-14 generic CTX row initializer 0x80020050 audited; Resource120 caller not proven
 
-The allocation wrappers were checked through the next function that receives the newly allocated Resource120 row. This closes another plausible initialization path without identifying a positive child+0x12 producer.
+The generic row-initialization function was inspected, but a precise scope correction is required: its instruction-level behaviour is confirmed; its call path has not yet been tied to the exact Resource120 context CTX=G+0x142C.
 
-### Wrapper and pointer identity
+### Generic wrapper and row-pointer derivation
 
-- Wrapper 0x8001FFB8 stores incoming CTX in $16 and the row-init argument in $17.
-- It calls allocator 0x8001FE88 at 0x8001FFE8 with a1=CTX; allocator returns the selected row index.
-- It then calls 0x80020050 at 0x80020004 with a0=CTX, a1=returned index, a2=the caller-supplied row-init parameter, and a3=1.
-- Inside 0x80020050, $18 is the exact CTX, $3 loads CTX+0x38, and $17 is formed as child_array + (index << 6) at 0x8002007C–0x8002008C. Thus $17 is the selected 0x40-byte Resource120 child row.
+- Wrapper 0x8001FFB8 receives a context pointer in a1, saves it in $16, invokes allocator 0x8001FE88 with that context at 0x8001FFE8, then passes the returned row index and same context to 0x80020050 at 0x80020004.
+- Inside 0x80020050, $18 is the incoming context, CTX+0x38 is loaded at 0x8002007C, and $17 is computed as CTX+0x38+(index*0x40) at 0x8002005C–0x8002008C. This proves the function's selected-row pointer derivation for contexts using this common layout.
+- Writes through $17 in 0x80020050 include row+0x04 (0x80020128), row+0x0C (0x80020134), row+0x0E (0x80020140) and conditional row+0x10 (0x80020190). No store through $17 at row+0x12 occurs in this function.
 
-### Fields actually initialized through the row pointer
+### Resource120 call-site limitation
 
-In the inspected 0x80020050 body, writes through $17 include:
+The known calls to wrapper 0x8001FFB8 are at 0x80019CE4 and 0x8001B0C4. The first caller loads its context argument from the pointer table at 0x8006BFD4; the exact table entry identity has not been established as CTX=G+0x142C. The second caller passes a pointer selected from its own context/static-pointer path (including 0x8001163C/0x80011644/0x8001164C); it has not been linked to Resource120 CTX either.
 
-- child+0x04 at 0x80020128.
-- child+0x0C at 0x80020134.
-- child+0x0E at 0x80020140.
-- child+0x10 at 0x80020190 when the optional calculation path is taken.
-
-The function also reads row fields including +0x02, +0x06, +0x08, +0x0A and +0x18, and updates shared context/metadata fields through other registers. There is no store to child+0x12 through $17 in this routine. The nearby writes at offsets +0x12 in other routines must not be assigned to this row by displacement alone.
-
-The other wrapper 0x80020028 also calls 0x80020050, but supplies a zeroed fourth argument and does not add a separate child+0x12 store.
+The Resource120-specific allocation sites already proven are direct calls to 0x8001FE88 from base helper 0x800193C0 and Resource-1 setup 0x80092814/0x8009289C. No post-call edge from those exact Resource120 callsites to 0x80020050 has been established. Therefore do not state that 0x80020050 is the confirmed post-allocation initializer for the two Resource120 event rows.
 
 ### Conclusion boundary
 
-The normal allocate-then-initialize path through 0x8001FE88 → 0x80020050 preserves the allocator's child+0x12 = 0 baseline. The later known updater write 0x8002029C subtracts child+0x0E from that field while event+0x16 is active. The positive value producer remains unresolved; no value is inferred from this negative path inspection.
+**Confirmed generic behaviour:** if 0x80020050 is called with a context of this layout, it forms the selected 0x40-byte row pointer and does not store to row+0x12.
+
+**Not confirmed:** that the known wrapper callers pass Resource120 CTX=G+0x142C, or that the two Event120 allocation callsites invoke this generic row initializer afterwards.
+
+**Resource120-proven child+0x12 writes remain:** allocator reset to zero at 0x8001FED8 and conditional subtraction at 0x8002029C. The later positive-value producer remains unresolved. No excluded range or user asset was touched.
