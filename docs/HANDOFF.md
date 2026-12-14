@@ -10650,3 +10650,14 @@ Source: original PS-X EXE SHA-256 c36a188db515e05cbd86a70b61e787276edfdbcc234e57
 - **Confirmed:** direct event+0x14 producer chain is closed. **Open:** semantic ownership and active value selection of global `0x800665A0`; later positive producer for distinct child-record+0x12; semantics of the 47-pixel vertical threshold remain Inferred.
 - Static direct global writes to `0x800665A0` found in the analyzed code are base EXE `0x80027638` (byte from object+0x12), base EXE `0x80029B0C` (literal 1), Resource-1 `0x8007AAF8` (signed byte from +0x04), and Resource-2 `0x8006D880` (signed halfword from +0x90). Trace owning callers before assigning the global a semantic name.
 - Child+0x12 remains distinct: initialized zero by Resource120 allocator `0x8001FE88` at `0x8001FED8`; runtime conditional subtract is `0x8002029C`. Do not conflate any event-object+0x12 parser-progress writes with child+0x12. No excluded `0x800205A8–0x8002077C` or `0x1456` analysis repeated. No executable or user asset changed.
+
+
+## 2026-12-14 handoff — Resource120 child-array lifecycle resolved
+
+- G = *(0x80066628) and CTX=G+0x142C. Base EXE calls 0x8001942C with this exact CTX at 0x80017940 and 0x800188EC.
+- 0x8001942C sets CTX+0x06 to 0x20 (32 child rows) and calls 0x8001E548 at 0x800194BC.
+- 0x8001E548 allocates a 32*0x40 = 0x800-byte child array at CTX+0x38 and invokes 0x8001E644. 0x8001E644 fills all 32 rows with 0xFF in a 0x40-byte-per-row loop (0x8001E698–0x8001E6B4): free rows begin with child+0x12 = 0xFFFF.
+- Allocator 0x8001FE88 chooses the next free row by row+0 marker, changes its +0 marker to zero and resets child+0x10/+0x12 to zero (0x8001FED4/0x8001FED8), then scans for the next free +0xFFFF marker (0x8001FF84–0x8001FFAC).
+- Base helper 0x800193C0 allocates two rows through 0x8001FE88; Resource-1 Event120 setup allocates two further event rows through the same allocator/context. Exact selector-to-row identities depend on actual execution order and must not be guessed.
+- The CP932 parser 0x8001F1CC uses a child row pointer but the inspected row store at 0x8001F4D8 writes +0x14, not +0x12; this is not the positive child+0x12 source.
+- **Next:** continue tracing later nonzero writes into an allocated Resource120 child+0x12. Keep event+0x14 producer closed, global 0x800665A0 upstream semantics open, and the 47-pixel event+0x0C threshold Inferred. No excluded range or 0x1456 work repeated; no executable or user asset changed.

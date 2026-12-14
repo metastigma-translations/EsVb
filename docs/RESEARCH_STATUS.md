@@ -6287,3 +6287,14 @@ Reason: ADDIU sign-extends the low 16-bit immediate. Function prologues/epilogue
 - **Confirmed runtime refresh:** Resource-1 update function `0x80093CE4` selects `G+0x14AC+index*0x18`. On the branch gated by bit `0x40` of `0x80063AA8`, it clears selected event+0x0A at `0x80093E8C`, calls `0x800201D4` at `0x80093EA8` up to four times (early exit on status 1), then writes `2-u16[0x800665A0]` back at `0x80093EF4`. The unflagged path performs a single updater call at `0x80093E60`.
 - **Open upstream provenance:** direct stores found for `0x800665A0` in the analyzed EXE/Resources 0–3 are `0x80027638` (byte from object+0x12), `0x80029B0C` (literal 1), `0x8007AAF8` (signed byte from input/object+0x04), and `0x8006D880` (signed halfword from object+0x90). Semantic owner and scenario-specific source remain unresolved.
 - **Separate open issue:** later positive producer for Resource120 child-record+0x12 remains unresolved; its allocation-time zero at `0x8001FED8` and conditional decrement at `0x8002029C` are already confirmed. The 47-pixel vertical threshold at event+0x0C also remains Inferred. Full instruction/provenance chain in `docs/RESOURCE120_MESSAGE_BLOCK_ANALYSIS_2026-12-13.md`. No game/user assets changed.
+
+
+## 2026-12-14 Resource120 child-array lifecycle confirmed
+
+- **Context root:** G = *(0x80066628), CTX = G+0x142C. Base-EXE setup call sites 0x80017940 and 0x800188EC call 0x8001942C with this exact CTX and zero a1/a2.
+- **32-row capacity:** 0x8001942C writes CTX+0x06 = 0x20 at 0x80019440. 0x8001E548 allocates child data at CTX+0x38 with size CTX+0x06 * 0x40 = 0x800 and invokes 0x8001E644.
+- **Free-row fill:** 0x8001E644 loads CTX+0x30 and CTX+0x38 (0x8001E674/0x8001E678), zeros metadata fields (0x8001E67C/0x8001E680), then fills all 32 child rows, 0x40 bytes each, with 0xFF (0x8001E698–0x8001E6B4). Therefore a free row initially has child+0x12 = 0xFFFF.
+- **Selected-row reset:** 0x8001FE88 selects the next free child row, changes row+0 from 0xFFFF to zero (0x8001FEF0), and zeros child+0x10 and child+0x12 (0x8001FED4/0x8001FED8). It scans the shared array to find the next row whose +0 marker remains 0xFFFF (0x8001FF84–0x8001FFAC).
+- **Resource120 allocation users:** base helper 0x800193C0 invokes 0x8001FE88 twice using the same CTX; Resource-1 Event120 setup invokes it twice more for the two event objects. Returned indices are saved to their respective selector fields. Do not infer fixed row numbers without the runtime call order.
+- **Parser exclusion:** CP932/control parser 0x8001F1CC obtains the same shape of row pointer, but the inspected selected-row store at 0x8001F4D8 targets child+0x14, not child+0x12. This excludes that store as the positive child+0x12 writer only.
+- **Open:** later positive producer for an already allocated Resource120 child+0x12 remains unresolved. Full evidence and life-cycle chain: docs/RESOURCE120_MESSAGE_BLOCK_ANALYSIS_2026-12-13.md. No game/user assets changed.

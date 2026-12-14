@@ -1723,3 +1723,72 @@ These direct stores prove that `0x800665A0` is not a fixed compile-time constant
 **Still open:** the semantic owner/value selection of global `0x800665A0`; the later positive-value producer for the distinct Resource120 child-record+0x12; and the exact semantics of the 47-pixel vertical threshold at event-object+0x0C.
 
 The child-record+0x12 allocation-time zero at `0x8001FED8` and its conditional decrement at `0x8002029C` remain separate findings. Do not confuse event-object+0x12 parser progress with child-record+0x12. No excluded range or `0x1456` work was repeated. No executable, overlay, EPICA, text, translation, font BMP, atlas, or user metrics data was modified.
+
+
+## 2026-12-14 Resource120 CTX child-array construction and free-row baseline
+
+The generic child-array initializer is now connected directly to the Resource120 context; this closes the provenance gap between the zeroed global state allocation and the later per-row allocator.
+
+### Resource120 CTX setup call chain
+
+Let G = *(0x80066628) and CTX = G + 0x142C.
+
+Two base-EXE setup paths pass exactly this CTX to the same initializer:
+
+- 0x80017938 forms a0=G+0x142C; 0x80017940 calls 0x8001942C, with a1=0 and a2=0.
+- 0x800188E4 forms the same a0=G+0x142C; 0x800188EC calls 0x8001942C, also with a1=0 and a2=0.
+
+Inside 0x8001942C, the context dimensions/parameters include:
+
+- CTX+0x04 = 0x00A0 at 0x80019438.
+- CTX+0x06 = 0x0020 at 0x80019440 — the child-record count used by the array initializer (32 rows).
+- CTX+0x08 = 0x0120 at 0x80019448.
+- CTX+0x0A = 0x03C0 at 0x80019450.
+- CTX+0x0C = 0x0100 at 0x80019458.
+- CTX+0x10 = 0x01FF at 0x80019460.
+- CTX+0x12 = 0x0140 at 0x80019468.
+- The passed zero values are written to CTX+0x18 and CTX+0x1A (0x80019478 and 0x80019470); other context parameters are initialized in the same routine.
+- 0x800194BC calls 0x8001E548 with a0=CTX; the delay slot at 0x800194C0 stores the loaded value from global 0x80066590 into CTX+0x00.
+
+### Array allocation and fill
+
+0x8001E548 allocates the generic context-owned arrays:
+
+- A 0xC4-byte allocator/index metadata block and stores its pointer at CTX+0x30 (0x8001E560/0x8001E574).
+- Other per-context arrays at CTX+0x3C and CTX+0x34.
+- The child array allocation size is CTX+0x06 << 6: CTX+0x06 is 32 and each row is 0x40 bytes, so the allocated child array is 0x800 bytes.
+- The resulting child-array pointer is stored at CTX+0x38 in the delay slot at 0x8001E5D8, while the call to 0x8001E644 initializes the context.
+
+Inside 0x8001E644:
+
+- 0x8001E674 loads the metadata pointer from CTX+0x30; 0x8001E678 loads the child-array base from CTX+0x38.
+- 0x8001E67C zeroes the first halfword of the allocator metadata; 0x8001E680 zeroes metadata+0x10.
+- The loop from 0x8001E698 through 0x8001E6B4 iterates CTX+0x06 times. For each row it computes child_array + row_index*0x40 and writes 0xFF to all 0x40 bytes.
+- Thus immediately after generic child-array initialization all 32 rows have child+0x12 = 0xFFFF as part of the 64-byte 0xFF fill. This is a free/uninitialized-row baseline, not a positive progress value.
+
+### Selected-row allocation changes that baseline
+
+Base setup helper 0x800193C0 calls allocator 0x8001FE88 twice with the same CTX (calls at 0x800193F0 and 0x80019408); it saves the returned child selectors in the enclosing state at G+0x146C and G+0x146E.
+
+Resource-1 Event120 setup later calls 0x8001FE88 for both event objects, again with the same CTX=G+0x142C (slot 0 call at 0x80092814, slot 1 call at 0x8009289C; returned selectors saved at event-object+0x08).
+
+The allocator 0x8001FE88 chooses the next free row from the shared CTX+0x38 array. For the selected row it explicitly clears fields including child+0x10 (0x8001FED4) and child+0x12 (0x8001FED8), and changes the row's +0 marker from 0xFFFF to zero (0x8001FEF0). It then scans row+0 across the 32 rows in 0x40-byte steps and stores the next free index in the allocator metadata (0x8001FF84–0x8001FFAC).
+
+This means the correct lifecycle is:
+
+1. 0x80017530 allocates/zeroes the enclosing large state block.
+2. The later Resource120 context initializer 0x8001942C allocates its CTX-owned arrays.
+3. 0x8001E644 marks all 32 child rows free with 0xFF.
+4. Each 0x8001FE88 allocation converts the selected free row to an active row and resets its child+0x12 to zero.
+
+Do not state that the complete child array remains zero merely because the enclosing G allocation was initially zeroed. The context's own later array allocation/fill supersedes that baseline.
+
+### Parser path exclusion remains scoped
+
+The CP932/control parser 0x8001F1CC also derives a selected child pointer from CTX+0x38 and the selected index. In the inspected parser function the selected-row field store is at 0x8001F4D8 to child+0x14; no child+0x12 store appears in that parser path. This makes that parser path an excluded candidate for the missing positive child+0x12 producer, without asserting that all runtime writers have been found.
+
+### Conclusion boundary
+
+**Confirmed:** Resource120 CTX G+0x142C is initialized through 0x8001942C; its 32-row, 0x40-byte child array is allocated via 0x8001E548 and initialized to all-FF rows by 0x8001E644; selected rows are then allocated/reset by 0x8001FE88, including child+0x12 = 0.
+
+**Still open:** a later writer that makes an already allocated Resource120 child+0x12 positive has not been located. The direct conditional subtract at 0x8002029C is known, but it does not identify the positive-value source. Event-object+0x12 parser progress remains a distinct field. No executable, overlay, EPICA, text, translation, font BMP, atlas, or user metrics data was modified.
