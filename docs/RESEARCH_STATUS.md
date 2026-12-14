@@ -6491,3 +6491,12 @@ Reason: ADDIU sign-extends the low 16-bit immediate. Function prologues/epilogue
 - Speaker SPRTs are 12×14. Starting at Y=19, slot0 speaker baselines after cycles are 19, 3, -13, -29. At -13 at most one scanline remains within screen Y>=0; at -29 the sprite is fully above the 320×240 DR_AREA. Slot1 is the same relative displacement from initial Y=180.
 - A lower line that triggered at Y=67 moves to Y=51 after one cycle. The parser is paused only during the eight scroll ticks and then continues.
 - **Inferred visual explanation:** the speaker/name is progressively clipped by the top edge because the entire child text layer scrolls; no explicit glyph erase routine is needed. This is statically derived, not a runtime capture.
+
+## 2026-12-14 actor render-object DR_AREA distinguished from Event120 text clip
+
+- Confirmed owner: Resource-1 function 0x8007915C selects an actor/unit record and a separate render object. The 116×144 DR_AREA target is an indexed record at render_object+0x8028+index*0x38, not a CTX+0x38 Event120 child row.
+- Confirmed geometry: X = selected coordinate base + 0x0B; Y=0x10 for buffer selector 1, Y=0x100 (240+16) for selector 0; W=0x74 (116), H=0x90 (144). It is inserted at that object's OT bucket +0x3FFC.
+- Confirmed companion page area: the same function inserts a full-page 320×240 DR_AREA at origin Y=0 (selector1) or Y=0xF0 (selector0) into the render object's base OT.
+- Boundary: this is a per-actor render-object clip/viewport that tracks the active framebuffer page. Its visible subject is not yet identified; do not call it the dialogue panel. It is distinct from Event120 child draw-area state initialized to full-screen.
+- Prefix image boundary: actor setup 0x8007915C also calls 0x800775CC with a unit-owned source table and prefix selector. It loads a 20×200 image and 32×1 CLUT into slot-specific VRAM coordinates; exact SPRT consumer and semantic role remain Open.
+- No game/user assets changed.

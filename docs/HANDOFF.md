@@ -10945,3 +10945,14 @@ Find the actual SPRT using the just-uploaded UV/CLUT and compare its screen posi
 - Speaker glyph SPRTs are 12×14. Slot0 starts at Y=19; after 1/2/3 completed scroll cycles its baseline is 3/-13/-29. At -13 at most one pixel row remains inside the top edge; at -29 the glyph is fully clipped. Slot1 has the same relative sequence from Y=180.
 - A fourth line at Y=67 is shifted to Y=51 by one cycle; after the countdown the parser resumes, and later lower-line overflow can trigger additional cycles.
 - Best-supported explanation: continuous 2-pixel whole-layer scrolling moves the name out through the top edge; it is not a character-level erase operation. This is static inference, not captured runtime.
+
+## 2026-12-14 checkpoint — actor viewport and actor-prefix image kept separate from dialogue clipping
+
+### Confirmed
+- Function 0x8007915C selects an actor/unit record and builds an independent render object. Its 116×144 DR_AREA is stored at render_object+0x8028+index*0x38 and inserted at that object's OT bucket +0x3FFC.
+- Rectangle: X = selected coordinate base + 0x0B; Y=0x10 for selector1 or Y=0x100 (240+16) for selector0; W=116, H=144. Companion full-page 320×240 DR_AREA is at Y=0 / Y=0xF0 respectively.
+- This is not the Event120 child draw-area record and must not be used as evidence for the dialogue-window clip. The actual clipped actor graphic remains unidentified.
+- The same actor setup calls 0x800775CC with a unit-owned table and block prefix selector; helper uploads a 20×200 image and a 32×1 CLUT to the active slot's VRAM area. The actual SPRT UV/CLUT consumer remains Open.
+
+### Next
+Find the matching SPRT for this actor-prefix image, but keep the message-panel search separate. The primary symptom mechanism remains the confirmed whole-child Event120 scroll: child+0x12 changes by -2px for eight steps and is applied to all active glyph sprites. No binary or user art/font assets modified.
