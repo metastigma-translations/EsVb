@@ -2001,3 +2001,26 @@ Visible character count must not be equated directly with glyph-packet count:
 **Consequence:** ring reuse after 70 ordinary glyphs remains a confirmed static mechanism, but the screenshot alone does not prove that this specific message crosses the boundary. The exact translated bytes/marker encoding or a runtime counter sample is needed before claiming that it does.
 
 No executable, overlay, resource, translation, font BMP, atlas, or user graphics were modified.
+
+
+## 2026-12-14 corrected SPRT packet offsets — child+0x12 drives the actual screen Y coordinate
+
+A pointer-base correction to the previous packet-coordinate description is required. The stores in `0x8001E880` use `$7 = packet_base + 4`, not `packet_base`; therefore the final screen-space coordinates are at packet offsets `+0x0C/+0x0E`, not `+0x08/+0x0A`.
+
+### Confirmed packet layout from initialization and update
+
+- `0x8001E644` initializes each 0x2C-byte record by calling `0x80033E90` with `a0 = record + 4` (`0x8001E764–0x8001E76C`). The helper writes tag length 4 at record+7 and GP0 command byte `0x64` at record+0x0B.
+- The same initializer sets `u16[record+0x14] = 12` and `u16[record+0x16] = 14` (`0x8001E784–0x8001E790`).
+- The record therefore embeds a PlayStation GPU variable-size sprite (`SPRT`, GP0 `0x64`) beginning at record+4: the four-byte ordering tag occupies +4..+7; command/color +8..+0x0B; XY +0x0C/+0x0E; UV/CLUT +0x10..+0x13; width/height +0x14/+0x16. The remaining bytes in the 0x2C-byte record are part of the engine's larger per-glyph record; their full semantics are not assigned here.
+- In `0x8001E880`, `$8` is the record base and `$7 = $8+4` (`0x8001E9D8–0x8001E9E0`). It reads the packet-local X/Y halfwords at record+0/+2, adds selected child-row +0x10/+0x12 respectively, and stores the sums at `$7+8/$7+0xA`, i.e. final GPU sprite X/Y at record+0x0C/+0x0E (`0x8001E9E4–0x8001E9F8`).
+- The same update stores selected child-row +0x14 to record+0x12 (`0x8001EA3C`): this is the sprite CLUT halfword, not a child-row+0x12 write.
+
+### Consequences and retractions
+
+**Confirmed:** child-row +0x10 and +0x12 are per-row X/Y offsets applied directly to each SPRT's screen-space coordinates. Child-row +0x14 supplies the per-sprite CLUT value. This proves that the `child+0x12` field participates in the visible sprite Y placement.
+
+**Correction:** withdraw the previous statement that `0x8001E880` stores final XY at packet+0x08/+0x0A. The actual destination fields are +0x0C/+0x0E because `$7` already equals packet+4. The false-store classification for `0x8001EA3C` remains valid, but its destination is now identified as sprite CLUT at record+0x12.
+
+**Still open:** which routine adds these SPRT records to an ordering table / submits them to the GPU; the positive producer and runtime values of child+0x10/+0x12; and whether the two Event120 slots are the upper name and lower message in the reported scene. No runtime frame trace is available.
+
+No executable, Resource-1 overlay, EPICA, text, translations, font BMP, atlas, or user graphics were modified.

@@ -10767,3 +10767,20 @@ Check the screenshot's actual source block and encoded glyph count/line breaks; 
 - The parser's ordinary packet count excludes ASCII space (pen +10 only), LF (Y line-step only), and CR (ignored). CP932 fullwidth space `0x8140` follows the two-byte character path.
 - Therefore visible character count cannot prove this screenshot reached 70. Continue by recovering the exact encoded Russian translation/marker bytes or a runtime glyph counter; do not state a definite 70-glyph overwrite for this screenshot yet.
 - Keep the static 70-entry ring-reuse mechanism in the docs as confirmed, with its visual applicability to this block still Inferred/Open. Analysis only; no binary or user art changes.
+
+
+## 2026-12-14 screen-facing primitive identified — Event120 records contain SPRT packets
+
+### Confirmed
+
+- Each 0x2C-byte glyph record embeds a variable-size PS1 sprite packet starting at record+4. `0x8001E644 → 0x80033E90` writes OT tag length 4 (record+7) and GP0 command `0x64` (record+0x0B); width/height are 12×14 at record+0x14/+0x16.
+- `0x8001E880` uses `$7 = record+4`. It adds child+0x10 to the local X at record+0 and child+0x12 to local Y at record+2, then stores actual SPRT screen X/Y at record+0x0C/+0x0E.
+- `0x8001EA3C` writes child+0x14 to record+0x12, the sprite CLUT field; it is not a producer of child+0x12.
+
+### Correction
+
+Withdraw the earlier packet-coordinate offsets +0x08/+0x0A. Correct offsets are +0x0C/+0x0E because the pointer passed through `$7` already includes the four-byte OT-tag base. The child+0x12-to-screen-Y conclusion remains confirmed.
+
+### Next
+
+Find where these SPRT packets are inserted into the GPU ordering table and submitted; establish actual per-slot X/Y offsets and whether the screenshot's name and lower message are assigned to the separate Event120 slots. No runtime trace or game-data modification.

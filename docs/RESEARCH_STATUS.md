@@ -6361,3 +6361,12 @@ Reason: ADDIU sign-extends the low 16-bit immediate. Function prologues/epilogue
 - **Confirmed parser count detail:** ASCII space is pen-only (+10), LF advances Y, and CR is ignored; none consumes an ordinary glyph packet. CP932 fullwidth space `0x8140` follows a two-byte character path.
 - **Open validation:** exact Russian encoded block bytes/marker mapping were not found in this pass, so do not claim the screenshot definitely crossed the 70 ordinary-glyph threshold. The 70-packet ring reuse remains a confirmed static mechanism; activation for this screenshot needs the actual translated bytes or a runtime sample.
 - No game or user assets changed.
+
+
+## 2026-12-14 correction — Event120 child offsets are written into actual SPRT screen XY
+
+- **Correction:** in `0x8001E880`, `$7 = packet_record + 4`; therefore stores through `$7+8/$7+0xA` land at packet-record `+0x0C/+0x0E`, not `+0x08/+0x0A`.
+- **Confirmed primitive:** `0x8001E644` calls `0x80033E90(record+4)`, which sets OT-tag length 4 at record+7 and GP0 command `0x64` at record+0x0B; width/height are 12×14 at record+0x14/+0x16. This is a variable-size SPRT packet.
+- **Confirmed XY:** `0x8001E880` adds selected child+0x10 to the record-local X at +0, and child+0x12 to local Y at +2; writes final screen X/Y to +0x0C/+0x0E. Child+0x14 is written to record+0x12, the sprite CLUT field, at `0x8001EA3C`.
+- **Retract:** previous packet-offset wording +0x08/+0x0A. The conclusion that `0x8001EA3C` is not a child+0x12 producer remains true; its destination is identified as the sprite CLUT halfword.
+- **Open:** OT/GPU submission consumer, positive producers/runtime values for child+0x10/+0x12, and whether the two slots correspond to name vs dialogue in the screenshot.
