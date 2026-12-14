@@ -6517,3 +6517,11 @@ Reason: ADDIU sign-extends the low 16-bit immediate. Function prologues/epilogue
 - Original EPICA absolute words: `0x4C270: 0x24120002 → 0x24120010`; `0x4C280: 0x24150008 → 0x24150001`. This is a proposed patch map only; no binary bytes changed.
 - Row positions after one 16px scroll: slot 0 `19,35,51,67 → 3,19,35,51`; slot 1 `180,196,212,228 → 164,180,196,212`.
 - **Not complete yet:** the full-frame DR_AREA starts at Y=0, so the old first row at Y=3 remains inside that clip. Need a verified slot-local top clip/mask at Y=19 / Y=180; do not modify the common child allocator globally or reopen `0x800205A8–0x8002077C`.
+
+
+## 2026-12-14 Event120 atomic row-scroll patcher added
+
+- Requirement clarified: preserve the existing one-line compaction (line 2 → line 1, line 3 → line 2); change only its timing from eight 2px updates to one 16px update.
+- Added `tools/epica/patch_event120_atomic_scroll.py`. It patches only the two Resource-1 immediate bytes after resolving resource ID 1 from the EPICA directory.
+- Original EPICA test changed exactly two bytes: `0x4C270` and `0x4C280`. Four unit tests pass; no runtime/emulator capture yet.
+- No font, BMP, metrics, EXE, text records or other resources are modified.

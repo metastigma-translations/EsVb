@@ -10973,3 +10973,11 @@ Find the matching SPRT for this actor-prefix image, but keep the message-panel s
 - Proposed values for one whole-line movement are 16 and 1. Original EPICA offsets: `0x4C270` (word `0x24120002`) and `0x4C280` (word `0x24150008`); replacement words would be `0x24120010` and `0x24150001`.
 - This preserves the existing row shift: slot 0 baselines `19,35,51,67 → 3,19,35,51`; slot 1 `180,196,212,228 → 164,180,196,212`.
 - Do not call this complete yet: the current DR_AREA starts at Y=0, so the outgoing row is still inside the full-frame clip. Prove a slot-local top edge at Y=19 / Y=180 or another actual mask before producing the patch. The `0x800205A8–0x8002077C` range remains excluded. No binary/assets changed.
+
+
+## 2026-12-14 next implementation step — Event120 atomic row compaction
+
+- Preserve the original line queue/compaction: row 2 takes row 1's position; row 3 takes row 2's. Do not redesign line placement or add a new clipping rule for this patch.
+- The control values are in raw EPICA Resource-1, not the PS-X EXE. Use `tools/epica/patch_event120_atomic_scroll.py` on the already-built Russian EPICA container.
+- Target changes: Resource-1+`0x26A70`: `0x24120002` → `0x24120010`; Resource-1+`0x26A80`: `0x24150008` → `0x24150001`. The patcher locates resource ID 1 via the directory and writes a separate output file.
+- Four unit tests pass; original EPICA validation found exactly two changed byte positions. Next required check is an in-game/emulator capture of a long dialogue crossing the scroll threshold. Do not alter glyph widths, BMP, CSV or 16px line pitch.
