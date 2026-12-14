@@ -6370,3 +6370,11 @@ Reason: ADDIU sign-extends the low 16-bit immediate. Function prologues/epilogue
 - **Confirmed XY:** `0x8001E880` adds selected child+0x10 to the record-local X at +0, and child+0x12 to local Y at +2; writes final screen X/Y to +0x0C/+0x0E. Child+0x14 is written to record+0x12, the sprite CLUT field, at `0x8001EA3C`.
 - **Retract:** previous packet-offset wording +0x08/+0x0A. The conclusion that `0x8001EA3C` is not a child+0x12 producer remains true; its destination is identified as the sprite CLUT halfword.
 - **Open:** OT/GPU submission consumer, positive producers/runtime values for child+0x10/+0x12, and whether the two slots correspond to name vs dialogue in the screenshot.
+
+
+## 2026-12-14 exact-context helper audit — 0x80020814 writes child+0x14 only
+
+- **Confirmed caller:** Resource-1 `0x800774AC` calls `0x80020814` with `a2=CTX=G+0x142C` at `0x80077544/0x80077548`.
+- **Confirmed row pointer:** `0x80020824–0x80020830` forms `child = *(CTX+0x38) + a1*0x40`.
+- **Confirmed destination:** `0x80020848` stores the computed halfword to `child+0x14`; this is the per-sprite CLUT value later copied by `0x8001E880` to packet-record+0x12.
+- **Exclusion:** no store to selected child+0x12 occurs in `0x80020814`. Positive child+0x12 producer remains Open. GPU OT insertion/submission consumer also remains Open.

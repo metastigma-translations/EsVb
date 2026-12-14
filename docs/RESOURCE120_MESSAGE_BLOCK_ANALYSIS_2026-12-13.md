@@ -2024,3 +2024,28 @@ A pointer-base correction to the previous packet-coordinate description is requi
 **Still open:** which routine adds these SPRT records to an ordering table / submits them to the GPU; the positive producer and runtime values of child+0x10/+0x12; and whether the two Event120 slots are the upper name and lower message in the reported scene. No runtime frame trace is available.
 
 No executable, Resource-1 overlay, EPICA, text, translations, font BMP, atlas, or user graphics were modified.
+
+
+## 2026-12-14 Resource120 helper 0x80020814 writes CLUT, not child+0x12
+
+A follow-up from the exact-context setup function `0x800774AC` was checked. This caller does pass the Resource120 context and a selected child index into `0x80020814`, but the helper is not the missing positive child+0x12 writer.
+
+### Confirmed caller edge
+
+- Resource-1 function `0x800774AC` obtains `G = *(0x80066628)` and loops over an object descriptor selected through the current object index. For each per-object entry it loads a halfword from `record+0x24B2+i*2` and calls `0x80020814` at `0x80077544`; the delay slot at `0x80077548` passes `a2 = G+0x142C = CTX`.
+- The same function writes an object-level value 0x40 or 0x80 to `record+0x21F0`; this is separate from the child-row fields.
+
+### Exact pointer and destination in 0x80020814
+
+- `0x80020824` loads `child_array = *(CTX+0x38)`; `0x80020830` adds `a1*0x40`. Thus the pointer in `$a3` is the exact selected Resource120 child row.
+- `0x80020828` loads signed `CTX+0x0E`; `0x8002082C` loads unsigned `CTX+0x10`. It combines these context values with the `a0` argument, then stores the result at selected row+0x14 in the delay slot at `0x80020848`.
+- There is no store through `$a3` at row+0x12 anywhere in this helper. The confirmed target is row+0x14.
+- This matches the packet-preparation path: `0x8001E880` copies child-row +0x14 into the GPU SPRT packet's CLUT halfword at packet-record +0x12. It does not feed the sprite screen Y coordinate; that comes from child-row +0x12 and is written to packet-record +0x0E.
+
+### Result
+
+**Confirmed false candidate:** `0x800774AC → 0x80020814` passes the exact Resource120 CTX and a row index, but sets the selected row's CLUT value at +0x14. It does not write child+0x12. This is a useful exact-pointer exclusion, not evidence that the positive Y-offset producer has been found.
+
+**Open:** the positive producer for Resource120 child+0x12; the function that inserts the prepared SPRT packets into the GPU ordering table; and the runtime offset values for the screenshot's two text rows.
+
+No executable, Resource-1 overlay, EPICA, text, translations, font BMP, atlas, or user graphics were modified.

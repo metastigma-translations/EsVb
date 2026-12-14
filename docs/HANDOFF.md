@@ -10784,3 +10784,11 @@ Withdraw the earlier packet-coordinate offsets +0x08/+0x0A. Correct offsets are 
 ### Next
 
 Find where these SPRT packets are inserted into the GPU ordering table and submitted; establish actual per-slot X/Y offsets and whether the screenshot's name and lower message are assigned to the separate Event120 slots. No runtime trace or game-data modification.
+
+
+## 2026-12-14 checkpoint — 0x80020814 false producer excluded with exact Resource120 pointer
+
+- Resource-1 `0x800774AC` passes `a2=CTX=G+0x142C` to `0x80020814` at `0x80077544/0x80077548`.
+- `0x80020814` forms the exact child-row pointer as `*(CTX+0x38)+a1*0x40` and stores through it only at `child+0x14` (`0x80020848`). There is no child+0x12 store.
+- Child+0x14 is the CLUT input copied into SPRT packet-record+0x12 by `0x8001E880`; do not confuse that packet offset with the child-row Y displacement at +0x12.
+- Positive writer to Resource120 child+0x12 and SPRT ordering-table/GPU submission consumer remain Open. No game/user assets changed.
