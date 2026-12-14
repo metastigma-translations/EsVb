@@ -6484,3 +6484,10 @@ Reason: ADDIU sign-extends the low 16-bit immediate. Function prologues/epilogue
 - **Confirmed unrelated transition:** Resource-1 0x800776D0 is called from 0x80094F28 and 0x80095154. Its ten iterations expand a DR_AREA from centre 32×24 to full 320×240, while building a full-screen semi-transparent RGB 16/16/16 GP0 0x28 polygon and submitting one frame each step. This is a reveal/wipe transition, not the persistent message panel and not the progressive Event120 scroll.
 - **Next:** map the uploaded image's UV/CLUT to the actual SPRT and determine its OT order versus the scrolling text. No game/user assets changed.
 
+
+## 2026-12-14 progressive name clipping — numeric 2 px × 8 scroll sequence
+
+- Each threshold event loads countdown 8; every scroll update reduces child+0x12 by 2 px and decrements the countdown. One complete cycle shifts all active SPRTs upward 16 px.
+- Speaker SPRTs are 12×14. Starting at Y=19, slot0 speaker baselines after cycles are 19, 3, -13, -29. At -13 at most one scanline remains within screen Y>=0; at -29 the sprite is fully above the 320×240 DR_AREA. Slot1 is the same relative displacement from initial Y=180.
+- A lower line that triggered at Y=67 moves to Y=51 after one cycle. The parser is paused only during the eight scroll ticks and then continues.
+- **Inferred visual explanation:** the speaker/name is progressively clipped by the top edge because the entire child text layer scrolls; no explicit glyph erase routine is needed. This is statically derived, not a runtime capture.

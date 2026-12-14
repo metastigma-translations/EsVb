@@ -2374,3 +2374,17 @@ Static geometry inside 0x800776D0:
 
 Find the SPRT whose UV/CLUT resolves to the event image uploaded by 0x800775CC; compare its screen position and OT insertion order with the scrolling text. This should identify whether the loaded 20×200 resource is the dialogue-window border/background or another event graphic. Do not reopen 0x800205A8–0x8002077C or any previously excluded candidate. No executable, overlay, resource, translation, font BMP, atlas, or user graphics changed.
 
+
+## 2026-12-14 scroll displacement sequence explains the progressive clipping of the speaker row
+
+Combining the confirmed 16-pixel line pitch, 2-pixel scroll step, eight-count countdown, and 14-pixel SPRT height gives the exact per-cycle displacement of the first line.
+
+- Every scroll trigger seeds `event+0x16=8`; each updater tick subtracts 2 from child+0x12 and decrements the countdown. Eight refreshes therefore move every active glyph SPRT in the child upward by 16 pixels.
+- The first speaker glyphs are variable-size SPRTs with 12×14 dimensions. The initial speaker baseline is Y=19 (slot0) or Y=180 (slot1).
+- For slot0, successive completed scroll cycles move the speaker baseline 19 → 3 → -13 → -29. With a 14-pixel-high sprite, baseline -13 leaves at most the final pixel row at screen Y=0; baseline -29 places the entire glyph above the 0..239 draw area. For slot1 the same relative values apply after subtracting its initial Y=180.
+- At the same time, a line that crossed the threshold at Y=67 is shifted to Y=51 by one scroll cycle; new dialogue can continue from this lower baseline after the countdown releases parser execution.
+- `0x8001E880` recomputes every active SPRT's screen Y from its local Y plus child+0x12 each refresh, and inserts the updated packet in the OT. The movement affects previously drawn speaker glyphs and newer dialogue glyphs together.
+
+**Inferred visual result:** the name is not explicitly erased character by character. The whole text layer is shifted upward in visible 2-pixel increments; its 14-pixel name glyphs progressively cross the top edge and become clipped, while the current lower line remains near the text window's bottom. Three full 16-pixel cycles are enough to move a glyph starting at Y=19 entirely above the frame.
+
+This exact sequence is statically implied by the confirmed instruction/dataflow values; it is not an emulator frame capture. No game data or user graphic was modified.

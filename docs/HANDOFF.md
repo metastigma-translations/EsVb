@@ -10938,3 +10938,10 @@ Find the dialogue-panel/background SPRT and determine its visible top/bottom bou
 ### Next
 Find the actual SPRT using the just-uploaded UV/CLUT and compare its screen position / OT insertion with the Event120 scroll layer. Its semantic role remains Open. Keep excluded 0x800205A8–0x8002077C closed; no binary or user assets changed.
 
+
+## 2026-12-14 checkpoint — exact displacement sequence for disappearing name
+
+- Scroll countdown is 8; step is 2 px per refresh, so each cycle moves the child text layer upward by 16 px.
+- Speaker glyph SPRTs are 12×14. Slot0 starts at Y=19; after 1/2/3 completed scroll cycles its baseline is 3/-13/-29. At -13 at most one pixel row remains inside the top edge; at -29 the glyph is fully clipped. Slot1 has the same relative sequence from Y=180.
+- A fourth line at Y=67 is shifted to Y=51 by one cycle; after the countdown the parser resumes, and later lower-line overflow can trigger additional cycles.
+- Best-supported explanation: continuous 2-pixel whole-layer scrolling moves the name out through the top edge; it is not a character-level erase operation. This is static inference, not captured runtime.
