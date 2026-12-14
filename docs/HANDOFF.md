@@ -10981,3 +10981,13 @@ Find the matching SPRT for this actor-prefix image, but keep the message-panel s
 - The control values are in raw EPICA Resource-1, not the PS-X EXE. Use `tools/epica/patch_event120_atomic_scroll.py` on the already-built Russian EPICA container.
 - Target changes: Resource-1+`0x26A70`: `0x24120002` → `0x24120010`; Resource-1+`0x26A80`: `0x24150008` → `0x24150001`. The patcher locates resource ID 1 via the directory and writes a separate output file.
 - Four unit tests pass; original EPICA validation found exactly two changed byte positions. Next required check is an in-game/emulator capture of a long dialogue crossing the scroll threshold. Do not alter glyph widths, BMP, CSV or 16px line pitch.
+
+
+## 2026-12-14 — Build BAT organization and Event120 integration handoff
+
+- Existing `tools/windows/*.bat` files have been relocated by reusing their current Git blobs: EPICA-specific entrypoints under `tools/epica`, Japanese text entrypoints under `tools/japanese`. `tools/windows/README_RU.md` was retained as `docs/legacy/README_WINDOWS_WORKFLOW_RU.md`.
+- The `tools/windows` directory is gone. BAT working directories still resolve from `tools/<family>` to repository root.
+- Event120 is integrated into the normal EPICA packer: pass `--event120-atomic-scroll` to `tools/epica/epica_tool.py pack`; verify using `verify-event120-scroll`. The main build BAT and verification BAT now invoke these.
+- Standalone `patch_event120_atomic_scroll.py` was removed; tests now exercise the integrated functions in `epica_tool.py`.
+- Important limitation: current `main` did not contain the reference ZIP's two root BATs or `workflow_two_bat.py`. No archive files were imported, so the exact root-level two-BAT reference structure remains unfinished.
+- No Python test suite result or in-game/emulator result is confirmed yet.

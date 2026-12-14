@@ -2468,3 +2468,8 @@ The user's clarified target is the existing game's row-compaction behaviour: aft
 - In original EPICA, Resource-1 is raw resource ID 1 at file offset `0x25800`; its runtime VA `0x80092828` maps to resource-relative `0x26A70` / EPICA `0x4C270` (`0x24120002` → `0x24120010`), and VA `0x80092838` maps to resource-relative `0x26A80` / EPICA `0x4C280` (`0x24150008` → `0x24150001`). Exactly two immediate bytes change.
 - Added `tools/epica/patch_event120_atomic_scroll.py`; it locates Resource-1 through the EPICA directory, checks both expected instruction words, writes to a separate output file, preserves every other byte, and safely accepts an already-patched input. Four unit tests cover minimal diff, idempotency, invalid instructions and truncated resources.
 - Static verification against the original 46,120,960-byte EPICA container found only byte offsets `0x4C270` and `0x4C280` changed. No emulator/runtime screenshot test has yet been run; this is the tested binary-data patcher, not a claim of in-game visual verification.
+
+
+## 2026-12-14 — Event120 patch integrated into EPICA pack
+
+The atomic Event120 row-scroll patch is now integrated in `tools/epica/epica_tool.py` rather than kept as a standalone patch script. The regular `pack` command accepts `--event120-atomic-scroll`; the full build BAT passes this option, and the verify BAT checks the final EPICA container with `verify-event120-scroll`. It still changes only the two researched Resource-1 instruction words at payload offsets `0x26A70` and `0x26A80` (step 2→16, count 8→1). The game's existing row compaction is unchanged. Five focused unit tests now target the integrated helper. In-game verification has not yet been performed.

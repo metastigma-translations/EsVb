@@ -6525,3 +6525,12 @@ Reason: ADDIU sign-extends the low 16-bit immediate. Function prologues/epilogue
 - Added `tools/epica/patch_event120_atomic_scroll.py`. It patches only the two Resource-1 immediate bytes after resolving resource ID 1 from the EPICA directory.
 - Original EPICA test changed exactly two bytes: `0x4C270` and `0x4C280`. Four unit tests pass; no runtime/emulator capture yet.
 - No font, BMP, metrics, EXE, text records or other resources are modified.
+
+
+## 2026-12-14 — Build script layout and Event120 integration
+
+- Moved the existing Windows BAT files out of `tools/windows` into `tools/epica` and `tools/japanese`; the old `tools/windows` directory is now empty/removed from the tree. The BAT contents were reused from their existing Git blobs, not copied from the reference ZIP.
+- Integrated Event120 atomic row-scroll into `epica_tool.py pack --event120-atomic-scroll`; the build BAT enables it and the verification BAT checks the final container.
+- The standalone Event120 patcher was removed; its test now imports the helper from `epica_tool.py`.
+- The reference ZIP's root `01_UNPACK_AND_DUMP.bat`, `02_BUILD_PATCH_REPACK.bat`, and `workflow_two_bat.py` are absent from current `main`; they were not copied from the ZIP. Therefore this commit does not yet reproduce those three root-level files.
+- GitHub Actions package workflow was queued for commit `7b43acd`; focused Python tests and in-game verification are still pending.
