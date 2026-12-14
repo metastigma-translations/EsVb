@@ -10871,3 +10871,22 @@ The static scroll mechanism is **Confirmed**. The visual explanation is **Inferr
 ### Next
 
 Find the message-panel/background sprite, visible panel bounds, and OT order relative to this scrolling text. No executable or user assets changed.
+
+
+## 2026-12-14 renderer checkpoint — two SPRT copies, per-buffer selector and screenshot count
+
+### Confirmed
+
+- Each 0x2C glyph record contains two 20-byte GP0 0x64 SPRT packets at record+0x04 and record+0x18. First-copy screen XY is +0x0C/+0x0E and CLUT +0x12; second-copy screen XY is +0x20/+0x22 and CLUT +0x26. Both are 12×14.
+- 0x80034450 reads active selector 0x8007019C. 0x8001E880 selects the copy at record+0x04+0x14*selector, writes adjusted XY in the matching copy, and inserts that copy's OT tag.
+- 0x800345F0 toggles selector at 0x80034670–0x80034678, then refreshes draw/display environments with 0x80034570 and 0x80034460. With selector 0, 0x8001E880 adds 0xF0 to the DR_AREA Y origin before E3/E4.
+- Child+0x12 is read by 0x8001E880 and added to each glyph's local Y before storing the active SPRT Y. The exact positive writer and its relationship to the 0xF0 page shift remain Open.
+
+### Ring hypothesis correction
+
+Manual visible glyph count in the screenshot is approximately 60 (name=6, first line=32, second line=22; spaces/LF excluded). Therefore the 70-packet ring reuse remains a real general mechanism but does not explain this screenshot by visible count alone. Do not claim it as the cause without exact encoded bytes/runtime counter.
+
+### Next
+
+Trace only proven writes to the actual Resource120 row (CTX+0x38, selected index×0x40) at +0x12. Establish how that Y displacement tracks selector 0x8007019C and the per-page DR_AREA Y origin (+0xF0 for selector 0). Do not reopen 0x800205A8–0x8002077C or previously excluded false candidates. Analysis only; no binary/user assets changed.
+

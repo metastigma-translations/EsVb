@@ -6435,3 +6435,14 @@ Reason: ADDIU sign-extends the low 16-bit immediate. Function prologues/epilogue
 - `0x8001E880` adds child+0x12 to every active SPRT screen Y, so the scroll shifts all existing glyphs in the selected child layer, including the speaker/name.
 - **Inferred visual explanation:** when the lower text pushes the pen past the 47-px threshold, the accumulated text layer scrolls upward in 2-px steps; the upper name can move out of the visible panel while the lower line remains. This is the best-supported explanation for the reported smooth disappearance. Dynamic frame capture/panel boundary proof remains open.
 - The independent 70-packet ring reuse remains confirmed but is not assumed to be the cause unless the actual translated glyph count reaches 70.
+
+
+## 2026-12-14 double-buffered glyph sprites confirmed; 70-ring not enough to explain supplied screenshot
+
+- **Confirmed packet layout:** each 0x2C glyph record contains two 20-byte SPRT copies, starting at record+0x04 and record+0x18. Their XY fields are +0x0C/+0x0E and +0x20/+0x22; their CLUT halfwords are +0x12 and +0x26; both are 12×14 pixels.
+- **Confirmed selector:** 0x80034450 reads 0x8007019C. 0x8001E880 selects record + 0x14*selector, writes adjusted XY to the selected copy and inserts its OT tag. Selector 0 targets the first copy; selector 1 targets the second.
+- **Confirmed page flip:** 0x800345F0 toggles 0x8007019C at 0x80034670–0x80034678, then refreshes draw/display environments via 0x80034570/0x80034460. 0x8001E880 shifts the selected child DR_AREA Y origin by 0xF0 when selector is zero.
+- **Open:** positive producer and value of Resource120 child+0x12 relative to selector/page shift. It is read at 0x8001E970 and added to local glyph Y for the selected SPRT; no producer is asserted here.
+- **Screenshot count:** visible text is approximately 60 packet glyphs (6 name + 32 first line + 22 second line, excluding ordinary spaces/LF). The confirmed 70-packet ring wrap therefore does not explain this screenshot absent extra encoded glyphs not visible. This count is manual, not byte-exact.
+- **Next:** prove exact child+0x12 row writer(s) and selector/page synchronization using CTX+0x38 provenance; then compare selected SPRT XY against E3/E4 page origin. No binary or user asset changes.
+

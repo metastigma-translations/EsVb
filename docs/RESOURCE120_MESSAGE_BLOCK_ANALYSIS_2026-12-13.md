@@ -2216,3 +2216,38 @@ The child+0x12 correction above now allows the scroll geometry to be resolved nu
 The 70-packet ring reuse remains a separate confirmed static mechanism that may matter for exceptionally long translated strings; it should not be used as the primary explanation unless the actual encoded glyph count reaches 70.
 
 Next: locate the message-panel/background sprite and establish its visible upper/lower bounds and OT order relative to the scrolling text. No executable, overlay, EPICA, text, translations, font BMP, atlas, or user graphics were modified.
+
+
+## 2026-12-14 exact double-buffer SPRT layout and screenshot glyph-count correction
+
+### Two SPRT copies per 0x2C glyph record
+
+The initializer 0x8001E644 creates two distinct 20-byte GPU sprite packets inside each 0x2C-byte glyph record:
+
+- First packet starts at record+0x04: OT tag +0x04..+0x07, color/command +0x08..+0x0B, screen XY +0x0C/+0x0E, UV/CLUT +0x10/+0x12, and size +0x14/+0x16.
+- Second packet starts at record+0x18: matching fields are at +0x18..+0x2B, with XY at +0x20/+0x22, CLUT at +0x26, and size at +0x28/+0x2A.
+- Evidence: the two-iteration loop at 0x8001E724–0x8001E7B8; $fp advances by 0x14 for the second sprite copy, and $22 advances by eight for its companion DR_AREA record. Both sprite copies receive GP0 command 0x64 through 0x80033E90 and dimensions 12×14.
+
+### Active copy selection and exact XY/CLUT destinations
+
+- 0x80034450 returns the halfword selector at global 0x8007019C.
+- The OT refresh 0x8001E880 saves that selector in $22. For each glyph record, it computes selected packet base = record_base + 0x14*selector, sets $7 = selected_packet_base + 4, then writes adjusted X to $7+8 and adjusted Y to $7+0xA (0x8001E9D8–0x8001E9F8). Thus selector 0 targets XY at record+0x0C/+0x0E; selector 1 targets record+0x20/+0x22.
+- The same selected packet pointer is used for the CLUT store at $8+0x12 (0x8001EA3C): selector 0 targets record+0x12; selector 1 targets record+0x26.
+- OT insertion at 0x8001EA44 uses the selected sprite's tag at record+0x04+0x14*selector. The two copies are per-buffer SPRT alternatives, not adjacent independent glyphs.
+
+### Buffer flip and drawing-page selection
+
+- 0x800345F0 is the buffer-flip/update routine. It toggles global selector 0x8007019C at 0x80034670–0x80034678 using sltiu old_selector,1, then calls 0x80034570 to update draw environment and 0x80034460 to update display environment.
+- 0x80034570 reads the current selector at 0x80034578 and chooses the corresponding drawing-environment origin/extent table entries. 0x8001E880 also uses the selector for the per-glyph SPRT copy and per-child DR_AREA packet. When selector is zero, it adds 0x00F0 to the DR_AREA Y origin before emitting E3/E4 at 0x8001EAB8–0x8001EACC.
+- Consequently, the current-frame text pass must keep three things aligned: selected SPRT copy, draw-environment page, and the per-child Y displacement applied to each sprite. The child+0x12 input is read at 0x8001E970 and added to each local glyph Y before the selected SPRT XY store. Its positive writer/value relationship to the 0xF0 page shift is still Open.
+
+### Screenshot glyph count and ring-wrap boundary
+
+A manual count of the supplied screenshot text gives approximately 60 ordinary packet-producing glyphs: ПУТЬ 2: = 6, the first lower line = 32, and the second lower line = 22. Ordinary spaces and LF do not create glyph packets in this parser; punctuation, digits and letters do. This is a visual/manual count, not a byte-level capture of the encoded translation.
+
+**Correction to the symptom hypothesis:** the 70-entry packet-ring wrap is a confirmed mechanism for text objects whose cumulative ordinary-glyph count exceeds 70, but the supplied screenshot appears to remain below that threshold. It should not be presented as the cause of the overwrite visible in this particular frame unless the actual encoded text contains additional packet-producing bytes not visible in the screenshot.
+
+### Next proof target
+
+Find the exact Resource120 child-row writer(s) for child+0x12 and establish whether the value is toggled/synchronized with selector 0x8007019C and the 0xF0 draw-page origin. Use only a proven CTX+0x38 row pointer and index/0x40 stride. Do not reopen the user-excluded 0x800205A8–0x8002077C region or previously excluded false candidates. No game binary, overlay, EPICA data, translation, font BMP, atlas, or user graphics changed.
+
