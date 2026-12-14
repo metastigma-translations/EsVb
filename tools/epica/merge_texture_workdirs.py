@@ -174,8 +174,7 @@ def merge_workdirs(
         else:
             raise ValueError(f"ID{rid:03d}: unsupported multi-branch resource collision")
 
-    if not merged_resources:
-        raise ValueError("no edited TIM or P0/P1/P2 resources were found in the supplied work directories")
+    # An unchanged texture branch is valid for text/font-only builds.
 
     text_resource_ids = set()
     for dump_dir in text_dump_dirs or []:

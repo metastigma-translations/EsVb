@@ -75,6 +75,28 @@ class MergeTextureWorkdirsTests(unittest.TestCase):
             self.assertEqual(report["byte_level_three_way_merge_resource_ids"], [0])
             self.assertEqual((base / "resources/0000.bin").read_bytes(), bytes((0, 1, 2, 3)))
 
+    def test_unchanged_texture_branches_are_valid_for_text_only_build(self):
+        with tempfile.TemporaryDirectory() as temp:
+            root = Path(temp)
+            source = b"synthetic original EPICA"
+            base = root / "EPICA_work"
+            tim = root / "EPICA_work_TEXTURES"
+            graphics = root / "EPICA_work_GRAPHICS"
+            output = root / "EPICA_work_TEXTURES_GRAPHICS"
+            base.mkdir()
+            self.make_workdir(base, sha(source))
+            shutil.copytree(base, tim)
+            shutil.copytree(base, graphics)
+            base_container = root / "EPICA.BIN"
+            base_container.write_bytes(source)
+
+            report = merge.merge_workdirs(base, tim, graphics, output, base_container)
+
+            self.assertEqual(report["merged_resource_ids"], [])
+            self.assertEqual(report["tim_changed_resource_ids"], [])
+            self.assertEqual(report["graphics_changed_resource_ids"], [])
+            self.assertEqual((output / "resources/0000.bin").read_bytes(), (base / "resources/0000.bin").read_bytes())
+
     def test_conflicting_byte_edits_are_rejected_before_output_creation(self):
         with tempfile.TemporaryDirectory() as temp:
             root = Path(temp)
