@@ -10808,3 +10808,12 @@ Find where these SPRT packets are inserted into the GPU ordering table and submi
 Once one string exceeds 70 ordinary glyphs, it reuses earlier SPRT record slots. Later lower-line glyphs replace those earlier records and retain their newer Y coordinate; the next OT refresh draws those slots at the lower line, so the former speaker/name can disappear progressively. This is now a **Confirmed static reuse path** with an **Inferred visual consequence**.
 
 Do not yet claim the exact screenshot triggers the 70-glyph boundary. Next inspect writers/initializers of the two selected child rows' +0x18/+0x1C clipping rectangles and obtain the exact Russian encoded block count. Runtime frame proof remains unavailable. No executable or user assets changed.
+
+
+## 2026-12-14 checkpoint — Resource120 child DR_AREA defaults and page offset
+
+- `0x8001942C` sets `CTX+0x12=0x140` and `CTX+0x14=0xF0`.
+- `0x8001FE88` copies these into selected child rectangle fields: child+0x18=0, +0x1A=0, +0x1C=0x140, +0x1E=0xF0. Thus the default DR_AREA is `(0,0)` to `(319,239)` = 320×240.
+- `0x80031E60` constructs GP0 E3/E4 draw-area commands with inclusive lower-right `(x+w-1,y+h-1)`; `0x8001E880` inserts this packet into the same OT as the child SPRT records.
+- For buffer index 0, `0x8001E880` adds `0xF0` to the area Y origin before building E3/E4. This is a 240-pixel page offset of the clipping area.
+- **Open:** prove whether child+0x12 (added to each SPRT Y) follows the same buffer-page shift; do not assume the clip offset and sprite offset are synchronized. Runtime row offsets are not known.

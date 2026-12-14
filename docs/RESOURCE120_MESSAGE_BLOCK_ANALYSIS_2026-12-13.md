@@ -2088,3 +2088,22 @@ The same updater advances event-object+0x12 by the parser glyph count and wraps 
 **Still open:** the exact runtime translated block byte count in the screenshot; the two Event120 child rows' `+0x18/+0x1C` DR_AREA rectangle values; and proof that the screenshot uses those exact two text rows. Do not claim the screenshot crosses 70 solely from its visible character count. No runtime frame trace is available.
 
 No executable, Resource-1 overlay, EPICA, text, translations, font BMP, atlas, or user graphics were modified.
+
+
+## 2026-12-14 Resource120 per-child DR_AREA defaults are full-frame 320×240
+
+The clipping rectangle passed by `0x8001E880` was traced to the selected-row allocator and context initializer.
+
+- Event context initializer `0x8001942C` writes `CTX+0x12 = 0x0140` at `0x80019468` and `CTX+0x14 = 0x00F0` at `0x80019484`.
+- Selected-row allocator `0x8001FE88` forms `child = *(CTX+0x38) + index*0x40` (`0x8001FE94–0x8001FEA0`), then initializes `child+0x18 = 0`, `child+0x1A = 0`, `child+0x1C = CTX+0x12 = 0x140`, `child+0x1E = CTX+0x14 = 0xF0` (`0x8001FEA4–0x8001FEC0`).
+- `0x80031E60` converts this rectangle to GPU draw-area commands: GP0 E3 top-left from `(x,y)` and GP0 E4 bottom-right from `(x+w-1,y+h-1)` (`0x80031E7C–0x80031EAC`). Thus the default area is `(0,0)` through `(319,239)`, i.e. 320×240 pixels.
+- In `0x8001E880`, when the active draw-buffer index returned by `0x80034450` is zero, the routine adds `0x00F0` to the DR_AREA Y origin before constructing E3/E4 (`0x8001EAB8–0x8001EACC`). Width and height remain 320×240. This is a 240-pixel page offset in the DR_AREA packet for buffer index zero.
+- The same selected child row's `+0x10/+0x12` are added to each SPRT's local X/Y to form packet screen coordinates at record `+0x0C/+0x0E`. The relationship between the draw-buffer page offset and child Y displacement remains open; this code does not prove that child+0x12 is updated to 0xF0 when buffer index is zero.
+
+### Consequence boundary
+
+**Confirmed:** newly allocated Resource120 child rows start with a full-frame 320×240 DR_AREA, and buffer index zero shifts that area's origin down by 240 pixels. This is not a narrow clip assigned separately to the speaker-name and lower-message rows.
+
+**Open:** whether child+0x12 is synchronized with the 240-pixel draw-buffer page offset; exact runtime values of child+0x10/+0x12; and whether the screenshot's two text rows are assigned different child offsets. Do not equate the DR_AREA shift with a sprite shift unless the row-offset writer is proven.
+
+No executable, overlay, EPICA, text, translations, font BMP, atlas, or user graphics were modified.

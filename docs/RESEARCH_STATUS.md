@@ -6388,3 +6388,12 @@ Reason: ADDIU sign-extends the low 16-bit immediate. Function prologues/epilogue
 - **Confirmed active packet cap:** `0x800201D4` increments child+0x04 by parsed glyph count, then clamps it to child+0x06. Event120 allocates 70 records; active packet count therefore saturates at 70. event+0x12 wraps within that range while cursor X/Y is preserved.
 - **Inferred symptom:** after 70 ordinary glyphs in one string, later glyphs overwrite the first SPRT records and are inserted/drawn at the later lower-line coordinates, potentially erasing the former name. Specific screenshot still lacks exact encoded translation count/runtime sample.
 - **Open:** actual per-slot DR_AREA rectangles from child+0x18/+0x1C and runtime proof that screenshot's rows cross the 70 glyph boundary.
+
+
+## 2026-12-14 Resource120 per-child clipping rectangle defaults confirmed
+
+- **Confirmed context values:** `0x8001942C` sets `CTX+0x12=0x140` and `CTX+0x14=0xF0`.
+- **Confirmed selected-row geometry:** `0x8001FE88` initializes child+0x18/+0x1A to zero, child+0x1C from CTX+0x12 and child+0x1E from CTX+0x14. The initial rectangle is x=0, y=0, width=320, height=240.
+- **Confirmed GPU area:** `0x80031E60` emits GP0 E3/E4 top-left/bottom-right with inclusive bottom-right `(x+w-1,y+h-1)`; `0x8001E880` uses it for each child and inserts it into the same OT as the glyph SPRTs.
+- **Confirmed page offset:** when buffer index is zero, `0x8001E880` adds 0xF0 to the DR_AREA Y origin before building the packet. This is the area packet's page shift, not yet proven to be applied to SPRT Y.
+- **Open:** whether child+0x12 is synchronized to that page offset and the runtime X/Y row offsets in the screenshot. The per-row clip rectangle itself is full-frame, not a narrow line-specific clip.
