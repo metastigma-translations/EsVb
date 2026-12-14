@@ -19,6 +19,9 @@ if errorlevel 1 (
 echo === Проверка внешнего контейнера и LZSS ===
 %PY% "tools\epica\epica_tool.py" selftest "EPICA_TRANSLATED.BIN"
 if errorlevel 1 goto :fail
+echo === Проверка атомарной построчной прокрутки Event120 ===
+%PY% "tools\epica\epica_tool.py" verify-event120-scroll "EPICA_TRANSLATED.BIN"
+if errorlevel 1 goto :fail
 echo === Повторная внешняя распаковка ===
 %PY% "tools\epica\epica_tool.py" unpack "EPICA_TRANSLATED.BIN" -o "EPICA_TRANSLATED_check"
 if errorlevel 1 goto :fail

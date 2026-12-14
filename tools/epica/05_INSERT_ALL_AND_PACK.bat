@@ -173,7 +173,7 @@ if errorlevel 1 goto :fail
 
 echo.
 echo === Финальная упаковка EPICA с переводом, текстурами и ID5 ===
-%PY% "tools\epica\epica_tool.py" pack "EPICA_work_ABCD" -o "EPICA_TRANSLATED.BIN" --base "EPICA.BIN"
+%PY% "tools\epica\epica_tool.py" pack "EPICA_work_ABCD" -o "EPICA_TRANSLATED.BIN" --base "EPICA.BIN" --event120-atomic-scroll
 if errorlevel 1 goto :fail
 
 echo.

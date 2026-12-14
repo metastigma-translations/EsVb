@@ -535,6 +535,78 @@ def load_manifest(workdir: Path) -> dict:
     return manifest
 
 
+
+EVENT120_SCROLL_RESOURCE_ID = 1
+EVENT120_SCROLL_STEP_RESOURCE_OFFSET = 0x26A70
+EVENT120_SCROLL_COUNT_RESOURCE_OFFSET = 0x26A80
+EVENT120_SCROLL_STEP_OLD = struct.pack("<I", 0x24120002)
+EVENT120_SCROLL_STEP_NEW = struct.pack("<I", 0x24120010)
+EVENT120_SCROLL_COUNT_OLD = struct.pack("<I", 0x24150008)
+EVENT120_SCROLL_COUNT_NEW = struct.pack("<I", 0x24150001)
+
+
+def _event120_scroll_locations(data: bytes) -> Tuple[int, int, int]:
+    if len(data) < DIR_SIZE:
+        raise ValueError("EPICA directory is truncated")
+    offset, size = struct.unpack_from("<II", data, EVENT120_SCROLL_RESOURCE_ID * 8)
+    required = max(EVENT120_SCROLL_STEP_RESOURCE_OFFSET, EVENT120_SCROLL_COUNT_RESOURCE_OFFSET) + 4
+    if offset < DIR_SIZE or size < required or offset + size > len(data):
+        raise ValueError("Resource-1 range is invalid for Event120 patch")
+    return offset, size, offset + EVENT120_SCROLL_STEP_RESOURCE_OFFSET
+
+
+def patch_event120_atomic_scroll_bytes(data: bytes) -> Tuple[bytes, dict]:
+    resource_offset, resource_size, step_pos = _event120_scroll_locations(data)
+    count_pos = resource_offset + EVENT120_SCROLL_COUNT_RESOURCE_OFFSET
+    out = bytearray(data)
+    changed = []
+    for pos, old, new, label in (
+        (step_pos, EVENT120_SCROLL_STEP_OLD, EVENT120_SCROLL_STEP_NEW, "step"),
+        (count_pos, EVENT120_SCROLL_COUNT_OLD, EVENT120_SCROLL_COUNT_NEW, "count"),
+    ):
+        current = bytes(out[pos:pos + 4])
+        if current == new:
+            continue
+        if current != old:
+            raise ValueError(
+                f"Event120 {label} instruction mismatch at {pos:#x}: "
+                f"{current.hex()} (expected {old.hex()} or {new.hex()})"
+            )
+        out[pos:pos + 4] = new
+        changed.append(pos)
+    result = bytes(out)
+    verify_event120_atomic_scroll_bytes(result)
+    return result, {
+        "resource_file_offset": resource_offset,
+        "resource_size": resource_size,
+        "step_offset": step_pos,
+        "count_offset": count_pos,
+        "changed_offsets": changed,
+    }
+
+
+def verify_event120_atomic_scroll_bytes(data: bytes) -> dict:
+    resource_offset, resource_size, step_pos = _event120_scroll_locations(data)
+    count_pos = resource_offset + EVENT120_SCROLL_COUNT_RESOURCE_OFFSET
+    step = data[step_pos:step_pos + 4]
+    count = data[count_pos:count_pos + 4]
+    if step != EVENT120_SCROLL_STEP_NEW or count != EVENT120_SCROLL_COUNT_NEW:
+        raise ValueError(
+            f"Event120 atomic scroll patch missing: step={step.hex()}, count={count.hex()}"
+        )
+    return {"step_offset": step_pos, "count_offset": count_pos,
+            "step_word": step.hex(), "count_word": count.hex()}
+
+
+def cmd_verify_event120_scroll(args: argparse.Namespace) -> int:
+    container = EpicaContainer(Path(args.container))
+    result = verify_event120_atomic_scroll_bytes(container.data)
+    print("PASS: Event120 atomic 16px line scroll is present.")
+    print(f"Step: EPICA+{result['step_offset']:#x} = {result['step_word']}")
+    print(f"Count: EPICA+{result['count_offset']:#x} = {result['count_word']}")
+    return 0
+
+
 def cmd_set_codec(args: argparse.Namespace) -> int:
     workdir = Path(args.workdir).resolve()
     manifest = load_manifest(workdir)
@@ -640,9 +712,13 @@ def cmd_pack(args: argparse.Namespace) -> int:
     if not changed_ids and base_container is not None and base_matches:
         if output.exists() and not args.force:
             raise FileExistsError(f"output exists: {output} (use --force to overwrite)")
-        atomic_write(output, base_container.data)
-        print(f"No resource changes detected. Original container copied byte-for-byte to {output}")
-        print(f"SHA-256: {sha256(base_container.data)}")
+        packed_data = base_container.data
+        if args.event120_atomic_scroll:
+            packed_data, report = patch_event120_atomic_scroll_bytes(packed_data)
+            print(f"Event120 atomic scroll applied at {report['step_offset']:#x} and {report['count_offset']:#x}")
+        atomic_write(output, packed_data)
+        print(f"No resource changes detected; output written to {output}")
+        print(f"SHA-256: {sha256(packed_data)}")
         return 0
 
     if output.exists() and not args.force:
@@ -674,8 +750,14 @@ def cmd_pack(args: argparse.Namespace) -> int:
             continue
         struct.pack_into("<II", out, rid * 8, 0, 0)
 
-    atomic_write(output, bytes(out))
+    packed_data = bytes(out)
+    if args.event120_atomic_scroll:
+        packed_data, report = patch_event120_atomic_scroll_bytes(packed_data)
+        print(f"Event120 atomic scroll applied at {report['step_offset']:#x} and {report['count_offset']:#x}")
+    atomic_write(output, packed_data)
     check = EpicaContainer(output)
+    if args.event120_atomic_scroll:
+        verify_event120_atomic_scroll_bytes(check.data)
     print(f"Repacked {len(payloads)} resources to: {output}")
     print(f"Changed resources: {', '.join(map(str, changed_ids)) if changed_ids else '(none)'}")
     print(f"Final size: {len(out):,} bytes ({len(out):#x})")
@@ -763,7 +845,13 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument("-o", "--output", required=True)
     p.add_argument("--base", help="original EPICA.BIN (used to preserve unchanged compressed bytes)")
     p.add_argument("--force", action="store_true", help="overwrite output file")
+    p.add_argument("--event120-atomic-scroll", action="store_true",
+                   help="apply one 16px Event120 row shift per update")
     p.set_defaults(func=cmd_pack)
+
+    p = sub.add_parser("verify-event120-scroll", help="verify the Event120 atomic scroll patch")
+    p.add_argument("container")
+    p.set_defaults(func=cmd_verify_event120_scroll)
 
     p = sub.add_parser("set-codec", help="decode an additional resource and mark it as LZSS in manifest")
     p.add_argument("workdir")
