@@ -1822,3 +1822,32 @@ This is a distinct 0xA0-stride table under the separate G+0x1384 pointer. Resour
 ### Current conclusion boundary
 
 This candidate audit does not establish the later positive producer. Among the inspected direct +0x12-store sites, the Resource120-proven writes remain the allocation-time zero at 0x8001FED8 and the conditional subtract at 0x8002029C. No other direct +0x12 store has yet been proven to receive the allocated Resource120 child-row pointer. The positive-value source remains open; do not infer it from matching field displacement alone.
+
+
+## 2026-12-14 post-allocation row initializer 0x80020050 does not write child+0x12
+
+The allocation wrappers were checked through the next function that receives the newly allocated Resource120 row. This closes another plausible initialization path without identifying a positive child+0x12 producer.
+
+### Wrapper and pointer identity
+
+- Wrapper 0x8001FFB8 stores incoming CTX in $16 and the row-init argument in $17.
+- It calls allocator 0x8001FE88 at 0x8001FFE8 with a1=CTX; allocator returns the selected row index.
+- It then calls 0x80020050 at 0x80020004 with a0=CTX, a1=returned index, a2=the caller-supplied row-init parameter, and a3=1.
+- Inside 0x80020050, $18 is the exact CTX, $3 loads CTX+0x38, and $17 is formed as child_array + (index << 6) at 0x8002007C–0x8002008C. Thus $17 is the selected 0x40-byte Resource120 child row.
+
+### Fields actually initialized through the row pointer
+
+In the inspected 0x80020050 body, writes through $17 include:
+
+- child+0x04 at 0x80020128.
+- child+0x0C at 0x80020134.
+- child+0x0E at 0x80020140.
+- child+0x10 at 0x80020190 when the optional calculation path is taken.
+
+The function also reads row fields including +0x02, +0x06, +0x08, +0x0A and +0x18, and updates shared context/metadata fields through other registers. There is no store to child+0x12 through $17 in this routine. The nearby writes at offsets +0x12 in other routines must not be assigned to this row by displacement alone.
+
+The other wrapper 0x80020028 also calls 0x80020050, but supplies a zeroed fourth argument and does not add a separate child+0x12 store.
+
+### Conclusion boundary
+
+The normal allocate-then-initialize path through 0x8001FE88 → 0x80020050 preserves the allocator's child+0x12 = 0 baseline. The later known updater write 0x8002029C subtracts child+0x0E from that field while event+0x16 is active. The positive value producer remains unresolved; no value is inferred from this negative path inspection.

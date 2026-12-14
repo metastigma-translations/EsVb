@@ -10669,3 +10669,10 @@ Source: original PS-X EXE SHA-256 c36a188db515e05cbd86a70b61e787276edfdbcc234e57
 - Within 0x800201D4, 0x80020230/0x800204E8/0x80020510 write event-object+0x12 through $16. The selected child pointer is $17; the confirmed child+0x12 stores remain 0x8001FED8 (allocation reset) and 0x8002029C (conditional subtract).
 - Parser write 0x8001F4D8 is child+0x14. 0x8008695C is rooted in the separate state+0x240 descriptor. Do not reopen 0x800205A8–0x8002077C.
 - **Next:** continue searching for a later positive write through the exact Resource120 child pointer; matching +0x12 displacement is insufficient. No positive producer confirmed.
+
+
+## 2026-12-14 handoff — standard Resource120 child initializer does not set +0x12
+
+- Wrapper 0x8001FFB8 calls allocator 0x8001FE88 and then 0x80020050. The initializer receives CTX, selected child index and caller arguments.
+- 0x80020050 proves $18=CTX and $17=CTX+0x38+(index*0x40). Its row writes include +0x04, +0x0C, +0x0E and conditional +0x10; it does not store child+0x12 through $17. The alternate wrapper 0x80020028 calls the same initializer.
+- **Next:** keep the later positive producer for Resource120 child+0x12 open. Standard allocation+initialization leaves the field at the allocator's zero baseline; only the conditional subtract at 0x8002029C is currently proven as a later child+0x12 write. No excluded range or user asset touched.

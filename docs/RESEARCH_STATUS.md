@@ -6306,3 +6306,11 @@ Reason: ADDIU sign-extends the low 16-bit immediate. Function prologues/epilogue
 - In the updater, 0x80020230/0x800204E8/0x80020510 are event-object+0x12 writes through $16; they do not target selected child pointer $17. The confirmed Resource120 selected-child writes remain allocator reset 0x8001FED8 and conditional subtraction 0x8002029C.
 - Parser store 0x8001F4D8 is child+0x14; 0x8008695C belongs to the unrelated state+0x240 descriptor. The user-excluded 0x800205A8–0x8002077C range was not reopened.
 - **Open:** later positive producer for Resource120 child+0x12. No new producer was established by this candidate audit. Full pointer-provenance elimination: docs/RESOURCE120_MESSAGE_BLOCK_ANALYSIS_2026-12-13.md.
+
+
+## 2026-12-14 Resource120 post-allocation initializer audited
+
+- Wrapper 0x8001FFB8 calls allocator 0x8001FE88 and then 0x80020050 with the returned child index and the same CTX.
+- In 0x80020050, $18 is CTX and $17 is proven child-row pointer computed from CTX+0x38 + index*0x40 (0x8002007C–0x8002008C).
+- Stores through this row pointer include +0x04, +0x0C, +0x0E and conditional +0x10. No store through $17 at +0x12 occurs in the function. Wrapper 0x80020028 also routes through 0x80020050 and adds no separate row+0x12 write.
+- **Conclusion:** the standard allocate-then-initialize path preserves the allocator's child+0x12 = 0. Later positive producer remains unresolved; 0x8002029C is still only the known conditional subtract.
