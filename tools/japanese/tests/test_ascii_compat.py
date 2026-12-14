@@ -46,6 +46,36 @@ class CustomASCIICompatibilityTests(unittest.TestCase):
         value = " - — "
         self.assertEqual(encode_game_text(value, "utf-8"), value.encode("utf-8"))
 
+    def test_noop_patch_installs_guards_in_legacy_text_inserters(self):
+        legacy = r'''def cmd_insert_be16_range(args: argparse.Namespace) -> int:
+    import shutil
+    source_workdir = Path(args.workdir).resolve()
+    return 0
+
+def cmd_verify_be16(args: argparse.Namespace) -> int:
+    return 0
+
+def insert_range(workdir: Path, dumpdir: Path, output_workdir: Path,
+                 ids: list[int], kind: str, encoding: str) -> int:
+    for rid in ids:
+        rebuilt = build_event_be16_bank({}, encoding)
+        target_path.write_bytes(rebuilt)
+    return 0
+
+def cmd_insert_event_be16_range(args: argparse.Namespace) -> int:
+    return 0
+'''
+        from patch_noop_insertions import NOOP_MARKER, patch_noop_insertions
+        import ast
+
+        patched = patch_noop_insertions(legacy)
+        self.assertIn(NOOP_MARKER, patched)
+        self.assertIn("changed_translation_count", patched)
+        self.assertIn("resource bytes preserved, rebuild skipped", patched)
+        self.assertIn('"be16", args.encoding', patched)
+        ast.parse(patched)
+        self.assertEqual(patch_noop_insertions(patched), patched)
+
     def test_patcher_updates_all_three_text_builders(self):
         source = '''VERSION = "0.4.0"
 

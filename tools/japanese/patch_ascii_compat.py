@@ -11,7 +11,15 @@ import ast
 import sys
 from pathlib import Path
 
-TARGET = Path(__file__).resolve().with_name("jp_text_tool.py")
+TOOL_DIR = Path(__file__).resolve().parent
+if str(TOOL_DIR) not in sys.path:
+    sys.path.insert(0, str(TOOL_DIR))
+try:
+    from patch_noop_insertions import NOOP_MARKER, patch_noop_insertions
+except ImportError as exc:
+    raise SystemExit("patch_noop_insertions.py is missing from tools/japanese") from exc
+
+TARGET = TOOL_DIR / "jp_text_tool.py"
 MARKER = "# EPICA custom CP932 marker slots: keep ordinary punctuation in JSON; emit hidden 0x84 pairs."
 ANCHOR = "def sha256(data: bytes) -> str:\n"
 RAW_CALLS = (
@@ -88,6 +96,8 @@ def validate_patched(source: str) -> None:
 
 def patch(source: str) -> str:
     if MARKER in source:
+        if "def insert_range(workdir: Path, dumpdir: Path, output_workdir: Path," in source:
+            source = patch_noop_insertions(source)
         validate_patched(source)
         return source
     if 'VERSION = "0.4.0"' not in source:
@@ -102,6 +112,8 @@ def patch(source: str) -> str:
     source = source.replace(ANCHOR, HELPER + ANCHOR, 1)
     source = source.replace(RAW_CALLS[0], 'encoded = encode_game_text(text, encoding)', 1)
     source = source.replace(RAW_CALLS[1], 'encoded = encode_game_text(str(value), encoding)')
+    if "def insert_range(workdir: Path, dumpdir: Path, output_workdir: Path," in source:
+        source = patch_noop_insertions(source)
     validate_patched(source)
     return source
 
@@ -113,6 +125,8 @@ def main() -> int:
     original = TARGET.read_text(encoding="utf-8")
     try:
         patched = patch(original)
+        if NOOP_MARKER not in patched:
+            raise ValueError("generated JP text source did not receive no-op resource guards")
     except (ValueError, SyntaxError) as exc:
         print(f"ERROR: {exc}", file=sys.stderr)
         return 2

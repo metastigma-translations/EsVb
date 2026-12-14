@@ -131,7 +131,17 @@ def insert_resources(workdir: Path, dump_dir: Path, output_workdir: Path, encodi
             changed = sum(str(r["translation"]) != str(r.get("text", "")) for r in records)
             changed_records += changed
             changed_resources += bool(changed)
-            # Delegate pointer + segment-directory rebuilding to the existing inserter.
+            if changed == 0:
+                # Do not normalize/re-encode original bytes merely to prove a no-op.
+                # Legacy CP932 marker bytes may not round-trip through the editable
+                # Unicode view; unchanged resources must remain exactly as extracted.
+                total += parsed["pointer_count"]
+                rows.append({"resource_id": rid, "old_size": len(original), "new_size": len(original),
+                             "pointer_count": parsed["pointer_count"], "segment_count": parsed["segment_count"],
+                             "changed_records": 0, "rebuilt": False})
+                continue
+
+            # Delegate pointer + segment-directory rebuilding only for edited resources.
             rebuilt = jp.build_nested_le32_le16_bank(dump, original, encoding)
             checked = jp.parse_nested_le32_le16_bank(rebuilt, encoding)
             if checked["pointer_count"] != parsed["pointer_count"] or checked["segment_count"] != parsed["segment_count"]:
@@ -140,14 +150,21 @@ def insert_resources(workdir: Path, dump_dir: Path, output_workdir: Path, encodi
                 wanted = str(expected["translation"])
                 if jp.encode_game_text(actual["text"], encoding) != jp.encode_game_text(wanted, encoding):
                     raise RuntimeError(f"ID{rid:03d} record {expected.get('index')}: inserted text mismatch")
-            (output_workdir / "resources" / source.name).write_bytes(rebuilt)
+            if rebuilt != original:
+                (output_workdir / "resources" / source.name).write_bytes(rebuilt)
+                rebuilt_flag = True
+            else:
+                rebuilt_flag = False
             total += checked["pointer_count"]
             rows.append({"resource_id": rid, "old_size": len(original), "new_size": len(rebuilt),
                          "pointer_count": checked["pointer_count"], "segment_count": checked["segment_count"],
-                         "changed_records": changed})
+                         "changed_records": changed, "rebuilt": rebuilt_flag})
+        rebuilt_count = sum(bool(row.get("rebuilt")) for row in rows)
+        skipped_count = len(rows) - rebuilt_count
         report = {"format": "inner-LZSS nested text insertion report",
                   "resource_count": len(items), "record_count": total,
                   "changed_resource_count": changed_resources, "changed_record_count": changed_records,
+                  "rebuilt_resource_count": rebuilt_count, "skipped_unchanged_resource_count": skipped_count,
                   "resources": rows, "next_step": "epica_tool.py pack"}
         (output_workdir / "inner_lzss_insert_report.json").write_text(
             json.dumps(report, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")

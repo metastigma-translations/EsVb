@@ -21,7 +21,10 @@ spec.loader.exec_module(pipeline)
 def make_nested_lzss_decoded():
     header_size = 0x14
     segment0_start = 0x30
-    inner = struct.pack("<HH", 4, 6) + b"A\x00B\x00" + b"\x00" * 6
+    first = b"A B!"  # Legacy raw ASCII; no-op insertion must preserve these exact bytes.
+    second = b"B"
+    second_offset = 4 + len(first) + 1
+    inner = struct.pack("<HH", 4, second_offset) + first + b"\x00" + second + b"\x00" + b"\x00" * 6
     segment1 = b"OPAQUE-SEG"
     segment2 = b"TAIL"
     boundaries = [segment0_start, segment0_start + len(inner),
@@ -104,8 +107,9 @@ class InnerLzssNestedPipelineTests(unittest.TestCase):
             pipeline.jp.encode_game_text(parsed["records"][0]["text"]),
             bytes.fromhex("4c 4f 4e 47 45 52 84 9f 54 52 41 4e 53 4c 41 54 45 44 84 a6 84 9f 54 45 58 54"),
         )
+        original_text_size = len(bytes.fromhex(dump["records"][0]["raw_text_hex"]))
         self.assertEqual(parsed["records"][1]["relative_offset"],
-                         old_next + len(pipeline.jp.encode_game_text(translation)) - 1)
+                         old_next + len(pipeline.jp.encode_game_text(translation)) - original_text_size)
         self.assertEqual(rebuilt[parsed["outer_offsets"][1]:parsed["outer_offsets"][2]], b"OPAQUE-SEG")
 
         # A fresh unpack refreshes the decoded hash and LE32 boundary metadata.
@@ -148,6 +152,52 @@ class InnerLzssNestedPipelineTests(unittest.TestCase):
             pipeline.jp.encode_game_text(parsed["records"][0]["text"]),
             pipeline.jp.encode_game_text(translation),
         )
+
+    def test_noop_range_inserter_skips_be16_event_and_nested_builders(self):
+        import hashlib
+        from unittest.mock import patch
+
+        def run_case(resource_id, original, kind):
+            work = self.root / f"work_{kind}"
+            dump_dir = self.root / f"dumps_{kind}"
+            output = self.root / f"output_{kind}"
+            (work / "resources").mkdir(parents=True)
+            dump_dir.mkdir()
+            (work / "resources" / f"{resource_id:04d}.bin").write_bytes(original)
+
+            if kind == "be16":
+                dump = pipeline.jp.parse_be16_prefixed_bank(original)
+                builder_name = "build_be16_prefixed_bank"
+            elif kind == "event":
+                dump = pipeline.jp.parse_event_be16_bank(original)
+                dump["header_prefix_hex"] = original[:dump["table_base"]].hex()
+                builder_name = "build_event_be16_bank"
+            else:
+                dump = pipeline.jp.parse_nested_le32_le16_bank(original)
+                builder_name = "build_nested_le32_le16_bank"
+            dump["resource_id"] = resource_id
+            dump["source_file"] = f"{resource_id:04d}.bin"
+            dump["source_sha256"] = hashlib.sha256(original).hexdigest()
+            (dump_dir / f"{resource_id:04d}.json").write_text(
+                json.dumps(dump, ensure_ascii=False), encoding="utf-8"
+            )
+
+            with patch.object(pipeline.jp, builder_name, side_effect=AssertionError("no-op bank was rebuilt")):
+                pipeline.jp.insert_range(work, dump_dir, output, [resource_id], kind, "cp932")
+            self.assertEqual((output / "resources" / f"{resource_id:04d}.bin").read_bytes(), original)
+
+        be16_first = b"\x01A B!\x00\x00"
+        be16_second = b"\x01B\x00\x00"
+        be16 = struct.pack(">HH", 4, 4 + len(be16_first)) + be16_first + be16_second
+        run_case(357, be16, "be16")
+
+        event_first = b"\x01\x01\x01A B!\x00"
+        event_second = b"\x00\x01\x01B\x00"
+        event = struct.pack(">HHHH", 4, 4, 4, 4 + len(event_first)) + event_first + event_second
+        run_case(120, event, "event")
+
+        nested = make_nested_lzss_decoded()
+        run_case(481, nested, "nested")
 
     def test_only_translation_field_may_be_changed(self):
         dumps = self.root / "dumps"
