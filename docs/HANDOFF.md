@@ -10956,3 +10956,12 @@ Find the actual SPRT using the just-uploaded UV/CLUT and compare its screen posi
 
 ### Next
 Find the matching SPRT for this actor-prefix image, but keep the message-panel search separate. The primary symptom mechanism remains the confirmed whole-child Event120 scroll: child+0x12 changes by -2px for eight steps and is applied to all active glyph sprites. No binary or user art/font assets modified.
+
+
+## 2026-12-14 current Event120 patch direction — atomic line removal, not glyph-width changes
+
+- Confirmed OT order: `0x8001E880` inserts each glyph SPRT at `0x8001EA44`, then inserts that child's DR_AREA at `0x8001EAF0`. Helper `0x80033DA0` places each new packet at the OT head, so the child's E3/E4 clip is encountered before its glyph packets.
+- Candidate (not yet a binary patch): set the Event120 child clip top to its initial speaker-row Y (slot 0: 19; slot 1: 180), preserve the bottom edge, and make the 16-pixel scroll a single update (step 16, countdown 1). This should move the speaker row entirely above the per-child clip while leaving the first dialogue row on its top edge.
+- Do not change glyph dimensions, font BMP, metrics CSV, or advance. The 70-packet wrap is not the primary explanation for the screenshot's gradual movement.
+- Before implementation, prove that the selected SPRT copy's screen-Y page coordinate matches the DR_AREA +0xF0 page shift and identify a slot-local write site; do not modify the common child allocator globally.
+- Current verified `main` base: `0581feb8ea5872ae0f7d3a4e3b68bfb5ea84d231`. This checkpoint changes documentation only; game/overlay/assets remain untouched.

@@ -2417,3 +2417,27 @@ Not assigned: the exact visible element clipped by this actor viewport (actor sp
 - This proves the uploaded data is selected through actor/unit data and the event-block prefix. It still does not identify the image's actual screen-space SPRT or semantic role. Keep it separate from the text glyph atlas and from the 116×144 DR_AREA until a matching UV/CLUT consumer is found.
 
 No game binary, overlay, resource, translation, font BMP, atlas, or user graphics changed.
+
+
+## 2026-12-14 confirmed Event120 OT order and candidate for atomic oldest-line removal
+
+### Confirmed packet order
+
+- In `0x8001E880`, each active glyph SPRT is inserted into the caller's OT head through `0x80033DA0` at `0x8001EA44`.
+- `0x80033DA0` makes the supplied packet the new head: it copies the previous head's low-24-bit link into the packet tag and stores the packet tag pointer in the head.
+- After processing the selected child's glyph records, `0x8001E880` inserts that child's DR_AREA packet into the same OT head through `0x80033DA0` at `0x8001EAF0`. Because this is a head insertion performed after the glyph insertions, the DR_AREA is encountered before those glyph SPRTs during OT traversal. Its GP0 E3/E4 state therefore clips that child's following glyph packets.
+- The current child rectangle is initialized as x=0, y=0, width=320, height=240. The GPU clip is functional, but its present top edge does not protect the speaker row from the shared upward scroll.
+
+### Candidate renderer correction — proposed, not patched
+
+A line-discrete version can use the existing per-child DR_AREA instead of deleting glyph packets individually:
+
+- Give each Event120 child a fixed clip top equal to its initial first-row Y, keeping the right/bottom frame edges: slot 0 top Y=19 and height=221; slot 1 top Y=180 and height=60; X=0 and width=320. These are proposed logical screen-space values; apply the normal 0xF0 page adjustment for the inactive/alternate draw-buffer path.
+- Change the current 8 updates × 2 px scroll into one update × 16 px: slot 0 setup currently writes step 2/count 8 at 0x8009283C/0x80092840; slot 1 at 0x800928B8/0x800928BC. The exact instruction encoding and safe patch site still need to be established.
+- Expected logical result: slot 0 speaker SPRTs move Y=19→3, below the clip top Y=19, while the first dialogue row moves Y=35→19 and remains visible. Slot 1 behaves as 180→164 and 196→180. The oldest row is therefore removed at once instead of being clipped progressively.
+
+### Remaining proof before a binary patch
+
+- The selected SPRT copy's screen-Y page mapping must be matched to the DR_AREA's +0xF0 adjustment when buffer selector 0 is active. The current static note proves the area-page adjustment and selector-specific SPRT copy, but not their exact Y-coordinate synchronization.
+- The per-row clip values must be applied only to the two Event120 child rows, not globally in the shared allocator.
+- No EXE, Resource-1 overlay, EPICA, text, font, atlas, BMP, metrics or user graphics were changed. This is a patch design, not a tested binary patch.

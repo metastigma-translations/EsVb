@@ -6500,3 +6500,11 @@ Reason: ADDIU sign-extends the low 16-bit immediate. Function prologues/epilogue
 - Boundary: this is a per-actor render-object clip/viewport that tracks the active framebuffer page. Its visible subject is not yet identified; do not call it the dialogue panel. It is distinct from Event120 child draw-area state initialized to full-screen.
 - Prefix image boundary: actor setup 0x8007915C also calls 0x800775CC with a unit-owned source table and prefix selector. It loads a 20×200 image and 32×1 CLUT into slot-specific VRAM coordinates; exact SPRT consumer and semantic role remain Open.
 - No game/user assets changed.
+
+
+## 2026-12-14 Event120 per-child clip order confirmed; atomic line-removal design recorded
+
+- **Confirmed:** glyph SPRTs are inserted at the OT head; the child's E3/E4 DR_AREA packet is inserted at that same head afterwards. The DR_AREA therefore precedes that child's glyph SPRTs during OT traversal and can clip the whole glyph row.
+- **Proposed, not implemented:** make each Event120 child's clip top equal to its initial line Y (slot 0: 19; slot 1: 180), preserving the bottom edge, and replace the 8×2 px animation with one 16 px update (countdown 1, step 16). This moves the speaker row above its clip while moving the first dialogue row onto the clip boundary.
+- **Open before binary patch:** prove selected SPRT-copy Y alignment with the DR_AREA +0xF0 draw-page adjustment; identify a slot-local write site so other users of the shared CTX allocator are unaffected.
+- No executable, overlay or user assets changed.
