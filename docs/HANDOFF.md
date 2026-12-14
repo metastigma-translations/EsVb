@@ -10843,3 +10843,13 @@ Do not yet claim the exact screenshot triggers the 70-glyph boundary. Next inspe
 - `0x80031690` optionally dispatches the global callback at `0x8006C270` with `(0x8001EBDC, renderer+0x10)` when status byte `0x8006C276>=2`; then loads object pointer `*(0x8006C26C)` and calls its method at object+8 with `(object+0x18, renderer+0x10, 0, 0)`.
 - This confirms the transition from Resource120 packet preparation to the renderer backend interface. The actual method pointer is runtime data; no base-EXE direct store/xref was found for the global object slot. Keep `DrawOTag` / DMA submission semantics Open until that method target is resolved.
 - **Next:** identify the runtime initializer/registration for global `0x8006C26C` and its vtable method +8; in parallel, continue the exact writer audit for child+0x12 page Y-offset. No game/user assets changed.
+
+
+## 2026-12-14 checkpoint — corrected Event120 vertical scroll step
+
+- **Correction:** `0x80020290` loads `$3` from `event_object+0x0E` through `$16`, not from the selected child row `$17`. Therefore `0x8002029C` executes `child+0x12 -= event_object+0x0E`.
+- Resource-1 setup writes event-object+0x0E=2 for both Event120 rows (`0x8009283C`, `0x800928B8`). This is the exact 2-pixel decrement applied to the selected child row's Y offset.
+- Trigger: `child+0x0E + child+0x12 > event+0x0C`. On trigger, event+0x10 is copied to event+0x16; each update decrements event+0x16 and reduces child+0x12 by 2. While countdown remains nonzero the updater returns before text normalization/CP932 parsing.
+- **Confirmed meaning at minimum:** child+0x12 is a per-child screen-Y displacement; this path animates it upward by 2 pixels per update and pauses text parsing during the countdown.
+- **Inferred visual relevance:** all active glyph SPRTs for that child inherit this Y shift. The speaker/name can move upward as the dialogue advances; a separate window/background overlay may cover the shifted upper glyphs. That overlay/OT order is next to prove.
+- **Retraction:** remove any prior wording that says the 0x2029C subtraction source is child+0x0E. The source is event-object+0x0E.

@@ -6415,3 +6415,13 @@ Reason: ADDIU sign-extends the low 16-bit immediate. Function prologues/epilogue
 - **Confirmed wrapper:** `0x80035250` passes `renderer+0x10` to `0x80031690`.
 - **Confirmed interface dispatch:** `0x80031690` optionally invokes the global callback at `0x8006C270` when `0x8006C276>=2`, then invokes the method pointer at `[ *(0x8006C26C) + 8 ]` with `a0=object+0x18` and `a1=renderer+0x10`.
 - **Open:** exact runtime method address in object+8 and the low-level GPU/OT transfer. Do not label this dispatch `DrawOTag` without resolving the function pointer.
+
+
+## 2026-12-14 correction — Event120 child+0x12 decreases by event-object+0x0E (2 px), not child+0x0E
+
+- **Retraction:** the prior explanation of `0x8002029C` as `child+0x12 -= child+0x0E` used the wrong base register.
+- **Confirmed source:** at `0x80020290`, `$3` is loaded from `event_object+0x0E` (`$16`); `$17` remains the selected Resource120 child row. `0x80020298–0x8002029C` therefore performs `child+0x12 -= event_object+0x0E`.
+- **Confirmed step:** Resource-1 setup initializes event-object+0x0E to 2 for both slots (`0x8009283C`, `0x800928B8`). The child SPRT Y displacement therefore decreases by 2 per scroll updater tick.
+- **Confirmed trigger/gate:** trigger comparison is `child+0x0E + child+0x12 > event+0x0C` (`0x80020254–0x80020264`); event+0x10 seeds event+0x16 (`0x80020270–0x80020278`); countdown decrements at `0x800202A0–0x800202AC`, and while nonzero returns before CP932 parsing (`0x800202B4–0x800202B8`).
+- **Inferred:** this is whole-child vertical scrolling; all active SPRTs inherit the same child+0x12 Y displacement. This may contribute to the speaker/name moving out of or being covered within the dialogue region, but the covering layer is not yet identified.
+- **Next:** identify the background/window packet or overlay that covers the upper-name region during scroll ticks; compare slot update and OT ordering.

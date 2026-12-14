@@ -2163,3 +2163,28 @@ The Resource120 packet builder is now connected to the next dispatch stage in th
 **Open:** the runtime value of object+8 (the actual backend method address), the method's exact semantics, and the low-level GPU/OT transfer call. No static direct store to global `0x8006C26C` was located in the base-EXE disassembly, so its runtime constructor/registration path remains to be identified. Do not label `0x80031690` itself as `DrawOTag` or claim it directly submits DMA.
 
 No executable, Resource-1 overlay, EPICA, text, translations, font BMP, atlas, or user graphics were modified.
+
+
+## 2026-12-14 correction — child+0x12 scroll step is read from event-object+0x0E
+
+The previous interpretation of `0x8002029C` as subtracting the selected child row's own +0x0E was incorrect. The actual register base in the load at `0x80020290` is `$16`, the event-object pointer; `$17` is the selected Resource120 child row.
+
+### Exact instructions and setup values
+
+- `0x80020254` loads selected child `+0x0E` into `$2` (saved text-pen Y). `0x80020258` loads selected child `+0x12` into `$4` (Y displacement). `0x8002025C–0x80020264` compares their sum against signed `event_object+0x0C`.
+- If `child+0x0E + child+0x12` is greater than `event_object+0x0C`, `0x80020270–0x80020278` loads `event_object+0x10` and stores it in `event_object+0x16`.
+- When event-object+0x16 is nonzero, `0x8002028C` loads selected child `+0x12` into `$2`, but `0x80020290` loads the decrement step from **`event_object+0x0E`** into `$3`. `0x80020298` computes `child+0x12 - event_object+0x0E`; `0x8002029C` stores the result back to selected child+0x12.
+- Resource-1 setup `0x800927B8` explicitly initializes event-object+0x0E to 2 for both slots: slot 0 at `0x8009283C`, slot 1 at `0x800928B8`. Thus this branch changes child+0x12 by exactly -2 per qualifying updater invocation.
+- `0x800202A0–0x800202AC` then decrements event-object+0x16. If the resulting count remains nonzero, `0x800202B4–0x800202B8` returns status 1 before text normalization and parser submission.
+
+### Corrected interpretation
+
+**Confirmed:** `child+0x12` is a per-child screen-Y displacement consumed by `0x8001E880` for every SPRT. When the saved pen Y plus this displacement crosses the event object's vertical threshold, Event120 sets/refreshes a countdown (`event+0x16`) and subtracts the event object's fixed 2-pixel step from the child's Y displacement. The updater returns early while the countdown remains nonzero; normal CP932 parsing is deferred during those scroll ticks.
+
+**Inferred:** this is a vertical scroll animation for the whole child text layer. Because each active SPRT receives the same child+0x12 displacement, the previously drawn speaker/name sprites and the lower dialogue sprites are shifted together. This gives a second plausible mechanism for the observed progressive disappearance: the upper name can move upward while the lower line remains in the lower part of the text area, potentially being covered by a subsequently drawn dialog/background layer. The static code alone does not prove which overlay covers it.
+
+### Retraction and remaining evidence
+
+Withdraw all earlier wording that says `0x8002029C` subtracts child+0x0E. It subtracts event-object+0x0E, which is 2 in both initialized Event120 slots. Do not call child+0x12 a missing positive parameter: the proven runtime transition is allocation zero followed by repeated negative 2-pixel updates on the scroll path.
+
+Next: trace which Resource-1/graphics layer is redrawn over the speaker-name region during these scroll ticks, and establish whether the two Event120 child records are updated/drawn in the same or separate passes. Keep runtime visual causality marked Inferred until the covering packet/order is proven. No executable, overlay, EPICA, text, translation, font, or user graphics changed.
