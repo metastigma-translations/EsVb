@@ -6314,3 +6314,11 @@ Reason: ADDIU sign-extends the low 16-bit immediate. Function prologues/epilogue
 - Inside 0x80020050, $18 is the incoming context and $17 is computed from CTX+0x38 + index*0x40 (0x8002007C–0x8002008C). Writes through this row pointer include +0x04, +0x0C, +0x0E and conditional +0x10; no +0x12 store occurs through $17 in this function.
 - **Scope correction:** known callers of 0x8001FFB8 are 0x80019CE4 and 0x8001B0C4. Their arguments have not been proven to be Resource120 CTX=G+0x142C. The known Resource120 allocation calls at 0x800193C0 and 0x80092814/0x8009289C call 0x8001FE88 directly; no follow-up call to 0x80020050 from those specific sites has been demonstrated.
 - **Conclusion:** 0x80020050 is a generic no-+0x12 candidate, not a confirmed post-allocation step for the Resource120 Event slots. Resource120-proven child+0x12 writes remain 0x8001FED8 (allocation reset) and 0x8002029C (conditional subtract). Later positive producer remains unresolved.
+
+## 2026-12-14 Resource120 child+0x12 reader / false-store separation
+
+- **Confirmed reader:** `0x8001E880` selects a child row from CTX+0x38 with 0x40-byte stride and reads row+0x12 at `0x8001E970`.
+- **Confirmed false store:** `0x8001EA3C` writes +0x12 through a pointer derived from CTX+0x34 (layout array), not the selected row under CTX+0x38.
+- **Confirmed callback edge:** `0x8001E880` reads selected row+0x38 and, when nonzero, calls it with row+0x3C at `0x8001EA90`. Callback write to row+0x12 is not established.
+- **Open:** later positive producer for Resource120 child+0x12. Known row writes remain `0x8001FED8` allocation reset and `0x8002029C` conditional subtraction. Do not reopen `0x800205A8–0x8002077C`.
+- **Task handoff:** park this producer search and start a separate text-renderer investigation for the reported visual symptom: while a long lower text line is drawn, the upper speaker/name line is progressively erased/overwritten. First inspect line-feed Y changes, glyph destination rectangles, per-glyph transfer/clear regions, and the two event-slot draw/update routes. No binary or user asset changed.

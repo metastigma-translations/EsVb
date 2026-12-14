@@ -1847,3 +1847,19 @@ The Resource120-specific allocation sites already proven are direct calls to 0x8
 **Not confirmed:** that the known wrapper callers pass Resource120 CTX=G+0x142C, or that the two Event120 allocation callsites invoke this generic row initializer afterwards.
 
 **Resource120-proven child+0x12 writes remain:** allocator reset to zero at 0x8001FED8 and conditional subtraction at 0x8002029C. The later positive-value producer remains unresolved. No excluded range or user asset was touched.
+
+## 2026-12-14 additional child+0x12 reader and layout-array write separation
+
+A fresh bounded read of base-EXE function `0x8001E880` confirms a further consumer of the selected Resource120 row, but does not reveal the missing positive producer.
+
+- The routine obtains the child-array base from `CTX+0x38` at `0x8001E904`, selects a 0x40-byte row using the active-list index at `0x8001E93C–0x8001E95C`, and reads the selected row's halfword `+0x12` at `0x8001E970`. This is a confirmed reader, not a writer.
+- The apparent store `sh $fp,0x12($8)` at `0x8001EA3C` uses a different pointer. The base for that destination was loaded from `CTX+0x34` at `0x8001E990`; the per-item pointer is formed from that layout-array base at `0x8001E9D8–0x8001E9E0`. It is not the selected child row computed from `CTX+0x38`. Treat this as a same-offset collision across two arrays owned by the same context.
+- The actual selected child-row pointer is recomputed at `0x8001EA74–0x8001EA78`; its callback pointer is read from row+0x38 at `0x8001EA7C`, and, if non-null, row+0x3C is passed to the indirect call at `0x8001EA90`. This establishes the callback dispatch edge for that selected row, but no callback has yet been proven to write row+0x12.
+
+### Current boundary
+
+**Confirmed:** Resource120 selected child+0x12 is read by `0x8001E880` at `0x8001E970`; the write at `0x8001EA3C` targets the separate CTX+0x34 layout array; callback dispatch uses the actual CTX+0x38 row's +0x38/+0x3C fields.
+
+**Still open:** the positive-value producer for Resource120 child+0x12. Existing confirmed writes remain allocator reset `0x8001FED8` and conditional subtraction `0x8002029C`. The user-excluded `0x800205A8–0x8002077C` range remains excluded. Do not treat the matching displacement at `0x8001EA3C` as evidence for the producer.
+
+No game binary, overlay, resource, translation, font, glyph BMP, atlas, or user metrics data was modified.

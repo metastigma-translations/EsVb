@@ -10676,3 +10676,24 @@ Source: original PS-X EXE SHA-256 c36a188db515e05cbd86a70b61e787276edfdbcc234e57
 - Generic wrapper 0x8001FFB8 calls allocator 0x8001FE88 and then 0x80020050. In 0x80020050, $18 is the incoming context and $17 is computed as CTX+0x38+(index*0x40). The function writes row+0x04/+0x0C/+0x0E and conditional +0x10; no store through $17 at +0x12 occurs.
 - **Scope correction:** wrapper callers found at 0x80019CE4 and 0x8001B0C4 are not proven to pass Resource120 CTX=G+0x142C. Resource120-specific allocation sites 0x800193C0 and Resource-1 0x80092814/0x8009289C call the allocator directly; no follow-up to 0x80020050 has been proven for those callsites. Treat 0x80020050 only as a generic candidate whose internal behaviour is known, not as the confirmed initializer for the two Resource120 event rows.
 - **Next:** continue tracing later positive writes into the exact Resource120 child row. Only 0x8001FED8 (allocation reset) and 0x8002029C (conditional subtract) are currently proven Resource120 child+0x12 stores. No excluded range or user asset was touched.
+
+## 2026-12-14 checkpoint — Resource120 child+0x12 false-store elimination; renderer investigation next
+
+### Saved child+0x12 result
+
+- `0x8001E880` reads the selected CTX+0x38 child row's halfword +0x12 at `0x8001E970`; this is only a reader.
+- `0x8001EA3C` looks like a +0x12 store but uses a pointer derived from CTX+0x34, i.e. the separate layout/packet array. It is not a Resource120 child-row write.
+- The selected row is recomputed via CTX+0x38 and the 0x40 stride at `0x8001EA74–0x8001EA78`; callback is loaded from row+0x38 and invoked with row+0x3C at `0x8001EA90`. This confirms the callback dispatch route, not a positive write to row+0x12.
+- Positive producer remains **Open**. Proven writes remain allocator zero at `0x8001FED8` and conditional subtraction at `0x8002029C`. Do not repeat excluded `0x8001F204`, `0x8001F4D8`, `0x80092AC0/0x80092C30/0x80092D38`, `0x80020050`, or user-excluded `0x800205A8–0x8002077C`.
+
+### New active task: text renderer visual overwrite
+
+User reports that when the lower text line is long, drawing it progressively erases the upper speaker/name line. Treat this as a renderer/geometry/update-region problem, not yet as an advance-table problem.
+
+Next executable actions:
+1. Trace CP932 parser line-feed handling in `0x8001F1CC` and the Y update it applies to the shared descriptor.
+2. Trace the glyph path from `0x8001EDF4` through the glyph raster/atlas update and GPU packet/load helpers; recover exact destination X/Y/width/height and any clear/copy rectangle.
+3. Compare the upper-name and lower-message child origins/cursors, selected child indices, and clipping bounds. Determine whether they share a surface/atlas/VRAM region or use independent buffers.
+4. Follow the actual two-slot update order and establish whether the lower line's per-glyph update can touch the upper line's destination rectangle.
+
+Do not change executable, overlay, resource, translation, font, glyph BMP, atlas, or user metrics while this remains analysis-only. Begin with the existing evidence in `RESOURCE120_MESSAGE_BLOCK_ANALYSIS_2026-12-13.md` and the current main executable/Resource-1 disassembly. The verified baseline before this checkpoint is `8048065aa9f16f83e3ecc9f98b24de0c18ce0837`.
