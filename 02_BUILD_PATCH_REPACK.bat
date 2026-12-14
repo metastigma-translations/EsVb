@@ -34,6 +34,6 @@ exit /b 9009
 echo.
 echo [ERROR] Build workflow failed with exit code %WORKFLOW_RC%.
 echo Original files, DUMPS and TEXTURES were preserved by the workflow.
-echo BUILD temporary files, if present, were retained for diagnostics.
+echo BUILD temporary files, if present, were retained for diagnosis.
 pause
 exit /b %WORKFLOW_RC%

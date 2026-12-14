@@ -32,7 +32,7 @@ exit /b 9009
 
 :fail
 echo.
-echo [ERROR] Unpack workflow failed with exit code %WORKFLOW_RC.
+echo [ERROR] Unpack workflow failed with exit code %WORKFLOW_RC%.
 echo Original EPICA.BIN and existing translation sources were not intentionally overwritten.
 pause
 exit /b %WORKFLOW_RC%

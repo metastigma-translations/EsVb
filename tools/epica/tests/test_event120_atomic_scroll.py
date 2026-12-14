@@ -55,6 +55,42 @@ class Event120AtomicScrollTests(unittest.TestCase):
         struct.pack_into("<I", source, 12, 0x26A70 + 2)
         with self.assertRaises(ValueError):
             module.patch_event120_atomic_scroll_bytes(bytes(source))
+    unittest.main()
+
+
+class TwoBatEvent120IntegrationTests(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        cls.repo_root = ROOT.parents[1]
+
+    def test_root_bats_route_to_the_two_python_workflow_modes(self):
+        unpack_bat = (self.repo_root / "01_UNPACK_AND_DUMP.bat").read_text(encoding="utf-8")
+        build_bat = (self.repo_root / "02_BUILD_PATCH_REPACK.bat").read_text(encoding="utf-8")
+        self.assertIn("workflow_two_bat.py unpack", unpack_bat)
+        self.assertIn("workflow_two_bat.py build", build_bat)
+        self.assertIn('set "WORKFLOW_RC=%ERRORLEVEL%"', unpack_bat)
+        self.assertIn('set "WORKFLOW_RC=%ERRORLEVEL%"', build_bat)
+
+    def test_build_workflow_applies_and_verifies_event120_scroll_patch(self):
+        workflow = (self.repo_root / "workflow_two_bat.py").read_text(encoding="utf-8")
+        pack_call = 'run(EPICA_TOOL, "pack", final_work, "-o", output_bin,\n            "--base", EPICA, "--event120-atomic-scroll")'
+        self.assertIn(pack_call, workflow)
+        self.assertEqual(workflow.count('"verify-event120-scroll"'), 2)
+        verify_call = '"--checkdir", check_dir, "--container", output_bin, "--event120-atomic-scroll"'
+        self.assertIn(verify_call, workflow)
+
+    def test_epica_tool_exposes_patch_and_verification_commands(self):
+        tool = (self.repo_root / "tools" / "epica" / "epica_tool.py").read_text(encoding="utf-8")
+        self.assertIn('"--event120-atomic-scroll"', tool)
+        self.assertIn('"verify-event120-scroll"', tool)
+        self.assertIn("patch_event120_atomic_scroll_bytes", tool)
+        self.assertIn("verify_event120_atomic_scroll_bytes", tool)
+
+    def test_packed_resource_verifier_allows_only_the_two_event120_words(self):
+        merge = (self.repo_root / "tools" / "font" / "merge_ru_font.py").read_text(encoding="utf-8")
+        self.assertIn("expected_resource_after_event120_patch", merge)
+        self.assertIn('"--event120-atomic-scroll"', merge)
+        self.assertIn("event120_atomic_scroll_verified", merge)
 
 
 if __name__ == "__main__":
