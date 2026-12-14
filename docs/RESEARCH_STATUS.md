@@ -6397,3 +6397,13 @@ Reason: ADDIU sign-extends the low 16-bit immediate. Function prologues/epilogue
 - **Confirmed GPU area:** `0x80031E60` emits GP0 E3/E4 top-left/bottom-right with inclusive bottom-right `(x+w-1,y+h-1)`; `0x8001E880` uses it for each child and inserts it into the same OT as the glyph SPRTs.
 - **Confirmed page offset:** when buffer index is zero, `0x8001E880` adds 0xF0 to the DR_AREA Y origin before building the packet. This is the area packet's page shift, not yet proven to be applied to SPRT Y.
 - **Open:** whether child+0x12 is synchronized to that page offset and the runtime X/Y row offsets in the screenshot. The per-row clip rectangle itself is full-frame, not a narrow line-specific clip.
+
+
+## 2026-12-14 renderer pipeline connected to GPU; draw-area rectangles identified
+
+- **Confirmed OT insertion:** `0x80033DA0` links an OT-tag packet into a bucket by exchanging the low-24-bit linked-list pointer while preserving high-byte tag length. Main `0x80019CE8` passes the text CTX and OT bucket to `0x8001E880`; the per-row path calls `0x80033DA0` at `0x8001EA44`.
+- **Confirmed per-child clip packet:** `0x8001E880` reads selected child+0x18/+0x1C, builds a 2-tag-word GP0 draw-area packet through `0x80031E60`, and inserts it at `0x8001EAF0`. `0x80031E60` emits E3h (top-left) and E4h (bottom-right), with right/bottom = origin + extent - 1.
+- **Confirmed frame submission:** `0x80019CE8 → 0x80035250 → 0x80031690`; backend table global `0x8005C26C` dispatches through `0x80032F10` and `0x80032E74`. The latter programs GPU DMA2 MADR/BCR/CHCR (`0x1F8010A0/0xA4/0xA8`) with GP1 DMA direction `0x04000002`.
+- **Pointer qualification:** E880's target packet pointer includes a selector-dependent offset `0xB0 + 20*sign16[0x8006819C]`; keep the exact target subpacket role Open. Child+0x12 is proven as the Y value added in this transform, but its positive writer remains Open.
+- **Line step:** CTX+0x28 is initialized to 16; LF increments Y by 16 and resets X to CTX+0x24.
+- **Symptom boundary:** the per-slot 70-packet ring can replace earlier glyphs within one event object, but the two objects' assigned ranges `[0,70)` and `[70,140)` are disjoint. It does not by itself explain erasure across two separate slots. Screenshot/block/slot association remains Inferred. Next trace the per-child clip rectangle writers (+0x18/+0x1C), actual rectangle values and OT ordering for the two visible text rows.

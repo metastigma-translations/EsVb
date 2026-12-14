@@ -2107,3 +2107,38 @@ The clipping rectangle passed by `0x8001E880` was traced to the selected-row all
 **Open:** whether child+0x12 is synchronized with the 240-pixel draw-buffer page offset; exact runtime values of child+0x10/+0x12; and whether the screenshot's two text rows are assigned different child offsets. Do not equate the DR_AREA shift with a sprite shift unless the row-offset writer is proven.
 
 No executable, overlay, EPICA, text, translations, font BMP, atlas, or user graphics were modified.
+
+
+## 2026-12-14 completed static render submission path and per-child draw-area packets
+
+The Resource120 refresh has now been connected to the base-EXE ordering-table helper, the frame submission wrapper, the asynchronous GPU queue, and the GPU DMA2 register writes. One pointer-offset qualification is preserved below.
+
+### Ordering-table insertion from the Resource120 refresh
+
+- `0x80033DA0` is an OT-tag link helper. Given `a0=head` and `a1=packet_tag`, it copies the old low-24-bit link from `*head` into `*packet_tag`, preserving the tag-length high byte, then stores the low 24 bits of `packet_tag` into `*head`, preserving the head tag-length byte.
+- Main render/update function `0x80019CE8` loads `G=*(0x80066628)` and `render_obj=*(G+0x1384)`. It calls `0x80033DA0` with `a0=*(render_obj+4)+4` and `a1=render_obj+0xA754` (`0x80019D14–0x80019D20`), then calls `0x8001E880` with `a0=*(render_obj+4)+8` and `a1=G+0x142C` (`0x80019D24–0x80019D30`). Thus the Resource120 row refresh inserts its prepared records into an OT bucket supplied by the main renderer.
+- Inside `0x8001E880`, the per-record OT insertion call to `0x80033DA0` occurs at `0x8001EA44`. Its `a1` pointer is derived from the selected child row's start index, the 0x2C record stride, the current record iteration, and a selector-dependent offset `0xB0 + 20*sign16[0x8006819C]` (`0x8001E928–0x8001E9D0`). The selector is maintained as a two-state 0/1 value by the graphics setup/toggle path. The fact of OT insertion is confirmed; the exact subpacket role at this selected offset is not assigned yet.
+
+### Per-child drawing-area (clip) packet
+
+- `0x8001E880` also reads the selected child row's fields at `+0x18/+0x1C`, builds an 8-byte rectangle descriptor, and calls `0x80031E60` with output storage at `child+0x20 + 20*selector` (`0x8001EA98–0x8001EAE0`).
+- `0x80031E60` writes a GP0 drawing-area command pair: it stores packet tag length 2 at packet+3, creates a top-left command through `0x8003244C` (GP0 `E3h`) at packet+4, and a bottom-right command through `0x800324E4` (GP0 `E4h`) at packet+8. The right/bottom endpoints are calculated as origin + extent - 1. This is the GPU drawing-area/scissor state packet, not a glyph bitmap or an ordinary sprite.
+- Immediately after construction, `0x8001E880` inserts this draw-area packet into the same OT head through `0x80033DA0` at `0x8001EAF0`. It does this per active child row, after processing that row's record list.
+- Therefore each active text child has both a set of positioned packet records and a per-child GPU drawing-area packet in the same OT pass. The rectangle is stateful GPU clipping for the subsequent drawing commands in OT order.
+
+### Main OT to GPU DMA2 submission
+
+- After the `0x8001E880` call, main function `0x80019CE8` calls `0x80035250(render_obj)` at `0x80019D44`.
+- `0x80035250` loads `*(render_obj+0x10)` and passes it to `0x80031690` (`0x80035258–0x8003525C`).
+- `0x80031690` dispatches through the backend method table at global `0x8005C26C`: method +0x18 is `0x80032E74`, and method +0x08 is `0x80032F10`. The latter manages a 64-slot callback ring at `0x800668E0`, with 0x60-byte records and read/write cursors at `0x8005C39C/0x8005C3A0`; `0x800331C0` drains queued callback records and invokes their saved function pointer.
+- Backend callback `0x80032E74` writes GP1 DMA-direction command `0x04000002`, writes incoming display-list address to GPU DMA2 MADR, clears BCR, and writes CHCR `0x00000401` to start channel 2 (`0x1F8010A0/0x1F8010A4/0x1F8010A8`). This confirms the frame output reaches the PS1 GPU through DMA2. The exact timing/number of callback invocations per queued request is not assigned in this static note.
+
+### Important pointer-offset correction and symptom investigation boundary
+
+- `0x8001E880` applies child+0x10/+0x12 to local X/Y halfwords read from the selected `CTX+0x34` record, then writes the adjusted values through a destination pointer that includes `0xAC + 20*selector` before the `+4` packet-data base. Do **not** describe that destination unconditionally as the same record's fixed `+0x0C/+0x0E` fields; the selector-dependent offset must first be mapped to the exact subpacket in the buffer.
+- The selected child+0x12 value is therefore confirmed as a Y displacement in the draw-packet preparation calculation. Its positive producer remains Open.
+- `CTX+0x28` is initialized to 16 by `0x8001942C`; explicit LF therefore advances the text pen by 16 pixels (with X reset to CTX+0x24). This is separate from the per-child GPU draw-area rectangle.
+- The 70-packet ring-reuse mechanism remains confirmed for an individual event object whose ordinary glyph count exceeds its 70-record range. However, the two Event120 objects receive disjoint ranges `[0,70)` and `[70,140)`. It can explain one text object's own earlier glyphs being replaced after wrap, but it does not by itself prove cross-slot erasure of a separate speaker label. The screenshot-to-Resource120 block-2 association and the exact slot used for its speaker/message remain inferred until a runtime or exact translated-byte trace is available.
+- The direct possible cause to test next is the per-child draw-area packet: identify writers and runtime values of row+0x18/+0x1C, determine which clip rectangle is installed before each child’s packets in OT order, and compare it with the upper-name and lower-message screen bounds. Also map the selector-dependent output subpacket within the `CTX+0x34` buffer before making any more exact SPRT field claims.
+
+No executable, Resource-1 overlay, EPICA data, text/translation, font BMP, atlas, or user graphics were modified.

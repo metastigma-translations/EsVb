@@ -10817,3 +10817,20 @@ Do not yet claim the exact screenshot triggers the 70-glyph boundary. Next inspe
 - `0x80031E60` constructs GP0 E3/E4 draw-area commands with inclusive lower-right `(x+w-1,y+h-1)`; `0x8001E880` inserts this packet into the same OT as the child SPRT records.
 - For buffer index 0, `0x8001E880` adds `0xF0` to the area Y origin before building E3/E4. This is a 240-pixel page offset of the clipping area.
 - **Open:** prove whether child+0x12 (added to each SPRT Y) follows the same buffer-page shift; do not assume the clip offset and sprite offset are synchronized. Runtime row offsets are not known.
+
+
+## 2026-12-14 checkpoint — Resource120 text packet path reaches GPU DMA2; per-child clip area confirmed
+
+### Confirmed
+
+- Main function `0x80019CE8` builds the frame OT: it calls `0x80033DA0` for a render-object entry, then calls `0x8001E880` with OT bucket `*(render_obj+4)+8` and text context `G+0x142C`.
+- `0x80033DA0` is a linked-list OT-tag insertion helper (swaps low-24-bit link pointers, preserving high tag-length bytes). `0x8001E880` uses it for the child row's prepared packet pointer at `0x8001EA44`.
+- `0x8001E880` also reads child+0x18/+0x1C and creates a per-child GP0 drawing-area packet at child+0x20+20*selector through `0x80031E60`. That helper emits E3h top-left and E4h bottom-right commands; the packet is inserted into the same OT at `0x8001EAF0`.
+- After text refresh, `0x80019CE8 → 0x80035250 → 0x80031690`; backend methods route via `0x80032F10` and `0x80032E74`, which configures GPU DMA2 using GP1 DMA direction `0x04000002`, MADR `0x1F8010A0`, BCR `0x1F8010A4`, CHCR `0x1F8010A8`.
+- CTX+0x28 = 16 after `0x8001942C`; LF advances Y by 16 and resets X to CTX+0x24.
+
+### Qualification / next task
+
+- The per-glyph target inside CTX+0x34 uses a selector-dependent offset `0xB0 + 20*sign16[0x8006819C]`. Do not call it unconditionally the same record's fixed XY fields; exact output subpacket mapping remains open. Child+0x12 is still confirmed as the Y displacement input; positive producer not found.
+- Separate Event120 slot allocations are disjoint `[0,70)` and `[70,140)`. The 70-entry ring wrap can replace earlier glyphs within one long event object, but this alone cannot prove that a distinct top-name slot is overwritten. Screenshot-to-block/slot mapping remains inferred.
+- Next trace all proven writers of child+0x18/+0x1C and recover the draw-area rectangle values for the visible upper and lower text rows; compare their screen bounds and OT order. In parallel, resolve the selector-dependent packet offset before making exact SPRT claims. Analysis only; no binary or user assets changed.
