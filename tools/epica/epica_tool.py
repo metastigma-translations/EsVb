@@ -762,7 +762,7 @@ def cmd_pack(args: argparse.Namespace) -> int:
     print(f"Changed resources: {', '.join(map(str, changed_ids)) if changed_ids else '(none)'}")
     print(f"Final size: {len(out):,} bytes ({len(out):#x})")
     print(f"Directory check: {len(check.active)} active resources; EOF marker {check.terminator_id}")
-    print(f"SHA-256: {sha256(bytes(out))}")
+    print(f"SHA-256: {sha256(packed_data)}")
     return 0
 
 
