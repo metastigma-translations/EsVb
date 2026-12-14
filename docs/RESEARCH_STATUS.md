@@ -6353,3 +6353,11 @@ Reason: ADDIU sign-extends the low 16-bit immediate. Function prologues/epilogue
 - **Confirmed wrap order:** parser writes occur before event-object+0x12 is advanced and compared with `child+0x02 + child+0x06` (`0x800204E4–0x80020510)). At the 70-record limit it resets to the same child's start; child+0x0C/+0x0E text X/Y are then saved separately, so the lower-line pen position persists.
 - **Inferred visual consequence:** if the name and lower dialogue are in one Event120 text block, cumulative glyphs beyond 70 cause later lower-line glyphs to reuse the first packet records that had drawn the name, replacing them with lower-coordinate glyphs. This matches the reported progressive disappearance. It is not yet a runtime/emulator capture.
 - **Next:** verify the actual block's encoded glyph count and line boundaries, then identify the screen-facing display/ordering consumer. No game/user assets changed.
+
+
+## 2026-12-14 screenshot likely matches Resource120 block 2; 70-glyph count caveat
+
+- **Inferred source match:** screenshot speaker+two dialogue rows semantically/structurally match original Resource120 block 2 at resource offsets `0x1A2..0x1DE`, prefix `00 00 01`, source CP932 text `帝国兵２\r\n「この村に想機は\r\n　この２機しか無いようです。`. This is not a runtime-confirmed record selection.
+- **Confirmed parser count detail:** ASCII space is pen-only (+10), LF advances Y, and CR is ignored; none consumes an ordinary glyph packet. CP932 fullwidth space `0x8140` follows a two-byte character path.
+- **Open validation:** exact Russian encoded block bytes/marker mapping were not found in this pass, so do not claim the screenshot definitely crossed the 70 ordinary-glyph threshold. The 70-packet ring reuse remains a confirmed static mechanism; activation for this screenshot needs the actual translated bytes or a runtime sample.
+- No game or user assets changed.

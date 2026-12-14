@@ -10759,3 +10759,11 @@ The two separate event-slot ranges themselves are disjoint ([0,70) and [70,140))
 ### Next
 
 Check the screenshot's actual source block and encoded glyph count/line breaks; then trace the screen-facing display/ordering consumer to verify that reused packets are what the renderer presents. Analysis only; no binary or user art/font assets modified.
+
+
+## 2026-12-14 renderer checkpoint — likely screenshot block 2; do not assume 70 glyphs from visible length
+
+- Screenshot's upper speaker label plus two dialogue rows closely matches Resource120 block index 2: original CP932 `帝国兵２\r\n「この村に想機は\r\n　この２機しか無いようです。`, resource offsets `0x1A2..0x1DE`, prefix `00 00 01`. Mark the screenshot-to-record link **Inferred**, not runtime-confirmed.
+- The parser's ordinary packet count excludes ASCII space (pen +10 only), LF (Y line-step only), and CR (ignored). CP932 fullwidth space `0x8140` follows the two-byte character path.
+- Therefore visible character count cannot prove this screenshot reached 70. Continue by recovering the exact encoded Russian translation/marker bytes or a runtime glyph counter; do not state a definite 70-glyph overwrite for this screenshot yet.
+- Keep the static 70-entry ring-reuse mechanism in the docs as confirmed, with its visual applicability to this block still Inferred/Open. Analysis only; no binary or user art changes.

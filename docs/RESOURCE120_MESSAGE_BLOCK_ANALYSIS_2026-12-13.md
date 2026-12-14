@@ -1977,3 +1977,27 @@ The Event120 allocator facts in the preceding checkpoint establish that a select
 The screenshot alone does not establish the exact runtime block ID or count, so do not claim a live capture or the precise glyph at which the first overwrite occurs. The next verification is to map the displayed string's actual encoded glyph count and line boundaries, and then follow the packet records through the screen-facing draw/ordering path. No code change is proposed in this analysis checkpoint.
 
 No executable, Resource-1 overlay, EPICA data, text, translation, font BMP, atlas, or user graphics were modified.
+
+
+## 2026-12-14 screenshot/source-block correspondence and packet-count boundary
+
+The screenshot's upper speaker label plus two lower Russian dialogue lines closely matches original Resource120 block index 2:
+
+- Resource ID120 payload is at EPICA offset `0x4B9000`, stored size `0x586`.
+- Block 2 occupies resource-relative `0x1A2..0x1DE`; its prefix is `00 00 01`.
+- Original CP932 text: `帝国兵２\r\n「この村に想機は\r\n　この２機しか無いようです。` — speaker “Imperial soldier 2”, followed by the two-line statement that only two machines remain in the village.
+- Screenshot's speaker/message layout is semantically consistent with that source block. **Status: Inferred correspondence**, not a runtime-confirmed record selector. Exact Russian translation bytes were not located in the accessible repository/library material during this pass.
+
+### Count correction for the 70-packet ring
+
+Visible character count must not be equated directly with glyph-packet count:
+
+- ASCII space `0x20` is a pen-only step of +10 and does not call the ordinary glyph helper (`0x8001F368–0x8001F380`).
+- LF `0x0A` resets X and advances Y by `CTX+0x28`, without calling the ordinary glyph helper (`0x8001F34C–0x8001F364`).
+- CR `0x0D` is a non-rendering control byte in this parser path and does not consume an ordinary glyph packet.
+- CP932 fullwidth space `0x8140` is a two-byte character path and is not equivalent to ASCII space.
+- Ordinary mapped characters create packets and increment parser glyph count.
+
+**Consequence:** ring reuse after 70 ordinary glyphs remains a confirmed static mechanism, but the screenshot alone does not prove that this specific message crosses the boundary. The exact translated bytes/marker encoding or a runtime counter sample is needed before claiming that it does.
+
+No executable, overlay, resource, translation, font BMP, atlas, or user graphics were modified.
