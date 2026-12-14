@@ -161,7 +161,7 @@ jobs:
         shell: pwsh
         run: |
           python tools/japanese/extract_jp_text_tool.py --archive tools/Japanese_Text_Tools_0.4.0.zip --output tools/japanese/jp_text_tool.py
-          $out = & cmd.exe /d /s /c '"tools\windows\PREPARE_TOOLS.bat" <NUL' 2>&1
+          $out = & cmd.exe /d /s /c '"tools\japanese\PREPARE_TOOLS.bat" <NUL' 2>&1
           $code = $LASTEXITCODE
           $out | ForEach-Object { Write-Host $_ }
           if ($code -ne 0) { throw "PREPARE_TOOLS.bat failed with exit code $code" }
