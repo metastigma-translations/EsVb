@@ -17,7 +17,7 @@ set "PYTHON=py -3"
 :run_workflow
 echo [INFO] Starting text, texture and Russian font build, EXE patch and EPICA repack.
 %PYTHON% workflow_two_bat.py build
-set "WORKFLOW_RC=%ERRORLEVE\%"
+set "WORKFLOW_RC=%ERRORLEVEL%"
 if not "%WORKFLOW_RC%"=="0" goto fail
 
 echo.
