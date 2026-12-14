@@ -2188,3 +2188,31 @@ The previous interpretation of `0x8002029C` as subtracting the selected child ro
 Withdraw all earlier wording that says `0x8002029C` subtracts child+0x0E. It subtracts event-object+0x0E, which is 2 in both initialized Event120 slots. Do not call child+0x12 a missing positive parameter: the proven runtime transition is allocation zero followed by repeated negative 2-pixel updates on the scroll path.
 
 Next: trace which Resource-1/graphics layer is redrawn over the speaker-name region during these scroll ticks, and establish whether the two Event120 child records are updated/drawn in the same or separate passes. Keep runtime visual causality marked Inferred until the covering packet/order is proven. No executable, overlay, EPICA, text, translation, font, or user graphics changed.
+
+
+## 2026-12-14 confirmed 47-pixel Event120 scroll threshold and 2-pixel smooth scroll
+
+The child+0x12 correction above now allows the scroll geometry to be resolved numerically for both Event120 slots.
+
+### Slot initialization and threshold relation
+
+- Slot 0 object is `G+0x14AC`. Resource-1 setup at `0x800927B8` sets event+0x0C = `0x42` (66) at `0x80092830`, event+0x0E = 2 at `0x8009283C`, and event+0x10 = 8 at `0x80092840`. Its initial text-pen Y is set through `CTX+0x1A = 0x13` (19) at `0x8009280C`.
+- Slot 1 object is `G+0x14C4`. Setup sets event+0x0C = `0xE3` (227) at `0x800928B0`, event+0x0E = 2 at `0x800928B8`, and event+0x10 = 8 at `0x800928BC`. Its initial text-pen Y is set to `0xB4` (180) at `0x80092894`.
+- Both slot thresholds are exactly 47 pixels below their respective initial Y: `66 - 19 = 47`; `227 - 180 = 47`.
+
+### Scroll trigger, displacement, and parser gate
+
+- `0x800201D4` compares `child+0x0E + child+0x12` with `event+0x0C` (`0x80020254–0x80020264`). Child+0x0E is the saved pen Y; child+0x12 is the signed screen-Y displacement added to every active SPRT by `0x8001E880`.
+- When the threshold is exceeded, event+0x10 is copied to event+0x16 (`0x80020270–0x80020278`). While event+0x16 remains nonzero, the updater performs `child+0x12 -= event+0x0E`; both slots set event+0x0E=2, so the Y displacement changes by -2 pixels per updater invocation (`0x8002028C–0x8002029C`).
+- The same path decrements event+0x16 and returns status 1 before text normalization and parser call when the countdown remains nonzero (`0x800202A0–0x800202B8`). Thus the visible motion is produced by repeated renderer refreshes while new text glyphs are temporarily not parsed.
+- Since `0x8001E880` adds the child+0x12 displacement to every active glyph SPRT's screen Y, the scroll moves the entire accumulated text layer (including earlier speaker/name glyphs), not just the current pen or the next character.
+
+### Confirmed mechanism and visual inference
+
+**Confirmed:** each Event120 slot has a 47-pixel vertical threshold relative to its initial line origin; when the current pen plus scroll offset exceeds that threshold, the selected text layer is shifted upward in 2-pixel steps, and parsing is held while the scroll countdown is active.
+
+**Inferred visual explanation:** when a long lower dialogue line wraps or advances far enough to push the pen beyond the 47-pixel threshold, the entire text layer scrolls upward smoothly. The earlier speaker/name glyphs are shifted with it; the first line can move out of the dialogue's visible panel while the lower line remains visible. This directly matches the user's “gradually erases the upper name” description. Exact frame-by-frame screenshot causality and the visible panel's masking edge are still not captured dynamically.
+
+The 70-packet ring reuse remains a separate confirmed static mechanism that may matter for exceptionally long translated strings; it should not be used as the primary explanation unless the actual encoded glyph count reaches 70.
+
+Next: locate the message-panel/background sprite and establish its visible upper/lower bounds and OT order relative to the scrolling text. No executable, overlay, EPICA, text, translations, font BMP, atlas, or user graphics were modified.

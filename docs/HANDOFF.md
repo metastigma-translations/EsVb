@@ -10853,3 +10853,21 @@ Do not yet claim the exact screenshot triggers the 70-glyph boundary. Next inspe
 - **Confirmed meaning at minimum:** child+0x12 is a per-child screen-Y displacement; this path animates it upward by 2 pixels per update and pauses text parsing during the countdown.
 - **Inferred visual relevance:** all active glyph SPRTs for that child inherit this Y shift. The speaker/name can move upward as the dialogue advances; a separate window/background overlay may cover the shifted upper glyphs. That overlay/OT order is next to prove.
 - **Retraction:** remove any prior wording that says the 0x2029C subtraction source is child+0x0E. The source is event-object+0x0E.
+
+
+## 2026-12-14 checkpoint — Event120 scroll animation explains the gradual name disappearance
+
+### Confirmed numerical geometry
+
+- Event120 slot 0 starts its text pen at Y=19 and uses vertical threshold 66, a 47-pixel difference. Slot 1 starts at Y=180 and uses threshold 227, also a 47-pixel difference.
+- Both slots set `event+0x0E=2` (scroll step) and `event+0x10=8` (scroll countdown seed). Setup addresses: slot0 `0x8009280C/0x80092830/0x8009283C/0x80092840`; slot1 `0x80092894/0x800928B0/0x800928B8/0x800928BC`.
+- `0x800201D4` tests `child+0x0E + child+0x12 > event+0x0C`. On overflow it reloads event+0x16 from event+0x10; while active it subtracts event+0x0E (2) from child+0x12 each update. It returns before parser entry as long as countdown remains nonzero.
+- `0x8001E880` adds child+0x12 to every active SPRT's screen Y. Therefore the 2-px updates move all existing glyphs in that child layer upward, not just the pen.
+
+### Conclusion
+
+The static scroll mechanism is **Confirmed**. The visual explanation is **Inferred**: a long lower dialogue line advances/wraps the pen beyond the 47-pixel threshold; all text in the same child layer scrolls up by 2 pixels per refresh, so the earlier speaker/name can move out of the message panel while the lower line stays visible. This directly matches the reported progressive disappearance. It is now the primary hypothesis; do not present packet-ring reuse as the primary cause without an actual encoded count.
+
+### Next
+
+Find the message-panel/background sprite, visible panel bounds, and OT order relative to this scrolling text. No executable or user assets changed.

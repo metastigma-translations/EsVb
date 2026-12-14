@@ -6425,3 +6425,13 @@ Reason: ADDIU sign-extends the low 16-bit immediate. Function prologues/epilogue
 - **Confirmed trigger/gate:** trigger comparison is `child+0x0E + child+0x12 > event+0x0C` (`0x80020254–0x80020264`); event+0x10 seeds event+0x16 (`0x80020270–0x80020278`); countdown decrements at `0x800202A0–0x800202AC`, and while nonzero returns before CP932 parsing (`0x800202B4–0x800202B8`).
 - **Inferred:** this is whole-child vertical scrolling; all active SPRTs inherit the same child+0x12 Y displacement. This may contribute to the speaker/name moving out of or being covered within the dialogue region, but the covering layer is not yet identified.
 - **Next:** identify the background/window packet or overlay that covers the upper-name region during scroll ticks; compare slot update and OT ordering.
+
+
+## 2026-12-14 Event120 vertical scroll geometry confirmed: 47-pixel viewport threshold
+
+- Slot 0 (`G+0x14AC`): initial pen Y=19 (`0x8009280C`), event threshold+0x0C=66 (`0x80092830`), scroll step+0x0E=2 (`0x8009283C`), countdown seed+0x10=8 (`0x80092840`). Threshold is 47 px below origin.
+- Slot 1 (`G+0x14C4`): initial pen Y=180 (`0x80092894`), threshold+0x0C=227 (`0x800928B0`), scroll step+0x0E=2 (`0x800928B8`), countdown seed+0x10=8 (`0x800928BC`). Again exactly 47 px.
+- **Confirmed scroll condition:** `child+0x0E + child+0x12 > event+0x0C`. When true, `event+0x16` is loaded from `event+0x10`; while nonzero, child+0x12 is reduced by the event's +0x0E step (2 px). The nonzero countdown returns before parser execution (`0x80020254–0x800202B8`).
+- `0x8001E880` adds child+0x12 to every active SPRT screen Y, so the scroll shifts all existing glyphs in the selected child layer, including the speaker/name.
+- **Inferred visual explanation:** when the lower text pushes the pen past the 47-px threshold, the accumulated text layer scrolls upward in 2-px steps; the upper name can move out of the visible panel while the lower line remains. This is the best-supported explanation for the reported smooth disappearance. Dynamic frame capture/panel boundary proof remains open.
+- The independent 70-packet ring reuse remains confirmed but is not assumed to be the cause unless the actual translated glyph count reaches 70.
