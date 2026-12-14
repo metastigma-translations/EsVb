@@ -2049,3 +2049,42 @@ A follow-up from the exact-context setup function `0x800774AC` was checked. This
 **Open:** the positive producer for Resource120 child+0x12; the function that inserts the prepared SPRT packets into the GPU ordering table; and the runtime offset values for the screenshot's two text rows.
 
 No executable, Resource-1 overlay, EPICA, text, translations, font BMP, atlas, or user graphics were modified.
+
+
+## 2026-12-14 screen-facing OT insertion confirmed for Resource120 SPRT and per-child DR_AREA
+
+The Resource120 refresh call is now connected to the base executable's GPU ordering-table packet linker.
+
+### Exact Resource120 caller and OT root
+
+- Base function `0x80019CE8` obtains `G = *(0x80066628)` and the object/renderer pointer from `G+0x1384`. At `0x80019D24` it loads the renderer's OT pointer from `word[renderer+0x04]`; at `0x80019D28` it passes `CTX=G+0x142C`; the delay slot at `0x80019D30` supplies `a0 = OT+0x08`. This exact call reaches `0x8001E880`.
+- This places Resource120 child/packet refresh into the current renderer OT, not only into an off-screen staging structure.
+
+### 0x80033DA0 is the packet-link insertion primitive
+
+The helper at `0x80033DA0` reads the first dword at both pointers. It preserves each dword's high tag-length byte and exchanges the low 24-bit link fields: destination `[a1] := ([a1] & 0xFF000000) | ([a0] & 0x00FFFFFF)` and `[a0] := ([a0] & 0xFF000000) | ([a1] & 0x00FFFFFF)`. This is the standard PS1 ordering-table insertion operation for a packet/tag pair.
+
+Inside `0x8001E880`, after final SPRT X/Y and CLUT fields are written, it calls `0x80033DA0` at `0x8001EA44` with `a0` reloaded from the caller's OT pointer and `a1 = packet_record+4` (`0x8001E9D8–0x8001E9E0`). Thus each active glyph SPRT is inserted into the current OT.
+
+### Per-child draw-area packet is also inserted
+
+- `0x8001E880` obtains the active buffer index from `0x80034450`; the helper returns the halfword at global `0x8006819C`.
+- It reads the child row's 8-byte rectangle at `child+0x18/+0x1C`, prepares a DR_AREA packet at `child+0x20 + buffer_index*0x0C`, calls `0x80031E60`, then calls `0x80033DA0` to insert that area packet into the same OT (`0x8001EA98–0x8001EAF4`).
+- `0x80031E60` sets tag length 2 and forms the GPU draw-area top-left and bottom-right commands through helpers `0x8003244C` (GP0 `0xE3`) and `0x800324E4` (GP0 `0xE4`). The child rectangle is therefore a real per-child GPU drawing-area/scissor state packet, not just metadata.
+- When the active buffer index is zero, `0x8001E880` adds `0xF0` to the rectangle's Y origin before building the DR_AREA packet (`0x8001EAB8–0x8001EACC`). The meaning of the two buffer positions is not named here.
+
+### Active packet count is capped at the allocated capacity
+
+The continuing text updater `0x800201D4` adds the current parser glyph count to selected child+0x04 (`0x800204B0–0x800204BC`). It then compares the result with child+0x06 and clamps child+0x04 to child+0x06 when the increment would exceed it (`0x800204C0–0x800204D8`). Since Event120 setup allocated child+0x06 = 70, the displayed/active packet count saturates at 70.
+
+The same updater advances event-object+0x12 by the parser glyph count and wraps it to child+0x02 when it reaches `child+0x02+child+0x06` (`0x800204DC–0x80020510`). It then saves the continuing text X/Y to child+0x0C/+0x0E. Therefore, after the 70-slot ring fills, the engine keeps exactly 70 active sprites in the OT while each subsequent glyph replaces one of those records at the preserved later text cursor.
+
+### Renderer-symptom boundary
+
+**Confirmed:** Resource120 glyph SPRTs and per-child DR_AREA packets are inserted into the current OT; child+0x04 saturates at the 70-record capacity; event+0x12 wraps to the same child's packet start; the saved pen X/Y is not reset when this packet ring wraps.
+
+**Inferred visual mechanism:** once a single event string exceeds 70 ordinary glyphs, later lower-line glyphs overwrite earlier SPRT records (which may have displayed the speaker/name), and the OT then draws those same packet slots with the newer lower-line coordinates and glyph data. This can make the upper name disappear progressively while text is being revealed.
+
+**Still open:** the exact runtime translated block byte count in the screenshot; the two Event120 child rows' `+0x18/+0x1C` DR_AREA rectangle values; and proof that the screenshot uses those exact two text rows. Do not claim the screenshot crosses 70 solely from its visible character count. No runtime frame trace is available.
+
+No executable, Resource-1 overlay, EPICA, text, translations, font BMP, atlas, or user graphics were modified.

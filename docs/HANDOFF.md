@@ -10792,3 +10792,19 @@ Find where these SPRT packets are inserted into the GPU ordering table and submi
 - `0x80020814` forms the exact child-row pointer as `*(CTX+0x38)+a1*0x40` and stores through it only at `child+0x14` (`0x80020848`). There is no child+0x12 store.
 - Child+0x14 is the CLUT input copied into SPRT packet-record+0x12 by `0x8001E880`; do not confuse that packet offset with the child-row Y displacement at +0x12.
 - Positive writer to Resource120 child+0x12 and SPRT ordering-table/GPU submission consumer remain Open. No game/user assets changed.
+
+
+## 2026-12-14 renderer checkpoint — Resource120 sprites and row clipping packets enter the GPU OT
+
+### Confirmed
+
+- `0x80019CE8 → 0x8001E880` is the Resource120 OT refresh edge: it passes `a0=word[renderer+4]+8` and `a1=G+0x142C` (`0x80019D24–0x80019D30`).
+- `0x80033DA0` exchanges the low 24-bit next-packet links of two OT tag dwords while preserving their top 8 tag-length bits. This is the OT insertion primitive. `0x8001E880` uses it to insert each active glyph SPRT after writing its screen XY/CLUT.
+- `0x8001E880` also builds a per-child DR_AREA packet from child+0x18/+0x1C at child+0x20+buffer_index*0x0C, via `0x80031E60`, then inserts that area packet into the same OT. `0x80031E60` sets tag length 2 and constructs GP0 E3/E4 area commands through `0x8003244C/0x800324E4`.
+- `0x800201D4` adds parser glyph count to selected child+0x04 and clamps the active count to child+0x06. For both Event120 rows, child+0x06=70; active count saturates at 70. The separate event+0x12 packet pointer wraps within that range, while text X/Y remains saved in child+0x0C/+0x0E.
+
+### Symptom hypothesis and next proof
+
+Once one string exceeds 70 ordinary glyphs, it reuses earlier SPRT record slots. Later lower-line glyphs replace those earlier records and retain their newer Y coordinate; the next OT refresh draws those slots at the lower line, so the former speaker/name can disappear progressively. This is now a **Confirmed static reuse path** with an **Inferred visual consequence**.
+
+Do not yet claim the exact screenshot triggers the 70-glyph boundary. Next inspect writers/initializers of the two selected child rows' +0x18/+0x1C clipping rectangles and obtain the exact Russian encoded block count. Runtime frame proof remains unavailable. No executable or user assets changed.
