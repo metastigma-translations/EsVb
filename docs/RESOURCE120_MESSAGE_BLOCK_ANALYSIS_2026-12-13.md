@@ -1905,3 +1905,35 @@ The lower message can affect the upper name only if the two text rows share/over
 **Still open:** positive producers and actual values for the Resource120 child-row +0x10/+0x12 fields; per-event child+0x02/+0x04 packet-range assignment; and the display-list/ordering-table consumer that submits the prepared textured quads. Do not reopen the user-excluded `0x800205A8–0x8002077C` range.
 
 No executable, overlay, resource, translation, font BMP, atlas source, or user graphics data changed.
+
+## 2026-12-14 Event120 per-slot glyph-packet ranges are allocated sequentially and do not overlap
+
+The Resource120 setup and allocator were read together to test whether a long lower dialogue can overwrite the upper speaker-name packets by sharing the same packet-array indices.
+
+### Allocator contract at 0x8001FE88
+
+For the selected child row pointer `child = *(CTX+0x38) + row_index*0x40`:
+
+- `0x8001FF14` stores the current packet cursor `u16[CTX+0x16]` into `child+0x02`.
+- `0x8001FF24` updates `CTX+0x16 := CTX+0x16 + (a0 & 0xFF)`.
+- `0x8001FF40` stores the same low-byte allocation count into `child+0x06`.
+- Therefore each allocation reserves the half-open packet-index interval `[child+0x02, child+0x02+child+0x06)`; consecutive calls against the same CTX advance the start cursor instead of reusing the previous interval.
+
+### Event120 setup values
+
+Resource-1 setup `0x800927B8` provides the concrete two-slot case:
+
+- `0x80092804` resets `CTX+0x16` to zero before allocating the two Event120 text rows.
+- First slot call: `0x800927E8` loads `a0=0x46` (70); `0x80092814` calls `0x8001FE88` with `a1=CTX`. Its returned row selector is stored at event-object `G+0x14AC+0x08` (`0x80092820`). The allocated interval is `[0,70)`.
+- Second slot call: `0x80092888` again loads `a0=0x46`; `0x8009289C` calls the same allocator with the same CTX. Its selector is stored at event-object `G+0x14C4+0x08` (`0x800928AC`). Since the first call advanced CTX+0x16 to 70, the second interval is `[70,140)`.
+- Setup initializes slot 0's text origin Y to `0x13` and slot 1's to `0xB4`; the two packet allocations therefore correspond to the two separately positioned Event120 slots, not to one shared range.
+
+The preceding base helper `0x800193C0` does reserve two earlier rows with counts 4 and 8, but Resource-1 explicitly resets the packet cursor at `0x80092804` before the two Event120 slot allocations. They do not shift these Event120 intervals.
+
+### Consequence and remaining test
+
+**Confirmed:** the upper/name slot and lower/message slot receive separate, consecutive, non-overlapping 70-record packet ranges: `[0,70)` and `[70,140)`. Simple static packet-range aliasing between those two slots is therefore excluded for this setup.
+
+**Still open:** whether one invocation of `0x800201D4` can emit more glyph packets than the selected row's 70-record capacity before the post-parse cursor-bound check at `0x800204EC–0x80020510` wraps the event-object progress cursor. Also open are the true rendering/submission path and actual clipping/visible rectangle. A possible over-capacity write must be demonstrated by the input length/loop bound and packet-pointer increment, not inferred from the screenshot alone.
+
+No executable, Resource-1 overlay, EPICA, text, translations, font BMP, atlas, or user graphics were modified.

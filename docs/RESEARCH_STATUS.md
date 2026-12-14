@@ -6338,3 +6338,10 @@ Reason: ADDIU sign-extends the low 16-bit immediate. Function prologues/epilogue
 - **Confirmed:** for each active packet, child-row `+0x10` is added to the packet's first local coordinate and child-row `+0x12` to the second; the results are stored at packet `+0x08/+0x0A` (`0x8001E9D8–0x8001E9F8`). Thus these fields act as X/Y displacements in this packet-preparation pass.
 - **False-store distinction:** `0x8001EA3C` writes child+0x14 to packet/layout +0x12; it is still not a child+0x12 producer.
 - **Open:** positive producer/runtime values for child+0x10/+0x12; non-overlapping ranges for name/message; and the actual GPU ordering-table consumer of these packets. The symptom is not yet explained. Do not reopen `0x800205A8–0x2077C`.
+
+## 2026-12-14 Event120 slot packet ranges confirmed disjoint
+
+- **Confirmed allocator contract:** `0x8001FE88` writes current `CTX+0x16` to selected child+0x02 (`0x8001FF14`), writes the requested low-byte count to child+0x06 (`0x8001FF40`), then advances CTX+0x16 by that count (`0x8001FF24`).
+- **Confirmed Event120 setup:** Resource-1 `0x800927B8` resets CTX+0x16 to zero at `0x80092804`. Both calls at `0x80092814` and `0x8009289C` pass count 0x46 (70) and the same CTX. Therefore slot 0 gets packet range `[0,70)`; slot 1 gets `[70,140)`.
+- The slots have separate origins (Y=0x13 and Y=0xB4). Their packet-index ranges do not overlap; simple slot-range aliasing cannot explain the lower line erasing the upper name.
+- **Open:** whether one parser invocation can write beyond 70 packet records before the post-parser wrap check; actual visible-screen draw/submit path and clipping. No game/user assets changed.
