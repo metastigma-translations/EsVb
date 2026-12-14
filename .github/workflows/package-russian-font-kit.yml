@@ -6,7 +6,6 @@ on:
       - "tools/font/**"
       - "tools/epica/**"
       - "tools/japanese/**"
-      - "tools/windows/**"
       - "tools/Japanese_Text_Tools_0.4.0.zip"
       - "docs/RUSSIAN_FONT_SUPPORT.md"
       - ".github/workflows/package-russian-font-kit.yml"
@@ -62,7 +61,7 @@ jobs:
           python - <<'PY'
           from pathlib import Path
           import py_compile
-          roots = [Path("tools/font"), Path("tools/epica"), Path("tools/japanese"), Path("tools/windows")]
+          roots = [Path("tools/font"), Path("tools/epica"), Path("tools/japanese")]
           files = sorted(p for root in roots for p in root.rglob("*.py"))
           for path in files:
               py_compile.compile(str(path), doraise=True)
@@ -79,7 +78,6 @@ jobs:
           cp -R tools/epica "$ROOT/tools/"
           cp -R tools/japanese "$ROOT/tools/"
           rm -f "$ROOT/tools/japanese/extract_jp_text_tool.py"
-          cp -R tools/windows "$ROOT/tools/"
           cp docs/RUSSIAN_FONT_SUPPORT.md "$ROOT/docs/"
           cp tools/font/START_HERE_RU.txt "$ROOT/START_HERE_RU.txt"
 
