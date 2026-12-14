@@ -10661,3 +10661,11 @@ Source: original PS-X EXE SHA-256 c36a188db515e05cbd86a70b61e787276edfdbcc234e57
 - Base helper 0x800193C0 allocates two rows through 0x8001FE88; Resource-1 Event120 setup allocates two further event rows through the same allocator/context. Exact selector-to-row identities depend on actual execution order and must not be guessed.
 - The CP932 parser 0x8001F1CC uses a child row pointer but the inspected row store at 0x8001F4D8 writes +0x14, not +0x12; this is not the positive child+0x12 source.
 - **Next:** continue tracing later nonzero writes into an allocated Resource120 child+0x12. Keep event+0x14 producer closed, global 0x800665A0 upstream semantics open, and the 47-pixel event+0x0C threshold Inferred. No excluded range or 0x1456 work repeated; no executable or user asset changed.
+
+
+## 2026-12-14 handoff — Resource-1 +0x12 graphics-table candidates excluded
+
+- The Resource-1 direct stores at 0x80092AC0, 0x80092C30, and 0x80092D38 belong to the routine at 0x80092C10. Its $16 entry pointer comes from a distinct G+0x1384 table plus 0x9E70 + loop offset; entries advance by 0xA0. This does not alias Resource120 CTX=G+0x142C, whose child array is CTX+0x38 with 0x40-byte rows. Exclude all three as false positives.
+- Within 0x800201D4, 0x80020230/0x800204E8/0x80020510 write event-object+0x12 through $16. The selected child pointer is $17; the confirmed child+0x12 stores remain 0x8001FED8 (allocation reset) and 0x8002029C (conditional subtract).
+- Parser write 0x8001F4D8 is child+0x14. 0x8008695C is rooted in the separate state+0x240 descriptor. Do not reopen 0x800205A8–0x8002077C.
+- **Next:** continue searching for a later positive write through the exact Resource120 child pointer; matching +0x12 displacement is insufficient. No positive producer confirmed.

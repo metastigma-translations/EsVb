@@ -6298,3 +6298,11 @@ Reason: ADDIU sign-extends the low 16-bit immediate. Function prologues/epilogue
 - **Resource120 allocation users:** base helper 0x800193C0 invokes 0x8001FE88 twice using the same CTX; Resource-1 Event120 setup invokes it twice more for the two event objects. Returned indices are saved to their respective selector fields. Do not infer fixed row numbers without the runtime call order.
 - **Parser exclusion:** CP932/control parser 0x8001F1CC obtains the same shape of row pointer, but the inspected selected-row store at 0x8001F4D8 targets child+0x14, not child+0x12. This excludes that store as the positive child+0x12 writer only.
 - **Open:** later positive producer for an already allocated Resource120 child+0x12 remains unresolved. Full evidence and life-cycle chain: docs/RESOURCE120_MESSAGE_BLOCK_ANALYSIS_2026-12-13.md. No game/user assets changed.
+
+
+## 2026-12-14 Resource120 +0x12 direct-store false candidates excluded
+
+- Resource-1 stores at 0x80092AC0, 0x80092C30, and 0x80092D38 are inside the routine at 0x80092C10. That routine loads a separate table pointer from G+0x1384, forms entries from pointer +0x9E70 + loop offset, and advances entries by 0xA0. The stores use selected entry pointer $16, not Resource120 CTX+0x38 child-row pointer. Excluded as false candidates.
+- In the updater, 0x80020230/0x800204E8/0x80020510 are event-object+0x12 writes through $16; they do not target selected child pointer $17. The confirmed Resource120 selected-child writes remain allocator reset 0x8001FED8 and conditional subtraction 0x8002029C.
+- Parser store 0x8001F4D8 is child+0x14; 0x8008695C belongs to the unrelated state+0x240 descriptor. The user-excluded 0x800205A8–0x8002077C range was not reopened.
+- **Open:** later positive producer for Resource120 child+0x12. No new producer was established by this candidate audit. Full pointer-provenance elimination: docs/RESOURCE120_MESSAGE_BLOCK_ANALYSIS_2026-12-13.md.

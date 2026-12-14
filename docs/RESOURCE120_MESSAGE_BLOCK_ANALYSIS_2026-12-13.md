@@ -1792,3 +1792,33 @@ The CP932/control parser 0x8001F1CC also derives a selected child pointer from C
 **Confirmed:** Resource120 CTX G+0x142C is initialized through 0x8001942C; its 32-row, 0x40-byte child array is allocated via 0x8001E548 and initialized to all-FF rows by 0x8001E644; selected rows are then allocated/reset by 0x8001FE88, including child+0x12 = 0.
 
 **Still open:** a later writer that makes an already allocated Resource120 child+0x12 positive has not been located. The direct conditional subtract at 0x8002029C is known, but it does not identify the positive-value source. Event-object+0x12 parser progress remains a distinct field. No executable, overlay, EPICA, text, translation, font BMP, atlas, or user metrics data was modified.
+
+
+## 2026-12-14 direct +0x12-store candidate audit — Resource-1 graphics records excluded
+
+A follow-up scan of direct MIPS halfword stores to displacement +0x12 across the base EXE and overlay Resources 0–3 identified three additional Resource-1 candidates near the event setup code: 0x80092AC0, 0x80092C30, and 0x80092D38. Their pointer provenance was traced; none targets the Resource120 child array.
+
+### Candidate function and pointer provenance
+
+The stores are inside the Resource-1 routine beginning at 0x80092C10:
+
+- The routine loads G = *(0x80066628) at 0x80092C20.
+- It obtains a separate pointer from G+0x1384 at 0x80092C60.
+- The per-entry base is formed from that pointer plus 0x9E70 and the current loop offset (0x80092C88–0x80092CAC).
+- The loop advances the entry offset by 0xA0 bytes (0x80092D74 and 0x80092D84).
+- The selected entry is held in $16. The stores at 0x80092AC0, 0x80092C30, and 0x80092D38 all write through $16+0x12.
+
+This is a distinct 0xA0-stride table under the separate G+0x1384 pointer. Resource120 child rows instead come from CTX=G+0x142C, load the child-array base from CTX+0x38, and use 0x40-byte rows. No pointer transfer from this graphics/object table to the Resource120 child-array base was found. These three sites are therefore excluded as false positives for the Resource120 child+0x12 question.
+
+### Other same-offset stores already separated
+
+- 0x80020230, 0x800204E8, and 0x80020510 in the message updater write event-object fields through $16; they are not writes through selected child-record pointer $17.
+- 0x8001FED8 is the confirmed allocator reset of the selected Resource120 child+0x12 to zero.
+- 0x8002029C is the confirmed conditional runtime subtraction/store through the selected child pointer $17.
+- The parser's selected-row write at 0x8001F4D8 targets child+0x14, not +0x12.
+- The unrelated Resource-1 site 0x8008695C uses the descriptor rooted at state+0x240, not Resource120 CTX=G+0x142C.
+- User-excluded 0x800205A8–0x8002077C was not reopened or analyzed.
+
+### Current conclusion boundary
+
+This candidate audit does not establish the later positive producer. Among the inspected direct +0x12-store sites, the Resource120-proven writes remain the allocation-time zero at 0x8001FED8 and the conditional subtract at 0x8002029C. No other direct +0x12 store has yet been proven to receive the allocated Resource120 child-row pointer. The positive-value source remains open; do not infer it from matching field displacement alone.
