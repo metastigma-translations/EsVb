@@ -20,8 +20,8 @@ TESTS = HERE / "tests"
 FIXTURE_PARTS = [TESTS / "fixture_b64" / f"part{i:02d}.b64" for i in range(5)]
 FIXTURE_SIZE = 8_548
 FIXTURE_SHA256 = "6607ffc6467afa0bf9661f74e3658146c95cd321555dc74ee5b91157b00ed2ab"
-PATCHED_PYZ_SIZE = 18_670
-PATCHED_PYZ_SHA256 = "cff7fd9b3c9c8486e030cb371c23ea3942cdf0e541bcf5eec99162c660867d67"
+PATCHED_PYZ_SIZE = 18_569
+PATCHED_PYZ_SHA256 = "3e374e9d38adcf052aacb652259047af576627a05b846db2c6e5e92a859ceb70"
 
 
 def decode_parts(paths: list[Path], label: str) -> bytes:
