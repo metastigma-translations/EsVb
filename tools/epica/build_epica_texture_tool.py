@@ -260,7 +260,7 @@ def patch_catalog_source(source: bytes) -> bytes:
     replace_once(
         '        parsed = parse_tim(resource, int(tim["offset"]))\n'
         '        if not parsed:\n'
-        "            raise ValueError(f\"ID{rid:03d} TIM at {tim['offset']:#x} no longer parses\")\n",
+        "            raise ValueError(f\"ID{rid:03d} TIM at {tim['offset']:#x} no longer parses\")\n"
         '        if parsed["bpp"] != tim["bpp"] or parsed["pixel_width"] != tim["pixel_width"] or parsed["height"] != tim["height"]:\n'
         '            raise ValueError(f"ID{rid:03d} TIM geometry differs from catalog")\n'
         '        image_path = folder / "image_data.bin"\n'
@@ -268,7 +268,7 @@ def patch_catalog_source(source: bytes) -> bytes:
         '        image_candidates: list[tuple[str, bytes]] = []\n',
         '        parsed = parse_tim(resource, int(tim["offset"]))\n'
         '        if not parsed:\n'
-        "            raise ValueError(f\"ID{rid:03d} TIM at {tim['offset']:#x} no longer parses\")\n",
+        "            raise ValueError(f\"ID{rid:03d} TIM at {tim['offset']:#x} no longer parses\")\n"
         '        parsed = runtime_tim_view(rid, parsed)\n'
         '        if parsed["bpp"] != tim["bpp"] or parsed["pixel_width"] != tim["pixel_width"] or parsed["height"] != tim["height"]:\n'
         '            raise ValueError(f"ID{rid:03d} TIM runtime geometry differs from catalog")\n'
