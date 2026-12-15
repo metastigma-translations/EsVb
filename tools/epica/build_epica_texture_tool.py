@@ -151,16 +151,6 @@ def patch_catalog_source(source: bytes) -> bytes:
         '        )\n',
         "no-op custom graphics import",
     )
-    replace_once(
-        '    if not changed:\n'
-        '        raise ValueError("no edited image_data.bin, indices.png, or clut_data.bin files were found")\n',
-        '    if not changed:\n'
-        '        return copy_workdir_for_noop_import(\n'
-        '            workdir, output, "No TIM image or CLUT edits detected; original textures preserved."\n'
-        '        )\n',
-        "no-op TIM import",
-    )
-
     # 102 TIM headers say 8bpp but use a 48/64-word CLUT bank, exposing a 4bpp
     # palette-group layout. Retain the header fields and original data bytes,
     # but report and render the runtime sampling geometry. ID7's selected CBA
