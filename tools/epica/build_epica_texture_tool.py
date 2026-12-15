@@ -20,8 +20,8 @@ TESTS = HERE / "tests"
 FIXTURE_PARTS = [TESTS / "fixture_b64" / f"part{i:02d}.b64" for i in range(5)]
 FIXTURE_SIZE = 8_548
 FIXTURE_SHA256 = "6607ffc6467afa0bf9661f74e3658146c95cd321555dc74ee5b91157b00ed2ab"
-PATCHED_PYZ_SIZE = 18_669
-PATCHED_PYZ_SHA256 = "7901d780c0ec657e91a4d3ac717aa76baa5392df7c1a4fc6c15dadad9434c26f"
+PATCHED_PYZ_SIZE = 18_670
+PATCHED_PYZ_SHA256 = "cff7fd9b3c9c8486e030cb371c23ea3942cdf0e541bcf5eec99162c660867d67"
 
 
 def decode_parts(paths: list[Path], label: str) -> bytes:
@@ -173,7 +173,7 @@ def patch_catalog_source(source: bytes) -> bytes:
         '        tim["pixel_width"] = tim["image"]["w_words"] * 4\n'
         '        tim["runtime_bpp_inferred"] = True\n'
         '        tim["runtime_bpp_reason"] = (\n'
-        '            f"TIM flag mode=1 but CLUT width is {clut[\\'w_words\\']} VRAM words; "\n'
+        '            "TIM flag mode=1 but CLUT width is " + str(clut["w_words"]) + " VRAM words; "\n'
         '            "4bpp palette-group runtime view"\n'
         '        )\n'
         '        tim["preview_palette_data_offset"] = clut["data_offset"]\n'
