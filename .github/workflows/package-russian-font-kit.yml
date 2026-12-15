@@ -46,6 +46,9 @@ jobs:
           print(f"Exactly two root BAT entry points found: {root_bats}")
           PY
 
+      - name: Compile texture-tool generator before packaging
+        run: python -m py_compile tools/epica/build_epica_texture_tool.py
+
       - name: Build verified EPICA texture helper
         run: python tools/epica/build_epica_texture_tool.py
 
