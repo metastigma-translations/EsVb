@@ -6,6 +6,7 @@ from __future__ import annotations
 import argparse
 import hashlib
 import json
+import shutil
 import subprocess
 import sys
 import tempfile
@@ -47,6 +48,45 @@ def run(*args: str | Path) -> None:
     command = [PY, *(str(x) for x in args)]
     print("\n> " + subprocess.list2cmdline(command), flush=True)
     subprocess.run(command, cwd=ROOT, check=True)
+
+
+
+
+def stage_text_dumps_for_build(staging_root: Path) -> dict[str, Path]:
+    """Stage A/B/C/D dumps and import seed translations into the copy only.
+
+    This runs on every BUILD invocation, so seeds added after the initial dump
+    are picked up without re-running 01_UNPACK_AND_DUMP.bat. User DUMPS and
+    seed files are never edited by the importer.
+    """
+    names = ("A_BE16", "B_EVENT_BE16", "C_NESTED", "D_LZSS_NESTED")
+    staged_root = staging_root / "TEXT_DUMPS"
+    staged_root.mkdir(parents=True, exist_ok=False)
+    staged: dict[str, Path] = {}
+    for name in names:
+        source = DUMPS / name
+        require_dir(source)
+        target = staged_root / name
+        shutil.copytree(source, target)
+        staged[name] = target
+
+    report_path = DUMPS / "SEED_IMPORT_REPORT_RU.json"
+    run(
+        "tools/japanese/migrate_legacy_dumps.py",
+        "--target-dirs", *(staged[name] for name in names),
+        "--legacy-dir", DUMPS / "INNER_LZSS",
+        "--seed-dir", ROOT / "seed",
+        "--report", report_path,
+    )
+    if not report_path.is_file():
+        raise RuntimeError("Seed importer completed without writing DUMPS/SEED_IMPORT_REPORT_RU.json")
+    report = json.loads(report_path.read_text(encoding="utf-8"))
+    print(
+        f"[SEED] JSON: {report.get('seed_json_files_found', 0)}; "
+        f"imported files: {report.get('seed_files_used', 0)}; "
+        f"records copied: {report.get('records_copied', 0)}"
+    )
+    return staged
 
 
 def check_runtime() -> None:
@@ -152,6 +192,7 @@ def build() -> None:
 
     with tempfile.TemporaryDirectory(prefix=".two_bat_", dir=BUILD) as temp_name:
         temp = Path(temp_name)
+        build_dumps = stage_text_dumps_for_build(temp)
         tim_work = temp / "TIM_WORK"
         graphics_work = temp / "GRAPHICS_WORK"
         texture_base = temp / "TEXTURE_BASE"
@@ -174,18 +215,18 @@ def build() -> None:
             "--output-workdir", texture_base,
         ]
         for name in ("A_BE16", "B_EVENT_BE16", "C_NESTED", "D_LZSS_NESTED"):
-            merge_args += ["--text-dump-dir", DUMPS / name]
+            merge_args += ["--text-dump-dir", build_dumps[name]]
         run(*merge_args)
 
         print("\n=== Insert translated text A/B/C/D ===", flush=True)
         run("tools/japanese/jp_text_tool.py", "insert-be16-range", "--workdir", texture_base,
-            "--dump-dir", DUMPS / "A_BE16", "--output-workdir", work_a, "--start", "357", "--end", "408")
+            "--dump-dir", build_dumps["A_BE16"], "--output-workdir", work_a, "--start", "357", "--end", "408")
         run("tools/japanese/jp_text_tool.py", "insert-event-be16-range", "--workdir", work_a,
-            "--dump-dir", DUMPS / "B_EVENT_BE16", "--output-workdir", work_ab, "--start", "120", "--end", "175")
+            "--dump-dir", build_dumps["B_EVENT_BE16"], "--output-workdir", work_ab, "--start", "120", "--end", "175")
         run("tools/japanese/jp_text_tool.py", "insert-nested-le16-range", "--workdir", work_ab,
-            "--dump-dir", DUMPS / "C_NESTED", "--output-workdir", work_abc)
+            "--dump-dir", build_dumps["C_NESTED"], "--output-workdir", work_abc)
         run("tools/japanese/lzss_nested_text.py", "insert", "--workdir", work_abc,
-            "--dump-dir", DUMPS / "D_LZSS_NESTED", "--output-workdir", final_work)
+            "--dump-dir", build_dumps["D_LZSS_NESTED"], "--output-workdir", final_work)
 
         print("\n=== Build Russian ID5 overlay and patched EXE ===", flush=True)
         run("tools/font/apply_ru_font.py", "--workdir", "EPICA_work", "--base", EPICA,
@@ -217,7 +258,7 @@ def build() -> None:
             "--start", "120", "--end", "175")
         run("tools/japanese/jp_text_tool.py", "validate-nested-le16", "--workdir", check_dir)
         run("tools/japanese/lzss_nested_text.py", "verify", "--workdir", check_dir,
-            "--dump-dir", DUMPS / "D_LZSS_NESTED")
+            "--dump-dir", build_dumps["D_LZSS_NESTED"])
 
         report = {
             "status": "PASS",
