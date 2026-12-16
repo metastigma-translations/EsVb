@@ -10991,3 +10991,16 @@ Find the matching SPRT for this actor-prefix image, but keep the message-panel s
 - Standalone `patch_event120_atomic_scroll.py` was removed; tests now exercise the integrated functions in `epica_tool.py`.
 - Important limitation: current `main` did not contain the reference ZIP's two root BATs or `workflow_two_bat.py`. No archive files were imported, so the exact root-level two-BAT reference structure remains unfinished.
 - No Python test suite result or in-game/emulator result is confirmed yet.
+
+
+## 2026-12-16 handoff — exact Resource120 70-packet overflow found
+
+- Current `main` base verified before this checkpoint: `f572ddca5f6c5ab35bd8a0d3bccf3b5058930e98`.
+- **Confirmed:** exact supplied `seed/0120.json` record 2 has 19 + 37 + 26 = 82 glyph-producing characters. Custom space marker `84 9F` consumes a glyph packet. The exact game encoder yields 167 bytes / 82 packets / four CR-LF control bytes.
+- **Confirmed:** Event120 gives each child only 70 records. Its cyclic packet cursor wraps after slot 69 while pen X/Y persists. The last 12 third-row characters `и две машины` reuse entries 0–11 and replace `Имперский со`. This matches the screenshot's disappeared prefix.
+- **Correction:** the prior approximate count of ~60 and the conclusion that ring reuse could not explain the screenshot were wrong because the count omitted the original full speaker string and glyph-producing spaces.
+- Separate whole-child vertical scroll is not the cause for this three-row block: the third baseline is Y=51, below threshold66; fourth row Y=67 would trigger. The block's rows fit the 320px width.
+- Candidate fix, **not applied**: raise both per-slot allocation counts from 70 to 96 (192 records total against a 288-record draw pool), after auditing all context descriptor users and verifying callsites. Do not edit glyph widths, BMP or metrics to address a packet-count defect.
+- Analysis note: `docs/RESOURCE120_PACKET_RING_OVERFLOW_2026-12-16.md`. Full mechanism and evidence boundary recorded there.
+- No game binary, EXE, seed, font art or metrics was changed. No emulator capture is claimed.
+- **Next action:** inspect all consumers of the 288-record draw pool and the two Event120 allocation callsites; then add a controlled 96-record patch + regression test if no other descriptor sharing constraint is found. Runtime capture remains required for visual confirmation.

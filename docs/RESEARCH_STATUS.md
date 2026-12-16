@@ -6534,3 +6534,16 @@ Reason: ADDIU sign-extends the low 16-bit immediate. Function prologues/epilogue
 - The standalone Event120 patcher was removed; its test now imports the helper from `epica_tool.py`.
 - The reference ZIP's root `01_UNPACK_AND_DUMP.bat`, `02_BUILD_PATCH_REPACK.bat`, and `workflow_two_bat.py` are absent from current `main`; they were not copied from the ZIP. Therefore this commit does not yet reproduce those three root-level files.
 - GitHub Actions package workflow was queued for commit `7b43acd`; focused Python tests and in-game verification are still pending.
+
+
+## 2026-12-16 correction — exact Resource120 82-glyph block overruns the 70-packet child ring
+
+- **Correction to 2026-12-14 screenshot count:** the earlier manual estimate counted only the visible/remnant speaker text and omitted the fact that normal spaces in translated text are encoded as glyph-producing custom marker `84 9F`. It is superseded.
+- Exact `seed/0120.json` record `index: 2` is `Имперский солдат 2:\r\nПохоже, в этой деревне из Нейро-мехов\r\nесть только эти две машины`: line counts 19 + 37 + 26 = **82 glyph packets**.
+- `tools/japanese/patch_ascii_compat.py` maps ordinary space to `84 9F`; the parser consumes it as a two-byte glyph, not the pen-only ASCII space branch. The exact kit encoder produces 167 bytes; the confirmed parser path yields 82 glyph packets and four CR/LF controls.
+- Event120 slot allocations remain exactly 70 packets each: slot 0 `[0,70)`, slot 1 `[70,140)`. `0x800201D4` clamps active count to 70 while the packet cursor wraps within the selected child range; text X/Y persists independently.
+- Packets 70–81 are `и две машины`; they reuse packet records 0–11, which previously contained `Имперский со`. This exactly accounts for the disappearing prefix. The 70-packet overwrite, not the vertical scroll, is the primary static explanation for this screenshot.
+- The separate 47-pixel scroll trigger requires a fourth line here: the block has only two LF controls and the pen reaches the third baseline Y=51 from initial Y=19; slot-0 threshold is 66, line pitch 16. The dialogue lines also fit within the 320-pixel right boundary. The scroll remains a separate mechanism for longer content.
+- **Candidate, not patched:** increase both Event120 per-child packet allocations from 70 to 96; total 192 records is within the descriptor's 288 draw-record pool. Audit all descriptor consumers before changing the allocation values. Shortening a string to <=70 glyph-producing characters is only a workaround.
+- **Evidence boundary:** exact data/encoder/parser/allocation arithmetic is confirmed statically; no emulator frame capture was made. No binary or user asset changed.
+- Full address-level analysis: `docs/RESOURCE120_PACKET_RING_OVERFLOW_2026-12-16.md`.

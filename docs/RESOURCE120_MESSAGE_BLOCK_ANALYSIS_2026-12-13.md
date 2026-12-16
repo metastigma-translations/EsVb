@@ -2473,3 +2473,15 @@ The user's clarified target is the existing game's row-compaction behaviour: aft
 ## 2026-12-14 — Event120 patch integrated into EPICA pack
 
 The atomic Event120 row-scroll patch is now integrated in `tools/epica/epica_tool.py` rather than kept as a standalone patch script. The regular `pack` command accepts `--event120-atomic-scroll`; the full build BAT passes this option, and the verify BAT checks the final EPICA container with `verify-event120-scroll`. It still changes only the two researched Resource-1 instruction words at payload offsets `0x26A70` and `0x26A80` (step 2→16, count 8→1). The game's existing row compaction is unchanged. Five focused unit tests now target the integrated helper. In-game verification has not yet been performed.
+
+
+## 2026-12-16 correction — exact 82-glyph string reaches the 70-record Event120 ring
+
+See `docs/RESOURCE120_PACKET_RING_OVERFLOW_2026-12-16.md` for the complete byte/count calculation.
+
+- The exact build-kit `seed/0120.json` block 2 contains 19 speaker glyphs, 37 glyphs on dialogue row 1 and 26 on dialogue row 2: 82 in total.
+- The encoder `patch_ascii_compat.py::CUSTOM_GAME_TEXT_BYTES` maps normal spaces to `84 9F`. Because this is a two-byte marker, every space takes the ordinary glyph packet path, rather than the parser's one-byte ASCII-space pen-only path.
+- The 70-entry per-child packet limit therefore overflows by 12. The final `и две машины` reuses child packet entries 0–11, replacing the first 12 speaker characters `Имперский со`.
+- This supersedes the earlier approximate ~60-glyph count and the conclusion that the supplied screenshot could not cross the 70-record ring.
+- This is independent of the vertical scroll countdown. This block has two LF controls, reaches baseline Y=51 from Y=19, and does not reach the slot-0 threshold66 fourth-line trigger.
+- Static arithmetic is confirmed; no live emulator capture is claimed. No binary/asset was changed.
