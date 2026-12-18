@@ -2327,3 +2327,60 @@ The OT prepend order means separately allocated actor/menu sprites could still v
 **Conclusion:** child-list order and OT prepend semantics do not provide an alternative explanation for the dialogue ring's selective row2 packet replacement. They confirm that packet-range ownership is separate from renderer traversal order; possible unrelated sprite overlap remains a bounded, separate Open item.
 
 No game code or assets were changed; documentation only.
+
+## 2026-12-19 — Explicit CR/LF does not reset or advance the Event120 packet cursor
+
+This final cursor audit follows the parser return value back into the event record, using the original EXE instructions rather than inferring behaviour from the text format.
+
+### 1. Glyph count returned by the CP932 parser
+
+In original function 0x8001F1CC:
+- The glyph counter is initialized in register s4=0 at0x8001F1E4.
+- The CP932 two-byte glyph path calls 0x8001EDF4 and increments s4 at0x8001F29C.
+- The single-byte glyph lookup path also calls 0x8001EDF4 and increments s4 at0x8001F304.
+- The LF branch at0x8001F34C–0x8001F364 only resets pen X and advances pen Y; it does not increment s4 and does not call 0x8001EDF4.
+- CR follows the non-glyph control/ignore path and also does not increment s4.
+- The function returns s4 in v0 at0x8001FA0C.
+
+Thus, for the custom Russian 0x84 xx markers, each two-byte glyph call contributes1 to the returned glyph count; explicit CR and LF contribute0.
+
+### 2. Event cursor update uses only that returned glyph count
+
+In 0x800201D4:
+- The event packet cursor is initialized from child+0x02 only when event+0x12 is the -1 sentinel (0x80020214–0x80020230).
+- After the call to 0x8001F1CC at0x8002048C, the returned glyph count is added to event+0x12 at0x800204DC–0x800204E8.
+- The cursor is compared against child+0x02+child+0x06 and wrapped to child+0x02 only when it reaches the allocated end (0x800204EC–0x80020510).
+- The LF/CR handling is inside 0x8001F1CC, which receives no event-record pointer and has no access to event+0x12. It cannot reset that cursor.
+
+Therefore CR/LF changes the pen row but leaves the packet cursor unchanged. All four explicit text rows use the same sequential 70-packet ring for the selected event record.
+
+### 3. Exact ordinal matrix for the refined 40–42 glyph row estimate
+
+For the common case where the speaker row remains19 glyphs (the archived index2 speaker string is19 tokens), and rows2/3 are each40–42 tokens:
+
+| L2 | L3 | First row2 slot replaced | Row3 glyph where loss begins | Row2 slots lost by row3 end | Last row2 slot replaced in row4 |
+|---:|---:|---:|---:|---:|---:|
+| 40 | 40 | global90 | 31 | 10 | row4 glyph30 |
+| 40 | 42 | global90 | 31 | 12 | row4 glyph28 |
+| 42 | 40 | global90 | 29 | 12 | row4 glyph30 |
+| 42 | 42 | global90 | 29 | 14 | row4 glyph28 |
+
+This is conditional on L1=19 and the corpus-based L2/L3 range, not a reconstruction of the unavailable user string. The formula remains general:
+- first row2 slot overwrite: global ordinal L1+71;
+- row3 local position: 71-L2;
+- row2 slots overwritten by row3 end: max(0,L2+L3-70);
+- last row2 slot overwrite in row4: row4 local position 70-L3.
+
+### 4. Combined screen timeline
+
+The line pen origins are19/35/51/67 because LF adds16. Row2's leading packet slots start being reused near the end of row3 while row2 is still at its second-row Y origin. When the fourth row is requested atY67, the vertical scroll moves row1 out and moves row2 into the upper visible position. Row4 then replaces the remaining row2 packet slots near its glyph28–30 for the 40–42 range.
+
+The packet overwrite is therefore already underway before row2 becomes the top visible line; it continues after the scroll. The clip determines which vertical row is visible, but CR/LF does not reset the ring and the scroll does not change ring indices.
+
+### 5. Evidence boundary
+
+**Confirmed from original EXE:** 0x8001F1CC glyph counter increments only on glyph-constructor branches; LF/CR do not increment; return v0 is the glyph count; 0x800201D4 advances event+0x12 by that count and only wraps at child range end; line controls have no event cursor reset path.
+
+**Estimated/conditional:** row2/row3 lengths40–42 from the saved Russian corpus; L1=19 only if the speaker string remains the archived index2 speaker line. The user's exact four-row text is still unavailable.
+
+No game code or assets were changed; documentation only.
