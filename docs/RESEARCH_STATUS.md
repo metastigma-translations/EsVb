@@ -6909,3 +6909,13 @@ Reason: ADDIU sign-extends the low 16-bit immediate. Function prologues/epilogue
 - **Open:** later setter/indirect writer for bit0x40 remains unidentified. Do not infer the word stays zero at Event120 entry; do not identify bit0x40 as a key or speed mode.
 - Helpers 0x80016DFC/0x80016E1C use a mask lookup table, but no link to 0x80063AA8 is proven until their callers' pointer arguments are traced.
 - No game files/assets/code changed; docs only.
+
+
+## Correction — state-3 multi-pass flag is controller port 0 Cross/X
+
+- **Confirmed:** Event120's per-repeat render wrapper calls 0x80012D80 before text updater 0x80093CE4. Inside 0x80012D80, the controller-state decoder 0x80013190 is called with input structure 0x80063990 and pointer table 0x80053558; the first table entry is 0x80063AA8.
+- **Confirmed:** digital controller ID0x41 takes the decode branch at 0x800131C4. The decoder forms its 16-bit state as ~((input[2]<<8)|input[3]) and writes active-high pressed bits to 0x80063AA8. The next pointer entry 0x80063AB6 receives newly pressed transition bits.
+- **Confirmed byte mapping:** original input handler 0x8001C1C0 uses masks 0x1000/0x2000/0x4000/0x8000 as Up/Right/Down/Left in the high byte. With the game's byte swap, low-byte bit0x40 is bit6 of the second controller button-data byte.
+- **Protocol mapping:** the standard digital pad's second button-data byte orders L2, R2, L1, R1, Triangle, Circle, Cross, Square; bit6 is Cross/X. All lines are active-low and the game decoder inverts them. Reference: https://www.gamesx.com/controldata/psxcont/psxcont.htm (controller data table, page3).
+- **Conclusion:** state-3 parser checks of 0x80063AA8 & 0x40 mean Cross/X is held on controller port0. Not a D-pad direction. Without Cross it uses one parser call per repeat; while Cross is pressed it can use up to four calls, with scroll-in-progress return1 still breaking the loop.
+- No game files/assets/code changed; docs only.
