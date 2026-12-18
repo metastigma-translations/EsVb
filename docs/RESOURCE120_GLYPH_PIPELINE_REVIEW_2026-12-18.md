@@ -371,3 +371,56 @@ The dirty-range manager consumer `0x8001EBDC` then processes the `{start,count}`
 The dirty-range list overflow should no longer be pursued as the primary explanation for disappearing visible-row glyphs. The independent 70-SPRT child ring remains a live candidate: the user's four-line string contains 81 glyph-producing characters, exceeding its 70 records by 11. The unresolved issue is which packet indices are occupied before this message, whether each new text-block command resets or preserves the cursor, and how the wrap interacts with the scroll displacement and still-visible line. Continue on that packet-lifecycle question; do not patch yet.
 
 No game binary, overlay, Resource120, translation, font, atlas, build-kit file, or user asset was changed.
+
+
+## Resource120 scenario 0: per-message state-record selection and cumulative glyph workload
+
+The four adjacent opcode-0x0A commands in the original Resource120 scenario 0 were traced from raw bytes through their exact argument/dataflow in original Resource-1 and base EXE.
+
+### Exact command bytes and state-record indices
+
+The event script's scenario 0 starts at Resource120 offset 0x24. Its command sequence is:
+
+| Resource120 offset | Bytes | Handler | First parameter | Second parameter |
+|---:|---|---|---:|---:|
+| 0x48 | 0A 00 01 00 | 0x80092F98 | 0 | 1 |
+| 0x4C | 0A 01 02 00 | 0x80092F98 | 1 | 2 |
+| 0x50 | 0A 00 03 00 | 0x80092F98 | 0 | 3 |
+| 0x54 | 0A 00 04 00 | 0x80092F98 | 0 | 4 |
+| 0x58 | 02 00 00 0E | 0x80092F24 | — | — |
+
+Handler 0x80092F98 loads command byte +1 into a1 at 0x80093000, sign-extends byte +2 into a2 at 0x80093004, and calls resolver 0x800942F8 at 0x80093008 (delay slot passes a0=s0).
+
+Inside 0x800942F8:
+
+- 0x80094324 saves a2 as s0.
+- 0x80094344–0x80094370 computes 24*s0 (s6=s0*2; then a1=(s6+s0)<<3).
+- 0x80094374–0x80094378 adds 0x14AC and global base G=*(0x80066628), yielding event-state-record base G + 0x14AC + 24*command_byte_2.
+- 0x800943A4 stores the selected block's CP932 text pointer at record+0.
+- 0x800943E0 reads halfword at G + 24*i + 0x14B4, which is that record's +0x08 field (child-row index). It passes that index to 0x800206DC at 0x800943E4, with shared CTX=G+0x142C supplied in the delay slot.
+
+Thus the second command byte selects a distinct 24-byte per-message event-state record. Scenario 0 selects records 1, 2, 3, and 4 consecutively. The first parameter byte selects a separate lookup entry used while resolving actor/event data; its full semantic label is not assigned here.
+
+### Confirmed translated glyph workload in the reference ZIP
+
+The authoritative ZIP's seed/0120.json includes the corresponding Russian translations. Counting all non-CR/LF characters (including spaces and punctuation, which the kit encoder emits as glyph-producing custom CP932 markers):
+
+| Record index | Translation lines | Glyph characters | CRLF pairs |
+|---:|---|---:|---:|
+| 1 | 19 + 22 | 41 | 1 |
+| 2 | 19 + 37 + 26 | 82 | 2 |
+| 3 | 19 + 35 | 54 | 1 |
+| 4 | 19 + 31 + 26 + 24 | 100 | 3 |
+| Total | four sequential records | 277 | 7 |
+
+The user's later four-line test for record 2 is a separate text: 19 + 22 + 14 + 26 = 81 non-CR/LF characters, with three CRLF pairs. It is not the same content as the ZIP's record-2 seed, which has 82 glyph characters across three lines.
+
+### What remains unknown — per-record child ownership and cursor reset
+
+The resolver obtains each selected record's child index from event-record+0x08 only after calling helper 0x800205A8; the result is then passed to 0x800206DC. The two Event120 setup records at G+0x14AC and G+0x14C4 each allocate a 70-record child range. The scenario's records 1–4 may map onto those two child ranges, but the exact mapping and reuse order have not been independently proven from the allowed caller-side dataflow.
+
+Likewise, parser cursor event-record+0x12 is incremented/wrapped by 0x800201D4; the exact per-record initialization/reset of that cursor is not established by the resolver callsite alone. It depends on the state transition performed by 0x800205A8 (and/or the subsequent child update). This is the critical remaining dependency for deciding whether the 70-record ring resets per text record or is shared/preserved across consecutive messages.
+
+**Evidence boundary:** the helper implementation range 0x800205A8–0x8002077C has remained excluded in prior scoped analysis and is not reopened here. Do not claim that the ring cursor persists across messages or resets at every message from these findings alone. Continue with any independent producer/consumer evidence outside that range; preserve this as Open until the relevant state transition is allowed to be inspected.
+
+No game binary, overlay, Resource120, translation, font, atlas, build-kit file, or user asset was changed.

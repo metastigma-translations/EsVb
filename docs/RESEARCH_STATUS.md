@@ -6612,3 +6612,12 @@ Reason: ADDIU sign-extends the low 16-bit immediate. Function prologues/epilogue
 - **Confirmed:** each Event120 loop iteration calls `0x800929A0 → 0x80019CE8`; after `0x8001E880`, `0x80019CE8` calls `0x80012D80), which dispatches `0x80063A10` through `0x80012E94`. Dispatcher invokes status-bit0 callbacks, then clears status when bit1 is absent. Thus `0x8001EBDC(CTX)` drains the dirty glyph list before renderer backend submission.
 - **Retract:** 84 parser fragments do not necessarily overflow the 43-entry queue; it is drained on each Event120 render iteration. A 44+ producer burst between successive drains is not shown.
 - Focus returns to the independent 70-SPRT ring and exact cursor reset/persistence across consecutive Resource120 commands. No game files changed and no patch produced.
+
+
+## 2026-12-18 — Resource120 scenario0 event-record selection and cumulative text load
+
+- Technical note updated: docs/RESOURCE120_GLYPH_PIPELINE_REVIEW_2026-12-18.md.
+- **Confirmed:** opcode-0x0A handler 0x80092F98 passes command byte+1 as a1 and byte+2 as a2 to 0x800942F8. Resolver computes per-message record base G+0x14AC+24*a2, stores the text pointer at record+0, reads the child index at record+8 and passes it to 0x800206DC with shared CTX.
+- Scenario0 uses second-byte indices 1,2,3,4 at offsets 0x48–0x57. Corresponding reference ZIP translated glyph counts are 41,82,54,100 (total 277). User's later four-line variant of index2 is 81, not the ZIP seed's 82.
+- **Open:** the four per-message records' child-index ownership and reset/persistence of each event+0x12 packet cursor. The resolver's call to helper 0x800205A8 precedes storing the text pointer, and its state effects remain outside the prior allowed scope. Do not assume one shared ring or four independent rings yet.
+- No game files changed and no patch produced.

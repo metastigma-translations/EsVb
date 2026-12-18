@@ -11074,3 +11074,12 @@ Find the matching SPRT for this actor-prefix image, but keep the message-panel s
 - **Retraction:** dirty-glyph list's 43-entry physical capacity is confirmed, but the claim that the full 84 parser fragments necessarily overflow it is false: the Event120 render path drains it every loop iteration. No 44+ producer burst between successive drains has been found.
 - Therefore return focus to the independent 70-SPRT child ring and exact cursor state across consecutive Resource120 text-index commands; do not patch until complete lifecycle and error-checking is finished.
 - Full details/retraction: `docs/RESOURCE120_GLYPH_PIPELINE_REVIEW_2026-12-18.md`. No game files/assets modified.
+
+
+## 2026-12-18 handoff — scenario 0 text-record indexing and glyph counts
+
+- Raw Resource120 scenario0 bytes at offsets 0x48, 0x4C, 0x50, 0x54 are 0A 00 01 00, 0A 01 02 00, 0A 00 03 00, 0A 00 04 00; offset 0x58 is opcode 2.
+- Opcode-0x0A handler 0x80092F98 passes byte+1 as a1 and byte+2 as a2 to 0x800942F8. Resolver arithmetic 24*a2 plus G+0x14AC forms a per-message record base; it stores the text pointer at record+0, reads the child ID at record+8, and passes it to 0x800206DC with CTX.
+- Reference ZIP seed translation glyph counts: record1 41, record2 82, record3 54, record4 100; total 277 across four commands. User's later four-line record2 variant is 81, distinct from ZIP seed 82.
+- **Open:** which of state records 1–4 map to the two 70-packet child ranges, and whether event+0x12 cursor resets per record or persists/reuses a child ring. Resolver callsite proves each text record stores its own pointer and references a child ID; it does not prove child ownership/cursor policy.
+- The previously excluded helper range 0x800205A8–0x8002077C remains closed. No game files/assets modified; no patch.
