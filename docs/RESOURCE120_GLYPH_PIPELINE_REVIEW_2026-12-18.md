@@ -866,3 +866,45 @@ The actual block2 command uses event-state record0, whose first setup allocation
 The implementation 0x800205A8–0x8002077C remains closed. Continue using callers, dataflow outside that range, and independently confirmed scene/record state; do not infer its internals. No patch until the complete lifecycle and error check are done.
 
 No game binary, overlay, Resource120, translation, font, atlas, build-kit file, or user asset was changed.
+
+
+## Independent verification of renderer packet-index visited bitmap
+
+The newest correction that places auxiliary packet rows at [250,254) and [254,262) removes the previously alleged overlap with Event120 [0,70)/[70,140). Independently, the renderer also contains a first-writer packet-index guard. This was re-disassembled from the original base EXE (payload file offset = VA - 0x80010000 + 0x800).
+
+### Per-call bitmap
+
+At 0x8001E8E8–0x8001E8F8, function 0x8001E880 clears 256 bytes at stack offsets +0x18 through +0x414. The active child-row traversal then computes a bitmap address for each packet index:
+
+- packet base = child+0x02;
+- active glyph count = child+0x04;
+- bitmap pointer = sp+0x18+packet_base+local_glyph_index.
+
+At 0x8001E9B4, it loads the bitmap byte. If nonzero, branch 0x8001E9BC skips the current packet before writing the selected SPRT coordinates at 0x8001E9E8/0x8001E9F8 and before addPrim at 0x8001EA44. If zero, it updates/links the packet, then sets the bitmap byte to 1 at 0x8001EA50–0x8001EA58.
+
+This is a first-writer-wins guard by draw-record index across all child rows processed by the same 0x8001E880 call.
+
+### Relationship to the corrected packet layout
+
+Current corrected address-space allocation:
+- auxiliary row G+0x146C: packet base250, capacity4;
+- auxiliary row G+0x146E: packet base254, capacity8;
+- Event120 row0: packet base0, capacity70;
+- Event120 row1: packet base70, capacity70.
+
+Therefore the auxiliary rows do not collide with Event120 packet indices in the first place. The visited bitmap is still relevant as a general invariant: even when two unrelated child rows intentionally reference the same packet index, the earlier active-list row owns the packet's coordinates and OT insertion for that refresh; later duplicates are skipped. It does not make disjoint packet ranges overlap or create a screen-space overwrite.
+
+### Traversal order for the corrected Event120 setup
+
+0x8001FE88 appends each child ID into the active-list records in allocation order. 0x8001E880 walks the 32 active-list outer slots from index31 down to0. On a fresh CTX with the two aux rows allocated first and Event120 rows allocated next, the visited order among these four is Event120 row1, Event120 row0, auxiliary row G+0x146E, auxiliary row G+0x146C.
+
+Because the packet bases are now disjoint, all their active packets are eligible on first encounter. The previous conditional OT cycle based on duplicated addresses does not apply to this allocation map.
+
+### Corrected scope
+
+- **Confirmed:** 256-byte visited bitmap; per-index test before packet XY writes/addPrim; mark immediately after first insertion.
+- **Confirmed:** auxiliary packet bases250/254; Event120 packet bases0/70. No packet-address overlap exists in this path.
+- **Retracted:** the previous inferred auxiliary-row overwrite of Event120 packet indices0–3 and 4–11, and the OT-cycle conclusion based on those alleged duplicates.
+- **Still Open:** Event120 record0's event+0x12 cursor state on each text command; effect of resolver helper 0x800205A8 remains excluded; separate packet/ring behaviour for text block2 still needs exact per-message state reconstruction.
+
+No game binary, overlay, Resource120, translation, font, atlas, build-kit file, or user asset was changed.

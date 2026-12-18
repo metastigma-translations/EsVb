@@ -11152,3 +11152,13 @@ Find the matching SPRT for this actor-prefix image, but keep the message-panel s
 - **Retract:** prior record5, “auxiliary first four overwrite Event120 first four”, “12-record alias”, and conditional OT-cycle explanations based on duplicate auxiliary packet addresses. The four aux glyphs remain at records250–253, outside Event120's first row.
 - **Open:** excluded helper 0x800205A8 may rebind record0+8 and/or initialize record0+12 after each block selection; do not open its implementation. If record0 remains on the 70-capacity row and cursor resets to base, the 81-glyph four-line test wraps 11 glyphs; both conditions still require evidence.
 - Full address-level correction: docs/RESOURCE120_GLYPH_PIPELINE_REVIEW_2026-12-18.md. No patch or game-file changes.
+
+
+## 2026-12-18 handoff — independent confirmation of packet-index visited guard
+
+- Re-disassembly of base EXE 0x8001E880 confirms it clears a 256-byte stack bitmap at sp+0x18..0x414 each call.
+- For each child row packet index, it checks bitmap at 0x8001E9B4; if set, skips before XY update and addPrim. After first insert, sets it at 0x8001EA50–0x8001EA58.
+- Correct packet bases now independently confirmed: aux rows 250 and254 (capacities4/8), Event120 rows0 and70 (capacities70/70). These sets are disjoint, so the prior auxiliary overlap/cycle hypothesis is withdrawn.
+- Current actual block2 command is scenario0 offset0x4C, raw bytes 0A 01 02 00; the interpreter advances past opcode before handler, so payload args are actor1, text block2, event-state0. The latest preceding commit documents this.
+- Main unresolved question: event-state record0+0x12 packet cursor at successive message boundaries and its reset behavior; do not inspect the excluded helper implementation.
+- No patch.

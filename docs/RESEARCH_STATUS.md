@@ -6689,3 +6689,12 @@ Reason: ADDIU sign-extends the low 16-bit immediate. Function prologues/epilogue
 - **Critical allocator correction:** auxiliary rows created by 0x800193C0 have packet bases 250 and 254 because CTX+0x16=250 is written in delay slot 0x800193F4 before first allocation. Their ranges are [250,254) and [254,262), distinct from Event120 [0,70) and [70,140). CTX draw-record capacity is 288. Child-row IDs at G+146C/G+146E are not packet bases.
 - **Retract:** previously documented 4-/12-packet alias, inferred visible-prefix overwrite through auxiliary rows, and conditional OT-cycle consequence. These were based on overlooking the 250 cursor initialization.
 - **Open:** 0x800205A8 may alter record0+8 child assignment and/or record0+12 packet cursor; keep implementation range closed. Conditional 81-over-70 packet wrap remains to be verified against these post-resolver fields. No patch.
+
+
+## 2026-12-18 — renderer packet-index de-dup verification
+
+- Technical note updated: docs/RESOURCE120_GLYPH_PIPELINE_REVIEW_2026-12-18.md.
+- **Confirmed:** 0x8001E880 clears 256-byte visited-index bitmap per refresh; checks each packet index at 0x8001E9B4 and skips duplicate indices before XY writes/addPrim; marks used after first insertion at 0x8001EA50–0x8001EA58.
+- Corrected allocation map from preceding commit: aux ranges [250,254), [254,262); Event120 ranges [0,70), [70,140). No alias exists. Retract previous aux overwrite/cycle hypothesis.
+- User's block2 is script0 offset0x4C, command 0A 01 02 00. Interpreter pointer is already past opcode, so payload args are actor1, text block2, event index0.
+- Next: reconstruct event record0+0x12 cursor state and reset between the sequential messages in script0. No patch.
