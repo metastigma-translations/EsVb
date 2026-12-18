@@ -11083,3 +11083,13 @@ Find the matching SPRT for this actor-prefix image, but keep the message-panel s
 - Reference ZIP seed translation glyph counts: record1 41, record2 82, record3 54, record4 100; total 277 across four commands. User's later four-line record2 variant is 81, distinct from ZIP seed 82.
 - **Open:** which of state records 1–4 map to the two 70-packet child ranges, and whether event+0x12 cursor resets per record or persists/reuses a child ring. Resolver callsite proves each text record stores its own pointer and references a child ID; it does not prove child ownership/cursor policy.
 - The previously excluded helper range 0x800205A8–0x8002077C remains closed. No game files/assets modified; no patch.
+
+
+## 2026-12-18 handoff — correction: block index 2 is script3 / event-state record5
+
+- The prior note conflated command byte+1 (text-block index) with byte+2 (event-state record index); this is now explicitly corrected in the technical document.
+- Handler 0x80092F98 passes a1=command[+1], a2=command[+2] to 0x800942F8. Resolver uses a1 to index the text pointer table at Resource120+0xE6, and a2 to form event record G+0x14AC+24*a2.
+- The user's text block index2 is selected by script3 command at Resource120 offset 0xAB: bytes 0A 02 05 00. It maps to event-state record5, base G+0x14AC+24*5.
+- Scenario0 commands at offsets 0x48/4C/50/54 select text block indices 0,1,0,0 and event-state records1,2,3,4. The earlier claimed 277-glyph aggregate is not the workload of scenario0 and is retracted as such.
+- **Open:** record5 child index (+8), packet cursor (+0x12), and reset policy; helper 0x800205A8 remains excluded. Do not map the tested block to initial child slots0/1 without evidence.
+- No game files/assets modified; no patch.

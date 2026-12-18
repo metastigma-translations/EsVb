@@ -424,3 +424,73 @@ Likewise, parser cursor event-record+0x12 is incremented/wrapped by 0x800201D4; 
 **Evidence boundary:** the helper implementation range 0x800205A8–0x8002077C has remained excluded in prior scoped analysis and is not reopened here. Do not claim that the ring cursor persists across messages or resets at every message from these findings alone. Continue with any independent producer/consumer evidence outside that range; preserve this as Open until the relevant state transition is allowed to be inspected.
 
 No game binary, overlay, Resource120, translation, font, atlas, build-kit file, or user asset was changed.
+
+
+## Critical correction — scenario command byte fields select text block and event record separately
+
+The preceding checkpoint titled “scenario 0: per-message state-record selection and cumulative glyph workload” conflated the two command parameters and incorrectly associated text blocks 1–4 with scenario 0. This section supersedes that association. The raw instruction/dataflow proves two separate indices:
+
+- command byte +1 is passed as resolver a1 and selects the text pointer-table entry;
+- command byte +2 is passed as resolver a2 and selects the 24-byte event-state record.
+
+### Resolver proof
+
+Resource-1 opcode-0x0A handler 0x80092F98:
+- 0x80093000: lbu a1,1(command)
+- 0x80093004: lb a2,2(command)
+- 0x80093008: jal 0x800942F8
+
+Inside 0x800942F8:
+- 0x80094310–0x8009431C masks a1 to 8 bits and multiplies by 2.
+- It loads the resource-base pointer from G+0x963B4, reads the second header offset (resource+2, value 0x00E6), and adds it to the resource base.
+- 0x80094364–0x80094368 adds a1*2 to this text-pointer-table base and reads the selected BE16 block-relative offset.
+- Independently, 0x80094324 saves a2 as s0; 0x80094344–0x80094378 computes 24*a2 + 0x14AC and adds G, producing event record base G+0x14AC+24*a2.
+- 0x800943A4 stores the selected text pointer at that event record's +0.
+- 0x800943E0 reads child-row index from the selected event record's +0x08.
+
+Therefore a1 is the text block index, and a2 is the event-state-record index. They must not be called the same “record index”.
+
+### Actual scenario mapping for text block index 2
+
+The Resource120 header has two table offsets:
+- resource+0 = 0x0004: command-script pointer table base;
+- resource+2 = 0x00E6: text-block pointer table base.
+
+The script resolver 0x8009428C selects one of these table bases using its first argument. Its code:
+- multiplies a0 by two and reads the selected header halfword from resource base;
+- adds the signed BE16 offset to resource base;
+- multiplies a1 by two and reads the selected pointer from that table;
+- returns the resulting address relative to the Resource120 base.
+
+The command-script table begins at resource+4. Its script index 3 pointer is 0x00A2, so script 3 begins at resource offset 0x00A6. At offset 0x00AB the raw command is:
+
+| Resource120 offset | Bytes | Text block index (byte +1) | Event-state index (byte +2) |
+|---:|---|---:|---:|
+| 0x00AB | 0A 02 05 00 | **2** | **5** |
+
+Thus the user's Japanese/Russian block index 2 is selected by script 3, command at 0x00AB, and is associated with event-state record 5 (base G+0x14AC+24*5). This is the correct caller-side route to the tested text block. It is not the scenario-0 command at 0x4C, which is 0A 01 02 00 and selects text block 1 / event-state record 2.
+
+### Scenario 0 parameter correction
+
+Scenario 0 begins at resource offset 0x24. The four commands previously listed at 0x48, 0x4C, 0x50, and 0x54 have these independent fields:
+
+| Resource offset | Bytes | Text block index | Event-state index |
+|---:|---|---:|---:|
+| 0x48 | 0A 00 01 00 | 0 | 1 |
+| 0x4C | 0A 01 02 00 | 1 | 2 |
+| 0x50 | 0A 00 03 00 | 0 | 3 |
+| 0x54 | 0A 00 04 00 | 0 | 4 |
+
+The earlier sum 41+82+54+100=277 remains only the arithmetic sum of seed translations with JSON indices 1–4; it is **not** the glyph workload of these four scenario-0 commands. Based on their first parameters, those commands select seed blocks 0,1,0,0 respectively. Do not use 277 as a measured workload for scenario 0.
+
+### Correct next question
+
+For the specific test block index 2, inspect caller-side state around event-state record 5:
+- record base G+0x14AC+24*5;
+- selected text pointer stored at record+0;
+- child-row index consumed from record+0x08;
+- packet cursor at record+0x12.
+
+The resolver calls 0x800205A8 on the selected event-record base before storing the text pointer; its implementation remains excluded by the existing user boundary 0x800205A8–0x8002077C. Therefore the selected child ID and cursor initialization for record 5 remain Open. Do not assume it maps to either initial Event120 child allocation (record 0/1) or that its 70-packet ring is fresh/shared until independent evidence is found outside the excluded range.
+
+No game binary, overlay, Resource120, translation, font, atlas, build-kit file, or user asset was changed.

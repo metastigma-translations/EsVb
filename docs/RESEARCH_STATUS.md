@@ -6621,3 +6621,12 @@ Reason: ADDIU sign-extends the low 16-bit immediate. Function prologues/epilogue
 - Scenario0 uses second-byte indices 1,2,3,4 at offsets 0x48–0x57. Corresponding reference ZIP translated glyph counts are 41,82,54,100 (total 277). User's later four-line variant of index2 is 81, not the ZIP seed's 82.
 - **Open:** the four per-message records' child-index ownership and reset/persistence of each event+0x12 packet cursor. The resolver's call to helper 0x800205A8 precedes storing the text pointer, and its state effects remain outside the prior allowed scope. Do not assume one shared ring or four independent rings yet.
 - No game files changed and no patch produced.
+
+
+## 2026-12-18 — correction to Resource120 scenario/text index mapping
+
+- Technical note updated: docs/RESOURCE120_GLYPH_PIPELINE_REVIEW_2026-12-18.md.
+- **Confirmed:** opcode0x0A byte+1 selects a text pointer-table entry; byte+2 selects a separate event-state record. Resolver 0x800942F8 independently computes text pointer from a1 and event record base G+0x14AC+24*a2.
+- User's tested block index2 is invoked by script3 command at Resource120 offset 0xAB, bytes 0A 02 05 00; it maps to event-state record5 (G+0x14AC+24*5).
+- Scenario0 commands at offsets0x48/4C/50/54 select text indices0,1,0,0 and event-state records1,2,3,4. The earlier aggregate 277 glyph count is not the workload for scenario0; this is retracted.
+- **Open:** child index at record5+8 and packet cursor at record5+0x12, plus reset/persistence policy. The implementation of 0x800205A8 remains excluded. No patch.
