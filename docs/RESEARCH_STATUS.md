@@ -6876,3 +6876,14 @@ Reason: ADDIU sign-extends the low 16-bit immediate. Function prologues/epilogue
 - **Confirmed cadence bound:** the normal 0x80093CE4 branch calls 0x800201D4 once; the alternate branch at 0x80093E70–0x80093EC8 can call it up to four times before the next refresh.
 - **Derived:** normal-path ring reuse can make an old glyph disappear progressively one slot per render iteration. This fits the reported gradual loss while row2 packet slots are reused; the exact four-row string and active normal/multi-pass branch are still unavailable.
 - No game binary, EXE, Resource120, translation, font, atlas, texture, or build-kit file changed; docs only.
+
+
+## 2026-12-19 — Actor updater uses separate child packet ranges; excludes it as dialogue-ring overwriter
+
+- **Confirmed from original EXE:** CTX init clears CTX+0x16; context setup then calls 0x800193C0, which allocates auxiliary rows [250,254) and [254,262), leaving the allocator cursor at262.
+- **Confirmed:** actor constructor 0x80077170 allocates each descriptor string as its own child row using glyph count from 0x8002084C; actor updater 0x80076AFC calls 0x80020028 with those per-entry child IDs from actor-record+0x2CA, not Event120 record0's child ID.
+- **Concrete allocation:** main-menu descriptor 0x80059CC0 has six entries with 3/5/6/4/4/3 glyphs (25 total), root capacity0. If constructed after context setup and before Event120 resets the cursor, its child packet ranges are [262,265), [265,270), [270,276), [276,280), [280,284), [284,287).
+- **Confirmed:** Event120 resets CTX+0x16 to0 at 0x80092804 and allocates its dialogue rows [0,70) and [70,140). This does not rewrite the earlier actor child rows' stored packet bases.
+- **Confirmed:** 0x80076AFC is called once before Event120's repeat loop, then after the text tick each repeat. Its only 0x80020028 call is inside the actor-record state==1 branch; after its per-entry text processing, it sets state2. It has no second text-parser call in the rest of that function.
+- **Conclusion:** the known actor-text updater cannot overwrite Event120 record0's 70 dialogue packets through its own child rows; shared CTX does not mean shared packet indices. It can still submit independent UI glyph sprites; exact screen geometry/state of every actor descriptor in the user's scene remains Open.
+- No game files/assets/code changed; docs only.
