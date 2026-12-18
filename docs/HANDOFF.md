@@ -11448,3 +11448,15 @@ Find the matching SPRT for this actor-prefix image, but keep the message-panel s
 - Cross/X held can parse up to four custom 84xx marker glyphs between renderer refreshes; released parses one. Scroll-stall return still breaks the loop. This changes loss pace, not ring slot order.
 - No game files/assets/code changed; docs only.
 - **Next:** verify the complete docs checkpoint at main, then inspect the scroll/clip and child text pen fields to check whether a clip-boundary transition independently contributes to the same visible-row symptom. Do not mix this with the already-confirmed ring reuse mechanism or assert clip helper internals beyond disassembled stores.
+
+
+## 2026-12-19 handoff — LF pen step and stationary clip do not explain selective row2 prefix loss
+
+- Technical checkpoint 48e1a3fe5bfece6507cda8998d51ce7e33a9f048 records the parser/renderer proof; Research Status checkpoint edc03392d117c5e02b641fb49fde36ad7e20df23 records the result.
+- Original parser 0x8001F1CC at 0x8001F34C–0x8001F364: LF reads CTX+0x1A penY, adds CTX+0x28 and writes it back, while resetting CTX+0x18 penX to CTX+0x24. Event120 CTX+0x28=16. LF/CR controls do not call glyph constructor.
+- Original renderer 0x8001E880: child+0x10/+0x12 are added to each glyph record's local XY; child DR_AREA is built separately from child+0x18/+0x1C and is not translated by child+0x12. This confirms glyph layer scrolls inside a stationary clip.
+- The clip can hide/reveal vertically moving rows but cannot change the event packet cursor or selectively replace first glyph slots within row2. The 70-packet ring remains the specific mechanism for horizontal leading-character loss.
+- Caller 0x80092880 passes rectangle-like arguments (0,19,320,221) to the still-closed 0x8002077C. Do not claim exact clip-edge layout without helper stores.
+- Combined row timeline: Y=19/35/51/67; with L2/L3=40–42 the first row2 slot is reused at row3 glyph29–31, 10–14 leading row2 slots are replaced by end row3, row4 begins atY67, scrolls row2 toY19, and replaces the remainder by about row4 glyph28–30.
+- No game files/assets/code changed; docs only.
+- **Next:** inspect active child row ordering and OT insertion order for the selected dialogue row, ensuring no per-child mask/copy/active-count interaction can suppress or duplicate slot updates. Respect the 0x8002077C helper boundary; no patch.
