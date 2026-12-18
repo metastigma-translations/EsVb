@@ -1944,3 +1944,72 @@ This timing is consistent with the reported gradual disappearance at the upper v
 **Open:** whether the user's run used the normal one-pass or alternate multi-pass branch, and the exact per-row glyph counts in the full four-row string.
 
 No executable, EPICA, Resource120, translation, font, atlas, texture, or build-kit file was changed. Documentation only.
+
+## 2026-12-19 — Actor-text updater uses separate packet rows, not the Event120 dialogue ring
+
+This re-check addresses whether the second call to 0x80076AFC, which occurs after the dialogue parser in each repeat iteration, can overwrite the same 70 SPRT records as the dialogue.
+
+### 1. Shared CTX packet allocator baseline
+
+The original EXE context initializer 0x8001942C clears CTX+0x16 to zero at 0x80019498. Both context setup callers 0x80017940 and 0x800188EC then call 0x800193C0 immediately afterwards.
+
+In 0x800193C0:
+- 0x800193D4 loads packet base 250;
+- 0x800193F0 calls 0x8001FE88 with capacity 4, with the delay slot storing 250 to CTX+0x16;
+- 0x80019408 calls 0x8001FE88 with capacity 8 after the first allocation has advanced CTX+0x16 to 254.
+
+The allocator 0x8001FE88 stores the current CTX+0x16 into the allocated child row+0x02, then advances CTX+0x16 by the requested capacity. Therefore, after context setup the two reserved rows occupy [250,254) and [254,262), and the next free packet index is 262.
+
+### 2. Actor constructor allocates each string into its own child row
+
+Resource-1 constructor 0x80077170 uses CTX=G+0x142C. For each descriptor:
+- It first allocates a root child with capacity descriptor+0x10 (call 0x8001FE88 at 0x80077264).
+- It loops descriptor+0x0A text entries.
+- It calls 0x8002084C on each text pointer to count glyph tokens (0x800772D0).
+- It passes that returned count to 0x8001FE88 (0x800772DC), then stores the returned child ID in actor-record+0x2CA+j*2 (0x800772E4).
+
+The updater 0x80076AFC later reads those per-entry child IDs from actor-record+0x2CA+j*2 and passes them as a1 to 0x80020028 at 0x80076C44. It does not pass Event120 event-record0's child ID. The parser therefore writes into the actor descriptor's own child packet base/capacity.
+
+### 3. Concrete main-menu descriptor allocation
+
+The original EXE descriptor at VA 0x80059CC0 has:
+- root child capacity D+0x10 = 0;
+- six text entries D+0x0A = 6;
+- pointer table 0x80059C74.
+
+The six original CP932 strings have glyph counts 3, 5, 6, 4, 4, and 3, for a total of 25. If this descriptor is constructed after the shared CTX setup and before Event120 resets the allocator, its child packet ranges are exactly:
+
+| Entry | Glyph count | Packet range |
+|---|---:|---:|
+| main-menu label 1 | 3 | [262,265) |
+| main-menu label 2 | 5 | [265,270) |
+| main-menu label 3 | 6 | [270,276) |
+| main-menu label 4 | 4 | [276,280) |
+| main-menu label 5 | 4 | [280,284) |
+| main-menu label 6 | 3 | [284,287) |
+
+This is a concrete example of actor text using packet slots outside the Event120 dialogue range. Other actor descriptors use the same allocator/child-ID mechanism; their exact ranges depend on which descriptors were constructed.
+
+### 4. Event120 deliberately reuses a disjoint lower range
+
+Event120 setup at 0x80092804 resets CTX+0x16 to zero, then allocates its two child rows:
+- record0: capacity70, packet range [0,70);
+- record1: capacity70, packet range [70,140).
+
+Resetting the allocation cursor does not rewrite the already allocated actor child rows' stored packet bases. Thus the concrete main-menu actor rows [262,287) do not alias dialogue record0 [0,70). The reserved auxiliary ranges [250,262) also remain disjoint.
+
+### 5. Actor updater cadence and parser scope
+
+Event120 runner 0x800926C8 calls 0x80076AFC once before entering its repeat loop (0x80092724), then once after the dialogue text updater in each repeat (0x80092764).
+
+Within 0x80076AFC, the only call to generic text parser wrapper 0x80020028 is at 0x80076C44 inside the actor-record state==1 branch. After processing its descriptor entries, that branch stores state 2 to actor-record+0x2B8 at 0x80076C88. The remainder of 0x80076AFC updates actor-child geometry/animation states; no additional 0x80020028 call occurs in the function.
+
+Therefore any state-1 actor text already present at Event120 entry is parsed by the pre-loop 0x80076AFC call, before the first Event120 render refresh, and is transitioned to state2. The post-text-tick 0x80076AFC call does not repeatedly feed those same strings into the Event120 dialogue ring. More importantly, even when actor text is parsed, it uses its own child-row packet range rather than the dialogue's [0,70) range.
+
+### 6. Updated conclusion and boundary
+
+**Confirmed:** actor updater parses through separate child IDs; the main-menu descriptor's known packet ranges are [262,287); Event120 dialog record0 uses [0,70); auxiliary rows use [250,262); the pre-loop actor updater executes before first renderer refresh; the state1 branch changes to state2 after parsing.
+
+**Open:** exact descriptors and child ranges active in the user's particular scene are not established. This audit excludes actor text as a writer to the Event120 record0 70-packet ring through the known 0x80076AFC path; it does not claim that every possible actor sprite is geometrically outside the dialogue rectangle.
+
+No game binary, overlay, Resource120, translation, font, atlas, texture, or build-kit file was changed. Documentation only.
