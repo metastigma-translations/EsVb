@@ -11355,3 +11355,16 @@ Find the matching SPRT for this actor-prefix image, but keep the message-panel s
 - **Open:** exact user-tested four-row string/per-line glyph counts and precise runtime EPICA identity remain absent from Library files. Do not turn the 39–43 range into an exact count or claim the Library output is the tested binary.
 - No game code, EXE, EPICA, Resource120, translation, font, atlas, texture, or build-kit file changed. Documentation only.
 - **Next:** reconstruct the Event120 repeat order around text tick 0x80093CE4, renderer refresh 0x8001E880, one-shot atlas flush, and backend submit, then determine whether packet rewrites become visible in the same iteration or only after the next SPRT refresh. Continue read-only; no patch.
+
+
+## 2026-12-19 handoff — SPRT refresh precedes the Event120 text tick
+
+- Verified main before this handoff update: f6215edf172d8d1f61d2a72a8afeeb0080454cf6. The original-scroll/atomic-resource distinction and the new render-before-parse note are present in main.
+- Re-disassembled original runner 0x800926C8. Each repeat begins with 0x8009272C -> 0x800929A0; that wrapper calls 0x800763E0 then 0x80019CE8.
+- 0x80019CE8 calls 0x8001E880 first (rebuild active child glyph SPRT copies / OT primitives), then 0x80014A98, 0x80012D80 (registered one-shot upload callback dispatch), 0x80035250 (backend callback path through 0x80031690), and 0x80013AC4.
+- Only after that render wrapper returns does the runner call 0x80019C74, 0x80019D6C, scenario interpreter 0x80092E5C, 0x80019DAC, and text updater 0x80093CE4 -> 0x800201D4.
+- **Confirmed visibility timing:** parser writes glyph records after the current iteration's SPRT refresh/backend path. The next repeat refresh consumes the updated record and queued glyph upload. In the normal branch 0x80093CE4 calls 0x800201D4 once; its alternate multi-pass branch may call it up to four times before the next refresh.
+- **Derived:** normal-path ring-slot reuse can remove one previously visible glyph per render iteration, matching the reported gradual disappearance. It is not a separate alpha fade or direct erase; the next SPRT refresh rebuilds the reused slot from its replacement glyph record.
+- **Still open:** exact four-row text/per-row glyph counts, precise runtime EPICA identity, and whether the user's run selected the normal or multi-pass text branch.
+- No game files/assets/code changed; docs only.
+- **Next:** finish tracing whether the 0x80076AFC actor updater, after the text tick, can append additional fragments or flush glyph-upload ranges in the same loop; then bound the actual per-iteration producer count and explain how many packet replacements can become visible on the next refresh.
