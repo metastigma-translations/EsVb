@@ -11185,3 +11185,11 @@ Find the matching SPRT for this actor-prefix image, but keep the message-panel s
 - Therefore proving record0+0x12 resets to base per text block is not required for within-message prefix loss. It only selects which absolute packet is first.
 - The one decisive remaining condition is record0+8 after resolver 0x800942F8 → 0x800205A8: if it remains the initial Event120 row [0,70), the 81/82 glyph message must wrap. Hidden helper implementation stays excluded; no assertion that it preserves the child ID.
 - No patch.
+
+## 2026-12-18 handoff — bounded direct-store census for event record0
+
+- Resource-1 setup's visible event-row child-ID stores are 0x80092820 (record0+8) and 0x800928AC (record1+8). Resolver 0x800942F8 calls excluded 0x800205A8 before it reads record+8 at 0x800943E0; the latter is passed to 0x80020734.
+- Base EXE parser 0x800201D4 is the confirmed normal writer of event+12 cursor: sentinel init from child+2 at 0x80020230, glyph-count advance at 0x800204E8, wrap to child+2 at 0x80020510.
+- Distinguish child+12 vertical scroll: initialized at allocator 0x8001FED8 and decremented by updater 0x8002029C; it is not event+12 packet cursor.
+- Aligned direct-store scan of original EXE + Resource1, excluding the user-closed 0x800205A8–0x8002077C range, found no additional Event120 record0+8/+12 writer in the permitted path.
+- **Open remains exactly the excluded helper side effect** on record0+8 and record0+12. No claim that it preserves/resets either field. No patch.

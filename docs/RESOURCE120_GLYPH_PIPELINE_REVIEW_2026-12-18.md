@@ -1009,3 +1009,36 @@ The initial cursor sentinel remains worth tracing because it affects the first p
 The implementation 0x800205A8–0x8002077C remains excluded. This checkpoint does not infer that it preserves record0+0x08. It only narrows the condition: the child-row identity/capacity after the resolver is the single essential unknown for the ring explanation; event+0x12 reset-to-base is not.
 
 No game binary, overlay, Resource120, translation, font, atlas, build-kit file, or user asset was changed.
+
+## Bounded writer census for Event120 record0 child ID and packet cursor
+
+A new aligned MIPS store census was run over the original PS-X EXE (payload VA 0x80010000, file payload offset0x800) and original Resource-1 (runtime base0x8006BDB8). The user-excluded helper implementation range 0x800205A8–0x8002077C was omitted from the census output and not disassembled.
+
+### Event record +0x08 child-row ID
+
+In the Event120 setup path:
+- 0x80092820 is the visible store of the child-row ID returned by allocator 0x8001FE88 into event record0+0x08.
+- 0x800928AC is the corresponding visible store into event record1+0x08.
+- Resolver 0x800942F8 later calls 0x800205A8 with the selected event-record base; after that call, it reads event record+0x08 at 0x800943E0 and passes the value to 0x80020734.
+- No other direct-immediate Resource-1 store to event record0+0x08 was identified in the allowed Event120 call path. The base EXE contains many unrelated SH +0x08 instructions; their pointer provenance does not make them Event120 event-record writes. The generic allocator's store at 0x8001FECC is child-row+0x08, not event-record+0x08.
+
+### Event record +0x12 packet cursor
+
+The only confirmed direct stores through the selected event-record pointer in base EXE function 0x800201D4 are:
+- 0x80020230: first-use initialization from selected child-row+0x02, taken only when event+0x12 == -1;
+- 0x800204E8: advance by glyph count returned from CP932 parser;
+- 0x80020510: wrap to child-row+0x02 when the advanced cursor reaches/exceeds child-row+0x02+child-row+0x06.
+
+Other nearby +0x12 stores in the same function have different bases:
+- 0x8002029C writes selected child-row+0x12 (vertical scroll displacement), not event+0x12;
+- 0x8001FED8 initializes child-row+0x12 to zero, not event+0x12.
+
+The aligned Resource-1 census found no direct-immediate store to event record0+0x12 in the allowed Event120 code paths. Other +0x12 stores in Resource-1 resolve to unrelated object/graphics records.
+
+### What the census proves and what it cannot prove
+
+**Confirmed within the inspected callers and parser:** setup writes event record0+0x08 once at 0x80092820; parser later reads that field after the resolver helper call. The parser owns normal cursor advancement/wrap and sentinel initialization.
+
+**Open:** resolver 0x800942F8 re-enters 0x800205A8 before its read of record+0x08. That excluded function could reassign the child ID, set event+0x12 to -1, or leave these fields unchanged. The direct-store census cannot inspect or infer those hidden side effects. Keep this explicit uncertainty; do not report the row/capacity after the resolver as fully proven.
+
+No game binary, overlay, Resource120, translation, font, atlas, build-kit file, or user asset was changed.

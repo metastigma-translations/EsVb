@@ -6720,3 +6720,11 @@ Reason: ADDIU sign-extends the low 16-bit immediate. Function prologues/epilogue
 - In 0x800201D4, cursor starts from child+2 only on event+12=-1, then advances by glyph count and wraps at child+2+capacity. After first use it remains inside the child range.
 - For any in-range start and cap70, glyph71 reuses the starting packet for glyph1 of the current message. Thus 81 glyphs overwrite first11; 82 overwrite first12 independent of start cursor. Reset-to-base affects absolute packet index and pen reset, not the within-message wrap count.
 - **Decisive open condition:** whether record0+8 still identifies initial capacity70 child after resolver's 0x800205A8 call. Cursor sentinel reset is secondary. Keep hidden implementation closed. No patch.
+
+## 2026-12-18 — Event120 event-record cursor/child-ID writer census
+
+- Technical doc updated: docs/RESOURCE120_GLYPH_PIPELINE_REVIEW_2026-12-18.md.
+- **Confirmed:** visible setup stores child-row ID into record0+8 at 0x80092820 and record1+8 at 0x800928AC. Resolver calls 0x800205A8 then reads selected record+8 at 0x800943E0.
+- **Confirmed:** parser 0x800201D4 writes event+12 at 0x80020230 (sentinel initialization from child+2), 0x800204E8 (advance by glyph count), 0x80020510 (wrap to child+2). Child+12 is a different field: allocator initializes it at 0x8001FED8; scroll updates it at 0x8002029C.
+- **Bounded negative:** aligned direct-store census over original EXE and Resource1 with 0x800205A8–0x8002077C omitted found no other direct Event120 record0+8/+12 writes in permitted paths.
+- **Open:** excluded helper may still rebind the child ID or reset cursor; no assumption. No patch.
