@@ -6705,3 +6705,11 @@ Reason: ADDIU sign-extends the low 16-bit immediate. Function prologues/epilogue
 - 0x8001E880 clears 256 words from sp+0x414 down to sp+0x18, using word stores and -4 stride: 1024 bytes total.
 - The per-index byte at sp+0x18+packet_index is checked/marked; 288 packet records fit safely.
 - Retract “256-byte bitmap”; correct as 1024-byte byte-addressed first-writer map. No game files changed and no patch produced.
+
+## 2026-12-18 — scenario command gating and sequential event-state reuse
+
+- Technical note updated: docs/RESOURCE120_GLYPH_PIPELINE_REVIEW_2026-12-18.md.
+- Confirmed: interpreter 0x80092E5C consumes opcodes only when state+8 bit0 is set; common tail after command clears bit0. During opcode-0x0A message state3, updater 0x80093CE4 continues parser work and re-arms bit0 only after parser returns -1 via common tail 0x800941CC.
+- Scenario0 commands at +0x48/+0x4C/+0x50/+0x54 are consequently serialized, all using event-state index0. They reuse record0, but not simultaneously.
+- Resolver re-calls 0x800205A8 on record0 before each new text pointer is stored. The helper's effect on record0+8 child association and record0+12 packet cursor is still Open; excluded range remains closed.
+- Do not aggregate all four messages as one 81/82×4 glyph stream. 70-packet analysis applies per message until cross-message cursor persistence is proven. No patch.

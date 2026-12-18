@@ -926,3 +926,50 @@ The draw-record pool has 288 packet indices (CTX+0x08=288). The highest valid pa
 **Retract:** descriptions of this as a 256-byte visited bitmap. Correct description: 256 zeroed words / a 1024-byte byte-addressed visited map. Its semantics remain first-writer-wins per packet index within one 0x8001E880 refresh. This guard suppresses duplicate packet-address insertion; it does not change the separate 70-record event ring, whose cursor wraps across frames as text glyphs are produced.
 
 No game binary, overlay, Resource120, translation, font, atlas, build-kit file, or user asset was changed.
+
+## Event-script command gating — the four scenario-0 text blocks are serialized on event-state 0
+
+This closes the scheduling question for the four consecutive 0x0A commands, without opening the excluded helper implementation.
+
+### Interpreter consumes one command then clears its ready flag
+
+Resource-1 event interpreter 0x80092E5C:
+- At 0x80092E84–0x80092E90 it checks bit0 of interpreter state+0x08. If clear, it returns through 0x80093CC0 without reading another command byte.
+- If set, it reads the opcode at interpreter+[0x122C], advances the command pointer by one at 0x80092EA4, stores the advanced pointer, and dispatches the opcode.
+- For opcode 0x0A, handler 0x80092F98 invokes resolver 0x800942F8 and then common continuation 0x80093CA4 with argument byte2 (event-state index).
+- Common tail 0x80093CB0–0x80093CBC clears bit0 of interpreter state+0x08 (flags &= ~1) before returning. Therefore the next scenario opcode is not consumed until another path sets the ready bit again.
+
+### Event text updater re-arms the interpreter only when the current block ends
+
+Event120 loop order in Resource-1 0x800926C8:
+1. 0x800929A0 → base render wrapper 0x80019CE8;
+2. state/scene update helpers;
+3. command interpreter 0x80092E5C;
+4. if the command interpreter did not return terminal status, base helper 0x80019DAC;
+5. text updater 0x80093CE4;
+6. actor updater 0x80076AFC;
+7. panel/packet builder 0x800929C8;
+8. repeat.
+
+For opcode-0x0A's message state (interpreter state+0x04 = 3), 0x80093CE4 calls 0x800201D4 on the selected event record. While the parser returns a nonterminal result, the path exits through 0x800941D0 without re-arming interpreter-ready bit0. When parser returns -1 (terminator/completion), the state-3 completion branch proceeds through the flag/transition logic and reaches the common tail 0x800941CC, which sets bit0 of interpreter state+0x08. This allows the next scenario opcode to be consumed on a subsequent loop iteration.
+
+The 0x80093CE4 path can perform up to four 0x800201D4 calls in its global-flag-0x40 multi-pass branch, but this does not change the command-serialization rule: the next opcode stays gated until the active message updater signals completion.
+
+### Consequence for scenario-0 text records
+
+The four consecutive scenario-0 text commands at Resource120 offsets 0x48/0x4C/0x50/0x54 all pass event-state index0. They therefore reuse the same event-state record G+0x14AC, but they do so sequentially: command N+1 is not dispatched until command N's text updater returns completion and re-arms interpreter flag bit0.
+
+At each opcode-0x0A dispatch, resolver 0x800942F8 calls 0x800205A8 with the selected event-record pointer before storing the new text pointer at record+0. Thus the same lifecycle helper is re-entered between each pair of serialized messages.
+
+### What remains unknown (do not infer the hidden helper)
+
+- Event record0+0x08 is initially assigned the first 70-capacity child row during Event120 setup at 0x80092820. The resolver later invokes 0x800205A8 on record0 before the updater reads record0+0x08.
+- Event record0+0x12 is the packet cursor. 0x800201D4 uses -1 as the first-use sentinel and initializes from child+0x02 only when it sees that sentinel.
+- No allowed caller-side instruction after 0x800205A8 writes record0+0x08 or record0+0x12 before the next updater reads them. The only possible direct writer in the currently scoped call path remains inside 0x800205A8–0x8002077C, which is intentionally excluded.
+- Therefore, the facts that messages reuse the same event record sequentially and that each resolver re-enters the helper are Confirmed. Whether that helper preserves the same child row and resets the cursor to -1 per message remains Open.
+
+### Reverse-engineering implication
+
+The conditional 70-packet timeline remains valid within one message if the post-resolver state is child row [0,70) with cursor at its base. The four messages are serialized; their glyph workloads must not simply be summed as one 4-message packet string. Whether cursor state is reset between messages is not established by caller order alone.
+
+No game binary, overlay, Resource120, translation, font, atlas, build-kit file, or user asset was changed.

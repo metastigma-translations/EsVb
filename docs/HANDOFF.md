@@ -11168,3 +11168,12 @@ Find the matching SPRT for this actor-prefix image, but keep the message-panel s
 - Correction to prior note: 0x8001E880 runs 256 iterations, but each iteration clears one word (sw zero), with a -4 byte stride. The region is [sp+0x18, sp+0x418), size 0x400 = 1024 bytes, not 256 bytes.
 - It is read/written bytewise at sp+0x18+packet_index. This covers the 288-entry draw-record pool (indices0–287) safely.
 - First-writer-wins packet dedupe semantics remain correct. This map is per-refresh and distinct from the 70-record text packet ring/cursor.
+
+## 2026-12-18 handoff — event script command gating and per-message state
+
+- Confirmed: interpreter 0x80092E5C only consumes an opcode when interpreter state+8 bit0 is set; after handling a command, common tail 0x80093CB0–0x80093CBC clears bit0. It returns without consuming a byte while bit0 is clear.
+- Confirmed: for active opcode-0x0A text state3, updater 0x80093CE4 repeatedly calls 0x800201D4 and does not re-arm command-ready bit0 while text is nonterminal. On -1 completion it reaches common tail 0x800941CC and sets bit0, enabling the next scenario command.
+- Thus scenario0 commands at offsets 0x48/0x4C/0x50/0x54 are sequential, not simultaneous; each selects the same event-state record0, and the next command waits for current text completion.
+- Resolver 0x800942F8 re-enters 0x800205A8 for record0 before storing new text pointer on every 0x0A command. Whether this resets cursor or preserves row remains Open due to excluded implementation range.
+- Do not sum all four block glyph counts into one ring workload. Analyze per message; whether packet cursor resets between messages is unresolved.
+- Technical details: docs/RESOURCE120_GLYPH_PIPELINE_REVIEW_2026-12-18.md. No patch.
