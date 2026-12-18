@@ -180,3 +180,33 @@ Main dispatcher `0x8001C480` indexes the 42-entry handler table at `0x800111F4):
 5. Only after these paths are closed, correlate their packet indices and VRAM atlas writes with the still-visible first dialogue row.
 
 No game patch or asset modification is authorized during this reverse-engineering phase.
+
+
+## Global actor-constructor flags: Resource3 write-site audit (2026-12-18)
+
+The global halfwords at `0x80063AA8` and `0x80063AB6` gate several actor-text constructor paths (e.g. `0x8001AF80–0x8001B034`). A direct aligned instruction scan was performed over the original EXE and extracted Resource0–3 for immediates `0x3AA8` and `0x3AB6`.
+
+### Confirmed writes
+
+- Base EXE startup function `0x80012C00` clears `0x80063AB6` at `0x80012C9C` and clears `0x80063AA8` in the delay slot at `0x80012CA8`.
+- Resource3 contains two stores to `0x80063AA8` in function `0x80071A64`:
+  - `0x80071A6C`: `lui s2,0x8006` establishes base `0x80060000`.
+  - `0x80071A74`: reads the original halfword into `s0`.
+  - `0x80071A80`: masks a temporary value with `0x0FFF`.
+  - `0x80071A84`: stores the masked value to `0x80063AA8`.
+  - `0x80071A90`: calls `0x80070DBC`.
+  - `0x80071A98`: restores the exact original halfword from `s0` to `0x80063AA8`.
+
+This is a **temporary mask/restore critical section**, not a persistent setter. It temporarily hides bits `0xF000` while `0x80070DBC` runs, then restores them unchanged. Do not treat either store as a change in the long-lived flag value.
+
+### Negative result within scanned modules
+
+- No non-initialization write to `0x80063AB6` was found in the aligned instruction scan of the original EXE and Resource0–3.
+- No other persistent write to `0x80063AA8` was found in those scanned modules; Resource3's two stores are the temporary mask/restore above.
+- The EXE and Resource0–2 contain reads at many sites; these are not setters.
+
+### Evidence boundary / next
+
+This is a bounded scan of the original base EXE and the four fixed-window overlays Resource0–3. It does **not** exclude writes through computed pointers, DMA/controller input buffers, callbacks, or code in other dynamically loaded resources. The actual producer/lifetime of the high bits used by the actor constructor gates remains **Open**. Next inspect the input/service path that populates the associated global state and trace any pointer-based writers. No actor state is yet asserted for the opening Resource120 scene.
+
+No game binary, overlay, resource, seed, translation, font, atlas, BMP, metrics or build-kit file was changed.

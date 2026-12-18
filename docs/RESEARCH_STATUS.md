@@ -6567,3 +6567,12 @@ Reason: ADDIU sign-extends the low 16-bit immediate. Function prologues/epilogue
 - **Confirmed indirect route:** main state8 handler `0x8001AC3C` dispatches through outer function table `0x8005A7B4); first table `0x8005A724) entry 5 (`0x8005A738`) targets `0x8001E3E4`. This callback creates two actor records and resets the actor cursor through `0x8001AEB4(1)` while global mode state is 8.
 - **Open:** no evidence yet identifies which state1 descriptors are alive at the opening Resource120 scene. Trace global flags `0x80063AA8/0x80063AB6`, unit/status path conditions, and callback cursor/type before deciding whether actor text is actually competing with the dialogue.
 - No executable, overlay, resource, seed, font, atlas, metrics or user asset changed. No patch produced.
+
+
+## 2026-12-18 — constructor-gate global write audit
+
+- Technical note: `docs/RESOURCE120_GLYPH_PIPELINE_REVIEW_2026-12-18.md`.
+- **Confirmed:** EXE startup `0x80012C00` clears global halfwords `0x80063AB6` (`0x80012C9C`) and `0x80063AA8` (`0x80012CA8`, delay slot).
+- **Confirmed:** Resource3 `0x80071A64` performs a temporary mask of `0x80063AA8`: save original, write `value & 0x0FFF`, call `0x80070DBC`, restore original. These are not persistent writes.
+- **Bounded negative result:** aligned scan of original EXE and Resource0–3 found no other persistent direct-immediate stores to `0x80063AA8`, and no Resource0–3 stores to `0x80063AB6`. Indirect pointers, DMA/controller input updates, callbacks, and other dynamic resources remain unexamined.
+- Next: trace the input/service path or indirect pointer writes that populate the high bits; do not infer actor state in the opening Event120 from read sites alone. No game files changed and no patch produced.

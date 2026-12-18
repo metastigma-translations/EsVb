@@ -11026,3 +11026,13 @@ Find the matching SPRT for this actor-prefix image, but keep the message-panel s
 - **Open:** whether any of these descriptor records is active/state 1 at opening Resource120. Need trace global flags `0x80063AA8/0x80063AB6`, unit status conditions, callback cursor/type and descriptor content/lifetime. No actual scene state is claimed yet.
 - This confirms an in-loop same-context actor text/flush route but does not yet prove it is responsible for the user's visible-row overwrite.
 - No game files/assets were modified; no patch produced.
+
+
+## 2026-12-18 handoff — constructor gate write-site audit bounded result
+
+- Added bounded write-site result to `docs/RESOURCE120_GLYPH_PIPELINE_REVIEW_2026-12-18.md`.
+- Base EXE startup `0x80012C00` clears `0x80063AB6` at `0x80012C9C` and `0x80063AA8` at `0x80012CA8` (delay slot).
+- Resource3 routine `0x80071A64` reads `0x80063AA8`, temporarily writes `value & 0x0FFF` at `0x80071A84`, calls `0x80070DBC`, and restores the original value at `0x80071A98`. This is not a persistent setter.
+- Aligned scan of the original EXE and Resource0–3 found no other persistent direct-immediate stores to these globals, and no Resource0–3 store to `0x80063AB6`.
+- **Open:** indirect/pointer-based, DMA/controller, callback, or other dynamically loaded writes are not excluded. The producer for the high bits gating actor constructors remains unresolved. Do not claim actor state for the opening message yet.
+- No game files/assets modified; no patch produced.
