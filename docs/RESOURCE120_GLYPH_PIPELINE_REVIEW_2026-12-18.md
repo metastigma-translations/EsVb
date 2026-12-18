@@ -2182,3 +2182,46 @@ For original eight-step scrolling, the row-4 transition inserts seven no-glyph r
 **Open:** exact user-tested per-row token counts and whether Cross was held in the reported run.
 
 No game code or assets were changed; documentation only.
+
+## 2026-12-19 — Russian row-capacity estimate refined from all saved translation seeds
+
+The exact user-tested four-row string is still absent, but the row-width estimate can be refined from the full Russian seed corpus in the authoritative Library build kit rather than relying only on a generic average.
+
+### 1. Corpus and metric inputs
+
+Read all translated records from the five seed JSON files in EsVb_RU_FULL_BUILD_KIT_ID120_SEED_IMPORT_FIXED.zip:
+- seed/0120.json
+- seed/0481.json
+- seed/0482.json
+- seed/0483.json
+- seed/0647.json
+
+These contain 112 translated message records and 256 nonempty translation lines after splitting explicit line breaks. The 88-row RU_CP932_88_metrics.csv covers 66 Cyrillic characters and 22 custom marker aliases. For the corpus width sum:
+- every mapped Cyrillic/marker character uses its actual advance_px plus the confirmed +1 context bias;
+- raw ASCII quote and digits use the preserved original ID5 default advance12 plus the same bias;
+- line controls are excluded from glyph counts/widths.
+
+Across 4,271 counted glyphs, the effective weighted average is 5.94 px/glyph. Restricting to the 104 lines with at least20 glyphs gives 5.90 px/glyph; the 33 lines with at least30 glyphs give 5.86 px/glyph. The longest manually wrapped corpus lines include:
+- 41 glyphs / 240 px (fits the 248-pixel pen budget);
+- 42 glyphs / 253–257 px (exceeds the budget; at most40 glyphs fit for those particular compositions).
+
+### 2. Updated practical row estimate
+
+The 248-pixel available pen distance divided by the long-line weighted mean5.86 gives about42.3 average glyph steps, but actual per-character combinations vary. The corpus therefore supports a practical estimate of about40–42 glyphs for a full-width Russian row. It does not justify a universal fixed count: a line with more wide characters/quotes can fit fewer; one with many narrow letters, spaces and punctuation can fit more.
+
+This replaces the broader 39–43 estimate as the more representative planning range, while retaining it as a possible outer range for unusual letter combinations. This is still a corpus-based estimate, not the exact user's runtime line count.
+
+### 3. Refined ring-overwrite interval
+
+For row2 and row3 lengths L2/L3 between40 and42:
+- first row2 slot is overwritten at row3 local glyph 71-L2, i.e. row3 glyph31 to29;
+- by row3 completion, max(0,L2+L3-70) row2 glyphs are replaced, i.e. about10–14;
+- after row2 is moved to the upper visible position, row4 replaces the remaining row2 slots through approximately its glyph 70-L3, i.e. glyph30 to28 for L3=40–42.
+
+Cross/X fast mode can generate up to four of those replacement glyphs per renderer interval (unless the scroll-stall return breaks the loop); with Cross released, the normal state-3 path generates one per interval. This changes the apparent speed of progressive loss, not the final set of ring slots overwritten.
+
+### 4. Important input limitation
+
+All five seed files were compared across the archived build kits. The index-2 translation in seed/0120.json is identical in each; it is the old three-line/two-break draft, not the user's explicitly reported three-break/four-row test. No saved seed variant inspected so far contains that exact four-row text. Do not substitute any of these corpus messages for the user's text.
+
+No executable, EPICA, Resource120, translation, font, atlas, texture, or build-kit file was changed. Documentation only.
