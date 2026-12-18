@@ -6974,3 +6974,36 @@ Reason: ADDIU sign-extends the low 16-bit immediate. Function prologues/epilogue
 - With conditional L1=19 and corpus-based L2/L3=40–42: first row2 slot is replaced at global glyph90; local row3 position29–31; by row3 completion10–14 row2 packet slots are replaced; row4 erases the remainder around glyph28–30.
 - This is a parameterized model, not an exact user-text count. The exact four-row text remains absent from Library reference inputs.
 - No game files/assets/code changed; docs only.
+
+
+## Current consolidated state — 2026-12-19 (later corrections supersede earlier entries)
+
+**Confirmed**
+- Resource120 scenario0 offset0x4C command 0A 01 02 00 selects block2/event-state record0. It is not record5. Record0's child has packet base0/capacity70 [0,70); 0x800205A8 preserves the child ID and sets event+0x12=-1.
+- event+0x12 is the glyph packet cursor; child+0x12 is the screen-Y offset. The ring cursor advances only by the glyph count returned from 0x8001F1CC and wraps at the 70-slot boundary.
+- Each custom 84 xx Russian marker is one glyph packet. CR/LF produces no glyph and does not reset or advance event+0x12; LF resets penX and advances penY by16.
+- Row origins for three explicit breaks are19/35/51/67. Row4 crosses threshold66. Original scroll2×8 has seven scroll-only calls then parses on the eighth; atomic scroll16×1 scrolls and parses in one call. DR_AREA uses separate clip fields and is not translated with the glyph layer.
+- Render refresh/backend precedes the text updater. Cross/X released produces one marker parse per repeat; Cross/X held up to four, except a scroll-in-progress return1 breaks the loop.
+- Known packet ranges are dialog [0,70), second Event120 row [70,140), auxiliaries [250,262), and actor rows >=262 after auxiliary reservations. Actor updater uses separate child IDs and does not write dialogue packet slots.
+
+**Derived, exact input unavailable**
+- The saved Russian seed corpus has 4,271 counted glyphs; long-line weighted effective advance is5.86px, suggesting about40–42 tokens in a full row within the248px pen budget.
+- For L2/L3=40–42, first row2 slot is replaced around row3 glyph29–31; about10–14 row2 slots are replaced by row3 completion; row4 erases the remainder around glyph28–30. If speaker row L1=19, first row2 replacement is global glyph90.
+- The four-row user input and exact counts are not present in the Library archives. This is a supported mechanism/model, not a byte-exact runtime trace.
+
+**Retractions / superseded**
+- Block2 does not use event record5; the old script3/record5 interpretation was wrong.
+- Auxiliary rows do not overlap dialog packets; the four-active-packet / first-12-alias / OT-cycle explanation is false.
+- Stale double-buffer phase mismatch is false.
+- 43-entry atlas queue overflow is not the observed cause; it drains each render iteration.
+- The 81-token four-row sample is not the user's full-width test; archived 82-token seed is a distinct 3-row reference.
+- State3 bit0x40 is controller0 Cross/X, not an unexplained/D-pad flag.
+- Actor rows sharing CTX does not imply shared packet indices.
+
+**Open**
+- Exact four-row text/per-line token counts and the identity of the precise runtime EPICA are unavailable.
+- Whether Cross was held in the reported run is unknown; it changes deletion pace, not ring slot order.
+- Geometric overlay from some other independently active child is not globally excluded; runtime child rectangles are unavailable.
+- 0x8002077C internal clip-field stores remain closed; do not infer exact clip edges from caller arguments alone.
+
+No game code or assets changed. This checkpoint is documentation-only; prior dated entries remain as historical research with the corrections above controlling.
