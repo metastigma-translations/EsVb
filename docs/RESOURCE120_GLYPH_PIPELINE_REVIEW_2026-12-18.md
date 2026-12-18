@@ -1156,3 +1156,82 @@ The current user's more specific observation — loss of glyphs at the beginning
 **Evidence boundary:** exact encoder output and original parser branches are confirmed statically. Child-row identity/capacity after resolver helper `0x800205A8` remains conditional under the standing excluded-range boundary. No emulator capture, patch, or game-file modification is claimed.
 
 No game binary, overlay, Resource120, translation, font, atlas, build-kit file, or user asset was changed.
+
+
+## Critical correction — descriptor addresses use sign-extended ADDIU, and the tables are in the EXE
+
+A complete pointer-arithmetic audit corrected the actor-text constructor descriptors recorded in the earlier checkpoint. The low immediate in MIPS `ADDIU` is **sign-extended**, not treated as an unsigned 16-bit value.
+
+### Correct effective addresses
+
+Each callsite uses `LUI reg,0x8006` followed by `ADDIU reg,reg,0x9CC0` (or related low halfword). Since `0x9CC0` as a signed 16-bit immediate is `-0x6340`, the result is `0x80060000 - 0x6340 = 0x80059CC0`, not `0x80069CC0`.
+
+Corrected addresses and PS-X EXE file offsets (load VA `0x80010000`, file payload offset `0x800`):
+
+| Earlier incorrect label | Correct effective address | EXE file offset | Producer/caller |
+|---|---:|---:|---|
+| `0x80069CC0` | `0x80059CC0` | `0x4A4C0` | `0x8001AFAC` delay slot: `LUI a0,0x8006; ADDIU a0,a0,0x9CC0` |
+| `0x80069CAC` | `0x80059CAC` | `0x4A4AC` | `0x8001DBFC` delay slot |
+| `0x80069D10` | `0x80059D10` | `0x4A510` | `0x8001E408` computes descriptor base |
+| `0x80069D24` | `0x80059D24` | `0x4A524` | second descriptor is base+`0x14` at `0x8001E418` |
+
+**Retraction:** all earlier references to actor descriptor memory at `0x80069CC0/0x80069CAC/0x80069D10/0x80069D24` are wrong by `+0x10000`. The descriptors are in the original executable image and their exact contents can be read directly. The prior uncertainty about these structures being outside the EXE is withdrawn.
+
+### Descriptor 0 — six main menu entries
+
+At `0x80059CC0` the original EXE contains:
+
+| Field | Value |
+|---|---:|
+| +0x00 | 126 |
+| +0x02 | 85 |
+| +0x04 | 68 |
+| +0x06 | 86 |
+| +0x08 (actor-record index) | 0 |
+| +0x0A (text entry count) | 6 |
+| +0x0C (pointer table) | `0x80059C74` |
+| +0x10 (root child capacity) | 0 |
+
+The six pointer-table entries resolve to base-EXE strings:
+
+| Pointer | CP932 text | Glyph count returned/expected by string counter |
+|---:|---|---:|
+| `0x8001110C` | `部隊表` | 3 |
+| `0x80011100` | `全体ﾏｯﾌﾟ` | 5 |
+| `0x800110F8` | `ﾀｰﾝﾘｽﾄ` | 6 |
+| `0x800110EC` | `作戦内容` | 4 |
+| `0x800110E4` | `ｼｽﾃﾑ` | 4 |
+| `0x800110DC` | `ｾｰブ` | 3 |
+
+The child allocations therefore reserve a combined 25 glyph packets for these six menu labels, in addition to the zero-capacity root descriptor row. This is a main navigation/menu descriptor, not a Resource120 speaker/dialogue string.
+
+### Descriptor 1 — unit command menu, populated per unit
+
+Base descriptor `0x80059CAC` is a mutable template. Function `0x8001DA80–0x8001DBF0` selects its text-pointer table and count based on the selected unit and a status byte at `unit+0x41`; immediately before constructor call `0x8001DBF8`, it passes `a0=0x80059CAC`.
+
+The candidate text tables in the EXE contain these command labels:
+
+- `0x8005A858`: `移動 / 攻撃 / 特技 / 情報 / 待機` (5 entries).
+- `0x8005A86C`: `移動 / 特技 / 情報 / 待機` (4 entries).
+- `0x8005A87C`: `情報 / 待機` (2 entries).
+- `0x8005A884`: `移動 / 攻撃 / 情報 / 待機` (4 entries).
+- `0x8005A894`: `移動 / 情報 / 待機` (3 entries).
+- `0x8005A8A0`: `攻撃 / 特技 / 情報 / 待機` (4 entries).
+- `0x8005A8B0`: `特技 / 情報 / 待機` (3 entries).
+- `0x8005A8BC`: `攻撃 / 情報 / 待機` (3 entries).
+
+This identifies the descriptor as a unit-command menu. The exact branch-to-table selector can be reconstructed from the caller-side field writes; its runtime activation for the user's Resource120 scene remains Open.
+
+### Descriptor 2/3 — save confirmation prompt and choices
+
+- `0x80059D10`: actor index 1, one text entry, pointer table `0x80059CA0`, root capacity `0x19` (25). Its single string pointer `0x80011144` resolves to `本当にセーブしますか？` (“Save for real?”).
+- `0x80059D24`: actor index 2, two text entries, pointer table `0x80059CA4`, root capacity 3. Its strings are `はい` (“Yes”, 2 glyphs) at `0x80011164` and `いいえ` (“No”, 3 glyphs) at `0x8001115C`.
+- Both descriptors are installed by callback `0x8001E3E4` at `0x8001E40C/0x8001E414`; this is the save-confirmation menu path, not the Event120 dialogue resolver.
+
+### Updated implication for Event120
+
+The shared actor-text updater `0x80076AFC` can indeed parse menu/command labels into the same CTX child system when their actor records are state 1. However, the concrete descriptors now identified are main navigation, unit command, and save-confirmation UI. They are **not** the speaker/dialogue block. Their presence does not by itself prove they are active during the user's opening Resource120 scene or that their screen rectangles overlap the dialogue clip.
+
+The next reverse step is to trace the state-1/state-2/state-3 lifecycle and teardown of these UI records around Event120 entry, and map their stored rectangle/position fields to actual child DR_AREA packets. Do not infer visual overlap from shared CTX alone. The user's leading-glyph loss in the first still-visible dialogue row remains Open.
+
+No game binary, overlay, Resource120, translation, font, atlas, build-kit file, or user asset was changed.

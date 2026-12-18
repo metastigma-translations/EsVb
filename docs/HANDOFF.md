@@ -11219,3 +11219,13 @@ Find the matching SPRT for this actor-prefix image, but keep the message-panel s
 - Original MIPS routes: CP932 pair path calls `0x8001EDF4` at `0x8001F294); ASCII digit lookup calls it at `0x8001F300); literal ASCII space `0x20` uses pen advance at `0x8001F368–0x8001F380); LF updates X/Y at `0x8001F34C–0x8001F364); CR is non-glyph control. User's patched stream has no literal 0x20 bytes.
 - Four lines contain 19/22/14/26 glyph packets. If selected row capacity70, wrap replaces packet ordinals0–10 (speaker prefix), not visible dialogue-row ordinals19–40. The user's visible-dialogue-row loss remains Open and is not explained by ring arithmetic alone.
 - Full details in `docs/RESOURCE120_GLYPH_PIPELINE_REVIEW_2026-12-18.md`. No patch or game file changes.
+
+
+## 2026-12-18 handoff — critical signed-ADDIU descriptor address correction
+
+- **Correction:** earlier actor descriptor labels `0x80069CC0/0x80069CAC/0x80069D10/0x80069D24` were off by +0x10000. MIPS `ADDIU` sign-extends low immediate `0x9CC0); effective address after `LUI 0x8006` is `0x80059CC0). Correct EXE file offsets: `0x4A4C0`, `0x4A4AC`, `0x4A510`, `0x4A524`.
+- Read actual descriptors from original EXE. `0x80059CC0` describes six menu labels: `部隊表, 全体ﾏｯﾌﾟ, ﾀｰﾝﾘｽﾄ, 作戦内容, ｼｽﾃﾑ, ｾｰブ`; text pointer table `0x80059C74`; root capacity0; six text children totaling25 glyphs.
+- `0x80059CAC` is the mutable unit-command-menu descriptor; caller chooses among eight string tables with labels `移動/攻撃/特技/情報/待機` subsets according to unit state.
+- `0x80059D10`/ `0x80059D24` are save-confirmation / Yes-No descriptors (`本当にセーブしますか？`, `はい`, `いいえ`) constructed by callback `0x8001E3E4`.
+- These are UI/menu text records, not Resource120 dialogue strings. Their active state and clip/position overlap at the user's scene are still Open. The old uncertainty about descriptors being outside EXE is withdrawn. Full evidence in `docs/RESOURCE120_GLYPH_PIPELINE_REVIEW_2026-12-18.md`.
+- No game files/assets modified; no patch.

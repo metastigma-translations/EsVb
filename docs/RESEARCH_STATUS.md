@@ -6752,3 +6752,12 @@ Reason: ADDIU sign-extends the low 16-bit immediate. Function prologues/epilogue
 - Exact reference-ZIP encoder output for user's four-line text: 167 bytes, 80 CP932 double-byte tokens + ASCII digit `2` + 3 CRLF pairs = 81 glyphs. The original `0x8001F1CC` CP932 pair branch and ASCII single-byte lookup both call `0x8001EDF4`; LF and CR do not generate glyph packets. Literal ASCII space would be pen-only, but the ZIP patch encodes spaces as CP932 marker pairs `0x84 xx`, so they generate glyphs.
 - Four line packet counts: 19/22/14/26. The 70-packet ring would overwrite current-message ordinals0–10 (speaker prefix), not next visible dialogue-row ordinals19–40. The reported first-visible-dialogue-row erasure is not explained by the ring alone and remains Open.
 - No game files/assets changed; no patch produced.
+
+
+## 2026-12-18 — correction: actor text descriptor pointers use signed ADDIU
+
+- Technical note updated: `docs/RESOURCE120_GLYPH_PIPELINE_REVIEW_2026-12-18.md`.
+- **Correction:** `LUI 0x8006; ADDIU low=0x9CC0` resolves to `0x80059CC0`, not `0x80069CC0`; same correction for `0x80059CAC`, `0x80059D10), `0x80059D24`. All are inside the original EXE, at file offsets `0x4A4C0`, `0x4A4AC`, `0x4A510`, `0x4A524`.
+- **Confirmed content:** `0x80059CC0` is a six-entry main menu descriptor (`部隊表, 全体ﾏｯﾌﾟ, ﾀｰﾝﾘｽﾄ, 作戦内容, ｼｽﾃﾑ, ｾｰブ`). `0x80059CAC) is a per-unit command menu descriptor whose text table varies among Move/Attack/Special/Info/Wait subsets. `0x80059D10/0x80059D24` are Save prompt and Yes/No entries.
+- **Boundary:** shared Event120 actor updater can process these UI text records, but their active state and clip overlap in the user's opening scene are not proven. Shared CTX alone does not prove they erase dialogue glyphs. User's still-visible dialogue-row symptom remains Open.
+- No game files/assets changed; no patch produced.
