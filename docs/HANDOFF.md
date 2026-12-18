@@ -11280,3 +11280,12 @@ Find the matching SPRT for this actor-prefix image, but keep the message-panel s
 - The selector clear in 0x80033F44 and toggles/reads at 0x80034454/0x800345F4/0x80034678 all address 0x8006819C, not 0x8007019C.
 - Call ordering is unchanged, but page tables and page mapping remain Open until values at corrected addresses are traced. Prior 0x8007xxxx global labels are retracted.
 - Updated technical note: docs/RESOURCE120_GLYPH_PIPELINE_REVIEW_2026-12-18.md. No patch.
+
+## 2026-12-18 handoff — double-buffer page mapping closed; stale-copy hypothesis withdrawn
+
+- Default setup callers 0x80015E78 and 0x800190D4 call 0x80034090(320,240,4,1), then 0x80034A80(0,0,0,240). Correct signed addresses: selector 0x8006819C; page table0 0x80068100=(0,0); page table1 0x80068104=(0,240); mode 0x8006819E=4. Selector initialized to0 by 0x80033F00/0x80033F44.
+- 0x80034570/0x80034460 add selected page table pair to base environment records 0x80068190/0x80068110 and call 0x80031700. 0x80031700→0x800321BC builds GP0 E3/E4 draw area and GP0 E5 drawing offset via 0x8003257C.
+- 0x800345F0 selects old page pair, writes display-state 0x80068178, sends GP1 DisplayStart opcode05 through 0x800318CC, toggles selector, then rebuilds E3/E4/E5 environment for the new back page.
+- E880 snapshots old/front selector s6 and selects SPRT copy record+4+20*s6. If s6=0 it adds 240 to child DR_AREA Y. The following page flip sets E5 Y=240 for back page1. Thus copy0 is correctly drawn into page1; with s6=1, copy1 is drawn into page0 with E5 Y=0 and no DR_AREA +240.
+- **Retraction:** the prior stale-copy phase-mismatch hypothesis is false; the order is intentional ping-pong and page/clip offsets agree exactly.
+- The reported visible dialogue-row glyph loss remains unresolved. Continue with Event120 child/event-record and packet cursor/clip state; no patch.

@@ -1511,3 +1511,78 @@ The initialisation store in 0x80033F44 also clears selector at **0x8006819C**, n
 **Retraction:** all references in the preceding double-buffer checkpoint to selector 0x8007019C, tables 0x80078100/0x80078104 and environment structures 0x80078110/0x80078118/0x80078120/0x80078178/0x80078190 are wrong by +0x10000. Use the corrected 0x8006xxxx addresses above.
 
 No game binary, overlay, Resource120, translation, font, atlas, build-kit file, or user asset was changed.
+
+## Double-buffer page mapping closed — the SPRT-copy phase difference is intentional, not stale data
+
+The preceding page-order checkpoint correctly found that Event120 refreshes the selected SPRT copy before flipping the display selector, but it left a possible stale-copy mismatch open. The actual drawing environment and GP0 command encoding now resolve that concern: the pre-flip selector chooses the packet copy for the *new back page*, and the page offset/clip are both configured for that same back page. The order is intentional ping-pong rendering.
+
+### 1. Default framebuffer page table values are established by real setup callers
+
+The original base EXE has two initial display setup callers with the same argument pattern:
+
+**Overlay dispatch setup at 0x80015E78–0x80015EA0**
+- 0x80015E78–0x80015E84: calls 0x80034090 with (width,height,mode,flag)=(320,240,4,1).
+- 0x80015E90–0x80015E98: sets a0=a1=a2=0.
+- 0x80015E9C: calls 0x80034A80 with delay-slot a3=240.
+
+**Main renderer setup at 0x800190D4–0x8001910C**
+- 0x800190D4–0x800190E0: the same 0x80034090(320,240,4,1).
+- 0x800190FC–0x80019104: sets a0=a1=a2=0.
+- 0x80019108: calls 0x80034A80 with delay-slot a3=240.
+
+The effective page globals use sign-extended addresses:
+- selector: 0x8006819C;
+- page0 pair: 0x80068100 (X at +0, Y at +2);
+- page1 pair: 0x80068104 (X at +0, Y at +2);
+- environment mode: 0x8006819E.
+
+Function 0x80034090 writes 320 and 240 to the drawing dimensions, stores flag1 in its setup record, and sets environment mode to a2 & 4 = **4** at 0x800340DC. Function 0x80034A80 receives (a0,a1,a2,a3)=(0,0,0,240) and writes:
+- page0 = (0,0) to 0x80068100/0x80068102;
+- page1 = (0,240) to 0x80068104/0x80068106.
+With mode4 active, it also duplicates those pairs to 0x80068108 and 0x8006810C (0x80034AB4–0x80034AF4). The primary page selector still indexes the first two pairs.
+
+Startup initializer 0x80033F00 clears the selector at 0x8006819C (0x80033F44); the selector therefore begins at page0 before the page-flip loop.
+
+### 2. The page environment really applies an E5 drawing offset
+
+This is the key consumer proof; the page table is not merely metadata.
+
+- 0x80034570 reads the current selector at 0x8006819C, obtains its page X/Y pair from 0x80068100 or 0x80068104, adds that pair to the base origin at 0x80068190, and writes the resulting rectangle/origin into environment record 0x80068118. It then calls 0x80031700.
+- In mode4, 0x80034460 performs the corresponding per-page calculation from base record 0x80068110 and writes the secondary environment record 0x80068120; it also calls 0x80031700. It selects the same current page pair from the first two page-table entries.
+- 0x80031700 calls 0x800321BC to build the draw-environment packet.
+- 0x800321BC builds GP0 E3 (draw area top-left) via 0x8003244C and GP0 E4 (draw area bottom-right) via 0x800324E4. It then calls 0x8003257C with the environment record's +8/+0A fields.
+- 0x8003257C encodes the GP0 **E5 drawing offset** command: opcode 0xE500, X in bits0–10 and Y in bits11–21. Thus 0x80034570/0x80034460 prepare the actual GPU drawing offset, not just a software-side descriptor.
+
+### 3. Exact page-flip order: keep displaying the old page, render into the new page
+
+Inside 0x800345F0:
+1. Read old selector from 0x8006819C.
+2. Select the corresponding page pair (0,0) or (0,240).
+3. Store that pair into display-state record 0x80068178.
+4. Call 0x800318CC, which builds GP1 DisplayStart command opcode 0x05 using that pair and sends it through the renderer interface. The old page remains the displayed/front page.
+5. Toggle selector at 0x8006819C to 1-old.
+6. Call 0x80034570 and 0x80034460. These now build GP0 E3/E4/E5 environments for the *new* selector/back page.
+
+Event120's 0x80019CE8 then submits the OT after this call returns. Therefore the render target is the page opposite the one still being displayed.
+
+### 4. Why Event120's selected SPRT copy is correct for that back page
+
+At entry to 0x8001E880:
+- It snapshots the old/front selector in s6.
+- For each glyph packet record it chooses the 20-byte SPRT copy at packet_record+4+(20*s6), updates that copy's XY from the logical glyph position plus child translation, and inserts that exact selected copy into the OT.
+- For selector0 it adds +240 to the child DR_AREA Y origin before inserting the DR_AREA packet.
+- After E880, Event120 calls 0x80012D80; this calls 0x800345F0, which keeps page0 displayed and switches the drawing environment to page1 (E5 Y=240).
+- The already-built OT therefore draws copy0 into page1: its logical glyph XY is shifted by E5 to physical Y+240, and the DR_AREA is also at Y+240.
+- On the next iteration selector1 is the old/front page1. E880 selects copy1 and does not add +240 to DR_AREA. 0x800345F0 keeps page1 displayed and changes the drawing environment to page0 (E5 Y=0). The OT then draws copy1 into page0.
+
+This establishes the intended inverse mapping:
+- SPRT copy0 is refreshed for back page1 when old/front selector=0.
+- SPRT copy1 is refreshed for back page0 when old/front selector=1.
+
+### 5. Retraction and remaining problem
+
+**Retraction:** the previous note's live stale-copy / one-page phase mismatch hypothesis is withdrawn. The observed sequence E880(old selector) → 345F0(display old page, toggle selector, set new E5 draw environment) → backend submit is the expected double-buffer protocol. The +0xF0 DR_AREA adjustment for selector0 matches the E5 offset of page1 exactly; selector1 maps to page0 without the adjustment.
+
+**Still open:** this closes only the framebuffer-page/copy mapping. It does not explain the user's observed loss of glyphs at the start of the first still-visible dialogue row. Continue with event-record/child-row state, packet cursor reset/persistence at each block, and exact clip/position transitions. Do not patch based on the withdrawn stale-copy theory.
+
+No game binary, overlay, Resource120, translation, font, atlas, build-kit file, or user asset was changed.

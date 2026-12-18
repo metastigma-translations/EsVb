@@ -6802,3 +6802,12 @@ Reason: ADDIU sign-extends the low 16-bit immediate. Function prologues/epilogue
 - **Correction:** LUI 0x8007 plus signed displacement 0x819C resolves to 0x8006819C, not 0x8007019C. Likewise page-table accesses 0x8100/0x8104 resolve to 0x80068100/0x80068104; environment structures are 0x80068110/0x80068118/0x80068120/0x80068178/0x80068190.
 - The page-flip ordering remains Confirmed, but page-table values and selected-SPRT-copy mapping must be reanalysed at corrected 0x8006xxxx addresses. The earlier 0x8007xxxx global labels are withdrawn.
 - No game files/assets modified; no patch produced.
+
+## 2026-12-18 — double-buffer page mapping confirmed; stale-copy theory withdrawn
+
+- Technical note updated: docs/RESOURCE120_GLYPH_PIPELINE_REVIEW_2026-12-18.md.
+- **Confirmed initialization:** 0x80015E78/0x800190D4 set mode via 0x80034090(320,240,4,1) and page pairs via 0x80034A80(0,0,0,240): page0=(0,0), page1=(0,240); selector 0x8006819C starts at0.
+- **Confirmed GPU environment:** 0x80034570/0x80034460 configure selected environment; 0x80031700→0x800321BC builds GP0 E3/E4 plus GP0 E5 drawing offset with 0x8003257C.
+- **Confirmed sequence:** 0x800345F0 keeps old selector page displayed through GP1 DisplayStart opcode05, toggles selector, and configures the opposite page for drawing.
+- **Confirmed mapping:** E880 selects copy0 and DR_AREA Y+240 when selector0; post-flip environment applies E5 Y=240, drawing copy0 into page1. Selector1 selects copy1/no DR_AREA offset; post-flip E5 Y=0 draws copy1 into page0.
+- **Retract:** stale-copy/one-page mismatch hypothesis withdrawn; ping-pong buffer mapping is intentional. The visible first-dialogue-row glyph loss remains Open. No patch/game change.
