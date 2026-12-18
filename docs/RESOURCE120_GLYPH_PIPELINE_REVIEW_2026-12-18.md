@@ -2225,3 +2225,51 @@ Cross/X fast mode can generate up to four of those replacement glyphs per render
 All five seed files were compared across the archived build kits. The index-2 translation in seed/0120.json is identical in each; it is the old three-line/two-break draft, not the user's explicitly reported three-break/four-row test. No saved seed variant inspected so far contains that exact four-row text. Do not substitute any of these corpus messages for the user's text.
 
 No executable, EPICA, Resource120, translation, font, atlas, texture, or build-kit file was changed. Documentation only.
+
+## 2026-12-19 — LF row step and stationary DR_AREA clip independently checked
+
+The original CP932 parser and renderer were re-read to test whether clipping itself could selectively remove the first glyphs of row2.
+
+### 1. Explicit LF advances the text pen by exactly 16 pixels
+
+In original function 0x8001F1CC:
+- LF branch begins at 0x8001F34C.
+- It reads current CTX text-pen Y from CTX+0x1A and line advance from CTX+0x28.
+- It adds the line advance and stores the result back to CTX+0x1A at 0x8001F358–0x8001F364.
+- It resets CTX+0x18 (pen X) to CTX+0x24 at 0x8001F35C.
+- This branch does not call glyph constructor 0x8001EDF4.
+
+Event120 context initialization sets CTX+0x28=16, so each explicit LF advances one row by16px and does not consume a glyph packet. CR takes the non-glyph control path.
+
+### 2. Glyph sprites move; the child DR_AREA is built from separate fixed fields
+
+In original renderer 0x8001E880:
+- Child+0x10 and child+0x12 are loaded as the child-layer X/Y translation and added to each glyph packet's local XY before the selected SPRT copy is written (0x8001E9E4–0x8001E9F8).
+- The child DR_AREA packet is assembled separately from the child rectangle fields at +0x18/+0x1C (0x8001EA98–0x8001EAB4).
+- The DR_AREA construction does not add child+0x12 to its rectangle coordinates. The only visible Y adjustment in that path is the +0xF0 framebuffer-page offset when selector0 is active.
+
+Therefore the text scroll moves every glyph sprite vertically while the clip rectangle itself remains at its stored coordinates. The caller supplies rectangle-like values (0,19,320,221) to 0x8002077C during record0 setup, but this note does not reopen that helper's internal stores; do not claim a precise top/bottom interpretation beyond the caller arguments and renderer consumer.
+
+### 3. What clipping can and cannot explain
+
+A stationary vertical clip can progressively clip the departing speaker row as the whole child layer moves upward. Once the second text row moves to the former first-row Y position, it is visible within the same fixed clip. That matches the observed row transition.
+
+The clip rectangle is not a glyph-level horizontal eraser: it does not change the child packet cursor, packet records, per-glyph X values, or replace a row's leading glyph slots. The selective loss of row2's first characters is still explained by the 70-slot packet ring reusing row2's packet records. The clip explains which vertically translated row is currently visible; it is not an independent mechanism for selectively deleting the first symbols of that row.
+
+### 4. Combined four-row timeline
+
+For explicit line step16, row pen origins are 19,35,51,67:
+- row2 begins at Y35 and its packet slots start being reused near row3 glyph29–31 for the corpus-based L2=40–42 estimate;
+- by row3 completion, roughly10–14 leading row2 packet records have been replaced;
+- row4 starts at Y67 and triggers the -16 scroll; row2 moves from Y35 to Y19 and becomes the upper visible row inside the stationary clip;
+- row4 then replaces the remaining row2 packet records through approximately row4 glyph28–30.
+
+With original step2/count8 parameters, row4's first glyph is delayed until the eighth parser call completes the scroll. With atomic step16/count1, the scroll and first row4 parse occur in the same parser invocation. Neither changes the ring slot sequence.
+
+### 5. Evidence boundary
+
+**Confirmed from original EXE:** LF sets penX back to CTX+0x24 and increments penY by CTX+0x28=16; LF/CR do not call the glyph constructor; renderer adds child translation to each SPRT's local XY; DR_AREA is constructed from child+0x18/+0x1C without the child Y translation.
+
+**Caller-side only:** record0 setup passes (0,19,320,221) to the still-closed 0x8002077C helper. Exact mapping of those four arguments into clip edges is not asserted here.
+
+No game code or assets were changed; documentation only.
