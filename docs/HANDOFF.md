@@ -11368,3 +11368,18 @@ Find the matching SPRT for this actor-prefix image, but keep the message-panel s
 - **Still open:** exact four-row text/per-row glyph counts, precise runtime EPICA identity, and whether the user's run selected the normal or multi-pass text branch.
 - No game files/assets/code changed; docs only.
 - **Next:** finish tracing whether the 0x80076AFC actor updater, after the text tick, can append additional fragments or flush glyph-upload ranges in the same loop; then bound the actual per-iteration producer count and explain how many packet replacements can become visible on the next refresh.
+
+
+## 2026-12-19 handoff — actor text packet ranges are separate from Event120 dialogue row
+
+- Technical checkpoint 9d73cde69d82d380e84369f05b99905dd0472278 documents the full allocator / actor-child / Event120 comparison. Research status checkpoint b259a3838242b314ec4e33c838385558d81dc034 is also committed.
+- Re-extracted and disassembled original SLPS_014.65 (SHA-256 c36a188db515e05cbd86a70b61e787276edfdbcc234e5783dffb7795ba24782a), Resource-1 hash 75e138f35a9a7ba83654eb0fda7cec96b009fc9e3f1c5545878e01e6a45c20d2.
+- CTX init at 0x8001942C clears CTX+0x16; setup callers 0x80017940 / 0x800188EC then call 0x800193C0. That helper sets cursor250 and allocates capacities4 and8; ranges [250,254), [254,262), cursor afterwards262.
+- Constructor 0x80077170 allocates each actor descriptor text string separately using 0x8002084C glyph count and 0x8001FE88 child allocation. Actor updater 0x80076AFC calls 0x80020028 using these stored per-entry child IDs from actor-record+0x2CA, not Event120 dialogue record0's child.
+- Concrete main-menu descriptor at 0x80059CC0: root cap0, six entries, glyph counts3/5/6/4/4/3. If constructed before Event120 cursor reset, its rows occupy [262,265), [265,270), [270,276), [276,280), [280,284), [284,287).
+- Event120 setup resets CTX+0x16 to0 at 0x80092804, then allocates dialogue rows [0,70) and [70,140). Existing actor rows retain their high packet bases; they do not alias dialogue row0.
+- 0x80076AFC is called once before the Event120 repeat loop (0x80092724) and after the text tick in each repeat (0x80092764). The only 0x80020028 call in the function is inside state==1; after processing its strings it sets state2 at 0x80076C88. The post-tick invocation therefore does not reparse the same rows continuously.
+- **Closed:** the known 0x80076AFC path does not overwrite the 70 dialogue packet records via actor child rows. Shared CTX must not be conflated with a shared packet range.
+- **Open:** which actor descriptors are actually active in the opening scene and whether any separate actor sprites geometrically overlay the dialogue clip. No evidence currently shows them reusing the dialogue's [0,70) packets.
+- No game files/assets/code changed; docs only.
+- **Next:** inspect text tick state/fast-mode selector and exact per-call parse count in 0x80093CE4, then compute how the four-row user's line-token distribution maps to ring slots across the renderer cadence. Keep the actual test string unknown and preserve the estimated 39–43 glyphs/row bound.
