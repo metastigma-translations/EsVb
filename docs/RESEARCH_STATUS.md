@@ -6669,3 +6669,13 @@ Reason: ADDIU sign-extends the low 16-bit immediate. Function prologues/epilogue
 - **Confirmed:** 0x8001E880 traverses active child rows in descending outer order. On the fresh allocation path the final auxiliary row146C refresh rewrites XY fields in shared packet records0–3 after Event120 first-row refresh.
 - **Inferred:** if event-state record5 resolves to packet base0, its first four glyphs are relocated to auxiliary coordinates. This can account for a short prefix loss but not all reported 11/12 glyphs.
 - **Open:** record5+8 child-row ID still unresolved; no patch.
+
+
+## 2026-12-18 — OT duplicate-insertion cycle consistency check
+
+- Technical doc updated: docs/RESOURCE120_GLYPH_PIPELINE_REVIEW_2026-12-18.md.
+- Confirmed: 0x80033DA0 is addPrim: writes old OT head low24 into primitive tag and then makes primitive pointer the new head. No de-dup/unlink.
+- Confirmed: 0x8001E880 uses one saved OT head pointer for glyph packets and DR_AREA of every active child row.
+- Conditional consequence: if the target event5 child and auxiliary child146C both use packet base0 and are both active, the same P0–P3 addresses are inserted twice into one OT; the exact link operation creates a cycle. A toy simulation of the exact 24-bit link arithmetic reproduces the cycle.
+- Consistency boundary: such a cycle may prevent normal GPU linked-list DMA termination, whereas user reports the game still renders. Therefore this is not accepted as the final cause; one of the premise conditions or backend assumptions must be tested. Event5 child ID, aux active status in the precise scene, OT rebuild/removal and actual DMA traversal remain Open.
+- No game files changed and no patch produced.

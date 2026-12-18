@@ -724,3 +724,58 @@ For each active child, 0x8001E880 uses the row's packet base child+0x02 to addre
 - Need still establish the active child index used by record5 from independent caller-side evidence; the helper implementation range 0x800205A8–0x8002077C remains excluded.
 
 No game binary, overlay, Resource120, translation, font, atlas, build-kit file, or user asset was changed.
+
+
+## Duplicate packet insertion consistency test — possible OT link cycle if event5 aliases packet base 0
+
+The earlier auxiliary-row overlap was checked one level deeper by disassembling the exact ordering-table insertion helper and tracing the caller's OT-head argument.
+
+### Exact addPrim behavior: 0x80033DA0
+
+The original base EXE routine 0x80033DA0 performs the standard OT-head insertion using low 24-bit packet addresses:
+
+- It reads the current OT head tag at [a0] and the primitive tag at [a1].
+- At 0x80033DBC–0x80033DC0 it writes to the primitive tag:
+  (primitive_tag & 0xFF000000) | (old_head_tag & 0x00FFFFFF).
+  This makes the inserted primitive link to the previous OT head.
+- At 0x80033DC4–0x80033DD8 it writes to [a0]:
+  (old_head_tag & 0xFF000000) | (a1 & 0x00FFFFFF).
+  This makes the primitive the new OT head.
+
+There is no search, de-duplication, or unlink of a primitive that may already be present in the same OT chain.
+
+### 0x8001E880 sends every child row to the same OT head
+
+At entry, 0x8001E880 saves a0 in stack+0x458. For each active child row:
+- It derives the selected glyph SPRT address from the shared CTX+0x34 draw-record array using child+0x02 packet base (44-byte record stride) and current double-buffer selector.
+- At 0x8001EA44 it calls 0x80033DA0 with a0 reloaded from the same saved stack+0x458 and a1 = selected glyph packet address.
+- After all glyphs of that child are inserted, at 0x8001EAF0 it calls 0x80033DA0 again with that same OT head to insert the child's DR_AREA.
+- It then advances to the next active child row and retains the same saved OT head pointer.
+
+Therefore all child rows refreshed by a single 0x8001E880 invocation contribute primitives to the same OT bucket, and reusing a packet address across two active child rows is a duplicate insertion into the same ordering table.
+
+### Consequence if the four-packet alias is simultaneously active
+
+Conditionally assume:
+1. the user text's event-state record5 resolves to the Event120 first row with packet base 0;
+2. that Event120 row has at least four active glyph packets;
+3. auxiliary row G+0x146C is still active with its four glyphs and packet base 0;
+4. both rows are visited in the same 0x8001E880 refresh (the current allocation/link order puts auxiliary row G+0x146C after the Event120 first row).
+
+The Event120 row first inserts packet pointers P0..P3 into the OT. Later the auxiliary row re-inserts those exact same P0..P3 pointers. Because 0x80033DA0 simply overwrites each packet's low-24-bit next-link with the current head while the earlier chain still contains the same packet address, re-insertion creates a linked-list cycle.
+
+A minimal tag simulation using the helper's exact low-24-bit update rule reproduces the cycle immediately on re-inserting P0: the chain becomes P0 → current_head → … → P0. The later P1–P3 insertions prepend further nodes to the same cyclic chain. The child's DR_AREA is also added afterwards through the same insertion helper.
+
+### Why this is a consistency check, not yet the user's proven failure
+
+A cyclic PS1 OT linked list would be more severe than a few missing letters; when submitted to the GPU linked-list DMA path it could prevent normal list termination. The user's observation is that the game continues to render and scroll, so the four-packet alias hypothesis cannot be accepted as the complete explanation unless at least one of the conditions above is false or the actual backend has a cycle-handling boundary not yet documented.
+
+The following remain open and must be resolved before assigning the visible-row symptom:
+- actual event-state record5 child-row ID and its packet base/capacity;
+- whether aux row G+0x146C remains in the active child list in the exact script3/event5 state, or whether another permitted state transition makes it inactive;
+- whether a later OT rebuild/reset removes the earlier packet references before the overlapping row is inserted;
+- actual DMA/backend traversal behavior when a duplicate packet address is reinserted.
+
+Important correction: do not report the auxiliary overlap as a confirmed visible-row erasure. The address-range alias and active count4 are confirmed; the screen-space overwrite is inferred; the same-bucket duplicate insertion makes a cyclic OT a further conditional consequence that currently conflicts with the non-frozen user observation. This conflict is an explicit test criterion.
+
+No game binary, overlay, Resource120, translation, font, atlas, build-kit file, or user asset was changed.

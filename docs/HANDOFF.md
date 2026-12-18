@@ -11133,3 +11133,12 @@ Find the matching SPRT for this actor-prefix image, but keep the message-panel s
 - Renderer 0x8001E880 traverses active rows descending by outer slot; in the fresh allocation sequence, the auxiliary row G+0x146C is processed after Event120 first row and rewrites XY in packet records0–3.
 - **Inferred:** if event record5 maps to the Event120 first child row base0, its first four message glyph packets are relocated to the auxiliary row coordinates during the same refresh. This is a candidate for prefix loss, but does not explain 11/12 glyphs alone.
 - **Open:** record5+8 child-row ID remains unresolved outside excluded helper range. No patch.
+
+
+## 2026-12-18 handoff — duplicate OT packet insertion raises a cycle consistency check
+
+- Disassembled original EXE 0x80033DA0: addPrim overwrites inserted packet tag low24 with old OT head low24, then updates head to inserted packet address. It has no de-dup/unlink.
+- 0x8001E880 saves one OT head pointer at stack+0x458; every active child row's glyph packets are inserted at 0x8001EA44 through that same pointer, and each row's DR_AREA is inserted at 0x8001EAF0 through the same pointer.
+- Therefore, if event5 text row base0 and auxiliary row G+0x146C base0/four active glyphs are both active in one refresh, packet pointers P0–P3 are reinserted into the same OT; applying the helper's exact tag operation creates a linked-list cycle.
+- This predicted cycle is more severe than simple missing letters and conflicts with the user's observed continued rendering unless one premise is false or backend behavior differs. Treat it as a consistency test, not the proven symptom cause.
+- Open: event5 child ID/base, auxiliary row active-list membership in exact scene, any OT rebuild/removal between passes, and DMA traversal behavior. No patch.
