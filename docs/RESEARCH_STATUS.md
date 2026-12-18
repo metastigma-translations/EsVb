@@ -6728,3 +6728,11 @@ Reason: ADDIU sign-extends the low 16-bit immediate. Function prologues/epilogue
 - **Confirmed:** parser 0x800201D4 writes event+12 at 0x80020230 (sentinel initialization from child+2), 0x800204E8 (advance by glyph count), 0x80020510 (wrap to child+2). Child+12 is a different field: allocator initializes it at 0x8001FED8; scroll updates it at 0x8002029C.
 - **Bounded negative:** aligned direct-store census over original EXE and Resource1 with 0x800205A8–0x8002077C omitted found no other direct Event120 record0+8/+12 writes in permitted paths.
 - **Open:** excluded helper may still rebind the child ID or reset cursor; no assumption. No patch.
+
+## 2026-12-18 — reference-ZIP encoder verification of translation glyph counts
+
+- Technical note updated: docs/RESOURCE120_GLYPH_PIPELINE_REVIEW_2026-12-18.md.
+- Exact archived patch_ascii_compat.py and jp_text_tool.py extracted from the authoritative Library ZIP were run in a temporary directory; archived encode_game_text produced 167 bytes for both variants.
+- User four-line text: 87 Unicode code points including six CR/LF bytes; exactly 81 glyph tokens (80 CP932 pairs + ASCII digit2).
+- ZIP seed three-line text: 86 code points including four CR/LF bytes; exactly 82 glyph tokens (81 CP932 pairs + ASCII digit2).
+- Custom 0x84 marker pairs for spaces and punctuation are glyph-producing. These counts independently confirm the 81/82 packet arithmetic. Row-capacity proof after resolver remains open; no patch.

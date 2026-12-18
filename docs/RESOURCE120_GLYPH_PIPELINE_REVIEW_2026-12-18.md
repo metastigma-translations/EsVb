@@ -1042,3 +1042,25 @@ The aligned Resource-1 census found no direct-immediate store to event record0+0
 **Open:** resolver 0x800942F8 re-enters 0x800205A8 before its read of record+0x08. That excluded function could reassign the child ID, set event+0x12 to -1, or leave these fields unchanged. The direct-store census cannot inspect or infer those hidden side effects. Keep this explicit uncertainty; do not report the row/capacity after the resolver as fully proven.
 
 No game binary, overlay, Resource120, translation, font, atlas, build-kit file, or user asset was changed.
+
+## Translation encoder re-run from the actual Library ZIP — byte-accurate glyph-token counts
+
+To avoid relying on the current Git tool, the two test strings were re-encoded using a temporary copy of the exact Japanese text tool from the authoritative Library archive EsVb_RU_FULL_BUILD_KIT_ID120_SEED_IMPORT_FIXED.zip:
+
+- extracted tools/japanese/patch_ascii_compat.py (11,843 bytes) and its archived tools/japanese/jp_text_tool.py (50,493 bytes) to a temporary directory;
+- ran the archived patch_ascii_compat.py against that temporary copy;
+- imported the resulting archived jp_text_tool.py and called its own encode_game_text(text, "cp932");
+- temporary files were outside the reference ZIP and outside the Git working tree; no kit/source file was changed.
+
+Exact results:
+
+| Test | Unicode length | CRLF pairs | Glyph-producing tokens | Encoded bytes |
+|---|---:|---:|---:|---:|
+| User's four-line text | 87 | 3 | **81** | **167** |
+| Library ZIP three-line seed | 86 | 2 | **82** | **167** |
+
+The four-line byte stream tokenizes as 80 CP932 double-byte glyphs plus the single-byte ASCII digit 2, and six CR/LF control bytes. The older seed tokenizes as 81 double-byte glyphs plus the ASCII digit and four CR/LF control bytes. The 22 custom punctuation characters (including ordinary space, colon, comma, and hyphen) are encoded by the ZIP's patcher as 0x84 0x9F..0xB4 marker pairs. In this exact text, each marker/custom CP932 pair is consumed as a two-byte character by the normalizer/parser; spaces are therefore glyph-producing packets, not pen-only ASCII spaces.
+
+This independently confirms the 81/82 packet counts used in the conditional ring arithmetic against the actual reference-kit encoder. It does not resolve the post-resolver child-row identity: event record0+0x08 is still read only after the excluded 0x800205A8 call. The capacity70 overwrite conclusion remains conditional on that selected row retaining capacity70.
+
+No game binary, overlay, Resource120, translation, font, atlas, build-kit file, or user asset was changed.

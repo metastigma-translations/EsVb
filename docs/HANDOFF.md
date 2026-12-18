@@ -11193,3 +11193,11 @@ Find the matching SPRT for this actor-prefix image, but keep the message-panel s
 - Distinguish child+12 vertical scroll: initialized at allocator 0x8001FED8 and decremented by updater 0x8002029C; it is not event+12 packet cursor.
 - Aligned direct-store scan of original EXE + Resource1, excluding the user-closed 0x800205A8–0x8002077C range, found no additional Event120 record0+8/+12 writer in the permitted path.
 - **Open remains exactly the excluded helper side effect** on record0+8 and record0+12. No claim that it preserves/resets either field. No patch.
+
+## 2026-12-18 handoff — exact reference-ZIP encoder confirms 81/82 glyph tokens
+
+- Re-extracted the archived patch_ascii_compat.py (11,843 B) and jp_text_tool.py (50,493 B) from Library ZIP EsVb_RU_FULL_BUILD_KIT_ID120_SEED_IMPORT_FIXED.zip into a temporary directory and ran the archived patcher there.
+- Called the resulting archived encode_game_text directly: user's four-line string = 167 bytes / 81 glyph tokens / 3 CRLF pairs; older ZIP seed = 167 bytes / 82 glyph tokens / 2 CRLF pairs.
+- Four-line stream = 80 CP932 double-byte glyph tokens + ASCII digit 2 + six CR/LF controls. Custom 0x84 marker pairs for spaces/punctuation are glyph-producing tokens.
+- This is independent validation of glyph counts against the authoritative kit, not the current Git encoder. No source ZIP/Git/game file modified.
+- Ring cause remains conditional on post-resolver event record0+8 child capacity after 0x800205A8.
