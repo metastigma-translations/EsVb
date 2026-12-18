@@ -11114,3 +11114,13 @@ Find the matching SPRT for this actor-prefix image, but keep the message-panel s
 - 70 capacity is only directly established for the two child rows allocated in 0x800927B8 at 0x80092814/0x8009289C. User's text block2 uses event-state record5 (script3 command at 0xAB); record5+8 child ID and selected row capacity remain Open because resolver uses excluded 0x800205A8 and 0x80020734. Resolver passes a0=60 to 0x80020734 for this block's prefix byte+1=0.
 - **Correction:** do not assume record5 uses capacity70; do not apply 81/82-over-70 arithmetic to the actual test until record5's child ID and child+6 are proven.
 - No patch or game asset modification.
+
+
+## 2026-12-18 handoff — shared packet-range alias discovered in Event120 setup
+
+- **New confirmed finding:** base EXE 0x800193C0 allocates two auxiliary child rows in CTX=G+0x142C with capacities 4 and 8; child IDs stored at G+0x146C and G+0x146E. Allocator 0x8001FE88 assigns packet base from CTX+0x16 and increments that cursor by capacity, so their fresh-context ranges are [0,4) and [4,12).
+- Event120 setup 0x800927B8 calls 0x80081904 (updates row G+0x146C through 0x80020028), then resets CTX+0x16=0 at 0x80092804 and allocates two new rows of 70 at 0x80092814/0x8009289C. These receive [0,70) and [70,140), overlapping the auxiliary rows' first 12 packet indices.
+- The two auxiliary row IDs are used by 0x800763E0, which runs every Event120 iteration through 0x800929A0. The same 0x8001E880 refresher traverses active CTX child rows and derives SPRT records from CTX+0x34 using child+0x02. Thus this is a confirmed shared-record alias; visual cause remains conditional on active counts/target event5 child ID.
+- **Open:** exact scene child IDs/counts, whether helper 0x800205A8 indirectly deactivates/reconfigures these rows (its implementation remains excluded), and exact OT refresh order for aliased records.
+- Candidate: the 4+8 auxiliary rows could rewrite the same first 12 SPRT records as the Event120 first row, matching the previously observed missing prefix length. Mark as Inferred only; no patch.
+- Full technical details: docs/RESOURCE120_GLYPH_PIPELINE_REVIEW_2026-12-18.md. No game assets changed.

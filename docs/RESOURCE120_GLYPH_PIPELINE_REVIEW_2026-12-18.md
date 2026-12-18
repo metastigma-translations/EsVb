@@ -597,3 +597,72 @@ Therefore:
 Do not apply the 70-packet arithmetic to the user's record5 text until its child-row identity and child-row+0x06 capacity are proven. This correction supersedes any implication that all Event120 event-state records necessarily share the two initial 70-packet allocations.
 
 No game binary, overlay, Resource120, translation, font, atlas, build-kit file, or user asset was changed.
+
+
+## Confirmed packet-range alias between auxiliary CTX rows and the Event120 windows
+
+A re-read of the original base EXE and Resource-1 setup reveals that Event120 resets the shared packet allocator cursor while two earlier child rows still belong to the same CTX child array. This creates overlapping packet-index ranges. This section documents the structural alias; the exact visual consequence for the user's block2/event5 is still being correlated.
+
+### Auxiliary rows allocated during CTX initialization
+
+Base EXE helper 0x800193C0 uses the common CTX=G+0x142C:
+
+- First call: a0=4, a1=CTX, jal 0x8001FE88 at 0x800193F0; returned child-row ID is stored at G+0x146C in the delay slot 0x80019400.
+- Second call: a0=8, a1=CTX, jal 0x8001FE88 at 0x80019408; returned child-row ID is stored at G+0x146E at 0x80019410.
+- Both base-EXE CTX initialization callsites (0x80017940 and 0x800188EC) call 0x800193C0 immediately after initializing the same context at 0x8001942C.
+
+The allocator 0x8001FE88 uses the current halfword CTX+0x16 as the packet-record base. It writes that value to the new child row+0x02 at 0x8001FF14, writes the requested capacity to child+0x06 at 0x8001FF40, then increments CTX+0x16 by the requested count at 0x8001FF20–0x8001FF24. It also allocates a unique 0x40-byte child descriptor and links its row ID into the active list. Thus, for a freshly initialized context with no intervening allocations, the two auxiliary packet ranges are:
+
+- G+0x146C child: packet records [0,4)
+- G+0x146E child: packet records [4,12)
+
+### Event120 resets the packet cursor and allocates two 70-record rows
+
+Resource-1 Event120 setup 0x800927B8:
+1. Calls 0x80081904 at 0x800927E0. That helper reads child-row ID from G+0x146C and calls 0x80020028 with the static text pointer 0x8007C134 and CTX=G+0x142C. This is a child-row text update, not a row deallocation; the helper contains no direct call to 0x800205E0 and does not reinitialize the child allocator.
+2. At 0x80092804, it writes zero to CTX+0x16.
+3. At 0x80092814, it calls 0x8001FE88 with capacity 70. Its child row therefore receives packet base 0 and range [0,70).
+4. At 0x8009289C, it calls 0x8001FE88 with capacity 70. Its child row receives packet base 70 and range [70,140).
+
+The same CTX+0x38 child-row array, active-list metadata, and CTX+0x34 packet-record array are used throughout. Event120 does not call a full child-array initializer (0x8001E644) between the prior 4/8 allocations and its cursor reset. The caller-visible sequence therefore reuses packet indices [0,12) while the two auxiliary child descriptors still exist in the CTX child array.
+
+### The auxiliary child rows are part of the Event120 update path
+
+- Event120 repeat loop calls 0x800929A0 every iteration, and 0x800929A0 calls 0x800763E0.
+- Resource-1 helper 0x800763E0 uses the same CTX=G+0x142C and reads child IDs from G+0x146C and G+0x146E.
+- Its active branches call 0x80020028 for those child IDs; the G+0x146C path uses a pointer from the actor/cell text lookup, and the G+0x146E path either uses a resolved dynamic string or the static blank string at 0x8007BFB4.
+- The generic wrapper 0x80020028 calls 0x80020050 with the supplied child ID and same CTX. It updates that existing child row; it does not allocate a new child descriptor.
+- The renderer refresher 0x8001E880 walks the context's active child-row list and reads each row's packet base/capacity from CTX+0x38. It derives SPRT records from CTX+0x34 using child+0x02 as the base packet index. Therefore rows whose packet ranges overlap refer to the same underlying 0x2C-byte glyph records.
+
+### Proven overlap geometry
+
+After the Event120 cursor reset, the packet address-space map is:
+
+| Child owner | Packet range | Capacity |
+|---|---:|---:|
+| Auxiliary row G+0x146C | [0,4) | 4 |
+| Auxiliary row G+0x146E | [4,12) | 8 |
+| Event120 first row | [0,70) | 70 |
+| Event120 second row | [70,140) | 70 |
+
+The first Event120 row therefore aliases **all 12 packet records** originally assigned to the two auxiliary rows. This is a confirmed address-space overlap, not just matching child IDs. The child descriptors are unique, but their child+0x02 packet bases are not disjoint.
+
+### Evidence boundary — visual effect not yet assigned
+
+**Confirmed:**
+- both auxiliary rows are allocated from the same CTX using capacities 4 and 8;
+- Event120 calls the shared allocator twice for capacities70 after resetting CTX+0x16 to zero;
+- Event120 does not reinitialize the 32-row child array at this point;
+- the auxiliary child IDs are subsequently read by Event120's per-iteration helper 0x800763E0;
+- 0x8001E880 refreshes active child rows using their packet bases into the same shared packet-record array.
+
+**Still Open:**
+- exact child IDs returned by 0x193C0 in the specific scene (expected 0 and1 only for a fresh CTX with no prior allocations);
+- actual nonzero active-glyph counts in the two auxiliary rows during the opening combat message;
+- whether the 0x800205A8–0x8002077C state helper indirectly changes those child rows or deactivates them; this helper range remains excluded;
+- whether the target block2/event-state record5 uses Event120's first 70-record row or another child row;
+- exact child refresh iteration order and which duplicate OT entry wins for the aliased packet addresses in the rendered frame.
+
+**Inferred candidate mechanism:** if the auxiliary rows remain active with nonzero glyph counts, their later refreshes can rewrite XY/OT fields in the same SPRT records used by the first Event120 text row. The two capacities sum to 12 packets, matching the size of the short prefix that has appeared to vanish in earlier captures. This is a strong candidate, not yet a proven explanation of the user's exact block2/event5 visual symptom.
+
+Do not patch this yet. First close the auxiliary-row active counts and the target event5 child ID using evidence outside the excluded helper implementation; then verify the OT refresh order and compare resulting packet addresses/XY coordinates. No game binary, overlay, Resource120, translation, font, atlas, build-kit file, or user asset was changed.

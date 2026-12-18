@@ -6649,3 +6649,13 @@ Reason: ADDIU sign-extends the low 16-bit immediate. Function prologues/epilogue
 - **Confirmed 70 capacity only:** the two child rows allocated by Event120 setup calls 0x80092814 and 0x8009289C request 70 records each.
 - **Open for user's actual block2:** script3 command 0A 02 05 00 selects event-state record5. Its child ID and capacity are not proven; resolver calls excluded 0x800205A8 and 0x80020734 before parser use. Do not assert this record has a 70-packet capacity yet.
 - No game files changed and no patch produced.
+
+
+## 2026-12-18 — confirmed overlapping child packet ranges in Event120
+
+- Technical note updated: docs/RESOURCE120_GLYPH_PIPELINE_REVIEW_2026-12-18.md.
+- **Confirmed:** 0x800193C0 allocates auxiliary rows of 4 and 8 packets in the shared Event120 CTX; their IDs are stored at G+0x146C/+0x146E. On a fresh CTX their packet ranges are [0,4) and [4,12).
+- Event120 setup 0x800927B8 calls 0x80081904 for auxiliary row146C, resets CTX+0x16 to zero at 0x80092804, then allocates two 70-record rows. Their ranges become [0,70) and [70,140). This creates an exact 12-record alias between auxiliary rows and Event120 first row.
+- Event120 calls 0x800763E0 every iteration; it uses both auxiliary child IDs and updates them through 0x80020028 with the same CTX. 0x8001E880 renders all active child rows from the shared CTX+0x34 packet array.
+- **Open:** target block2/event5 child ID and the auxiliary rows' active counts during the actual scene; excluded helper 0x800205A8 may still change child associations. Exact packet/OT refresh ordering remains to be verified.
+- Candidate visual explanation for missing prefix up to 12 glyph records is Inferred only. No patch and no game-file changes.
