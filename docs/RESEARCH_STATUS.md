@@ -6964,3 +6964,13 @@ Reason: ADDIU sign-extends the low 16-bit immediate. Function prologues/epilogue
 - Event120 block2 dialog row remains [0,70); second Event120 row [70,140); aux rows [250,262); actor text rows allocated after aux reservations start at index262 or later, until Event120 resets only the allocator cursor. Earlier actor child descriptors retain their stored high packet bases.
 - **Conclusion:** active-child traversal cannot make known actor-text child rows rewrite the dialogue's 70 packet records. It may affect overlay order if an independent child is geometrically overlapping, but the exact active actor children/rectangles in the user's run remain Open.
 - No game files/assets/code changed; docs only.
+
+
+## 2026-12-19 — CR/LF controls preserve Event120 packet cursor; four-row ordinal matrix checked
+
+- **Confirmed:** original 0x8001F1CC initializes glyph count0 and increments it only in branches that call 0x8001EDF4 (CP932 double-byte marker or single-byte glyph). LF at0x8001F34C–0x8001F364 resets penX and advances penY by CTX+0x28=16, returning no glyph. CR is non-glyph control and also returns no glyph.
+- **Confirmed:** original 0x800201D4 advances event+0x12 by the returned glyph count after CP932 parse; cursor is initialized only on -1 sentinel and wraps only at child range end. 0x8001F1CC has no event pointer and cannot reset event+0x12 at CR/LF.
+- **Conclusion:** all four explicit rows continue through one 70-slot packet ring; line breaks affect pen X/Y but do not reset packet indexing.
+- With conditional L1=19 and corpus-based L2/L3=40–42: first row2 slot is replaced at global glyph90; local row3 position29–31; by row3 completion10–14 row2 packet slots are replaced; row4 erases the remainder around glyph28–30.
+- This is a parameterized model, not an exact user-text count. The exact four-row text remains absent from Library reference inputs.
+- No game files/assets/code changed; docs only.
