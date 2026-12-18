@@ -6829,3 +6829,15 @@ Reason: ADDIU sign-extends the low 16-bit immediate. Function prologues/epilogue
 - **Retraction:** the old four-active-auxiliary-glyph conclusion was based on unsigned ADDIU address arithmetic. 0x80081904 actually passes 0x8006C134 (NUL), so G+0x146C active count is reset to0; state50 skips its update. G+0x146E also has active count0. The auxiliary rows' packet ranges [250,254) and [254,262) remain disjoint from Event120 rows [0,70) and [70,140).
 - The 81-glyph message can wrap the 70-record first row (indices0–10), but this still does not explain the missing start of the first dialogue line. The issue remains Open; next examine scroll threshold, DR_AREA/clip and per-child coordinates.
 - Documentation only; no game binary, overlay, Resource120, translation, font, atlas, or build-kit file changed.
+
+
+## 2026-12-19 — Exact Resource120 index2 prefix loss resolved for archived 82-glyph seed
+
+- **Confirmed source input:** Library ZIP `seed/0120.json`, record2 has three lines and 82 glyph-generation tokens. This differs from the later four-line custom test with 81.
+- **Confirmed widths:** 118/206/156 px; block2 X=60 and 12px cell guard keep widest row below 320, so no horizontal wrap.
+- **Confirmed scroll logic:** record0 parameters threshold66, step2px, 8 ticks. Three rows at Y=19/35/51 do not scroll; fourth row at Y67 would trigger -16px.
+- **Confirmed 70-ring effect:** Event120 record0 uses packet base0/capacity70. Tokens71–82 write records0–11 over tokens1–12. The exact overwritten prefix is `Имперский со`. First two rows use56 glyphs; row3 first14 fill the ring and last12 overwrite the prefix progressively.
+- **81-token four-line variant:** row4 triggers scroll and only first11 glyphs `Имперский с` are overwritten by ring arithmetic. Keep this input distinct.
+- **Ruled out as primary cause:** the 43-entry atlas-upload list is flushed each Event120 repeat before text tick by 0x929A0→0x763E0→blank 0x20028 wrapper→0x1EBDC; in fast mode there are at most four event glyph fragments per tick.
+- **Updated diagnosis:** the exact disappearance of `Имперский со` is explained by packet-ring reuse for the archived three-line seed; no evidence here of auxiliary SPRT overlap or atlas-upload queue overflow.
+- No executable, overlay, EPICA, Resource120, translation, font, texture, or kit change; documentation only.

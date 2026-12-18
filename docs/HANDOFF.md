@@ -11313,3 +11313,17 @@ Find the matching SPRT for this actor-prefix image, but keep the message-panel s
 - Auxiliary packet ranges remain [250,254) and [254,262), disjoint from Event120 [0,140); neither auxiliary row submits active glyph packets in this event.
 - The 81-glyph four-line text can wrap the 70-record event row and reuse indices0–10, but this does not explain the start of the first dialogue line. Visible-row erasure remains Open.
 - No game files/assets were modified; this is a documentation-only checkpoint. Continue with scroll threshold, DR_AREA/clip and child screen-XY transition. No patch.
+
+
+## 2026-12-19 handoff — 82-glyph seed matches exact 12-character prefix overwrite
+
+- Main at start of this checkpoint: 55cbb487da981021e6dc8422b2679a1653d43c24; new checkpoint is docs-only.
+- Exact Library ZIP `seed/0120.json`, record `index=2`, is a three-line Russian string with 82 glyph tokens, not the later four-line 81-token test.
+- Archived metrics plus original ID5 digit2 metric give row widths 118 / 206 / 156 px. With X=60 and a 12-pixel glyph-cell guard, widest row ends at 278<320; no horizontal wrap.
+- Row Y origins are 19/35/51. Record0 scroll threshold is 66; each scroll tick moves child Y by -2 for 8 ticks (-16). Thus the 3-line archived seed does not scroll; a fourth row atY67 would trigger scroll.
+- Record0 child ring has base0/capacity70. Tokens71–82 reuse packet records0–11. The 82-glyph seed's first 12 tokens are `Имперский со`; row3 has 26 glyphs, its first14 fill the ring and last12 overwrite that exact prefix.
+- The 81-glyph four-line test differs: rows19/22/14/26, row4 begins atY67, scrolls -16, and final11 tokens replace prefix `Имперский с`; it does not remove the 12th `о` by ring arithmetic alone.
+- The 43-entry dirty-glyph upload list is drained at the start of every Event120 repeat by 0x929A0→0x763E0→blank 0x20028 wrapper→0x1EBDC (CTX+0x22=1), before 0x93CE4 text tick; fast path emits at most four event glyph fragments per tick. This queue is not the 70-packet prefix-loss cause.
+- Earlier conclusion that ring arithmetic could not explain the user's specific prefix is superseded for the archived 82-glyph index2 seed. A different symptom confined to next dialogue-row ordinals19–40 remains separate.
+- No game code, EXE, Resource1/120, translation, font, texture, atlas, or kit was changed.
+- Next: use the exact translation variant actually loaded in the reported run (archived three-line 82 vs custom four-line 81) as the discriminant; if another variant is used, recount its glyph tokens/line origins before attributing the result. No patch.

@@ -1658,4 +1658,80 @@ Therefore **both auxiliary rows have zero active glyph packets in this Event120 
 
 The four-line Russian text still produces 81 glyph-generator calls against the first Event120 row's 70 packet records. Within that message, ring wrap can therefore reuse packet indices 0–10. It does not account for the reported disappearance at the start of the first dialogue line (the first dialogue line begins after the speaker-prefix glyphs), and the auxiliary rows are now excluded as an active-packet cause. Each scenario-0 0x0A command uses event record0 and calls 0x800205A8 again, so the four messages are reinitialized sequentially rather than accumulated into one 4-message ring stream.
 
-**Still Open:** the user's visible first-dialogue-row glyph loss. Continue with the exact scroll threshold, clip/DR_AREA transition, and per-child screen XY around the first vertical scroll. No binary, overlay, Resource120, translation, font, atlas, or build-kit patch was made; this commit changes documentation only.
+**Status update 2026-12-19:** the reported loss of the literal first-line prefix `Имперский со` is now explained for the reference ZIP's 82-glyph three-line seed by the 70-packet ring (see the 2026-12-19 source-seed section below). A distinct symptom in ordinals 19–40 of the next dialogue row would still require separate evidence. No binary, overlay, Resource120, translation, font, atlas, or build-kit patch was made; this checkpoint is documentation-only.
+
+
+## 2026-12-19 — Reference index2 seed: 82 glyphs overrun the 70-SPRT ring and erase exactly “Имперский со”
+
+This re-check distinguishes the exact Library ZIP's three-line seed from the later four-line test. They are different inputs and must not be interchanged.
+
+### 1. Exact archived translation and row widths
+
+Read directly from `seed/0120.json`, record `index=2`, in `EsVb_RU_FULL_BUILD_KIT_ID120_SEED_IMPORT_FIXED.zip`:
+
+```text
+Имперский солдат 2:
+Похоже, в этой деревне из Нейро-мехов
+есть только эти две машины
+```
+
+The exact archived string has two CRLF breaks and **82 non-CR/LF characters**. Re-running the archived `jp_text_tool.py` encoder produces 167 bytes: 81 two-byte glyph tokens plus the one-byte ASCII digit `2`, and four CR/LF control bytes. The original parser sends all 82 glyph tokens (including the custom two-byte space and punctuation markers) to the glyph generator.
+
+Using the ZIP's actual `RU_CP932_88_metrics.csv`, original ID5 advance for ASCII digit `2`, and the confirmed +1 context advance bias, row widths are:
+
+| Archived seed row | Glyph tokens | Width |
+|---|---:|---:|
+| `Имперский солдат 2:` | 19 | 118 px |
+| `Похоже, в этой деревне из Нейро-мехов` | 37 | 206 px |
+| `есть только эти две машины` | 26 | 156 px |
+
+Block2's X translation is 60. Even the widest row uses 60+206+12=278 px including the 12-pixel SPRT-cell guard, below the 320-pixel limit. Thus this exact seed makes **three rows**, not four; it does not horizontally wrap.
+
+### 2. The three-line seed does not trigger the vertical-scroll threshold
+
+Event120 record0 setup sets:
+- event+0x0C = 66 (vertical pen threshold);
+- event+0x0E = 2 (scroll step);
+- event+0x10 = 8 (number of scroll steps).
+
+At the start of each Event120 text tick, `0x800201D4` compares signed `child+0x0E + child+0x12` (saved text-pen Y plus child-layer Y translation) against `event+0x0C`. Only when the sum is greater than 66 does it start the eight-step scroll; each scroll tick subtracts 2 from child+0x12. The total displacement is therefore -16 px.
+
+The archived seed's three row origins are 19, 35, and 51 (line advance 16). The last row remains at Y=51, so **no scroll starts while this three-line seed is emitted**. A fourth row would begin at Y=67 and would cross the 66 threshold; the scroll is triggered before that fourth row's glyphs are emitted. This is the precise distinction between “three rows have filled” and “a fourth row is requested.”
+
+### 3. Exact 70-packet overwrite matches the missing prefix
+
+For block2, resolver record0 retains its Event120 child row with packet base 0 and capacity 70. In `0x800201D4`:
+- event+0x12 is initialized to packet base 0 on the -1 first-use sentinel;
+- after each parsed glyph token, the active count child+0x04 increases but saturates at child+0x06 = 70;
+- the event cursor advances by the parser return count;
+- when cursor reaches base+capacity (70), it is reset to base 0.
+
+Therefore:
+- glyph tokens 1–70 populate packet records 0–69;
+- tokens 71–82 reuse records 0–11, replacing the first 12 glyph records;
+- the first 12 tokens of the archived prefix `Имперский солдат 2:` are exactly **`Имперский со`** (the custom space is a glyph-producing token).
+
+The first two rows contain 19+37=56 glyphs. The first 14 glyphs of row three fill the remaining 14 packet records. Its final 12 glyphs then overwrite packet records 0–11, progressively removing exactly `Имперский со` as the third row is filled. This is a direct match to the reported left-to-right prefix loss and the approximately 70 active glyphs; it is not an inferred DR_AREA or auxiliary-row overlap.
+
+### 4. Do not mix this with the later 81-glyph four-line test
+
+The separate user four-line test is:
+- row glyph counts: 19 / 22 / 14 / 26;
+- total: 81 glyph tokens;
+- row origins: 19 / 35 / 51 / 67.
+
+That version crosses the vertical threshold when row four begins at Y=67, scrolls by -16 px over eight 2-pixel steps, and then its final 11 glyph tokens reuse packet records 0–10. Its first 11 prefix tokens are `Имперский с`; it does **not** overwrite the twelfth prefix token `о` by ring arithmetic alone.
+
+Consequently, a screenshot in which all 12 characters `Имперский со` disappear matches the archived 82-glyph three-line seed exactly. A run of the separate 81-glyph four-line string predicts 11 overwritten prefix glyphs. Keep these expected outcomes distinct when matching the tested translation to a screenshot.
+
+### 5. The 43-entry dirty-glyph upload list is not the cause of this 70-record loss
+
+The upload manager at CTX+0x30 has 43 physical range-pair entries. The Event120 runner calls `0x800929A0` at the start of every repeat iteration (0x8009272C). `0x800929A0` calls `0x800763E0`; with Event120 state 50, its second auxiliary-row path reaches the blank-string call `0x80076AC8 → 0x80020028`. The string pointer is NUL at effective address 0x8006BFB4, but the generic wrapper still reaches its CTX+0x22=1 flush and calls `0x8001EBDC` at 0x800201A4, draining/resetting the dirty-range list.
+
+This flush is before the current iteration's text-tick routine `0x80093CE4` (called from runner 0x8009275C). The normal text path calls `0x800201D4` once per tick; the fast/skip branch calls it at most four times before returning. Even allowing four queued glyph ranges in a fast tick, the next iteration drains them before the next text tick. The 43-entry upload-list capacity is therefore not approached by this Event120 path. The second auxiliary row has zero active SPRT glyphs; its blank wrapper call matters here as a **flush trigger**, not as a visible sprite producer.
+
+### 6. Updated conclusion
+
+**Confirmed for the Library ZIP's archived `index=2` translation:** the 82-token string is longer than the 70-packet Event120 row by exactly 12 glyphs, and the ring overwrites the first 12 records in order. This exactly accounts for the disappearance of `Имперский со` while the third row is being filled. The three-line seed does not start vertical scrolling because its final row is at Y=51, below the Y=66 trigger. The independent four-line variant scrolls on row four and overwrites 11 prefix glyphs.
+
+The clip helper's internal stores at 0x8002077C remain outside the permitted inspection boundary. They are not needed to explain the exact 82-glyph prefix loss in the three-line seed. No game code, executable, overlay, EPICA resource, text, font, texture, atlas, or build-kit file was changed.
