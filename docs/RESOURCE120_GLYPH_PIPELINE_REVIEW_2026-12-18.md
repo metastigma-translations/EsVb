@@ -1,0 +1,115 @@
+# Event120 glyph pipeline: reference validation and queue lifecycle
+
+**Date:** 2026-12-18  
+**Scope:** static reverse engineering only. No executable, overlay, EPICA resource, translation, font, or build-kit file was modified.
+
+## Reference baseline — Library ZIP, not current Git main
+
+The authoritative working package for this investigation is the Library file:
+
+- `EsVb_RU_FULL_BUILD_KIT_ID120_SEED_IMPORT_FIXED.zip`
+- Size: 605,268 bytes.
+- Its `02_BUILD_PATCH_REPACK.bat` invokes `workflow_two_bat.py build`.
+- Its `workflow_two_bat.py` invokes `tools/epica/epica_tool.py pack ... --base epica`. Neither this file nor the included `epica_tool.py` contains `--event120-atomic-scroll`, `verify-event120-scroll`, or replacement words `0x24120010 / 0x24150001`. The standard build in this ZIP therefore does **not** apply the separate Event120 scroll-cadence patch. Do not substitute current Git workflow for this tested reference.
+
+Original Library disc archive extracted locally for read-only inspection:
+
+| File | Size | SHA-256 |
+|---|---:|---|
+| `EPICA.BIN` | 46,120,960 | `cc3ad5580d3705cf428abd9058a35ffab08f8f61a61d2399e48874c789b5236e` |
+| `SLPS_014.65` | 346,112 | `c36a188db515e05cbd86a70b61e787276edfdbcc234e5783dffb7795ba24782a` |
+
+Using the unpacker from that same ZIP:
+
+- EPICA directory: 768 slots, 702 active resources (IDs 0–701), EOF marker 702.
+- Built-in outer LZSS profiles: **73**; `epica_tool.py selftest` passed all 73.
+- Unpack completed: 73 decoded LZSS resources and 629 resources preserved raw/stored.
+- Resource 1 is raw at EPICA offset `0x25800`, stored/unpacked size 181,832 bytes, SHA-256 `75e138f35a9a7ba83654eb0fda7cec96b009fc9e3f1c5545878e01e6a45c20d2`. Resource-1 runtime base used by this audit is `0x8006BDB8`.
+
+The ZIP's `seed/0120.json` record `index=2` contains the three-line Russian draft `Имперский солдат 2:\r\nПохоже, в этой деревне из Нейро-мехов\r\nесть только эти две машины`. It encodes to 167 bytes and has 82 non-CR/LF characters. The user's later four-line test text is not contained in this reference ZIP; that variant has 81 non-CR/LF characters, three CRLF pairs, and also encodes to 167 bytes. Keep those two test inputs distinct.
+
+## Confirmed base-EXE allocations
+
+Base PS-X EXE payload mapping is load VA `0x80010000`, file payload offset `0x800`. Relevant original functions were disassembled directly from the extracted `SLPS_014.65`.
+
+Function `0x8001E548` allocates four distinct CTX-owned blocks:
+
+- `0xC4` bytes → `CTX+0x30` (allocator / glyph-upload manager).
+- `CTX+0x04 * 84` bytes → `CTX+0x3C` (84-byte-per-glyph 4bpp staging area).
+- `CTX+0x08 * 44` bytes → `CTX+0x34` (44-byte draw-record/layout area).
+- `CTX+0x06 * 0x40` bytes → `CTX+0x38` (child/callback rows).
+
+The `0xC4` manager layout includes the dirty-glyph upload list: dword count at manager+`0x14`, followed by 4-byte `{start_glyph_index:u16, glyph_count:u16}` entries at manager+`0x18`. Since `0xC4 - 0x18 = 0xAC`, the allocation physically holds **43 entries**. This 43-entry capacity is real; it is not a standalone, separately allocated queue.
+
+## Confirmed queue producer and consumer
+
+### Producer: `0x800201D4`
+
+On the normal parse path, after preparing one normalized text fragment and before updating the child packet count, `0x800201D4` appends one dirty-range pair to the manager:
+
+- `0x80020440–0x8002047C`: obtains/increments manager+`0x14`, sets the current staging/draw-buffer pointer through manager+`0x04`, and writes the current event packet cursor (`event+0x12`) as the range start at manager+`0x18 + old_count*2`.
+- `0x80020480–0x80020490`: calls CP932 parser `0x8001F1CC`; return value is glyph count for this normalized fragment.
+- `0x80020494–0x800204AC`: appends that glyph count as the second halfword and increments manager+`0x14` again.
+
+Therefore each normal `0x800201D4` parser invocation adds one `{start,count}` pair (two halfwords), not one queue item per raw byte. For the custom CP932 glyph-marker family `84 xx`, the normalizer ends the fragment after the two-byte character; LF/control input follows its own path. The exact number of producer invocations for the user's four-line string must be established from the full command/cadence path, not assumed solely from encoded byte count.
+
+**No capacity check is present in the append sequence `0x80020440–0x800204AC` before writing the next pair.** The count is advanced without comparing it to the 43-entry physical capacity.
+
+### Consumer: `0x8001EBDC`
+
+- `0x8001EC0C–0x8001EC1C`: obtains manager from `CTX+0x30` and exits immediately when manager+`0x14` is zero.
+- `0x8001EC44–0x8001ED20`: walks the list two halfwords at a time (one start/count pair), splits the range at 18-glyph atlas-column boundaries, and submits each strip with `0x80031348` (`LoadImage`). The source pointer advances by 84 bytes per glyph.
+- `0x8001ED24–0x8001ED30`: clears manager+`0x14` to zero and resets manager+`0x08` to the current `CTX+0x3C` staging pointer.
+
+Thus the 43-entry list is drained and reset by `0x8001EBDC`.
+
+## Newly confirmed flush path inside the Event120 repeat loop
+
+The prior inference that the 43-entry queue may only be flushed once before the Event120 loop was incomplete. A per-actor updater inside the repeating loop can call the generic parser wrapper that conditionally flushes the same context.
+
+### Context flag
+
+The Resource120 context initializer `0x8001942C` is called for Event120 with `a1=0, a2=0`. It writes:
+
+- `CTX+0x22 = 1` at `0x800194B8` (`sh a2,0x22(a0)` in the initializer's register state, where the preceding instruction sets a2=1).
+- Other relevant context fields include `CTX+0x24=0`, `CTX+0x26=320`, `CTX+0x28=16`.
+
+Generic wrapper `0x80020028` calls `0x80020050` with `a3=0`. At the end of `0x80020050`, `0x80020194–0x800201A8` checks `CTX+0x22`; when it equals 1, it calls `0x8001EBDC`. Hence a `0x80020028` invocation with the Event120 context can immediately drain the accumulated glyph-upload ranges after appending its own range.
+
+### Event120 calls the per-actor updater twice per loop
+
+Resource-1 runner `0x800926C8` has the repeating loop at `0x8009272C–0x80092778`. It calls:
+
+- `0x80076AFC` at `0x80092724` before entering the loop body / before the first state update;
+- `0x80076AFC` again at `0x80092764` after `0x80093CE4` and before `0x800929C8` in each repeat.
+
+Inside `0x80076AFC`, six records are visited at `G+0x21F0 + i*0x348`. When a record's halfword `R+0x2B8 == 1`:
+
+- It obtains the record-owned text pointer table from `R+0x0C`.
+- It loops over `R+0x0A` entries.
+- At `0x80076C44`, it calls `0x80020028` with `a0 = text_pointer_table[i]`, `a1 = s16[record_cursor+0x2CA]`, and `a2 = CTX = G+0x142C`.
+- At `0x80076C68`, it calls `0x800206DC` to update the corresponding child state.
+
+This is a confirmed route from the Event120 repeat loop to `0x80020028` using the same `G+0x142C` context. It can therefore cause `0x8001EBDC` to run and clear the 43-entry range list **if at least one of the six actor records has state 1 and reaches the loop**.
+
+### Consequence and open runtime condition
+
+The queue is not proven to overflow merely because one Event120 text string has many CP932 fragments. Actor-updater state 1 may cause intermediate flushes. Conversely, if all six records are not state 1 (or have zero text-entry count), this path does not flush. Current static evidence does not yet establish those six state values for the user's scene.
+
+**Do not claim either guaranteed overflow or guaranteed per-frame drain.** The accurate result is conditional: Event120 has an in-loop same-context flush path, gated by six actor-record states and per-record text-entry counts. Trace the producers/initializers of `R+0x2B8`, `R+0x0A`, `R+0x0C`, and `R+0x2CA`, then determine whether any are active in the opening combat message.
+
+## Independent 70-SPRT child ring — keep separate
+
+The two Event120 child allocations are still 70 records each, initialized at `0x80092814` and `0x8009289C`. In `0x800201D4`, active SPRT count at child+`0x04` saturates at child+`0x06`; the event packet cursor at event+`0x12` advances by parser glyph count and wraps to child+`0x02` when it reaches the allocated range end (`0x800204B0–0x80020510`). This is independent of the dirty-glyph upload list at CTX+`0x30`.
+
+For the four-line user test (81 glyph-producing characters by character count), the 70-record range is crossed by 11 glyphs, but that arithmetic alone does not identify which *visible* row loses its packet after the scroll displacement. The existing 2026-12-16 Git note proves the 82-glyph archive seed's 70-ring arithmetic; it does not prove that this is the cause of the user's specific “upper visible row” symptom. Preserve that distinction.
+
+## Immediate next actions — reverse only, no patch
+
+1. Trace the initialization and state transitions for the six actor records at `G+0x21F0 + i*0x348`, especially writers of `+0x2B8`, `+0x0A`, `+0x0C`, and `+0x2CA`.
+2. Determine which of those records is populated/active during the opening combat message and whether its `0x80076C44 → 0x80020028` call actually executes.
+3. Reconstruct the exact sequence of `0x800201D4` and `0x80020028` calls for the four-line sample, including early-return/status paths and the 4-call loop in `0x80093CE4`.
+4. Trace heap allocation adjacency for the `0xC4` manager and the write destination after the 43rd pair, but only after determining whether an in-loop flush drains it first.
+5. Correlate each packet cursor value, scroll Y displacement, selected child, and atlas upload before assigning the visible-row symptom.
+
+No game patch or asset modification is authorized during this reverse-engineering phase.

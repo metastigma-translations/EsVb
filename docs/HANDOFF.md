@@ -11004,3 +11004,14 @@ Find the matching SPRT for this actor-prefix image, but keep the message-panel s
 - Analysis note: `docs/RESOURCE120_PACKET_RING_OVERFLOW_2026-12-16.md`. Full mechanism and evidence boundary recorded there.
 - No game binary, EXE, seed, font art or metrics was changed. No emulator capture is claimed.
 - **Next action:** inspect all consumers of the 288-record draw pool and the two Event120 allocation callsites; then add a controlled 96-record patch + regression test if no other descriptor sharing constraint is found. Runtime capture remains required for visual confirmation.
+
+
+## 2026-12-18 handoff — Event120 conditional in-loop glyph flush found
+
+- User-designated reference remains Library ZIP `EsVb_RU_FULL_BUILD_KIT_ID120_SEED_IMPORT_FIXED.zip`; do not use Git main as the build-kit source. The ZIP's normal pack path has no atomic-scroll patch.
+- Original source verification remains EPICA SHA `cc3ad5580d3705cf428abd9058a35ffab08f8f61a61d2399e48874c789b5236e`, EXE SHA `c36a188db515e05cbd86a70b61e787276edfdbcc234e5783dffb7795ba24782a`; all 73 known outer-LZSS profiles passed and all 702 resources unpacked.
+- **New confirmed checkpoint:** `CTX+0x22=1` is set by initializer `0x8001942C` at `0x800194B8`. Wrapper `0x80020028 → 0x80020050` checks that flag and invokes `0x8001EBDC` at `0x800201A4`, draining the current dirty-glyph list.
+- Event120 runner `0x800926C8` calls `0x80076AFC` twice per repeat iteration (`0x80092724`, `0x80092764`). That updater loops six actor records; if `R+0x2B8 == 1`, it calls `0x80020028` at `0x80076C44` with the same `CTX=G+0x142C`. This is a real conditional in-loop flush path, omitted from the earlier queue lifecycle assessment.
+- **Open:** whether any of the six records are in state 1 with nonzero entry count during the opening combat message. Do not assert queue overflow or guaranteed drain before tracing the producers/initializers of actor fields `+0x2B8`, `+0x0A`, `+0x0C`, `+0x2CA` and their scene values.
+- Full technical details: `docs/RESOURCE120_GLYPH_PIPELINE_REVIEW_2026-12-18.md`. This supersedes the earlier statement that the Event120 repeat loop has no same-context flush path; it still has no direct EBDC call, but it does have the confirmed indirect wrapper route via `0x80076AFC`.
+- No game binary, overlay, resource, seed, translation, font, BMP or metrics were changed. No patch produced.

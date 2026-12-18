@@ -6547,3 +6547,12 @@ Reason: ADDIU sign-extends the low 16-bit immediate. Function prologues/epilogue
 - **Candidate, not patched:** increase both Event120 per-child packet allocations from 70 to 96; total 192 records is within the descriptor's 288 draw-record pool. Audit all descriptor consumers before changing the allocation values. Shortening a string to <=70 glyph-producing characters is only a workaround.
 - **Evidence boundary:** exact data/encoder/parser/allocation arithmetic is confirmed statically; no emulator frame capture was made. No binary or user asset changed.
 - Full address-level analysis: `docs/RESOURCE120_PACKET_RING_OVERFLOW_2026-12-16.md`.
+
+
+## 2026-12-18 — Event120 conditional in-loop glyph flush
+
+- New technical note: `docs/RESOURCE120_GLYPH_PIPELINE_REVIEW_2026-12-18.md`.
+- **Confirmed:** Event120 context initialization sets `CTX+0x22=1` at `0x800194B8`. Generic `0x80020028 → 0x80020050` calls `0x8001EBDC` when this flag is 1, draining dirty glyph ranges after the wrapper's parser operation.
+- **Confirmed:** Event120 repeat loop calls per-actor updater `0x80076AFC` twice per iteration at `0x80092724` and `0x80092764`. Its state-1 branch iterates up to `R+0x0A` actor-owned text entries and calls `0x80020028` at `0x80076C44`, passing the same Event120 context `G+0x142C`.
+- **Open:** whether any of the six actor records has state `R+0x2B8=1` and nonzero text entry count during the user's opening combat dialogue. Queue overflow is therefore not established; flush is conditional on this actor state. Next trace producers/initializers for `+0x2B8`, `+0x0A`, `+0x0C`, `+0x2CA`.
+- This finding supersedes the preceding broad inference that no in-loop flush route exists. No game files or assets changed and no patch was produced.
