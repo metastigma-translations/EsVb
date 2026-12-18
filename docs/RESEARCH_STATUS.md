@@ -6698,3 +6698,10 @@ Reason: ADDIU sign-extends the low 16-bit immediate. Function prologues/epilogue
 - Corrected allocation map from preceding commit: aux ranges [250,254), [254,262); Event120 ranges [0,70), [70,140). No alias exists. Retract previous aux overwrite/cycle hypothesis.
 - User's block2 is script0 offset0x4C, command 0A 01 02 00. Interpreter pointer is already past opcode, so payload args are actor1, text block2, event index0.
 - Next: reconstruct event record0+0x12 cursor state and reset between the sequential messages in script0. No patch.
+
+## 2026-12-18 — correction: renderer visited map is 1024 bytes
+
+- Technical note updated: docs/RESOURCE120_GLYPH_PIPELINE_REVIEW_2026-12-18.md.
+- 0x8001E880 clears 256 words from sp+0x414 down to sp+0x18, using word stores and -4 stride: 1024 bytes total.
+- The per-index byte at sp+0x18+packet_index is checked/marked; 288 packet records fit safely.
+- Retract “256-byte bitmap”; correct as 1024-byte byte-addressed first-writer map. No game files changed and no patch produced.

@@ -908,3 +908,21 @@ Because the packet bases are now disjoint, all their active packets are eligible
 - **Still Open:** Event120 record0's event+0x12 cursor state on each text command; effect of resolver helper 0x800205A8 remains excluded; separate packet/ring behaviour for text block2 still needs exact per-message state reconstruction.
 
 No game binary, overlay, Resource120, translation, font, atlas, build-kit file, or user asset was changed.
+
+## Correction — 0x8001E880 visited-index map is 1024 bytes, not 256 bytes
+
+The preceding packet-index guard analysis counted the loop iterations correctly (256) but described the cleared storage as a 256-byte bitmap. The MIPS loop performs word stores, not byte stores.
+
+- 0x8001E8E8 sets the destination to sp+0x414.
+- 0x8001E8EC stores a zero word at the current destination.
+- 0x8001E8F0 decrements the loop counter, initialized to 255.
+- 0x8001E8F4 branches while the decremented counter is nonnegative.
+- Delay slot 0x8001E8F8 subtracts 4 from the destination each iteration.
+
+This performs 256 word stores over the half-open stack range [sp+0x18, sp+0x418), exactly 0x400 = **1024 bytes**. The bitmap is then addressed bytewise: 0x8001E9B4 reads from sp+0x18+packet_index, and 0x8001EA58 writes byte 1 at that address after the first packet insertion.
+
+The draw-record pool has 288 packet indices (CTX+0x08=288). The highest valid packet index, 287, accesses sp+0x18+287 = sp+0x137, safely inside the 1024-byte cleared region. The saved renderer data begins at stack+0x418 and is not overlapped by this map.
+
+**Retract:** descriptions of this as a 256-byte visited bitmap. Correct description: 256 zeroed words / a 1024-byte byte-addressed visited map. Its semantics remain first-writer-wins per packet index within one 0x8001E880 refresh. This guard suppresses duplicate packet-address insertion; it does not change the separate 70-record event ring, whose cursor wraps across frames as text glyphs are produced.
+
+No game binary, overlay, Resource120, translation, font, atlas, build-kit file, or user asset was changed.

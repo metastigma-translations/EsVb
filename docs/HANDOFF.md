@@ -11162,3 +11162,9 @@ Find the matching SPRT for this actor-prefix image, but keep the message-panel s
 - Current actual block2 command is scenario0 offset0x4C, raw bytes 0A 01 02 00; the interpreter advances past opcode before handler, so payload args are actor1, text block2, event-state0. The latest preceding commit documents this.
 - Main unresolved question: event-state record0+0x12 packet cursor at successive message boundaries and its reset behavior; do not inspect the excluded helper implementation.
 - No patch.
+
+## 2026-12-18 handoff — visited-index map size corrected to 1024 bytes
+
+- Correction to prior note: 0x8001E880 runs 256 iterations, but each iteration clears one word (sw zero), with a -4 byte stride. The region is [sp+0x18, sp+0x418), size 0x400 = 1024 bytes, not 256 bytes.
+- It is read/written bytewise at sp+0x18+packet_index. This covers the 288-entry draw-record pool (indices0–287) safely.
+- First-writer-wins packet dedupe semantics remain correct. This map is per-refresh and distinct from the 70-record text packet ring/cursor.
