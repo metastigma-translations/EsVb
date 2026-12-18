@@ -6930,3 +6930,16 @@ Reason: ADDIU sign-extends the low 16-bit immediate. Function prologues/epilogue
 - Original 8×2 scroll mode inserts seven no-glyph repeat intervals before fourth-row parsing resumes. Atomic 1×16 mode resumes parsing in the same call as the scroll.
 - **Open:** exact per-row user token counts and whether Cross was held in the reported run.
 - No game files/assets/code changed; docs only.
+
+
+## 2026-12-19 — Refine row capacity from the saved Russian translation corpus
+
+- Analysed all five translated seed files in the ID120 reference kit: 112 translated records, 256 nonempty lines.
+- Applied actual 88-row metrics (66 Cyrillic +22 custom marker aliases), +1 context bias, and preserved ID5 default12px for raw ASCII quotes/digits.
+- **Measured corpus:** 4,271 glyph tokens; effective weighted mean5.94px/token overall, 5.90px on lines >=20 glyphs, 5.86px on lines >=30 glyphs.
+- Of33 corpus lines with >=30 glyphs, examples include41 glyphs/240px (fits the 248px budget) and42 glyphs/253–257px (too wide; 40 fit for those compositions).
+- **Updated estimate:** a full-width Russian row typically carries about40–42 tokens. This is a sample-based estimate, not the user's exact runtime count; widths vary by character mix.
+- For L2/L3=40–42, first row2 slot is replaced around row3 glyph29–31; by row3 completion about10–14 row2 slots are replaced; row4 erases the remainder around glyph28–30.
+- All available archived kit variants inspected share the same old three-line/two-break seed for ID120 index2. None contains the user's reported three-break/four-row string.
+- Cross/X held can generate up to four marker glyphs per renderer interval; released generates one (except scroll stall). This affects visual rate, not ring slot order.
+- No game files/assets/code changed; docs only.
