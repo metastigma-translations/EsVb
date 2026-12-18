@@ -6943,3 +6943,14 @@ Reason: ADDIU sign-extends the low 16-bit immediate. Function prologues/epilogue
 - All available archived kit variants inspected share the same old three-line/two-break seed for ID120 index2. None contains the user's reported three-break/four-row string.
 - Cross/X held can generate up to four marker glyphs per renderer interval; released generates one (except scroll stall). This affects visual rate, not ring slot order.
 - No game files/assets/code changed; docs only.
+
+
+## 2026-12-19 — Fixed clip vs scrolling glyph layer: clip is not a selective row-prefix eraser
+
+- **Confirmed in original 0x8001F1CC:** LF resets penX to CTX+0x24 and advances penY by CTX+0x28=16 at0x8001F34C–0x8001F364. It does not call the glyph constructor; CR also consumes no glyph packet.
+- **Confirmed in renderer 0x8001E880:** child+0x10/+0x12 are added to each glyph packet's local XY before SPRT write; DR_AREA is constructed separately from child+0x18/+0x1C and does not receive child+0x12.
+- **Conclusion:** the child glyph layer scrolls inside a stationary clip. The clip can reveal/hide full vertical rows as they move across its boundary, but does not mutate packet indices or selectively erase the first horizontal glyphs in row2.
+- Record0 setup caller supplies (0,19,320,221) to helper0x8002077C. Its store semantics are not reopened; do not claim exact clip-edge mapping solely from caller arguments.
+- Combined sequence: row pen origins19/35/51/67; row2 packets begin to be reused near row3 glyph29–31 for L2=40–42; 10–14 leading row2 slots replaced by row3 completion; row4 threshold atY67 scrolls row2 toY19, then ring overwrites the remainder around row4 glyph28–30.
+- This clip audit does not replace the ring diagnosis; it explains which vertically shifted row is visible while packet reuse explains the missing leading characters.
+- No game files/assets/code changed; docs only.
