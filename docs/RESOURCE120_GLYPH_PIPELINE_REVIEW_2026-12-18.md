@@ -1586,3 +1586,68 @@ This establishes the intended inverse mapping:
 **Still open:** this closes only the framebuffer-page/copy mapping. It does not explain the user's observed loss of glyphs at the start of the first still-visible dialogue row. Continue with event-record/child-row state, packet cursor reset/persistence at each block, and exact clip/position transitions. Do not patch based on the withdrawn stale-copy theory.
 
 No game binary, overlay, Resource120, translation, font, atlas, build-kit file, or user asset was changed.
+
+## Event120 panel sprite gates audited — the conditional X≈56 sprite is not enabled by scenario-0 commands
+
+This audit checks the additional graphics created by Resource-1 function 0x800929C8 against the actual interpreter flags and the four scenario-0 text commands. It does not inspect the excluded helper body.
+
+### Interpreter flag word at state+0x08: exact writes in the command interpreter
+
+Resource-1 setup 0x800927B8 forms interpreter pointer s1=G+0x122C and initializes:
+- state+0x0E = -1 at 0x80092908;
+- state+0x10 = -1 at 0x8009290C;
+- state+0x08 = 1 at 0x80092914.
+
+An aligned MIPS scan of the full command-dispatch function 0x80092E5C–0x80093CE4 for stores through its proven interpreter base s1, displacement +8, found seven stores:
+
+| Address | Instruction effect | Flag bits changed |
+|---|---|---|
+| 0x80092F94 | flags &= ~0x04 | clears bit 2 |
+| 0x8009302C | flags |= 0x04 | sets bit 2 |
+| 0x800930CC | flags |= 0x04 | sets bit 2 |
+| 0x800937F0 | flags |= 0x04 | sets bit 2 |
+| 0x80093A04 | flags |= 0x04 | sets bit 2 |
+| 0x80093C9C | flags |= 0x04 | sets bit 2 |
+| 0x80093CBC | flags &= ~0x02 | clears bit 1 |
+
+No store in this command-interpreter body sets or clears bit 3 (mask 0x08). The scenario-0 opcode-0x0A handler at 0x8009302C sets bit2, and the opcode-0x02 handler at 0x80092F94 clears bit2. The common tail at 0x80093CBC clears bit1. Starting from flag word 1, the known scenario-0 command path therefore preserves bit3=0 throughout the four 0x0A blocks and the following 0x02 command.
+
+**Bounded evidence statement:** no bit-0x08 setter exists in the scanned Event120 command interpreter body, and the scenario-0 commands exercised for this message only manipulate bits0/1/2. This does not exclude a writer elsewhere using a separately derived alias to the same global state; no such writer has yet been established in the Event120 runner path.
+
+### 0x800929C8 sprite branches and their horizontal positions
+
+The panel/side-sprite builder 0x800929C8 uses interpreter state pointer G+0x122C (saved at sp+0x20).
+
+**Primary side strips:**
+- Each of two side slots builds a 40-pixel-wide, 200-pixel-high strip packet from renderer data +0x9E70 + slot*0xA0.
+- The horizontal position is selected between a left-side location starting at X=16 and a right-side location starting at X=264 (the branch is driven by the per-slot descriptor flags).
+- The left strip's right edge is X=56 in its normal geometry. The alternate flag path reverses/adjusts the edge bytes but still forms the narrow side strip; no geometry extends into the central text span beginning at X=60.
+- The right strip begins at X=264, well to the right of the text.
+
+**Bit-0x02 marker sprite:**
+- At 0x80092B58–0x80092B5C, it checks interpreter flags word & 0x02.
+- If active, it creates a separate 16×16 marker sprite. Its X is selected between 286 and 246 according to event metadata bit 1; its Y is selected between 51 and 210 from the slot index.
+- This remains outside the dialogue text X span (60–216).
+
+**Bit-0x08 conditional sprite:**
+- At 0x80092C64–0x80092C70, it checks interpreter flags word & 0x08.
+- If set, it creates a further sprite at renderer data +0xC384, builds associated geometry from per-slot data including slot-record+0x15, inserts it with 0x80033DA0 at 0x80092D68, and then creates another packet at renderer data +0xC39C via 0x80033ED0 at 0x80092D88.
+- This is the only branch in the audited panel builder that can create the extra near-inner-edge graphics requiring a closer overlap check.
+
+### Reachability for the target Resource120 message
+
+For scenario-0 target block2:
+- event resolver passes X translation 60 and Y translation 0 to 0x80020734 (inferred from caller/consumer evidence recorded above);
+- widest text row is 156 px, and the renderer's 12px cell guard leaves the right extent <=228 px;
+- scenario0 interpreter flags are initialized to 1, then opcode0A sets bit2 (0x04), and opcode02 later clears it. The bounded writer census finds no bit-0x08 setter in the command interpreter that processes this scenario.
+
+Therefore the 0x800929C8 bit-0x08 sprite branch is not enabled by the known scenario-0 command stream. The normal left/right strips and bit-0x02 marker are horizontally outside the dialogue span. This removes the panel builder's known extra sprite branches as the leading cause for glyph loss at the start of the first still-visible dialogue row.
+
+### Evidence boundary / next
+
+- **Confirmed:** initial interpreter flag value 1; exact seven interpreter+8 stores in 0x80092E5C–0x80093CE4; bit2 set/clear path for opcode0A/opcode02; coordinates and sizes of the panel's side strips and bit2 marker; conditional nature of bit8 graphics branch.
+- **Bounded exclusion:** no bit8 producer within the scanned Event120 command-dispatch function, so the specific scenario0 script does not enable the bit8 branch through its own handlers.
+- **Not globally excluded:** an external writer using a different alias to G+0x122C+8 has not been found or exhaustively disproven. Do not claim global impossibility.
+- The visible first-dialogue-row glyph loss remains Open. Next inspect the actual Event120 per-child DR_AREA top edge and row-local sprite coordinates across scroll, and trace the 0x80020734 placement effects using callers/consumers only.
+
+No game binary, overlay, Resource120, translation, font, atlas, build-kit file, or user asset was changed.

@@ -6811,3 +6811,11 @@ Reason: ADDIU sign-extends the low 16-bit immediate. Function prologues/epilogue
 - **Confirmed sequence:** 0x800345F0 keeps old selector page displayed through GP1 DisplayStart opcode05, toggles selector, and configures the opposite page for drawing.
 - **Confirmed mapping:** E880 selects copy0 and DR_AREA Y+240 when selector0; post-flip environment applies E5 Y=240, drawing copy0 into page1. Selector1 selects copy1/no DR_AREA offset; post-flip E5 Y=0 draws copy1 into page0.
 - **Retract:** stale-copy/one-page mismatch hypothesis withdrawn; ping-pong buffer mapping is intentional. The visible first-dialogue-row glyph loss remains Open. No patch/game change.
+
+## 2026-12-18 — Event120 side-panel graphics gated against interpreter flags
+
+- Technical doc updated: docs/RESOURCE120_GLYPH_PIPELINE_REVIEW_2026-12-18.md.
+- Event120 setup initializes interpreter state+8 to1. The seven stores in interpreter dispatch 0x80092E5C–0x80093CE4 only set/clear masks0x04 and0x02; no bit0x08 setter found. Scenario0 opcode0A sets bit0x04 and opcode02 clears it.
+- 0x800929C8's side strips are left X16–56 or right X264–304; bit2 marker is 16×16 at X246/286. These do not overlap dialog horizontal span X60–216.
+- Extra inner-side sprite path at 0x80092C64 is gated by flags&0x08; it is not enabled by the known scenario0 command stream. No external alias write has been globally excluded.
+- This removes the known side panel paths as leading cause of visible-dialogue-row glyph loss; the symptom remains Open. No patch/game change.

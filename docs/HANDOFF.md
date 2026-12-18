@@ -11289,3 +11289,13 @@ Find the matching SPRT for this actor-prefix image, but keep the message-panel s
 - E880 snapshots old/front selector s6 and selects SPRT copy record+4+20*s6. If s6=0 it adds 240 to child DR_AREA Y. The following page flip sets E5 Y=240 for back page1. Thus copy0 is correctly drawn into page1; with s6=1, copy1 is drawn into page0 with E5 Y=0 and no DR_AREA +240.
 - **Retraction:** the prior stale-copy phase-mismatch hypothesis is false; the order is intentional ping-pong and page/clip offsets agree exactly.
 - The reported visible dialogue-row glyph loss remains unresolved. Continue with Event120 child/event-record and packet cursor/clip state; no patch.
+
+## 2026-12-18 handoff — 0x800929C8 panel bit-8 sprite is not enabled by scenario 0
+
+- Resource-1 setup 0x800927B8 initializes interpreter state+8 to 1 at 0x80092914.
+- Aligned scan of all stores through the proven interpreter pointer s1+8 in 0x80092E5C–0x80093CE4 found seven: 0x80092F94 clears bit0x04; 0x8009302C/0x800930CC/0x800937F0/0x80093A04/0x80093C9C set bit0x04; 0x80093CBC clears bit0x02. No bit0x08 setter in this interpreter body.
+- Scenario0 opcode0A sets bit2; opcode02 clears bit2. Starting value1 therefore retains bit8=0 along the known script path.
+- 0x800929C8 primary side strips occupy left X16–56 or right X264–304; bit2 marker is 16×16 at X246/286, Y51/210. These do not overlap dialog X60–216.
+- The extra near-inner-edge sprite at renderer+0xC384 and second packet +0xC39C are under interpreter flag mask0x08 at 0x80092C64–0x80092C70. No bit8 setter in the scanned command interpreter means scenario0 does not activate this branch through its own opcodes.
+- This is a bounded exclusion only; an external alias writer is not globally excluded. User's visible-row loss remains Open.
+- Details in docs/RESOURCE120_GLYPH_PIPELINE_REVIEW_2026-12-18.md. No patch.
