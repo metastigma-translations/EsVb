@@ -11460,3 +11460,15 @@ Find the matching SPRT for this actor-prefix image, but keep the message-panel s
 - Combined row timeline: Y=19/35/51/67; with L2/L3=40–42 the first row2 slot is reused at row3 glyph29–31, 10–14 leading row2 slots are replaced by end row3, row4 begins atY67, scrolls row2 toY19, and replaces the remainder by about row4 glyph28–30.
 - No game files/assets/code changed; docs only.
 - **Next:** inspect active child row ordering and OT insertion order for the selected dialogue row, ensuring no per-child mask/copy/active-count interaction can suppress or duplicate slot updates. Respect the 0x8002077C helper boundary; no patch.
+
+
+## 2026-12-19 handoff — active-child map and OT prepend semantics checked
+
+- Technical checkpoint 03092b6174dd88b56d7ae291b04ca05e2c0d20a3 records the allocator/list/renderer/OT audit; Research Status checkpoint ef0f1183083d4ee473425f53c770029e3ce3f9cd records the result.
+- 0x8001E644 initializes the CTX child-list entries. 0x8001FE88 allocates a child descriptor with its own packet base+0x02, active count+0x04 and capacity+0x06, then stores a separate child-slot mapping at active-list entry+0x16. Child ID/list index is not packet index.
+- 0x8001E880 scans populated active-list entries from last to first, resolves the child ID from +0x16, and renders using that descriptor's own packet base and active count.
+- 0x80033DA0 prepends each new primitive at the shared OT head; no de-duplication, packet-index rewrite or child merge. Primitive ordering could affect geometric overlays, but it does not change glyph-record ownership.
+- Known packet ranges remain distinct: Event120 dialogue [0,70), second row [70,140), aux [250,262), actor text allocations after aux reservations at >=262 before allocator cursor reset. Event120 resets only CTX+0x16 and doesn't rewrite earlier stored child packet bases.
+- **Closed:** known actor child rows cannot overwrite dialogue records through renderer traversal. **Open:** another independently active child could still geometrically cover dialogue if its coordinates/clip overlap; exact active actor children and rectangles in user's capture are not known.
+- No game files/assets/code changed; docs only.
+- **Next:** inspect event record cursor and parser fragment progression around all four explicit rows, to determine whether CR/LF boundaries create any hidden reset or skip that changes the predicted global glyph ordinal. Use original byte sequence/encoder behavior only where actual input exists; retain ring arithmetic as a parameterized formula otherwise.
