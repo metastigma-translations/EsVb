@@ -6819,3 +6819,13 @@ Reason: ADDIU sign-extends the low 16-bit immediate. Function prologues/epilogue
 - 0x800929C8's side strips are left X16–56 or right X264–304; bit2 marker is 16×16 at X246/286. These do not overlap dialog horizontal span X60–216.
 - Extra inner-side sprite path at 0x80092C64 is gated by flags&0x08; it is not enabled by the known scenario0 command stream. No external alias write has been globally excluded.
 - This removes the known side panel paths as leading cause of visible-dialogue-row glyph loss; the symptom remains Open. No patch/game change.
+
+
+## 2026-12-19 — Event120 resolver and auxiliary-row correction
+
+- **Confirmed:** scenario0 command `0A 01 02 00` selects actor1, text block2, event-state record0.
+- **Confirmed:** Event120 record0's child is allocated as the first 70-packet row at packet base0; 0x800205A8 preserves ER+0x08 and selects that same row, clears active count/Y translation, restores row geometry fields and sets ER+0x12=-1. The numeric child-slot value remains dynamic in ER+0x08; no literal slot ID is assumed.
+- **Confirmed:** 0x80020734 directly stores a0/a1 to child+0x10/+0x12. Block2 sets (60,0).
+- **Retraction:** the old four-active-auxiliary-glyph conclusion was based on unsigned ADDIU address arithmetic. 0x80081904 actually passes 0x8006C134 (NUL), so G+0x146C active count is reset to0; state50 skips its update. G+0x146E also has active count0. The auxiliary rows' packet ranges [250,254) and [254,262) remain disjoint from Event120 rows [0,70) and [70,140).
+- The 81-glyph message can wrap the 70-record first row (indices0–10), but this still does not explain the missing start of the first dialogue line. The issue remains Open; next examine scroll threshold, DR_AREA/clip and per-child coordinates.
+- Documentation only; no game binary, overlay, Resource120, translation, font, atlas, or build-kit file changed.

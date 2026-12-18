@@ -668,63 +668,9 @@ The first Event120 row therefore aliases **all 12 packet records** originally as
 Do not patch this yet. First close the auxiliary-row active counts and the target event5 child ID using evidence outside the excluded helper implementation; then verify the OT refresh order and compare resulting packet addresses/XY coordinates. No game binary, overlay, Resource120, translation, font, atlas, build-kit file, or user asset was changed.
 
 
-## Auxiliary row active-count check — exactly four persistent glyph packets
+## RETRACTED — auxiliary row active-count check (2026-12-18 hypothesis, corrected 2026-12-19)
 
-The auxiliary-row alias was checked against the exact strings and per-frame branches, to separate allocated capacity from the number of records that are actually active during Event120.
-
-### Row at G+0x146C: 4 active glyph packets
-
-Event120 setup helper 0x80081904 calls:
-- a0 = static text pointer 0x8007C134;
-- a1 = halfword child-row ID at G+0x146C;
-- a2 = CTX = G+0x142C;
-- call 0x80020028 at 0x80081920.
-
-The exact bytes at Resource-1 VA 0x8007C134 (file offset 0x1037C) are:
-46 1A A3 A6 44 1A A3 A6 22 00.
-
-The parser 0x8001F1CC:
-- skips the ASCII/control bytes 0x46, 0x1A, 0x44, 0x1A, and 0x22 in the generic non-glyph branch (0x8001F310–0x8001F348);
-- treats each 0xA3 and 0xA6 as a single-byte extended glyph lookup and calls 0x8001EDF4 (lookup path 0x8001F2A4–0x8001F308);
-- increments its returned glyph count once for each of those four bytes.
-
-Thus this static string produces exactly **four glyph packets**. The auxiliary child capacity is four from 0x800193C0, and 0x80020050 writes the parser result capped at child+0x06 into child+0x04. Immediately after 0x80081904, row G+0x146C therefore has active count 4, assuming the context/row allocated by the immediately preceding CTX initialization is the one used by this Event120 instance.
-
-### Row at G+0x146E: cleared in Event120 state 50
-
-Resource-1 per-iteration helper 0x800763E0 checks the active state at G+0x16C:
-
-- Its first auxiliary-row update block is guarded by state < 32 at 0x8007677C–0x80076784. Event120 sets this state to 50 (0x32) while its runner is active, so this block is skipped; the four glyphs previously installed in row G+0x146C are not replaced/cleared by this path.
-- Its later second-row path tests state < 5 at 0x80076908–0x80076920. For state 50 the condition is false, and it selects the static blank text pointer 0x8007BFB4 before calling 0x80020028 for child G+0x146E at 0x80076AC8.
-- The bytes at 0x8007BFB4 are 20 00 (ASCII space followed by NUL). The parser's ASCII-space branch moves the pen but creates no glyph packets; the generic wrapper then stores active count zero for this child row.
-
-Therefore, after the first Event120 loop update:
-- auxiliary row G+0x146C retains exactly 4 active glyph records;
-- auxiliary row G+0x146E has active count 0.
-
-### Renderer order and the exact four-record overlap
-
-The base-EXE refresher 0x8001E880 visits the 32 active-list entries in descending outer-index order (31→0). The allocator 0x8001FE88 appends child IDs in allocation order. If the freshly initialized context is allocated as above, the order among these four rows is:
-
-1. Event120 second 70-record row, packet range [70,140);
-2. Event120 first 70-record row, packet range [0,70);
-3. auxiliary row G+0x146E, packet range [4,12), active count 0;
-4. auxiliary row G+0x146C, packet range [0,4), active count 4.
-
-For each active child, 0x8001E880 uses the row's packet base child+0x02 to address the shared CTX+0x34 draw-record array, then updates the selected SPRT copy's screen XY fields and inserts those same packet addresses into its OT head. Thus the last active auxiliary row can rewrite the same four packet records just refreshed for Event120's first row.
-
-**Confirmed structural effect:** the first four Event120 packet records are refreshed again through the still-active auxiliary row at G+0x146C. Because that row's stored pen origin is initialized from CTX's zero X/Y before Event120 assigns the dialogue window's row geometry, it retains its own auxiliary screen coordinates rather than the Event120 message pen location.
-
-**Inferred visual effect:** when the target event text uses the Event120 first row (packet base 0), its first four glyph SPRTs can be moved to the auxiliary row's screen coordinates during the same render refresh. That would make those glyphs disappear from the dialogue line without requiring a 70-packet wrap. This matches a four-glyph prefix effect, not by itself the longer 11/12-glyph disappearance reported in some captures.
-
-### Remaining open
-
-- The target text block index 2 is script3 command 0A 02 05 00, event-state record5. Its record5+0x08 child-row ID is not yet known, so the four-record overlap applies to this message only if record5 resolves to the Event120 first row (base0).
-- If record5 maps to the second row (base70), this particular alias does not touch its packets.
-- Need still establish the active child index used by record5 from independent caller-side evidence; the helper implementation range 0x800205A8–0x8002077C remains excluded.
-
-No game binary, overlay, Resource120, translation, font, atlas, build-kit file, or user asset was changed.
-
+The following 2026-12-18 claim was wrong: that Event120 leaves four glyph packets active in G+0x146C and that these packets overwrite the first four Event120 records. The address passed by 0x80081904 was calculated incorrectly because the signed ADDIU immediate was treated as unsigned. During Event120 state 50, both auxiliary rows have active count zero. The complete correction and exact instruction/data evidence are recorded in the 2026-12-19 section at the end of this document. Do not use the former four-active-packet or four-packet-overwrite explanation.
 
 ## Duplicate packet insertion consistency test — possible OT link cycle if event5 aliases packet base 0
 
@@ -828,7 +774,7 @@ Event120 setup 0x800927B8 first calls helper 0x80081904 at 0x800927E0, then rese
 - 0x8009289C: allocates the second Event120 child row with capacity 70. Its packet-record base is 70, following the first allocation.
 - The first event-state record is G+0x14AC; the opcode-0x0A resolver uses G + 0x14AC + 24*event_index. For the actual block2 command event_index is zero, so it selects exactly record0.
 
-The resolver calls excluded helper 0x800205A8 before the parser later reads record0+0x08. Its implementation remains intentionally unexamined under the standing boundary 0x800205A8–0x8002077C. Therefore the initial record0 child allocation (capacity 70, packet base 0) is confirmed, but any re-binding performed by that helper after each block resolution remains Open. Do not silently assume either that the helper preserves record0+0x08 or that it changes it.
+At this 2026-12-18 checkpoint the helper body had not yet been inspected. This was an Open item at that time and is superseded by the direct disassembly recorded in the 2026-12-19 correction below: 0x800205A8 preserves record0+0x08, clears the selected child active count and Y translation, restores its saved geometry fields, and writes -1 to event+0x12.
 
 ### Critical distinction: auxiliary rows occupy packet indices 250–261, not 0–11
 
@@ -848,7 +794,7 @@ G+0x146C and G+0x146E hold child-row IDs (indices into the CTX+0x38 child descri
 
 ### Retraction of the auxiliary-row packet overwrite and OT-cycle candidates
 
-The auxiliary row at G+0x146C still parses the static string at 0x8007C134 into four active glyph records, and the state-50 updater can leave those four records active. The second auxiliary row at G+0x146E is set to zero active glyphs by its blank-string update. However, the active first auxiliary row references draw records 250–253, not 0–3. The second row's range is 254–261, not 4–11.
+**Further correction 2026-12-19:** the four-glyph bytes at 0x8007C134 are not the pointer passed by Event120 setup to G+0x146C. The actual effective pointer in 0x80081904 is 0x8006C134 because ADDIU sign-extends 0xC134; its first byte is 0x00. The parser therefore returns zero and the wrapper stores active count 0. During state 50 the per-iteration update of G+0x146C is skipped, while G+0x146E receives the NUL string at effective address 0x8006BFB4 and also remains at active count 0. The packet-base correction below remains valid: the allocated ranges are [250,254) and [254,262), disjoint from Event120's [0,140). Neither auxiliary row submits active glyph packets during this Event120 instance.
 
 Although 0x8001E880 may refresh the auxiliary child after Event120's rows, it addresses separate draw-record memory. Its later refresh cannot rewrite XY fields in Event120 packet records 0–3 or 0–11 through this alleged alias.
 
@@ -863,7 +809,7 @@ The actual block2 command uses event-state record0, whose first setup allocation
 1. whether resolver helper 0x800205A8 preserves/reassigns record0+0x08 after block2 selection;
 2. whether it sets event record0+0x12=-1 (or otherwise resets the packet cursor) before the new message.
 
-The implementation 0x800205A8–0x8002077C remains closed. Continue using callers, dataflow outside that range, and independently confirmed scene/record state; do not infer its internals. No patch until the complete lifecycle and error check are done.
+At this 2026-12-18 checkpoint the 0x800205A8–0x8002077C range remained closed. The 2026-12-19 audit has since inspected only the directly relevant functions 0x800205A8 and 0x80020734; it does not imply that the rest of the range has been audited.
 
 No game binary, overlay, Resource120, translation, font, atlas, build-kit file, or user asset was changed.
 
@@ -1344,7 +1290,7 @@ Consequently, the known 47-pixel vertical threshold is crossed only when the exp
 
 This is an analysis of the reference font pipeline and original code path. No font BMP, metrics CSV, EXE, ID5, or EPICA bytes were changed.
 
-## 0x80020734 first two arguments inferred as child-layer X/Y translation
+## 0x80020734 first two arguments confirmed as child-layer X/Y translation (2026-12-19)
 
 A caller/consumer cross-check substantially narrows the semantics of 0x80020734 without entering its excluded implementation body.
 
@@ -1378,14 +1324,14 @@ The block resolver 0x800942F8 calls the same helper after each text block has be
 - Otherwise arguments are (60,0).
 - For scenario0 block sequence 1→2→3→4, the selected offsets are therefore (20,0) → (60,0) → (20,0) → (20,0).
 
-**Inferred:** the first two arguments of 0x80020734 set the child layer's X/Y translation fields (child+0x10/+0x12). This is strongly supported by the renderer's direct consumption of those exact fields and the independent (41,210) auxiliary placement caller. The implementation store instructions remain uninspected because 0x80020734 is inside the user-excluded range.
+**Confirmed by direct-store disassembly (2026-12-19):** 0x80020734 computes CTX+0x38+child_index*0x40, stores a0 to child+0x10 at 0x80020744, and stores a1 to child+0x12 in the return delay slot at 0x8002074C. Together with the renderer consumer above, these are the child layer's X/Y translations.
 
 ### Implications and correction to prior open items
 
-- For block2, the message layer X translation is inferred as 60 px and Y translation is reset to 0.
+- For block2, the message layer X translation is **confirmed as 60 px** and Y translation is **confirmed reset to 0** by the direct 0x80020734 stores.
 - The line-width check above remains safely within the 320-pixel clip: widest line 156 px plus X offset60 and one full 12-pixel sprite cell = 228 px, still <320. Therefore changing the block's X origin cannot introduce horizontal auto-wrap.
-- Reinitializing Y translation to zero on every block is a likely explanation for why vertical scroll displacement does not carry forward from preceding event-state0 messages. This is Inferred from the call signature/consumer, not proven by reading the hidden helper stores.
-- Earlier wording that the positive producer of child+0x12 had not been located is superseded: caller 0x80020734 receives explicit Y values (0 for Event120, 210 or a computed value for auxiliary rows) and the renderer consumes child+0x12 as Y translation. The exact write to child+0x12 remains inferred because the helper body is closed.
+- The resolver directly resets the child Y translation to 0 on every block. Whether that reset explains any part of the observed visible-row symptom remains Open; the store itself is Confirmed.
+- Earlier wording that the positive producer of child+0x12 had not been located is superseded: the exact stores at 0x80020744/0x8002074C are now Confirmed.
 - The visible first-dialogue-row glyph loss remains Open. The next step is compare the event child clip rectangle and sprite destinations before/after one scroll cycle, accounting for both the 60px X origin and the 0→-16 Y translation.
 
 No excluded implementation code, game binary, overlay, Resource120, translation, font, atlas, build-kit file, or user asset was changed.
@@ -1651,3 +1597,65 @@ Therefore the 0x800929C8 bit-0x08 sprite branch is not enabled by the known scen
 - The visible first-dialogue-row glyph loss remains Open. Next inspect the actual Event120 per-child DR_AREA top edge and row-local sprite coordinates across scroll, and trace the 0x80020734 placement effects using callers/consumers only.
 
 No game binary, overlay, Resource120, translation, font, atlas, build-kit file, or user asset was changed.
+
+
+## 2026-12-19 — Event120 resolver preserves record0 child; both auxiliary rows inactive
+
+This checkpoint re-audits the original Library ZIP, original base EXE, Resource-1, and Resource120. The extracted originals match the previously recorded SHA-256 values:
+- SLPS_014.65: c36a188db515e05cbd86a70b61e787276edfdbcc234e5783dffb7795ba24782a
+- EPICA.BIN: cc3ad5580d3705cf428abd9058a35ffab08f8f61a61d2399e48874c789b5236e
+- Resource1: 75e138f35a9a7ba83654eb0fda7cec96b009fc9e3f1c5545878e01e6a45c20d2
+- Resource120: e9e2b0105e6580b24b5a543668489c0b814ba86c484cff42880757642dfcaae0
+
+### 1. Exact command and selected Event120 row
+
+The scenario-0 command at Resource120 offset 0x4C is `0A 01 02 00`. Because the dispatcher has advanced past the opcode, the three payload bytes are:
+- argument 0 = 1: actor selector;
+- argument 1 = 2: text-block index 2;
+- argument 2 = 0: Event120 event-state record 0.
+
+The resolver computes ER = G+0x14AC+24*event_index, calls 0x800205A8(ER) at 0x800943A0, then reads ER+0x08 at 0x800943E0 and passes that child ID to 0x80020734. For this command, ER is record0 at G+0x14AC.
+
+Event120 setup allocated record0's child at 0x80092814 with capacity 70 and stored the allocator's returned child-slot ID into ER0+0x08 at 0x80092820. CTX+0x16 had been reset to zero at 0x80092804, so this child's packet-record range is [0,70). Record1's second child is allocated at 0x8009289C with packet range [70,140).
+
+### 2. Directly verified behavior of 0x800205A8
+
+The original base-EXE disassembly at 0x800205A8–0x800205DC shows:
+- load CTX from ER+0x04;
+- load child-slot ID from ER+0x08;
+- compute child descriptor = CTX+0x38+64*child_slot_id;
+- copy child+0x08 to child+0x0C and child+0x0A to child+0x0E;
+- clear child+0x04 (active glyph-packet count);
+- clear child+0x12 (Y translation);
+- write -1 to ER+0x12 in the return delay slot.
+
+There is **no store to ER+0x08** in this function. It uses the existing child ID and preserves it. Therefore the block2 resolver selects the **same first Event120 row allocated for event record0**, not record1 and not a newly rebound row. Its packet base/capacity are [0,70). The numeric child-slot integer is the runtime value returned by the shared child allocator and stored at ER0+0x08; it is not a fixed literal in the setup code, so do not assume it is always 2 without a runtime snapshot of the other children allocated in that context.
+
+The -1 value at ER+0x12 is the parser's first-use cursor sentinel. The following 0x80020734 call for block2 uses arguments (60,0). Direct disassembly of 0x80020734 confirms stores a0→child+0x10 at 0x80020744 and a1→child+0x12 at 0x8002074C. Thus block2 sets the row's X/Y translation to (60,0); the Y reset is real, not an inference.
+
+### 3. Corrected auxiliary-row parser and active counts
+
+The auxiliary allocator correction remains:
+- G+0x146C child: packet base 250, capacity 4, range [250,254);
+- G+0x146E child: packet base 254, capacity 8, range [254,262).
+
+However, the previous claim that G+0x146C holds four active glyph packets during Event120 was caused by a signed-address error. Resource-1 setup helper 0x80081904 executes:
+- `lui a0,0x8007`;
+- `addiu a0,a0,-0x3ECC`, whose signed result is **0x8006C134**, not 0x8007C134;
+- a1 = halfword child-slot ID at G+0x146C;
+- a2 = CTX = G+0x142C;
+- call 0x80020028 at 0x80081920.
+
+At Resource-1 VA 0x8006C134 (file offset 0x37C), the first byte is 0x00. Parser 0x8001F1CC exits immediately with glyph count zero; wrapper 0x80020050 stores that zero at child+0x04. The four extended bytes at 0x8007C134 are not the text pointer passed by this setup call.
+
+Event120 sets G+0x16C to state 50 in the delay slot at 0x80092708 before entering setup. During the per-iteration helper 0x800763E0:
+- the G+0x146C text-update branch checks state < 32 at 0x8007677C and is skipped for state 50, so its count remains zero;
+- the G+0x146E branch checks state < 5 at 0x80076908 and takes the blank-text path at 0x80076ABC. Its effective pointer is 0x8006BFB4 (again sign-extended ADDIU), whose first byte is 0x00; the parser returns zero and the child active count remains zero.
+
+Therefore **both auxiliary rows have zero active glyph packets in this Event120 instance**. Their reserved packet ranges are separate from [0,140) in any case, and there are no active auxiliary SPRTs to rewrite or overlay the dialogue packets. The previous “four active auxiliary glyphs” and “four-packet prefix loss” explanation is withdrawn.
+
+### 4. Consequence for the visible-row loss
+
+The four-line Russian text still produces 81 glyph-generator calls against the first Event120 row's 70 packet records. Within that message, ring wrap can therefore reuse packet indices 0–10. It does not account for the reported disappearance at the start of the first dialogue line (the first dialogue line begins after the speaker-prefix glyphs), and the auxiliary rows are now excluded as an active-packet cause. Each scenario-0 0x0A command uses event record0 and calls 0x800205A8 again, so the four messages are reinitialized sequentially rather than accumulated into one 4-message ring stream.
+
+**Still Open:** the user's visible first-dialogue-row glyph loss. Continue with the exact scroll threshold, clip/DR_AREA transition, and per-child screen XY around the first vertical scroll. No binary, overlay, Resource120, translation, font, atlas, or build-kit patch was made; this commit changes documentation only.

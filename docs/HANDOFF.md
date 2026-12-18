@@ -11299,3 +11299,17 @@ Find the matching SPRT for this actor-prefix image, but keep the message-panel s
 - The extra near-inner-edge sprite at renderer+0xC384 and second packet +0xC39C are under interpreter flag mask0x08 at 0x80092C64–0x80092C70. No bit8 setter in the scanned command interpreter means scenario0 does not activate this branch through its own opcodes.
 - This is a bounded exclusion only; an external alias writer is not globally excluded. User's visible-row loss remains Open.
 - Details in docs/RESOURCE120_GLYPH_PIPELINE_REVIEW_2026-12-18.md. No patch.
+
+
+## 2026-12-19 handoff — block2 child preserved; auxiliary rows inactive
+
+- Current verified main before this checkpoint: 41534bb84fb264946ee4804b227c4ef493aa8d83.
+- Actual scenario-0 block2 command is `0A 01 02 00`: actor selector1, text block2, event-state record0.
+- Event120 record0 receives a 70-packet child from allocator call 0x80092814; CTX+0x16 is zero immediately before allocation, so its packet range is [0,70). The second record's row is [70,140).
+- Directly inspected 0x800205A8: it uses ER+0x08 to find the child, clears child+0x04 and child+0x12, restores child+0x0C/+0x0E from +0x08/+0x0A, sets ER+0x12=-1, and does not change ER+0x08. Block2 therefore retains record0's first Event120 row.
+- The exact numeric child-slot ID remains runtime-allocated; it is the value saved in ER0+0x08, not a constant established by this static audit. Do not guess it as 2.
+- Directly inspected 0x80020734: stores a0/a1 to child+0x10/+0x12. Block2 prefix `00 00 01` yields (60,0), now Confirmed.
+- **Correction:** 0x80081904's text pointer is 0x8006C134 (signed ADDIU), which begins with NUL. The parser clears G+0x146C active count to0. State50 skips its regular update; G+0x146E also parses a NUL string and has active count0. The earlier four-active-glyph auxiliary-row claim is retracted.
+- Auxiliary packet ranges remain [250,254) and [254,262), disjoint from Event120 [0,140); neither auxiliary row submits active glyph packets in this event.
+- The 81-glyph four-line text can wrap the 70-record event row and reuse indices0–10, but this does not explain the start of the first dialogue line. Visible-row erasure remains Open.
+- No game files/assets were modified; this is a documentation-only checkpoint. Continue with scroll threshold, DR_AREA/clip and child screen-XY transition. No patch.
