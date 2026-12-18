@@ -11339,3 +11339,19 @@ Find the matching SPRT for this actor-prefix image, but keep the message-panel s
 - Example only: row lengths19/40/40/40 => glyph90 (row3 glyph31) overwrites row2 glyph1; glyph99 has erased row2 first10; row4 erases the rest around its 30th glyph.
 - **Conclusion:** ring overflow now explains the user's described second-row prefix loss under the reported three-break/full-width Russian condition. Prior 81-token sample was not representative. Exact per-line counts remain estimated because the actual tested string is not in the reference Library ZIP.
 - No EXE, EPICA, overlay, Resource120, translation, font, atlas, or tools modified. Documentation only; no patch.
+
+
+## 2026-12-19 handoff — original scroll gate and atomic Resource-1 variant independently verified
+
+- Verified main before this handoff update: fcaea5841e0a1a38ae87acc103055b1915992683; technical checkpoint b5dd2fa3f268ba1a74d03eeeef5254054cf2e3a4 is present and verified.
+- Re-extracted original SLPS_014.65 from the Library disc archive; SHA-256 c36a188db515e05cbd86a70b61e787276edfdbcc234e5783dffb7795ba24782a, size 346,112.
+- **Confirmed in original 0x800201D4:** when child+0x0E + child+0x12 > event+0x0C, the routine loads event+0x16=event+0x10; each pending call subtracts event+0x0E from child Y and decrements the counter. If still nonzero it returns before parsing. On the final step it continues to parse in that same call.
+- Original Event120 values are threshold 66 / step 2 / count 8: seven no-parse calls, then the eighth 2px step reaches -16 and resumes parsing.
+- The atomic-scroll kit patches only Resource-1 instructions at +0x26A70 and +0x26A80: step 2/count 8 → step 16/count 1. It does not patch the EXE routine or the 70-slot glyph ring. Under this variant the 16px scroll and next glyph parse happen in the same call.
+- Library EPICA_TRANSLATED.BIN hash c17c7aa1adae78fc3b9720dc418346e3de6b77595e1d6ebeffdaada577049ed9 contains 16/1; its report marks patch verified but translated_records=0. Treat it as a stored artifact only, not proof it was used in the reported four-row test.
+- Library SLPS_014(1).65_RU leaves byte ranges for 0x800201D4, 0x8001F1CC, and 0x80020734 identical to original; the EXE patch does not change Event120 parsing or scroll cadence.
+- **Confirmed:** each custom CP932 84 xx marker is one glyph packet; CR/LF controls are not packet tokens. event+0x12 packet cursor is distinct from child+0x12 screen-Y displacement.
+- **Derived, row lengths estimated:** with row2/row3 around 39–43 glyphs, row2 begins to be overwritten around row3 glyph 28–32; roughly 8–16 row2 glyphs are replaced by end of row3. Row4 replaces the remainder after row2 is moved to the top visible Y position.
+- **Open:** exact user-tested four-row string/per-line glyph counts and precise runtime EPICA identity remain absent from Library files. Do not turn the 39–43 range into an exact count or claim the Library output is the tested binary.
+- No game code, EXE, EPICA, Resource120, translation, font, atlas, texture, or build-kit file changed. Documentation only.
+- **Next:** reconstruct the Event120 repeat order around text tick 0x80093CE4, renderer refresh 0x8001E880, one-shot atlas flush, and backend submit, then determine whether packet rewrites become visible in the same iteration or only after the next SPRT refresh. Continue read-only; no patch.
