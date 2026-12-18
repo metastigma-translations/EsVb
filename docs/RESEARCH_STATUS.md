@@ -6841,3 +6841,16 @@ Reason: ADDIU sign-extends the low 16-bit immediate. Function prologues/epilogue
 - **Ruled out as primary cause:** the 43-entry atlas-upload list is flushed each Event120 repeat before text tick by 0x929A0→0x763E0→blank 0x20028 wrapper→0x1EBDC; in fast mode there are at most four event glyph fragments per tick.
 - **Updated diagnosis:** the exact disappearance of `Имперский со` is explained by packet-ring reuse for the archived three-line seed; no evidence here of auxiliary SPRT overlap or atlas-upload queue overflow.
 - No executable, overlay, EPICA, Resource120, translation, font, texture, or kit change; documentation only.
+
+
+## 2026-12-19 — Proportional Russian four-row text can overwrite row 2 during row 3
+
+- User-confirmed condition: three explicit line breaks, four screen rows; earlier short 81-token example and archived seed are not the actual test string.
+- **Confirmed metrics:** Russian Cyrillic metric advances are 4–9px before the +1 context bias (most common 5–6px ink/advance range); ordinary space is2px before bias. The 12px draw quad stays unchanged, and the wrap guard reserves that full 12px cell.
+- **Confirmed horizontal budget:** block2 X offset60, clip right edge320, wrap guard12 => about248px of cumulative pen advance.
+- **Estimated line capacity:** approximately39–43 Russian glyphs per full row versus about19 Japanese glyphs at original12px advance +1.
+- **Confirmed ring/scroll separation:** record0 ring has70 packet slots; cursor advances across explicit newlines and wraps to base. Scroll changes child Y translation only; it does not change packet indices.
+- **Derived condition:** row2 glyph1 at packet slot L1 is rewritten at global token L1+71, corresponding to row3 local position 71-L2. With row2 ~39–43 glyphs, this is row3 glyph28–32. For L2≈40 and L3≈40, about10 initial row2 glyphs are lost by end row3; row4 continues replacing the rest.
+- The earlier 81-glyph four-row sample does not represent the user's reported full-width test and must not be used to rule out second-row ring overwrite.
+- Exact per-row user text/count is absent from the reference archive; the worked 19/40/40/40 distribution is a model, not an asserted runtime dump.
+- No game files/assets/code changed; docs-only update.

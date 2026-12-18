@@ -1658,7 +1658,7 @@ Therefore **both auxiliary rows have zero active glyph packets in this Event120 
 
 The four-line Russian text still produces 81 glyph-generator calls against the first Event120 row's 70 packet records. Within that message, ring wrap can therefore reuse packet indices 0–10. It does not account for the reported disappearance at the start of the first dialogue line (the first dialogue line begins after the speaker-prefix glyphs), and the auxiliary rows are now excluded as an active-packet cause. Each scenario-0 0x0A command uses event record0 and calls 0x800205A8 again, so the four messages are reinitialized sequentially rather than accumulated into one 4-message ring stream.
 
-**Status update 2026-12-19:** the reported loss of the literal first-line prefix `Имперский со` is now explained for the reference ZIP's 82-glyph three-line seed by the 70-packet ring (see the 2026-12-19 source-seed section below). A distinct symptom in ordinals 19–40 of the next dialogue row would still require separate evidence. No binary, overlay, Resource120, translation, font, atlas, or build-kit patch was made; this checkpoint is documentation-only.
+**Scope correction 2026-12-19:** the 82-glyph archived seed is only a reference fixture, not the user's reported three-break/four-row runtime test. Its 12-prefix overwrite must not be used as the model for that longer proportional-font test. The user's actual upper-visible-row symptom is analysed in the following 2026-12-19 proportional-width section. No binary, overlay, Resource120, translation, font, atlas, or build-kit patch was made; this checkpoint is documentation-only.
 
 
 ## 2026-12-19 — Reference index2 seed: 82 glyphs overrun the 70-SPRT ring and erase exactly “Имперский со”
@@ -1735,3 +1735,81 @@ This flush is before the current iteration's text-tick routine `0x80093CE4` (cal
 **Confirmed for the Library ZIP's archived `index=2` translation:** the 82-token string is longer than the 70-packet Event120 row by exactly 12 glyphs, and the ring overwrites the first 12 records in order. This exactly accounts for the disappearance of `Имперский со` while the third row is being filled. The three-line seed does not start vertical scrolling because its final row is at Y=51, below the Y=66 trigger. The independent four-line variant scrolls on row four and overwrites 11 prefix glyphs.
 
 The clip helper's internal stores at 0x8002077C remain outside the permitted inspection boundary. They are not needed to explain the exact 82-glyph prefix loss in the three-line seed. No game code, executable, overlay, EPICA resource, text, font, texture, atlas, or build-kit file was changed.
+
+
+## 2026-12-19 — Three explicit line breaks: proportional Russian width makes the 70-packet ring overwrite row 2
+
+This section corrects the prior use of the short 81-glyph four-line sample as though it represented the user's tested text. The user reports that the actual run used **three explicit line breaks (four screen rows)**. Its exact full string is not present in the Library reference ZIP; the Library's 3-line `seed/0120.json` and the earlier short 81-token example are not substitutes for that tested run.
+
+### 1. Russian row capacity is about twice Japanese
+
+The actual 88-entry reference metrics in `tools/font/RU_CP932_88_metrics.csv` are proportional:
+- the 66 Cyrillic entries range from 4 to 9 px before the context bias; median is 5 px;
+- typical lowercase Russian letters are mostly 5–6 px, and the widest entries are 9 px;
+- punctuation and the custom ordinary space are narrower (ordinary space is 2 px before bias);
+- Event120's context contributes the separately confirmed +1 px advance bias to each glyph.
+
+These values are pen advances, not the fixed draw-quad width. The draw record still renders a 12-pixel-wide cell, but transparent parts of adjacent cells overlap when advances are smaller. The renderer's wrap guard still reserves the full 12-pixel cell.
+
+For block2, the child X translation is 60 px and the right boundary is 320 px. The next 12-pixel draw cell must fit, so the pen may advance through approximately:
+`320 - 60 - 12 = 248 px`.
+
+With common Russian letter advances around 5.3 px plus the +1 bias (about 6.3 px), and narrower spaces/punctuation mixed in, a normal Russian row can hold roughly **39–43 glyphs**. Japanese's original 12 px advance plus the same +1 context bias gives about **19 glyphs** in the same horizontal span. The proportional Russian line therefore carries roughly twice as many glyphs as the Japanese line. This is the reason the old estimate of 19–26 glyphs per Russian row was not representative of the user's full-width, manually broken test.
+
+### 2. Packet cursor continues across explicit CR/LF rows and independently of vertical scroll
+
+For the selected Event120 record0 child:
+- packet base = 0;
+- packet capacity = 70;
+- event+0x12 is initialized from -1 to the packet base on first use;
+- each parsed glyph advances the same packet cursor;
+- on reaching base+70, the cursor wraps to base 0;
+- CR/LF changes the text pen row (X reset and Y advance), but does not reset this packet cursor.
+
+The scroll displacement is a different field: child+0x12. The scroll updater subtracts 2 px per tick from child+0x12; the renderer applies it to each glyph's screen Y. It does not change event+0x12, packet base, or packet indices. Thus four text rows are still written as one sequential stream through the same 70 packet records even while the screen rows move upward.
+
+### 3. Exact point where row 2 begins to be overwritten
+
+Let:
+- `L1` = glyph tokens in row 1;
+- `L2` = glyph tokens in row 2;
+- `L3` = glyph tokens in row 3.
+
+The first glyph of row 2 occupies packet slot `L1` (base zero). The first later glyph that reuses that slot is global glyph number `L1 + 71`. Since row 3 begins at global glyph `L1 + L2 + 1`, the first row-2 glyph is overwritten at local position:
+
+`(L1 + 71) - (L1 + L2 + 1) + 1 = 71 - L2`
+
+in row 3.
+
+For a proportional Russian row 2 of 39–43 glyphs, this is **the 32nd through 28th glyph of row 3**. In other words, the first symbols of row 2 start disappearing near the end of row 3, not only after a fourth row or after a full extra 70 glyphs.
+
+The number of row-2 glyphs overwritten by the end of row 3 is:
+`max(0, L2 + L3 - 70)`.
+For L2 and L3 around 40 each, about **10 glyphs of row 2** have already been replaced by the time row 3 finishes. Row 4 continues overwriting the remaining row-2 packets. With three further dialogue rows each around 40 glyphs, their total is well over the 70-record capacity, so the start of row 2 is replaced while it has become the upper visible row.
+
+### 4. Worked example: speaker row 19 glyphs, then three 40-glyph rows
+
+This is an illustrative calculation, not a claim that the unavailable user string has exactly these per-row counts:
+
+| Screen row | Global glyph ordinals | Packet slots |
+|---|---:|---|
+| 1 — speaker | 1–19 | 0–18 |
+| 2 — dialogue | 20–59 | 19–58 |
+| 3 — dialogue | 60–99 | 59–69, then 0–29 |
+| 4 — dialogue | 100–139 | 30–69, then 0–? as the ring continues |
+
+- Glyph71 (row3 glyph12) wraps to packet0 and starts replacing the speaker row.
+- Glyph89 (row3 glyph30) has replaced the speaker row's last packet.
+- Glyph90 (row3 glyph31) wraps to packet19 and replaces the **first glyph of row2**.
+- By the end of row3 (glyph99), row2's first10 glyphs have been replaced.
+- Row4 then replaces row2's remaining packets in order; by approximately its 30th glyph, the full 40-glyph row2 has been replaced.
+
+This matches the reported sequence: the first screen row is moving out of the visible area; as row3 finishes, the first characters of the next row (now the upper visible row after the scroll) are overwritten; row4 continues the same process. No auxiliary child alias, DR_AREA movement, or atlas upload-list overflow is needed for this mechanism.
+
+### 5. Scope and evidence boundary
+
+**Confirmed from the original code and archived metrics:** 70-record ring capacity; wrap to packet base; persistent packet cursor across line-break controls; independent child Y displacement; block2 X=60; 12-pixel wrap guard; 4–9 px raw Cyrillic advances with +1 context bias.
+
+**User-reported input condition:** three explicit breaks, therefore four screen rows. **Estimated, not exact:** about 39–43 Russian glyphs per full row based on the proportional metric table and available horizontal span. The exact tested text/per-row glyph counts are not present in the Library reference ZIP, so the worked 19/40/40/40 distribution is explicitly illustrative.
+
+**Conclusion:** for full-width proportional Russian rows, the 70-packet ring can overwrite row2 during row3 and row4. The earlier conclusion that ring wrap only affects the initial speaker prefix was based on a short, different 81-token text and does not apply to the user's longer three-break test. This is the currently supported explanation for the reported upper-visible-row loss; no code patch has been made.

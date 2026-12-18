@@ -11327,3 +11327,15 @@ Find the matching SPRT for this actor-prefix image, but keep the message-panel s
 - Earlier conclusion that ring arithmetic could not explain the user's specific prefix is superseded for the archived 82-glyph index2 seed. A different symptom confined to next dialogue-row ordinals19–40 remains separate.
 - No game code, EXE, Resource1/120, translation, font, texture, atlas, or kit was changed.
 - Next: use the exact translation variant actually loaded in the reported run (archived three-line 82 vs custom four-line 81) as the discriminant; if another variant is used, recount its glyph tokens/line origins before attributing the result. No patch.
+
+
+## 2026-12-19 handoff — proportional Russian rows make the ring overwrite the second visible row
+
+- User clarification: the actual test used three explicit line breaks = four screen rows; do not use the archived 3-line seed or the earlier short 81-token four-line example as the actual test string.
+- Reference `RU_CP932_88_metrics.csv`: Cyrillic advance 4–9px before +1 context bias; median5px; ordinary space2px before bias. Common Russian effective pen step is around6–7px; Japanese original step is about13px.
+- Block2 X=60; screen right edge320; full draw-quad wrap guard12px. Available pen advance is approximately248px. Estimated row capacity: about39–43 Russian glyphs versus about19 Japanese glyphs.
+- Event120 record0 child packet base0/capacity70. Cursor advances by glyph-producing token across CR/LF rows and wraps modulo70. Vertical scroll modifies child+0x12 (screen Y), not event+0x12 (packet cursor); it does not reassign packet slots.
+- With row2 length39–43, its first glyph is overwritten at row3 position (71-L2), i.e. roughly glyph28–32 of row3. If row2 and row3 each have ~40 glyphs, ~10 row2 glyphs are already replaced by row3 completion; row4 replaces the remainder.
+- Example only: row lengths19/40/40/40 => glyph90 (row3 glyph31) overwrites row2 glyph1; glyph99 has erased row2 first10; row4 erases the rest around its 30th glyph.
+- **Conclusion:** ring overflow now explains the user's described second-row prefix loss under the reported three-break/full-width Russian condition. Prior 81-token sample was not representative. Exact per-line counts remain estimated because the actual tested string is not in the reference Library ZIP.
+- No EXE, EPICA, overlay, Resource120, translation, font, atlas, or tools modified. Documentation only; no patch.
