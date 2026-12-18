@@ -6898,3 +6898,14 @@ Reason: ADDIU sign-extends the low 16-bit immediate. Function prologues/epilogue
 - **Visibility:** the text tick follows the current iteration's SPRT refresh; between one and four record changes become visible on the next renderer refresh. Total ring overwrite ordering does not change.
 - **Open:** bit0x40's writer/meaning is unknown; no direct absolute store to 0x80063AA8 was located in the original EXE or Resource-1. Do not label it as a particular key or speed mode.
 - No game files/assets/code changed; docs only.
+
+
+## Correction — 0x80063AA8 has a confirmed startup zero store
+
+- Re-read startup function 0x80012C40 in the original SLPS_014.65.
+- **Confirmed:** delay slot 0x80012CA8 executes SH zero,0x3AA8(v0), with v0 established by LUI 0x8006 at0x80012CA0. This writes zero to the 16-bit word at 0x80063AA8 during startup.
+- The same setup also clears 0x80063AAE at0x80012C94 and 0x80063AB6 at0x80012C9C.
+- **Retraction:** the earlier statement that no direct static store to 0x80063AA8 had been identified was too broad.
+- **Open:** later setter/indirect writer for bit0x40 remains unidentified. Do not infer the word stays zero at Event120 entry; do not identify bit0x40 as a key or speed mode.
+- Helpers 0x80016DFC/0x80016E1C use a mask lookup table, but no link to 0x80063AA8 is proven until their callers' pointer arguments are traced.
+- No game files/assets/code changed; docs only.
