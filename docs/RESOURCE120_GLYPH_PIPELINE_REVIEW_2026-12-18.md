@@ -1813,3 +1813,77 @@ This matches the reported sequence: the first screen row is moving out of the vi
 **User-reported input condition:** three explicit breaks, therefore four screen rows. **Estimated, not exact:** about 39–43 Russian glyphs per full row based on the proportional metric table and available horizontal span. The exact tested text/per-row glyph counts are not present in the Library reference ZIP, so the worked 19/40/40/40 distribution is explicitly illustrative.
 
 **Conclusion:** for full-width proportional Russian rows, the 70-packet ring can overwrite row2 during row3 and row4. The earlier conclusion that ring wrap only affects the initial speaker prefix was based on a short, different 81-token text and does not apply to the user's longer three-break test. This is the currently supported explanation for the reported upper-visible-row loss; no code patch has been made.
+
+
+## 2026-12-19 — Original EXE confirms scroll gate timing; atomic-scroll output uses different Resource-1 parameters
+
+This checkpoint re-reads the original executable extracted from the Library disc archive and compares the stored translated build artifacts. It separates the base parser/scroll routine from the two caller-supplied scroll constants in Resource-1.
+
+### 1. Original executable identity and unchanged parser code
+
+Extracted `SLPS_014.65` from the Library archive `Epica Stella (Japan).zip`:
+
+- Size: 346,112 bytes.
+- SHA-256: `c36a188db515e05cbd86a70b61e787276edfdbcc234e5783dffb7795ba24782a`, matching the previously established original EXE.
+- Re-disassembled the original functions at `0x800201D4`, `0x8001F1CC`, `0x800205A8`, and `0x80020734`.
+
+The Library's `SLPS_014(1).65_RU` has SHA-256 `09000f534bc18faf224dc3207a0f9e14a0a66a7ae87b8129d67e1e3935e1b33a`. It differs from the original in five byte positions, but the complete byte ranges for `0x800201D4`, `0x8001F1CC`, and `0x80020734` are identical. The EXE font/compatibility patch therefore does not alter this Event120 scroll/parser logic.
+
+### 2. Exact scroll-gate behavior in 0x800201D4
+
+The function reads distinct fields from the event record and the selected child row:
+
+- `event+0x0C`: vertical threshold;
+- `event+0x0E`: Y step per scroll update;
+- `event+0x10`: number of scroll updates;
+- `event+0x16`: remaining scroll-update counter;
+- `event+0x12`: glyph-packet cursor;
+- `child+0x0E`: saved text-pen Y;
+- `child+0x12`: child-layer Y displacement used by the renderer.
+
+At the start of the update, the routine compares signed `child+0x0E + child+0x12` with `event+0x0C`. When the sum exceeds the threshold, it initializes `event+0x16` from `event+0x10`.
+
+While the scroll counter is nonzero, one invocation subtracts `event+0x0E` from `child+0x12` and decrements `event+0x16`. If the counter remains nonzero, the function returns before calling the text parser: no new glyph is generated and the event packet cursor does not advance in that invocation. When the counter reaches zero, the routine clears `event+0x14` and continues through the normal text-parse path in the same invocation.
+
+For the original Event120 record-0 settings (threshold 66, step 2, count 8), the first seven invocations return without parsing; the eighth applies the last 2-pixel step, reaches -16 total Y displacement, and resumes parsing. This is a parser stall during the animated scroll, not a packet-ring reset or cursor movement.
+
+### 3. Atomic-scroll patch changes Resource-1 constants, not the EXE routine
+
+The Library's `EsVb_RU_FULL_BUILD_KIT_with_Event120_scroll_patch.zip` contains `tools/epica/patch_event120_atomic_scroll.py`. Its build workflow invokes that patch after EPICA repack and validation.
+
+The patch changes only these two 32-bit instruction words inside raw Resource-1:
+
+| Resource-1 offset | Original | Atomic-scroll |
+|---:|---|---|
+| `0x26A70` / VA `0x80092828` | `02 00 12 24` (`step=2`) | `10 00 12 24` (`step=16`) |
+| `0x26A80` / VA `0x80092838` | `08 00 15 24` (`count=8`) | `01 00 15 24` (`count=1`) |
+
+Ran the archived patch function in memory against the original EPICA container. It changed exactly two container bytes, at absolute offsets `0x4C270` and `0x4C280`; the original source file was not modified.
+
+The Library's stored `EPICA_TRANSLATED.BIN` (SHA-256 `c17c7aa1adae78fc3b9720dc418346e3de6b77595e1d6ebeffdaada577049ed9`) contains the atomic instruction values at both Resource-1 offsets. Its accompanying `BUILD_REPORT_RU.json` confirms those two instruction values and `event120_atomic_scroll.verified=true`, but also records `translated_records=0`. Thus this proves the state of that stored artifact, **not** that it was necessarily the exact binary used in the user's reported four-row test.
+
+With atomic parameters, the same EXE routine performs one 16-pixel displacement, decrements the counter from 1 to 0, and immediately continues parsing in that same invocation. The first glyph of row 4 can therefore be emitted during the invocation that performs the scroll. The eight no-parse calls described for the original constants do not apply to this atomic-scroll resource variant.
+
+### 4. Glyph-token and line-break accounting rechecked
+
+The parent normalizer in `0x800201D4` ends a text fragment on each custom two-byte marker pair `84 xx`. The CP932 parser `0x8001F1CC` sends that pair through one glyph-generation call to `0x8001EDF4`, so it contributes one packet-cursor increment, not two. The LF branch updates pen X/Y for the next text row and returns no glyph; CR/LF controls do not consume packet slots. The custom ordinary space is encoded as a marker pair and therefore does generate a glyph packet; raw ASCII space follows the pen-only path.
+
+The event packet cursor remains `event+0x12`; the renderer's vertical displacement remains `child+0x12`. The 70-packet ring is unchanged by the atomic-scroll patch. A scroll update changes the child's screen Y only; it does not change the ring's base, capacity, or cursor.
+
+### 5. Updated timing of the row-2 overwrite
+
+For block2, command `0A 01 02 00` selects event record 0. Setup allocates its child packet range `[0,70)`; resolver lifecycle helper `0x800205A8` preserves the event record's child ID, clears the child active count and Y displacement, restores its saved pen coordinates, and writes the `-1` first-use sentinel to `event+0x12`. The next parser invocation starts the message at packet base 0.
+
+Let `L1`, `L2`, and `L3` be the glyph-token counts in screen rows 1, 2, and 3. Row 2 glyph 1 is assigned packet slot `L1`; its first overwrite occurs at global glyph ordinal `L1+71), which is row-3 glyph `71-L2`. For an estimated Russian row length of 39–43 glyphs, the first row-2 glyph is therefore overwritten around row-3 glyph 28–32. By the end of row 3, the number of row-2 glyphs overwritten is `max(0, L2+L3-70)`; if both rows contain 39–43 glyphs, that is approximately 8–16 glyphs (10 at 40+40). Row 4 overwrites the remainder around its glyph `70-L3`, approximately glyph 27–31 for the same row-length range.
+
+The fourth row begins at pen Y=67 and crosses the threshold 66. Under original parameters, the eight-call animation delays row-4 glyph output until the scroll finishes. Under atomic parameters, the one-call 16-pixel shift and row-4 glyph output happen in the same parser invocation. In both cases, row 2 is moved from Y=35 to Y=19 and becomes the upper visible dialogue row; its first several packets may already have been replaced near the end of row 3, and row 4 then continues replacing the rest. The scroll timing changes, but the ring-overwrite arithmetic does not.
+
+### 6. Evidence boundary
+
+**Confirmed from original bytes/disassembly:** EXE identity; scroll threshold comparison; early return while the original multi-step counter remains nonzero; continuation into parsing on the last scroll step; exact original and atomic Resource-1 immediates; unchanged 70-packet cursor mechanism; one custom `84 xx` marker = one glyph packet; CR/LF = no glyph packet; block2 event-record-0 child range `[0,70)) and first-use cursor reset.
+
+**Confirmed only for the stored Library output:** `EPICA_TRANSLATED.BIN` has atomic-scroll constants and its report records zero translated entries. This does not identify the user's exact runtime EPICA.
+
+**Estimated:** 39–43 glyph tokens per full Russian row, based on the actual proportional advance table and the approximately 248-pixel pen budget. The exact full text and per-row token counts from the reported four-row run are not present in the Library reference files; the row-19/40/40/40 example remains illustrative.
+
+No game code, executable, EPICA, Resource120, translation, font, atlas, texture, or build-kit file was changed during this checkpoint.
