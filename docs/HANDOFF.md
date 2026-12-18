@@ -11103,3 +11103,14 @@ Find the matching SPRT for this actor-prefix image, but keep the message-panel s
 - Auxiliary upload helper 0x800775CC receives event index5; it routes any nonzero index to image VRAM X=0x39C / CLUT X=0x3A0, while index0 uses X=0x388 / CLUT X=0x380. This proves two-way auxiliary-image target selection, not shared SPRT child-ring ownership.
 - **Open:** record5+8 child-row assignment and record5+0x12 cursor initialization/persistence still depend on excluded helper 0x800205A8. Do not assume ring sharing from zero/nonzero image routing.
 - Technical details: docs/RESOURCE120_GLYPH_PIPELINE_REVIEW_2026-12-18.md. No patch.
+
+
+## 2026-12-18 handoff — exact packet cursor rule; record5 capacity not yet proven
+
+- Re-disassembled original EXE 0x800201D4 with correct 0x800-byte PS-X EXE header offset.
+- **Confirmed:** parser selects child row from event+8 via CTX+0x38 and 0x40-byte stride. If event+0x12 == -1, it initializes the cursor to child+0x02 and clears event+0x14/+0x16 (0x80020214–0x80020230).
+- After parsing, child+0x04 active count increases and saturates at child+0x06; event+0x12 advances by glyph count and wraps to child+0x02 at child+0x02+child+0x06 (0x800204B0–0x80020510).
+- **Field distinction:** event+0x12 is packet cursor; child+0x12 is vertical scroll displacement.
+- 70 capacity is only directly established for the two child rows allocated in 0x800927B8 at 0x80092814/0x8009289C. User's text block2 uses event-state record5 (script3 command at 0xAB); record5+8 child ID and selected row capacity remain Open because resolver uses excluded 0x800205A8 and 0x80020734. Resolver passes a0=60 to 0x80020734 for this block's prefix byte+1=0.
+- **Correction:** do not assume record5 uses capacity70; do not apply 81/82-over-70 arithmetic to the actual test until record5's child ID and child+6 are proven.
+- No patch or game asset modification.

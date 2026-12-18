@@ -543,3 +543,57 @@ For event record 5:
 The actual assignment of record5+0x08 and initial value of record5+0x12 still depend on the previously excluded helper 0x800205A8. Do not equate the second image target with a shared child row without independent proof. Keep 0x800205A8–0x8002077C closed.
 
 No game binary, overlay, Resource120, translation, font, atlas, build-kit file, or user asset was changed.
+
+
+## Exact packet-cursor initialization and wrap; capacity for event record 5 remains unknown
+
+The original PS-X EXE function 0x800201D4 was re-disassembled using the correct file mapping (load VA 0x80010000; file payload begins at 0x800). This section distinguishes event-object packet cursor fields from child-row scroll displacement fields.
+
+### Event object to child row
+
+At 0x800201FC–0x80020214:
+- It reads child-row index from event-object+0x08.
+- It computes child-row pointer as CTX+0x38+(event+0x08)*0x40.
+- It separately reads event-object+0x12 as the current glyph packet cursor.
+
+### First-use sentinel
+
+At 0x80020214–0x80020230:
+- If signed event-object+0x12 is -1, it loads child-row+0x02.
+- It clears event-object+0x14 and event-object+0x16.
+- It writes child-row+0x02 into event-object+0x12.
+
+Thus the first parser invocation after a caller sets event+0x12 to -1 starts at the selected child row's packet base. This does **not** by itself prove who sets the sentinel for record5; the resolver calls excluded helper 0x800205A8 before later parser use.
+
+### Active count and ring cursor advancement
+
+After CP932 parsing returns glyph count in a1:
+- 0x800204B0–0x800204D8 adds that count to child-row+0x04 and clamps the active SPRT count to child-row+0x06.
+- 0x800204DC–0x80020510 adds the parser glyph count to event-object+0x12.
+- It computes the end as child-row+0x02 + child-row+0x06.
+- If the incremented event cursor reaches or exceeds that end, it writes child-row+0x02 back to event-object+0x12.
+
+Important field distinction:
+- event-object+0x12 = glyph packet cursor;
+- child-row+0x02 = first packet index in the allocated range;
+- child-row+0x04 = active SPRT count;
+- child-row+0x06 = allocated packet capacity;
+- child-row+0x12 = vertical scroll displacement consumed by renderer 0x8001E880.
+
+The vertical scroll offset and packet cursor are therefore separate fields in separate objects.
+
+### Capacity boundary for the user's text block index 2
+
+The two initial Event120 child rows created in Resource-1 setup 0x800927B8 are each allocated with requested count 70 at calls 0x80092814 and 0x8009289C. That proves capacity 70 for those two rows.
+
+However, the user's text block index 2 is selected by command 0A 02 05 00, which addresses event-state record 5, not either initial event record 0 or 1. Its resolver path calls 0x800205A8 with event record 5, then reads record5+0x08 as child-row index and passes it to 0x80020734. The prefix's second byte is zero, so the 0x800942F8 callsite supplies a0=60 to 0x80020734. These callees remain within the excluded implementation range 0x800205A8–0x8002077C.
+
+Therefore:
+- packet cursor mechanics are confirmed;
+- capacity 70 is confirmed only for the two setup-allocated child rows;
+- selected child-row index and capacity for event record5 are still **Open**;
+- whether record5+0x12 is sentinel-reset at each command/message is also **Open**.
+
+Do not apply the 70-packet arithmetic to the user's record5 text until its child-row identity and child-row+0x06 capacity are proven. This correction supersedes any implication that all Event120 event-state records necessarily share the two initial 70-packet allocations.
+
+No game binary, overlay, Resource120, translation, font, atlas, build-kit file, or user asset was changed.

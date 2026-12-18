@@ -6639,3 +6639,13 @@ Reason: ADDIU sign-extends the low 16-bit immediate. Function prologues/epilogue
 - **Confirmed:** updater 0x80093CE4 reads interpreter+0x06, computes event record G+0x14AC+24*5, and passes it to 0x800201D4. Resolver 0x800942F8 stores selected text pointer at that record+0 and reads child ID at record+8.
 - **Confirmed auxiliary-image routing:** 0x800775CC receives event index5 and routes any nonzero index to the second VRAM image/CLUT target. This does not prove common child-row or cursor identity for all nonzero records.
 - **Open:** record5+8 and record5+0x12 initialization remain dependent on excluded helper 0x800205A8. No patch.
+
+
+## 2026-12-18 — parser packet cursor mechanics; event5 capacity boundary
+
+- Technical note updated: docs/RESOURCE120_GLYPH_PIPELINE_REVIEW_2026-12-18.md.
+- **Confirmed:** 0x800201D4 selects row via event+8. If event+0x12 is -1, initializes it from child+0x02 and clears event+0x14/+0x16. After parsing, active packet count child+0x04 saturates at child+0x06; event+0x12 advances by glyph count and wraps to child+0x02 when reaching child+0x02+child+0x06.
+- event+0x12 packet cursor is distinct from child+0x12 vertical-scroll displacement.
+- **Confirmed 70 capacity only:** the two child rows allocated by Event120 setup calls 0x80092814 and 0x8009289C request 70 records each.
+- **Open for user's actual block2:** script3 command 0A 02 05 00 selects event-state record5. Its child ID and capacity are not proven; resolver calls excluded 0x800205A8 and 0x80020734 before parser use. Do not assert this record has a 70-packet capacity yet.
+- No game files changed and no patch produced.
