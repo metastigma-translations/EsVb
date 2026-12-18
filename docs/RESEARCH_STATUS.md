@@ -6866,3 +6866,13 @@ Reason: ADDIU sign-extends the low 16-bit immediate. Function prologues/epilogue
 - **Derived with estimated row widths:** for row2/row3 of about39–43 glyphs, row2 begins to be overwritten around row3 glyph28–32; approximately8–16 row2 glyphs are replaced by row3 completion. Row4 replaces the remainder after scrolling row2 to the top visible position.
 - **Open:** exact user-tested four-row text/counts and identity of the precise runtime EPICA are absent from Library files. Do not report the estimates as exact runtime counts.
 - No executable, EPICA, Resource120, translation, font, atlas, texture, or build-kit file was modified; documentation only.
+
+
+## 2026-12-19 — Event120 renderer refresh precedes the next text-parser pass
+
+- **Confirmed from original runner call order:** the repeat loop calls 0x800929A0 (0x800763E0 then 0x80019CE8) before it calls 0x80093CE4, which calls 0x800201D4.
+- **Confirmed inside 0x80019CE8:** 0x8001E880 rebuilds active glyph SPRT copies and inserts OT primitives; 0x80012D80 dispatches the registered 0x8001EBDC glyph-upload callback; 0x80035250 enters the render-backend callback path. These steps precede the text updater in the same repeat iteration.
+- **Confirmed:** text parsing therefore changes glyph records after the current iteration's SPRT refresh/backend path. The next repeat iteration refreshes from the updated records and dispatches the queued glyph upload. A replaced ring slot becomes visible on that next refresh, not retroactively in the already-prepared iteration.
+- **Confirmed cadence bound:** the normal 0x80093CE4 branch calls 0x800201D4 once; the alternate branch at 0x80093E70–0x80093EC8 can call it up to four times before the next refresh.
+- **Derived:** normal-path ring reuse can make an old glyph disappear progressively one slot per render iteration. This fits the reported gradual loss while row2 packet slots are reused; the exact four-row string and active normal/multi-pass branch are still unavailable.
+- No game binary, EXE, Resource120, translation, font, atlas, texture, or build-kit file changed; docs only.
