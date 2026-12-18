@@ -2091,3 +2091,42 @@ The store at 0x80012CA8 is executed as the delay-slot instruction whether or not
 The separate masks table used by helpers 0x80016DFC and 0x80016E1C is not, by itself, evidence that those helpers modify 0x80063AA8; their callers and pointer arguments must be traced before making that link.
 
 This correction supersedes only the prior “no store found” wording. The state-3 parser cadence and the return-1 scroll-stall behavior remain unchanged. No game code or assets were modified; documentation only.
+
+## Correction — the 0x40 multi-pass condition is the first controller's Cross (X) button
+
+The startup zero-store correction is now extended through the controller-state producer. This identifies the user-input condition tested by the state-3 parser loop.
+
+### 1. Event120 refresh calls the controller-state decoder before the text tick
+
+Inside base-EXE function 0x80019CE8, Event120 calls 0x80012D80 each repeat iteration. In 0x80012D80:
+- The pad-state service calls 0x80013190 at 0x80012E50 with a0=0x80063990 and a1=0x80053558.
+- A second call at 0x80012E60 passes a0=0x800639B2 and a1=0x80053574.
+- The first pointer table begins with the address 0x80063AA8; the second begins at 0x80063AAA. The first is therefore the current 16-bit state word for controller port 0.
+- The same 0x80012D80 call completes before Event120 runner reaches text updater 0x80093CE4 in that repeat iteration.
+
+The 0x80013190 decoder reads the controller ID/type from its input structure. For the standard digital pad ID 0x41, the high nibble is4 and the digital-pad branch at 0x800131C4 is taken. It reads the two button bytes at input offsets +2/+3 and writes their active-high pressed state to the first pointer-table target at 0x80063AA8. In this branch, the old state is saved separately and the newly pressed transition bits are written through the next pointer-table entry at 0x80063AB6.
+
+### 2. Byte order identifies bit 0x40 as Cross, not D-pad Down
+
+At 0x800131D8–0x800131E8, the decoder forms the state word as:
+"~((input[2] << 8) | input[3])".
+
+The first digital-pad button data byte is the D-pad/Select byte; the second contains L2, R2, L1, R1, Triangle, Circle, Cross, Square. The original game's byte assembly puts the first byte in the high halfword and the second in the low halfword. This byte order is independently confirmed by the game's directional-input logic at 0x8001C1C0–0x8001C238: it tests 0x1000/0x2000/0x4000/0x8000 as the four D-pad directions, i.e. in the high byte of the stored state word.
+
+Consequently, bit0x40 in the low byte is bit6 of the second controller data byte: **Cross (X)**. The controller protocol reference lists the second digital-pad data byte as L2/R2/L1/R1/Triangle/Circle/Cross/Square and notes that button lines are active-low: https://www.gamesx.com/controldata/psxcont/psxcont.htm (controller data table, page3). The decoder's NOR operation converts that active-low wire state to the game's active-high pressed-bit convention.
+
+### 3. Meaning for Resource120 parsing
+
+The state-3 loop at 0x80093CE4 tests 0x80063AA8 & 0x40 before choosing parser cadence. Since Event120 calls the pad decoder earlier in the same repeat:
+- Cross/X not pressed: exactly one 0x800201D4 parser call per repeat iteration.
+- Cross/X pressed: up to four calls per repeat iteration, with the existing early exit when 0x800201D4 returns1 during scroll.
+
+Thus the multi-pass branch is a **Cross-button fast-text path**, not an unexplained engine flag and not a D-pad direction. With the atomic-scroll resource parameters, holding Cross can allow up to four glyph fragments to be parsed after the 16-pixel scroll step in one repeat; with the original 8-step parameters, each of the first seven scroll calls still returns1 and stops further parsing in that repeat.
+
+### 4. Evidence boundary
+
+**Confirmed from original EXE:** 0x80012D80 calls 0x80013190 with first-port state pointer table before 0x80093CE4; table entry0 points to 0x80063AA8; digital pad ID0x41 selects the active-low decode path; the code reverses the two button bytes into its 16-bit convention; 0x8001C1C0 uses the high byte for D-pad directions; state-3 parser tests low-byte bit0x40.
+
+**Confirmed protocol mapping:** the second digital-pad data byte's bit6 is Cross/X. **Conclusion:** global bit0x40 is the first controller's Cross/X pressed state.
+
+No game code or assets were changed; documentation only.
