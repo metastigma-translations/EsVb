@@ -6854,3 +6854,15 @@ Reason: ADDIU sign-extends the low 16-bit immediate. Function prologues/epilogue
 - The earlier 81-glyph four-row sample does not represent the user's reported full-width test and must not be used to rule out second-row ring overwrite.
 - Exact per-row user text/count is absent from the reference archive; the worked 19/40/40/40 distribution is a model, not an asserted runtime dump.
 - No game files/assets/code changed; docs-only update.
+
+
+## 2026-12-19 — Event120 scroll cadence verified against original binary; atomic variant distinguished
+
+- Re-extracted the original `SLPS_014.65` from the Library disc archive and verified SHA-256 `c36a188db515e05cbd86a70b61e787276edfdbcc234e5783dffb7795ba24782a`.
+- **Confirmed:** original Resource-1 sets scroll step=2 and count=8. In `0x800201D4`, each pending scroll call subtracts the step and decrements the count; while count remains nonzero, the updater returns before text parsing. The final step clears the counter and continues parsing in that same call.
+- **Confirmed:** the optional atomic-scroll patch changes only Resource-1 immediates at offsets `0x26A70` and `0x26A80` from 2/8 to 16/1. It does not modify the EXE parser or the 70-slot packet ring.
+- **Artifact check:** Library `EPICA_TRANSLATED.BIN` has 16/1 at these offsets; its accompanying report records the atomic patch as verified but `translated_records=0`. It is not proof of the exact EPICA used in the user's reported run.
+- **Confirmed:** one custom `84 xx` CP932 marker generates one glyph packet; CR/LF advances/resets the text pen but consumes no packet slot. Event cursor `event+0x12` and screen-Y displacement `child+0x12` are separate fields.
+- **Derived with estimated row widths:** for row2/row3 of about39–43 glyphs, row2 begins to be overwritten around row3 glyph28–32; approximately8–16 row2 glyphs are replaced by row3 completion. Row4 replaces the remainder after scrolling row2 to the top visible position.
+- **Open:** exact user-tested four-row text/counts and identity of the precise runtime EPICA are absent from Library files. Do not report the estimates as exact runtime counts.
+- No executable, EPICA, Resource120, translation, font, atlas, texture, or build-kit file was modified; documentation only.
