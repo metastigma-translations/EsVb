@@ -779,3 +779,90 @@ The following remain open and must be resolved before assigning the visible-row 
 Important correction: do not report the auxiliary overlap as a confirmed visible-row erasure. The address-range alias and active count4 are confirmed; the screen-space overwrite is inferred; the same-bucket duplicate insertion makes a cyclic OT a further conditional consequence that currently conflicts with the non-frozen user observation. This conflict is an explicit test criterion.
 
 No game binary, overlay, Resource120, translation, font, atlas, build-kit file, or user asset was changed.
+
+## Major correction — command arguments, actual block2 event record, and auxiliary packet ranges (2026-12-18)
+
+A re-read of the original Resource-1 opcode dispatcher, the original Resource120 bytes, and the base-EXE allocator disproves the preceding “record5 / four-packet alias” interpretation. This section supersedes those earlier statements; they remain in history only as retracted hypotheses.
+
+### Opcode 0x0A arguments are read after the opcode byte
+
+Resource-1 interpreter 0x80092E5C reads the opcode at the current script pointer, increments the pointer by one at 0x80092EA4, stores the advanced pointer at interpreter state+0x122C, then dispatches through the handler table at 0x8006C46C. Therefore the handler's current pointer references argument byte 0, not the opcode.
+
+Opcode-0x0A handler 0x80092F98 reads:
+- argument byte 0 at 0x80092FA0: actor selector;
+- argument byte 1 at 0x80093000: Resource120 text-block index;
+- signed argument byte 2 at 0x80093004: event-state index;
+- resolver call 0x80093008 → 0x800942F8 passes actor selector in a0, block index in a1, event-state index in a2.
+
+The event-state index is then copied from command byte 2 to interpreter state+0x06 through common continuation 0x80093CA4–0x80093CAC.
+
+### Actual scenario commands from the original Resource120
+
+Resource120's script-0 pointer is the BE16 word at file offset 0x04 (= 0x20). Its text-block offset table base is BE16 at file offset 0x02 (= 0x00E6). Text-block index 2 has relative offset 0x00BC and resolves to resource pointer 0x01A2, whose prefix is 00 00 01 and whose text is the Japanese message 帝国兵２… used for the user's translation.
+
+The command at scenario-0 resource offset 0x4C is:
+
+    0A 01 02 00
+
+Its correct interpretation is:
+
+| Field | Value | Meaning |
+|---|---:|---|
+| Opcode | 0x0A | resolve/display a text block |
+| argument 0 | 1 | actor selector 1 |
+| argument 1 | 2 | text-block index 2 |
+| argument 2 | 0 | event-state record 0 |
+
+Scenario-0 commands at offsets 0x48, 0x4C, 0x50, 0x54 are respectively 0A 00 01 00, 0A 01 02 00, 0A 00 03 00, 0A 00 04 00. All four use event-state index 0, not indices 1–4.
+
+The command at scenario-3 resource offset 0xAB is 0A 02 05 00; its interpretation is actor selector 2, text-block index 5, event-state index 0. It is not the command for block index 2 and does not select event-state record 5.
+
+**Retract:** every preceding statement identifying the user's block2 message as scenario-3 command 0A 02 05 00, event record 5, is wrong. The correct selection is scenario-0 command 0A 01 02 00, event record 0.
+
+### Event-state record 0 and its initial Event120 child allocation
+
+Event120 setup 0x800927B8 first calls helper 0x80081904 at 0x800927E0, then resets CTX packet-allocation cursor at 0x80092804:
+
+- 0x80092804: CTX+0x16 := 0.
+- 0x80092814: calls 0x8001FE88 with capacity 70 and CTX; return value is stored at event-state record0+0x08 at 0x80092820. Its packet-record base is zero because CTX+0x16 was reset immediately beforehand.
+- 0x8009289C: allocates the second Event120 child row with capacity 70. Its packet-record base is 70, following the first allocation.
+- The first event-state record is G+0x14AC; the opcode-0x0A resolver uses G + 0x14AC + 24*event_index. For the actual block2 command event_index is zero, so it selects exactly record0.
+
+The resolver calls excluded helper 0x800205A8 before the parser later reads record0+0x08. Its implementation remains intentionally unexamined under the standing boundary 0x800205A8–0x8002077C. Therefore the initial record0 child allocation (capacity 70, packet base 0) is confirmed, but any re-binding performed by that helper after each block resolution remains Open. Do not silently assume either that the helper preserves record0+0x08 or that it changes it.
+
+### Critical distinction: auxiliary rows occupy packet indices 250–261, not 0–11
+
+The alleged four-/twelve-packet overlap arose from confusing child-row IDs with the packet-record base stored inside each child row. A fresh disassembly of base-EXE helper 0x800193C0 and allocator 0x8001FE88 resolves this.
+
+The two auxiliary rows are created by 0x800193C0 after CTX initialization:
+
+- 0x800193D4 loads literal 250 into v0.
+- 0x800193F0 calls 0x8001FE88 with a0=4, a1=CTX; its delay slot 0x800193F4 stores v0=250 to CTX+0x16 **before the allocator executes**.
+- Allocator 0x8001FE88 copies CTX+0x16 to the new child row+0x02 at 0x8001FF14 and advances CTX+0x16 by capacity at 0x8001FF24. Thus auxiliary child row stored in G+0x146C has packet range **[250,254)**.
+- The second allocation at 0x80019408 uses a0=8 with CTX+0x16=254; the row ID is stored at G+0x146E at 0x80019410. Its packet range is **[254,262)**.
+- Event120 setup later resets CTX+0x16 to zero at 0x80092804, then allocates its rows at packet ranges **[0,70)** and **[70,140)**. Resetting the allocator cursor does not rewrite the already-created auxiliary child rows' stored packet bases.
+
+CTX+0x08 is initialized to 288 at 0x80019448; the draw-record array is allocated for 288 records, each 44 bytes. Therefore auxiliary packet indices 250–261 are within the shared draw-record allocation and are distinct from Event120's ranges 0–139.
+
+G+0x146C and G+0x146E hold child-row IDs (indices into the CTX+0x38 child descriptors); they are **not** packet-record base indices. The packet-record base is child-row+0x02. This distinction is essential when following 0x8001E880 into CTX+0x34.
+
+### Retraction of the auxiliary-row packet overwrite and OT-cycle candidates
+
+The auxiliary row at G+0x146C still parses the static string at 0x8007C134 into four active glyph records, and the state-50 updater can leave those four records active. The second auxiliary row at G+0x146E is set to zero active glyphs by its blank-string update. However, the active first auxiliary row references draw records 250–253, not 0–3. The second row's range is 254–261, not 4–11.
+
+Although 0x8001E880 may refresh the auxiliary child after Event120's rows, it addresses separate draw-record memory. Its later refresh cannot rewrite XY fields in Event120 packet records 0–3 or 0–11 through this alleged alias.
+
+The generic OT insertion helper 0x80033DA0 does not de-duplicate a packet if the same packet address is inserted twice. A duplicate insertion into the same OT can create a link cycle under the exact low-24-bit tag operation. However, this only matters if the exact same packet address is reused. The corrected packet ranges above do not overlap, so the proposed duplicate-insertion cycle between auxiliary row G+0x146C and Event120 row0 does **not** arise from this allocation path.
+
+**Retract:** the previous “four-packet auxiliary row overwrite”, “first 12 packet indices alias”, and conditional OT-cycle explanation based on auxiliary packet base 0 are false. They came from overlooking the CTX+0x16=250 delay-slot store at 0x800193F4. No auxiliary-row alias with Event120's first 70 packet records has been demonstrated.
+
+### Corrected remaining packet question
+
+The actual block2 command uses event-state record0, whose first setup allocation is 70 records at packet base0. The four-line Russian text has 81 glyph-producing characters in the user's test variant, so **if** record0+0x08 still selects that 70-record child and the packet cursor starts at its base for this text, 11 later glyphs will reuse packet records 0–10. This remains a strong, testable packet-ring candidate, but it is conditional on two unclosed fields:
+
+1. whether resolver helper 0x800205A8 preserves/reassigns record0+0x08 after block2 selection;
+2. whether it sets event record0+0x12=-1 (or otherwise resets the packet cursor) before the new message.
+
+The implementation 0x800205A8–0x8002077C remains closed. Continue using callers, dataflow outside that range, and independently confirmed scene/record state; do not infer its internals. No patch until the complete lifecycle and error check are done.
+
+No game binary, overlay, Resource120, translation, font, atlas, build-kit file, or user asset was changed.

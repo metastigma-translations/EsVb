@@ -6679,3 +6679,13 @@ Reason: ADDIU sign-extends the low 16-bit immediate. Function prologues/epilogue
 - Conditional consequence: if the target event5 child and auxiliary child146C both use packet base0 and are both active, the same P0–P3 addresses are inserted twice into one OT; the exact link operation creates a cycle. A toy simulation of the exact 24-bit link arithmetic reproduces the cycle.
 - Consistency boundary: such a cycle may prevent normal GPU linked-list DMA termination, whereas user reports the game still renders. Therefore this is not accepted as the final cause; one of the premise conditions or backend assumptions must be tested. Event5 child ID, aux active status in the precise scene, OT rebuild/removal and actual DMA traversal remain Open.
 - No game files changed and no patch produced.
+
+## 2026-12-18 — correction: Resource120 block2 is event record0; auxiliary packet alias/OT cycle withdrawn
+
+- Technical note updated: docs/RESOURCE120_GLYPH_PIPELINE_REVIEW_2026-12-18.md.
+- Opcode 0x0A reads args after the opcode. Scenario0+0x4C 0A 01 02 00 means actor1, text block2, event-state0. Scenario3+0xAB 0A 02 05 00 means actor2, text block5, event-state0. Earlier claim that block2 selects event record5 is retracted.
+- Actual block2 pointer is Resource120+0x1A2 (base table 0xE6 + relative offset 0xBC), prefix 00 00 01.
+- Event120 setup allocates record0's initial child row capacity70 at packet base0; second row capacity70 at base70.
+- **Critical allocator correction:** auxiliary rows created by 0x800193C0 have packet bases 250 and 254 because CTX+0x16=250 is written in delay slot 0x800193F4 before first allocation. Their ranges are [250,254) and [254,262), distinct from Event120 [0,70) and [70,140). CTX draw-record capacity is 288. Child-row IDs at G+146C/G+146E are not packet bases.
+- **Retract:** previously documented 4-/12-packet alias, inferred visible-prefix overwrite through auxiliary rows, and conditional OT-cycle consequence. These were based on overlooking the 250 cursor initialization.
+- **Open:** 0x800205A8 may alter record0+8 child assignment and/or record0+12 packet cursor; keep implementation range closed. Conditional 81-over-70 packet wrap remains to be verified against these post-resolver fields. No patch.

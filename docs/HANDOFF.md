@@ -11142,3 +11142,13 @@ Find the matching SPRT for this actor-prefix image, but keep the message-panel s
 - Therefore, if event5 text row base0 and auxiliary row G+0x146C base0/four active glyphs are both active in one refresh, packet pointers P0–P3 are reinserted into the same OT; applying the helper's exact tag operation creates a linked-list cycle.
 - This predicted cycle is more severe than simple missing letters and conflicts with the user's observed continued rendering unless one premise is false or backend behavior differs. Treat it as a consistency test, not the proven symptom cause.
 - Open: event5 child ID/base, auxiliary row active-list membership in exact scene, any OT rebuild/removal between passes, and DMA traversal behavior. No patch.
+
+## 2026-12-18 handoff — correct block2 command/event record; retract auxiliary packet alias and OT cycle
+
+- **Major command correction:** opcode handlers read arguments *after* the opcode byte. The actual Resource120 scenario-0 command for Japanese text block index 2 is at offset 0x4C: 0A 01 02 00 = actor1, text block2, event-state index0. The scenario-3 command at 0xAB, 0A 02 05 00, is actor2, text block5, event-state0. The four scenario-0 messages all use event-state0. Retract previous record5/block2 interpretation.
+- Text block2 resolves through base 0xE6 + relative offset 0xBC to Resource120 pointer 0x1A2, prefix 00 00 01.
+- Actual message path therefore selects event record0 at G+0x14AC. Event120 setup allocates its first 70-record row and stores its child ID in record0+8 at 0x80092820 after resetting CTX+0x16=0. Second row is capacity70 at packet base70.
+- **Auxiliary packet-base correction:** 0x800193C0 initializes CTX+0x16=250 in delay slot 0x800193F4 before allocating capacity4; row G+146C gets packet range [250,254). Second capacity8 row G+146E gets [254,262). Event120 later resets CTX+16=0 and allocates [0,70), [70,140). Child-row IDs G+146C/G+146E are not packet bases; bases are stored in child+2. CTX draw-record capacity is 288. Therefore the alleged 0–3 / 4–11 alias is false.
+- **Retract:** prior record5, “auxiliary first four overwrite Event120 first four”, “12-record alias”, and conditional OT-cycle explanations based on duplicate auxiliary packet addresses. The four aux glyphs remain at records250–253, outside Event120's first row.
+- **Open:** excluded helper 0x800205A8 may rebind record0+8 and/or initialize record0+12 after each block selection; do not open its implementation. If record0 remains on the 70-capacity row and cursor resets to base, the 81-glyph four-line test wraps 11 glyphs; both conditions still require evidence.
+- Full address-level correction: docs/RESOURCE120_GLYPH_PIPELINE_REVIEW_2026-12-18.md. No patch or game-file changes.
