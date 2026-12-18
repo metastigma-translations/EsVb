@@ -11407,3 +11407,16 @@ Find the matching SPRT for this actor-prefix image, but keep the message-panel s
 - Helpers 0x80016DFC/0x80016E1C use a mask table, but their callers and source pointer are not yet linked to 0x80063AA8.
 - No game files/assets/code changed; docs only.
 - **Next:** trace callers of 0x80016DFC and 0x80016E1C, especially the address passed in a0 and numeric argument passed in a1; also inspect the structured table at0x80053590 and the descriptor/source object that reaches those helpers. Determine whether it is generic flag handling or an input-state path before claiming any relationship to 0x80063AA8.
+
+
+## Correction — the state-3 four-pass path is triggered by holding Cross/X
+
+- Technical checkpoint 8e64c3204556ae147f8d79e570d811d7c9e93b3a identifies the controller-state producer; Research Status checkpoint 186d0f23992077db49797eb47d949f1a5d43a555 records the conclusion.
+- Event120 render wrapper calls 0x80012D80 every repeat before 0x80093CE4 text updater. Inside 0x80012D80, calls 0x80013190 with first-port state source 0x80063990 and pointer table 0x80053558; first pointer target is 0x80063AA8.
+- 0x80013190 decodes standard digital pad ID0x41 and stores active-high current pressed bits to 0x80063AA8. Its next table pointer 0x80063AB6 receives newly pressed transition bits.
+- The game's byte assembly at 0x800131D8 is ~((input[2]<<8)|input[3]); the D-pad is mapped into the high byte by 0x8001C1C0 using 0x1000/0x2000/0x4000/0x8000 as Up/Right/Down/Left. Therefore low-byte bit0x40 belongs to the second data byte.
+- Standard digital pad second button byte is L2/R2/L1/R1/Triangle/Circle/Cross/Square; bit6=Cross/X (source: https://www.gamesx.com/controldata/psxcont/psxcont.htm, controller data table page3; active-low physical lines, inverted by the game decoder).
+- **Conclusion:** 0x80093CE4's test of 0x80063AA8 & 0x40 is the Cross/X held condition on controller port0. Not a D-pad direction. No Cross => one parser pass/repeat; Cross held => up to four passes, with a scroll-in-progress return1 stopping early.
+- This identifies the user's control input behind the faster text cadence, without assuming the exact test run held it. The user has not yet stated which button condition was used in the screenshot run.
+- No game files/assets/code changed; docs only.
+- **Next:** quantify parser fragment sizes per pass and how many glyph packets are written when Cross is held. Inspect the 0x800201D4 normalizer stopping rules (single custom marker pair per call) and the fast-loop return contract, then calculate replacement rate per renderer refresh for Cross released vs held. Continue read-only.
