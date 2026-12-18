@@ -11247,3 +11247,13 @@ Find the matching SPRT for this actor-prefix image, but keep the message-panel s
 - Exact four line widths including bias: 118 / 121 / 82 / 156 px. Context right edge is320px; renderer wrap guard checks a full12px sprite cell, so no line can wrap horizontally.
 - The three explicit CRLF pairs therefore create exactly four rows; fourth row Y67 is the only threshold crossing (slot0 threshold66). One cycle shifts rows 19/35/51/67 to3/19/35/51.
 - User's loss of glyphs in the first still-visible dialogue row remains Open; no hidden fifth row accounts for it. No font/game files changed.
+
+## 2026-12-18 handoff — 0x80020734 placement args cross-checked against renderer
+
+- Base renderer 0x8001E880 directly reads child+0x10 and child+0x12, then adds them to each glyph packet's local X/Y at 0x8001E9E4–0x8001E9F8.
+- Independent Resource-1 auxiliary caller 0x80076814 calls 0x80020734 with (41,210), child ID G+0x146C and CTX; second auxiliary caller 0x800769DC passes X=0, computed Y. These are screen-placement-like values.
+- Event120 initial calls use (60,0); per-block resolver uses (20,0) if prefix byte1=1, else (60,0). For script0 blocks1–4: (20,0)→(60,0)→(20,0)→(20,0).
+- **Inferred:** 0x80020734 writes child+0x10/+0x12 as X/Y translation. It is not labelled Confirmed because the helper body remains excluded; the renderer consumer and independent coordinate caller are direct evidence.
+- For block2 X=60; widest line156 +60 +12px cell=228 <320, so no horizontal wrap.
+- Y=0 argument likely resets scroll translation between messages; exact store still inferred. This supersedes older blanket statement that no positive child+0x12 producer was found.
+- First-visible-dialogue-row loss remains Open. No patch.

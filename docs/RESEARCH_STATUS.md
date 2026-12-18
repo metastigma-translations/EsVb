@@ -6778,3 +6778,11 @@ Reason: ADDIU sign-extends the low 16-bit immediate. Function prologues/epilogue
 - **Confirmed line widths:** 118 / 121 / 82 / 156 px for the four user lines. Boundary is320px and wrap guard requires12px sprite cell, so no horizontal wrap can occur in this test.
 - Three explicit CRLF pairs produce exactly four rows; fourth line Y67 is the only vertical threshold crossing. Visible-row glyph loss remains unresolved; no patch.
 - No font BMP, metrics CSV or game data changed.
+
+## 2026-12-18 — child translation semantics narrowed by 0x80020734 caller/consumer
+
+- Technical doc updated: docs/RESOURCE120_GLYPH_PIPELINE_REVIEW_2026-12-18.md.
+- **Confirmed consumer:** 0x8001E880 reads child+0x10/+0x12 and adds them to every glyph packet's local X/Y before writing SPRT coordinates (0x8001E9E4–0x8001E9F8).
+- **Confirmed caller values:** auxiliary row G+0x146C is passed to 0x80020734 with a0=41,a1=210 (0x80076814); another aux row gets X=0 and computed Y. Event120 initial rows get (60,0); each block resolver gets (20,0) or (60,0) depending on prefix byte1.
+- **Inferred, not direct-store confirmed:** 0x80020734 sets child X/Y translation fields +0x10/+0x12. Its body remains within the excluded range. For block2, X=60 and Y=0; line width remains <=228 including full12px sprite cell, below 320.
+- This provides a likely per-message Y-scroll reset at resolver time. Exact helper store and first-visible dialogue-row erasure remain Open. No patch.

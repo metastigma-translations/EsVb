@@ -1343,3 +1343,49 @@ The 320-pixel right boundary is CTX+0x26. The glyph routine's automatic-wrap gua
 Consequently, the known 47-pixel vertical threshold is crossed only when the explicit fourth row begins at pen Y=67 (slot 0 initial Y=19 plus 3×16). One completed scroll cycle shifts the four row origins from 19/35/51/67 to 3/19/35/51. This does not by itself explain why glyphs disappear from the first still-visible dialogue row; that symptom remains Open and must be solved through packet/clip/refresh behavior, not by assuming an extra horizontal wrap.
 
 This is an analysis of the reference font pipeline and original code path. No font BMP, metrics CSV, EXE, ID5, or EPICA bytes were changed.
+
+## 0x80020734 first two arguments inferred as child-layer X/Y translation
+
+A caller/consumer cross-check substantially narrows the semantics of 0x80020734 without entering its excluded implementation body.
+
+### Consumer side: the renderer reads child+0x10/+0x12 as screen offsets
+
+In base EXE renderer/refresher 0x8001E880, after selecting a child record at CTX+0x38 + child_index*0x40:
+- 0x8001E960 reads child+0x02 (packet base).
+- 0x8001E964 reads child+0x04 (active count).
+- 0x8001E96C reads child+0x10 into t2.
+- 0x8001E970 reads child+0x12 into t1.
+- For each active 0x2C-byte glyph record, it adds t2 to the packet's local X and t1 to local Y before writing the selected SPRT copy at 0x8001E9E4–0x8001E9F8.
+
+Thus child+0x10/+0x12 are consumed as X/Y translations of all sprites in that child layer. The scroll updater's subtraction from child+0x12 changes the Y translation; it does not change the saved text-pen Y.
+
+### Caller-side cross-check: auxiliary row is explicitly placed at (41,210)
+
+Resource-1 helper 0x800763E0 configures auxiliary child G+0x146C:
+- 0x80076808 sets a0=41.
+- 0x8007680C sets a1=210.
+- 0x80076810 loads the child-row ID from state+0x146C.
+- 0x80076814 calls 0x80020734; delay slot passes a3=CTX=G+0x142C.
+
+The same function later configures the other auxiliary child at 0x800769DC with a0=0 and a1=(s2-12), plus its child ID and the same CTX. These values behave like screen X/Y placement, matching the fields consumed by 0x8001E880.
+
+### Event120 call values and inferred per-block placement
+
+The Event120 setup calls 0x80020734 for both slots with (a0,a1)=(60,0), at 0x8009285C and 0x800928D8.
+
+The block resolver 0x800942F8 calls the same helper after each text block has been selected:
+- If block prefix byte 1 is 1, arguments are (20,0).
+- Otherwise arguments are (60,0).
+- For scenario0 block sequence 1→2→3→4, the selected offsets are therefore (20,0) → (60,0) → (20,0) → (20,0).
+
+**Inferred:** the first two arguments of 0x80020734 set the child layer's X/Y translation fields (child+0x10/+0x12). This is strongly supported by the renderer's direct consumption of those exact fields and the independent (41,210) auxiliary placement caller. The implementation store instructions remain uninspected because 0x80020734 is inside the user-excluded range.
+
+### Implications and correction to prior open items
+
+- For block2, the message layer X translation is inferred as 60 px and Y translation is reset to 0.
+- The line-width check above remains safely within the 320-pixel clip: widest line 156 px plus X offset60 and one full 12-pixel sprite cell = 228 px, still <320. Therefore changing the block's X origin cannot introduce horizontal auto-wrap.
+- Reinitializing Y translation to zero on every block is a likely explanation for why vertical scroll displacement does not carry forward from preceding event-state0 messages. This is Inferred from the call signature/consumer, not proven by reading the hidden helper stores.
+- Earlier wording that the positive producer of child+0x12 had not been located is superseded: caller 0x80020734 receives explicit Y values (0 for Event120, 210 or a computed value for auxiliary rows) and the renderer consumes child+0x12 as Y translation. The exact write to child+0x12 remains inferred because the helper body is closed.
+- The visible first-dialogue-row glyph loss remains Open. The next step is compare the event child clip rectangle and sprite destinations before/after one scroll cycle, accounting for both the 60px X origin and the 0→-16 Y translation.
+
+No excluded implementation code, game binary, overlay, Resource120, translation, font, atlas, build-kit file, or user asset was changed.
