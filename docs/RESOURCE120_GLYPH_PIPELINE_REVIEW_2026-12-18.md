@@ -2384,3 +2384,49 @@ The packet overwrite is therefore already underway before row2 becomes the top v
 **Estimated/conditional:** row2/row3 lengths40–42 from the saved Russian corpus; L1=19 only if the speaker string remains the archived index2 speaker line. The user's exact four-row text is still unavailable.
 
 No game code or assets were changed; documentation only.
+
+## Current consolidated state — 2026-12-19 (supersedes earlier contradictory checkpoints)
+
+This is the current evidence summary for the user's reported Resource120 block2 test. Earlier dated checkpoints remain in the file as a research history; where they conflict with the statements below, the later corrections in this consolidated section control.
+
+### Confirmed
+
+1. **Actual command / row ownership.** Resource120 scenario0 command at offset0x4C is 0A 01 02 00: actor selector1, text block2, event-state record0. It is not event record5. Setup allocates record0's child packet range [0,70). Resolver lifecycle helper 0x800205A8 preserves that child ID, clears its active count and child Y translation, restores saved pen coordinates, and writes -1 to event+0x12. The parser's first-use path initializes event+0x12 from child+0x02, so the message begins at the row's packet base.
+
+2. **Ring and line controls.** event+0x12 is the glyph packet cursor; child+0x12 is the screen-Y translation. The first is advanced by the glyph count returned from 0x8001F1CC and wraps at child base+capacity70. CR/LF does not reset or advance it: LF resets penX and advances penY by16; CR is a non-glyph control. The custom Russian CP932 marker pair 84 xx produces exactly one glyph packet.
+
+3. **Vertical movement.** The four explicit rows begin at pen Y19/35/51/67. Row4 crosses the Event120 threshold66 and initiates the -16px layer shift. Original Resource-1 parameters step2/count8 produce seven scroll-only parser returns and a final eighth call that scrolls and resumes parsing. The atomic Resource-1 variant step16/count1 performs the shift and resumes parsing in one call. The renderer translates glyph SPRTs by child+0x12 but builds DR_AREA separately from child+0x18/+0x1C; the clip is not translated with the glyph layer. Exact internal clip stores of 0x8002077C remain closed.
+
+4. **Renderer timing and input cadence.** In each Event120 repeat, renderer refresh/backend path 0x80019CE8 runs before text updater 0x80093CE4. Newly changed packet records therefore become visible on the next renderer refresh. State3 parses one fragment per repeat with controller0 Cross/X released and up to four when Cross/X is held; a return1 during pending scroll stops the multi-pass loop. One custom 84 xx marker is one glyph per parse invocation.
+
+5. **Packet ownership / actor rows.** Event120 dialogue row0 is [0,70), row1 is [70,140); auxiliary rows are [250,254) and [254,262). Actor text rows allocated after the auxiliary reservations use packet bases >=262 until Event120 resets only CTX+0x16; earlier child descriptors keep their stored bases. Actor updater 0x80076AFC uses its own per-entry child IDs and does not write into the dialogue [0,70) records. Renderer child-list order and common OT insertion do not merge packet ranges.
+
+### Derived, not exact runtime counts
+
+The saved five-seed Russian corpus provides 4,271 counted glyph tokens. Weighted effective advance is 5.86px/glyph for its longer rows; 248px of pen budget therefore supports about40–42 glyphs in a typical full-width Russian row, depending on character mix. This is a corpus estimate, not the user's exact four-row text.
+
+For row2/row3 lengths L2/L3=40–42:
+- first row2 slot is replaced at row3 position71-L2 = glyph29–31;
+- row2 slots replaced by row3 completion = max(0,L2+L3-70) = about10–14;
+- row4 replaces the remaining row2 slots through local glyph70-L3 = glyph28–30.
+
+If row1 is the archived speaker line with19 glyph tokens, the first row2 overwrite is global glyph90. The user's exact speaker/text line counts are not present in the Library archive, so this is conditional, not a claimed runtime trace.
+
+### Explicit retractions / superseded hypotheses
+
+- **Event record5 / script3:** wrong command interpretation. Block2 is scenario0 offset0x4C, event record0; any record5/block2 conclusions are retracted.
+- **Auxiliary packet overlap / first-four-glyph overwrite / OT cycle:** false. Aux packet ranges start at250 and254, not0; both auxiliary rows have zero active glyphs during this Event120 instance. Their known paths do not overlap [0,70).
+- **Page double-buffer mismatch / stale SPRT copy:** false. The selector/page-offset mapping is intentional ping-pong rendering.
+- **43-entry atlas range queue overflow:** not the observed mechanism; Event120's per-render one-shot upload callback drains it before the backend submit.
+- **81-token four-line fixture:** not the user's reported full-width test. Its 11-packet prefix overwrite cannot be used to rule out row2 loss in the longer three-break test. The archived 82-token seed is a distinct three-row/two-break reference fixture only.
+- **Global 0x40 unknown / possible D-pad:** superseded. The bit is controller0 Cross/X held, decoded before the state3 text tick. Startup initially zeros the word, then the controller decoder updates it each repeat.
+- **Actor text sharing packet indices:** false for known child rows. Shared CTX/OT does not mean shared packet range; separate geometry overlap by an independently active sprite remains a separate Open question.
+
+### Still Open
+
+- The exact four-row translation and per-row token counts used in the user's reported run are absent from Library files. All inspected kit variants share the same old three-row index2 seed.
+- Whether Cross/X was held in that exact run is unknown; this affects the rate (up to1 vs up to4 glyph fragments per renderer interval), not the ring overwrite order.
+- Exact active actor/menu child rectangles in that runtime scene are unavailable. Geometric overlay by an independent sprite is not globally excluded, but no known actor child reuses the dialogue's [0,70) packet records.
+- 0x8002077C's internal mapping of caller-supplied rectangle arguments remains uninspected. Do not claim exact stored clip edges from the call alone.
+
+No game code, executable, overlay, EPICA, Resource120, translation, font, atlas, texture, or build-kit file was changed during this investigation. Only documentation checkpoints were committed.
