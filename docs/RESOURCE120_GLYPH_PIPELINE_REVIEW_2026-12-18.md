@@ -2273,3 +2273,57 @@ With original step2/count8 parameters, row4's first glyph is delayed until the e
 **Caller-side only:** record0 setup passes (0,19,320,221) to the still-closed 0x8002077C helper. Exact mapping of those four arguments into clip edges is not asserted here.
 
 No game code or assets were changed; documentation only.
+
+## 2026-12-19 — Active-child list traversal and OT insertion do not alias dialogue packet records
+
+The context allocator, child-list initializer, renderer traversal and ordering-table helper were re-disassembled together to check whether child ordering could itself redirect or overwrite the Event120 dialogue glyph records.
+
+### 1. Context child list is a mapping table, not a shared glyph ring
+
+At context setup, 0x8001E644:
+- reads the child-list capacity from CTX+0x06;
+- initializes the first byte of each 0x40-byte child-list entry to 0xFF (free marker);
+- clears the allocator manager's active-list serial counter at manager+0x10;
+- initializes child row descriptors and their draw-record pointers separately from the packet-record base values.
+
+Allocator 0x8001FE88 creates a child row in a free 0x40-byte descriptor slot. It stores that row's packet base at child+0x02, active glyph count0 at child+0x04, and its allocated capacity at child+0x06. Separately, it records the child-slot mapping in the active-list entry at +0x16 using manager+0x10 as the list-entry serial, increments that serial, and searches for the next free descriptor slot. The returned child ID identifies the child row descriptor; the packet base is a separate field inside that descriptor.
+
+### 2. Renderer scans active-list entries in reverse allocation order
+
+At 0x8001E880:
+- It reads the list capacity from CTX+0x06 and begins at entry index capacity-1.
+- For each list entry it reads the child-slot mapping from entry+0x16.
+- A mapping of -1 is skipped; otherwise the renderer resolves the child descriptor by that child ID.
+- It reads child+0x02 packet base, child+0x04 active glyph count, child+0x10/+0x12 screen translation and child+0x14 renderer state.
+- It updates the selected 0x14-byte SPRT copy only for the active glyph count; that count is capped by child+0x06 in parser 0x800201D4.
+- It then adds that child's DR_AREA and advances to the next active-list entry.
+
+Thus the renderer visits populated list entries in descending list-serial order. It does not derive packet indices from list position or from the numeric child ID; it always uses the resolved child descriptor's own packet base and active count.
+
+### 3. OT insertion prepends primitives but does not mutate their glyph data
+
+Helper 0x80033DA0 (used by 0x8001E880 for both SPRTs and DR_AREA) performs a standard ordering-table prepend:
+- It copies the current OT head's low24-bit address into the new primitive's low24-bit tag.
+- It writes the new primitive address into the OT head's low24-bit link.
+- It has no search, de-duplication, packet-index rewrite or child-row merge.
+
+All active child rows contribute to the same OT head passed to 0x8001E880. This can affect primitive ordering and, if two rows geometrically overlap, which sprite appears in front. It does not change the child packet records or make one row use another row's packet base.
+
+### 4. Packet-range consequence for the Event120 message
+
+For the selected block2 event record0:
+- dialogue child packet range is [0,70);
+- second Event120 child range is [70,140);
+- reserved auxiliary ranges are [250,254) and [254,262);
+- actor descriptor text allocations made after the two auxiliary reservations use packet bases from the next free index (262 or higher) until Event120 resets only CTX+0x16 to0;
+- resetting CTX+0x16 and allocating Event120 rows does not rewrite the stored packet base in those earlier actor child descriptors.
+
+Therefore the known child-list/renderer traversal cannot make those actor rows rewrite the dialogue's [0,70) records. They remain distinct child descriptors and distinct glyph packet ranges even though all are refreshed into one OT.
+
+### 5. Remaining visual-overlap boundary
+
+The OT prepend order means separately allocated actor/menu sprites could still visually cover a dialogue glyph if an independently active child has overlapping screen coordinates and clip. That would be a separate drawn primitive, not a rewrite of the dialogue's packet slot. The exact active actor descriptors and their screen rectangles in the user's particular scene are not established by this static audit, so global geometric overlay is not claimed to be excluded.
+
+**Conclusion:** child-list order and OT prepend semantics do not provide an alternative explanation for the dialogue ring's selective row2 packet replacement. They confirm that packet-range ownership is separate from renderer traversal order; possible unrelated sprite overlap remains a bounded, separate Open item.
+
+No game code or assets were changed; documentation only.
