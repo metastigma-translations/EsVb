@@ -6887,3 +6887,14 @@ Reason: ADDIU sign-extends the low 16-bit immediate. Function prologues/epilogue
 - **Confirmed:** 0x80076AFC is called once before Event120's repeat loop, then after the text tick each repeat. Its only 0x80020028 call is inside the actor-record state==1 branch; after its per-entry text processing, it sets state2. It has no second text-parser call in the rest of that function.
 - **Conclusion:** the known actor-text updater cannot overwrite Event120 record0's 70 dialogue packets through its own child rows; shared CTX does not mean shared packet indices. It can still submit independent UI glyph sprites; exact screen geometry/state of every actor descriptor in the user's scene remains Open.
 - No game files/assets/code changed; docs only.
+
+
+## 2026-12-19 — Exact state-3 parser invocation count and scroll-stall return
+
+- **Confirmed:** opcode 0A handler 0x80092F98 writes interpreter state code3; block2 command 0A 01 02 00 therefore enters the state-3 updater.
+- **Confirmed:** 0x80093CE4 tests bit0x40 of the global 16-bit word at 0x80063AA8. If clear, it calls 0x800201D4 exactly once. If set, it calls once and loops up to three more times (maximum four), exiting early when the parser returns1.
+- **Confirmed:** 0x800201D4 returns1 while the scroll counter remains nonzero, after one Y-step decrement and before any glyph parsing. When the final decrement reaches zero, it clears the scroll marker and continues into text parsing in that same call.
+- **Derived cadence:** original 2px/8-step mode consumes seven parser calls doing scroll only; the eighth does the final scroll step and parses. Atomic 16px/1-step mode scrolls and parses in one call. In bit0x40 multi-pass mode, the final scroll call may be followed by up to three extra parse calls in the same repeat.
+- **Visibility:** the text tick follows the current iteration's SPRT refresh; between one and four record changes become visible on the next renderer refresh. Total ring overwrite ordering does not change.
+- **Open:** bit0x40's writer/meaning is unknown; no direct absolute store to 0x80063AA8 was located in the original EXE or Resource-1. Do not label it as a particular key or speed mode.
+- No game files/assets/code changed; docs only.
