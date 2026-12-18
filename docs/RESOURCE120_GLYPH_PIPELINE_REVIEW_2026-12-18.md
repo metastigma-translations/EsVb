@@ -316,3 +316,58 @@ Resource-1's established runtime code base is `0x8006BDB8`. Under a simple linea
 **Retract:** the previous note's statement that the `0x80019CE8` render path is reached only once before the Event120 repeat loop is wrong. The correct path is `0x800926C8 loop → 0x800929A0 → 0x80019CE8` on each iteration. However, the conditional EBDC callback's runtime activation remains Open until C270/C276 ownership/value is resolved.
 
 No game binary, overlay, Resource120, translation, font, atlas, build-kit file, or user asset was changed.
+
+
+## Confirmed per-render one-shot flush of the glyph-upload range list
+
+The open question about how the 43-entry dirty-glyph list is drained during Event120 is now closed by a direct, same-path callback registration/dispatch chain. This is separate from the conditional callback pointer at `0x8006C270); no C270/C276 interpretation is needed for this path.
+
+### `0x8001E880` registers `0x8001EBDC` after rebuilding the child SPRTs
+
+At the tail of base-EXE function `0x8001E880`:
+
+- `0x8001EB20`: `lui a0,0x8002`.
+- `0x8001EB24`: `addiu a0,a0,0xEBDC`, so `a0=0x8001EBDC` (glyph dirty-range upload consumer).
+- `0x8001EB28`: loads the saved second incoming argument from `sp+0x45C`. The prologue saved incoming `a1` there at `0x8001E8B0); in Event120 this argument is `CTX=G+0x142C`.
+- `0x8001EB2C`: calls registration helper `0x80012F94`.
+- Delay slot `0x8001EB30`: sets `a2=0`.
+
+The helper `0x80012F94` uses the 4-entry queue at `0x80063A10), stride `0x0C). It finds a free descriptor (status at +8 equals zero), stores callback pointer at +0, data argument at +4, and status **1** because the supplied mode/flags argument `a2=0`. The nonzero status is the one-shot/active bit.
+
+This registration is at the common tail of `0x8001E880`, after it has traversed the active child records and generated their selected-buffer SPRT/DR_AREA packets. It is not a per-glyph producer; it schedules one atlas upload for the current text context after the child refresh.
+
+### Event120 dispatches that one-shot entry immediately
+
+The base EXE function `0x80019CE8` receives Event120's shared context and performs:
+
+1. `0x80019D2C`: `jal 0x8001E880`, with `a1=G+0x142C` in the delay slot.
+2. `0x80019D34`: `jal 0x80014A98`.
+3. `0x80019D3C`: `jal 0x80012D80`.
+4. `0x80019D44`: `jal 0x80035250` (renderer/backend submission).
+
+Inside `0x80012D80`, `0x80012DEC` loads `a0=0x80063A10`; `0x80012DF0` calls dispatcher `0x80012E94). The dispatcher iterates four descriptors at 0x0C-byte stride:
+
+- If descriptor status bit 0 is set, it loads the function pointer at +0 and data at +4 and invokes the function through `jalr` (`0x80012ECC–0x80012ED8`).
+- It then tests status bit 1. If bit 1 is clear, it writes zero to descriptor+8 (`0x80012EDC–0x80012EF0`), removing the one-shot entry.
+
+For the registration made by `0x8001E880`, status is 1, so the dispatcher calls `0x8001EBDC(CTX)` exactly once and then clears the descriptor. This occurs before `0x80035250` submits the renderer work.
+
+### Event120 repeats this path every script-loop iteration
+
+Resource-1 runner `0x800926C8` calls `0x800929A0` at `0x8009272C` inside the repeat loop. `0x800929A0` calls base `0x80019CE8` at `0x800929B0`. Therefore the sequence above runs on each Event120 loop iteration, not only once at initialization.
+
+The dirty-range manager consumer `0x8001EBDC` then processes the `{start,count}` ranges and resets manager+`0x14` at `0x8001ED24–0x8001ED30`. The list is thus drained at the render refresh before the GPU backend submission.
+
+### Corrected conclusion — 43-entry upload list is not the observed overflow source
+
+**Confirmed:** each Event120 render refresh schedules the atlas uploader with the same CTX; the immediately following Event120 service dispatch executes this one-shot callback and clears the dirty-range list before backend submission. The 43-entry list does not accumulate the 84 parser fragments across the whole message or across multiple loop iterations.
+
+**Retraction:** the preceding hypothesis that the four-line string necessarily writes past the 43-entry list because it has 84 parser fragments is false. It ignored the one-shot callback dispatch performed in the same `0x80019CE8` render path. The earlier conditional callback path through `0x80031690` and globals `0x8006C270/0x8006C276` is separate and not needed to explain the regular flush.
+
+**Remaining bound:** a single interval between successive `0x8001E880 → 0x80012F94 → 0x80012D80 → 0x80012E94` flushes could still overflow if more than 43 dirty ranges are produced before the next renderer refresh, but the normal Event120 script updater's four-call bound and the actor wrapper's own per-call flush make that a separate, much narrower question. No evidence currently shows 44+ producer calls in one interval.
+
+### Implication for the visible-row symptom
+
+The dirty-range list overflow should no longer be pursued as the primary explanation for disappearing visible-row glyphs. The independent 70-SPRT child ring remains a live candidate: the user's four-line string contains 81 glyph-producing characters, exceeding its 70 records by 11. The unresolved issue is which packet indices are occupied before this message, whether each new text-block command resets or preserves the cursor, and how the wrap interacts with the scroll displacement and still-visible line. Continue on that packet-lifecycle question; do not patch yet.
+
+No game binary, overlay, Resource120, translation, font, atlas, build-kit file, or user asset was changed.

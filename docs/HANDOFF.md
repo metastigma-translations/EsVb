@@ -11064,3 +11064,13 @@ Find the matching SPRT for this actor-prefix image, but keep the message-panel s
 - **Open mapping blocker:** Resource-1's known runtime base `0x8006BDB8` would place C270/C276 at file offsets 0x4B8/0x4BE, which are bytes in the original Resource-1 debug string area, not a valid pointer/mode pair. Do not claim callback active until the actual owner/relocation/overlay lifetime or runtime overwrite is found.
 - `0x80012D80 → 0x80012E94` also runs per iteration and dispatches a separate four-slot callback list; its registrations still need classification.
 - Technical correction/details: `docs/RESOURCE120_GLYPH_PIPELINE_REVIEW_2026-12-18.md`. No patch.
+
+
+## 2026-12-18 handoff — dirty-glyph list is flushed on every Event120 render pass
+
+- **Confirmed new chain:** `0x8001E880` registers callback `0x8001EBDC` at `0x8001EB2C) via `0x80012F94`; its delay slot passes flags `a2=0`, and its saved `a1` is the current Event120 CTX `G+0x142C`.
+- `0x80012F94` places callback/data/status=1 into a free descriptor in the four-slot one-shot list at `0x80063A10) (0x0C stride).
+- Event120 loop calls `0x800929A0 → 0x80019CE8` each iteration. `0x80019CE8` calls `0x8001E880`, then `0x80012D80`; the latter calls `0x80012E94` at `0x80012DF0` with that same list. Dispatcher calls entries whose status bit0 is set and clears status if bit1 is clear. So it executes `0x8001EBDC(CTX)` once and clears the one-shot entry before `0x80035250) backend submission.
+- **Retraction:** dirty-glyph list's 43-entry physical capacity is confirmed, but the claim that the full 84 parser fragments necessarily overflow it is false: the Event120 render path drains it every loop iteration. No 44+ producer burst between successive drains has been found.
+- Therefore return focus to the independent 70-SPRT child ring and exact cursor state across consecutive Resource120 text-index commands; do not patch until complete lifecycle and error-checking is finished.
+- Full details/retraction: `docs/RESOURCE120_GLYPH_PIPELINE_REVIEW_2026-12-18.md`. No game files/assets modified.

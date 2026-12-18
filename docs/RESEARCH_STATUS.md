@@ -6603,3 +6603,12 @@ Reason: ADDIU sign-extends the low 16-bit immediate. Function prologues/epilogue
 - **Conditional flush candidate:** `0x80031690` invokes callback `[0x8006C270]` with `0x8001EBDC` when `byte[0x8006C276] >= 2). Runtime activation is unresolved because these addresses overlap Resource-1 text bytes under the current linear overlay mapping. Do not call this an active flush until the owner/mapping is resolved.
 - Separate per-iteration callback dispatcher `0x80012D80 → 0x80012E94` remains to be mapped.
 - No game files/assets modified; no patch produced.
+
+
+## 2026-12-18 — confirmed per-render one-shot flush; retract 43-entry message overflow hypothesis
+
+- Technical note updated: `docs/RESOURCE120_GLYPH_PIPELINE_REVIEW_2026-12-18.md`.
+- **Confirmed:** `0x8001E880` registers `0x8001EBDC` as one-shot callback via `0x80012F94` at `0x8001EB2C`; passes the saved CTX argument and flags 0. Registration stores status=1 in one of four 0x0C-byte descriptors at `0x80063A10`.
+- **Confirmed:** each Event120 loop iteration calls `0x800929A0 → 0x80019CE8`; after `0x8001E880`, `0x80019CE8` calls `0x80012D80), which dispatches `0x80063A10` through `0x80012E94`. Dispatcher invokes status-bit0 callbacks, then clears status when bit1 is absent. Thus `0x8001EBDC(CTX)` drains the dirty glyph list before renderer backend submission.
+- **Retract:** 84 parser fragments do not necessarily overflow the 43-entry queue; it is drained on each Event120 render iteration. A 44+ producer burst between successive drains is not shown.
+- Focus returns to the independent 70-SPRT ring and exact cursor reset/persistence across consecutive Resource120 commands. No game files changed and no patch produced.
