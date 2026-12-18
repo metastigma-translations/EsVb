@@ -6770,3 +6770,11 @@ Reason: ADDIU sign-extends the low 16-bit immediate. Function prologues/epilogue
 - **Confirmed teardown:** 0x800926C8 calls 0x80092944 on exit; cleanup calls 0x800205A8 for both Event120 records, then calls 0x800205E0 on saved child IDs G+0x14B4/G+0x14CC to release rows.
 - **Open:** helper effect on event+8 and event+0x12, child active count, pen/scroll and packet contents; semantics of size arg20/60. Keep helper body excluded. Visible-dialogue-row erasure remains unresolved; no patch.
 - No game files/assets modified.
+
+## 2026-12-18 — actual four-line text width excludes horizontal auto-wrap
+
+- Technical doc updated: docs/RESOURCE120_GLYPH_PIPELINE_REVIEW_2026-12-18.md.
+- Reference ZIP's normal build passes RU_CP932_88_metrics.csv to apply_ru_font.py, which writes the 88 advances into ID5 and preserves the original 280 Latin metrics. ASCII '2' uses the original ID5 metric12; custom space/colon use2; game CTX+0x2A bias adds1 per glyph.
+- **Confirmed line widths:** 118 / 121 / 82 / 156 px for the four user lines. Boundary is320px and wrap guard requires12px sprite cell, so no horizontal wrap can occur in this test.
+- Three explicit CRLF pairs produce exactly four rows; fourth line Y67 is the only vertical threshold crossing. Visible-row glyph loss remains unresolved; no patch.
+- No font BMP, metrics CSV or game data changed.

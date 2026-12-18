@@ -1310,3 +1310,36 @@ This establishes a clear caller-side life sequence: setup hook → repeated bloc
 The hidden implementation remains closed under the user's boundary. The first-visible-dialogue-row glyph loss remains unresolved; no packet-capacity or scroll patch is authorized yet.
 
 No game binary, overlay, Resource120, translation, font, atlas, build-kit file, or user asset was changed.
+
+## Four-line Russian text width independently verified against the reference kit's actual font pipeline
+
+The possible horizontal-auto-wrap explanation for this exact user test was checked against the real metric inputs and output path in the authoritative Library ZIP, not against a guessed average glyph width.
+
+### Metric source is part of the actual build path
+
+- The reference ZIP's workflow_two_bat.py build command passes tools/font/RU_CP932_88_metrics.csv to tools/font/apply_ru_font.py (the font overlay stage at workflow source line 675).
+- apply_ru_font.py loads exactly 88 rows: 66 Cyrillic character advances plus 22 custom marker aliases. It validates each metric as an unsigned byte and writes Cyrillic advances into the ID5 table.
+- The patcher preserves ID5's original 280 Latin advance bytes at old offset 0xCD64 and relocates/extends the table to 752 entries at new offset 0xD418. Untouched Latin entries remain from the original ID5.
+- The original ID5 advance for ASCII digit '2' (lookup index 0x32) is 12 px. The custom-marker table has space=2 px and colon=2 px.
+- Context initializer 0x8001942C sets CTX+0x2A=1; the original glyph routine adds this one-pixel bias to each glyph advance. The line-wrap guard separately protects a full 12-pixel SPRT cell.
+
+### Exact line widths for the four-line user test
+
+Using the reference ZIP's 88-row metrics, the original ID5 Latin advance for digit2, and the confirmed +1 context bias on each glyph:
+
+| Line | Base metric sum | Glyph count | +1 per glyph | Runtime pen width |
+|---|---:|---:|---:|---:|
+| Имперский солдат 2: | 99 | 19 | 19 | **118 px** |
+| Похоже, в этой деревне | 99 | 22 | 22 | **121 px** |
+| из Нейро-мехов | 68 | 14 | 14 | **82 px** |
+| есть только эти две машины | 130 | 26 | 26 | **156 px** |
+
+The 320-pixel right boundary is CTX+0x26. The glyph routine's automatic-wrap guard checks whether the next full 12-pixel sprite cell fits; even the widest row ends at 156 px, so its following 12-pixel cell remains far inside the 320-pixel boundary.
+
+### Conclusion for the scroll investigation
+
+**Confirmed for this exact four-line test:** the Russian text does not horizontally wrap at the 320-pixel boundary. All four lines are explicit text rows supplied by the three CRLF pairs. There is no hidden fifth row caused by the end-of-line width guard.
+
+Consequently, the known 47-pixel vertical threshold is crossed only when the explicit fourth row begins at pen Y=67 (slot 0 initial Y=19 plus 3×16). One completed scroll cycle shifts the four row origins from 19/35/51/67 to 3/19/35/51. This does not by itself explain why glyphs disappear from the first still-visible dialogue row; that symptom remains Open and must be solved through packet/clip/refresh behavior, not by assuming an extra horizontal wrap.
+
+This is an analysis of the reference font pipeline and original code path. No font BMP, metrics CSV, EXE, ID5, or EPICA bytes were changed.

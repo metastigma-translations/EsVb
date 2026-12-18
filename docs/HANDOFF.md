@@ -11239,3 +11239,11 @@ Find the matching SPRT for this actor-prefix image, but keep the message-panel s
 - Cleanup 0x80092944, called from 0x800926C8 on exit, calls 0x800205A8 for both records at 0x8009295C/0x80092964, then frees saved child IDs via 0x800205E0 at 0x80092974/0x80092980.
 - **Open:** hidden helper's effect on event+8, event+0x12 cursor, child active count, pen/scroll and packet state remains unknown. Do not infer reset/preserve. 0x80020734 argument20/60 semantic unit also Open.
 - Details: docs/RESOURCE120_GLYPH_PIPELINE_REVIEW_2026-12-18.md. No patch/game change.
+
+## 2026-12-18 handoff — horizontal-wrap hypothesis excluded for the four-line test
+
+- Verified the actual reference-kit build path: workflow_two_bat.py passes RU_CP932_88_metrics.csv to apply_ru_font.py; the patcher installs the 66 Cyrillic advances + 22 marker alias advances into ID5 while preserving the original 280 Latin advance bytes.
+- Original ID5 ASCII digit '2' advance at lookup0x32 is 12px; custom space and colon are 2px each. Runtime CTX+0x2A bias is +1 per glyph.
+- Exact four line widths including bias: 118 / 121 / 82 / 156 px. Context right edge is320px; renderer wrap guard checks a full12px sprite cell, so no line can wrap horizontally.
+- The three explicit CRLF pairs therefore create exactly four rows; fourth row Y67 is the only threshold crossing (slot0 threshold66). One cycle shifts rows 19/35/51/67 to3/19/35/51.
+- User's loss of glyphs in the first still-visible dialogue row remains Open; no hidden fifth row accounts for it. No font/game files changed.
