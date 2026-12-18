@@ -278,3 +278,41 @@ Across the correctly mapped base EXE and known code overlays Resource0–3, the 
 This still does not exclude a bulk copy/indirect write through a computed destination, hardware/input update, callback, or an executable payload loaded from an unclassified resource. The producer for the high flag bits remains Open. Next trace the global initialization/copy helpers called by the startup routine around `0x80012C00`, then test whether the Event120 scenario or state dispatch writes these flags through generic state/variable helpers.
 
 No game binary, overlay, resource, seed, translation, font, atlas, BMP, metrics or build-kit file was changed.
+
+
+## Correction — the Event120 render/dispatch wrapper runs on every repeat iteration
+
+A complete instruction-level re-read of Resource-1 runner `0x800926C8` corrects the earlier statement that `0x80019CE8` is only called once before the repeating loop.
+
+### Exact repeat-loop call order
+
+Resource-1 code, runtime base `0x8006BDB8`:
+
+- `0x8009272C`: `jal 0x800929A0` — this instruction is inside the loop body, before the state update and command interpreter.
+- `0x800929A0` calls `0x800763E0` at `0x800929A8`, then calls base-EXE `0x80019CE8` at `0x800929B0`.
+- The Event120 loop returns to `0x8009272C` through the jump at `0x80092774`; therefore `0x800929A0 → 0x80019CE8` is reached on **every repeat iteration**, not only once at startup.
+
+Base EXE `0x80019CE8` (PS-X EXE load VA `0x80010000), direct sequence:
+
+| Address | Callee / action |
+|---|---|
+| `0x80019D2C` | `0x8001E880(a0=renderer+4+8, a1=G+0x142C)` — rebuild/refresh selected CTX child packets and callbacks |
+| `0x80019D34` | `0x80014A98` |
+| `0x80019D3C` | `0x80012D80` |
+| `0x80019D44` | `0x80035250(renderer)` |
+| `0x80019D4C` | `0x80013AC4(0)` |
+
+### Conditional glyph-upload callback from the same per-iteration path
+
+- `0x80035250` calls `0x80031690` at `0x8003525C` with `renderer+0x10`.
+- `0x80031690` reads byte `0x8006C276` at `0x80031694`. If it is at least 2, the function loads a callback pointer from `0x8006C270` at `0x800316BC` and invokes it at `0x800316C4` with `a0=0x8001EBDC` and `a1=renderer+0x10`.
+- Thus, **if** the mode byte is >=2 and the pointer slot is a valid callback, Event120's per-iteration render pass reaches the glyph-upload consumer `0x8001EBDC`. This is a stronger flush candidate than the actor-only or script-opcode paths because its caller is unconditional in each Event120 iteration and only the callback dispatch itself is conditional.
+- Separately, `0x80012D80` also runs each iteration and invokes the four-slot callback dispatcher `0x80012E94` at `0x80012DF0`; its registrations/arguments remain a separate callback family.
+
+### Critical ownership/mapping issue remains Open
+
+Resource-1's established runtime code base is `0x8006BDB8`. Under a simple linear file-to-memory mapping, global addresses `0x8006C270) and `0x8006C276` fall at Resource-1 file offsets `0x4B8) and `0x4BE`, where the original extracted bytes are part of the text sequence `83 43 83 93 83 67 00 00 49 4E 44 45 58...` (“...INDEX...”). Those bytes would decode as `0x00006783` for the callback pointer and `0x44` for the mode byte, which is not a plausible callable function pointer. This is an unresolved memory ownership / overlay mapping collision, not proof that the callback runs or fails. The actual runtime owner, relocation, overlay lifetime, or overwritten state for C270/C276 must be established before treating the indirect call as active.
+
+**Retract:** the previous note's statement that the `0x80019CE8` render path is reached only once before the Event120 repeat loop is wrong. The correct path is `0x800926C8 loop → 0x800929A0 → 0x80019CE8` on each iteration. However, the conditional EBDC callback's runtime activation remains Open until C270/C276 ownership/value is resolved.
+
+No game binary, overlay, Resource120, translation, font, atlas, build-kit file, or user asset was changed.

@@ -11054,3 +11054,13 @@ Find the matching SPRT for this actor-prefix image, but keep the message-panel s
 - Resource3 `0x80071A84/0x80071A98` remains a temporary mask/restore of `0x80063AA8` around `0x80070DBC`, not a persistent setter.
 - Other instruction-shaped hits in Resource28 and raw resources 505/539/543 lack proven base-register provenance and are not executable/code references; they remain data coincidences, not setters.
 - **Open:** bulk copies/indirect/computed writes, input state, callbacks, and any unclassified executable resource are not excluded. Next inspect startup helper/copy paths at `0x80012C00`, then the scenario interpreter's generic state-write commands. No patch.
+
+
+## 2026-12-18 handoff — Event120 per-iteration render path corrected
+
+- **Correction to prior queue-lifecycle note:** Resource-1 `0x800926C8` calls `0x800929A0` at `0x8009272C) inside its repeat loop; `0x800929A0` calls `0x80019CE8` at `0x800929B0`. It therefore executes on every repeat iteration, not once before the loop.
+- Base EXE `0x80019CE8` calls `0x8001E880` with CTX `G+0x142C`, then `0x80014A98`, `0x80012D80`, `0x80035250), and `0x80013AC4`.
+- `0x80035250 → 0x80031690`; `0x80031690` conditionally calls callback pointer `0x8006C270` with `a0=0x8001EBDC` when `byte[0x8006C276] >= 2). This is a per-Event120-iteration potential glyph-upload flush.
+- **Open mapping blocker:** Resource-1's known runtime base `0x8006BDB8` would place C270/C276 at file offsets 0x4B8/0x4BE, which are bytes in the original Resource-1 debug string area, not a valid pointer/mode pair. Do not claim callback active until the actual owner/relocation/overlay lifetime or runtime overwrite is found.
+- `0x80012D80 → 0x80012E94` also runs per iteration and dispatches a separate four-slot callback list; its registrations still need classification.
+- Technical correction/details: `docs/RESOURCE120_GLYPH_PIPELINE_REVIEW_2026-12-18.md`. No patch.

@@ -6593,3 +6593,13 @@ Reason: ADDIU sign-extends the low 16-bit immediate. Function prologues/epilogue
 - Expanded aligned scan to all 702 extracted resources. Correct PS-X EXE payload mapping includes file offset `0x800`; only persistent direct stores to absolute `0x80063AB6` and `0x80063AA8` in the EXE are startup clears at `0x80012C9C` and `0x80012CA8`.
 - Resource3 stores at `0x80071A84/0x80071A98` are the already-confirmed temporary mask/restore. Instruction-shaped hits in Resource28 and data banks 505/539/543 have no proven executable base-register/control-flow provenance; they are not accepted as setters.
 - **Open:** computed-destination/bulk-copy/input/callback writes remain unexcluded. Next inspect startup memory-copy helpers called near `0x80012C00` and generic scenario commands that may change state flags. No game files changed and no patch produced.
+
+
+## 2026-12-18 — correction: Event120 invokes the main render wrapper every repeat
+
+- Updated technical note: `docs/RESOURCE120_GLYPH_PIPELINE_REVIEW_2026-12-18.md`.
+- **Confirmed:** Event120 repeat loop at `0x8009272C` calls `0x800929A0` on every iteration; `0x800929A0` calls `0x80019CE8` at `0x800929B0`. The earlier statement that this path ran only once before the loop is retracted.
+- Base `0x80019CE8` refreshes CTX packets/callbacks via `0x8001E880`, then invokes `0x80012D80` and `0x80035250 → 0x80031690`.
+- **Conditional flush candidate:** `0x80031690` invokes callback `[0x8006C270]` with `0x8001EBDC` when `byte[0x8006C276] >= 2). Runtime activation is unresolved because these addresses overlap Resource-1 text bytes under the current linear overlay mapping. Do not call this an active flush until the owner/mapping is resolved.
+- Separate per-iteration callback dispatcher `0x80012D80 → 0x80012E94` remains to be mapped.
+- No game files/assets modified; no patch produced.
