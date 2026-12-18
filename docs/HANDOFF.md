@@ -11383,3 +11383,16 @@ Find the matching SPRT for this actor-prefix image, but keep the message-panel s
 - **Open:** which actor descriptors are actually active in the opening scene and whether any separate actor sprites geometrically overlay the dialogue clip. No evidence currently shows them reusing the dialogue's [0,70) packets.
 - No game files/assets/code changed; docs only.
 - **Next:** inspect text tick state/fast-mode selector and exact per-call parse count in 0x80093CE4, then compute how the four-row user's line-token distribution maps to ring slots across the renderer cadence. Keep the actual test string unknown and preserve the estimated 39–43 glyphs/row bound.
+
+
+## 2026-12-19 handoff — exact Resource120 state-3 parser cadence mapped
+
+- Technical checkpoint e1225d0da421470e9b4c3a6366522829998023fe records the re-disassembly; Research Status checkpoint a0d1282e80ab0d49b47dde774abab5587cf08a63 is also committed.
+- Resource-1 opcode handler 0x80092F98 writes message state3 to interpreter+0x04. Scenario-0 block2 command 0A 01 02 00 therefore reaches the state3 branch of 0x80093CE4.
+- In 0x80093CE4, 0x80063AA8 bit0x40 clear => exactly one 0x800201D4 call. Bit set => one call plus a loop for at most three more, max four, breaking when the parser returns1.
+- Original 0x800201D4 return1 is specific to the scroll-in-progress path: it subtracts one step from child+0x12, decrements event+0x16, and returns before parsing while the counter remains nonzero. On the final decrement to zero it clears event+0x14 and continues into normal parse in the same call.
+- Original 2px/8-step cadence therefore produces seven no-glyph scroll calls, then final scroll+parse on the eighth. Atomic 16px/1-step does the same scroll+parse in one call. In global bit0x40 multi-pass mode, the final call may perform up to three further parser passes in that repeat.
+- Since text parser runs after renderer refresh, one to four packet changes per repeat are rendered on the next refresh. Ring overwrite order remains independent of this cadence.
+- **Open:** direct-address scan found only loads of 0x80063AA8; no direct store was found in the original EXE or Resource-1. Its writer and bit0x40 semantics remain unknown.
+- No game files/assets/code changed; docs only.
+- **Next:** continue tracing the global word 0x80063AA8 writer/initialization and map whether bit0x40 can be active during the user's test; do not infer a key or text-speed meaning from the mask alone.
