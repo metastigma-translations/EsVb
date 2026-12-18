@@ -1887,3 +1887,60 @@ The fourth row begins at pen Y=67 and crosses the threshold 66. Under original p
 **Estimated:** 39–43 glyph tokens per full Russian row, based on the actual proportional advance table and the approximately 248-pixel pen budget. The exact full text and per-row token counts from the reported four-row run are not present in the Library reference files; the row-19/40/40/40 example remains illustrative.
 
 No game code, executable, EPICA, Resource120, translation, font, atlas, texture, or build-kit file was changed during this checkpoint.
+
+## 2026-12-19 — Event120 per-iteration order: overwritten glyph records are refreshed on the next loop
+
+The original runner, renderer wrapper, page refresh and text updater were re-disassembled together. This closes the question of when a packet overwrite becomes visible relative to the frame's SPRT refresh.
+
+### 1. Runner loop order in Resource-1
+
+The Event120 runner at 0x800926C8 enters its repeat loop at 0x8009272C. The relevant ordered calls are:
+
+1. 0x8009272C -> 0x800929A0
+2. 0x800929A0 -> 0x800763E0, then 0x80019CE8
+3. After the render wrapper returns: 0x80019C74, 0x80019D6C, and scenario interpreter 0x80092E5C
+4. If the scenario has not ended: 0x80019DAC, then text updater 0x80093CE4
+5. Then 0x80076AFC, 0x800929C8, and the loop jumps back to 0x8009272C.
+
+The order is direct from the call instructions at 0x8009272C–0x80092774; it is not inferred from function names.
+
+### 2. What the render wrapper completes before text parsing
+
+At 0x800929A0, the calls are:
+
+- 0x800763E0 (the two auxiliary-row update wrappers);
+- 0x80019CE8.
+
+Inside 0x80019CE8, the exact order is:
+
+1. 0x8001E880 walks active child rows, reads their current glyph records and local positions, updates the selected 0x14-byte SPRT copy for each glyph, and inserts those primitives into the OT.
+2. 0x80014A98 performs the associated display setup.
+3. 0x80012D80 dispatches the registered update callbacks; the 0x8001E880 path registers the one-shot glyph-upload callback 0x8001EBDC through 0x80012F94.
+4. 0x80035250 enters the render backend callback path through 0x80031690.
+5. 0x80013AC4 performs the final per-iteration service.
+
+Thus the glyph SPRT copies and OT primitives for that iteration have already been refreshed and passed to the backend path before the runner reaches 0x80093CE4.
+
+### 3. Text parsing occurs after that refresh
+
+The runner calls 0x80093CE4 only after returning from 0x800929A0 and after the interpreter/update calls listed above. In the normal branch, 0x80093CE4 calls 0x800201D4 once at 0x80093E60. Its alternate multi-pass branch at 0x80093E70–0x80093EC8 may call the parser up to four times before returning.
+
+For each custom Cyrillic/space/punctuation marker pair 84 xx, the normalizer ends the current fragment and the CP932 parser produces one glyph-generation call. Therefore the normal one-pass text path can replace one ring slot after the current iteration's SPRT refresh; the alternate branch can perform up to four parser passes before the next refresh.
+
+### 4. Visibility consequence
+
+A glyph record overwritten by 0x800201D4 after the current iteration's 0x8001E880 pass cannot retroactively change the SPRT copy/OT primitive already prepared earlier in that iteration. The next repeat-loop iteration calls 0x8001E880 again, reads the updated record, writes the selected SPRT copy, and dispatches the queued glyph upload before entering the backend path.
+
+Consequently, in the normal one-pass path, ring-slot reuse can appear as a progressive one-glyph-at-a-time change across successive render iterations. It is not necessary for the engine to erase or scroll the old sprite explicitly: the old packet record has been replaced, and the next refresh reconstructs that slot from the new glyph record. In the alternate multi-pass path, up to four text parser passes may be reflected by the next refresh; the exact active branch in the user's test is not established without a runtime flag/capture.
+
+This timing is consistent with the reported gradual disappearance at the upper visible row when the 70-slot packet ring begins reusing row-2 packet slots near the end of row 3. It does not supply the missing exact per-row text counts.
+
+### 5. Evidence boundary
+
+**Confirmed from original MIPS call order:** runner refresh wrapper precedes text updater; 0x8001E880 SPRT/OT construction precedes 0x80012D80 callback dispatch and 0x80035250 backend path; 0x80093CE4 parser call occurs later in the same repeat iteration; normal branch calls once and alternate branch is bounded to four calls.
+
+**Confirmed from existing parser/render disassembly:** the renderer consumes child glyph records and writes the selected SPRT copy; parser mutates those records/cursor afterwards; one custom 84 xx pair produces one glyph token.
+
+**Open:** whether the user's run used the normal one-pass or alternate multi-pass branch, and the exact per-row glyph counts in the full four-row string.
+
+No executable, EPICA, Resource120, translation, font, atlas, texture, or build-kit file was changed. Documentation only.
