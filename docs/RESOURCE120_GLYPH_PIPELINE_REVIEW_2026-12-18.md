@@ -2130,3 +2130,55 @@ Thus the multi-pass branch is a **Cross-button fast-text path**, not an unexplai
 **Confirmed protocol mapping:** the second digital-pad data byte's bit6 is Cross/X. **Conclusion:** global bit0x40 is the first controller's Cross/X pressed state.
 
 No game code or assets were changed; documentation only.
+
+## 2026-12-19 — Cross fast mode processes up to four custom Russian glyph tokens per renderer interval
+
+The original normalizer confirms the granularity of each call to 0x800201D4. This converts the state-3 four-call ceiling into a concrete per-render glyph-production bound for the custom Russian encoding.
+
+### 1. One 0x84 xx marker pair ends one parser fragment
+
+At 0x800202EC–0x80020418, 0x800201D4 copies source characters into its small temporary fragment buffer:
+- For a lead byte in the 0x80–0x9F range, 0x8002031C reads the following byte and advances the source pointer by two.
+- It copies both bytes to the temporary fragment at 0x80020340–0x8002034C.
+- Except for the special Japanese 0x81 0x40 pair, it sets the fragment-stop flag at 0x8002033C.
+- At 0x800203D8–0x800203DC, that flag exits the collection loop, and 0x80020480–0x80020490 calls 0x8001F1CC on the fragment.
+- For the Russian map's 0x84 xx markers, the special 0x81 0x40 exception does not apply. Each marker pair therefore forms one parser fragment and reaches the CP932 parser as one character.
+
+The original CP932 parser's 0x84 xx branch calls glyph generator 0x8001EDF4 once, so each such fragment returns one glyph packet. The custom space and punctuation markers use the same path. CR/LF controls are separate and do not produce glyph packets.
+
+### 2. State-3 loop turns Cross into a maximum four-glyph-per-refresh cadence
+
+The input path established in the preceding section updates first-controller Cross/X in 0x80063AA8 before the text tick:
+- Cross released: the state-3 branch makes one 0x800201D4 call per Event120 repeat.
+- Cross held: the state-3 branch makes one call and may make up to three more, maximum four, unless a call returns1 during a pending scroll.
+
+For a run of custom 0x84 xx Russian glyphs with no line-control between the calls, that means:
+- normal mode: at most one new Russian glyph fragment is parsed between renderer refreshes;
+- Cross fast mode: at most four new Russian glyph fragments are parsed between renderer refreshes.
+
+The parser call happens after the current iteration's SPRT refresh; all of these mutations are rebuilt into the selected SPRT copy at the next repeat's renderer refresh.
+
+### 3. Scroll stalls cap the fast path even when Cross is held
+
+In original Resource-1 settings step=2/count=8, the first seven calls at the fourth-row Y threshold each return1 after performing only one scroll step. The four-call loop breaks on that return, so it cannot consume further glyph fragments during those seven repeat intervals. On the eighth call, the final step reaches zero and parsing resumes; if Cross remains held, up to three additional custom glyphs can be parsed in that same repeat.
+
+In the atomic step=16/count=1 variant, the first call performs the full displacement and continues parsing; the three extra Cross passes can then run in that same repeat, up to four marker fragments total.
+
+### 4. Consequence for the observed second-row loss
+
+With illustrative L1=19, L2=40 and L3=40:
+- The first row-2 packet replacement occurs at global glyph90 (row3 glyph31).
+- By the end of row3, ten row-2 packet slots have been replaced.
+- Row4 replaces the remaining 30 row-2 slots through approximately its glyph30.
+
+In the normal path, those 40 replacements can be reflected one at a time over successive render refreshes. With Cross held and no scroll stall, they can be reflected up to four at a time. The ring-slot order and final overwritten glyph set do not change; only the pace at which replacement records are generated and become visible changes.
+
+For original eight-step scrolling, the row-4 transition inserts seven no-glyph refresh intervals between the last row-3 glyphs and the next parse, while the atomic variant has no such seven-interval pause. The exact screenshot run's Cross state and precise line counts remain unknown; this section gives the verified input-dependent cadence and an illustrative ring model, not an asserted capture measurement.
+
+### 5. Evidence boundary
+
+**Confirmed from original EXE:** 0x80–0x9F lead-byte normalizer copies a two-byte character; 0x84 xx stops fragment collection after that pair; 0x8001F1CC routes each pair through one glyph-generator call; 0x80093CE4 normal/cross paths run one/max-four parser invocations and early-exit on return1; render refresh precedes the parser.
+
+**Open:** exact user-tested per-row token counts and whether Cross was held in the reported run.
+
+No game code or assets were changed; documentation only.
