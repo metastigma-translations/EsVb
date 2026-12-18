@@ -11210,3 +11210,12 @@ Find the matching SPRT for this actor-prefix image, but keep the message-panel s
 - Conditional: if these establish top clip19, speaker y19→3 is clipped while dialogue row2 y35→19 remains visible.
 - In the 81-glyph four-line test, 70-ring overwrite touches current-message ordinals0–10 (speaker prefix), not ordinals19–40 (next dialogue row). Thus ring arithmetic alone does not explain erasure in the first still-visible dialogue row after speaker clipping. Keep that symptom Open; do not declare ring the complete root cause.
 - Full details: docs/RESOURCE120_GLYPH_PIPELINE_REVIEW_2026-12-18.md. No patch.
+
+
+## 2026-12-18 handoff — original CP932 parser confirms 81 glyph calls
+
+- Re-ran exact Library-ZIP encoder in a temporary directory and then checked the original EXE parser `0x8001F1CC`.
+- **Confirmed:** user's four-line stream is 167 bytes: 80 CP932 pairs (including custom `0x84 xx` space/punctuation markers) + one ASCII digit `2` + three CRLF pairs = **81 glyph calls**. The ZIP's three-line seed is 167 bytes / 81 pairs + digit2 / two CRLF pairs = 82 glyph calls.
+- Original MIPS routes: CP932 pair path calls `0x8001EDF4` at `0x8001F294); ASCII digit lookup calls it at `0x8001F300); literal ASCII space `0x20` uses pen advance at `0x8001F368–0x8001F380); LF updates X/Y at `0x8001F34C–0x8001F364); CR is non-glyph control. User's patched stream has no literal 0x20 bytes.
+- Four lines contain 19/22/14/26 glyph packets. If selected row capacity70, wrap replaces packet ordinals0–10 (speaker prefix), not visible dialogue-row ordinals19–40. The user's visible-dialogue-row loss remains Open and is not explained by ring arithmetic alone.
+- Full details in `docs/RESOURCE120_GLYPH_PIPELINE_REVIEW_2026-12-18.md`. No patch or game file changes.

@@ -6744,3 +6744,11 @@ Reason: ADDIU sign-extends the low 16-bit immediate. Function prologues/epilogue
 - **Caller-side only:** Event120 passes rectangle-like (0,19,320,221) / (0,180,320,60) to excluded 0x8002077C; exact storage semantics remain Open.
 - If slot0 top clip=19, speaker moves fromY19 toY3 and is clipped; next dialogue line movesY35→19.
 - For 81 glyphs, 70-ring wraps and overwrites ordinals0–10 (speaker), not dialogue row ordinals19–40. Thus this ring alone cannot explain leading glyph loss in next visible dialogue row. Keep that user symptom unresolved; no patch.
+
+
+## 2026-12-18 — original MIPS parser validates translated glyph count
+
+- Updated technical note: `docs/RESOURCE120_GLYPH_PIPELINE_REVIEW_2026-12-18.md`.
+- Exact reference-ZIP encoder output for user's four-line text: 167 bytes, 80 CP932 double-byte tokens + ASCII digit `2` + 3 CRLF pairs = 81 glyphs. The original `0x8001F1CC` CP932 pair branch and ASCII single-byte lookup both call `0x8001EDF4`; LF and CR do not generate glyph packets. Literal ASCII space would be pen-only, but the ZIP patch encodes spaces as CP932 marker pairs `0x84 xx`, so they generate glyphs.
+- Four line packet counts: 19/22/14/26. The 70-packet ring would overwrite current-message ordinals0–10 (speaker prefix), not next visible dialogue-row ordinals19–40. The reported first-visible-dialogue-row erasure is not explained by the ring alone and remains Open.
+- No game files/assets changed; no patch produced.

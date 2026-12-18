@@ -1111,3 +1111,48 @@ The 70-ring's last 11 glyphs reuse packet ordinals 0–10 (the start of the spea
 This prevents conflating the exact 70-ring prefix overwrite with the user's more specific “upper still-visible dialogue row” symptom. The latter remains Open and is the next renderer target.
 
 No game binary, overlay, Resource120, translation, font, atlas, build-kit file, or user asset was changed.
+
+
+## Original MIPS CP932 parser independently confirms the 81-glyph four-line workload
+
+The archive-kit encoder count was independently checked against the original base-EXE parser, so the 81 count is not only a Unicode or tool-level count.
+
+### Exact archived-encoder byte stream
+
+Using the exact `jp_text_tool.py` and `patch_ascii_compat.py` extracted from the authoritative Library ZIP (patched only in a temporary directory), `encode_game_text(text, "cp932")` produces:
+
+| Test | Encoded bytes | CP932 pairs | Single-byte glyphs | CR | LF | Glyph total |
+|---|---:|---:|---:|---:|---:|---:|
+| User four-line test | 167 | 80 | 1 (ASCII `2`) | 3 | 3 | **81** |
+| ZIP three-line seed | 167 | 81 | 1 (ASCII `2`) | 2 | 2 | **82** |
+
+Four-line line distribution is 19 / 22 / 14 / 26 glyph-producing characters:
+
+1. `Имперский солдат 2:` — 19;
+2. `Похоже, в этой деревне` — 22;
+3. `из Нейро-мехов` — 14;
+4. `есть только эти две машины` — 26.
+
+The 80 CP932 pairs include the ZIP patcher's custom `0x84 xx` markers for spaces and punctuation. The only single-byte glyph in the stream is ASCII digit `0x32`. The stream contains six line-control bytes (three CR/LF pairs) and no literal ASCII space byte `0x20`.
+
+### Original parser routes that produce the packets
+
+Base EXE function `0x8001F1CC` was disassembled from the original `SLPS_014.65` (payload VA `0x80010000`, file payload offset `0x800`):
+
+- CP932 double-byte path: lead-byte dispatch at `0x8001F22C–0x8001F250`; the normal two-byte branch reaches `0x8001F290–0x8001F298`, which calls glyph generator `0x8001EDF4). For the user's `0x84 xx` marker pairs, the special `0x81 0x40` branch is not taken, so they use this glyph-generating path.
+- ASCII digit path: single-byte lookup normalization at `0x8001F2A4–0x8001F2E4`, followed by the glyph-generator call at `0x8001F300`. This confirms digit `2` also consumes a glyph packet.
+- Literal ASCII space `0x20`: the distinct branch at `0x8001F368–0x8001F380` calls pen-wrap/advance helper `0x8001FE3C` and does not call `0x8001EDF4`.
+- LF `0x0A`: branch at `0x8001F34C–0x8001F364` resets X and advances Y by `CTX+0x28`; it does not call `0x8001EDF4`.
+- CR `0x0D`: goes through the non-glyph control/ignore path and does not call `0x8001EDF4`.
+
+Therefore, for the four-line encoded stream, the original game parser issues exactly **81 glyph-generator calls**: 80 from CP932 pairs and one from ASCII digit `2`. The 6 CR/LF controls are not glyph packets. This confirms the line-by-line 19/22/14/26 packet ordinals used in the renderer analysis.
+
+### Ring and visible-row implication — keep the two conclusions separate
+
+If the selected post-resolver child still has capacity70, the 81st-glyph workload crosses the ring by 11 records. Those 11 later glyphs reuse current-message packet ordinals 0–10 (the speaker/name prefix). The next dialogue row is ordinals 19–40, so the ring-wrap arithmetic does not itself overwrite that row's packet records.
+
+The current user's more specific observation — loss of glyphs at the beginning of the first still-visible dialogue row after the speaker row moves out of view — therefore remains **unexplained by the 70-ring arithmetic alone**. Continue examining the per-glyph screen coordinates, fixed DR_AREA clip, selected child identity and any separate text/actor layer sharing the same visible region. Do not silently relabel the speaker-prefix ring overwrite as the full root cause.
+
+**Evidence boundary:** exact encoder output and original parser branches are confirmed statically. Child-row identity/capacity after resolver helper `0x800205A8` remains conditional under the standing excluded-range boundary. No emulator capture, patch, or game-file modification is claimed.
+
+No game binary, overlay, Resource120, translation, font, atlas, build-kit file, or user asset was changed.
