@@ -11485,3 +11485,33 @@ Find the matching SPRT for this actor-prefix image, but keep the message-panel s
 - The exact four-row text remains absent from Library seed files; L1=19 is conditional on the speaker text matching the archived index2 line.
 - No game files/assets/code changed; docs only.
 - **Next:** review all known corrections for any stale contradictory conclusions in HANDOFF/RESEARCH_STATUS/technical note; verify latest main. Keep historical retractions explicit rather than rewriting the research trail. Then close only what evidence supports; no binary patch.
+
+
+## Current handoff — Resource120 row2 loss diagnosis and evidence boundary (2026-12-19)
+
+The current consolidated sections at the ends of the technical note and RESEARCH_STATUS supersede older contradictory checkpoints. Historical corrections remain in place; do not revive the retracted hypotheses.
+
+### Confirmed mechanism
+- Scenario0 command Resource120+0x4C is 0A 01 02 00: text block2, event-state record0. Its child packet range is [0,70); resolver helper0x800205A8 preserves the child ID and sets event+0x12=-1.
+- event+0x12 is the 70-slot glyph packet cursor; child+0x12 is screen-Y translation. Custom 84 xx marker=one glyph packet; CR/LF=zero glyph packets and does not reset/advance event cursor.
+- Pen row origins19/35/51/67. Fourth row crosses threshold66 and scrolls the glyph layer -16. Renderer clip remains fixed; its exact internal mapping through 0x8002077C is still closed.
+- Render refresh occurs before the text tick. Updated packet records are visible next refresh. Controller0 Cross/X determines parser cadence: released one marker glyph/repeat, held up to four; pending scroll return1 breaks multi-pass.
+- The Russian corpus supports typical full rows around40–42 tokens, not exact. For L2/L3=40–42: first row2 slot overwritten at row3 glyph29–31; by row3 completion10–14 row2 slots replaced; row4 erases the rest around glyph28–30. L1=19/global glyph90 is conditional on matching archived speaker text.
+
+### Retractions to preserve
+- Block2/event record5 is false; correct is block2/event record0.
+- Auxiliary [250,254)/[254,262) rows have zero active glyphs and do not overlap dialog [0,70). The four-packet/12-packet alias and OT-cycle diagnosis are withdrawn.
+- Stale double-buffer phase mismatch and 43-entry upload-list overflow are withdrawn.
+- 81-token four-line fixture is not the user's full-width three-break test; archived 82-token seed is a distinct 3-line reference.
+- Cross/X bit mapping supersedes prior “unknown flag” wording. Actor UI rows have separate packet ranges from the dialogue.
+
+### Open evidence only
+- Exact full user-tested four-row string/per-line glyph count and precise runtime EPICA are absent from Library files. Don't give exact lost-character count.
+- Whether Cross/X was held in that exact test is unknown.
+- Active non-dialogue child geometry in the actual capture is unknown; independent sprite overlap remains possible, but no known actor text child writes the dialogue packet range.
+- 0x8002077C internal stores remain uninspected; don't infer exact clip field layout.
+
+### Next action
+The static cursor/scroll/renderer path is now bounded. Continue only where new evidence can be obtained: look for an exact saved user test input/build/runtime capture in conversation or Library; absent that, use the parametric formulas and don't invent exact text/counts. Any new child-overlay investigation must start with an actual active descriptor/coordinate source, not a generic possibility. No game code or assets are authorized for modification.
+
+No game code, executable, overlay, EPICA, Resource120, translation, font, texture, atlas or build-kit file was changed in this investigation. Documentation only.
