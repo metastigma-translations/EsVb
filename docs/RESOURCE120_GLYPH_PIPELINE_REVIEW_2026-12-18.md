@@ -2013,3 +2013,53 @@ Therefore any state-1 actor text already present at Event120 entry is parsed by 
 **Open:** exact descriptors and child ranges active in the user's particular scene are not established. This audit excludes actor text as a writer to the Event120 record0 70-packet ring through the known 0x80076AFC path; it does not claim that every possible actor sprite is geometrically outside the dialogue rectangle.
 
 No game binary, overlay, Resource120, translation, font, atlas, texture, or build-kit file was changed. Documentation only.
+
+## 2026-12-19 — Exact per-loop parser cadence for Resource120 message state 3
+
+The original Resource-1 message handler and original base-EXE parser were re-read together to identify exactly how many parser invocations can happen between two renderer refreshes.
+
+### 1. The target text command always selects interpreter state 3
+
+At 0x80092F98:
+- 0x80092FA8 stores literal 3 to interpreter-state+0x04.
+- The handler reads text-block index from command argument+1 and event-state index from argument+2, then calls resolver 0x800942F8.
+- The user's scenario-0 command at Resource120+0x4C is 0A 01 02 00, so block2 is processed by the state-3 branch in 0x80093CE4.
+
+### 2. State-3 branch uses the global bit 0x40 to select one or up to four parser calls
+
+At 0x80093E30–0x80093ECC:
+- It reads the 16-bit global word at 0x80063AA8 (0x80093E34) and tests bit 0x40 (0x80093E3C).
+- If bit 0x40 is clear, it clears G+0x1450 and calls 0x800201D4 exactly once at 0x80093E60.
+- If bit 0x40 is set, it clears G+0x1450, initializes a pass counter to zero, then calls 0x800201D4 at 0x80093EA8. It exits early if the parser returns 1 at 0x80093EB4; otherwise it increments the pass counter and repeats while the counter is below 4 (0x80093EBC–0x80093EC8).
+
+Thus, per Event120 repeat iteration, state 3 performs either exactly one parser invocation or between one and four invocations. The multi-pass flag's producer/semantic name is not established by this static read; keep it labelled only as global bit 0x40.
+
+### 3. Parser return value 1 specifically means the scroll is still in progress
+
+In original base-EXE function 0x800201D4:
+- When the vertical threshold is exceeded, event+0x16 is initialized from event+0x10.
+- If the remaining scroll counter is nonzero, the function subtracts event+0x0E from child+0x12, decrements event+0x16, and branches to the common return with v0=1 at 0x800202B4–0x800202B8.
+- If that decrement reaches zero, it clears event+0x14 and continues into normal text parsing instead of returning 1.
+
+Therefore the state-3 multi-pass loop's comparison against return value 1 is a scroll-stall guard: while an animated scroll step remains pending, one parser call performs that scroll step and the loop does not try to parse more glyph fragments in the same repeat iteration.
+
+### 4. Consequence for glyph production and visible ring replacements
+
+For the original step=2/count=8 settings:
+- The first seven parser calls during the scroll return 1, each performing one 2-pixel Y step and no glyph generation.
+- The eighth applies the final step, clears the scroll counter, and continues into text parsing in that same call.
+- With global bit 0x40 clear, that eighth repeat can parse one fragment. With bit 0x40 set, it may parse up to four fragments total during that repeat, subject to the 4-call bound.
+
+For the atomic step=16/count=1 Resource-1 variant:
+- The one parser call applies the full 16-pixel displacement, reaches zero, and continues to parse the next text fragment in that same call.
+- With bit 0x40 set, the state-3 loop can then make up to three further parser calls in that same repeat iteration; with bit clear it stops after the first.
+
+The text updater still runs after the current iteration's SPRT refresh. Consequently, one to four packet-record mutations made in a repeat are consumed by the next renderer refresh, not by the already prepared frame. The total 70-slot overwrite order is unchanged; only the number of replacements visible per refresh interval changes.
+
+### 5. Evidence boundary
+
+**Confirmed:** target block2 enters state3; global bit0x40 branch; normal one-call and alternate max-four-call paths; early exit on parser return1; parser return1 is issued while the scroll counter remains nonzero; final scroll step continues into parsing.
+
+**Open:** no direct static store to the 16-bit word at 0x80063AA8 was found in the original EXE or Resource-1 in the bounded direct-address scan. Its writer and bit0x40's user-facing meaning remain unknown. Do not label it as a particular button, text-speed setting, or skip mode without more evidence.
+
+No executable, EPICA, Resource120, translation, font, atlas, texture, or build-kit file was changed. Documentation only.
