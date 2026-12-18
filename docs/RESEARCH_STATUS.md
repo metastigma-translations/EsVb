@@ -6576,3 +6576,12 @@ Reason: ADDIU sign-extends the low 16-bit immediate. Function prologues/epilogue
 - **Confirmed:** Resource3 `0x80071A64` performs a temporary mask of `0x80063AA8`: save original, write `value & 0x0FFF`, call `0x80070DBC`, restore original. These are not persistent writes.
 - **Bounded negative result:** aligned scan of original EXE and Resource0–3 found no other persistent direct-immediate stores to `0x80063AA8`, and no Resource0–3 stores to `0x80063AB6`. Indirect pointers, DMA/controller input updates, callbacks, and other dynamic resources remain unexamined.
 - Next: trace the input/service path or indirect pointer writes that populate the high bits; do not infer actor state in the opening Event120 from read sites alone. No game files changed and no patch produced.
+
+
+## 2026-12-18 — Resource120 explicit opcode-2 flush ordering
+
+- Technical note updated: `docs/RESOURCE120_GLYPH_PIPELINE_REVIEW_2026-12-18.md`.
+- **Confirmed raw sequence:** scenario 0 offsets `0x48,0x4C,0x50,0x54` contain opcode-`0x0A` text commands for indices 1–4; offset `0x58` contains opcode `0x02`.
+- Opcode 2 maps to Resource-1 handler `0x80092F24`, which calls `0x80094458` at `0x80092F7C`. That helper calls `0x80020028` with empty NUL text pointer `0x8006C468`, selected child ID and `CTX=G+0x142C`; conditional upload/reset runs through `0x8001EBDC` because `CTX+0x22=1`.
+- **Confirmed negative result:** the opcode-2 flush occurs after the contiguous text commands 1–4, not between text index 2 and index 3. This explicit script command is not the cause of the earlier intra-message overwrite. Actor-updater flush remains a separate conditional route.
+- No game files changed and no patch produced.

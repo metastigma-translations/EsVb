@@ -11036,3 +11036,12 @@ Find the matching SPRT for this actor-prefix image, but keep the message-panel s
 - Aligned scan of the original EXE and Resource0–3 found no other persistent direct-immediate stores to these globals, and no Resource0–3 store to `0x80063AB6`.
 - **Open:** indirect/pointer-based, DMA/controller, callback, or other dynamically loaded writes are not excluded. The producer for the high bits gating actor constructors remains unresolved. Do not claim actor state for the opening message yet.
 - No game files/assets modified; no patch produced.
+
+
+## 2026-12-18 handoff — Resource120 opcode-2 flush ordered after text indices 1–4
+
+- Verified raw original Resource120 scenario 0 and original Resource-1 dispatch table. Scenario 0 offsets `0x48,0x4C,0x50,0x54` are four contiguous `0x0A` text commands selecting indices 1,2,3,4; offset `0x58` is opcode `0x02`.
+- Opcode 2 dispatches to `0x80092F24 → 0x80094458`. The helper calls `0x80020028` with the empty NUL string at Resource-1 VA `0x8006C468), selected child index from event-object+0x14B4, and shared `CTX=G+0x142C`. With `CTX+0x22=1`, this reaches the conditional `0x8001EBDC` upload/reset.
+- **Confirmed negative result:** that explicit opcode-2 flush is after indices 1–4, not between index 2 and index 3. It cannot explain an intra-message overwrite or a loss before the next command in this initial script sequence.
+- Full details: `docs/RESOURCE120_GLYPH_PIPELINE_REVIEW_2026-12-18.md`. The conditional actor-updater flush route remains open and separate.
+- No game files/assets modified; no patch produced.

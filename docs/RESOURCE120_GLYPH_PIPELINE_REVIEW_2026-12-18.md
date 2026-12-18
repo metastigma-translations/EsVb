@@ -210,3 +210,41 @@ This is a **temporary mask/restore critical section**, not a persistent setter. 
 This is a bounded scan of the original base EXE and the four fixed-window overlays Resource0–3. It does **not** exclude writes through computed pointers, DMA/controller input buffers, callbacks, or code in other dynamically loaded resources. The actual producer/lifetime of the high bits used by the actor constructor gates remains **Open**. Next inspect the input/service path that populates the associated global state and trace any pointer-based writers. No actor state is yet asserted for the opening Resource120 scene.
 
 No game binary, overlay, resource, seed, translation, font, atlas, BMP, metrics or build-kit file was changed.
+
+
+## Resource120 script opcode 0x02 — explicit empty-text wrapper occurs after the four-message run (2026-12-18)
+
+The raw original Resource120 bytes and original Resource-1 command table were rechecked locally from the Library disc archive; this resolves one concrete possible queue-flush point.
+
+### Scenario 0 byte sequence
+
+Resource120 has its scenario-command pointer table at resource offset `0x04), with scenario 0 beginning at offset `0x24`. The byte range is:
+
+| Resource offset | Four bytes | Dispatch meaning |
+|---:|---|---|
+| `0x48` | `0A 00 01 00` | opcode `0x0A`, text index 1 |
+| `0x4C` | `0A 01 02 00` | opcode `0x0A`, text index 2 |
+| `0x50` | `0A 00 03 00` | opcode `0x0A`, text index 3 |
+| `0x54` | `0A 00 04 00` | opcode `0x0A`, text index 4 |
+| `0x58` | `02 00 00 0E` | opcode `0x02`; next command follows |
+
+The handler table at Resource-1 VA `0x8006C46C` maps opcode 2 to `0x80092F24` and opcode 10 to `0x80092F98). The opcode-2 handler contains a direct JAL at `0x80092F7C` to helper `0x80094458). The four contiguous opcode-0x0A commands at `0x48–0x57` have no opcode-0x02 command between text indices 2 and 3.
+
+### What opcode 0x02 does to the glyph pipeline
+
+Resource-1 helper `0x80094458` was disassembled from the original Resource-1 payload (runtime base `0x8006BDB8`):
+
+- It replaces the incoming text pointer with `0x8006C468` (VA = Resource-1 base + offset `0x6B0`), whose four bytes are all zero in the original overlay. This is an empty NUL string immediately preceding the handler-pointer table at `0x8006C46C`.
+- It computes the selected child index by reading halfword `+0x14B4` from the selected 24-byte event object.
+- At `0x80094490`, it calls generic wrapper `0x80020028`; the delay slot passes `a2 = G+0x142C`, the shared Event120 text context.
+- It then writes `-1` to the selected event object's field `+0x123A) at `0x800944A0`.
+
+Since the Event120 context initializer sets `CTX+0x22=1`, this `0x80020028 → 0x80020050` route performs the generic empty-text update and reaches the conditional `0x8001EBDC` upload/reset path at `0x800201A4`. Therefore opcode 2 is a confirmed script-level empty-text/child-reset path that can drain the dirty-glyph list.
+
+### Timing conclusion for the opening scenario
+
+**Confirmed:** in scenario 0, the opcode-2 empty-text wrapper is positioned after the four opcode-0x0A commands for text indices 1, 2, 3, and 4. It is not between the index-2 message and index-3 message. This specific opcode-2 path therefore does not flush the glyph-upload queue between those two adjacent text commands.
+
+**Not claimed:** this does not exclude the conditional in-loop actor path `0x80076AFC → 0x80020028`; it also does not prove exact timing between individual fragments of one message while the scheduler advances. Those remain separate questions. The raw scenario bytes establish command order, not an emulator trace.
+
+No game binary, overlay, Resource120, translation, font, atlas, build-kit file, or user asset was changed.
