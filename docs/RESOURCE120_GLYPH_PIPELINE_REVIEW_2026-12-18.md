@@ -973,3 +973,39 @@ At each opcode-0x0A dispatch, resolver 0x800942F8 calls 0x800205A8 with the sele
 The conditional 70-packet timeline remains valid within one message if the post-resolver state is child row [0,70) with cursor at its base. The four messages are serialized; their glyph workloads must not simply be summed as one 4-message packet string. Whether cursor state is reset between messages is not established by caller order alone.
 
 No game binary, overlay, Resource120, translation, font, atlas, build-kit file, or user asset was changed.
+
+## Ring-overwrite proof refined — cursor reset is not required for within-message prefix replacement
+
+The 70-record overwrite arithmetic was checked against the actual cursor update, rather than assuming a reset to packet base before every text block.
+
+### Cursor invariant after the first parser invocation
+
+In base EXE 0x800201D4:
+- If event+0x12 equals -1, the first-use branch initializes it from child+0x02 (0x80020214–0x80020230).
+- After parsing, the cursor advances by parser glyph count (0x800204DC–0x800204E8).
+- It is compared against child+0x02+child+0x06 (0x800204EC–0x80020504).
+- If it reaches or exceeds the end, it is set back to child+0x02 (0x80020508–0x80020510).
+
+Thus, after the first successful parser update, the cursor is kept inside the selected child's packet interval. If a new message starts with a valid in-range cursor inherited from the preceding message, it still traverses all 70 packet indices exactly once before returning to that same start index.
+
+### Consequence independent of the message-start cursor
+
+For any selected child with base B and capacity70, and any starting cursor C in [B,B+70):
+- glyphs 1–70 of the current text visit C,C+1,...,B+69,B,...,C-1 in cyclic order;
+- glyph71 reuses C, which was assigned to glyph1 of the current text;
+- glyphs71–81 replace the packet records that held glyphs1–11;
+- glyphs71–82 replace the packet records that held glyphs1–12.
+
+Therefore the prefix-overwrite prediction for an 81-/82-glyph message does **not** depend on proving that event+0x12 is reset to -1 for each message. Resetting to -1 only chooses C=B; preserving the prior in-range cursor rotates the absolute packet indices but produces the same within-message first-11/first-12 overwrite.
+
+### Exact remaining condition
+
+The decisive unresolved state is the child row selected by event record0+0x08 **after** resolver 0x800942F8 calls 0x800205A8. Event120 setup initially assigns record0 a child row with base0/capacity70 at 0x80092820. No permitted caller-side store after the resolver call is seen before parser 0x800201D4 reads record0+0x08. If the hidden helper preserves that row association, the 81-glyph four-line test necessarily cycles and replaces its first11 packet records regardless of the initial in-range cursor value.
+
+The initial cursor sentinel remains worth tracing because it affects the first packet index and pen/scroll reset (event+0x14/+0x16), but it is no longer a prerequisite for the 70-record overwrite arithmetic.
+
+### Explicit evidence boundary
+
+The implementation 0x800205A8–0x8002077C remains excluded. This checkpoint does not infer that it preserves record0+0x08. It only narrows the condition: the child-row identity/capacity after the resolver is the single essential unknown for the ring explanation; event+0x12 reset-to-base is not.
+
+No game binary, overlay, Resource120, translation, font, atlas, build-kit file, or user asset was changed.

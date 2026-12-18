@@ -6713,3 +6713,10 @@ Reason: ADDIU sign-extends the low 16-bit immediate. Function prologues/epilogue
 - Scenario0 commands at +0x48/+0x4C/+0x50/+0x54 are consequently serialized, all using event-state index0. They reuse record0, but not simultaneously.
 - Resolver re-calls 0x800205A8 on record0 before each new text pointer is stored. The helper's effect on record0+8 child association and record0+12 packet cursor is still Open; excluded range remains closed.
 - Do not aggregate all four messages as one 81/82×4 glyph stream. 70-packet analysis applies per message until cross-message cursor persistence is proven. No patch.
+
+## 2026-12-18 — ring overwrite refined: cursor reset not required
+
+- Technical note updated: docs/RESOURCE120_GLYPH_PIPELINE_REVIEW_2026-12-18.md.
+- In 0x800201D4, cursor starts from child+2 only on event+12=-1, then advances by glyph count and wraps at child+2+capacity. After first use it remains inside the child range.
+- For any in-range start and cap70, glyph71 reuses the starting packet for glyph1 of the current message. Thus 81 glyphs overwrite first11; 82 overwrite first12 independent of start cursor. Reset-to-base affects absolute packet index and pen reset, not the within-message wrap count.
+- **Decisive open condition:** whether record0+8 still identifies initial capacity70 child after resolver's 0x800205A8 call. Cursor sentinel reset is secondary. Keep hidden implementation closed. No patch.

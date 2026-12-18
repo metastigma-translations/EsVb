@@ -11177,3 +11177,11 @@ Find the matching SPRT for this actor-prefix image, but keep the message-panel s
 - Resolver 0x800942F8 re-enters 0x800205A8 for record0 before storing new text pointer on every 0x0A command. Whether this resets cursor or preserves row remains Open due to excluded implementation range.
 - Do not sum all four block glyph counts into one ring workload. Analyze per message; whether packet cursor resets between messages is unresolved.
 - Technical details: docs/RESOURCE120_GLYPH_PIPELINE_REVIEW_2026-12-18.md. No patch.
+
+## 2026-12-18 handoff — 70-ring prefix overwrite independent of start cursor
+
+- Refined 0x800201D4 ring invariant: if event+0x12=-1, it starts at child+2; after every parse it advances by glyph count and wraps to child+2 at child+2+child+6. After first use the cursor remains in-range.
+- For capacity70, any in-range starting cursor visits all 70 records once per 70 glyphs. Glyph71 reuses the start record, replacing glyph1 of the current message; glyphs71–81 replace glyphs1–11, and glyphs71–82 replace glyphs1–12.
+- Therefore proving record0+0x12 resets to base per text block is not required for within-message prefix loss. It only selects which absolute packet is first.
+- The one decisive remaining condition is record0+8 after resolver 0x800942F8 → 0x800205A8: if it remains the initial Event120 row [0,70), the 81/82 glyph message must wrap. Hidden helper implementation stays excluded; no assertion that it preserves the child ID.
+- No patch.
