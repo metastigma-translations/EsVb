@@ -11396,3 +11396,14 @@ Find the matching SPRT for this actor-prefix image, but keep the message-panel s
 - **Open:** direct-address scan found only loads of 0x80063AA8; no direct store was found in the original EXE or Resource-1. Its writer and bit0x40 semantics remain unknown.
 - No game files/assets/code changed; docs only.
 - **Next:** continue tracing the global word 0x80063AA8 writer/initialization and map whether bit0x40 can be active during the user's test; do not infer a key or text-speed meaning from the mask alone.
+
+
+## Correction — startup initializes the state-3 multi-pass flag word to zero
+
+- Technical correction commit: 39de51802c0bd9fc5f8770329f78c9c98ab26292. Research-status correction: 39f5d58eb651f8ab7d9e2d2ac0890e7d59be36ed.
+- Re-read startup 0x80012C40 in original SLPS_014.65. At0x80012CA0 it loads v0=0x80060000; at0x80012CA4 it calls 0x800300F0; delay slot0x80012CA8 stores zero to halfword0x80063AA8. Also clears 0x80063AAE at0x80012C94 and 0x80063AB6 at0x80012C9C.
+- **Confirmed:** global state word 0x80063AA8 is explicitly zeroed during startup. This corrects the former blanket statement that no direct static store had been found.
+- **Open:** later setter/indirect writer of bit0x40 remains unknown. Do not conclude it stays zero at Event120 entry or identify the bit with a button/text-speed option.
+- Helpers 0x80016DFC/0x80016E1C use a mask table, but their callers and source pointer are not yet linked to 0x80063AA8.
+- No game files/assets/code changed; docs only.
+- **Next:** trace callers of 0x80016DFC and 0x80016E1C, especially the address passed in a0 and numeric argument passed in a1; also inspect the structured table at0x80053590 and the descriptor/source object that reaches those helpers. Determine whether it is generic flag handling or an input-state path before claiming any relationship to 0x80063AA8.
