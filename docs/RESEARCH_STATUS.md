@@ -6919,3 +6919,14 @@ Reason: ADDIU sign-extends the low 16-bit immediate. Function prologues/epilogue
 - **Protocol mapping:** the standard digital pad's second button-data byte orders L2, R2, L1, R1, Triangle, Circle, Cross, Square; bit6 is Cross/X. All lines are active-low and the game decoder inverts them. Reference: https://www.gamesx.com/controldata/psxcont/psxcont.htm (controller data table, page3).
 - **Conclusion:** state-3 parser checks of 0x80063AA8 & 0x40 mean Cross/X is held on controller port0. Not a D-pad direction. Without Cross it uses one parser call per repeat; while Cross is pressed it can use up to four calls, with scroll-in-progress return1 still breaking the loop.
 - No game files/assets/code changed; docs only.
+
+
+## 2026-12-19 — Cross fast mode emits up to four 0x84 marker glyphs per renderer interval
+
+- **Confirmed from original normalizer 0x800201D4:** a lead byte in 0x80–0x9F reads one trail byte; except for Japanese 0x81 0x40, the fragment-stop flag is set. The 0x84 xx Russian marker therefore ends the fragment after exactly two source bytes.
+- The next step calls CP932 parser 0x8001F1CC on this one-character fragment; the 0x84 xx branch calls glyph generator 0x8001EDF4 once. Thus each custom Cyrillic/space/punctuation marker pair produces one glyph packet per parser invocation.
+- **Confirmed cadence:** state3 normal branch parses once/repeat when Cross is released; Cross-held branch parses up to four times/repeat, breaking early if any call returns1 during scroll. Parser runs after current SPRT refresh; next refresh consumes all changed packet records.
+- **Derived:** for illustrative row lengths19/40/40/40, row2 replacement starts at row3 glyph31; 10 row2 packets are replaced by end of row3, remaining30 by row4 glyph30. Cross can produce up to four visible replacements per refresh interval outside scroll stalls; normal mode produces up to one.
+- Original 8×2 scroll mode inserts seven no-glyph repeat intervals before fourth-row parsing resumes. Atomic 1×16 mode resumes parsing in the same call as the scroll.
+- **Open:** exact per-row user token counts and whether Cross was held in the reported run.
+- No game files/assets/code changed; docs only.
