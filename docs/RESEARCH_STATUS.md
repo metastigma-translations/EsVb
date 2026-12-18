@@ -6795,3 +6795,10 @@ Reason: ADDIU sign-extends the low 16-bit immediate. Function prologues/epilogue
 - Confirmed: 0x800345F0 updates old selector's display-start state via 0x800318CC, toggles 0x8007019C at 0x80034678, then rebuilds page environment with new selector via 0x80034570/0x80034460. The backend submit follows the toggle.
 - Inferred candidate only: the OT references the pre-flip SPRT copy while environment changes to the post-flip selector. The two-copy mapping may intentionally compensate, so mismatch is not yet proven. Next inspect 0x80078100/104 values and per-copy local XY/UV from 0x8001EDF4.
 - No game files/assets modified; no patch produced.
+
+## 2026-12-18 — correction to page selector/global addresses
+
+- Technical note updated: docs/RESOURCE120_GLYPH_PIPELINE_REVIEW_2026-12-18.md.
+- **Correction:** LUI 0x8007 plus signed displacement 0x819C resolves to 0x8006819C, not 0x8007019C. Likewise page-table accesses 0x8100/0x8104 resolve to 0x80068100/0x80068104; environment structures are 0x80068110/0x80068118/0x80068120/0x80068178/0x80068190.
+- The page-flip ordering remains Confirmed, but page-table values and selected-SPRT-copy mapping must be reanalysed at corrected 0x8006xxxx addresses. The earlier 0x8007xxxx global labels are withdrawn.
+- No game files/assets modified; no patch produced.

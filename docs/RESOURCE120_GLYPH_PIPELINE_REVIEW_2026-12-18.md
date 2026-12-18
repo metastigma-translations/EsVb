@@ -1468,3 +1468,46 @@ This caller submits once before the page flip and again after it. It is not assu
 Conclusion boundary: per-Event120-iteration selector toggle and call order are Confirmed. A stale-copy/mismatched-page effect is Inferred as a live candidate only. No runtime emulator capture and no binary patch are claimed.
 
 No game binary, overlay, Resource120, translation, font, atlas, build-kit file, or user asset was changed.
+
+## Address correction — page selector and GPU environment globals are 0x8006xxxx, not 0x8007xxxx
+
+The immediately preceding double-buffer checkpoint used incorrect effective addresses because it treated MIPS signed 16-bit load/store displacements as unsigned. This section supersedes those address labels. The instruction/control-flow ordering remains valid; the absolute global addresses are corrected below.
+
+### Sign-extension calculation
+
+For a MIPS instruction with base register established by LUI reg,0x8007 and signed 16-bit displacement:
+- displacement 0x819C is -0x7E64, so effective address is 0x8006819C.
+- displacement 0x8100 is -0x7F00, so effective address is 0x80068100.
+- displacement 0x8104 is -0x7EFC, so effective address is 0x80068104.
+- displacement 0x8178 is -0x7E88, so effective address is 0x80068178.
+- displacement 0x8190 is -0x7E70, so effective address is 0x80068190.
+- displacement 0x8118 is -0x7EE8, so effective address is 0x80068118.
+- displacement 0x8120 is -0x7EE0, so effective address is 0x80068120.
+
+### Corrected page globals
+
+| Instruction/access | Incorrect label used earlier | Correct effective address |
+|---|---:|---:|
+| 0x80034454 reads selector | 0x8007019C | **0x8006819C** |
+| 0x80034678 toggles selector | 0x8007019C | **0x8006819C** |
+| 0x800345F4 reads selector | 0x8007019C | **0x8006819C** |
+| 0x800345F0 page table selector lookup | 0x80078100/0x80078104 | **0x80068100/0x80068104** |
+| 0x80034618 display-state destination | 0x80078178 | **0x80068178** |
+| 0x80034570 base environment | 0x80078190 | **0x80068190** |
+| 0x80034570 destination environment | 0x80078118 | **0x80068118** |
+| 0x80034460 base/destination environment | 0x80078110/0x80078120 | **0x80068110/0x80068120** |
+
+The initialisation store in 0x80033F44 also clears selector at **0x8006819C**, not 0x8007019C.
+
+### Corrected interpretation boundary
+
+- The page selector is a runtime global halfword at 0x8006819C.
+- The two per-page table halfwords consumed by 0x800345F0 are at 0x80068100 and 0x80068104.
+- The page/display environment structures are around 0x80068110–0x80068178.
+- These corrected locations lie in the runtime RAM/global region and are not Resource-1 overlay addresses. The previous idea of a Resource-1 address collision does not apply to these page globals.
+- All conclusions about the sequence 0x8001E880 → 0x80012D80 → 0x800345F0 → 0x80035250 remain instruction-order observations, but any page-table-value or owner analysis must use these corrected addresses.
+- The actual page mapping, table values and selected-copy-to-draw-page relation remain Open; no stale-copy bug is confirmed.
+
+**Retraction:** all references in the preceding double-buffer checkpoint to selector 0x8007019C, tables 0x80078100/0x80078104 and environment structures 0x80078110/0x80078118/0x80078120/0x80078178/0x80078190 are wrong by +0x10000. Use the corrected 0x8006xxxx addresses above.
+
+No game binary, overlay, Resource120, translation, font, atlas, build-kit file, or user asset was changed.

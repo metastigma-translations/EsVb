@@ -11267,3 +11267,16 @@ Find the matching SPRT for this actor-prefix image, but keep the message-panel s
 - Candidate, not confirmed cause: renderer OT pointers refer to the SPRT copy selected before the flip, while page environment changes to the post-flip selector. The two-copy mapping could intentionally account for this; must compare 0x80078100/104 page tables and both copies' local XY before asserting mismatch.
 - Comparison caller 0x800161F8 performs submit → sync → flip → submit → sync, showing that page-flip ordering is caller-dependent.
 - Next: trace page tables and constructor coordinates for both 0x14-byte SPRT copies, then compare DR_AREA +0xF0 behavior. No patch.
+
+## 2026-12-18 handoff — signed-displacement correction for page globals
+
+- **Correction:** the preceding page-flip note used unsigned low immediates. MIPS load/store displacements are sign-extended. With LUI 0x8007:
+  - displacement 0x819C → absolute **0x8006819C** (selector);
+  - 0x8100/0x8104 → **0x80068100/0x80068104** (page table halfwords);
+  - 0x8178 → **0x80068178**;
+  - 0x8190 → **0x80068190**;
+  - 0x8118 → **0x80068118**;
+  - 0x8110/0x8120 → **0x80068110/0x80068120**.
+- The selector clear in 0x80033F44 and toggles/reads at 0x80034454/0x800345F4/0x80034678 all address 0x8006819C, not 0x8007019C.
+- Call ordering is unchanged, but page tables and page mapping remain Open until values at corrected addresses are traced. Prior 0x8007xxxx global labels are retracted.
+- Updated technical note: docs/RESOURCE120_GLYPH_PIPELINE_REVIEW_2026-12-18.md. No patch.
