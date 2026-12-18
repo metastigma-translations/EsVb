@@ -11093,3 +11093,13 @@ Find the matching SPRT for this actor-prefix image, but keep the message-panel s
 - Scenario0 commands at offsets 0x48/4C/50/54 select text block indices 0,1,0,0 and event-state records1,2,3,4. The earlier claimed 277-glyph aggregate is not the workload of scenario0 and is retracted as such.
 - **Open:** record5 child index (+8), packet cursor (+0x12), and reset policy; helper 0x800205A8 remains excluded. Do not map the tested block to initial child slots0/1 without evidence.
 - No game files/assets modified; no patch.
+
+
+## 2026-12-18 handoff — event-state index 5 flows from script command to parser
+
+- For Resource120 script3 command at 0xAB (0A 02 05 00), opcode-0x0A handler 0x80092F98 stores byte+2 into interpreter state+0x06 via common continuation 0x80093CA4–0x80093CAC.
+- Per-frame updater 0x80093CE4 reads interpreter+0x06, computes G+0x14AC+24*index, and calls 0x800201D4. For this command, parser receives event record5 at G+0x14AC+0x78.
+- Resolver separately stores the text pointer in event record5+0 and reads its child index at +8 for the 0x80020734 call.
+- Auxiliary upload helper 0x800775CC receives event index5; it routes any nonzero index to image VRAM X=0x39C / CLUT X=0x3A0, while index0 uses X=0x388 / CLUT X=0x380. This proves two-way auxiliary-image target selection, not shared SPRT child-ring ownership.
+- **Open:** record5+8 child-row assignment and record5+0x12 cursor initialization/persistence still depend on excluded helper 0x800205A8. Do not assume ring sharing from zero/nonzero image routing.
+- Technical details: docs/RESOURCE120_GLYPH_PIPELINE_REVIEW_2026-12-18.md. No patch.

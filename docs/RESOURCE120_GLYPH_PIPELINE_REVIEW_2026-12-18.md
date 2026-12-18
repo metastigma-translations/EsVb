@@ -494,3 +494,52 @@ For the specific test block index 2, inspect caller-side state around event-stat
 The resolver calls 0x800205A8 on the selected event-record base before storing the text pointer; its implementation remains excluded by the existing user boundary 0x800205A8–0x8002077C. Therefore the selected child ID and cursor initialization for record 5 remain Open. Do not assume it maps to either initial Event120 child allocation (record 0/1) or that its 70-packet ring is fresh/shared until independent evidence is found outside the excluded range.
 
 No game binary, overlay, Resource120, translation, font, atlas, build-kit file, or user asset was changed.
+
+
+## Confirmed event-state index persistence from command to per-frame parser
+
+The caller-side path for the user's text block index 2 (script 3, command at Resource120+0xAB, bytes 0A 02 05 00) is now traced through the interpreter-state update and back into the per-frame parser updater.
+
+### Opcode handler stores event-state index 5 in interpreter state
+
+Resource-1 opcode-0x0A handler 0x80092F98:
+- Calls resolver 0x800942F8 at 0x80093008 with a1=command[+1] (text block index) and a2=sign-extended command[+2] (event-state index).
+- After resolver returns, 0x80093018 loads command[+2] into a0.
+- 0x80093028 jumps to common interpreter continuation 0x80093CA4.
+- 0x80093CA4–0x80093CAC sign-extends a0 and stores it to interpreter state halfword +0x06.
+- The same handler advances the command pointer and sets its command-status flag.
+
+For bytes 0A 02 05 00, interpreter state+0x06 therefore becomes **5**.
+
+### Per-frame updater consumes the same event-state index
+
+Resource-1 function 0x80093CE4:
+- Loads interpreter state pointer s1=G+0x122C at 0x80093D04.
+- Reads state code from interpreter+0x04 at 0x80093D08.
+- In the active message-update branch, reads event-state index from interpreter+0x06 (e.g. 0x80093E48 / 0x80093E74).
+- Computes 24*index, adds G+0x14AC, and calls base-EXE parser updater 0x800201D4 (normal path call at 0x80093E60; multi-pass path begins at 0x80093EA8).
+- For event-state index 5, the parser receives event object pointer G+0x14AC+0x78 (since 24*5=0x78), exactly the record selected by resolver 0x800942F8.
+
+This closes the selection path for the user's block: text pointer is stored in event record 5 at resolver time, event index 5 is saved in interpreter state+0x06, and the periodic updater later parses that same event record.
+
+### Two physical image-upload targets are selected by zero/nonzero event-state value
+
+The resolver at 0x800943C0 calls Resource-1 helper 0x800775CC and passes event-state index as a2 (delay slot 0x800943C4 copies s0 to a2). In 0x800775CC:
+- a2 is saved in s3 at 0x800775E0.
+- 0x80077654 tests s3 against zero.
+- Zero selects image VRAM X=0x388 and CLUT X=0x380.
+- Any nonzero value selects image VRAM X=0x39C and CLUT X=0x3A0.
+
+Thus event-state index 5 selects the second physical auxiliary image/CLUT target. This confirms a two-way graphics target selection based on zero vs nonzero, but it **does not** prove that different nonzero event-state records share the same 70-packet child row or packet cursor. The child-row identity still comes from event record+0x08, and the packet cursor from event record+0x12.
+
+### Remaining open packet ownership
+
+For event record 5:
+- text pointer: record+0x00 — confirmed stored by 0x800943A4;
+- child-row index: record+0x08 — read at 0x800943E0 and passed to 0x80020734;
+- glyph packet cursor: record+0x12 — consumed/advanced by 0x800201D4;
+- text pen and scroll state are separately stored in the selected child row.
+
+The actual assignment of record5+0x08 and initial value of record5+0x12 still depend on the previously excluded helper 0x800205A8. Do not equate the second image target with a shared child row without independent proof. Keep 0x800205A8–0x8002077C closed.
+
+No game binary, overlay, Resource120, translation, font, atlas, build-kit file, or user asset was changed.

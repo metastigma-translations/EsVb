@@ -6630,3 +6630,12 @@ Reason: ADDIU sign-extends the low 16-bit immediate. Function prologues/epilogue
 - User's tested block index2 is invoked by script3 command at Resource120 offset 0xAB, bytes 0A 02 05 00; it maps to event-state record5 (G+0x14AC+24*5).
 - Scenario0 commands at offsets0x48/4C/50/54 select text indices0,1,0,0 and event-state records1,2,3,4. The earlier aggregate 277 glyph count is not the workload for scenario0; this is retracted.
 - **Open:** child index at record5+8 and packet cursor at record5+0x12, plus reset/persistence policy. The implementation of 0x800205A8 remains excluded. No patch.
+
+
+## 2026-12-18 — script event index 5 reaches the parser updater
+
+- Technical note updated: docs/RESOURCE120_GLYPH_PIPELINE_REVIEW_2026-12-18.md.
+- **Confirmed:** opcode0x0A handler stores command byte+2 into interpreter+0x06 at 0x80093CA4–0x80093CAC. For script3 command 0A 02 05 00, this value is 5.
+- **Confirmed:** updater 0x80093CE4 reads interpreter+0x06, computes event record G+0x14AC+24*5, and passes it to 0x800201D4. Resolver 0x800942F8 stores selected text pointer at that record+0 and reads child ID at record+8.
+- **Confirmed auxiliary-image routing:** 0x800775CC receives event index5 and routes any nonzero index to the second VRAM image/CLUT target. This does not prove common child-row or cursor identity for all nonzero records.
+- **Open:** record5+8 and record5+0x12 initialization remain dependent on excluded helper 0x800205A8. No patch.
