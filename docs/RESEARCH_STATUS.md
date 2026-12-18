@@ -6786,3 +6786,12 @@ Reason: ADDIU sign-extends the low 16-bit immediate. Function prologues/epilogue
 - **Confirmed caller values:** auxiliary row G+0x146C is passed to 0x80020734 with a0=41,a1=210 (0x80076814); another aux row gets X=0 and computed Y. Event120 initial rows get (60,0); each block resolver gets (20,0) or (60,0) depending on prefix byte1.
 - **Inferred, not direct-store confirmed:** 0x80020734 sets child X/Y translation fields +0x10/+0x12. Its body remains within the excluded range. For block2, X=60 and Y=0; line width remains <=228 including full12px sprite cell, below 320.
 - This provides a likely per-message Y-scroll reset at resolver time. Exact helper store and first-visible dialogue-row erasure remain Open. No patch.
+
+## 2026-12-18 — Event120 page selector / double-buffer order
+
+- Technical note updated: docs/RESOURCE120_GLYPH_PIPELINE_REVIEW_2026-12-18.md.
+- Confirmed: each Event120 iteration calls 0x80019CE8, which refreshes child SPRTs via 0x8001E880 (snapshots selector 0x8007019C), then calls 0x80012D80, then submits through 0x80035250.
+- Confirmed: 0x80012D80 stores 1 to 0x80063ABC, immediately tests it and calls 0x800345F0 every normal invocation; flag clears after callback dispatch.
+- Confirmed: 0x800345F0 updates old selector's display-start state via 0x800318CC, toggles 0x8007019C at 0x80034678, then rebuilds page environment with new selector via 0x80034570/0x80034460. The backend submit follows the toggle.
+- Inferred candidate only: the OT references the pre-flip SPRT copy while environment changes to the post-flip selector. The two-copy mapping may intentionally compensate, so mismatch is not yet proven. Next inspect 0x80078100/104 values and per-copy local XY/UV from 0x8001EDF4.
+- No game files/assets modified; no patch produced.

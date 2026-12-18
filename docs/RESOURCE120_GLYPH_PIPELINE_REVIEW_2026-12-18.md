@@ -1389,3 +1389,82 @@ The block resolver 0x800942F8 calls the same helper after each text block has be
 - The visible first-dialogue-row glyph loss remains Open. The next step is compare the event child clip rectangle and sprite destinations before/after one scroll cycle, accounting for both the 60px X origin and the 0→-16 Y translation.
 
 No excluded implementation code, game binary, overlay, Resource120, translation, font, atlas, build-kit file, or user asset was changed.
+
+## Confirmed Event120 render order toggles the page selector between SPRT refresh and OT submission
+
+This is a new static ordering result from the original base EXE. It establishes a potential double-buffer hazard, but does not yet prove that the selected SPRT copy is wrong for the drawing page.
+
+### Event120 call order
+
+Resource-1 Event120 runner calls 0x800929A0 from its repeat loop (0x8009272C). That helper calls base-EXE 0x80019CE8 at 0x800929B0.
+
+Inside 0x80019CE8, the exact sequence is:
+
+1. 0x80019D2C: call 0x8001E880 with CTX=G+0x142C in the delay slot.
+2. 0x80019D34: call 0x80014A98.
+3. 0x80019D3C: call 0x80012D80.
+4. 0x80019D44: call 0x80035250 (renderer/backend submission).
+5. 0x80019D4C: call 0x80013AC4.
+
+Thus the page service is executed after the Event120 child packets are refreshed, but before their renderer submission.
+
+### 0x8001E880 snapshots the current selector and inserts that copy
+
+- At 0x8001E8B8 it calls 0x80034450; the return value is saved in s6 at 0x8001E8C4.
+- 0x80034450 returns the signed halfword at global 0x8007019C.
+- During the child traversal, 0x8001E880 uses s6 to select a 0x14-byte SPRT copy within each 0x2C glyph packet record. The selected packet copy is written and that same copy's address is inserted into the renderer OT via 0x80033DA0 at 0x8001EA44.
+- The child DR_AREA is built in the same pass. If s6==0, the DR_AREA Y origin is adjusted by +0xF0 at 0x8001EAC0–0x8001EACC.
+- The selector value is not reread inside the active-child packet loop; the refresh uses the entry-time s6 snapshot for all children.
+
+### 0x80012D80 unconditionally requests and performs a page flip
+
+The base-EXE routine 0x80012D80:
+- At 0x80012DB4 calls 0x80041F10; its delay slot at 0x80012DB8 stores literal 1 to global halfword 0x80063ABC.
+- At 0x80012DD0 it reads 0x80063ABC; 0x80012DD8 compares it to 1.
+- Since this routine has just stored 1 itself, the condition is satisfied on every normal invocation.
+- At 0x80012DE0 it calls 0x800345F0.
+- It then calls 0x80012E94 at 0x80012DF0; the delay slot at 0x80012DF4 clears 0x80063ABC.
+
+Therefore, the 0x800345F0 call is not a rare conditional path in this service routine: it executes on each 0x80012D80 invocation. Since Event120 calls 0x80012D80 once inside every 0x80019CE8 render pass, Event120 toggles the global page selector on every repeat iteration.
+
+### What 0x800345F0 changes
+
+- It reads the pre-flip selector from 0x8007019C.
+- It indexes two per-page halfword tables at 0x80078100 and 0x80078104 and writes their values into the display-state structure at 0x80078178.
+- It calls 0x800318CC before changing the selector. That helper builds a GP1 DisplayStart command with opcode 0x05 and the selected X/Y values, then passes it through the renderer interface.
+- It then toggles the selector at 0x80034678 using 1-current_selector.
+- After the toggle it calls 0x80034570 and 0x80034460, which rebuild the renderer environment structures using the new selector.
+- The backend submission 0x80035250 in 0x80019CE8 occurs after this page service returns.
+
+This proves the order: snapshot selector and refresh one SPRT copy → set old page's display-start state → toggle selector → rebuild page environment for new selector → submit the renderer OT.
+
+### Why this is a live candidate, not yet a confirmed root cause
+
+The OT assembled by 0x8001E880 contains pointers to the SPRT copy selected by its entry-time selector. The later page service toggles 0x8007019C before 0x80035250 submits the OT. This creates a potential one-page phase difference between:
+- the packet-copy index captured by 0x8001E880; and
+- the selector used by 0x80034570/0x80034460 to rebuild the page environment immediately before backend submission.
+
+However, the exact page mapping is not yet resolved. The two SPRT copies may intentionally be arranged so the pre-flip copy is the one required for the post-flip drawing/display sequence; the table contents at 0x80078100/0x80078104 and the copy-local XY relationship must be verified before calling this a bug.
+
+### Comparison caller showing another page-submit order
+
+Base-EXE function around 0x800161F8 provides a separate rendering pattern:
+- 0x800161F8 calls 0x80035250;
+- 0x80016200 calls 0x8003109C;
+- 0x80016208 calls 0x800345F0;
+- 0x80016210 calls 0x80035250 again;
+- 0x80016218 calls 0x8003109C again.
+
+This caller submits once before the page flip and again after it. It is not assumed to be the same visual path as Event120, but it confirms that submission/flip ordering is caller-specific and must be considered explicitly.
+
+### Next proof required
+
+1. Trace initialization and actual runtime values of page tables 0x80078100/0x80078104 for the 320×240 Event120 display mode.
+2. Trace the initial XY and UV values written to both 0x14-byte SPRT copies by glyph constructor 0x8001EDF4 and subsequent packet-copy helpers.
+3. Determine whether the copy selected by entry-time selector s6 is intended for the page selected after the 0x800345F0 toggle, or vice versa.
+4. Compare the selected DR_AREA page adjustment (+0xF0 for selector0) with the actual drawing-page offset produced by 0x80034570.
+5. Only then decide whether this phase difference can selectively hide stale glyphs in the first still-visible dialogue row.
+
+Conclusion boundary: per-Event120-iteration selector toggle and call order are Confirmed. A stale-copy/mismatched-page effect is Inferred as a live candidate only. No runtime emulator capture and no binary patch are claimed.
+
+No game binary, overlay, Resource120, translation, font, atlas, build-kit file, or user asset was changed.

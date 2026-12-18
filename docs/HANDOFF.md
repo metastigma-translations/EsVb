@@ -11257,3 +11257,13 @@ Find the matching SPRT for this actor-prefix image, but keep the message-panel s
 - For block2 X=60; widest line156 +60 +12px cell=228 <320, so no horizontal wrap.
 - Y=0 argument likely resets scroll translation between messages; exact store still inferred. This supersedes older blanket statement that no positive child+0x12 producer was found.
 - First-visible-dialogue-row loss remains Open. No patch.
+
+## 2026-12-18 handoff — Event120 page selector toggles between SPRT refresh and backend submit
+
+- Confirmed call order: Event120 loop 0x800929A0 to 0x80019CE8: 0x8001E880(CTX) → 0x80014A98 → 0x80012D80 → 0x80035250 → 0x80013AC4.
+- 0x8001E880 snapshots 0x8007019C into s6 at 0x8001E8C4; it selects/updates/inserts one of the two SPRT copies from that snapshot, and for selector0 adds +0xF0 to the child DR_AREA.
+- Confirmed: 0x80012D80 stores 1 to 0x80063ABC at 0x80012DB8, immediately reads/compares it, calls 0x800345F0 at 0x80012DE0, and clears the flag in delay slot 0x80012DF4. Thus it flips page on every normal call.
+- 0x800345F0 updates old selector's display-start state using 0x800318CC (GP1 opcode0x05), toggles 0x8007019C at 0x80034678, then calls 0x80034570/0x80034460 using the new selector. Event120 backend submission 0x80035250 follows after the flip.
+- Candidate, not confirmed cause: renderer OT pointers refer to the SPRT copy selected before the flip, while page environment changes to the post-flip selector. The two-copy mapping could intentionally account for this; must compare 0x80078100/104 page tables and both copies' local XY before asserting mismatch.
+- Comparison caller 0x800161F8 performs submit → sync → flip → submit → sync, showing that page-flip ordering is caller-dependent.
+- Next: trace page tables and constructor coordinates for both 0x14-byte SPRT copies, then compare DR_AREA +0xF0 behavior. No patch.
