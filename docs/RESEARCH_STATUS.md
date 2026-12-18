@@ -6659,3 +6659,13 @@ Reason: ADDIU sign-extends the low 16-bit immediate. Function prologues/epilogue
 - Event120 calls 0x800763E0 every iteration; it uses both auxiliary child IDs and updates them through 0x80020028 with the same CTX. 0x8001E880 renders all active child rows from the shared CTX+0x34 packet array.
 - **Open:** target block2/event5 child ID and the auxiliary rows' active counts during the actual scene; excluded helper 0x800205A8 may still change child associations. Exact packet/OT refresh ordering remains to be verified.
 - Candidate visual explanation for missing prefix up to 12 glyph records is Inferred only. No patch and no game-file changes.
+
+
+## 2026-12-18 — auxiliary child row active-count and four-packet overwrite
+
+- Technical doc updated: docs/RESOURCE120_GLYPH_PIPELINE_REVIEW_2026-12-18.md.
+- **Confirmed:** Event120 setup helper 0x80081904 parses string at 0x8007C134 into row G+0x146C. Original bytes are 46 1A A3 A6 44 1A A3 A6 22 00; only A3/A6 bytes create glyphs in 0x8001F1CC, exactly four. Child capacity is4, so active count=4.
+- **Confirmed:** Event120 state=50 skips the state<32 update for row146C; the four packets remain active. Row146E is updated with static blank bytes 20 00 because state50 is not <5; parser count=0, so active count becomes0.
+- **Confirmed:** 0x8001E880 traverses active child rows in descending outer order. On the fresh allocation path the final auxiliary row146C refresh rewrites XY fields in shared packet records0–3 after Event120 first-row refresh.
+- **Inferred:** if event-state record5 resolves to packet base0, its first four glyphs are relocated to auxiliary coordinates. This can account for a short prefix loss but not all reported 11/12 glyphs.
+- **Open:** record5+8 child-row ID still unresolved; no patch.

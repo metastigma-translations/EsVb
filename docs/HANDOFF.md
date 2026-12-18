@@ -11124,3 +11124,12 @@ Find the matching SPRT for this actor-prefix image, but keep the message-panel s
 - **Open:** exact scene child IDs/counts, whether helper 0x800205A8 indirectly deactivates/reconfigures these rows (its implementation remains excluded), and exact OT refresh order for aliased records.
 - Candidate: the 4+8 auxiliary rows could rewrite the same first 12 SPRT records as the Event120 first row, matching the previously observed missing prefix length. Mark as Inferred only; no patch.
 - Full technical details: docs/RESOURCE120_GLYPH_PIPELINE_REVIEW_2026-12-18.md. No game assets changed.
+
+
+## 2026-12-18 handoff — auxiliary row0 keeps four active packets during Event120
+
+- Static string at Resource-1 VA 0x8007C134 is bytes 46 1A A3 A6 44 1A A3 A6 22 00. Parser 0x8001F1CC skips ASCII/control bytes but turns each A3/A6 into one glyph; count=4. Event120 setup 0x80081904 parses it into child G+0x146C, whose capacity from 0x193C0 is4; generic wrapper stores active count4.
+- Event120 state is 50. In per-loop 0x800763E0, the state<32 block for G+0x146C is skipped, so its four active glyph records persist. The state<5 block for G+0x146E is skipped, then helper sends blank bytes 20 00 to that row; parser count0, active count becomes0.
+- Renderer 0x8001E880 traverses active rows descending by outer slot; in the fresh allocation sequence, the auxiliary row G+0x146C is processed after Event120 first row and rewrites XY in packet records0–3.
+- **Inferred:** if event record5 maps to the Event120 first child row base0, its first four message glyph packets are relocated to the auxiliary row coordinates during the same refresh. This is a candidate for prefix loss, but does not explain 11/12 glyphs alone.
+- **Open:** record5+8 child-row ID remains unresolved outside excluded helper range. No patch.
