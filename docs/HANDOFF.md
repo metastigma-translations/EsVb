@@ -11434,3 +11434,17 @@ Find the matching SPRT for this actor-prefix image, but keep the message-panel s
 - **Open:** exact full Russian test string/per-line token counts and whether Cross was held in the user's reported run.
 - No game files/assets/code changed; docs only.
 - **Next:** quantify line-length uncertainty using the actual 88 metrics and a few representative Russian word distributions, then keep the ring overwrite calculation parametric until the tested text is available. If no exact source text is present, do not claim exact lost-letter count. Continue read-only.
+
+
+## 2026-12-19 handoff — Russian row-width estimate refined from every saved seed
+
+- Technical checkpoint 8c93f87a9c4ca4c33fde927a53b8eac55b738b45 records the actual corpus metrics; Research Status checkpoint 911f0862209b4a58950090affc35dc217fa31684 records the summary.
+- Parsed every translated line in five seed files from the ID120 reference kit (0120,0481,0482,0483,0647): 112 translated records, 256 nonempty lines, 4,271 counted glyph tokens.
+- Used all actual RU_CP932_88_metrics.csv advances (66 Cyrillic +22 custom marker aliases), +1 context bias, and default ID5 advance12 for raw ASCII quotes/digits.
+- Weighted mean effective advance: 5.94px/token across all counted corpus glyphs; 5.90px on lines >=20 glyphs; 5.86px on lines >=30 glyphs.
+- Long corpus examples: 41 glyphs/240px fits the 248px budget; 42 glyphs/253–257px is too wide, so those two compositions fit40. Practical full-width row estimate is now about40–42 tokens, depending on actual character mix. This is corpus evidence, not the exact user's row count.
+- For L2/L3=40–42: first row2 packet begins replacement at row3 glyph29–31; by row3 completion about10–14 row2 packet slots are replaced; row4 replaces the remainder by about glyph28–30.
+- All available archived kit variants inspected share the same old three-line/two-break ID120 index2 seed. None has the exact user-reported three-break/four-row test text.
+- Cross/X held can parse up to four custom 84xx marker glyphs between renderer refreshes; released parses one. Scroll-stall return still breaks the loop. This changes loss pace, not ring slot order.
+- No game files/assets/code changed; docs only.
+- **Next:** verify the complete docs checkpoint at main, then inspect the scroll/clip and child text pen fields to check whether a clip-boundary transition independently contributes to the same visible-row symptom. Do not mix this with the already-confirmed ring reuse mechanism or assert clip helper internals beyond disassembled stores.
