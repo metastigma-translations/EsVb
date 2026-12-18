@@ -6585,3 +6585,11 @@ Reason: ADDIU sign-extends the low 16-bit immediate. Function prologues/epilogue
 - Opcode 2 maps to Resource-1 handler `0x80092F24`, which calls `0x80094458` at `0x80092F7C`. That helper calls `0x80020028` with empty NUL text pointer `0x8006C468`, selected child ID and `CTX=G+0x142C`; conditional upload/reset runs through `0x8001EBDC` because `CTX+0x22=1`.
 - **Confirmed negative result:** the opcode-2 flush occurs after the contiguous text commands 1–4, not between text index 2 and index 3. This explicit script command is not the cause of the earlier intra-message overwrite. Actor-updater flush remains a separate conditional route.
 - No game files changed and no patch produced.
+
+
+## 2026-12-18 — expanded all-resource scan of actor-constructor gate words
+
+- Updated technical note: `docs/RESOURCE120_GLYPH_PIPELINE_REVIEW_2026-12-18.md`.
+- Expanded aligned scan to all 702 extracted resources. Correct PS-X EXE payload mapping includes file offset `0x800`; only persistent direct stores to absolute `0x80063AB6` and `0x80063AA8` in the EXE are startup clears at `0x80012C9C` and `0x80012CA8`.
+- Resource3 stores at `0x80071A84/0x80071A98` are the already-confirmed temporary mask/restore. Instruction-shaped hits in Resource28 and data banks 505/539/543 have no proven executable base-register/control-flow provenance; they are not accepted as setters.
+- **Open:** computed-destination/bulk-copy/input/callback writes remain unexcluded. Next inspect startup memory-copy helpers called near `0x80012C00` and generic scenario commands that may change state flags. No game files changed and no patch produced.

@@ -11045,3 +11045,12 @@ Find the matching SPRT for this actor-prefix image, but keep the message-panel s
 - **Confirmed negative result:** that explicit opcode-2 flush is after indices 1–4, not between index 2 and index 3. It cannot explain an intra-message overwrite or a loss before the next command in this initial script sequence.
 - Full details: `docs/RESOURCE120_GLYPH_PIPELINE_REVIEW_2026-12-18.md`. The conditional actor-updater flush route remains open and separate.
 - No game files/assets modified; no patch produced.
+
+
+## 2026-12-18 handoff — all-resource global flag direct-store scan bounded
+
+- Expanded the direct-immediate MIPS scan from EXE + Resource0–3 to all 702 extracted resources from the original EPICA.
+- Correct EXE payload map: VA `0x80010000`, file payload offset `0x800`. The only base-EXE direct stores to absolute `0x80063AB6` and `0x80063AA8` are the startup clears at `0x80012C9C` and `0x80012CA8` respectively.
+- Resource3 `0x80071A84/0x80071A98` remains a temporary mask/restore of `0x80063AA8` around `0x80070DBC`, not a persistent setter.
+- Other instruction-shaped hits in Resource28 and raw resources 505/539/543 lack proven base-register provenance and are not executable/code references; they remain data coincidences, not setters.
+- **Open:** bulk copies/indirect/computed writes, input state, callbacks, and any unclassified executable resource are not excluded. Next inspect startup helper/copy paths at `0x80012C00`, then the scenario interpreter's generic state-write commands. No patch.

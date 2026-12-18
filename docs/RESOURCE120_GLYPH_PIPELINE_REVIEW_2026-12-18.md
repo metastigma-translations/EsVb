@@ -248,3 +248,33 @@ Since the Event120 context initializer sets `CTX+0x22=1`, this `0x80020028 → 0
 **Not claimed:** this does not exclude the conditional in-loop actor path `0x80076AFC → 0x80020028`; it also does not prove exact timing between individual fragments of one message while the scheduler advances. Those remain separate questions. The raw scenario bytes establish command order, not an emulator trace.
 
 No game binary, overlay, Resource120, translation, font, atlas, build-kit file, or user asset was changed.
+
+
+## Expanded direct-store audit across all 702 extracted resources (2026-12-18)
+
+The initial global-flag writer search was expanded from the base EXE + fixed-window overlays Resource0–3 to every extracted EPICA resource (all 702 resource files after the reference ZIP's unpacker completed).
+
+### Correct executable address mapping
+
+For the PS-X EXE, the load VA is `0x80010000` and the file payload begins at file offset `0x800`. The corrected aligned scan of executable payload words with halfword displacement `0x3AA8` or `0x3AB6` finds only these direct store sites in the base EXE:
+
+- `0x80012C9C`: `sh r0,0x3AB6(r2)`, where `r2=0x80060000` from the immediately preceding `lui`. This clears absolute halfword `0x80063AB6`.
+- `0x80012CA8`: `sh r0,0x3AA8(r2)`, where `r2=0x80060000`. This clears absolute halfword `0x80063AA8`.
+
+All other aligned base-EXE direct-immediate references at these displacements are loads, not stores. This corrects the executable file-offset interpretation: address labels must account for the 0x800-byte PS-X EXE header.
+
+### All-resource candidates and classification boundary
+
+The all-resource scan found these additional instruction-shaped halfword-store words:
+
+- Resource3 offsets `0x5CCC` and `0x5CE0`: `0x80071A84` and `0x80071A98`. These are the already traced temporary `0x80063AA8` mask/restore sequence in function `0x80071A64`; they do not persistently change the flag.
+- Resource28 offset `0xA910`: instruction-shaped word `A7403AA8` (`sh r0,0x3AA8(r26)`). Its base-register provenance has not been shown to equal `0x80060000`; Resource28 is a 70,655-byte raw data resource with no established overlay runtime base/control-flow map. This is **not** accepted as a global-flag setter.
+- Resources505, 539 and 543 contain words with opcode pattern `sh ...,0x3AB6(r1)` at offsets `0x2A96C`, `0x55758`, and `0x598D0`. These resources are raw data banks (not mapped executable overlays); no executable base-register provenance or control-flow edge exists for these words. Do not treat them as flag writes.
+
+### Bounded conclusion
+
+Across the correctly mapped base EXE and known code overlays Resource0–3, the only persistent direct-immediate stores to the absolute globals `0x80063AA8/0x80063AB6` are the two startup clears at `0x80012C9C/0x80012CA8`. Resource3 only masks/restores `0x80063AA8` around `0x80070DBC`. The other raw-resource byte patterns are unclassified data coincidences, not confirmed code.
+
+This still does not exclude a bulk copy/indirect write through a computed destination, hardware/input update, callback, or an executable payload loaded from an unclassified resource. The producer for the high flag bits remains Open. Next trace the global initialization/copy helpers called by the startup routine around `0x80012C00`, then test whether the Event120 scenario or state dispatch writes these flags through generic state/variable helpers.
+
+No game binary, overlay, resource, seed, translation, font, atlas, BMP, metrics or build-kit file was changed.
