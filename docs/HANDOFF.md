@@ -11420,3 +11420,17 @@ Find the matching SPRT for this actor-prefix image, but keep the message-panel s
 - This identifies the user's control input behind the faster text cadence, without assuming the exact test run held it. The user has not yet stated which button condition was used in the screenshot run.
 - No game files/assets/code changed; docs only.
 - **Next:** quantify parser fragment sizes per pass and how many glyph packets are written when Cross is held. Inspect the 0x800201D4 normalizer stopping rules (single custom marker pair per call) and the fast-loop return contract, then calculate replacement rate per renderer refresh for Cross released vs held. Continue read-only.
+
+
+## 2026-12-19 handoff — per-pass glyph count and Cross fast-mode cadence closed
+
+- Technical checkpoint f41f1e2cf4a83889749e15edefb3b843d266f00d records the normalizer/fragment findings; Research Status checkpoint b136ffe04f63336fad25028cd3cbbc61ef31be30 records the cadence.
+- Re-read original base EXE 0x800201D4 at 0x800202EC–0x80020418. For lead bytes 0x80–0x9F the normalizer consumes one trail byte and advances source pointer by2. Except special Japanese 0x81 0x40, it sets a fragment-stop flag; 0x84 xx therefore ends the fragment after one custom marker pair.
+- The collected fragment is passed to 0x8001F1CC at 0x8002048C. Its 0x84 xx route calls glyph constructor 0x8001EDF4 once. Each Cyrillic/custom space/punctuation marker pair therefore produces exactly one glyph packet per parser call. CR/LF are controls, not glyphs.
+- State3 parser cadence is now fully identified: Cross/X released = one 0x800201D4 call per Event120 repeat; Cross/X held on controller port0 = up to four calls/repeat, except each scroll-pending return1 exits the multi-pass loop. Controller word 0x80063AA8 is refreshed by 0x80013190 in 0x80012D80 before text tick.
+- Render refresh still precedes text tick; up to four changed glyph packet records are therefore read by the next refresh. Ring overwrite order remains 70 sequential packet slots and is independent of Cross.
+- **Derived example only:** rows19/40/40/40; row2 replacement starts at row3 glyph31; 10 row2 packets have been replaced by row3 end; remaining30 are replaced through row4 glyph30. Cross can show up to four replacements per refresh interval; normal path one.
+- Original step2/count8 scroll delays glyph parsing for seven loop intervals. Atomic step16/count1 performs scroll and resumes parsing in one call.
+- **Open:** exact full Russian test string/per-line token counts and whether Cross was held in the user's reported run.
+- No game files/assets/code changed; docs only.
+- **Next:** quantify line-length uncertainty using the actual 88 metrics and a few representative Russian word distributions, then keep the ring overwrite calculation parametric until the tested text is available. If no exact source text is present, do not claim exact lost-letter count. Continue read-only.
