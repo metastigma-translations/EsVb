@@ -6954,3 +6954,13 @@ Reason: ADDIU sign-extends the low 16-bit immediate. Function prologues/epilogue
 - Combined sequence: row pen origins19/35/51/67; row2 packets begin to be reused near row3 glyph29–31 for L2=40–42; 10–14 leading row2 slots replaced by row3 completion; row4 threshold atY67 scrolls row2 toY19, then ring overwrites the remainder around row4 glyph28–30.
 - This clip audit does not replace the ring diagnosis; it explains which vertically shifted row is visible while packet reuse explains the missing leading characters.
 - No game files/assets/code changed; docs only.
+
+
+## 2026-12-19 — Active-child renderer traversal keeps child packet ranges independent
+
+- **Confirmed:** 0x8001E644 initializes a fixed CTX child-list table; 0x8001FE88 allocates a child descriptor with its own packet base (+0x02), active count (+0x04), and capacity (+0x06), while separately recording child-slot mapping in list-entry+0x16.
+- **Confirmed:** 0x8001E880 scans active-list entries from last to first, skips -1 mappings, resolves each child descriptor, and renders from that descriptor's own packet base and active count. List order/child ID is not a packet index.
+- **Confirmed:** 0x80033DA0 prepends each new SPRT/DR_AREA to the common OT bucket; it does not de-duplicate or rewrite glyph data. Child order affects primitive ordering, not which packet records a child owns.
+- Event120 block2 dialog row remains [0,70); second Event120 row [70,140); aux rows [250,262); actor text rows allocated after aux reservations start at index262 or later, until Event120 resets only the allocator cursor. Earlier actor child descriptors retain their stored high packet bases.
+- **Conclusion:** active-child traversal cannot make known actor-text child rows rewrite the dialogue's 70 packet records. It may affect overlay order if an independent child is geometrically overlapping, but the exact active actor children/rectangles in the user's run remain Open.
+- No game files/assets/code changed; docs only.
