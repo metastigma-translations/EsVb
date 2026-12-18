@@ -11472,3 +11472,16 @@ Find the matching SPRT for this actor-prefix image, but keep the message-panel s
 - **Closed:** known actor child rows cannot overwrite dialogue records through renderer traversal. **Open:** another independently active child could still geometrically cover dialogue if its coordinates/clip overlap; exact active actor children and rectangles in user's capture are not known.
 - No game files/assets/code changed; docs only.
 - **Next:** inspect event record cursor and parser fragment progression around all four explicit rows, to determine whether CR/LF boundaries create any hidden reset or skip that changes the predicted global glyph ordinal. Use original byte sequence/encoder behavior only where actual input exists; retain ring arithmetic as a parameterized formula otherwise.
+
+
+## 2026-12-19 handoff — CR/LF packet-cursor continuity confirmed; row2 loss timeline refined
+
+- Technical checkpoint 4d54151cb59636dc2c5508ae96268bb66f36b671 records the original parser/cursor instructions and ordinal matrix; Research Status checkpoint 5d8f7d5654840a416a75e8c0bbe699309b89ad9e records the conclusion.
+- Original 0x8001F1CC has glyph counter s4=0; it increments only when a branch calls 0x8001EDF4 (CP932 two-byte marker or single-byte glyph). LF at0x8001F34C–0x8001F364 resets penX and advances penY by CTX+0x28=16, returns zero glyphs. CR is a non-glyph control.
+- Original 0x800201D4 advances event+0x12 by the returned glyph count, initializes only when sentinel=-1, and wraps only at child range end. The inner 0x8001F1CC has no event-record pointer and cannot reset event+0x12.
+- **Confirmed:** four explicit screen rows are one sequential packet stream; CR/LF affects pen coordinates only.
+- Corpus-based estimate remains L2/L3=40–42 tokens; if speaker L1 remains19, first row2 slot is rewritten at global glyph90 (row3 glyph29–31); row3 completion has replaced10–14 row2 slots; row4 erases the remainder around local glyph28–30.
+- **Timeline:** row2 prefix starts being overwritten near row3 end while row2 is still at Y35. Requesting row4 at Y67 triggers -16 scroll, moving row2 to Y19; row4 continues overwriting row2 slots while it is now upper visible row.
+- The exact four-row text remains absent from Library seed files; L1=19 is conditional on the speaker text matching the archived index2 line.
+- No game files/assets/code changed; docs only.
+- **Next:** review all known corrections for any stale contradictory conclusions in HANDOFF/RESEARCH_STATUS/technical note; verify latest main. Keep historical retractions explicit rather than rewriting the research trail. Then close only what evidence supports; no binary patch.
