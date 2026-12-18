@@ -11015,3 +11015,14 @@ Find the matching SPRT for this actor-prefix image, but keep the message-panel s
 - **Open:** whether any of the six records are in state 1 with nonzero entry count during the opening combat message. Do not assert queue overflow or guaranteed drain before tracing the producers/initializers of actor fields `+0x2B8`, `+0x0A`, `+0x0C`, `+0x2CA` and their scene values.
 - Full technical details: `docs/RESOURCE120_GLYPH_PIPELINE_REVIEW_2026-12-18.md`. This supersedes the earlier statement that the Event120 repeat loop has no same-context flush path; it still has no direct EBDC call, but it does have the confirmed indirect wrapper route via `0x80076AFC`.
 - No game binary, overlay, resource, seed, translation, font, BMP or metrics were changed. No patch produced.
+
+
+## 2026-12-18 handoff — actor text records traced to base-EXE constructors
+
+- Current reference remains Library ZIP `EsVb_RU_FULL_BUILD_KIT_ID120_SEED_IMPORT_FIXED.zip`; originals EPICA/EXE are read-only and hash-verified.
+- New technical checkpoint appended to `docs/RESOURCE120_GLYPH_PIPELINE_REVIEW_2026-12-18.md`: exact record base relationship between constructor `0x80077170` and updater `0x80076AFC`; 8 base-EXE constructor callsites; main state0/state8 dispatch; indirect callback table route `0x8005A7B4 → 0x8005A724[5] = 0x8001E3E4`.
+- **Confirmed:** constructor computes `S=G+0x21E8+i*0x348`; Event120 updater visits `R=S+8). Constructor writes `R+0x2B4 = descriptor`, sets `R+0x2B8=1`, and stores per-text child IDs at `R+0x2C2+j*2). The updater's state-1 branch calls `0x80020028` with each descriptor string, child ID, and the same `CTX=G+0x142C`; then sets state 2.
+- **Confirmed producer paths:** five constructor JALs from state0 handler `0x8001AF04` using descriptor `0x80069CC0` under global flags; one unit/status path at `0x8001DBF8` using `0x80069CAC`; two JALs from indirect state8 callback `0x8001E3E4` using `0x80069D10/0x80069D24`.
+- **Open:** whether any of these descriptor records is active/state 1 at opening Resource120. Need trace global flags `0x80063AA8/0x80063AB6`, unit status conditions, callback cursor/type and descriptor content/lifetime. No actual scene state is claimed yet.
+- This confirms an in-loop same-context actor text/flush route but does not yet prove it is responsible for the user's visible-row overwrite.
+- No game files/assets were modified; no patch produced.

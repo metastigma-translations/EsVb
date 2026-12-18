@@ -113,3 +113,70 @@ For the four-line user test (81 glyph-producing characters by character count), 
 5. Correlate each packet cursor value, scroll Y displacement, selected child, and atlas upload before assigning the visible-row symptom.
 
 No game patch or asset modification is authorized during this reverse-engineering phase.
+
+
+## Confirmed actor-text record lifecycle and in-loop producer routes (2026-12-18)
+
+The state-1 predicate in `0x80076AFC` is not an unowned flag. It is written by constructor `0x80077170`, and the constructor has real call paths from the base EXE and an indirect callback table.
+
+### Exact record-base relationship
+
+Let `G = *(0x80066628)`, actor index `i`, and constructor descriptor `D`:
+
+- `0x80077170` reads signed `i = s16[D+0x08]` and computes `S = G + 0x21E8 + i*0x348`.
+- The Event120 per-actor updater `0x80076AFC` iterates `R = G + 0x21F0 + i*0x348 = S+8`, six entries, stride `0x348`.
+- Constructor `0x80077170` stores `D) at `S+0x2BC = R+0x2B4` (instruction `0x80077314`).
+- It sets `S+0x2C0 = R+0x2B8` to state **1** (instruction `0x80077318`). It exits without reinitializing if this field is already nonzero (`0x800771B8–0x800771C0`).
+- For each `j < s16[D+0x0A]`, it reads a text pointer from `D+0x0C + j*4`, calls `0x8002084C`, allocates a text child through `0x8001FE88`, and stores the returned child index at `S+0x2CA + j*2 = R+0x2C2 + j*2` (`0x800772BC–0x80077308)).
+- It also stores another allocated child index at `S+0x2C8 = R+0x2C0` (`0x8007725C–0x80077274)); semantic name for that field remains unassigned.
+
+### Why this is the Event120 queue-flush route
+
+In `0x80076AFC`, the state-1 branch reads `D = lw[R+0x2B4]`, gets the entry count from `s16[D+0x0A]`, and the text pointer table from `lw[D+0x0C]`. For each entry it obtains the corresponding child index from `lh[S+0x2CA+j*2]` and calls:
+
+- `0x80020028(a0 = D.text[j], a1 = child_index, a2 = G+0x142C)` at `0x80076C44`;
+- then `0x800206DC(..., a2 = child_index, a3 = G+0x142C)` at `0x80076C68`.
+
+At the end of the state-1 loop, it sets `R+0x2B8 = 2` at `0x80076C88`. Since Event120 calls `0x80076AFC` twice per repeat iteration (`0x80092724`, `0x80092764`), this state-1 branch is a real same-context text producer/flush route, but it typically transitions the record to state 2 after processing. It is not a permanent per-character flush loop.
+
+The Event120 context initializer `0x8001942C` sets `CTX+0x22=1`; wrapper `0x80020028 → 0x80020050` then invokes `0x8001EBDC` after its parse operation (`0x80020194–0x800201A8)). Thus an active state-1 actor record can add its own text to the same manager and cause the dirty-range list to be uploaded/reset while Event120 is running.
+
+### Confirmed producer callsites in the base EXE
+
+An aligned scan for MIPS `jal 0x80077170` in the original `SLPS_014.65` found **eight** sites. There are no direct JAL references in Resource-1; they originate in the base EXE:
+
+| Callsite | Descriptor argument | Context |
+|---|---|---|
+| `0x8001AFA8` | `0x80069CC0` | state-0 handler `0x8001AF04`; gated by global flags at `0x80063AA8` / `0x80063AB6` |
+| `0x8001AFDC` | `0x80069CC0` | same state-0 handler, alternate flag branch |
+| `0x8001AFFC` | `0x80069CC0` | same state-0 handler, alternate flag branch |
+| `0x8001B034` | `0x80069CC0` | same state-0 handler, alternate flag branch |
+| `0x8001B0F0` | `0x80069CC0` | same state-0 handler, alternate flag branch |
+| `0x8001DBF8` | `0x80069CAC` | unit/actor status branch; descriptor fields are filled immediately before the call |
+| `0x8001E40C` | `0x80069D10` | callback `0x8001E3E4` |
+| `0x8001E414` | `0x80069D24` | callback `0x8001E3E4` |
+
+Main dispatcher `0x8001C480` indexes the 42-entry handler table at `0x800111F4): state 0 selects `0x8001C4C4 → 0x8001AF04`, and state 8 selects `0x8001C4F4 → 0x8001AC3C`. Event120 temporarily sets `G+0x16C=50`, so these ordinary state handlers are not called *inside* the Event120 loop; any actor records they created beforehand may nevertheless remain active for the Event120 manual updater calls.
+
+### Callback-table route that constructs two text records
+
+- `0x8001AC3C` is the state-8 handler. It obtains the actor descriptor through the current actor record's `+0x2B4), uses `D+0x12` to select a function-table pointer from `0x8005A7B4), then uses the actor cursor at `S+0x2C2` as the index within that function table and calls the selected function indirectly at `0x8001ACF4).
+- The first outer table pointer, `[0x8005A7B4]`, is `0x8005A724). Its entry 5 at `0x8005A738` is `0x8001E3E4`.
+- Therefore, when this dispatcher selects outer type 0 and actor cursor 5, it invokes `0x8001E3E4`; the call is indirect, explaining why a direct-JAL search did not find it.
+- `0x8001E3E4` first calls `0x80077370` for the current actor index, constructs records from descriptors `0x80069D10` and `0x80069D24`, then calls `0x8001AEB4(1)`. The helper `0x8001AEB4` writes the current actor cursor at `S+0x2C2) only when `G+0x16C == 8` (`0x8001AEF0–0x8001AEFC)).
+
+### Important evidence boundary
+
+**Confirmed:** the state-1 records consumed by Event120 are created through real base-EXE routes; those records hold a descriptor pointer and a per-entry child-index array; their updater parses the descriptor's strings through the same Event120 context and can trigger the context's glyph-upload flush.
+
+**Still Open:** which descriptor(s) are populated and in state 1 when the user's opening Resource120 scene begins. The global gates at `0x80063AA8/0x80063AB6`, the unit/status conditions leading to `0x80069CAC`, and the callback-table cursor/type values for `0x80069D10/0x80069D24` have not yet been tied to the opening scene's actual state. Do not claim that any of these producers definitely runs in the screenshot scene without that link.
+
+## Next actions — continue reverse only
+
+1. Trace writers and lifetime of global flags `0x80063AA8` and `0x80063AB6`; determine when the five state-0 constructor branches are taken.
+2. Close caller/state conditions for the unit/status constructor path that fills `0x80069CAC` and calls `0x80077170`.
+3. Trace callback-table outer index, actor cursor, and producer for descriptors `0x80069D10/0x80069D24`; establish whether the state-8 callback can run immediately before Event120 entry.
+4. Determine the actual six actor records' states and descriptor counts at Event120 entry, then reconstruct exact per-loop calls to `0x80020028` and `0x8001EBDC`.
+5. Only after these paths are closed, correlate their packet indices and VRAM atlas writes with the still-visible first dialogue row.
+
+No game patch or asset modification is authorized during this reverse-engineering phase.

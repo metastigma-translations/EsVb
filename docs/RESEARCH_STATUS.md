@@ -6556,3 +6556,14 @@ Reason: ADDIU sign-extends the low 16-bit immediate. Function prologues/epilogue
 - **Confirmed:** Event120 repeat loop calls per-actor updater `0x80076AFC` twice per iteration at `0x80092724` and `0x80092764`. Its state-1 branch iterates up to `R+0x0A` actor-owned text entries and calls `0x80020028` at `0x80076C44`, passing the same Event120 context `G+0x142C`.
 - **Open:** whether any of the six actor records has state `R+0x2B8=1` and nonzero text entry count during the user's opening combat dialogue. Queue overflow is therefore not established; flush is conditional on this actor state. Next trace producers/initializers for `+0x2B8`, `+0x0A`, `+0x0C`, `+0x2CA`.
 - This finding supersedes the preceding broad inference that no in-loop flush route exists. No game files or assets changed and no patch was produced.
+
+
+## 2026-12-18 — actor text constructor and Event120 same-context producer path
+
+- Detailed checkpoint: `docs/RESOURCE120_GLYPH_PIPELINE_REVIEW_2026-12-18.md`.
+- **Confirmed:** `0x80077170` constructs actor records at `S=G+0x21E8+i*0x348`; Event120 updater `0x80076AFC` visits `R=S+8). The constructor writes descriptor pointer to `R+0x2B4`, state 1 to `R+0x2B8`, and per-entry child IDs to `R+0x2C2+j*2`.
+- **Confirmed:** when actor state is 1, `0x80076AFC` loops descriptor count `D+0x0A), parses strings from `D+0x0C) via `0x80020028` with the same `CTX=G+0x142C`, updates child state through `0x800206DC`, then changes actor state to 2.
+- **Confirmed:** original base EXE has eight JAL callsites to `0x80077170`: five state0 handler calls using descriptor `0x80069CC0`; one unit/status path using `0x80069CAC`; two calls from `0x8001E3E4` using `0x80069D10/0x80069D24`.
+- **Confirmed indirect route:** main state8 handler `0x8001AC3C` dispatches through outer function table `0x8005A7B4); first table `0x8005A724) entry 5 (`0x8005A738`) targets `0x8001E3E4`. This callback creates two actor records and resets the actor cursor through `0x8001AEB4(1)` while global mode state is 8.
+- **Open:** no evidence yet identifies which state1 descriptors are alive at the opening Resource120 scene. Trace global flags `0x80063AA8/0x80063AB6`, unit/status path conditions, and callback cursor/type before deciding whether actor text is actually competing with the dialogue.
+- No executable, overlay, resource, seed, font, atlas, metrics or user asset changed. No patch produced.
