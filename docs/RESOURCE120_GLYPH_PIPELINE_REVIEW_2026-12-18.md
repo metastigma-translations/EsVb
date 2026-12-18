@@ -1235,3 +1235,78 @@ The shared actor-text updater `0x80076AFC` can indeed parse menu/command labels 
 The next reverse step is to trace the state-1/state-2/state-3 lifecycle and teardown of these UI records around Event120 entry, and map their stored rectangle/position fields to actual child DR_AREA packets. Do not infer visual overlap from shared CTX alone. The user's leading-glyph loss in the first still-visible dialogue row remains Open.
 
 No game binary, overlay, Resource120, translation, font, atlas, build-kit file, or user asset was changed.
+
+## Caller-side lifecycle of Event120 event records — 0x800205A8 call pattern and child-row reconfiguration
+
+This checkpoint traces every relevant Resource-1 caller of the excluded helper 0x800205A8 without inspecting its body or any instruction in 0x800205A8–0x8002077C. The repeated call pattern is now bounded from setup, block resolution, and Event120 teardown.
+
+### 1. Initial Event120 setup: one lifecycle call per event record
+
+Resource-1 setup function 0x800927B8:
+
+**Record 0:**
+- Event context is CTX=G+0x142C; event record pointer is G+0x14AC (register s6).
+- Allocates a 70-packet child row via 0x8001FE88 at 0x80092814; stores CTX pointer to event+4 in the JAL delay slot and stores returned child-row ID to event+8 at 0x80092820.
+- Sets event+0x0C=66, +0x0E=2, +0x10=8; computes event+0x0A from 2 - u16[0x800665A0].
+- Calls 0x800205A8(a0=event-record-0) at 0x80092848; its delay slot writes the computed value to event+0x0A.
+- Immediately after the call, calls 0x80020734 at 0x8009285C with a0=60, a1=0, a2=event0+8 child ID, a3=CTX.
+- Then calls 0x8002077C at 0x80092880 with rectangle arguments (0,19,320,221), selected child ID and CTX.
+
+**Record 1:**
+- Allocates the second 70-packet child row via 0x8001FE88 at 0x8009289C; event+8 receives returned row ID at 0x800928AC.
+- Sets event+0x0C=227, +0x0E=2, +0x10=8, and computes event+0x0A.
+- Calls 0x800205A8(a0=event-record-1) at 0x800928C4; delay slot stores computed event+0x0A.
+- Calls 0x80020734(a0=60,a1=0,a2=event1+8,a3=CTX) at 0x800928D8, then 0x8002077C for rectangle (0,180,320,60) at 0x800928F8.
+
+These calls establish that 0x800205A8 is part of each event-record's setup/lifecycle before the child-row post-configuration helpers. Its internal writes remain unknown.
+
+### 2. Every opcode-0x0A block resolution re-enters the same lifecycle helper
+
+Resource-1 resolver 0x800942F8 receives actor selector in a0, text-block index in a1, and event-state index in a2. It:
+- Computes selected event record ER = G+0x14AC + 24*event_state_index into a0 at 0x80094374–0x8009437C.
+- Computes text pointer block+3 into s5.
+- Calls 0x800205A8(a0=ER) at 0x800943A0; delay slot 0x800943A4 stores the new text pointer at ER+0.
+- Uses prefix byte 1 at block+1 to choose the next child configuration size: if it equals 1, a0=20; otherwise a0=60 (branch 0x800943C8–0x800943D8).
+- Calls 0x80020734(a0=20|60,a1=0,a2=lh[ER+8],a3=CTX) at 0x800943E4. Thus the child-row ID is read after the hidden lifecycle call, not before it.
+- Then clears/sets event-level metadata at G + 24*event_state_index + 0x123A based on block prefix byte 2 and byte 1. This is a separate interpreter/event metadata field, not ER+0x12.
+
+For the specific scenario-0 messages:
+
+| Resource120 script offset | Bytes | Text block | Event record | Prefix | Post-helper 0x80020734 size arg |
+|---:|---|---:|---:|---|---:|
+| 0x48 | 0A 00 01 00 | 1 | 0 | 00 01 01 | 20 |
+| 0x4C | 0A 01 02 00 | 2 | 0 | 00 00 01 | 60 |
+| 0x50 | 0A 00 03 00 | 3 | 0 | 00 01 01 | 20 |
+| 0x54 | 0A 00 04 00 | 4 | 0 | 00 01 01 | 20 |
+
+This confirms the same event record is reconfigured four times in sequence, and the 0x20734 size argument alternates 20→60→20→20. The size argument's semantic unit/name is intentionally left Open because the helper implementation is excluded; do not casually call it pixels, glyph capacity, or packet count.
+
+### 3. Event120 teardown: lifecycle call then child-row release
+
+After the Event120 repeat loop exits, runner 0x800926C8 calls cleanup routine 0x80092944 at 0x80092790.
+
+Cleanup 0x80092944:
+- Calls 0x800205A8(a0=G+0x14AC) at 0x8009295C.
+- Calls 0x800205A8(a0=G+0x14C4) at 0x80092964.
+- Loads the saved child-row IDs from G+0x14B4 and G+0x14CC and calls 0x800205E0(child_id, CTX=G+0x142C) at 0x80092974 and 0x80092980.
+
+This establishes a clear caller-side life sequence: setup hook → repeated block-resolution hook → teardown hook → child-row removal for the two Event120 records.
+
+### 4. What this does and does not resolve
+
+**Confirmed caller-side facts:**
+- All known Event120 calls to 0x800205A8 pass an event-record pointer as a0.
+- Setup calls it once per event record after allocating its initial 70-packet child and before 0x80020734/0x8002077C configure the row.
+- Every opcode-0x0A command calls it again for the selected event record immediately before the text pointer is stored; the selected child ID is read only after the call.
+- Cleanup calls it for both records before releasing their child IDs through 0x800205E0.
+- For the user's block2 command, prefix byte 1 selects 0x80020734 argument 60; the preceding block1 selects 20.
+
+**Still Open (and explicitly not inferred):**
+- Whether 0x800205A8 preserves or changes ER+8 child ID.
+- Whether it sets ER+0x12 packet cursor to the first-use sentinel -1 on each block resolution.
+- Whether it clears/reinitializes the selected child row's active count, pen X/Y, scroll displacement, or packet-local coordinates.
+- What units/semantics argument 20/60 means in 0x80020734 and how that interacts with the persistent row clip/geometry.
+
+The hidden implementation remains closed under the user's boundary. The first-visible-dialogue-row glyph loss remains unresolved; no packet-capacity or scroll patch is authorized yet.
+
+No game binary, overlay, Resource120, translation, font, atlas, build-kit file, or user asset was changed.

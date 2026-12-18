@@ -6761,3 +6761,12 @@ Reason: ADDIU sign-extends the low 16-bit immediate. Function prologues/epilogue
 - **Confirmed content:** `0x80059CC0` is a six-entry main menu descriptor (`部隊表, 全体ﾏｯﾌﾟ, ﾀｰﾝﾘｽﾄ, 作戦内容, ｼｽﾃﾑ, ｾｰブ`). `0x80059CAC) is a per-unit command menu descriptor whose text table varies among Move/Attack/Special/Info/Wait subsets. `0x80059D10/0x80059D24` are Save prompt and Yes/No entries.
 - **Boundary:** shared Event120 actor updater can process these UI text records, but their active state and clip overlap in the user's opening scene are not proven. Shared CTX alone does not prove they erase dialogue glyphs. User's still-visible dialogue-row symptom remains Open.
 - No game files/assets changed; no patch produced.
+
+## 2026-12-18 — Event120 lifecycle hook caller audit (helper body kept closed)
+
+- Technical note updated: docs/RESOURCE120_GLYPH_PIPELINE_REVIEW_2026-12-18.md.
+- **Confirmed:** Event120 setup calls 0x800205A8 with event-record pointers G+0x14AC and G+0x14C4 after allocating each 70-packet child row and before post-configuring via 0x80020734/0x8002077C.
+- **Confirmed:** each opcode-0x0A resolver call 0x800942F8 computes selected event record, calls 0x800205A8(a0=ER), then stores new text pointer at ER+0 in delay slot; afterwards it reads ER+8 and calls 0x80020734. Scenario0 block1→2→3→4 reuses event record0 and passes size args 20→60→20→20 according to each block's prefix byte1.
+- **Confirmed teardown:** 0x800926C8 calls 0x80092944 on exit; cleanup calls 0x800205A8 for both Event120 records, then calls 0x800205E0 on saved child IDs G+0x14B4/G+0x14CC to release rows.
+- **Open:** helper effect on event+8 and event+0x12, child active count, pen/scroll and packet contents; semantics of size arg20/60. Keep helper body excluded. Visible-dialogue-row erasure remains unresolved; no patch.
+- No game files/assets modified.

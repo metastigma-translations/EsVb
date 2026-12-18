@@ -11229,3 +11229,13 @@ Find the matching SPRT for this actor-prefix image, but keep the message-panel s
 - `0x80059D10`/ `0x80059D24` are save-confirmation / Yes-No descriptors (`本当にセーブしますか？`, `はい`, `いいえ`) constructed by callback `0x8001E3E4`.
 - These are UI/menu text records, not Resource120 dialogue strings. Their active state and clip/position overlap at the user's scene are still Open. The old uncertainty about descriptors being outside EXE is withdrawn. Full evidence in `docs/RESOURCE120_GLYPH_PIPELINE_REVIEW_2026-12-18.md`.
 - No game files/assets modified; no patch.
+
+## 2026-12-18 handoff — Event120 0x800205A8 caller-side lifecycle mapped
+
+- Did not inspect the excluded helper body/range. All five Resource-1 caller locations and delay slots were traced from original Resource-1.
+- Setup 0x800927B8: calls 0x800205A8(a0=G+0x14AC) at 0x80092848 and 0x800205A8(a0=G+0x14C4) at 0x800928C4; each follows a 70-packet child allocation and precedes 0x80020734/0x8002077C child setup.
+- Resolver 0x800942F8: computes ER=G+0x14AC+24*event index; calls 0x800205A8(a0=ER) at 0x800943A0, delay slot stores new block text pointer at ER+0. Then reads ER+8 and calls 0x80020734. Prefix byte1 selects argument 20 if 1, otherwise 60.
+- Scenario0 sequence all event-state0: block1 at script+48 (prefix 00 01 01 → size20); block2 at +4C (prefix00 00 01 → size60); block3/+50 and block4/+54 (prefix00 01 01 → size20). Same record is reconfigured between serialized messages.
+- Cleanup 0x80092944, called from 0x800926C8 on exit, calls 0x800205A8 for both records at 0x8009295C/0x80092964, then frees saved child IDs via 0x800205E0 at 0x80092974/0x80092980.
+- **Open:** hidden helper's effect on event+8, event+0x12 cursor, child active count, pen/scroll and packet state remains unknown. Do not infer reset/preserve. 0x80020734 argument20/60 semantic unit also Open.
+- Details: docs/RESOURCE120_GLYPH_PIPELINE_REVIEW_2026-12-18.md. No patch/game change.
