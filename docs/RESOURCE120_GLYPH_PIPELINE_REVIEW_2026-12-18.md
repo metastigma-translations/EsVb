@@ -1064,3 +1064,50 @@ The four-line byte stream tokenizes as 80 CP932 double-byte glyphs plus the sing
 This independently confirms the 81/82 packet counts used in the conditional ring arithmetic against the actual reference-kit encoder. It does not resolve the post-resolver child-row identity: event record0+0x08 is still read only after the excluded 0x800205A8 call. The capacity70 overwrite conclusion remains conditional on that selected row retaining capacity70.
 
 No game binary, overlay, Resource120, translation, font, atlas, build-kit file, or user asset was changed.
+
+## Renderer/clip cross-check — glyph Y scrolls, per-child DR_AREA does not
+
+Base-EXE function 0x8001E880 was re-disassembled from the original executable (load VA0x80010000, file payload offset0x800) to distinguish the glyph displacement from the clip rectangle.
+
+### Per-glyph displacement
+
+For the selected child descriptor:
+- 0x8001E960 reads child+0x02 (packet-record base).
+- 0x8001E964 reads child+0x04 (active packet count).
+- 0x8001E968 reads child+0x10 (X displacement).
+- 0x8001E970 reads child+0x12 (Y displacement).
+- 0x8001E9E4–0x8001E9F8 adds those X/Y values to the local XY stored in each selected packet copy. In particular, Y is written to the selected SPRT copy at 0x8001E9F8 from child+0x12 + localY.
+
+Thus the 2px×8 scroll changes every active glyph's screen-space Y while keeping its packet-local position and packet index unchanged.
+
+### Per-child DR_AREA is constructed separately
+
+- 0x8001EAA8–0x8001EAB4 copies the child's rectangle fields beginning at child+0x18/+0x1C into a local DR_AREA packet.
+- 0x8001EAB8–0x8001EACC applies only the double-buffer page offset (adds 0xF0 to DR_AREA Y when the selected page index is zero).
+- 0x8001EAE4 calls 0x80031E60 to build GP0 E3/E4 from that rectangle; 0x8001EAF0 inserts it into the OT.
+- No child+0x12 scroll displacement is added to the DR_AREA rectangle in this sequence.
+
+**Confirmed:** glyph SPRTs move vertically by child+0x12; the child DR_AREA clip rectangle is independently sourced from child+0x18/+0x1C and remains fixed during that scroll. The clip itself is not scrolled along with the text.
+
+### Relation to the reported visible-row erasure
+
+Event120 setup passes rectangle-like arguments to 0x8002077C:
+- slot0: (x=0, y=19, width=320, height=221), child row ID and CTX;
+- slot1: (x=0, y=180, width=320, height=60), child row ID and CTX.
+
+The implementation 0x8002077C remains in the explicitly excluded range, so the exact write destination/semantics of these values is not independently confirmed here. If these arguments establish the child DR_AREA top edge as indicated, then one scroll cycle moves the speaker baseline 19→3 under a stationary top clip at 19; the next dialogue row moves 35→19 and becomes the upper visible row.
+
+For the user's 81-glyph four-line test, assuming a 70-packet row:
+- speaker row ordinals 0–18;
+- dialogue row 2 ordinals 19–40;
+- dialogue row 3 ordinals 41–54;
+- final row ordinals 55–80.
+
+The 70-ring's last 11 glyphs reuse packet ordinals 0–10 (the start of the speaker row), independent of the ring's in-range starting cursor. It does **not** reuse packet ordinals19–40, which correspond to the next dialogue row. Therefore:
+
+- **Confirmed conditional effect:** ring overflow replaces the first 11 glyph packets of the combined speaker+dialogue string.
+- **Not explained by that ring arithmetic alone:** if the speaker row is already outside the stationary top clip and the user still sees the leading glyphs disappear from the next visible dialogue row (ordinals19–40), this is a separate effect or the assumed post-resolver child/packet mapping is wrong.
+
+This prevents conflating the exact 70-ring prefix overwrite with the user's more specific “upper still-visible dialogue row” symptom. The latter remains Open and is the next renderer target.
+
+No game binary, overlay, Resource120, translation, font, atlas, build-kit file, or user asset was changed.

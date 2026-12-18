@@ -6736,3 +6736,11 @@ Reason: ADDIU sign-extends the low 16-bit immediate. Function prologues/epilogue
 - User four-line text: 87 Unicode code points including six CR/LF bytes; exactly 81 glyph tokens (80 CP932 pairs + ASCII digit2).
 - ZIP seed three-line text: 86 code points including four CR/LF bytes; exactly 82 glyph tokens (81 CP932 pairs + ASCII digit2).
 - Custom 0x84 marker pairs for spaces and punctuation are glyph-producing. These counts independently confirm the 81/82 packet arithmetic. Row-capacity proof after resolver remains open; no patch.
+
+## 2026-12-18 — renderer clip stays fixed during glyph scroll; ring does not hit next dialogue row
+
+- Technical note updated: docs/RESOURCE120_GLYPH_PIPELINE_REVIEW_2026-12-18.md.
+- **Confirmed:** 0x8001E880 adds child+0x12 to each glyph SPRT Y (0x8001E9E4–0x8001E9F8), but builds DR_AREA separately from child+0x18/+0x1C (0x8001EAA8–0x8001EAF0). Only framebuffer page offset +0xF0 is applied to DR_AREA; text scroll does not move the clip.
+- **Caller-side only:** Event120 passes rectangle-like (0,19,320,221) / (0,180,320,60) to excluded 0x8002077C; exact storage semantics remain Open.
+- If slot0 top clip=19, speaker moves fromY19 toY3 and is clipped; next dialogue line movesY35→19.
+- For 81 glyphs, 70-ring wraps and overwrites ordinals0–10 (speaker), not dialogue row ordinals19–40. Thus this ring alone cannot explain leading glyph loss in next visible dialogue row. Keep that user symptom unresolved; no patch.

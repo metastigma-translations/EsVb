@@ -11201,3 +11201,12 @@ Find the matching SPRT for this actor-prefix image, but keep the message-panel s
 - Four-line stream = 80 CP932 double-byte glyph tokens + ASCII digit 2 + six CR/LF controls. Custom 0x84 marker pairs for spaces/punctuation are glyph-producing tokens.
 - This is independent validation of glyph counts against the authoritative kit, not the current Git encoder. No source ZIP/Git/game file modified.
 - Ring cause remains conditional on post-resolver event record0+8 child capacity after 0x800205A8.
+
+## 2026-12-18 handoff — DR_AREA is fixed while Event120 glyphs scroll
+
+- Re-disassembly of base EXE 0x8001E880: child+0x12 is added to each glyph SPRT's local Y at 0x8001E9E4–0x8001E9F8; DR_AREA is copied independently from child+0x18/+0x1C at 0x8001EAA8–0x8001EAB4, with only framebuffer-page Y adjustment +0xF0 at 0x8001EAB8–0x8001EACC. No child+0x12 is added to the clip rectangle.
+- Confirmed: glyph layer moves under a stationary per-child DR_AREA.
+- Event120 setup passes slot0 rectangle-like args (0,19,320,221) and slot1 (0,180,320,60) to excluded 0x8002077C. Exact write semantics remain unverified due boundary.
+- Conditional: if these establish top clip19, speaker y19→3 is clipped while dialogue row2 y35→19 remains visible.
+- In the 81-glyph four-line test, 70-ring overwrite touches current-message ordinals0–10 (speaker prefix), not ordinals19–40 (next dialogue row). Thus ring arithmetic alone does not explain erasure in the first still-visible dialogue row after speaker clipping. Keep that symptom Open; do not declare ring the complete root cause.
+- Full details: docs/RESOURCE120_GLYPH_PIPELINE_REVIEW_2026-12-18.md. No patch.
