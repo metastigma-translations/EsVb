@@ -2063,3 +2063,31 @@ The text updater still runs after the current iteration's SPRT refresh. Conseque
 **Open:** no direct static store to the 16-bit word at 0x80063AA8 was found in the original EXE or Resource-1 in the bounded direct-address scan. Its writer and bit0x40's user-facing meaning remain unknown. Do not label it as a particular button, text-speed setting, or skip mode without more evidence.
 
 No executable, EPICA, Resource120, translation, font, atlas, texture, or build-kit file was changed. Documentation only.
+
+## Correction — startup explicitly initializes 0x80063AA8 to zero; runtime writer remains Open
+
+A broader read of startup function 0x80012C40 corrected the earlier statement that no direct store to 0x80063AA8 had been identified.
+
+### Confirmed startup stores
+
+At the end of startup function 0x80012C40:
+
+- 0x80012C90: LUI v0,0x8006.
+- 0x80012C94: SH zero,0x3AAE(v0) → 0x80063AAE := 0.
+- 0x80012C98: LUI v0,0x8006.
+- 0x80012C9C: SH zero,0x3AB6(v0) → 0x80063AB6 := 0.
+- 0x80012CA0: LUI v0,0x8006.
+- 0x80012CA4: JAL 0x800300F0.
+- Delay slot 0x80012CA8: SH zero,0x3AA8(v0) → 0x80063AA8 := 0.
+
+The store at 0x80012CA8 is executed as the delay-slot instruction whether or not the callee changes other registers; the effective address is established by the immediately preceding LUI. This proves an explicit startup zero-initialization of the 16-bit word used by Resource-1's bit-0x40 test.
+
+### Retraction and remaining boundary
+
+**Retract:** earlier wording that “no direct static store to 0x80063AA8 was found” was too broad. The startup zero store at 0x80012CA8 is confirmed.
+
+**Still Open:** which later path, if any, sets bit0x40 after startup. The bounded direct-address scan has not identified another absolute store to 0x80063AA8. This does not exclude pointer-indirect writes or a generic helper receiving the address as an argument. Do not conclude that the bit remains zero at Event120 entry, and do not assign it a user-facing key/speed meaning.
+
+The separate masks table used by helpers 0x80016DFC and 0x80016E1C is not, by itself, evidence that those helpers modify 0x80063AA8; their callers and pointer arguments must be traced before making that link.
+
+This correction supersedes only the prior “no store found” wording. The state-3 parser cadence and the return-1 scroll-stall behavior remain unchanged. No game code or assets were modified; documentation only.
