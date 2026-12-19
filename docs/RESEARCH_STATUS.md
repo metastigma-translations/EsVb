@@ -7279,3 +7279,12 @@ No game code or assets changed. This checkpoint is documentation-only; prior dat
 - For the rematch reset, reuse the existing validation invalidator immediately after dirty_ram_reset_for_boot() resets watcher/page generations. It clears both dynamic-candidate validation epochs and static AOT matcher cache without invoking the savestate text-guard/kernel-bless resync path.
 - For CoSim injection, route the changed byte through psx_write_byte so overlay page-watch and CoSim hash dirtiness both run. The existing byte-store path calls cosim_note_ram_write under PSX_COSIM; avoid duplicate notification. Preserve the facility's separate kernel-bless note unless source/test confirms it is redundant.
 - These are correction points for the pinned submodule, not yet applied to that external source tree. The local harness has behaviorally modelled both controls; full runtime compilation remains outstanding.
+
+## 2026-12-19 — Correction: active render-pass guest stores bypass overlay page watches
+
+- **Correction to prior status:** the earlier classification that render-pass rollback was safe because guest stores used normal CPU callbacks is incorrect for an active pass. The `psx_write_word/half/byte` functions return through `render_pass_store` while `g_psx_render_pass_active`; `render_pass_store_to` writes RAM backing bytes directly and never calls the overlay watcher.
+- **Confirmed source path:** memory.c:2308-2312 → render_pass_store (2290-2305) → render_pass_store_to (render_pass_plan.c:248-278). The latter directly assigns `t->ram[phys+i]` for guest RAM.
+- **Confirmed caller:** `render_pass_sprite_scene.hpp:163-184` requires the active pass, restores a RAM snapshot, performs mod writes, and runs a guest span. `psx_mod_write_word` → `psx_host_write_word` → `psx_write_word` follows the intercepted render-pass branch.
+- **Harness reproduction:** an active-render-pass model changed an exact byte in the cached Resource-2 function range. Live CRC changed; pagegen remained 4; actual generated dispatcher reused the stale positive match. GCC O2 and ASan/UBSan PASS.
+- **Scope:** conditional on a pass store overlapping exact AOT code bytes and a dispatch occurring before rollback; no in-game EsVb event claimed. Shadow-diff outside the active pass remains separately classified safe for normal guest stores.
+- The earlier `Bulk rollback writer audit` statement must be read with this correction; its blanket render-pass safety claim is superseded.

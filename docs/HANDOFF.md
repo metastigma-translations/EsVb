@@ -11789,3 +11789,12 @@ No game code, executable, overlay, EPICA, Resource120, translation, font, textur
 - Candidate CoSim fix: route the injected byte through psx_write_byte to get the overlay watcher and CoSim hash hook; keep the kernel-bless note unless independently shown redundant.
 - Harness validates: cache clear at RAM reset restores correct variant selection; observed store plus raw snapshot restore preserves generation and rehashes; unobserved raw XOR reproduces stale cache. No changes were made to the pinned external submodule itself.
 - **Next:** decide/integrate the pinned-submodule patch in a controlled way, then build/link the full runtime and run the same live-RAM test against the actual memory.c and overlay_loader.c instead of transcriptions. Preserve interpreter fallback until that passes.
+
+## 2026-12-19 — Correction: active render-pass raw store bypass confirmed
+
+- Corrected the previous overly broad rollback conclusion. In an active pass, guest CPU and mod writes are intercepted before the ordinary RAM store function; `render_pass_store_to` writes directly into RAM without `overlay_watch_note_write`.
+- Concrete caller: render-pass sprite-scene path restores RAM and issues `psx_mod_write_word` + guest span while active. These writes take the render-pass direct-store route.
+- Added a dedicated local harness scenario using actual generated EsVb dispatcher, pinned matcher, and original Resource-2 bytes. A code-range byte changed during active-pass direct write; pagegen stayed unchanged and the cached dispatcher selected Resource 2 despite the changed live CRC. GCC O2 and ASan/UBSan PASS.
+- This is a conditional runtime correctness risk only when a pass store touches an exact compiled code byte and that candidate dispatches before rollback; not evidence of such a live gameplay occurrence.
+- Shadow-diff remains distinct: ordinary interpreter/native guest stores there use hooked `psx_write_*`; raw snapshot restores do not rewind page generations.
+- **Next:** continue the pinned raw writer inventory. Verify the sprite-scene host writes and text translation direct writes against their exact targets; then define one shared invalidation contract for boot reset, active render-pass writes, and CoSim injection. No upstream dependency source has been patched.

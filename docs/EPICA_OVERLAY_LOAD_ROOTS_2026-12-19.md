@@ -403,3 +403,28 @@ Pinned references:
 - [overlay_loader.c: reusable candidate/static-cache invalidator](https://github.com/RetroPortingToolKit/psxrecomp/blob/b55dd44151ba76cc5c2d8ba8ee32cec34e527300/runtime/src/overlay_loader.c#L3460-L3474)
 - [memory.c: psx_write_byte side effects, overlay and CoSim hooks](https://github.com/RetroPortingToolKit/psxrecomp/blob/b55dd44151ba76cc5c2d8ba8ee32cec34e527300/runtime/src/memory.c#L3045-L3060)
 - [cosim_state.c: raw injected write to be routed through psx_write_byte](https://github.com/RetroPortingToolKit/psxrecomp/blob/b55dd44151ba76cc5c2d8ba8ee32cec34e527300/runtime/src/cosim_state.c#L155-L165)
+
+### Correction: active render-pass stores bypass the overlay page watcher
+
+**Correction to the earlier “render-pass and shadow-diff rollback are safe” classification:** that conclusion was too broad. It remains applicable to the shadow-diff path under ordinary CPU stores, but it is not valid for an active render pass.
+
+Pinned call chain:
+
+- `memory.c:2307-2312`: when `g_psx_render_pass_active` is set, `psx_write_word` diverts to `render_pass_store` before reaching `psx_write_word_raw`.
+- `memory.c:2290-2305`: `render_pass_store` builds a `RenderPassStoreTarget` pointing directly at the RAM backing and calls `render_pass_store_to`.
+- `render_pass_plan.c:248-278`, specifically 257-261: for guest-RAM addresses the policy writes each byte directly to `t->ram[phys+i]`; it does not call `overlay_watch_note_write`.
+- `psx_mod_write_word` at `mod_runtime.cpp:3893-3897` calls `psx_host_write_word`; `memory.c:3020-3023` routes that host write back through `psx_write_word`, so mod writes inside an active render pass take the same bypass branch.
+- `render_pass_sprite_scene.hpp:163-184` is a concrete caller path: it requires `g_psx_render_pass_active`, restores a RAM snapshot with `memcpy`, then uses `psx_mod_write_word` and `psx_mod_run_guest_span` while the pass is active.
+
+**Focused reproduction:** after warming the generated same-PC Resource-2 static match at `0x8006C9D0`, a model of the active render-pass RAM store changed a byte inside its exact generated code range. The live CRC changed, the page-generation sum remained 4, and the actual generated dispatcher reused the cached positive Resource-2 result. The test did not require a separate call to the raw matcher: it went through `psx_overlay_dispatch`. Restoring the saved byte through raw memcpy restored the original bytes without changing page generation. GCC `-O2 -Wall -Wextra` and AddressSanitizer + UndefinedBehaviorSanitizer builds both PASS.
+
+**Scope:** confirmed source-level bypass and harness reproduction of the cache effect. An actual gameplay function does not necessarily write into its own/another function's exact compiled code bytes during a render pass; no such EsVb in-game event is claimed. The stale result is possible if an active-pass store overlaps an AOT function's exact range and a dispatch to that candidate occurs before the pass rollback.
+
+**Shadow-diff remains distinct:** `run_shadow_diff_legacy` executes the interpreter pass and native comparison outside the active render-pass store interception. Its ordinary guest stores use the CPU's `psx_write_*` callbacks and page watcher. Its raw RAM rollback copies do not decrement the monotonic page generations. That path remains classified as safe for ordinary guest stores; the render-pass-specific conclusion above supersedes the earlier blanket wording.
+
+Pinned references:
+- [memory.c: render-pass interception before normal store path](https://github.com/RetroPortingToolKit/psxrecomp/blob/b55dd44151ba76cc5c2d8ba8ee32cec34e527300/runtime/src/memory.c#L2290-L2312)
+- [render_pass_plan.c: direct RAM write without overlay watcher](https://github.com/RetroPortingToolKit/psxrecomp/blob/b55dd44151ba76cc5c2d8ba8ee32cec34e527300/runtime/src/render_pass_plan.c#L248-L278)
+- [mod_runtime.cpp: mod host write API](https://github.com/RetroPortingToolKit/psxrecomp/blob/b55dd44151ba76cc5c2d8ba8ee32cec34e527300/runtime/src/mod_runtime.cpp#L3893-L3903)
+- [memory.c: host write routes back through psx_write_word](https://github.com/RetroPortingToolKit/psxrecomp/blob/b55dd44151ba76cc5c2d8ba8ee32cec34e527300/runtime/src/memory.c#L3018-L3033)
+- [render_pass_sprite_scene.hpp: active pass RAM restore/write/span sequence](https://github.com/RetroPortingToolKit/psxrecomp/blob/b55dd44151ba76cc5c2d8ba8ee32cec34e527300/runtime/include/render_pass_sprite_scene.hpp#L163-L184)
