@@ -7266,3 +7266,10 @@ No game code or assets changed. This checkpoint is documentation-only; prior dat
 - **Confirmed source:** optional CoSim fault injection mutates `memory_get_ram_ptr()[phys]` directly and only informs CoSim hashing + kernel-bless tracking, not overlay page generation.
 - **Confirmed focused reproduction:** raw XOR at Resource-2 function byte changes live CRC to `0xA74A6EDA` while pagegen remains unchanged and generated dispatcher keeps using the cached positive Resource-2 result.
 - **Scope:** optional CoSim test/fault-injection path only. Notify overlay code-write tracking when injecting into guest RAM or explicitly invalidate overlay validation. No evidence that standard CPU/DMA RAM stores bypass the watcher.
+
+## 2026-12-19 — Bulk rollback writer audit
+
+- **Confirmed:** guest CPU memory callbacks are wired to psx_write_word/half/byte in pinned main.cpp:24263-24272; watched stores increment overlay page generation in memory.c.
+- **Confirmed:** render-pass RAM rollback and overlay shadow-diff RAM restores use raw memcpy, but neither resets or decrements page generations. The interpreter/native guest store passes before those restores use the configured CPU write callbacks.
+- **Harness control PASS:** changed a watched code byte via the watched-store path, restored its original byte via raw memcpy, and verified the generation remained incremented and the live matcher rehashed the restored range. O2 and ASan/UBSan both pass.
+- **Classification:** these specific rollback copies do not independently stale the static match cache for ordinary CPU guest stores. The CoSim direct raw XOR injection and same-process memory_init page-generation reset remain separate confirmed bypasses.

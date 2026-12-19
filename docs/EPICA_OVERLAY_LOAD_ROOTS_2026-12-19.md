@@ -369,3 +369,22 @@ Sources:
 - [cosim_state.h: arbitrary physical-address injection contract](https://github.com/RetroPortingToolKit/psxrecomp/blob/b55dd44151ba76cc5c2d8ba8ee32cec34e527300/runtime/include/cosim_state.h#L59-L63)
 - [cosim.c: RAM injection command](https://github.com/RetroPortingToolKit/psxrecomp/blob/b55dd44151ba76cc5c2d8ba8ee32cec34e527300/runtime/src/cosim.c#L273-L279)
 - [runtime.cmake: static overlay dispatch source inclusion](https://github.com/RetroPortingToolKit/psxrecomp/blob/b55dd44151ba76cc5c2d8ba8ee32cec34e527300/runtime/runtime.cmake#L1699-L1723)
+
+### Render-pass and shadow-diff bulk rollback classification
+
+The two full-RAM rollback memcpy paths do not independently call the overlay page watcher, but the inspected guest-execution paths record writes before rollback:
+
+- runtime/src/main.cpp:24263-24272 wires the guest CPU's write_word, write_half, and write_byte callbacks to psx_write_word, psx_write_half, and psx_write_byte.
+- Generated EsVb overlay code uses these cpu->write_* callbacks for guest store instructions (verified in all four local generated translation units). The pinned memory.c implementations call overlay_watch_note_write before committing a watched store.
+- render_pass.c:648-697 snapshots RAM; checkpoint_restore at 700-715 restores it with memcpy but does not reset page generations. A store to a watched code page during the pass has already incremented its generation, which remains advanced after the byte contents are restored.
+- overlay_loader.c:4962-4971 runs the interpreter pass first; if a native comparison is allowed, its rollback at 4994-4997 restores the initial RAM before the native pass, and the final restore at 5099-5105 copies the authoritative interpreter result back. Guest store instructions in both passes use the CPU write callbacks above; the raw rollback copies do not decrement the page-generation counters.
+- A focused harness control mutated one byte in the watched Resource-2 function range using the watched-store path, restored the saved byte through a raw memcpy, and verified that generation stayed incremented and the matcher performed a fresh CRC rehash over the restored bytes. O2 and ASan/UBSan both passed this control.
+
+**Classification:** these two rollback memcpy calls do not, on their own, create the same stale-cache problem as memory_init(), because they do not reset page generations and the normal guest stores performed during the transaction notify the watcher. This conclusion covers guest instruction stores routed through the configured CPU callbacks. It does not waive the separate raw CoSim injection bypass already recorded above; other host-side raw code writers would need their own audit.
+
+Pinned references:
+- [main.cpp: guest memory callbacks](https://github.com/RetroPortingToolKit/psxrecomp/blob/b55dd44151ba76cc5c2d8ba8ee32cec34e527300/runtime/src/main.cpp#L24263-L24272)
+- [memory.c: watched word/half/byte stores](https://github.com/RetroPortingToolKit/psxrecomp/blob/b55dd44151ba76cc5c2d8ba8ee32cec34e527300/runtime/src/memory.c#L2416-L2428)
+- [render_pass.c: snapshot and bulk rollback](https://github.com/RetroPortingToolKit/psxrecomp/blob/b55dd44151ba76cc5c2d8ba8ee32cec34e527300/runtime/src/render_pass.c#L648-L715)
+- [overlay_loader.c: interpreter/native shadow passes and restores](https://github.com/RetroPortingToolKit/psxrecomp/blob/b55dd44151ba76cc5c2d8ba8ee32cec34e527300/runtime/src/overlay_loader.c#L4958-L5010)
+- [overlay_loader.c: authoritative interpreter-state restore](https://github.com/RetroPortingToolKit/psxrecomp/blob/b55dd44151ba76cc5c2d8ba8ee32cec34e527300/runtime/src/overlay_loader.c#L5099-L5105)

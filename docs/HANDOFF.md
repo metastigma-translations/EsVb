@@ -11774,3 +11774,11 @@ No game code, executable, overlay, EPICA, Resource120, translation, font, textur
 - GCC O2 and ASan/UBSan PASS. Harness, generated C and binaries remain local ignored test artefacts, not committed.
 - Also reproduced a separate CoSim-only raw-XOR writer bypass: `cosim_state.c` does not notify overlay pagegen; a changed live CRC can reuse a cached match. Standard CPU/DMA writes inspected so far route through `psx_write_*`.
 - **Next:** obtain/integrate a narrow upstream loader-cache reset on `memory_init` / session re-entry, and notify overlay tracking for CoSim fault injection. Then validate with the pinned full runtime, not only the source-derived harness. Continue audit of render-pass/shadow rollback raw copies; their guest mutations may have already advanced generation through ordinary store hooks, but that needs an explicit proof/test.
+
+## 2026-12-19 — Render/shadow rollback writer audit checkpoint
+
+- Traced guest store dispatch in pinned main.cpp: all CPUState word/half/byte write callbacks bind to psx_write_*; those call overlay watch before storing.
+- The render-pass checkpoint and shadow-diff copies restore RAM through memcpy, but page generations are monotonic and are not restored. The preceding guest execution stores to watched code pages have already advanced them. Shadow diff runs interpreter first and may then run native comparison; both use the same CPUState write callbacks. The final RAM snapshot restore cannot roll back those page generations.
+- Added a local harness control for watched guest code write → raw byte restore → CRC rehash. GCC O2 and ASan/UBSan PASS. Harness remains local; generated code/binaries not committed.
+- **Audit status:** render-pass and shadow-diff rollback paths classified safe for ordinary CPU guest stores. Full savestate restore explicitly invalidates all overlay validation. memory_init same-process reset remains a confirmed stale-cache lifecycle defect; CoSim raw XOR remains a specific unobserved writer.
+- **Next:** investigate the narrowest source correction for reinitialization and CoSim injection without conflating kernel-bless notifications with overlay page watches; validate the correction in the focused harness and against the pinned source contract.
