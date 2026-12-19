@@ -11893,3 +11893,12 @@ No game code, executable, overlay, EPICA, Resource120, translation, font, textur
 - **Next milestone:** obtain/build with a Windows x64 toolchain (MSYS2 MinGW-w64 preferred, or MSVC) and produce `EsVb.exe` from the exact same generated main EXE C, four static overlays, and pinned runtime. Ensure SDL3 has desktop video support; package required Windows runtime DLLs/assets. Confirm PE x64 using `file`/`objdump`, run `--help` under Windows, then perform boot once a full CUE/BIN or CHD is available.
 - Current container has Linux GCC/Clang, Ninja/CMake but no `x86_64-w64-mingw32-gcc`, MSVC, or Wine. The generated C tree exists locally (116 MiB) but remains outside Git; proprietary game inputs and generated C are not to be committed to public main.
 - Do not repeat the prior mistake of presenting a Linux ELF as the end-user build. The Linux link is an internal milestone only.
+
+## 2026-12-19 — Windows x64 title executable produced
+
+- Windows target is no longer pending: root `psx-runtime` was cross-built with llvm-mingw (UCRT x86-64) and linked as `build-windows/EsVb.exe`, PE32+ AMD64, Windows GUI subsystem, 70,595,584 bytes. SHA-256: `a19ede8ad40f3576fdd76377493996a6a9aeb8d7fc73813a6575a2444355b380`.
+- SDL3 is statically linked and configured with Windows video + Raw Input/HIDAPI/WGI/XInput joystick backends; `game.toml` selects OpenGL and the PE imports `OPENGL32.dll`. The exact build record is `docs/WINDOWS_BUILD_2026-12-19.md`.
+- Portable package prepared locally as `EsVb-Windows-x64.zip` (includes EXE, game config, BIOS/license, bundled runtime mod manifests and extracted supplied inputs). Binary/package are not committed.
+- **Next:** run the executable on actual Windows, verify visible SDL/OpenGL window and a physical controller, then run `--help` and the launcher. Actual gameplay boot remains blocked by missing full sector-accurate CUE/BIN or CHD; the supplied archive only contains extracted files. Obtain/use the original full disc image, then test boot/gameplay and fix any runtime failures.
+- Do not tell the user the Windows GUI or controller is physically tested; the current Linux build host has no Wine/Windows desktop or controller. The PE format and import table are verified only.
+- Public `main` contains docs only; no EXE, generated C or proprietary game files. PSXRecomp remains pinned at `b55dd44151ba76cc5c2d8ba8ee32cec34e527300`.
