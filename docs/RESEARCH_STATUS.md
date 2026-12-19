@@ -7244,3 +7244,10 @@ No game code or assets changed. This checkpoint is documentation-only; prior dat
 - **Confirmed:** `memory.c:2420` calls `overlay_watch_note_write(phys,4)` before the word store reaches `ram[phys..phys+3]` at 2425–2428. Halfword and byte stores also call the watch hook at 2557 and 3053. Thus the inspected DMA writes increment watched page generation, invalidating a stale static-CRC cache result on the next dispatch.
 - The MDEC `mdec_dma_write_words(ram+addr,n)` fast path at `dma.c:675-695` is RAM-to-MDEC source reading, not a RAM destination write; the MDEC-to-RAM path stays on `psx_write_word`.
 - **Open:** raw bulk writers that do not use `psx_write_*` still need separate audit for static-overlay page-generation invalidation. Source references are recorded in `docs/EPICA_OVERLAY_LOAD_ROOTS_2026-12-19.md`.
+
+
+## 2026-12-19 — Savestate restore static-cache invalidation source-confirmed
+
+- **Confirmed:** `boot_state.c:863-869` copies the complete live RAM section, then `boot_state.c:1527-1528` calls `overlay_watch_invalidate_after_ram_restore()` after the restore flow.
+- **Confirmed:** `memory.c:1239-1247` increments all page-generation counters and invokes loader/text/kernel resynchronization. `overlay_loader.c:3460-3474` invalidates candidate validation epochs and zeroes the static matcher cache + victim array. Full savestate replacement cannot retain an old static CRC match.
+- This is not done by `psx_kernel_bless_note_range`; that function updates kernel-bless state only. The distinction is relevant to the remaining raw RAM-writer audit.

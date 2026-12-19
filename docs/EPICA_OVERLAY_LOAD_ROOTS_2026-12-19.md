@@ -307,3 +307,20 @@ Pinned source references:
 - [dma.c: remaining output-to-RAM paths](https://github.com/RetroPortingToolKit/psxrecomp/blob/b55dd44151ba76cc5c2d8ba8ee32cec34e527300/runtime/src/dma.c#L697-L711)
 - [dma_source_bus.inc: device-to-RAM writes](https://github.com/RetroPortingToolKit/psxrecomp/blob/b55dd44151ba76cc5c2d8ba8ee32cec34e527300/runtime/src/dma_source_bus.inc#L180-L222)
 - [memory.c: word store calls the watcher before writing RAM](https://github.com/RetroPortingToolKit/psxrecomp/blob/b55dd44151ba76cc5c2d8ba8ee32cec34e527300/runtime/src/memory.c#L2416-L2428)
+
+
+### Full savestate RAM restore explicitly invalidates the static matcher
+
+The raw-writer audit confirms the full savestate RAM restore has a dedicated overlay invalidation step:
+
+- `runtime/src/boot_state.c:863-869` restores the RAM section with `memcpy(memory_get_ram_ptr(), p, memory_get_ram_bytes())`, then calls `psx_kernel_bless_note_range` for its separate kernel-bless bookkeeping.
+- After the complete state-read flow, `boot_state.c:1527-1528` explicitly calls `overlay_watch_invalidate_after_ram_restore()`.
+- Pinned `runtime/src/memory.c:1239-1247` increments every overlay page-generation counter, notes code-write invalidation, resynchronizes the text guard and kernel bless state, and calls `overlay_loader_resync_validation_after_restore()`.
+- Pinned `runtime/src/overlay_loader.c:3460-3474` then invalidates dynamic candidate validation memos and clears both `s_static_match_cache` and its victim array. The static CRC matcher therefore cannot retain a previous match across a full savestate RAM replacement.
+
+This explicit cache reset is materially stronger than `psx_kernel_bless_note_range`, which only updates the relocated-kernel bless table. Keep the two mechanisms distinct when auditing other raw RAM writers.
+
+Pinned references:
+- [boot_state.c RAM restore and final overlay invalidation](https://github.com/RetroPortingToolKit/psxrecomp/blob/b55dd44151ba76cc5c2d8ba8ee32cec34e527300/runtime/src/boot_state.c#L863-L870)
+- [memory.c restore-wide page-generation invalidation](https://github.com/RetroPortingToolKit/psxrecomp/blob/b55dd44151ba76cc5c2d8ba8ee32cec34e527300/runtime/src/memory.c#L1239-L1247)
+- [overlay_loader.c cache resynchronization](https://github.com/RetroPortingToolKit/psxrecomp/blob/b55dd44151ba76cc5c2d8ba8ee32cec34e527300/runtime/src/overlay_loader.c#L3460-L3474)

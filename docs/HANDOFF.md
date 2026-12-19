@@ -11756,3 +11756,11 @@ No game code, executable, overlay, EPICA, Resource120, translation, font, textur
 - Confirmed the contiguous MDEC fast path is RAM-to-MDEC and reads from RAM; it is not a destination-side bypass. The reverse MDEC channel remains on word writes.
 - Evidence saved in `docs/EPICA_OVERLAY_LOAD_ROOTS_2026-12-19.md`. This closes the identified DMA word-write route only.
 - **Next:** audit each raw RAM writer listed in pinned `runtime/tests/test_raw_ram_writers.py` and determine whether it invalidates static overlay page generations (or is restricted to non-overlay ranges / boot time). Especially check full-state/render-pass restores, overlay shadow copies, text translation patching and cosim injection. Do not equate the kernel-bless notification with overlay page-generation invalidation.
+
+
+## 2026-12-19 — Savestate RAM restore invalidation confirmed
+
+- The pinned `boot_state.c` RAM section is copied by `memcpy` and followed by `overlay_watch_invalidate_after_ram_restore()` at the final state-restore boundary.
+- The invalidator increments every overlay page generation and calls `overlay_loader_resync_validation_after_restore`; that routine clears the AOT static-match cache and its victim array as well as invalidating dynamic candidates.
+- This closes the whole-savestate RAM restore case. `psx_kernel_bless_note_range` alone is not equivalent: it maintains kernel-bless state only.
+- **Next:** classify the remaining listed raw RAM writers individually; focus on the CoSim byte injection and the render-pass / overlay shadow rollback copies.
