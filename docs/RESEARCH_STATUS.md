@@ -7596,3 +7596,15 @@ Build a standalone Windows x64 diagnostic executable against the exact SDL 3.4.1
 - UI/Mods, PGXP and Rewind were compiled; nested rbengine snapshot ring is present; 13 framework manifests were staged under `mods/bundled`. SDL3 is statically linked; PE has system `OPENGL32.dll` import and no `SDL3.dll` import.
 - Build warning separately recorded: `psx_debug_menu_host_json()` reads `g_players[1].kind` although `PSX_MAX_PLAYERS=1`. No fix is mixed into the overlay patch.
 - **Still Open:** physical Windows launch, Mods-page visual test, physical controller movement/button test, full-disc boot, gameplay, and actual overlay transition/reset/savestate exercise. Vulkan SDK was absent; Vulkan renderer is a software stub in this package.
+
+ 
+## 2026-12-20 — Overlay-cache correction merged and full Windows target linked
+
+- **Merged into main:** PR [#2](https://github.com/metastigma-translations/EsVb/pull/2), squash commit `b251401537a91d600d76bc0eeb42bf383a76548b`. The branch was current with main at merge time; no submodule gitlink update.
+- Root CMake now applies the pinned overlay-cache correction after the controller-input patch and before PSXRecomp runtime CMake. Exact pin: `b55dd44151ba76cc5c2d8ba8ee32cec34e527300`; decompressed patch SHA-256: `1c359a849c7acb1b4de6767e1e2e70453a82a0973d021cce6dd590ad3bfda0a5`.
+- CI verification: Actions run 50553574805 passed 7/7 applicator tests, six production-linked runtime regression tests (6/6), and standalone runtime link. The real EsVb Windows root target was also cross-built locally with all generated main and EPICA overlay units: Ninja 726/726, exit 0.
+- PE32+ AMD64 GUI: 54,901,248 bytes, SHA-256 `3a8be9023cc1dbee97cb3809a41cb66006c17ef68d41a240871017c15b4ef633`. UI/Mods, PGXP and Rewind compiled; 13 bundled mod manifests were verified by `release_stage.py stage-mods`.
+- Final portable package: `EsVb-Windows-x64-overlay-cache-validated.zip`, 39 files, includes the executable-bound `EsVb.execution.json` sidecar and 13 bundled manifests. `release_stage.py stage-execution` verified the embedded identity and bound the manifest to the executable. ZIP CRC and SHA-sum checks passed; ZIP SHA-256 `4ada0d9e59f5c4f852cf719c6d58e709dcc56f7b51268170fd98d272d9cec104`.
+- Original game inputs and generated C stayed private/local and were not committed.
+- **Open runtime gates:** physical Windows launch, physical controller verification, full-disc boot, gameplay, and actual overlay transitions/reset/savestate tests. No Wine or sector-accurate CUE/BIN/CHD was available in the build environment. Vulkan SDK was absent; the package uses OpenGL and the Vulkan renderer is a software stub.
+- **Separate warning:** `psx_debug_menu_host_json()` reads `g_players[1].kind` at `psxrecomp/runtime/src/main.cpp:19445` despite `PSX_MAX_PLAYERS=1`; this unrelated OOB warning is not part of the overlay correction and remains a separate follow-up.
