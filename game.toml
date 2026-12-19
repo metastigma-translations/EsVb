@@ -28,3 +28,8 @@ overlay_cache = true
 [video]
 renderer = "opengl"
 aspect_ratio = "4:3"
+
+[controller]
+# Release build starts with Player 1 assigned to the first SDL GameController.
+# User settings / launcher can still choose another source.
+p1_device = "gamepad"
