@@ -7513,3 +7513,15 @@ Build a standalone Windows x64 diagnostic executable against the exact SDL 3.4.1
 - Confirmed: Resource-1 routine 0x80094D28 loads the same G and clears G+0x1536 when A0 is 0 (0x80094DA4) or 1 (0x80094FD0). Caller 0x800937BC supplies a signed script-state byte.
 - Open: resolver 0x800942F8 invokes excluded helper 0x800205A8 after writing the text pointer; its effect on cursor field and record-5 child index G+0x152C has not been inspected. The exact child row/capacity and parse-time cursor remain unproven. No packet-ring patch.
 - See RESOURCE120_CHILD_RING_OWNERSHIP_RECHECK_2026-12-20.md and the follow-up in RESOURCE120_GLYPH_PIPELINE_REVIEW_2026-12-18.md.
+
+
+## 2026-12-20 — Overlay-validation integration branch passed its complete CI gate
+
+- Draft PR #2: https://github.com/metastigma-translations/EsVb/pull/2, branch codex/overlay-validation-patch-integration-20261220. The CMake integration is not merged into main yet; the main PSXRecomp gitlink remains the same pinned revision.
+- Actions run 50543916474 for branch code commit 6afa45fe72912a4f72d6e35625a616ad5439063c completed successfully (job 155957697317).
+- Recursive checkout and exact PSXRecomp pin b55dd44151ba76cc5c2d8ba8ee32cec34e527300 passed.
+- Applicator tests 7/7 passed, including decoding the actual archived production patch and validating its SHA-256.
+- The CMake hook reported the archived patch applied; the following two helper calls reported "already applied". Submodule git diff --check passed.
+- Full standalone runtime CMake configure passed; all six production-linked runtime regression tests built and CTest reported 100% passed (6/6); standalone PSXRecomp psx-runtime linked successfully.
+- Actions log artifact: 17332750570.
+- **Not covered:** EsVb root configure/build with private generated game C, full-feature Windows game executable after patch integration, or gameplay/boot. Keep PR draft until a full EsVb target validation can be performed.
