@@ -72,3 +72,81 @@ name = "BIOS_A0_39_InitHeap_Thunk"
 emit = false
 status = "confirmed"
 note = "Three-instruction PSY-Q trampoline sets T2=0xA0 and T1=0x39; BootEntry calls it with A0=0x8006BDBC and A1=0x18C240."
+
+
+[[func]]
+pc = 0x8002FBD0
+name = "BIOS_A0_9F_SetMem_Thunk"
+emit = false
+status = "confirmed"
+note = "Three-instruction BIOS gateway sets T2=0xA0 and T1=0x9F; BootInitialization calls it with A0=2 MB."
+
+[[func]]
+pc = 0x8002FBF0
+name = "BIOS_B0_5B_ChangeClearPAD_Thunk"
+emit = false
+status = "confirmed"
+note = "Three-instruction BIOS gateway sets T2=0xB0 and T1=0x5B; BootInitialization calls it with A0=0."
+
+[[func]]
+pc = 0x8002FC00
+name = "ReadCurrentStackPointer"
+emit = false
+status = "confirmed"
+note = "Returns guest $sp in V0 in the JR delay slot; BootInitialization stores the live 0x801FFFF8 value at 0x8006398C."
+
+[[func]]
+pc = 0x80012E94
+name = "DispatchCallbackQueueA"
+emit = false
+status = "confirmed"
+note = "Walks four 12-byte entries at 0x800639E0; tests state bits, calls active callbacks, and clears nonpersistent entries."
+
+[[func]]
+pc = 0x80012F1C
+name = "RegisterCallbackQueueA"
+emit = false
+status = "confirmed"
+note = "Reserves one of four 12-byte entries at 0x800639E0 and stores callback, argument, and state 1 or 3."
+
+[[func]]
+pc = 0x80012F94
+name = "RegisterCallbackQueueB"
+emit = false
+status = "confirmed"
+note = "Reserves one of four 12-byte entries at 0x80063A10 and stores callback, argument, and state 1 or 3."
+
+[[func]]
+pc = 0x8001300C
+name = "RemoveCallbackQueueA"
+emit = false
+status = "confirmed"
+note = "Searches callback pointer in four entries at 0x800639E0 and clears the matching state word."
+
+[[func]]
+pc = 0x80013048
+name = "RemoveCallbackQueueB"
+emit = false
+status = "confirmed"
+note = "Searches callback pointer in four entries at 0x80063A10 and clears the matching state word."
+
+[[func]]
+pc = 0x80013088
+name = "InitializeCallbackQueuesAndStackPattern"
+emit = false
+status = "confirmed"
+note = "Clears the state word in all eight queue entries, invokes queue-A dispatcher setup, then fills 0x801F8000..$sp-8 with repeating ASCII SNEO."
+
+[[func]]
+pc = 0x80013AE4
+name = "CallbackQueueAPump"
+emit = false
+status = "confirmed"
+note = "Calls DispatchCallbackQueueA for 0x800639E0 and increments the dispatch counter at 0x8005354C."
+
+[[func]]
+pc = 0x80012B14
+name = "BootInitializationSequence"
+emit = false
+status = "guessed"
+note = "Called from BootEntry after InitHeap; performs ordered machine, callback, input, display and device initialization. Individual callees are being labelled as evidence accumulates."

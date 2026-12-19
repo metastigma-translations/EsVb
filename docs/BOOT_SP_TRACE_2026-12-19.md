@@ -92,3 +92,78 @@ The first target `0x80042DCC` is a one-shot guarded callback-table runner. Its g
 - **Open:** semantic ownership of the clear interval and the 18 ordered calls in `0x80012B14`.
 
 Next action: reverse `0x80012B14` and its callees, then follow the storage at `0x80053544/0x80053548` to establish whether those constants describe the runtime memory geometry or game-specific policy. After that, trace the first EPICA resource load from the main EXE into the overlay window beginning at `0x8006BDB8`.
+
+
+## Additional BootInitializationSequence decode
+
+
+
+The function at `0x80012B14` is called by BootEntry immediately after `InitHeap`. Its first calls include two BIOS vector thunks:
+
+| Guest thunk | Instructions | BIOS operation | Arguments in this boot |
+|---|---|---|---|
+| `0x8002FBD0` | `T2=0xA0; JR T2; delay T1=0x9F` | `A0:9F SetMem(megabytes)` | `A0=2` |
+| `0x8002FBF0` | `T2=0xB0; JR T2; delay T1=0x5B` | `B0:5B ChangeClearPAD(int)` | `A0=0` |
+
+The external PS1 BIOS function table identifies A0:9F as SetMem(megabytes) and B0:5B as ChangeClearPAD(int). This independently matches the raw thunk instructions. The game therefore explicitly tells the BIOS to use a 2 MB memory configuration during early startup.
+
+The leaf at `0x8002FC00` is also confirmed: `jr ra` with delay-slot `addu v0,sp,zero`, which returns the live guest stack pointer in `v0`. The call sequence saves the value in global `0x8006398C` before calling A0:9F. At that point the BootEntry stack has already been changed to `0x801FFFF8`.
+
+## Callback queue data structures
+
+The EXE contains two adjacent callback tables:
+
+| Queue | Base | Entry count | Entry stride | Total size |
+|---|---:|---:|---:|---:|
+| A | `0x800639E0` | 4 | `0x0C` | `0x30` |
+| B | `0x80063A10` | 4 | `0x0C` | `0x30` |
+
+Every entry has three 32-bit fields, established by the code that inserts, removes and dispatches entries:
+
+| Offset | Observed use |
+|---:|---|
+| `+0x00` | callback function pointer; used as identity by removal and called with JALR |
+| `+0x04` | callback argument; copied into `a0` immediately before JALR |
+| `+0x08` | state/flags word; zero means free |
+
+### Registering callbacks
+
+- `0x80012F1C` scans the four entries in Queue A for a zero state word, then writes callback, argument and state.
+- `0x80012F94` performs the same operation on Queue B.
+- The registration routines write state `1` when `a2 != 1`, or state `3` when `a2 == 1`. Both values have bit 0 set, so both are dispatchable; state 3 additionally has bit 1 set.
+- If all four entries are occupied, the routine returns a failure value rather than writing past the table.
+
+### Dispatching and removing callbacks
+
+- `0x80012E94` dispatches Queue A. It walks exactly four entries. For an entry with `state & 1`, it calls the function pointer at `+0` with the value at `+4` as `a0`.
+- After the call, if `state & 2` is clear, the state word is zeroed. State 3 therefore persists across dispatch; state 1 is consumed after one dispatch. This lifetime interpretation follows directly from the bit tests and state values written by the registration functions.
+- A nonzero global byte at `0x80063AA0` suppresses dispatch.
+- `0x8001300C` removes a Queue-A entry by callback pointer identity; `0x80013048` does the same for Queue B. Both clear the matching state word at `+8`.
+
+### Pump thunk and setup
+
+`0x80013AE4` is a small callback-pump entry. It passes the fixed Queue-A base `0x800639E0` to `0x80012E94`, then increments the dispatch counter at `0x8005354C`.
+
+`0x80013088`, called from `0x80012B14`, performs the initial setup:
+
+1. Clears the state word at `+8` in all four Queue-A entries and all four Queue-B entries.
+2. Calls an indirect method through the object pointer at `0x80062EA4`, passing `0x80013AE4` as `a0`. The method-table pointer initially names `0x80062E84`; its `+0x14` entry is populated earlier by the method at `0x800422C4` (which itself is reached through the table's `+0x0C` slot).
+3. Reads the current stack pointer via `0x8002FC00`.
+4. Fills the RAM interval `[0x801F8000, $sp-8)` with the four-byte ASCII pattern `53 4E 45 4F` (`"SNEO"`), advancing in four-byte increments.
+
+At the point of this fill, `$sp=0x801FFFF8`, so the fill interval is exactly `[0x801F8000,0x801FFFF0)`: `0x7FF0` bytes, or 8,188 repeated four-byte words (the 8-byte top margin is excluded). This proves that the upper 32 KiB of RAM is deliberately left out of the heap and used by the game as an initialized high-memory stack region. The pattern's purpose (stack-overrun detection, high-water measurement, or another diagnostic) is **Inferred/Open** until its later readers are traced.
+
+## Indirect method-table path
+
+The initial object pointer at `0x80062EA4` contains `0x80062E84`. The table's words include:
+
+- `+0x0C` = `0x800422C4`; reached through helper `0x80042130` from BootInitializationSequence.
+- `+0x10` = `0x800426B4`; reached through helper `0x80042224`.
+- `+0x14` is initially zero in the file. The `0x800422C4` method stores the return value of `0x800429E0` into that slot. Later `0x800421C0` calls the populated slot with `a0=0x80013AE4`, registering/invoking the callback pump path.
+
+Within `0x800422C4`, the code dereferences the stored hardware-register pointers:
+`0x80062EA8 -> 0x1F801070` (I_STAT),
+`0x80062EAC -> 0x1F801074` (I_MASK),
+`0x80062EB0 -> 0x1F8010F0` (DPCR).
+It clears I_MASK and acknowledges I_STAT, writes `0x33333333` to DPCR, and constructs the callback method at table slot `+0x14`. The exact high-level name of this object subsystem remains **Open**.
+

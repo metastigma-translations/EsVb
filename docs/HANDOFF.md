@@ -11572,3 +11572,14 @@ No game code, executable, overlay, EPICA, Resource120, translation, font, textur
 - After InitHeap and RA restore, BootEntry calls 0x80012B14. That routine has a 32-byte frame and 18 ordered direct call targets recorded in docs/BOOT_SP_TRACE_2026-12-19.md. No speculative function names are assigned to those targets yet.
 - **Inferred:** excluding the top 0x8000 bytes from the heap is consistent with a reserved stack/system area; validate its consumers before asserting the purpose.
 - Next: reverse 0x80012B14 and its callees, then trace the first EPICA load and overlay-window boundary.
+
+
+## 2026-12-19 — Boot callback queues and stack-pattern fill decoded
+
+- Decoded BIOS thunks inside 0x80012B14: 0x8002FBD0 = A0:9F SetMem, called with 2; 0x8002FBF0 = B0:5B ChangeClearPAD, called with 0. 0x8002FC00 returns the live SP in V0; BootInitialization stores the value in global 0x8006398C.
+- Identified two four-entry callback queues at 0x800639E0 and 0x80063A10. Each entry is 12 bytes: callback, argument, state. Added confirmed register/remove/dispatch names for the respective routines and the callback pump at 0x80013AE4.
+- State bit 0 gates dispatch. Bit 1 retains the entry after dispatch: registration writes state 1 (one-shot) or 3 (persistent). Removal compares callback pointer and clears the state word.
+- 0x80013088 clears state fields in both queues, passes 0x80013AE4 into the method table, then writes repeating ASCII "SNEO" from 0x801F8000 up to $sp-8. At current SP 0x801FFFF8 that is [0x801F8000,0x801FFFF0), length 0x7FF0.
+- The upper 32 KiB region is therefore demonstrably used by the game's startup as a pattern-filled stack region, not merely an uninitialized abstract reserve. The purpose of the marker remains Inferred/Open pending later readers.
+- 0x800422C4, reached through the method table, resets I_MASK, acknowledges I_STAT and writes 0x33333333 to DPCR; it also populates method-table slot +0x14 with a callback pump pointer. The method table's higher-level subsystem name remains Open.
+- Next: find all registrations/consumers for both callback queues and all later readers of SNEO, then follow the first EPICA resource load.
