@@ -228,10 +228,10 @@ note = "Persistent Queue-A entry registered twice. Reads state index 0..26 from 
 
 [[func]]
 pc = 0x800421C0
-name = "RegisterObjectCallbackSlot4"
+name = "RegisterObjectSubcallback"
 emit = false
 status = "confirmed"
-note = "Calls object method at vtable+0x14 with A0=4 and A1 equal to the callback argument, registering into the eight-slot callback registry."
+note = "Calls object method at vtable+0x14 with A0=4 and A1 equal to the callback argument; the method stores the callback in subtable 0x80062EC4[4]."
 
 [[func]]
 pc = 0x800422C4
@@ -242,17 +242,17 @@ note = "Initializes I_STAT/I_MASK/DPCR state and object callbacks; stores the se
 
 [[func]]
 pc = 0x800428C0
-name = "InitializeEightSlotCallbackRegistry"
+name = "InitializeEightSlotCallbackFanout"
 emit = false
 status = "confirmed"
-note = "Clears the eight callback pointers at 0x80062EC4, resets dispatch counter 0x80062EE4 and returns setter 0x80042984."
+note = "Clears eight callback pointers at 0x80062EC4, resets dispatch counter 0x80062EE4, registers 0x80042918 in top-level slot 0 through vtable+8, and returns setter 0x80042984."
 
 [[func]]
 pc = 0x80042918
-name = "DispatchEightSlotCallbackRegistry"
+name = "DispatchEightSlotCallbackFanout"
 emit = false
 status = "confirmed"
-note = "Increments 0x80062EE4 and calls every non-null callback in the eight-slot table at 0x80062EC4."
+note = "Increments 0x80062EE4 and calls every non-null callback in the eight-slot subcallback table at 0x80062EC4; this fanout is registered in the VBlank-associated top-level callback slot 0 at 0x80061E20."
 
 [[func]]
 pc = 0x80042984
@@ -268,7 +268,7 @@ pc = 0x8002FDB4
 name = "InstallPriorityOneInterruptNode"
 emit = false
 status = "confirmed"
-note = "Under the game critical-section syscalls, builds node 0x80066730 with handler pointers 0x8003FE64/0x8003FECC, removes any existing node with C0:03, then enqueues it at priority 1 with C0:02."
+note = "Under critical section, builds the 16-byte BIOS node 0x80066730: +0 next=0, +4 second function=0x8003FE64, +8 first function=0x8003FECC, +0xC unused=0; dequeues then enqueues it at priority 1 with C0:03/C0:02."
 
 [[func]]
 pc = 0x8002FE2C
@@ -286,10 +286,10 @@ note = "Performs service shutdown helpers, removes the priority-1 interrupt node
 
 [[func]]
 pc = 0x80041ED4
-name = "DisablePriorityOneInterruptServiceWrapper"
+name = "BootInitializationRemovePriorityOneNodeWrapper"
 emit = false
 status = "confirmed"
-note = "Wrapper called from the Queue-B pump; invokes 0x8002FD7C, which removes the game's priority-1 BIOS interrupt node."
+note = "Calls 0x8002FD7C to dequeue the priority-1 node. Its three direct callers are 0x80012BC4, 0x80012C50 and 0x80012D58 in boot-initialization routines; it is not called by Queue-B pump 0x80012D80."
 
 [[func]]
 pc = 0x8002FF70
@@ -310,4 +310,13 @@ pc = 0x80042120
 name = "BIOS_C0_0A_ChangeClearRCnt"
 emit = false
 status = "confirmed"
-note = "Three-instruction BIOS C0:0A trampoline; ChangeClearRCnt(timer,flag), called by the object callback registrar for timer channels 0-3."
+note = "Three-instruction BIOS C0:0A trampoline. In object callback registration: top slot 0 configures timer 3/VBlank; slots 4,5,6 configure timers 0,1,2."
+
+
+[[func]]
+pc = 0x8004256C
+name = "SetRootCounterCallbackSlot"
+emit = false
+status = "confirmed"
+note = "Stores/clears a callback pointer in top-level table 0x80061E20[index]. For index0 it calls ChangeClearPAD and ChangeClearRCnt(3, callback==NULL); indices4,5,6 call ChangeClearRCnt(0,1,2, callback==NULL)."
+

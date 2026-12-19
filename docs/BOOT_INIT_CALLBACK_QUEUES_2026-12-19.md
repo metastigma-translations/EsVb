@@ -198,6 +198,11 @@ The parser/producer pair count, not the callback queue's one-shot lifetime, dete
 - **Open:** exact higher-level meaning of every 44-byte child metadata field and which custom text controls intentionally force separate upload pairs.
 
 
-## Priority-1 interrupt node interaction
+## Priority-1 interrupt node interaction — corrected
 
-A separate BIOS priority-1 interrupt node is built at `0x80066730` by `0x8002FDB4`. Its handler pointers are `0x8003FE64` and `0x8003FECC`; it is removed with C0:03 and reinserted with C0:02 at priority 1. The Queue-B pump `0x80012D80` calls `0x80041ED4` near entry, which reaches `0x8002FD7C` and removes that node. See [BIOS_INTERRUPT_CHAIN_2026-12-19.md](BIOS_INTERRUPT_CHAIN_2026-12-19.md). The BIOS handler-pair contract remains open.
+A separate BIOS priority-1 interrupt node is built at `0x80066730` by `0x8002FDB4`. Per the documented BIOS 16-byte node layout, `+0x08=0x8003FECC` is the first handler; `+0x04=0x8003FE64` is the conditional second handler, called only when the first returns nonzero in V0. The remove wrapper `0x80041ED4` is called from boot-initialization addresses `0x80012BC4`, `0x80012C50`, and `0x80012D58`. It is **not** called by Queue-B pump `0x80012D80`; the earlier Queue-B coupling claim is withdrawn. Full node and BIOS semantics: [BIOS_INTERRUPT_CHAIN_2026-12-19.md](BIOS_INTERRUPT_CHAIN_2026-12-19.md).
+
+
+## VBlank-associated callback fanout
+
+The object vtable slot +8 uses `0x8004256C) to populate top-level callback table `0x80061E20). Index 0 is configured through C0:0A timer 3 (VBlank); indices 4,5,6 map to root counters 0,1,2. A distinct eight-entry subcallback table `0x80062EC4) is cleared by `0x800428C0`; that initializer registers fanout `0x80042918` in top-level slot 0. Boot initialization registers Queue-A pump `0x80013AE4` into subcallback slot 4. The full proven chain and remaining open invoker are in [VBLANK_CALLBACK_CHAIN_2026-12-19.md](VBLANK_CALLBACK_CHAIN_2026-12-19.md).

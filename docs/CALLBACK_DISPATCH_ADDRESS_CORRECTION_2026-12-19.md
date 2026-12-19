@@ -60,3 +60,12 @@ Continue from the confirmed top-level callback table `0x80061E20`: prove which B
 ## Additional confirmed interrupt-chain linkage (2026-12-19)
 
 The Queue-B pump's helper `0x80041ED4` calls `0x8002FD7C`, which removes a game-owned BIOS priority-1 interrupt node at `0x80066730` via C0:03. Its installation routine `0x8002FDB4` registers two handler pointers (`0x8003FE64` and `0x8003FECC`) in that node with C0:02. The C0:02/C0:03/C0:0A meanings and exact raw thunk words are documented in [BIOS_INTERRUPT_CHAIN_2026-12-19.md](BIOS_INTERRUPT_CHAIN_2026-12-19.md). The callback pair's BIOS invocation order is still Open.
+
+
+## Root-counter/VBlank fanout and priority-1 node independence (2026-12-19)
+
+- The top-level object callback table `0x80061E20) is written by method `0x8004256C`. Slot 0 maps to C0:0A timer 3 (VBlank) and B0:5B ChangeClearPAD; slots 4/5/6 map to root counters 0/1/2.
+- `0x800428C0` initializes subcallback table `0x80062EC4`, registers fanout `0x80042918` into top-level slot0, and returns setter `0x80042984`. Boot `0x80013088` registers Queue-A pump `0x80013AE4` into subslot 4.
+- The final invoker of `0x80061E20[0]` is still open; do not state a completed BIOS-to-fanout runtime path yet.
+- **Retraction:** Queue-B pump `0x80012D80` does not call `0x80041ED4`. The latter is called from boot initialization at `0x80012BC4`, `0x80012C50`, and `0x80012D58` only. It removes the separate priority-1 node.
+- The priority-1 BIOS node layout has `+0x08` first handler 0x8003FECC and `+0x04` conditional second handler 0x8003FE64; see [BIOS_INTERRUPT_CHAIN_2026-12-19.md](BIOS_INTERRUPT_CHAIN_2026-12-19.md).

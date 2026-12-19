@@ -7127,3 +7127,14 @@ No game code or assets changed. This checkpoint is documentation-only; prior dat
 - The eight-slot object callback registrar at 0x8004256C calls C0:0A ChangeClearRCnt for specific callback indices: index0→timer3 (plus B0:5B ChangeClearPAD), index4→timer0, index5→timer1, index6→timer2. This ties the eight-slot callback table to PAD/root-counter interrupt-clear policy.
 - **Open:** the BIOS priority-chain order/contract for handler pointers 0x8003FE64/0x8003FECC, exact interrupt source invoking them, and re-install/re-enable timing after Queue B teardown.
 - Next: trace the exact BIOS handler-pair contract and locate all reinsertion paths for node 0x80066730; then map interrupt sources to the 0x80061E20 callback-table indices.
+
+
+## 2026-12-19 — Corrected BIOS node order and separated VBlank callback fanout from Queue A/B
+
+- **Retraction:** Queue-B pump 0x80012D80 does not call 0x80041ED4 and does not remove the priority-1 node. Raw disassembly of 0x80012D80 shows only timing/helper calls and Queue-B dispatch via 0x80012E94. The only direct calls to 0x80041ED4 are 0x80012BC4, 0x80012C50 and 0x80012D58, all inside boot-initialization functions. Wrapper 0x80041ED4 calls 0x8002FD7C, which dequeues the node and clears 0x8006C174.
+- Corrected BIOS SysEnqIntRP node layout using PSX-SPX: +0 is link; +4 is the SECOND function called only if the first returns V0!=0; +8 is the FIRST function. For node 0x80066730, 0x8003FECC runs first; 0x8003FE64 is conditional second. +0xC unused.
+- Confirmed vtable method 0x8004256C writes callback pointers into 0x80061E20 and configures C0:0A: index0→timer3/VBlank (also B0:5B ChangeClearPAD), index4→timer0, index5→timer1, index6→timer2. Callback pointer non-null passes flag0; clearing it passes flag1, which BIOS docs define as automatic acknowledge + immediate exception return.
+- Confirmed 0x800428C0 clears distinct subcallback table 0x80062EC4, resets 0x80062EE4, and registers fanout 0x80042918 into top-level slot0. It returns setter 0x80042984, stored into object vtable +0x14.
+- Confirmed Boot 0x80013088 calls 0x800421C0 with callback 0x80013AE4 and subslot index4; 0x80042984 stores it in 0x80062EC4[4]. Fanout 0x80042918 increments 0x80062EE4 and calls all non-null subslots. Queue-A pump 0x80013AE4 dispatches table 0x800639E0 and increments 0x8005354C.
+- **Open:** the base EXE has no separate direct reader of top-level table 0x80061E20 after its setter, so the exact BIOS/interrupt/overlay caller that invokes slot0 and fanout 0x80042918 remains unproven. Registration and VBlank association are confirmed; do not state the final ISR call chain yet.
+- Next: trace external/BIOS callback invocation for 0x80061E20[0], inspect the two priority-chain handler bodies (0x8003FECC first, 0x8003FE64 conditional second), and map the dynamic users of root-counter slots 4–6.
