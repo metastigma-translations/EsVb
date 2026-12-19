@@ -2510,3 +2510,33 @@ The available Library screenshots and screenshot archives were inspected visuall
 **Conclusion:** no inspected saved screenshot or screenshot archive contains the exact user-tested four-row text or an unambiguous before/during/after sequence for its second-row loss. The archived three-row images must not be used to assign L1/L2/L3/L4 to the reported test. Continue to report the ring mechanism and parametric formulas, not an exact number of missing characters.
 
 No game code or assets were changed; documentation only.
+
+## 2026-12-20 — Event record 5 cursor field reset stores identified
+
+A follow-up raw-instruction scan located two reset paths for the packet cursor of the actual text-block-2 event record:
+- Record 5 base is G+0x14AC+5*24 = G+0x1524; record +0x12 is G+0x1536.
+- Resource-1 function 0x80080368 loads global G from 0x80066628 and clears G+0x1536 at 0x800803D4. Its main-EXE caller is 0x8001B5C4.
+- Resource-1 function 0x80094D28 also loads G from 0x80066628. Its A0=0 branch clears G+0x1536 at 0x80094DA4; its A0=1 branch clears it at 0x80094FD0. Caller 0x800937BC passes a sign-extended byte from the current script-state pointer.
+
+The resolver 0x800942F8 later calls the still-excluded 0x800205A8 on record 5 before the per-frame parser uses it. So these are confirmed reset values, not yet the final cursor value at the exact parser call. Record 5 +0x08 child ownership also remains Open. No packet-capacity modification is justified.
+
+
+## 2026-12-20 — Resource120 record-5 cursor assignment branches expanded
+
+The complete function `0x80080368` was decoded beyond its early cursor-clear instruction:
+
+- `0x80080380` loads global G from `0x80066628` into s0.
+- `0x800803D4` clears G+0x1536.
+- Main-EXE caller `0x8001B5C4` reaches it after `0x8007C83C` returns zero and updates a selected actor record/flags.
+- Same function later calls `0x800800C8`. If the first call returns 2 and delta s2 is zero, `0x80080584` writes 1 to G+0x1536. A second call may write its returned value 1 at `0x8008065C` if it returns 1 and s2 is zero.
+
+Thus the early zero is not necessarily the function's final cursor value. Helper semantics and scene-specific branch values remain Open. Additional matches at 0x8007AB70/ABA0/AD04 and 0x80088224/88344 remain candidate references because their base-register identity has not been proven to equal G/event record 5. The excluded 0x800205A8–0x8002077C helper was not inspected. No ring capacity change.
+
+
+## 2026-12-20 — Raw command bytes re-confirm scenario-0 / record-0 ownership
+
+Re-extracted original Resource120 from the original EPICA archive. Resource SHA-256 is e9e2b0105e6580b24b5a543668489c0b814ba86c484cff42880757642dfcaae0. Raw bytes at offset 0x4C are 0A 01 02 00, selecting actor1, text block2 and event-state record0. The different bytes 0A 02 05 00 at offset 0xAB belong to another script.
+
+The user-relevant Event120 setup therefore uses record0 at G+0x14AC and its first child range [0,70), not record5. Earlier 2026-12-20 trace of record5 cursor writes is a valid but unrelated scenario and should not be used as evidence for the reported missing prefix.
+
+Prior allowed, narrowly scoped analysis already confirmed the block-2 resolver's 0x800205A8 lifecycle call preserves record0's child ID and sets event+0x12 to the -1 first-use sentinel; parser then initializes its cursor from child+0x02 (base0). Keep the broader helper implementation range outside this evidence boundary closed.

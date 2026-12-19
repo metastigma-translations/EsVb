@@ -1,0 +1,80 @@
+# Reproducing the EsVb generated-C inputs — 2026-12-20
+
+## Recovered source artifact
+
+The earlier Actions input artifact was retrieved again:
+
+- Workflow run: 50512781207
+- Artifact ID: 17319557052
+- Downloaded ZIP SHA-256: 9b78f3164c411fde37960f43681c4483c9134c0fe19f93245e268448ed127f05
+
+The downloaded bytes match the SHA-256 already recorded in the handoff. The ZIP contains esvb-native-port-source.tar.gz. This archive contains the EsVb project snapshot and a full PSXRecomp source checkout, but no original EsVb game-generated C shards or overlay static C. Its generated/ entries are the framework OpenBIOS backend only. The original source inputs and generated game C therefore still need to be restored/reproduced separately.
+
+## Exact PSXRecomp source verification
+
+The recovered PSXRecomp source was compared against Git blob IDs at required pin b55dd44151ba76cc5c2d8ba8ee32cec34e527300:
+
+| File | Expected Git blob | Recovered checkout blob |
+|---|---|---|
+| runtime/runtime.cmake | a2955ae0b75d3ab655085c0eff46e25f23158c59 | a2955ae0b75d3ab655085c0eff46e25f23158c59 |
+| recompiler/CMakeLists.txt | 5ce4a55044572d51c31f8151338c3a1d24219d26 | 5ce4a55044572d51c31f8151338c3a1d24219d26 |
+| runtime/CMakeLists.txt | 550b0ee0c2eab9676f4a04d01f64fbc487993073 | 550b0ee0c2eab9676f4a04d01f64fbc487993073 |
+| runtime/src/overlay_loader.c | 32446a458a180f5d879777c8ec63dced84b8ee2c | 32446a458a180f5d879777c8ec63dced84b8ee2c |
+| runtime/src/memory.c | 6c9184ea0c07cc899bcfed84d5e2a6b39c00b1f3 | 6c9184ea0c07cc899bcfed84d5e2a6b39c00b1f3 |
+
+All five comparisons match exactly, validating the recovered source snapshot against the required pin.
+
+## Original input restoration and regeneration
+
+The user's Library archive was restored to a private local worktree. The three inputs used by the port preparation have the exact previously recorded hashes:
+
+| Input | SHA-256 |
+|---|---|
+| inputs/SLPS_014.65 | c36a188db515e05cbd86a70b61e787276edfdbcc234e5783dffb7795ba24782a |
+| inputs/EPICA.BIN | cc3ad5580d3705cf428abd9058a35ffab08f8f61a61d2399e48874c789b5236e |
+| inputs/SYSTEM.CNF | fd8824d670a3d4585ef027e048e09286404903e8133268c2f34af34d10214bc8 |
+
+Re-ran the committed preparation scripts:
+
+1. tools/port/generate_seeds.py — emitted 664 unique seeds (663 in-range direct JAL targets plus the EXE entry point).
+2. tools/port/extract_epica_overlays.py — extracted four SHA-verified code images at shared guest base 0x8006BDB8 from an EPICA directory with 702 active payloads, one zero-size terminal entry, and 65 empty slots.
+3. tools/port/analyze_epica_overlay_loads.py — validated 21 overlay-loader calls and emitted 17 image-specific roots (16 confirmed roots and one Resource-1 candidate).
+4. tools/port/prepare_epica_overlay_captures.py — emitted the four static-overlay input manifests with root counts [6, 2, 2, 7] (17 total). These are instruction-backed static seeds, not runtime-observed PCs.
+
+The original input files, extracted overlay payloads, synthetic analysis EXEs, manifests, seeds, compiler outputs, and generated game C remain local-only; none were uploaded to this documentation commit.
+
+## Current state / next work
+
+The PSXRecomp recompiler CMake configuration succeeded in the recovered source tree. Its 769-step Release build has started but was still running when this checkpoint was written. No recompiler executable, generated main game C, generated four overlay C sources, or EsVb root runtime link is claimed yet.
+
+Next steps:
+1. Complete the recompiler build and run its own CTest suite.
+2. Generate the 1,316-function main EXE translation and four independent EPICA static-overlay variants with the pinned CLI.
+3. Syntax-check and object-compile all generated C units, verifying all expected shards and overlay manifests.
+4. Apply the validated overlay-cache correction in a working copy of the exact pin, then configure the EsVb root runtime and link the actual generated game C.
+5. Keep the final Windows/gameplay validation boundary explicit; a complete sector-accurate disc image is still required for gameplay boot.
+
+No game input, translation, font bitmap, texture, original executable, or EPICA payload was modified.
+
+
+## 2026-12-20 — Main EXE and all four EPICA variants regenerated from original inputs
+
+### Recompiler build
+- The pinned PSXRecomp recompiler targets `psxrecomp-game`, `psxrecomp-bios`, and `psxrecomp-toml` built successfully from the recovered exact-pin source checkout (Release/Ninja, GCC).
+- Recompiler codegen hash: `68ad6057`.
+
+### Main executable translation
+- Ran `psxrecomp/recompiler/build/psxrecomp-game --config game.toml --project-root psxrecomp` against original `inputs/SLPS_014.65`.
+- **Confirmed:** 1,316 functions, 32,866 basic blocks, 1,023 loops, 1,373,397 lines of C.
+- **Confirmed:** 37 `SLPS_014.65_full_NN.c` shards, shared decls header, 1,316-entry dispatcher, and the `SLPS_014.65_full.ranges` code-range manifest were emitted.
+- Command exit code: 0.
+
+### Four fixed-base EPICA code images
+- Recreated the four-record v3 capture input with `tools/port/prepare_epica_overlay_captures.py` from the exact-hash original EXE/EPICA payloads.
+- Ran the pinned `psxrecomp/tools/compile_overlays.py --static` pipeline on all four images at guest base `0x8006BDB8`.
+- **PASS:** 4 built, 0 skipped, 0 failed; 18,058 exact function identities; 17 static-discovery roots [6, 2, 2, 7]; 17,534 static universal CPS resume wrappers; no unsupported instruction TODOs or unknown/bad targets reported for the per-image recompile summaries.
+- **Confirmed output:** `generated/overlays/overlays_static.c` dispatcher plus four split C translation units `overlays_static_0000.c` through `overlays_static_0003.c`.
+- Overlay pipeline exit code: 0.
+
+### Important boundary
+These results regenerate game-specific C from original binary inputs; they do not prove the generated units are linked into a fresh root game executable. That is the next step. The private generated C and proprietary original inputs remain local-only and are not committed.

@@ -65,3 +65,81 @@ The current integrated Event120 atomic-scroll parameter patch changes scroll tim
 **Not claimed:** a live emulator frame or console capture. The visual mapping follows directly from the packet arithmetic and matches the reported removed prefix, but an emulator capture is still the final runtime confirmation.
 
 No game binary, EXE, seed, font bitmap, metrics CSV or runtime patch was changed for this investigation.
+
+
+## 2026-12-20 correction — block 2 child-ring ownership is not yet proven
+
+**Status correction:** the earlier headline conclusion that this 82-glyph block is proven to overwrite the first 12 glyphs of a 70-entry ring is too strong. The 82-glyph encoder count and the two 70-entry ranges created by Event120 are confirmed, but the tested text block's event-state record does not yet have a proven child-row index or initial packet cursor. The exact overwrite sequence is therefore an **unresolved candidate**, not a confirmed explanation.
+
+### Correct event-state record for text block index 2
+
+The later caller-side trace in `docs/RESOURCE120_GLYPH_PIPELINE_REVIEW_2026-12-18.md` establishes the actual route:
+
+- Resource120 script 3, command at resource offset `0x00AB`, is `0A 02 05 00`.
+- Command byte `+1` is text-block index `2`; command byte `+2` is event-state record index `5`.
+- Resolver `0x800942F8` stores the selected text pointer in event record `G + 0x14AC + 24*5`.
+- The per-frame updater later reads the same event-state index from interpreter state and passes that record to `0x800201D4`.
+- The parser reads event-record `+0x08` as the child-row index and `+0x12` as the packet cursor.
+
+This supersedes any interpretation that the JSON text-block index 2 is itself event-state record 2.
+
+### What the two 70-entry allocations actually prove
+
+Resource-1 setup `0x800927B8` creates two 24-byte event objects at `G+0x14AC` and `G+0x14C4`. Both store the same context pointer `G+0x142C`. The setup resets `CTX+0x16` to zero, then calls `0x8001FE88` twice with `A0=70` at `0x80092814` and `0x8009289C`.
+
+At `0x8001FE88`, the requested count is stored in child-record `+0x06`; the current `CTX+0x16` value is stored as child-record `+0x02`, then `CTX+0x16` advances by the requested count. Therefore these two calls create ranges `[0,70)` and `[70,140)` in the shared tile/packet index space. They do **not** by themselves prove that event-state record 5 uses either range.
+
+### Parent descriptor capacities; why 96+96 is not a safe proposal
+
+The original descriptor constructor `0x8001E548` allocates three arrays from descriptor counts:
+
+- `84 * descriptor+0x04` bytes for glyph tile source storage;
+- `64 * descriptor+0x06` bytes for child records;
+- `44 * descriptor+0x08` bytes for child-entry metadata.
+
+Two confirmed descriptor initializers set these count triples:
+
+| Initializer | `+0x04` tile capacity | `+0x06` 64-byte child records | `+0x08` 44-byte entries |
+|---|---:|---:|---:|
+| `0x80016654` | 128 | 32 | 288 |
+| `0x8001942C` | 160 | 32 | 288 |
+
+The allocator's `CTX+0x16` cursor advances by each child ring's requested count. The value 288 is the number of 44-byte child-entry metadata records, **not** 288 glyph SPRT packets. For the 160-tile descriptor, changing both 70-entry ranges to 96 would request 192 tile slots, exceeding the descriptor's 160-entry glyph tile source allocation if both belong to that same context. The earlier recommendation to raise both allocations to 96 based on a 288-record pool is withdrawn.
+
+### Remaining proof required before changing the game
+
+Still Open:
+
+1. The value written to event record 5 `+0x08` (which child-record index it uses).
+2. The initial value written to event record 5 `+0x12` (fresh ring base or preserved cursor).
+3. Whether either selected child record's `+0x06` capacity is exactly 70 at the time block 2 is parsed.
+4. Whether other allocations or resets alter `CTX+0x16` between Event120 setup and the block-2 parser call.
+
+The known evidence places assignment/reset work in helper `0x800205A8` and the adjacent range `0x800205A8–0x8002077C`, which remains outside the scope of this pass. Continue from caller-side stores, resource tables, and other call paths without reopening that range. Do not patch either 70 immediate until the selected child and cursor are established.
+
+**No EXE, EPICA payload, generated C, translation, font, or user asset was changed.**
+
+
+## 2026-12-20 follow-up — record 5 cursor reset writes found, parse-time state still open
+
+The direct reset-path scan found that Resource-1 0x80080368 loads the global state pointer from 0x80066628 and stores zero at G+0x1536 (0x800803D4). The main EXE calls this routine at 0x8001B5C4.
+
+A second reset routine, Resource-1 0x80094D28, also loads the same global state pointer and stores zero to G+0x1536 on its A0==0 path (0x80094DA4) and its A0==1 path (0x80094FD0). Its caller 0x800937BC supplies the sign-extended byte from the current script-state pointer.
+
+With event record 5 base G+0x1524, this exact address is record +0x12, the packet cursor. This confirms that the packet cursor is cleared on those reset paths. It does not close the parse-time cursor question: the text-block resolver later calls 0x800205A8 on record 5 after storing its string pointer, and the behavior of that excluded helper is not inspected here. Event record 5 +0x08 (child-row index) also remains Open. Thus no claim is made that the 82 glyph packets necessarily target the first or second 70-entry ring.
+
+
+## 2026-12-20 follow-up — cursor clear is followed by conditional value 1 stores
+
+Resource-1 function 0x80080368 loads global state G from 0x80066628, clears G+0x1536 at 0x800803D4, but later in the same function can write 1 to that field at 0x80080584 or 0x8008065C. The former branch requires helper 0x800800C8 to return 2 and computed delta s2 to equal zero; the latter requires the second 0x800800C8 call to return 1 and s2 to equal zero. The routine is called by main-EXE site 0x8001B5C4 after 0x8007C83C returns zero. This confirms a conditional cursor initialization, not an unconditional final zero.
+
+Other immediate matches at Resource-1 0x8007AB70/ABA0/AD04 use s0/s1 pointers derived from s2+v1, and 0x80088224/88344 use t0; those pointer identities are not established as G or event record 5 and remain candidates only. The final parse-time value after the resolver's call to excluded helper 0x800205A8 remains Open. Do not infer the 82-glyph overwrite or patch capacity from the early clear.
+
+
+## 2026-12-20 scope correction — actual block-2 event is record 0, not record 5
+
+The user-relevant Resource120 command is scenario 0 at resource offset 0x4C: bytes 0A 01 02 00 (actor selector 1, text block 2, event record 0). The resource itself is SHA-256 e9e2b0105e6580b24b5a543668489c0b814ba86c484cff42880757642dfcaae0. The separate command 0A 02 05 00 at offset 0xAB belongs to a different script path and must not be used to identify the user's message.
+
+For scenario 0, setup assigns event record 0 the first 70-packet child range [0,70), and record 1 the second range [70,140). The relevant resolver selects event record 0. The already-documented narrow lifecycle analysis of 0x800205A8 confirms it preserves the selected child ID and sets the packet cursor to the -1 first-use sentinel; the parser initializes from child+0x02, so record 0 begins at packet base 0. The 2026-12-20 record-5 cursor-store trace is valid only for the separate script, not for this case.
+
+CR/LF does not reset the packet cursor. Consequently an 81-glyph four-row message reuses 11 slots, while the archived 82-glyph three-row fixture reuses 12. Do not attribute the user's exact symptom to the archived fixture's exact count; the user's actual four-row text is still not in the archived kit.

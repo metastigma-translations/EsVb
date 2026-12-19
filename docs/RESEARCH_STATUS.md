@@ -7496,39 +7496,67 @@ Build a standalone Windows x64 diagnostic executable against the exact SDL 3.4.1
 - Overall reverse-engineering/port completion percentage is not changed by this build milestone; this entry records only the Windows x64 build scope and its explicit verification boundary.
 
 
-## 2026-12-20 — EsVb configure now applies the pinned overlay-validation correction
+## 2026-12-20 — Resource120 70-packet overflow claim downgraded pending child ownership
 
-- Previously confirmed problem: the 13-file patch for overlay-cache coherency existed only as an archived patch in EsVb. The root build did not apply it to the pinned PSXRecomp submodule. The patch addresses four paths: a public RAM write observer; boot reset + savestate validation-cache invalidation; active render-pass live-RAM stores; and CoSim's direct RAM XOR injection.
-- Exact patch identity: target PSXRecomp b55dd44151ba76cc5c2d8ba8ee32cec34e527300; decompressed patch SHA-256 1c359a849c7acb1b4de6767e1e2e70453a82a0973d021cce6dd590ad3bfda0a5. Submodule gitlink remains unchanged.
-- Implemented in EsVb source: root CMakeLists.txt invokes cmake/ApplyOverlayValidationPatch.cmake before including the PSXRecomp runtime. The CMake helper calls tools/port/apply_overlay_validation_patch.py to decode/check/apply the patch. It requires the exact source pin and patch digest, rejects patch-path traversal and local edits to overlapping target files, checks apply before mutation, and reverse-checks after application. A repeat configure is intended to report already applied without changing the source again.
-- Local verification: 6/6 isolated Python helper tests pass. They cover first application, idempotence, wrong revision, wrong digest, overlapping local modifications, and path traversal refusal. These are applicator tests using a synthetic Git worktree, not a live PSXRecomp submodule test.
-- Historical runtime verification: the exact patch passed static_match_cache_test, psx_ram_runtime_map_test, render_pass_plan_test, cosim_overlay_write_test, isc_store_test, and pgxp_untracked_store_test, followed by standalone psx-runtime link, in Actions run 50499614068. That earlier result verified the patch, but not the new EsVb configure hook or EsVb gameplay.
-- Pending: the new EsVb workflow must verify recursive checkout, exact archive decode, application via the CMake hook, repeated application, diff checks, six runtime regression targets, and standalone runtime link. The integrated EsVb full-feature Windows build and in-game overlay transitions remain unverified.
-- Next: use the new workflow result; after it passes, run the full EsVb Windows build and validate Resource 1/2 switching at shared guest PC 0x8006C9D0, including RAM reset/rematch and savestate restoration. Keep interpreter fallback enabled until real gameplay confirms the static overlay path.
-
-
-## 2026-12-20 — First PR workflow failure and correction
-
-- Observed run: Actions run 50543286760 passed recursive checkout (including the exact submodule pins), all six applicator safety tests, and the explicit PSXRecomp revision check. The CMake application step failed before `git apply`; runtime dependency installation, six production-linked runtime tests and standalone runtime link were skipped.
-- Root cause: the first version of `cmake/ApplyOverlayValidationPatch.cmake` contained escaped `${...}` sequences, so CMake passed literal variable expressions instead of the Python path, PSXRECOMP_ROOT and diagnostic variables. The first workflow command also escaped the shell's GITHUB_WORKSPACE expansion.
-- Correction on this branch: remove unintended escaping from CMake variable references and use `$GITHUB_WORKSPACE/psxrecomp` in the workflow. Add an additional unit test that decodes the real archived patch and checks its SHA-256, so the helper suite tests production patch bytes as well as synthetic apply/idempotence safety.
-- Verification state: first run is recorded as FAIL before patch application; no PSXRecomp source was modified in that run. The corrected workflow must complete before this integration is described as validated.
+- **Confirmed:** seed translation for text block index 2 produces 82 glyph packets; script 3 command at Resource120 `+0xAB` is `0A 02 05 00`, selecting text-block index 2 and event-state record 5. The per-frame parser uses record 5 `+0x08` for the child row and `+0x12` for the current packet cursor.
+- **Confirmed:** Event120 setup `0x800927B8` creates two event objects sharing `G+0x142C`, resets `CTX+0x16`, and calls allocator `0x8001FE88` twice with 70, yielding ranges `[0,70)` and `[70,140)`.
+- **Confirmed:** constructor `0x8001E548` allocates 84 bytes per descriptor `+0x04`, 64 bytes per `+0x06`, and 44 bytes per `+0x08`. Initializers set `(128,32,288)` at `0x80016654` and `(160,32,288)` at `0x8001942C`. Therefore `+0x08=288` is not a 288-glyph packet pool.
+- **Correction:** event record 5 child-row index, cursor base, and effective capacity remain Open; the existing evidence does not tie the 82 glyphs to either 70-entry range. The prior claim that the first 12 glyphs are certainly overwritten is downgraded to a candidate. The earlier 96+96 capacity suggestion is withdrawn because it could request 192 tile slots against a 160-slot descriptor buffer when both ranges share the context.
+- No binary or game text changes. No packet-capacity patch applied. Continue caller-side tracing of record 5 `+0x08` / `+0x12`, preserving the existing analysis boundary around `0x800205A8–0x8002077C`.
+- Details: `docs/RESOURCE120_CHILD_RING_OWNERSHIP_RECHECK_2026-12-20.md` and the appended correction in `docs/RESOURCE120_PACKET_RING_OVERFLOW_2026-12-16.md`.
 
 
-## 2026-12-20 — Second PR workflow failure and correction
+## 2026-12-20 — Resource120 record-5 cursor reset paths confirmed
 
-- Observed run 50543678729: recursive checkout completed, but the applicator test step failed before submodule revision/application steps.
-- Root cause: the new test import was written with literal backslash-n sequences rather than actual line breaks, causing a Python syntax error. The production applicator and CMake hook were not reached; the submodule remained untouched.
-- Correction: replace the literal escape sequences with real source newlines. The archive-decoding regression test remains in the suite, bringing it to seven tests.
-- State: no runtime test or standalone runtime link was executed in this run. Wait for the next Actions result before claiming validation.
+- For text block 2 / event record 5, the parser's cursor field is G+0x1536 (record base G+0x1524, offset +0x12).
+- Confirmed: Resource-1 routine 0x80080368 loads G from 0x80066628 and clears G+0x1536 at 0x800803D4; main-EXE caller is 0x8001B5C4.
+- Confirmed: Resource-1 routine 0x80094D28 loads the same G and clears G+0x1536 when A0 is 0 (0x80094DA4) or 1 (0x80094FD0). Caller 0x800937BC supplies a signed script-state byte.
+- Open: resolver 0x800942F8 invokes excluded helper 0x800205A8 after writing the text pointer; its effect on cursor field and record-5 child index G+0x152C has not been inspected. The exact child row/capacity and parse-time cursor remain unproven. No packet-ring patch.
+- See RESOURCE120_CHILD_RING_OWNERSHIP_RECHECK_2026-12-20.md and the follow-up in RESOURCE120_GLYPH_PIPELINE_REVIEW_2026-12-18.md.
 
 
-## 2026-12-20 — Corrected automatic patch integration validated in EsVb PR CI
+## 2026-12-20 — Overlay-validation integration branch passed its complete CI gate
 
-- **PASS:** Actions run 50543916474, source commit 6afa45fe72912a4f72d6e35625a616ad5439063c, job 155957697317.
-- **PASS:** recursive EsVb checkout and exact PSXRecomp commit b55dd44151ba76cc5c2d8ba8ee32cec34e527300.
-- **PASS:** 7/7 Python applicator tests, including decoding the actual archived production patch and checking its SHA-256.
-- **PASS:** the same CMake hook used by the root project reports the archived patch applied; two subsequent direct helper invocations report "already applied". The submodule diff passes git diff --check.
-- **PASS:** complete standalone pinned runtime CMake configure; six production-linked regression targets built and CTest reports 100% passed (6/6); standalone PSXRecomp psx-runtime links successfully.
-- **Artifact:** CI log bundle artifact ID 17332750570.
-- **Still not verified:** the private EsVb generated-C root target, full-feature Windows game executable after this patch, or an EsVb disc boot/gameplay session. The PR intentionally remains draft until the integrated EsVb target can be rebuilt with local generated C and proprietary input files restored.
+- Draft PR #2: https://github.com/metastigma-translations/EsVb/pull/2, branch codex/overlay-validation-patch-integration-20261220. The CMake integration is not merged into main yet; the main PSXRecomp gitlink remains the same pinned revision.
+- Actions run 50543916474 for branch code commit 6afa45fe72912a4f72d6e35625a616ad5439063c completed successfully (job 155957697317).
+- Recursive checkout and exact PSXRecomp pin b55dd44151ba76cc5c2d8ba8ee32cec34e527300 passed.
+- Applicator tests 7/7 passed, including decoding the actual archived production patch and validating its SHA-256.
+- The CMake hook reported the archived patch applied; the following two helper calls reported "already applied". Submodule git diff --check passed.
+- Full standalone runtime CMake configure passed; all six production-linked runtime regression tests built and CTest reported 100% passed (6/6); standalone PSXRecomp psx-runtime linked successfully.
+- Actions log artifact: 17332750570.
+- **Not covered:** EsVb root configure/build with private generated game C, full-feature Windows game executable after patch integration, or gameplay/boot. Keep PR draft until a full EsVb target validation can be performed.
+
+
+## 2026-12-20 — Port source/input restoration checkpoint
+
+- Actions artifact 17319557052 / run 50512781207 was re-downloaded and SHA-256 verified as 9b78f3164c411fde37960f43681c4483c9134c0fe19f93245e268448ed127f05.
+- Recovered PSXRecomp source files match exact pin b55dd44151ba76cc5c2d8ba8ee32cec34e527300 by five independent Git blob hash comparisons.
+- Original input hashes are unchanged; committed preparation scripts were re-run successfully: 664 EXE seeds, 4 EPICA code images, 21 loader calls validated, and static overlay roots [6,2,2,7].
+- The artifact does not include EsVb-generated game C; only OpenBIOS C is present in its generated/ directory.
+- PSXRecomp Release recompiler configure passed; compile is in progress. Generation of game C and a root EsVb link remain pending.
+- See docs/GENERATED_GAME_CODE_REBUILD_2026-12-20.md.
+
+
+## 2026-12-20 — Game-specific C regenerated from the original binary inputs
+
+- Exact-pin PSXRecomp recompiler targets built successfully; codegen hash 68ad6057.
+- Main executable generation PASS: 1,316 functions, 32,866 basic blocks, 1,023 loops, 37 shards / 1,373,397 lines, dispatcher + ranges manifest.
+- EPICA static pipeline PASS: all four code images built; 18,058 exact identities; 17 static-discovery roots [6,2,2,7]; dispatcher plus four translation units; zero failed/skipped images.
+- This is actual game-specific generated C, not merely a PSXRecomp shell build. The fresh root runtime compile/link has not yet been completed and no gameplay is claimed.
+- Local proprietary inputs/generated C remain uncommitted. Detailed evidence: docs/GENERATED_GAME_CODE_REBUILD_2026-12-20.md.
+
+
+## 2026-12-20 — Resource120 cursor initialization branches further traced
+
+- **Confirmed:** Resource-1 function 0x80080368 loads global G from 0x80066628; clears G+0x1536 at 0x800803D4; and conditionally writes 1 at 0x80080584 (helper 0x800800C8 returns 2, delta s2=0) or 0x8008065C (second helper call returns 1, delta s2=0).
+- **Confirmed caller:** main EXE 0x8001B5C4 calls this routine only after helper 0x8007C83C returns zero, following actor/state updates. No link to the specific opening scene has been established.
+- **Candidates only:** Resource-1 accesses at 0x8007AB70/ABA0/AD04 and stores at 0x80088224/88344 use non-G base registers whose identity is still Open.
+- **Open:** final record-5 +0x12 value after resolver 0x800942F8 invokes the excluded helper 0x800205A8; the selected child row remains Open. No packet patch. See the Resource120 recheck and follow-up docs.
+
+## 2026-12-20 — Resource120 current-case selector re-confirmed from raw archive bytes
+
+- **Confirmed raw input:** Resource120 SHA-256 e9e2b0105e6580b24b5a543668489c0b814ba86c484cff42880757642dfcaae0; offset 0x4C bytes are 0A 01 02 00, selecting scenario-0 actor1 / text block2 / event record0. Offset 0xAB bytes 0A 02 05 00 are a separate script command and not the user's current block-2 message.
+- **Confirmed setup:** scenario0 event record0 receives child range [0,70); record1 receives [70,140). The already documented narrow 0x800205A8 lifecycle path preserves record0's child ID and sets event cursor to -1; parser first-use then initializes from child packet base0.
+- **Correction:** the 2026-12-20 trace of Resource-1 writes to G+0x1536 relates to record5 on the separate script path. It must not be used to infer current-case record0 cursor state.
+- **Derived:** 81 glyph packets in the four-row case reuse 11 slots; the 82-glyph three-row reference seed is not an exact proxy for the user's text. Exact user row text/token count remains an input gap.
+- **No game patch or resource changes.** Continue from record0 and preserve the broader 0x800205A8–0x8002077C analysis boundary.
