@@ -11552,3 +11552,12 @@ No game code, executable, overlay, EPICA, Resource120, translation, font, textur
 - No translation tools, EPICA/EXE/XA binary, fonts, textures, or ZIP references were modified. The source inputs/, generated C, build outputs and seed output remain local/ignored.
 - Open: full sector-accurate disc CUE/BIN is absent from the available loose-file ZIP; therefore no runtime boot/playability claim yet. The dynamic EPICA overlay map and Resource-1 load region still need runtime capture/validation against 0x8006BDB8.
 - Next: initialize/build the pinned framework, generate the static game C from the verified EXE, then trace BIOS Exec startup to resolve the stack discrepancy before first boot. Capture the first runtime-loaded EPICA overlays and compare them with the existing Resource-1 map.
+
+## 2026-12-19 — BOOT stack source resolved and generator hardened
+
+- Confirmed the source archive byte-for-byte: SYSTEM.CNF is 68 bytes and contains BOOT=cdrom:\\SLPS_014.65;1, TCB=4, EVENT=16, STACK=801fff00. The PS-X EXE has s_addr (offset 0x30)=0x801FFFF0 and s_size (offset 0x34)=0. Its computed EXE initial stack value is 0x801FFFF0, but that is not the BOOT stack selected by BIOS.
+- Confirmed from the PlayStation Operating System manual and PS-X EXE format references: SYSTEM.CNF STACK is the stack pointer when the BOOT file starts, and the BIOS uses that value instead of the boot EXE stack fields. The title's actual boot SP is therefore 0x801FFF00.
+- Corrected root game.toml stack_base from 0x801FFFF0 to 0x801FFF00. This field is explicit to avoid the framework's EXE-only default path.
+- Audited pinned PSXRecomp header parsing: its PS1ExeHeader names offset 0x34 initial_fp and 0x38 stack_base, while the PS-X EXE layout has s_size at 0x34 and the Exec register-shunt area at 0x38-0x4B. Config auto-read reads the shunt area as stack_base and falls back to 0x801FFFF0 when it is zero. No framework source is changed yet; the game config override avoids that path for this title.
+- Updated tools/port/generate_seeds.py to validate the paired SYSTEM.CNF BOOT/STACK and record both EXE and boot stack values in its generated seed-file header. Added 4 tests for EXE s_addr/s_size, CNF parsing, first-duplicate-key precedence, and reference CNF validation; all 7 seed-generator tests pass.
+- Next: trace the BIOS Exec register setup / initial CPU state in the pinned framework and compare the startup SP with 0x801FFF00; then continue into the EPICA overlay loader and runtime capture.

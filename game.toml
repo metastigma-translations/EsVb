@@ -1,4 +1,4 @@
-# PS-X EXE values are read from the original SLPS_014.65 header.
+# The initial BOOT stack comes from SYSTEM.CNF STACK, not just the EXE header.
 # The original files stay in inputs/ and are intentionally excluded from Git.
 
 [game]
@@ -9,7 +9,7 @@ exe = "inputs/SLPS_014.65"
 load_address = "0x80010000"
 entry_pc = "0x80042D24"
 text_size = "0x00054000"
-stack_base = "0x801FFFF0"
+stack_base = "0x801FFF00" # SYSTEM.CNF STACK; BIOS boot override
 # Runtime disc path is intentionally not pinned: the available source archive
 # contains extracted files, not a sector-accurate BIN/CUE image.
 # Supply a legally obtained full disc CUE at launch with --disc <path-to-cue>.
