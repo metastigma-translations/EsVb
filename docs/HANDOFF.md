@@ -11747,3 +11747,12 @@ No game code, executable, overlay, EPICA, Resource120, translation, font, textur
 - Verified at guest PC `0x8006C9D0`: Resource 2 selected while resident, then Resource 1 after image replacement + watched-page generation bump, then Resource 2 again after the second replacement + bump. The matcher also rejects an unknown CRC, invalid retail 2 MiB range and count >4096. Reproduced under GCC -O2 and GCC ASan/UBSan. Exact counts and source references are in `docs/EPICA_OVERLAY_LOAD_ROOTS_2026-12-19.md`.
 - Evidence level: source contract **confirmed**; generated same-PC dispatcher **tested with function stubs**; direct-transcription CRC/pagegen harness **passed**. Still **not** a full runtime link, actual emulator RAM-write/DMA execution test, native body execution test or boot.
 - **Next action:** trace real pinned runtime RAM-write entrypoints including bulk DMA destinations, and prove how they reach the watched-page notification. Then resume full runtime integration prerequisites. `game.toml` must retain `runtime.overlay_cache = true`.
+
+
+## 2026-12-19 — DMA page-generation invalidation checkpoint
+
+- Resumed after verified main `7e6f2f3166612cc0498e67c45514bec7ec54a842`.
+- Inspected every `psx_write_word` call in pinned `runtime/src/dma.c` and `runtime/src/dma_source_bus.inc`. The identified RAM-destination paths (CD-ROM, MDEC-out, GPU-read, SPU-read, OTC and zero-fill) all pass through `psx_write_word`; it calls `overlay_watch_note_write` before storing RAM. Half/byte store variants also call the watcher.
+- Confirmed the contiguous MDEC fast path is RAM-to-MDEC and reads from RAM; it is not a destination-side bypass. The reverse MDEC channel remains on word writes.
+- Evidence saved in `docs/EPICA_OVERLAY_LOAD_ROOTS_2026-12-19.md`. This closes the identified DMA word-write route only.
+- **Next:** audit each raw RAM writer listed in pinned `runtime/tests/test_raw_ram_writers.py` and determine whether it invalidates static overlay page generations (or is restricted to non-overlay ranges / boot time). Especially check full-state/render-pass restores, overlay shadow copies, text translation patching and cosim injection. Do not equate the kernel-bless notification with overlay page-generation invalidation.

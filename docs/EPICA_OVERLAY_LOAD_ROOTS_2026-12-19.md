@@ -289,3 +289,21 @@ Pinned source references:
 - [crc32.c incremental CRC](https://github.com/RetroPortingToolKit/psxrecomp/blob/b55dd44151ba76cc5c2d8ba8ee32cec34e527300/runtime/src/crc32.c#L63-L95)
 - [memory.c watch and page-generation helpers](https://github.com/RetroPortingToolKit/psxrecomp/blob/b55dd44151ba76cc5c2d8ba8ee32cec34e527300/runtime/src/memory.c#L1163-L1195)
 - [memory.c watched-page write observer](https://github.com/RetroPortingToolKit/psxrecomp/blob/b55dd44151ba76cc5c2d8ba8ee32cec34e527300/runtime/src/memory.c#L1250-L1279)
+
+
+### DMA-to-RAM writes reach the overlay watched-page hook
+
+Source inspection at pinned PSXRecomp revision `b55dd44151ba76cc5c2d8ba8ee32cec34e527300` confirms that the identified DMA paths which write into guest main RAM use `psx_write_word`, rather than writing directly through a RAM pointer:
+
+- Standard/async DMA paths in `runtime/src/dma.c`: CD-ROM transfer loop (578), MDEC-to-RAM (704 and 770), GPU-readback-to-RAM (977), SPU-to-RAM (1069), OTC table writes (1098), device-zero fill (1127), and async CD-ROM-to-RAM (1455).
+- Source-DMA bus paths in `runtime/src/dma_source_bus.inc`: MDEC output (186/194), GPU readback (205), CD-ROM (211), SPU (220), and OTC (363).
+- The bulk `mdec_dma_write_words(ram + addr, n)` path at `dma.c:675-695` is explicitly RAM-to-MDEC: it reads guest RAM as the MDEC source. The comment at 675-677 says the reverse MDEC direction (channel 1, MDEC-to-RAM) remains on the `psx_write_word` path. It is not a guest-RAM write bypass.
+- In `runtime/src/memory.c`, `psx_write_word` calls `overlay_watch_note_write(phys, 4)` before committing the four RAM bytes (2420, then 2425-2428); `psx_write_half` and `psx_write_byte` likewise call the watcher at 2557 and 3053. Therefore these DMA destination writes increment the watched page generation before RAM is modified, and the next static dispatch re-evaluates the resident code CRC.
+
+Evidence: source inspection of every `psx_write_word` call in `dma.c` and `dma_source_bus.inc`, and the corresponding RAM-store hooks in `memory.c`. This confirms the identified DMA-to-RAM routes, not every possible guest-RAM writer in the runtime; raw bulk writers are being audited separately.
+
+Pinned source references:
+- [dma.c: main and asynchronous DMA RAM destinations](https://github.com/RetroPortingToolKit/psxrecomp/blob/b55dd44151ba76cc5c2d8ba8ee32cec34e527300/runtime/src/dma.c#L570-L591)
+- [dma.c: remaining output-to-RAM paths](https://github.com/RetroPortingToolKit/psxrecomp/blob/b55dd44151ba76cc5c2d8ba8ee32cec34e527300/runtime/src/dma.c#L697-L711)
+- [dma_source_bus.inc: device-to-RAM writes](https://github.com/RetroPortingToolKit/psxrecomp/blob/b55dd44151ba76cc5c2d8ba8ee32cec34e527300/runtime/src/dma_source_bus.inc#L180-L222)
+- [memory.c: word store calls the watcher before writing RAM](https://github.com/RetroPortingToolKit/psxrecomp/blob/b55dd44151ba76cc5c2d8ba8ee32cec34e527300/runtime/src/memory.c#L2416-L2428)

@@ -7236,3 +7236,11 @@ No game code or assets changed. This checkpoint is documentation-only; prior dat
 - GCC `-O2 -Wall -Wextra` PASS; GCC ASan+UBSan PASS. Output: 10 CRC rehashes, one unchanged-generation fast-path hit, seven CRC/range misses, three function-stub invocations.
 - **Scope limit:** harness-local RAM; direct source transcriptions, page-watch helper copies and explicit watched-page notification after `memcpy`; generated function bodies are no-op stubs. It tests the live-byte CRC/cache and generated dispatcher decision path, not the actual `memory.c` write chokepoint, DMA path, full runtime link, or game boot.
 - **Next:** inspect the pinned runtime's actual RAM-write and DMA destination paths to establish which operations reach `overlay_watch_note_write` and whether bulk-transfer writers trigger the same page generation. Then proceed to complete runtime link/build setup; keep interpreter fallback enabled.
+
+
+## 2026-12-19 — DMA-to-RAM page-generation path source-confirmed
+
+- **Confirmed:** all identified DMA destinations that write guest main RAM in pinned `dma.c` and `dma_source_bus.inc` call `psx_write_word` (CD-ROM, MDEC output, GPU readback, SPU input, OTC, and device-zero paths).
+- **Confirmed:** `memory.c:2420` calls `overlay_watch_note_write(phys,4)` before the word store reaches `ram[phys..phys+3]` at 2425–2428. Halfword and byte stores also call the watch hook at 2557 and 3053. Thus the inspected DMA writes increment watched page generation, invalidating a stale static-CRC cache result on the next dispatch.
+- The MDEC `mdec_dma_write_words(ram+addr,n)` fast path at `dma.c:675-695` is RAM-to-MDEC source reading, not a RAM destination write; the MDEC-to-RAM path stays on `psx_write_word`.
+- **Open:** raw bulk writers that do not use `psx_write_*` still need separate audit for static-overlay page-generation invalidation. Source references are recorded in `docs/EPICA_OVERLAY_LOAD_ROOTS_2026-12-19.md`.
