@@ -11671,3 +11671,12 @@ No game code, executable, overlay, EPICA, Resource120, translation, font, textur
 - The tool emits four image-specific seed lists, loader_manifest.json and four synthetic PS-X EXE analysis wrappers preserving raw payload bytes at 0x8006BDB8. These wrappers are Recompiler parser inputs only, not bootable replacements for the retail executable.
 - Real-input local run validated 21 wrapper calls and wrote 17 seeds (ID0=6, ID1=2, ID2=2, ID3=7). All 11 port-tool tests pass.
 - Open: run PSXRecomp --overlay code generation for each wrapper after framework build, then integrate the image-specific outputs with resource-ID-aware runtime dispatch. Actual compiler generation is not yet run; this container cannot clone/build the pinned framework. Keep runtime overlay cache/interpreter fallback enabled.
+
+
+## 2026-12-19 — Dynamic-looking overlay loader call proven to be Resource 0
+
+- Disassembled caller 0x800275A4 around wrapper JAL 0x800275F4. At 0x800275BC it executes addu s6,zero,zero, and at 0x800275C8 it copies s6 into a0; the loader call therefore passes index 0, not an inherited dynamic argument.
+- After this load the same caller conditionally invokes Resource-0 entries 0x800811E0 (at 0x800276B4 and 0x80027748), 0x8008D484 (0x800276EC), and 0x800869C0 (0x8002785C). These entry roots were already byte-verified and are deduplicated; the new load path adds a second proven origin.
+- Reclassified 0x800275F4 as explicit ID0, added both A0-provenance instructions to the analyzer's reference signature, and added the four post-load overlay calls to the root provenance list.
+- All 21 direct loader-wrapper callsites now have statically proven IDs: ID0=9, ID1=2, ID2=3, ID3=7. No direct wrapper site remains unassigned. The unique seed total remains 17: ID0=6, ID1=2 (one candidate), ID2=2, ID3=7.
+- Added a test that asserts the 0x800275F4 resource ID is 0 and its post-load roots retain the loader-call provenance. Local port-tool suite: 11 tests pass; the real Japanese EXE/EPICA run also passes.

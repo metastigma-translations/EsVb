@@ -22,7 +22,7 @@ def fake(root):
     struct.pack_into("<5I",exe,MODULE.off(MODULE.END_TABLE),*MODULE.OVERLAY_ENDS)
     struct.pack_into("<4H",exe,MODULE.off(MODULE.INDEX_TABLE),0,1,2,3)
     sig={0x80014748:0x27BDFFE0,0x8001474C:0x3C028001,0x80014754:0x244800B8,
-         0x80014778:0x00042040,0x8001477C:0x03A41021,0x80014780:0x84440010,0x80014784:0x0C0051E7}
+         0x80014778:0x00042040,0x8001477C:0x03A41021,0x80014780:0x84440010,0x80014784:0x0C0051E7,0x800275BC:0x0000B021}
     for va,v in sig.items(): put(exe,va,v)
     for pc,(rid,src,ins) in MODULE.CALLS.items():
         put(exe,pc,jal(MODULE.WRAPPER))
@@ -39,11 +39,13 @@ def fake(root):
     return exe_path,folder
 
 class OverlayTests(unittest.TestCase):
-    def test_21_calls_and_single_dynamic_index(self):
+    def test_all_21_calls_have_proven_resource_ids(self):
         with tempfile.TemporaryDirectory() as d:
             exe,folder=fake(Path(d)); calls=MODULE.verify_loader(exe.read_bytes())
             self.assertEqual(len(calls),21)
-            self.assertEqual(sum(x["resource_id"] is None for x in calls),1)
+            site=next(x for x in calls if x["call_pc"]==0x800275F4)
+            self.assertEqual(site["resource_id"],0)
+            self.assertEqual(site["a0_source_pc"],0x800275C8)
     def test_roots_remain_image_specific(self):
         with tempfile.TemporaryDirectory() as d:
             exe,folder=fake(Path(d)); images=MODULE.read_images(folder,False)
@@ -52,6 +54,7 @@ class OverlayTests(unittest.TestCase):
             counts={rid:sum(x["resource_id"]==rid for x in roots) for rid in range(4)}
             self.assertEqual(counts,{0:6,1:2,2:2,3:7})
             self.assertEqual(sum(x["status"]=="candidate" for x in roots),1)
+            self.assertTrue(any(0x800275F4 in x["load_call_pcs"] for x in roots if x["resource_id"]==0))
     def test_wrong_index_map_rejected(self):
         with tempfile.TemporaryDirectory() as d:
             exe,_=fake(Path(d)); b=bytearray(exe.read_bytes())

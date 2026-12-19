@@ -20,13 +20,13 @@ All 21 direct JAL callers of 0x80014748 have been matched and statically classif
 
 | Resource index | Call PCs |
 |---:|---|
-| 0 | 0x8001610C, 0x80027904, 0x80029B9C, 0x8002FAAC, 0x8002FB18, 0x8002FB3C, 0x8002FB60, 0x8002FBA0 |
+| 0 | 0x8001610C, 0x800275F4, 0x80027904, 0x80029B9C, 0x8002FAAC, 0x8002FB18, 0x8002FB3C, 0x8002FB60, 0x8002FBA0 |
 | 1 | 0x80015F3C, 0x80017594 |
 | 2 | 0x80015E50, 0x80016124, 0x80029B2C |
 | 3 | 0x80015E34, 0x80015EB0, 0x80015ECC, 0x80015EE8, 0x80015F04, 0x80015F20, 0x80015F8C |
-| Dynamic | 0x800275F4 — A0 is inherited from caller; not assigned to a resource |
+| — | no unclassified direct wrapper calls remain |
 
-The resource index is read from the JAL delay slot or a verified earlier A0 setup. In particular, 0x8002FB18 receives A0=0 from the delay slot of a taken branch at 0x8002FAEC. The 0x8002FBA0 path sets A0=0 at 0x8002FB84 and preserves it through the address arithmetic. The dynamic site remains explicitly unresolved.
+The resource index is read from the JAL delay slot or a verified earlier A0 setup. At 0x800275BC the function executes addu s6,zero,zero; at 0x800275C8 it copies s6 into a0; the call at 0x800275F4 therefore passes resource index 0. No direct wrapper callsite remains with an unknown resource ID. The 0x8002FB18 path sets A0=0 in a taken-branch delay slot, and the 0x8002FBA0 path sets A0=0 at 0x8002FB84.
 
 ## Loader-associated entry roots
 
@@ -35,6 +35,10 @@ For each root, the main-EXE loader call selects the resource ID, a subsequent di
 | Resource | Loader call | Entry call | Entry PC | Image offset |
 |---:|---:|---:|---:|---:|
 | 0 | 0x8001610C | 0x80016118 | 0x800893EC | +0x1D634 |
+| 0 | 0x800275F4 | 0x800276B4 | 0x800811E0 | +0x15428 |
+| 0 | 0x800275F4 | 0x800276EC | 0x8008D484 | +0x216CC |
+| 0 | 0x800275F4 | 0x80027748 | 0x800811E0 | +0x15428 |
+| 0 | 0x800275F4 | 0x8002785C | 0x800869C0 | +0x1AC08 |
 | 0 | 0x8002FAAC | 0x8002FAB4 | 0x8008409C | +0x182E4 |
 | 0 | 0x8002FB18 | 0x8002FB24 | 0x800811E0 | +0x15428 |
 | 0 | 0x8002FB3C | 0x8002FB48 | 0x8008D484 | +0x216CC |
@@ -81,3 +85,8 @@ After the pinned framework has been initialized and built, analyse each resource
 Repeat with IDs 001–003 and separate output directories. Do not combine their generated translation units: all four images share one guest base, so the active resource ID is part of code identity.
 
 The analyser and wrappers have been run locally against the original Japanese EXE and extracted EPICA payloads. The actual PSXRecomp code-generation command has not yet been run because the pinned framework cannot be cloned/built in this network-isolated container. Runtime linking and resource-ID-aware dispatch of generated overlay code remain a later integration step; runtime capture/cache and interpreter fallback must stay enabled meanwhile.
+
+
+## Resource-0 loader site 0x800275F4 resolved
+
+The call at 0x800275F4 is not dynamic. The caller executes 0x800275BC: addu s6,zero,zero, then 0x800275C8: addu a0,s6,zero. Therefore the resource-index argument is exactly zero. The same function subsequently calls Resource-0 entries 0x800811E0 (at 0x800276B4 and 0x80027748), 0x8008D484 (0x800276EC) and 0x800869C0 (0x8002785C). These targets already have verified JR RA boundaries in Resource 0; this load path adds provenance to their existing roots without increasing the unique seed count.

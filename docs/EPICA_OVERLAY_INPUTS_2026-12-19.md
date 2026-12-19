@@ -86,3 +86,8 @@ Use per-image byte identity, direct local JAL roots and loader-established entry
 
 
 Detailed loader callsites and entry roots: see [EPICA_OVERLAY_LOAD_ROOTS_2026-12-19.md](EPICA_OVERLAY_LOAD_ROOTS_2026-12-19.md).
+
+
+## Loader-site correction
+
+Callsite 0x800275F4 is proven to load resource ID 0: at 0x800275BC the caller clears S6, then at 0x800275C8 copies S6 to A0. The function later calls Resource-0 entries 0x800811E0, 0x8008D484 and 0x800869C0. Details are in [EPICA_OVERLAY_LOAD_ROOTS_2026-12-19.md](EPICA_OVERLAY_LOAD_ROOTS_2026-12-19.md).
