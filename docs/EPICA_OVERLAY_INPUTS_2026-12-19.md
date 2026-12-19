@@ -91,3 +91,15 @@ Detailed loader callsites and entry roots: see [EPICA_OVERLAY_LOAD_ROOTS_2026-12
 ## Loader-site correction
 
 Callsite 0x800275F4 is proven to load resource ID 0: at 0x800275BC the caller clears S6, then at 0x800275C8 copies S6 to A0. The function later calls Resource-0 entries 0x800811E0, 0x8008D484 and 0x800869C0. Details are in [EPICA_OVERLAY_LOAD_ROOTS_2026-12-19.md](EPICA_OVERLAY_LOAD_ROOTS_2026-12-19.md).
+
+
+## Native integration correction
+
+The next runtime integration does not require a custom resource-ID dispatch
+table. The pinned PSXRecomp framework has a static overlay dispatcher that can
+compile multiple byte variants at the same guest load address and validate
+live code ranges against each compiled variant's expected CRC. The four images
+remain separate build inputs and capture records, but the live code bytes
+select the correct native implementation. See
+docs/EPICA_OVERLAY_LOAD_ROOTS_2026-12-19.md for the v3 capture-adapter and
+compile_overlays.py --static workflow.
