@@ -2430,3 +2430,70 @@ If row1 is the archived speaker line with19 glyph tokens, the first row2 overwri
 - 0x8002077C's internal mapping of caller-supplied rectangle arguments remains uninspected. Do not claim exact stored clip edges from the call alone.
 
 No game code, executable, overlay, EPICA, Resource120, translation, font, atlas, texture, or build-kit file was changed during this investigation. Only documentation checkpoints were committed.
+
+## 2026-12-19 — One ring slot owns both its 44-byte draw record and its atlas upload tile
+
+A final instruction-level pass ties the event cursor to both the draw-record pointer and the GPU atlas upload destination. This confirms how reusing a 70-slot index replaces the old glyph's position and image together.
+
+### 1. Parser selects the draw record by event cursor
+
+In original 0x800201D4, before calling CP932 parser 0x8001F1CC:
+- 0x80020444 reads the current dirty-range manager count.
+- 0x80020444–0x80020460 reads event+0x12 and computes 44*cursor.
+- 0x80020460 loads CTX+0x34 (the draw-record pool base).
+- 0x80020468 adds the offset and stores the result into manager+0x04, the active draw-record pointer.
+- 0x80020470–0x8002047C also stores the same event+0x12 cursor as the start of the pending atlas-upload range.
+- 0x8002048C calls 0x8001F1CC; its returned glyph count is stored as the range count and the manager queue count is advanced at 0x80020494–0x800204AC.
+
+For this Event120 row, the event cursor is the packet slot number. The same value selects the 44-byte record and identifies the atlas upload start.
+
+### 2. Glyph constructor overwrites that record's pen position and stages the new bitmap
+
+Original constructor 0x8001EDF4:
+- Reads the 84-byte-per-glyph staging pointer from manager+0x08 (0x8001EEF8).
+- Decodes/copies the requested ID5 glyph bitmap into that staging area. Its cursor is advanced by 84 bytes and written back to manager+0x08 at 0x8001EF40–0x8001EF50.
+- Reads the active draw-record pointer from manager+0x04 at 0x8001EFEC.
+- Stores the current CTX pen X from CTX+0x18 into draw-record+0 at 0x8001EFF8.
+- Stores current CTX pen Y from CTX+0x1A into draw-record+2 at 0x8001F008.
+- Advances manager+0x04 to the next 44-byte record at 0x8001F0C0–0x8001F0D0.
+
+Thus when the event cursor wraps to a previous slot, the constructor writes the new glyph's local pen X/Y into the same draw record previously used by the overwritten glyph. The image bytes for the new glyph are staged for upload.
+
+### 3. Atlas uploader maps the same ring index to the destination VRAM tile
+
+Original 0x8001EBDC reads each queued pair from manager+0x18:
+- start packet/glyph slot from entry+0;
+- glyph count from entry+2.
+- It divides the start slot by18, obtains the column quotient and row remainder, and limits each upload piece to the remaining slots before the next 18-entry boundary (0x8001EC64–0x8001ECA8).
+- It calculates the destination rectangle from the slot quotient/remainder and the context's atlas origin fields, then calls LoadImage 0x80031348 at 0x8001ECE4.
+- The staging source pointer advances by 84 bytes per uploaded glyph at 0x8001ECF4–0x8001ED0C.
+
+The upload destination is therefore derived from the exact same start slot that 0x800201D4 used to choose the draw record. A reused ring slot replaces the bitmap in that slot's atlas tile as well as replacing its draw-record local position.
+
+### 4. Renderer consumes the replaced record and matching atlas cell
+
+Original 0x8001E880:
+- Resolves a child descriptor and reads child packet base+0x02 and active count+0x04.
+- Computes the draw-record address as CTX+0x34 + 44*packetIndex.
+- Reads local X/Y from draw-record+0/+2 and adds child+0x10/+0x12.
+- Writes the resulting screen coordinates into the selected SPRT copy at +0x08/+0x0A (0x8001E9E4–0x8001E9F8).
+- Inserts that selected SPRT copy into the current OT.
+
+The renderer refresh occurs before the text tick. Therefore, after a glyph overwrites a ring slot, the next repeat refresh uses the new pen coordinates and the next one-shot atlas flush uploads the new glyph bitmap to that same slot's texture cell before backend submission.
+
+### 5. Direct consequence for the user's row2 prefix
+
+When the cursor wraps during row3:
+- the row2 draw record at the reused packet index receives row3's pen coordinates;
+- the atlas tile associated with that packet index receives row3's glyph bitmap;
+- the next renderer refresh draws the replacement glyph at row3's coordinates, not at the old row2 position.
+
+When row4 continues the wrap, the same paired replacement removes the remaining row2 records. The engine is not fading out or individually clearing the old row2 symbols: the draw record and its corresponding glyph tile have both been reassigned to later text.
+
+This closes the mechanism that turns the 70-slot ring arithmetic into visible left-to-right loss. The exact number of row2 symbols lost in the user's test still depends on the unavailable four-row string; use the parameterized formulas and corpus-based estimate rather than inventing a fixed count.
+
+### 6. Evidence boundary
+
+**Confirmed from original EXE:** event cursor selects CTX+0x34+44*cursor and the atlas upload range start; constructor stages a new glyph bitmap and writes current pen X/Y into that draw record; uploader maps the same range start to VRAM atlas coordinates and consumes 84 bytes per glyph; renderer reads the replaced record coordinates and uses the selected SPRT copy.
+
+No game code, executable, overlay, EPICA, Resource120, translation, font, atlas, texture, or build-kit file was changed. Documentation only.
