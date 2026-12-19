@@ -7343,3 +7343,11 @@ No game code or assets changed. This checkpoint is documentation-only; prior dat
 - Decompressed patch SHA-256: `1c359a849c7acb1b4de6767e1e2e70453a82a0973d021cce6dd590ad3bfda0a5`; target pin `b55dd44151ba76cc5c2d8ba8ee32cec34e527300`.
 - This patch passes the full pinned PSXRecomp CMake validation: six selected production-linked tests 6/6 and standalone runtime target link. It has not been applied to EsVb's submodule.
 - **Access blocker:** connected GitHub identity has `push=false` on `RetroPortingToolKit/psxrecomp`; it cannot create the upstream branch/PR. The source artifact and exact apply/check commands are now durable in EsVb. Submodule pin unchanged.
+
+
+## 2026-12-19 — Native-port BIOS initial stack contract confirmed
+
+- **Confirmed:** this project runs the recompiled BIOS path (runtime bios_hle=false), beginning at reset vector 0xBFC00000; it does not inject the game entry PC or initial registers before BIOS execution.
+- **Confirmed:** BIOS parses SYSTEM.CNF and passes its STACK=0x801FFF00 value to the BOOT executable. BootEntry then writes $sp=0x801FFFF8 at 0x80042D5C (see docs/BOOT_SP_TRACE_2026-12-19.md).
+- **Correction:** the PS-X EXE header's stack field 0x801FFFF0 is not the initial stack under this BIOS boot path. Existing game.toml stack_base = 0x801FFF00 is correct; no config/code change is required.
+- **Port priority:** the remaining major implementation milestone is linking the EsVb-generated main C and four static overlay variants into the game runtime, then booting from a complete sector-accurate disc image. Do not gate this on publishing the archived PSXRecomp patch as an upstream PR; the external fork/PR is not a port prerequisite.
