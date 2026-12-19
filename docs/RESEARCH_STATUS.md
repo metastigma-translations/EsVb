@@ -7586,3 +7586,13 @@ Build a standalone Windows x64 diagnostic executable against the exact SDL 3.4.1
 - Toolchain identity matches the earlier Windows build record (LLVM `3a4d2c195d1cb0c2c0096103ac5f68f42cdc1b3f`; mingw-w64 `d3ebccee8801867aaeb0fe8c0e813945392718e1`).
 - The source export is not a recursive checkout: root `.gitmodules` and PSXRecomp Git metadata are absent, `recomp-ui` is absent, and nested `psxrecomp/lib/retcomm-rbengine` is empty. Therefore this local snapshot cannot satisfy the applicator's exact-HEAD guard or produce the full UI/Rewind build.
 - Do not disable those features or weaken the pin to force a nominal build. The current PR CI already validates the actual recursive checkout, the patch and standalone runtime; the full EsVb product target remains Open pending a complete recursive checkout plus private generated-C inputs.
+
+
+## 2026-12-20 — Overlay correction included in a successful full EsVb Windows root link
+
+- **Confirmed:** after recursive source recovery, private input restoration and clean Windows x64 CMake configuration, the real EsVb `psx-runtime` root target built successfully (726/726 Ninja steps, exit 0).
+- The automatic overlay patch helper applied the exact archived patch at configure time against PSXRecomp pin `b55dd44151ba76cc5c2d8ba8ee32cec34e527300`; repeated configure identified it as already applied. Patch SHA-256: `1c359a849c7acb1b4de6767e1e2e70453a82a0973d021cce6dd590ad3bfda0a5`.
+- Output PE32+ AMD64 GUI: `EsVb.exe`, 54,901,248 bytes, SHA-256 `3a8be9023cc1dbee97cb3809a41cb66006c17ef68d41a240871017c15b4ef633`. All 37 main generated-C shards, main dispatcher, all four EPICA image shards and overlay dispatcher were compiled.
+- UI/Mods, PGXP and Rewind were compiled; nested rbengine snapshot ring is present; 13 framework manifests were staged under `mods/bundled`. SDL3 is statically linked; PE has system `OPENGL32.dll` import and no `SDL3.dll` import.
+- Build warning separately recorded: `psx_debug_menu_host_json()` reads `g_players[1].kind` although `PSX_MAX_PLAYERS=1`. No fix is mixed into the overlay patch.
+- **Still Open:** physical Windows launch, Mods-page visual test, physical controller movement/button test, full-disc boot, gameplay, and actual overlay transition/reset/savestate exercise. Vulkan SDK was absent; Vulkan renderer is a software stub in this package.
