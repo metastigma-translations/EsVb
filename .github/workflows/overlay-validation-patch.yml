@@ -50,6 +50,20 @@ jobs:
           python tools/port/apply_overlay_validation_patch.py --target psxrecomp
           git -C psxrecomp diff --check
           git -C psxrecomp diff --stat
+      - name: Download exact pinned libwebp source archive (local root-build dependency)
+        shell: bash
+        run: |
+          set -euxo pipefail
+          curl --fail --location --retry 3 --http1.1 https://codeload.github.com/webmproject/libwebp/tar.gz/4fa21912338357f89e4fd51cf2368325b59e9bd9 -o /tmp/libwebp.tar.gz
+          echo '923f3382a47a2af185c3240c954cf004428b237bd7317413a95146d01eb4b94b  /tmp/libwebp.tar.gz' | sha256sum --check
+      - name: Upload pinned libwebp source for local EsVb root validation
+        uses: actions/upload-artifact@v4
+        with:
+          name: pinned-libwebp-source-4fa2191
+          path: /tmp/libwebp.tar.gz
+          if-no-files-found: error
+          retention-days: 7
+
       - name: Install Linux runtime build dependencies
         run: |
           sudo apt-get update
