@@ -54,7 +54,6 @@ jobs:
           cmake -S psxrecomp/runtime -B psxrecomp/build-overlay-validation -G Ninja \
             -DCMAKE_BUILD_TYPE=Debug \
             -DBUILD_TESTING=ON \
-            -DPSX_SDL_BACKEND=SDL2 \
             -DPSX_OPENXR=OFF \
             -DPSX_ENABLE_VULKAN=OFF \
             -DPSX_PGXP_VARIANT=OFF \
