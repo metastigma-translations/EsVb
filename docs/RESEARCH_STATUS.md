@@ -7072,3 +7072,12 @@ No game code or assets changed. This checkpoint is documentation-only; prior dat
 - The upper 32 KiB region is therefore demonstrably used by the game's startup as a pattern-filled stack region, not merely an uninitialized abstract reserve. The purpose of the marker remains Inferred/Open pending later readers.
 - 0x800422C4, reached through the method table, resets I_MASK, acknowledges I_STAT and writes 0x33333333 to DPCR; it also populates method-table slot +0x14 with a callback pump pointer. The method table's higher-level subsystem name remains Open.
 - Next: find all registrations/consumers for both callback queues and all later readers of SNEO, then follow the first EPICA resource load.
+
+
+## 2026-12-19 — Queue B linked to deferred glyph upload
+
+- Corrected 0x80012E94's label: it is a generic four-record queue dispatcher whose table base is supplied in A0. Queue A=0x800639E0 and Queue B=0x80063A10.
+- Confirmed the glyph renderer at 0x8001EB2C registers callback 0x8001EBDC (UploadGlyphAtlasRanges) into Queue B through 0x80012F94. A2=0 selects state 1, so this is a one-shot deferred glyph-upload callback; its callback argument comes from 0x45C(sp).
+- Confirmed 0x80012D80 calls the generic dispatcher with A0=0x80063A10 on its gated path. It has 17 direct JAL call sites in the main EXE; multiple call sites immediately follow 0x8001E880 (RefreshTextChildSprites), including 0x80019D3C, 0x8002A22C, 0x8002A9E0, 0x8002B540, 0x8002B5CC, 0x8002D588, 0x8002DBD8, 0x8002DCC0, 0x8002E24C, 0x8002EB2C and 0x8002EC30.
+- Confirmed two persistent Queue-A registrations from 0x80014404 and 0x800144C0: callback 0x80013F88, argument zero, A2=1 -> state 3. The callback's semantic role remains Open.
+- Next: reverse Queue-A callback 0x80013F88 and the Queue-B pump gate/state at 0x80063ABC, then trace how the glyph callback argument is produced by the 0x8001EB2C caller.

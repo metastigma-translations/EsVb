@@ -97,7 +97,7 @@ note = "Returns guest $sp in V0 in the JR delay slot; BootInitialization stores 
 
 [[func]]
 pc = 0x80012E94
-name = "DispatchCallbackQueueA"
+name = "DispatchCallbackQueue"
 emit = false
 status = "confirmed"
 note = "Walks four 12-byte entries at 0x800639E0; tests state bits, calls active callbacks, and clears nonpersistent entries."
@@ -150,3 +150,12 @@ name = "BootInitializationSequence"
 emit = false
 status = "guessed"
 note = "Called from BootEntry after InitHeap; performs ordered machine, callback, input, display and device initialization. Individual callees are being labelled as evidence accumulates."
+
+
+[[func]]
+pc = 0x80012D80
+name = "UpdateCycleAndQueueBPump"
+emit = false
+status = "guessed"
+note = "Has 17 direct JAL callers; samples the 0x80061Dxx hardware path and conditionally dispatches the Queue-B table at 0x80063A10 through 0x80012E94. Frequently called immediately after RefreshTextChildSprites."
+

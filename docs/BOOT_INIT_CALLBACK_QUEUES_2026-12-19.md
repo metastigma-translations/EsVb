@@ -83,3 +83,47 @@ It clears I_MASK and acknowledges I_STAT, writes `0x33333333` to DPCR, and const
 ## Next action
 
 Trace where Queue A and Queue B registrations originate, then identify the method-table owner's lifecycle and the meaning of the SNEO marker's later readers. Continue after that into the first EPICA resource load at the candidate overlay floor `0x8006BDB8`.
+
+
+## Queue registration sites and the text renderer
+
+The queue origins were found by tracing the actual registration call sites, rather than only the queue helpers.
+
+### Queue B: deferred glyph-atlas upload
+
+At `0x8001EB2C`, inside the glyph-rendering path, the caller executes:
+
+```asm
+8001EB20  lui    a0,0x8002
+8001EB24  addiu  a0,a0,-0x1424       ; a0 = 0x8001EBDC
+8001EB28  lw     a1,0x45C(sp)        ; callback argument/context
+8001EB2C  jal    0x80012F94          ; register Queue B entry
+8001EB30  addu   a2,zero,zero        ; one-shot state (1, not 3)
+```
+
+The target callback `0x8001EBDC` is the already identified glyph-atlas upload routine (`UploadGlyphAtlasRanges`). Since the registration state input `a2=0`, `0x80012F94` stores state 1, which Queue A/B dispatch semantics consume after one execution. Thus the original renderer explicitly schedules the glyph-atlas upload as a **deferred, one-shot Queue-B callback**, with the dynamic value from `0x45C(sp)` passed as its argument.
+
+### Queue B: dispatch from the update/pump routine
+
+The routine at `0x80012D80` directly calls the generic dispatcher `0x80012E94` with `a0=0x80063A10` (Queue B), behind a state check involving `0x80063ABC`. The routine has **17 direct JAL call sites** in the main EXE. Several of them immediately follow a call to `0x8001E880` (`RefreshTextChildSprites`), including call sites at:
+
+`0x80019D3C`, `0x8002A22C`, `0x8002A9E0`, `0x8002B540`, `0x8002B5CC`, `0x8002D588`, `0x8002DBD8`, `0x8002DCC0`, `0x8002E24C`, `0x8002EB2C`, `0x8002EC30`.
+
+This establishes the concrete pipeline link:
+
+1. Text child-sprite descriptors are refreshed.
+2. The caller enters the common update/pump routine.
+3. When the Queue-B dispatch gate is active, it walks the four Queue-B records.
+4. The queued one-shot `UploadGlyphAtlasRanges` callback runs with the recorded argument.
+
+This is a confirmed scheduling path. It does **not** by itself prove that every text refresh queues an upload, or that every pump call dispatches immediately; the registration condition and the pump's `0x80063ABC` gate still control that.
+
+### Queue A: persistent callback registration
+
+Two Queue-A registration call sites were found at `0x80014404` and `0x800144C0`. Both pass callback `0x80013F88`, argument zero, and `a2=1`, so the registration helper stores state 3 (active + persistent). The high-level role of `0x80013F88` remains open; its body is the next callback to reverse.
+
+The Queue-A pump thunk `0x80013AE4` passes base `0x800639E0` to the same generic `0x80012E94` routine and increments the counter at `0x8005354C`.
+
+## Corrected dispatcher naming
+
+`0x80012E94` is not Queue-A-specific. It is a generic four-entry dispatcher whose table base is supplied in `a0`. Queue A is `0x800639E0`; Queue B is `0x80063A10`. The symbol label has been corrected accordingly.
