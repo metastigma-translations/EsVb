@@ -244,3 +244,20 @@ built pinned PSXRecomp submodule or psxrecomp-game executable.
 - The C harness did not exercise the runtime's real RAM-reading CRC gate. That requires linking and running the full runtime.
 - The available Library archive contains extracted game files, not a sector-accurate BIN/CUE disc image. Runtime boot/play validation remains open until the project is given a full supported CUE/BIN image.
 - Next: prepare a complete build host with the exact pinned PSXRecomp submodule and its runtime sources/dependencies; configure and link the root target with the generated main and overlay sources; then run a four-image live dispatch test using the runtime's real RAM CRC/page-generation gate and boot from a full CUE/BIN disc.
+
+
+## 2026-12-19 — Pinned runtime static CRC gate source-verified
+
+The exact runtime source was inspected at the PSXRecomp submodule revision pinned by this repository, `b55dd44151ba76cc5c2d8ba8ee32cec34e527300`. This is source-level confirmation, not yet a claim that the full runtime was linked or executed.
+
+- In `runtime/src/overlay_loader.c:866-960`, `psx_overlay_static_code_matches(lo_len_pairs, count, expected_crc)` obtains the actual RAM base using `memory_get_ram_ptr()`. It fails closed when RAM/ranges are null, the range count is zero or exceeds 4096, or any range cannot be resolved by `psx_ram_resolve`.
+- For each exact generated code range, it sums `overlay_watch_pagegen_sum(off, len)`. The cache key includes the range-array pointer, range count and expected CRC. A matching cached entry is reused only when its saved page-generation sum still equals the current sum.
+- On a cache miss or changed generation, it arms page watches with `overlay_watch_set_range(off, len)`, computes CRC32 directly over `ram + off` for each range using `crc32_update`, final-xors with `0xFFFFFFFF`, and compares the result with that variant's `expected_crc`. A match is returned only for the bytes actually resident in RAM; this is not a resource-ID lookup or whole-image CRC test.
+- In `runtime/src/memory.c:1163-1195`, page watching sets bits in `overlay_watch_bitmap`; `overlay_watch_pagegen_sum` sums generation counters over pages covering the byte range. Arming a watch does not itself increment the generation.
+- In `runtime/src/memory.c:1250-1279`, the guest RAM write path checks the watch bitmap and increments `overlay_page_gen[pg]` for a watched page. It also invalidates the loader's generation-aware negative lookups and checks for writes into a currently executing native entry. This is the invalidation path that forces a subsequent dispatch to recompute the live CRC.
+- The source confirms the design described in this document, but the prior EsVb dispatcher harness still used a CRC stub. Executing this exact matcher with real EsVb image bytes and page-generation changes remains the next validation step.
+
+Pinned source links:
+- [overlay_loader.c, exact pinned revision](https://github.com/RetroPortingToolKit/psxrecomp/blob/b55dd44151ba76cc5c2d8ba8ee32cec34e527300/runtime/src/overlay_loader.c#L833-L960)
+- [memory.c, page watches and page-generation sum](https://github.com/RetroPortingToolKit/psxrecomp/blob/b55dd44151ba76cc5c2d8ba8ee32cec34e527300/runtime/src/memory.c#L1163-L1195)
+- [memory.c, guest-write generation invalidation](https://github.com/RetroPortingToolKit/psxrecomp/blob/b55dd44151ba76cc5c2d8ba8ee32cec34e527300/runtime/src/memory.c#L1250-L1279)

@@ -7214,3 +7214,12 @@ No game code or assets changed. This checkpoint is documentation-only; prior dat
 - Temporary artifact-fetch workflows were deleted from main; proprietary EXE/EPICA/overlay bytes and generated C/objects remain local-only.
 - Not confirmed: root CMake runtime configure/link or a runnable EXE. Local workspace lacks full runtime sources and SDL3/OpenGL/Vulkan development files. The archive is extracted-file form, not a sector-accurate BIN/CUE, so no in-game boot/play test was run.
 - Next: complete runtime source/dependency setup, link the generated game, and exercise the real RAM CRC/page-generation path for all four variants before claiming runtime native-overlay dispatch.
+
+
+## 2026-12-19 — Pinned live-RAM CRC/page-generation implementation confirmed
+
+- **Confirmed (source):** at pinned PSXRecomp revision `b55dd44151ba76cc5c2d8ba8ee32cec34e527300`, `runtime/src/overlay_loader.c:866-960` implements `psx_overlay_static_code_matches`. It reads the live RAM pointer, resolves every generated {offset,length} range using `psx_ram_resolve`, and CRC32-hashes the resident bytes. Null/empty/oversized/unresolvable input fails closed.
+- **Confirmed (source):** the static-match cache is keyed by range-array identity, count and expected CRC, and its result is reused only while the sum of page generations covering those ranges is unchanged. Before hashing, the matcher arms page watches for every range.
+- **Confirmed (source):** `runtime/src/memory.c:1163-1195` provides watch arming and page-generation summation; the guest write path at `1250-1279` increments the watched page generation. A subsequent lookup therefore cannot keep using a stale match after a watched code page is modified.
+- **Confirmed (generated EsVb data):** the two generated candidates at guest PC `0x8006C9D0` have different exact range lists: Resource 2 uses physical range `[0x0006C8B4, 0x144)` and expected CRC `0x659EB669`; Resource 1 uses `[0x0006C960, 0x88)` and expected CRC `0xCD4E8C61`. These values were read from the generated `overlays_static.c` variant/range tables.
+- **Open:** the existing dispatcher test supplied a test CRC callback and did not execute the runtime's live-RAM matcher. The full runtime remains unlinked. Next, compile a focused host harness around the exact pinned matcher and page-watch implementation, feed it each real EsVb overlay image at `0x8006BDB8`, then change the resident image and verify the page-generation invalidation forces rehash and switches the same-PC result. Do not claim a full runtime or boot test from this harness.

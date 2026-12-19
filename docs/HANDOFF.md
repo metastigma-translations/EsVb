@@ -11726,3 +11726,12 @@ No game code, executable, overlay, EPICA, Resource120, translation, font, textur
 - Temporary GitHub Actions build/artifact workflows have been removed from main. The game archive and all generated binary/source artifacts remain local-only.
 - Remaining: no root runtime configure/link, no executable, and no actual game boot. Current local compiler artifact includes runtime headers but not the full runtime source tree; SDL3/OpenGL/Vulkan development files are also absent. The Library archive contains loose extracted game files, not a full CUE/BIN disc image.
 - Next: complete runtime source/dependency setup and obtain a supported full disc CUE/BIN; root CMake configure/build; validate runtime's real page-watch/CRC selection across all four image variants in a live boot.
+
+
+## 2026-12-19 — Static overlay live-RAM validation source checkpoint
+
+- Resumed from verified `main` `3c9b7046c1bdf7e77b7d6eb1861324d35634fd07`; read the handoff, research status and overlay-load-root document before continuing.
+- Inspected the actual PSXRecomp runtime at the exact submodule pin `b55dd44151ba76cc5c2d8ba8ee32cec34e527300`, not a moving branch. Confirmed the live RAM CRC matcher, range resolver, static-match generation cache, page-watch arming and watched-write generation increment. Exact source links and line ranges are in `docs/EPICA_OVERLAY_LOAD_ROOTS_2026-12-19.md`.
+- Confirmed the two EsVb generated functions sharing guest PC `0x8006C9D0` are gated by different exact byte ranges: Resource 2 `0x0006C8B4 + 0x144`, CRC `0x659EB669`; Resource 1 `0x0006C960 + 0x88`, CRC `0xCD4E8C61`.
+- Evidence level: runtime behavior is **source-confirmed**; the previous end-to-end generated-dispatch harness is **dispatcher-tested with a CRC stub**. The full runtime matcher has not yet been executed against live RAM.
+- **Next executable action:** create and run a focused host harness using the exact pinned matcher/page-watch logic and the four local extracted overlay images. Verify true/false per candidate before and after swapping the image bytes and bumping watched-page generation. Continue from that result; keep runtime overlay cache/interpreter fallback enabled until the actual runtime link and boot are validated.
