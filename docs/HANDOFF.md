@@ -12024,3 +12024,11 @@ Detailed evidence and exact limits: `docs/MOD_SYSTEM_BUILD_2026-12-19.md`.
 - Prior runtime evidence: exact patch had already passed six production-linked PSXRecomp regression targets and standalone runtime link in Actions run 50499614068. No EsVb gameplay or boot was covered by that run.
 - Current validation step: new .github/workflows/overlay-validation-patch.yml repeats that test suite from the recursive checkout and invokes the patch via the same CMake script used by product configuration. Do not mark the integrated game runtime verified until this workflow and the full EsVb build pass.
 - Detailed procedure and limits: docs/OVERLAY_VALIDATION_RUNTIME_PATCH_2026-12-20.md.
+
+
+## 2026-12-20 — First PR workflow failure and correction
+
+- Observed run: Actions run 50543286760 passed recursive checkout (including the exact submodule pins), all six applicator safety tests, and the explicit PSXRecomp revision check. The CMake application step failed before `git apply`; runtime dependency installation, six production-linked runtime tests and standalone runtime link were skipped.
+- Root cause: the first version of `cmake/ApplyOverlayValidationPatch.cmake` contained escaped `${...}` sequences, so CMake passed literal variable expressions instead of the Python path, PSXRECOMP_ROOT and diagnostic variables. The first workflow command also escaped the shell's GITHUB_WORKSPACE expansion.
+- Correction on this branch: remove unintended escaping from CMake variable references and use `$GITHUB_WORKSPACE/psxrecomp` in the workflow. Add an additional unit test that decodes the real archived patch and checks its SHA-256, so the helper suite tests production patch bytes as well as synthetic apply/idempotence safety.
+- Verification state: first run is recorded as FAIL before patch application; no PSXRecomp source was modified in that run. The corrected workflow must complete before this integration is described as validated.

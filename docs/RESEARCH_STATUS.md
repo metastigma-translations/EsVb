@@ -7505,3 +7505,11 @@ Build a standalone Windows x64 diagnostic executable against the exact SDL 3.4.1
 - Historical runtime verification: the exact patch passed static_match_cache_test, psx_ram_runtime_map_test, render_pass_plan_test, cosim_overlay_write_test, isc_store_test, and pgxp_untracked_store_test, followed by standalone psx-runtime link, in Actions run 50499614068. That earlier result verified the patch, but not the new EsVb configure hook or EsVb gameplay.
 - Pending: the new EsVb workflow must verify recursive checkout, exact archive decode, application via the CMake hook, repeated application, diff checks, six runtime regression targets, and standalone runtime link. The integrated EsVb full-feature Windows build and in-game overlay transitions remain unverified.
 - Next: use the new workflow result; after it passes, run the full EsVb Windows build and validate Resource 1/2 switching at shared guest PC 0x8006C9D0, including RAM reset/rematch and savestate restoration. Keep interpreter fallback enabled until real gameplay confirms the static overlay path.
+
+
+## 2026-12-20 — First PR workflow failure and correction
+
+- Observed run: Actions run 50543286760 passed recursive checkout (including the exact submodule pins), all six applicator safety tests, and the explicit PSXRecomp revision check. The CMake application step failed before `git apply`; runtime dependency installation, six production-linked runtime tests and standalone runtime link were skipped.
+- Root cause: the first version of `cmake/ApplyOverlayValidationPatch.cmake` contained escaped `${...}` sequences, so CMake passed literal variable expressions instead of the Python path, PSXRECOMP_ROOT and diagnostic variables. The first workflow command also escaped the shell's GITHUB_WORKSPACE expansion.
+- Correction on this branch: remove unintended escaping from CMake variable references and use `$GITHUB_WORKSPACE/psxrecomp` in the workflow. Add an additional unit test that decodes the real archived patch and checks its SHA-256, so the helper suite tests production patch bytes as well as synthetic apply/idempotence safety.
+- Verification state: first run is recorded as FAIL before patch application; no PSXRecomp source was modified in that run. The corrected workflow must complete before this integration is described as validated.

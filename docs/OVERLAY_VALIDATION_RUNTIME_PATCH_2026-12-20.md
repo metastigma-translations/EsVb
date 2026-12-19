@@ -73,3 +73,11 @@ The exact archived patch digest above was previously applied to the exact PSXRec
 2. Run the normal full-feature EsVb Windows configure/build with private generated C and original local inputs restored. Confirm the overlay patch is reported as applied on first configure and already applied on reconfigure.
 3. With a sector-accurate disc image, exercise transitions between Resource 1 and Resource 2 at shared guest PC 0x8006C9D0, then repeat after RAM reset/rematch and after savestate restore. Capture selected variant and live CRC/page-generation evidence.
 4. Only after these tests, mark the overlay cache correction as verified in the actual game runtime.
+
+
+## 2026-12-20 — First PR workflow failure and correction
+
+- Observed run: Actions run 50543286760 passed recursive checkout (including the exact submodule pins), all six applicator safety tests, and the explicit PSXRecomp revision check. The CMake application step failed before `git apply`; runtime dependency installation, six production-linked runtime tests and standalone runtime link were skipped.
+- Root cause: the first version of `cmake/ApplyOverlayValidationPatch.cmake` contained escaped `${...}` sequences, so CMake passed literal variable expressions instead of the Python path, PSXRECOMP_ROOT and diagnostic variables. The first workflow command also escaped the shell's GITHUB_WORKSPACE expansion.
+- Correction on this branch: remove unintended escaping from CMake variable references and use `$GITHUB_WORKSPACE/psxrecomp` in the workflow. Add an additional unit test that decodes the real archived patch and checks its SHA-256, so the helper suite tests production patch bytes as well as synthetic apply/idempotence safety.
+- Verification state: first run is recorded as FAIL before patch application; no PSXRecomp source was modified in that run. The corrected workflow must complete before this integration is described as validated.
