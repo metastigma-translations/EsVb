@@ -43,32 +43,30 @@ Every entry has three 32-bit fields, established by the code that inserts, remov
 
 ### Dispatching and removing callbacks
 
-The actual four-entry dispatcher begins at `0x80012EC0`, not `0x80012E94`. It accepts the table base in `a0`, tests the global suppression byte at `0x80063AA0`, and, when that byte is zero, walks exactly four 12-byte records. For an entry with `state & 1`, it calls the function pointer at `+0` with the value at `+4` as `a0`. After the call, if `state & 2` is clear, the state word at `+8` is zeroed. State 3 therefore persists across dispatch; state 1 is consumed after one dispatch.
+The shared four-entry dispatcher is `0x80012E94`. It accepts a table base in `a0`, checks the global suppression byte at `0x80063AA0), then walks exactly four 12-byte records. For each record with `state & 1`, it calls the function pointer at `+0` with the stored argument at `+4`. After return, if `state & 2` is clear, the state word at `+8` is cleared. State 3 therefore persists; state 1 is one-shot. Address `0x80012EC0` is an internal `andi` instruction inside this function, not a separate entry point.
 
-The adjacent address `0x80012E94` is **not** the dispatcher. It is a shared 32-byte-frame exit sequence:
+- `0x80013AE4` is the Queue-A pump. It calls `0x80012E94` with `a0=0x800639E0`, then increments the dispatch counter at `0x8005354C`.
+- `0x80012D80` is the Queue-B pump. After timing/input helper calls, it calls `0x80012E94` with `a0=0x80063A10` at `0x80012DF0`.
+- `0x80013B18` is a separate latch helper: if `0x80063ABC == 1`, it calls `0x800345F0`; it then calls `0x80043064` and clears `0x80063ABC` in the delay slot.
 
-- increments the counter at `0x80053550`;
-- restores `$ra`, `$s1`, and `$s0` from `sp+0x18`, `sp+0x14`, and `sp+0x10`;
-- advances `$sp` by `0x20` and returns.
+The whole-queue suppression byte and per-record state bits are distinct: a nonzero `0x80063AA0` suppresses the complete pass; state bit 0 enables an individual callback; state bit 1 preserves it after a call.
 
-It does not read `a0`, inspect a callback table or call a stored function pointer. Direct calls into this epilogue were found at `0x80012E1C` and `0x80013B1C`.
+### Queue setup and second-level callback registry
 
-`0x8001300C` removes a Queue-A entry by callback pointer identity; `0x80013048` does the same for Queue B. Both clear the matching state word at `+8`.
+`0x80013088`, called from `0x80012B14`, clears the state word at `+8` in all four Queue-A entries and all four Queue-B entries, then passes `0x80013AE4` through the object's callback-registration method. It later reads the live stack pointer and fills `[0x801F8000,$sp-8)` with ASCII `SNEO`.
 
-### Callback stub and setup
+The callback-registration method belongs to a **separate eight-slot registry**, not the four-entry Queue A/B tables:
 
-`0x80013AE4` is **not** a Queue-A pump. It is the NOP delay slot after `jr ra` at `0x80013AE0`; entering at `0x80013AE4` executes the NOP and falls through to another `jr ra` at `0x80013AE8`. The boot setup at `0x80013088` passes this stub as an argument to the indirect method-table path. It does not pass a queue base to a dispatcher.
+- Eight callback pointers live at `0x80062EC4..0x80062EE3`.
+- `0x800428C0` initializes/clears the eight slots, resets the registry counter at `0x80062EE4`, and returns the setter address `0x80042984`.
+- `0x80042984` stores A1 to slot `0x80062EC4 + 4*A0`.
+- `0x800421C0` calls the object method in vtable slot `+0x14), supplying slot index 4 in the delay slot and the caller's callback pointer as A1.
+- Boot initialization calls `0x800421C0` with A0=`0x80013AE4`; the setter therefore installs the Queue-A pump in registry slot 4.
+- `0x80042918` increments `0x80062EE4` and iterates eight slots, calling each non-null pointer. It is installed into the separate top-level callback table at `0x80061E20[0]` through the object's `+8` method.
 
-The code at `0x80013B10` is a separate short stub that passes Queue-A's base in `a0` in the delay slot of a call to `0x80012E94`; that epilogue does not consume `a0`. It must not be described as a queue pump based on this call alone.
+The exact BIOS/IRQ/event that drives top-level `0x80061E20` callbacks still needs to be followed. The registry chain above is confirmed; its triggering schedule remains **Open**.
 
-`0x80013088`, called from `0x80012B14`, performs the initial setup:
-
-1. Clears the state word at `+8` in all four Queue-A entries and all four Queue-B entries.
-2. Calls an indirect method through the object pointer at `0x80062EA4`, passing `0x80013AE4` as `a0`. The method-table pointer initially names `0x80062E84`; its `+0x14` entry is populated earlier by the method at `0x800422C4` (which itself is reached through the table's `+0x0C` slot).
-3. Reads the current stack pointer via `0x8002FC00`.
-4. Fills the RAM interval `[0x801F8000, $sp-8)` with the four-byte ASCII pattern `53 4E 45 4F` (`"SNEO"`), advancing in four-byte increments.
-
-At the point of this fill, `$sp=0x801FFFF8`, so the fill interval is exactly `[0x801F8000,0x801FFFF0)`: `0x7FF0` bytes, or 8,188 repeated four-byte words (the 8-byte top margin is excluded). This proves that the upper 32 KiB of RAM is deliberately left out of the heap and used by the game as an initialized high-memory stack region. The pattern's purpose (stack-overrun detection, high-water measurement, or another diagnostic) is **Inferred/Open** until its later readers are traced.
+`0x80013088` also reads the current stack pointer via `0x8002FC00` and fills the RAM interval `[0x801F8000,$sp-8)` with four-byte ASCII `SNEO`. With `$sp=0x801FFFF8`, the interval is `[0x801F8000,0x801FFFF0)`, or `0x7FF0` bytes.
 
 ## Indirect method-table path
 
@@ -112,34 +110,28 @@ At `0x8001EB2C`, inside the glyph-rendering path, the caller executes:
 
 The target callback `0x8001EBDC` is the already identified glyph-atlas upload routine (`UploadGlyphAtlasRanges`). Since the registration state input `a2=0`, `0x80012F94` stores state 1, which Queue A/B dispatch semantics consume after one execution. Thus the original renderer explicitly schedules the glyph-atlas upload as a **deferred, one-shot Queue-B callback**, with the dynamic value from `0x45C(sp)` passed as its argument.
 
-### Queue B: dispatcher invocation remains open
+### Queue B: dispatch after text refresh
 
-The registration side is confirmed: `0x8001EB2C` puts `0x8001EBDC` into Queue B through `0x80012F94`, with the context pointer from `0x45C(sp)` and one-shot state 1.
+Queue B is dispatched by `0x80012D80`. It has 17 direct JAL callers in the main EXE:
 
-The earlier attribution of Queue-B dispatch to `0x80012D80` was incorrect and is withdrawn. The actual entry sequence reached by callers at `0x80012D80` is:
+`0x80015F9C`, `0x80019BEC`, `0x80019D3C`, `0x8002A22C`, `0x8002A360`, `0x8002A854`, `0x8002A9E0`, `0x8002B540`, `0x8002B5CC`, `0x8002D41C`, `0x8002D588`, `0x8002DBD8`, `0x8002DCC0`, `0x8002E0D8`, `0x8002E24C`, `0x8002EB2C`, and `0x8002EC30`.
 
-```asm
-80012D80  nop                 ; delay slot after caller's preceding JAL
-80012D84  jal 0x80041ED4
-80012D8C  jal 0x80042224
-80012D94  lw ra,0x28(sp)
-80012D98  lw s1,0x24(sp)
-80012D9C  lw s0,0x20(sp)
-80012DA0  addiu sp,sp,0x30
-80012DA4  jr ra
-```
+Several callers enter immediately after `0x8001E880` (`RefreshTextChildSprites`). A clear example at `0x80019CE8` is:
+1. `0x8001E880` rebuilds child-sprite/primitive copies;
+2. `0x80014A98` runs the preceding helper;
+3. `0x80012D80` enters the update/Queue-B pump;
+4. `0x80012D80` calls the generic dispatcher `0x80012E94` at `0x80012DF0` with `a0=0x80063A10`;
+5. the MIPS delay-slot instruction at `0x80012DF4` clears the transient halfword `0x80063ABC` **before the dispatcher starts**.
 
-It performs the two helper calls and restores a 48-byte frame. It contains no call to `0x80012EC0` and does not access Queue B. Its 17 direct call sites include several immediately after `0x8001E880` (`RefreshTextChildSprites`), e.g. `0x80019D68`, `0x8002A22C`, `0x8002A9E0`, `0x8002B540`, `0x8002B5CC`, `0x8002D588`, `0x8002DBD8`, `0x8002DCC0`, `0x8002E24C`, `0x8002EB2C`, and `0x8002EC30`. Their adjacency to text refresh is confirmed, but it does not prove that the callback dispatcher runs there.
+Therefore the one-shot `UploadGlyphAtlasRanges` callback registered at `0x8001EB2C` is serviced by this Queue-B pass on the ordinary path, subject to the global suppression byte `0x80063AA0` and the callback's own state bit.
 
-The separate routine beginning at `0x80012DAC` manipulates the transient halfword `0x80063ABC`, queries `0x80041F10` and `0x8003109C`, may call `0x800345F0`, and exits through the shared epilogue at `0x80012E94). It passes Queue-B's base in `a0` in the epilogue call's delay slot, but the epilogue does not read `a0`; this is not evidence of Queue-B dispatch either.
-
-**Current conclusion:** Queue-B callback registration and the dispatcher body at `0x80012EC0` are both confirmed. The actual call path connecting them is still **Open**. A scan of the main EXE found no direct JAL or static pointer reference to `0x80012EC0`, so the next step is to trace the indirect method-table/IRQ/backend path rather than infer a caller from nearby addresses.
+The separate `0x80063ABC` value controls whether `0x800345F0` is called earlier in the update path. It is not the Queue-B dispatch gate and is cleared by the dispatch JAL's delay slot.
 
 ### Queue A: persistent callback registration
 
 Two Queue-A registration call sites were found at `0x80014404` and `0x800144C0`. Both pass callback `0x80013F88`, argument zero, and `a2=1`, so the registration helper stores state 3 (active + persistent). The high-level role of `0x80013F88` remains open; its body is the next callback to reverse.
 
-The Queue-A pump thunk `0x80013AE4` passes base `0x800639E0` to the same generic `0x80012E94` routine and increments the counter at `0x8005354C`.
+The Queue-A pump `0x80013AE4` passes base `0x800639E0` to the generic `0x80012E94` dispatcher and increments the counter at `0x8005354C`.
 
 ## Corrected dispatcher naming
 

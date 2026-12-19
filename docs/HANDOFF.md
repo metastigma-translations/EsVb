@@ -11615,3 +11615,15 @@ No game code, executable, overlay, EPICA, Resource120, translation, font, textur
 - A separate function begins at 0x80012DAC. It polls 0x80041F10/0x8003109C, uses transient halfword 0x80063ABC, may call 0x800345F0, and exits through 0x80012E94. The Queue-B base written into A0 in its delay slot is ignored by that epilogue.
 - Queue registration facts remain intact: 0x8001EB2C registers UploadGlyphAtlasRanges (0x8001EBDC) into Queue B with a descriptor argument and state 1. The dispatcher caller/path remains **Open**; a static scan found no direct JAL, jump, branch or in-image materialized address to 0x80012EC0.
 - Next: trace the indirect method-table at 0x80062E84/0x80062EA4 and IRQ/backend call paths, then find the actual caller of 0x80012EC0 before claiming the glyph callback is drained.
+
+
+## 2026-12-19 — Restored correct callback dispatcher and queue pumps after raw-base recheck
+
+- **Correction to 6abae46:** that commit's disassembly conclusions were wrong because the local instruction reader had used a shadowed RAM base and read shifted file offsets. Repeated the decode with EXE load base explicitly reset to 0x80010000.
+- Confirmed 0x80012E94 is the generic four-entry dispatcher. 0x80012EC0 is only an internal ANDI instruction. A0 supplies the queue base; 0x80063AA0 suppresses the entire pass; state bit0 invokes, bit1 retains.
+- Confirmed Queue A pump 0x80013AE4 calls 0x80012E94 with A0=0x800639E0, then increments 0x8005354C.
+- Confirmed Queue B pump 0x80012D80 calls 0x80012E94 at 0x80012DF0 with A0=0x80063A10. It has 17 direct callers; 0x80019CE8 runs RefreshTextChildSprites (0x8001E880), 0x80014A98, then 0x80012D80. Thus the Queue-B one-shot glyph upload is serviced in the normal post-refresh pass.
+- In the JAL delay slot 0x80012DF4, transient halfword 0x80063ABC is cleared before the generic dispatcher starts. The 0x63ABC latch is separate from the global queue-suppression byte at 0x63AA0.
+- Confirmed 0x80013F88 is a real 64-byte-frame function, registered persistently in Queue A twice (0x80014404 and 0x800144C0). It reads state 0..26 from 0x80063AE4 and uses the 27-entry jump table at 0x8001002C; its high-level state domain remains open.
+- Confirmed the second-level eight-slot registry: 0x800428C0 clears 0x80062EC4 and returns setter 0x80042984; 0x800422C4 installs that setter in object method slot +0x14; 0x800421C0 registers callback 0x80013AE4 at slot 4; 0x80042918 walks eight registry entries. The top-level IRQ/event invoking 0x80061E20[0] remains open.
+- Next: trace the BIOS/IRQ source that invokes top-level callback table 0x80061E20, then reverse persistent Queue-A state switch 0x80013F88. Continue with the first EPICA load once callback timing/ownership is documented.

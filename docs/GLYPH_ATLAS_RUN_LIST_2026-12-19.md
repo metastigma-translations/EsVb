@@ -55,3 +55,10 @@ This is why a long sequence can be emitted as multiple LoadImage transfers witho
 
 - **Confirmed:** producer pair layout; halfword-count semantics; 32-pair capacity; parser return is decoded glyph count; 84-byte tile; 12×14 4bpp; row split at 18.
 - **Open:** which special text controls create separate pairs versus extending a prior glyph sequence; semantics of every child metadata field.
+
+
+## Queue-B service point — confirmed
+
+The one-shot Queue-B upload callback is serviced by the Queue-B pump:
+`0x80019CE8 → 0x8001E880 (RefreshTextChildSprites) → 0x80014A98 → 0x80012D80`.
+Inside `0x80012D80`, `0x80012DF0` calls the shared dispatcher `0x80012E94` with `A0=0x80063A10`; the delay slot at `0x80012DF4` clears `0x80063ABC` before dispatch. The global suppression byte `0x80063AA0` is the whole-queue gate.

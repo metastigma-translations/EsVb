@@ -97,18 +97,10 @@ note = "Returns guest $sp in V0 in the JR delay slot; BootInitialization stores 
 
 [[func]]
 pc = 0x80012E94
-name = "Shared32ByteFrameExit"
-emit = false
-status = "confirmed"
-note = "Shared epilogue for a 32-byte frame: increments 0x80053550, restores RA/S1/S0 from +0x18/+0x14/+0x10, advances SP by 0x20, and returns. It does not inspect A0 or dispatch a callback table."
-
-[[func]]
-pc = 0x80012EC0
 name = "DispatchFourEntryCallbackQueue"
 emit = false
 status = "confirmed"
-note = "Generic dispatcher: if byte 0x80063AA0 is zero, walks four 12-byte records at the A0 table base; state bit0 invokes callback with arg, bit1 retains the record."
-
+note = "Generic four-entry dispatcher: tests the suppression byte at 0x80063AA0, uses A0 as the table base, calls active callbacks with their stored argument, and clears one-shot entries."
 
 [[func]]
 pc = 0x80012F1C
@@ -162,17 +154,10 @@ note = "Called from BootEntry after InitHeap; performs ordered machine, callback
 
 [[func]]
 pc = 0x80012D80
-name = "RefreshTailFrameExit"
+name = "PumpCallbackQueueB"
 emit = false
-status = "inferred"
-note = "Entry used by 17 direct JAL callers, including the path after RefreshTextChildSprites. Executes 0x80041ED4 and 0x80042224 then restores a 48-byte frame; it does not dispatch the callback queues."
-
-[[func]]
-pc = 0x80012DAC
-name = "UpdateSelectorWaitGate"
-emit = false
-status = "guessed"
-note = "Separate routine beginning at 0x80012DAC. Samples 0x80041F10/0x8003109C, uses transient halfword 0x80063ABC, may call 0x800345F0, and exits through Shared32ByteFrameExit. Its higher-level role and callers remain open."
+status = "confirmed"
+note = "Samples update/timing helpers, updates the transient 0x80063ABC latch, then calls the shared dispatcher at 0x80012E94 with A0=0x80063A10. The latch is cleared in the JAL delay slot before Queue B callbacks execute."
 
 
 
@@ -225,3 +210,54 @@ name = "UploadGlyphAtlasRanges"
 emit = false
 status = "confirmed"
 note = "Consumes context+0x14 as a halfword count and context+0x18 as (startIndex,glyphCount) pairs; splits each run at 18-slot row boundaries and calls LoadImage with 12x14 4bpp rectangles."
+
+
+[[func]]
+pc = 0x80013B18
+name = "QueuePumpLatchCleanup"
+emit = false
+status = "confirmed"
+note = "If 0x80063ABC equals 1, calls 0x800345F0; then calls 0x80043064 and clears 0x80063ABC in the JAL delay slot."
+
+[[func]]
+pc = 0x80013F88
+name = "PersistentQueueAStateCallback"
+emit = false
+status = "confirmed"
+note = "Persistent Queue-A entry registered twice. Reads state index 0..26 from 0x80063AE4, obtains helper result via 0x8003DE74, and dispatches through the 27-entry table at 0x8001002C; the high-level state domain remains open."
+
+[[func]]
+pc = 0x800421C0
+name = "RegisterObjectCallbackSlot4"
+emit = false
+status = "confirmed"
+note = "Calls object method at vtable+0x14 with A0=4 and A1 equal to the callback argument, registering into the eight-slot callback registry."
+
+[[func]]
+pc = 0x800422C4
+name = "InitializeInterruptCallbackObject"
+emit = false
+status = "confirmed"
+note = "Initializes I_STAT/I_MASK/DPCR state and object callbacks; stores the setter returned by 0x800428C0 (0x80042984) into vtable slot +0x14."
+
+[[func]]
+pc = 0x800428C0
+name = "InitializeEightSlotCallbackRegistry"
+emit = false
+status = "confirmed"
+note = "Clears the eight callback pointers at 0x80062EC4, resets dispatch counter 0x80062EE4 and returns setter 0x80042984."
+
+[[func]]
+pc = 0x80042918
+name = "DispatchEightSlotCallbackRegistry"
+emit = false
+status = "confirmed"
+note = "Increments 0x80062EE4 and calls every non-null callback in the eight-slot table at 0x80062EC4."
+
+[[func]]
+pc = 0x80042984
+name = "SetEightSlotCallback"
+emit = false
+status = "confirmed"
+note = "Stores A1 at 0x80062EC4 + (A0*4), unless the selected slot already contains that pointer."
+

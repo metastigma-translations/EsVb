@@ -1,49 +1,57 @@
 # Callback dispatcher and pump-address correction — 2026-12-19
 
-This correction supersedes the earlier 2026-12-19 callback note's attribution of `0x80012E94` as the callback dispatcher, `0x80013AE4` as the Queue-A pump, and `0x80012D80` as the Queue-B pump. The earlier conclusion that Queue B is dispatched immediately after `RefreshTextChildSprites` is withdrawn.
+This note supersedes the earlier address correction committed as `6abae46e85a81f6eb6955fd555b193b7b073d4cf`. That correction was itself wrong: the local disassembly helper's RAM base variable was shadowed during an earlier scan, shifting the file offset used to read instruction words. Restoring the verified PS-X EXE load base `0x80010000` and re-running the raw decode gives the following correct map.
 
-## Address-accurate disassembly
+## Correct confirmed address map
 
-### Actual generic callback dispatcher — 0x80012EC0
+| Address | Correct role | Evidence |
+|---|---|---|
+| `0x80012E94` | generic four-entry callback dispatcher | Reads `0x80063AA0`, uses A0 as table base, walks four 12-byte records, calls active entries, clears one-shots |
+| `0x80012EC0` | internal `andi` instruction inside dispatcher | Not a function entry |
+| `0x80013AE4` | Queue-A pump | Calls dispatcher with A0=`0x800639E0`, increments `0x8005354C` |
+| `0x80012D80` | Queue-B pump | Calls dispatcher at `0x80012DF0` with A0=`0x80063A10` |
+| `0x80013B18` | transient-latch helper | Conditional `0x800345F0`, then `0x80043064`, clears `0x80063ABC` in delay slot |
+| `0x80013F88` | persistent Queue-A callback | Reads a 0..26 state at `0x80063AE4`, uses a 27-entry jump table at `0x8001002C` |
 
-The dispatcher begins at `0x80012EC0`:
+## Queue-A dispatch
 
-- reads the signed suppression byte at `0x80063AA0`;
-- creates a 32-byte frame;
-- if suppression is zero, uses `a0` as the base of four records, each 12 bytes;
-- checks state bit 0, calls the callback pointer at +0 with the record argument at +4;
-- clears state at +8 unless bit 1 is set;
-- restores its frame and returns.
+`0x80013AE4` creates a 24-byte frame and calls `0x80012E94` with Queue-A base `0x800639E0`. After the dispatcher returns it increments `0x8005354C`, restores RA and returns.
 
-Thus the generic Queue-A/Queue-B dispatcher body is **confirmed** at `0x80012EC0`.
+## Queue-B dispatch and the text-renderer path
 
-### 0x80012E94 is a shared frame-exit sequence, not a dispatcher
+`0x80012D80` creates a 32-byte frame, calls timing/input helpers, then executes:
+- `0x80012DEC`: set A0 to Queue-B base `0x80063A10`;
+- `0x80012DF0`: JAL `0x80012E94`;
+- `0x80012DF4`: delay slot clears transient halfword `0x80063ABC` before the dispatcher begins.
 
-It increments `0x80053550`, restores RA/S1/S0 from offsets +0x18/+0x14/+0x10, advances SP by 0x20 and returns. It does not use A0. Direct calls into this epilogue are at `0x80012E1C` and `0x80013B1C`.
+There are 17 direct JAL callers of `0x80012D80`, including `0x80019D3C`. In the `0x80019CE8` text-refresh path the order is `0x8001E880` (RefreshTextChildSprites) → `0x80014A98` → `0x80012D80` (Queue B pump). The one-shot callback `0x8001EBDC` registered at `0x8001EB2C` is therefore drained by the ordinary Queue-B pass, unless global suppression byte `0x80063AA0` prevents dispatch.
 
-### 0x80013AE4 is an empty callback stub
+The transient `0x80063ABC` latch controls the separate call to `0x800345F0`; it is not the Queue-B dispatch gate.
 
-`0x80013AE0` is `jr ra`, `0x80013AE4` is its delay-slot NOP; the next instruction at `0x80013AE8` is another `jr ra`. Entering at `0x80013AE4` therefore performs no work and returns. `0x80013088` passes it through the indirect method-table initialization path, but it is not a Queue-A dispatcher/pump.
+## Persistent callback in Queue A
 
-### 0x80012D80 is a caller-visible tail cleanup entry
+The two registrations at `0x80014404` and `0x800144C0` store callback `0x80013F88`, argument zero, state 3. The callback is a 27-way state dispatcher driven by `0x80063AE4`; the state domain is observed, but its high-level subsystem purpose is still Open.
 
-The 19 December callers that JAL to `0x80012D80` enter a NOP delay-slot instruction and then execute the two helper calls at `0x80012D84` (`0x80041ED4`) and `0x80012D8C` (`0x80042224`), before restoring a 48-byte frame at `0x80012D94..0x80012DA4`. This body contains no Queue-B base load or callback dispatch.
+## Second-level eight-slot registry
 
-The next routine begins separately at `0x80012DAC`. It queries `0x80041F10` and `0x8003109C`, uses the transient field `0x80063ABC`, may call `0x800345F0`, and exits via the shared epilogue `0x80012E94`. The `a0=0x80063A10` value in the delay slot at `0x80012E20` is passed to the exit epilogue, which ignores it.
+The Queue-A pump is also installed into the separate eight-slot callback registry at `0x80062EC4`, slot 4:
+- `0x800428C0` clears/initializes the eight entries and returns setter `0x80042984`.
+- Object method `+0x14` is set to `0x80042984` by `0x800422C4` (the value comes from the earlier `0x800428C0` result, stored in the JAL delay slot after the call to `0x800429E0`).
+- `0x800421C0` calls that method with A0=4 and A1=caller callback pointer, so boot initialization registers `0x80013AE4` in registry slot 4.
+- `0x80042918` increments counter `0x80062EE4` and calls all non-null entries in the eight-slot table. It is itself installed into top-level callback table `0x80061E20[0]` through the object's `+8` method.
 
-## What remains confirmed
+The exact BIOS/IRQ/event that drives top-level callbacks remains Open; the registry setup and nested dispatch are confirmed.
 
-- Queue A table base `0x800639E0`, Queue B base `0x80063A10`; both have four 12-byte records.
-- Queue registration/removal routines and the state bit semantics remain valid.
-- `0x8001EB2C` registers `0x8001EBDC` in Queue B as a one-shot callback with the descriptor pointer as argument.
-- The dispatcher body exists at `0x80012EC0`.
+## Retractions of the bad 6abae46 correction
 
-## What is now Open
-
-- The indirect call path that invokes `0x80012EC0`.
-- Whether the Queue-B callback is drained in the text-refresh/backend path, an IRQ/method-table path, or a later asynchronous service.
-- The exact runtime role of the Queue-A callback pointer `0x80013F88`. Its address is the epilogue tail of a routine beginning at `0x80013F6C`; it should not be given a semantic callback name until its stack contract and invocation context are proven.
+The following claims from that checkpoint were wrong and are withdrawn:
+- `0x80012E94` is not a shared frame-exit epilogue; it is the real callback dispatcher.
+- `0x80012EC0` is not a dispatcher function entry; it is an ANDI inside the dispatcher.
+- `0x80013AE4` is not an empty stub; it is Queue-A pump.
+- `0x80012D80` is not a tail cleanup; it is Queue-B pump.
+- `0x80012DAC` is not a separate function entry; it is inside Queue-B pump.
+- `0x80013F88` is not an epilogue tail; it is the entry of a persistent callback using a 27-entry state table.
 
 ## Next trace
 
-Trace the indirect method installed through object/table `0x80062E84/0x80062EA4`, and backend/IRQ code reached after `0x80019CE8`'s refresh sequence. Specifically find an indirect caller of `0x80012EC0` and verify whether it receives `0x800639E0` or `0x80063A10`.
+Continue from the confirmed top-level callback table `0x80061E20`: prove which BIOS IRQ/event invokes its entry 0, and then identify which object/interrupt path executes `0x80042918`. Separately reverse the state meanings used by persistent Queue-A callback `0x80013F88`.
