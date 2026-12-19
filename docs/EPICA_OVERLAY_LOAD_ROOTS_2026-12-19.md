@@ -156,3 +156,35 @@ four SHA-256 values match the extracted reference images. Its five portable
 unit tests pass. The actual compile_overlays.py --static compiler stage and
 final CMake link are not yet run: this environment has no initialized or
 built pinned PSXRecomp submodule or psxrecomp-game executable.
+
+
+## 2026-12-19 — PSXRecomp static-root dispatch path source-verified
+
+### Confirmed against pinned PSXRecomp
+
+- Inspected the exact submodule revision pinned by this project: `b55dd44151ba76cc5c2d8ba8ee32cec34e527300`.
+- In `tools/compile_overlays.py`, `static_discovery_entry_pcs` are handled as `STATIC_DISCOVERY_ROOT` evidence. A root that passes the target-local callable-boundary check is included as a `call_root` seed; a weaker plausible root is retained as a function-pointer target for the recompiler's own validation. These roots are therefore compilation inputs even though they are not falsely labelled runtime-observed `dispatch_entry_pcs`.
+- Static mode compiles each capture independently, audits the generated C and range manifest, and returns function variants containing entry PC, exact code ranges and per-function CRC. The final pass merges variants from all successful captures and calls `generate_overlay_dispatch(all_variants)`.
+- `generate_overlay_dispatch` groups entries by exact guest PC and stores all compiled occupants at that PC. Dispatch tests variants by calling `psx_overlay_static_code_matches`; the runtime implementation in `runtime/src/overlay_loader.c` reads the corresponding live RAM ranges and compares their CRC with the compiled variant's expected CRC. Page-generation caching invalidates the fast path when watched code changes.
+- This is the intended same-base variant-selection mechanism. The check is per compiled function's exact code ranges, not a single Resource-ID switch and not a claim that the entire overlay image is hashed on every dispatch.
+- The upstream test `tools/test_compile_overlays_static_split.py::StaticDispatchApiTests::test_can_dispatch_uses_crc_lookup_and_does_not_invoke_cpu` builds generated dispatch C with GCC/Clang and checks two different implementations at one guest PC as the resident CRC changes. It exercises the dispatcher's candidate-selection path with a CRC test stub. It has not been run in this environment and does not replace a four-image EsVb integration test.
+- The pinned runtime's `runtime/runtime.cmake` calls `psxrecomp_overlay_static_sources`; `runtime/overlay_static_sources.cmake` includes the configured dispatcher and sorted `overlays_static_NNNN.c` siblings. The project's `GAME_OVERLAY_STATIC_C` path matches that split-output naming contract.
+
+### Local input re-verification
+
+- Materialized the original user-library archive into the local working environment without adding it to Git.
+- Rechecked `SLPS_014.65`: 346,112 bytes, SHA-256 `c36a188db515e05cbd86a70b61e787276edfdbcc234e5783dffb7795ba24782a`.
+- Rechecked `EPICA.BIN`: 46,120,960 bytes, SHA-256 `cc3ad5580d3705cf428abd9058a35ffab08f8f61a61d2399e48874c789b5236e`.
+- Extracted overlay payloads from the archive and independently rechecked all four expected sizes and SHA-256 values:
+  - ID0: 147,336 bytes, `d75fcaa72eba7ebed44565663aa4dc2a41d7d35ea65f911b080a81330a3a0424`.
+  - ID1: 181,832 bytes, `75e138f35a9a7ba83654eb0fda7cec96b009fc9e3f1c5545878e01e6a45c20d2`.
+  - ID2: 89,204 bytes, `e6d10cd04cfa54ae4d960a9f81539991b39601ef4dcd88602aee8a333ce9b618`.
+  - ID3: 107,576 bytes, `ee7a8a03d5e09b1f3aad94a4379e11b41b391d872e915ced7ce85f3bf13dee5a`.
+- All source game files and extracted payloads remain local-only; none were added to the repository.
+
+### Status and blocker
+
+- Confirmed: original compile inputs and the framework's static variant-dispatch contract match the project's assumptions; the CMake split-source hook is wired to the expected output path.
+- Not confirmed: the four captures have not been run through `psxrecomp-game`; no project-specific `overlays_static.c` or split translation units have been generated; no final executable has been linked; no live game dispatch has been observed.
+- Execution blocker: the local recursive Git clone fails with `Could not resolve host: github.com`. The host has Python 3.13, CMake 3.31, GCC 14 and Ninja 1.12, but no initialized pinned `psxrecomp` checkout and no executable at `psxrecomp/recompiler/build/psxrecomp-game.exe`. GitHub connector reads permit source inspection but do not place the submodule source/build in the local compiler environment.
+- Next action: on a network-enabled build host, initialize the exact pinned submodule, build `psxrecomp-game`, generate captures from the verified local EXE/EPICA inputs, run the documented `compile_overlays.py --static` command, then compile and exercise the resulting dispatcher against all four real overlay byte variants. Keep runtime overlay cache/interpreter fallback enabled until that test passes.

@@ -7180,3 +7180,14 @@ No game code or assets changed. This checkpoint is documentation-only; prior dat
 - Added five portable unit tests. Full local port-tool suite: 16 tests pass.
 - Updated root CMakeLists.txt to link generated/overlays/overlays_static.c through PSXRecomp's GAME_OVERLAY_STATIC_C hook; added the exact manual static compile command and input-generation workflow to docs/EPICA_OVERLAY_LOAD_ROOTS_2026-12-19.md.
 - Not run: actual static code generation and final executable link. This environment still has no initialized/built pinned PSXRecomp submodule or psxrecomp-game binary. game.toml retains overlay cache/interpreter fallback until the static compile and runtime are verified.
+
+
+## 2026-12-19 — Static EPICA variant dispatch path source-verified
+
+- Confirmed at pinned PSXRecomp revision `b55dd44151ba76cc5c2d8ba8ee32cec34e527300`: `static_discovery_entry_pcs` become validated static-discovery/function roots and are compiled; they need not be mislabeled as runtime-observed dispatch PCs.
+- Confirmed the static compiler merges per-function variants from all captures into one dispatcher keyed by guest PC; same-PC occupants are distinguished by CRC over each compiled function's exact live RAM code ranges via `psx_overlay_static_code_matches`.
+- Confirmed the upstream C dispatch test builds generated code and switches between two same-PC variants as the test CRC changes. This is a framework contract test, not yet a run of the four EsVb images.
+- Confirmed the project `GAME_OVERLAY_STATIC_C` path matches the framework CMake helper's dispatcher + `overlays_static_NNNN.c` split-source discovery.
+- Reverified the local original EXE, EPICA archive and four extracted overlay size/SHA identities; all match the adapter's reference constants. Original assets remain untracked and local-only.
+- **Open / blocker:** actual `compile_overlays.py --static`, four-image C dispatcher exercise and final executable link remain unrun. Recursive clone fails because this environment cannot resolve `github.com`; there is no initialized pinned submodule or built `psxrecomp-game` binary. Build prerequisites (Python/CMake/GCC/Ninja) are present.
+- Next: run the full documented compiler and link on a network-enabled host with the pinned submodule; add/perform a four-variant same-PC selection check using the actual generated C before claiming native overlay coverage.

@@ -11691,3 +11691,14 @@ No game code, executable, overlay, EPICA, Resource120, translation, font, textur
 - Added five portable unit tests. Full local port-tool suite: 16 tests pass.
 - Updated root CMakeLists.txt to link generated/overlays/overlays_static.c through PSXRecomp's GAME_OVERLAY_STATIC_C hook; added the exact manual static compile command and input-generation workflow to docs/EPICA_OVERLAY_LOAD_ROOTS_2026-12-19.md.
 - Not run: actual static code generation and final executable link. This environment still has no initialized/built pinned PSXRecomp submodule or psxrecomp-game binary. game.toml retains overlay cache/interpreter fallback until the static compile and runtime are verified.
+
+
+## 2026-12-19 — Static overlay compiler contract verified; build still blocked
+
+- Inspected the project adapter, root CMake hook, pinned PSXRecomp compiler source and runtime dispatch implementation.
+- Confirmed static-discovery roots are compiled as validated callable/function roots, not treated as fake runtime observations. The compiler merges each capture's compiled function variants into one guest-PC dispatcher; same-address variants are selected by CRC over the exact live code ranges. The runtime's page-generation watch invalidates cached CRC results after code writes.
+- Confirmed the framework has a C-level two-occupant/same-PC dispatch test and that the CMake helper links the generated dispatcher plus split numbered units. Neither the upstream C test nor a four-real-image EsVb dispatch test has been executed in this session.
+- Re-materialized the original archive from the Library and re-extracted the retail EXE, EPICA.BIN and four code images locally. EXE, EPICA and all four overlay hashes/sizes match the constants in the extractor/adapter. Original assets remain outside Git.
+- **Execution blocker:** recursive clone cannot resolve `github.com`; no local pinned submodule checkout or built `psxrecomp-game` exists. Python 3.13, CMake 3.31, GCC 14 and Ninja 1.12 are available, so the missing input is the framework source/build, not the native C toolchain.
+- **Not claimed:** no static C was generated from these four captures, no final `.exe` was linked, and no in-game dispatch has been verified. Keep `runtime.overlay_cache = true` and interpreter fallback enabled.
+- Next executable step: on a network-enabled build host, initialize submodules recursively and verify the checked-out PSXRecomp SHA is exactly `b55dd44151ba76cc5c2d8ba8ee32cec34e527300`; build `psxrecomp-game`; generate the four captures; run the documented `--static` command; run a four-variant same-PC CRC-selection harness against the actual generated dispatcher; then configure/build the root CMake target and verify the resulting executable.
