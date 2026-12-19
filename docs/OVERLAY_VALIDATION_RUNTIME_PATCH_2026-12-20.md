@@ -117,3 +117,12 @@ The exact archived patch digest above was previously applied to the exact PSXRec
 - The local toolchain archive was restored and hash-verified (artifact 17310055600, SHA-256 `1f552e0854992fb50b8e9402d1b4fd96cfc264808ae828bac9ab4d6cdcd215f9`); the recorded LLVM/mingw-w64 commits match the prior Windows build record.
 - Local source archive 17319557052 has SHA-256 `9b78f3164c411fde37960f43681c4483c9134c0fe19f93245e268448ed127f05`, but it is a source export, not a recursive clone. It lacks Git metadata/root submodule registration, the `recomp-ui` checkout and nested Rewind rbengine files. A local EsVb root configure with the strict patch applicator and full features therefore remains blocked.
 - Do not claim a root game link or disable UI/Rewind to bypass the missing source. Restore the exact recursive submodules at the recorded pins before running the full-feature product build.
+
+
+## 2026-12-20 — Full EsVb root-target build confirms overlay patch integration
+
+- **PASS:** local full-feature EsVb root configure and Windows x64 `psx-runtime` link succeeded with the automatic patch hook enabled. The configure log records the exact pin and patch digest, first `applied`, then `already applied` on repeat configure.
+- The full target compiled game-specific generated C (37 main shards + dispatcher and 4 static EPICA overlay shards + dispatcher), the PGXP variant, recomp-ui/Mods, SDL3 and the nested rbengine Rewind backend. The framework catalog stage verified 13 bundled packages.
+- PE result: 54,901,248-byte Windows GUI PE32+ AMD64; SHA-256 `3a8be9023cc1dbee97cb3809a41cb66006c17ef68d41a240871017c15b4ef633`. No SDL3 DLL import; OpenGL system import present.
+- **Scope boundary:** this confirms compile/link integration into the real EsVb game target. It does not yet test a Windows desktop launch, actual overlay selection across Resource 1/2, invalidation after reset/savestate, disc boot or gameplay. Keep those as separate runtime gates.
+- Separate warning for follow-up: debug host JSON reads `g_players[1]` with the one-player EsVb build (`PSX_MAX_PLAYERS=1`); not changed by the overlay patch.
