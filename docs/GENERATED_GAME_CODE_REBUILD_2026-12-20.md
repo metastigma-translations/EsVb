@@ -89,3 +89,12 @@ These results regenerate game-specific C from original binary inputs; they do no
 - Original input comparison against `Epica Stella (Japan).zip`: `SLPS_014.65` matches SHA-256 `c36a188db515e05cbd86a70b61e787276edfdbcc234e5783dffb7795ba24782a`; `EPICA.BIN` matches `cc3ad5580d3705cf428abd9058a35ffab08f8f61a61d2399e48874c789b5236e`; `SYSTEM.CNF` matches `fd8824d670a3d4585ef027e048e09286404903e8133268c2f34af34d10214bc8`.
 - **Privacy boundary:** original game binaries, generated game C and local build inputs remain in the private worktree and are not committed or uploaded to the public repository.
 - **Next:** restore these files into the local build tree, initialize the exact recursive submodules and pinned dependency sources, then run EsVb root configure/build with the overlay hook enabled. The successful standalone PSXRecomp CI run is not a substitute for this game-target link.
+
+
+## 2026-12-20 — Rebuild source/toolchain audit
+
+- The complete generated-C and original-input package remains verified separately as recorded above.
+- Retrieved the prior `esvb-native-port-source` Actions artifact (ID 17319557052; SHA-256 `9b78f3164c411fde37960f43681c4483c9134c0fe19f93245e268448ed127f05`). It supplies a PSXRecomp file snapshot but no Git metadata or recursive UI/Rewind submodules. Five critical PSXRecomp files were previously checked against Git blob IDs at the required pin; this does not turn the export into a complete Git checkout.
+- Retrieved LLVM-MinGW artifact 17310055600 (SHA-256 `1f552e0854992fb50b8e9402d1b4fd96cfc264808ae828bac9ab4d6cdcd215f9`); toolchain is Nightly 2026-12-19 with LLVM commit `3a4d2c195d1cb0c2c0096103ac5f68f42cdc1b3f` and mingw-w64 commit `d3ebccee8801867aaeb0fe8c0e813945392718e1`.
+- **Current local blocker:** source export lacks root `.gitmodules` and `.git`, the `recomp-ui` submodule is absent, and nested `psxrecomp/lib/retcomm-rbengine` is empty. A complete recursive checkout is still required for the exact-pin applicator and full-feature UI/Rewind build; do not remove the strict checks or disable those features.
+- The updated PR's green Actions run performs the recursive checkout on GitHub and validates the correction plus standalone runtime. It is not the EsVb root game build.
