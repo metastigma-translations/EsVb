@@ -98,3 +98,13 @@ These results regenerate game-specific C from original binary inputs; they do no
 - Retrieved LLVM-MinGW artifact 17310055600 (SHA-256 `1f552e0854992fb50b8e9402d1b4fd96cfc264808ae828bac9ab4d6cdcd215f9`); toolchain is Nightly 2026-12-19 with LLVM commit `3a4d2c195d1cb0c2c0096103ac5f68f42cdc1b3f` and mingw-w64 commit `d3ebccee8801867aaeb0fe8c0e813945392718e1`.
 - **Current local blocker:** source export lacks root `.gitmodules` and `.git`, the `recomp-ui` submodule is absent, and nested `psxrecomp/lib/retcomm-rbengine` is empty. A complete recursive checkout is still required for the exact-pin applicator and full-feature UI/Rewind build; do not remove the strict checks or disable those features.
 - The updated PR's green Actions run performs the recursive checkout on GitHub and validates the correction plus standalone runtime. It is not the EsVb root game build.
+
+
+## 2026-12-20 — Restored private generated-C package linked into full Windows game target
+
+- Restored the previously hash-verified generated inputs locally (46/46 manifest entries matched): 37 main full-C shards, main dispatcher, static overlay dispatcher and four static overlay image shards, plus the required headers/ranges files and original PS-X EXE input.
+- Combined them with the exact recursive checkout, SDL3 3.4.10 source, pinned libwebp source and LLVM-MinGW UCRT x86-64 toolchain. Original EXE/EPICA/SYSTEM.CNF hashes were independently checked against the Japanese source ZIP.
+- Root configure and link now pass on the Windows target with all private generated C present. The `psx-runtime` target compiled all 37 main shards and all four EPICA static overlay shards and linked the 54,901,248-byte PE32+ executable (SHA-256 `3a8be9023cc1dbee97cb3809a41cb66006c17ef68d41a240871017c15b4ef633`).
+- No original game input or generated C was added to Git or Actions artifacts. The public branch contains only source tooling, patch archive, workflow and documentation.
+- A portable ZIP was produced locally from the verified distribution, replacing the executable and game config and retaining assets, BIOS/license, launcher, input EXE and 13 bundled manifests; ZIP SHA-256 `b3d81a274d781d02f7c8a0e8dd19767ca1f2943aac9ce3af7bfe98ca5d10c397`.
+- Runtime boundary remains: PE not launched on Windows; no real disc image/CUE available for boot or gameplay. The separate `g_players[1]` debug-JSON warning with `PSX_MAX_PLAYERS=1` remains unfixed.
