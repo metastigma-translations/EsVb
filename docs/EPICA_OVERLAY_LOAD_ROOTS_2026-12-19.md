@@ -557,3 +557,25 @@ The pinned runtime patch is now verified in a complete PSXRecomp checkout by Git
 **Patch contents** remain as listed above: boot-reset cache invalidation; an explicit observer for writes diverted through an active render pass; CoSim raw XOR observer; no RenderPassStoreTarget ABI change; no codegen-hash input change.
 
 Next: publish the verified patch as a dedicated branch/PR against the pinned PSXRecomp source, if repository permissions allow. Keep the EsVb submodule pin unchanged until that upstream patch is reviewable; then treat any pin update as a separate reviewable change. After upstream integration, run the EsVb-specific generated main/overlay C link and boot validation.
+
+
+### Reproducible patch artifact archived in this repository
+
+The exact compressed/base64 patch used by the successful pinned-source CI validation is now stored at:
+
+- `patches/upstream/psxrecomp-overlay-validation-fix.patch.gz.b64`
+- Target source: PSXRecomp exact pin `b55dd44151ba76cc5c2d8ba8ee32cec34e527300`.
+- Decompressed patch SHA-256: `1c359a849c7acb1b4de6767e1e2e70453a82a0973d021cce6dd590ad3bfda0a5`.
+- CI validation: run [50499614068](https://github.com/metastigma-translations/EsVb/actions/runs/50499614068), successful complete runtime CMake configure, six selected production-linked tests (6/6) and standalone runtime link.
+
+From a checkout containing the PSXRecomp submodule, decode and verify/apply it with Git Bash or WSL:
+
+```sh
+base64 --decode patches/upstream/psxrecomp-overlay-validation-fix.patch.gz.b64 | gzip -dc > /tmp/psxrecomp-overlay-validation-fix.patch
+sha256sum /tmp/psxrecomp-overlay-validation-fix.patch
+git -C psxrecomp apply --check /tmp/psxrecomp-overlay-validation-fix.patch
+git -C psxrecomp apply /tmp/psxrecomp-overlay-validation-fix.patch
+git -C psxrecomp diff --check
+```
+
+This is a portable patch artifact only; it is not applied to EsVb's submodule and does not change the pinned submodule commit. The connected GitHub account has read-only permission on `RetroPortingToolKit/psxrecomp`, so publishing a branch/PR upstream remains blocked until a writable fork or upstream permission is available.

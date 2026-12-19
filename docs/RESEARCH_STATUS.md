@@ -7335,3 +7335,11 @@ No game code or assets changed. This checkpoint is documentation-only; prior dat
 - The current patch supersedes the old artifact hash `4a91283e...` with `1c359a849c7acb1b4de6767e1e2e70453a82a0973d021cce6dd590ad3bfda0a5`; the follow-up added explicit C11 compile features for test targets that compile `dma.c`, resolving the first full-CMake build failure.
 - **Scope:** framework CMake configure, six test executables and standalone PSXRecomp runtime link passed. No EsVb generated game executable link or in-game boot was attempted. Submodule pin in EsVb remains unchanged; no runtime source was committed to EsVb. Interpreter fallback remains enabled.
 - **Next:** publish the patch in a dedicated PSXRecomp branch/PR if access permits; keep the EsVb submodule pointer unchanged until the upstream change is reviewable. Then validate EsVb-generated main EXE + four overlays in the complete runtime and boot from a full BIN/CUE.
+
+
+## 2026-12-19 — Verified upstream patch artifact archived
+
+- **Confirmed:** the exact base64+gzip patch used by successful CI run `50499614068` is now stored in EsVb at `patches/upstream/psxrecomp-overlay-validation-fix.patch.gz.b64`.
+- Decompressed patch SHA-256: `1c359a849c7acb1b4de6767e1e2e70453a82a0973d021cce6dd590ad3bfda0a5`; target pin `b55dd44151ba76cc5c2d8ba8ee32cec34e527300`.
+- This patch passes the full pinned PSXRecomp CMake validation: six selected production-linked tests 6/6 and standalone runtime target link. It has not been applied to EsVb's submodule.
+- **Access blocker:** connected GitHub identity has `push=false` on `RetroPortingToolKit/psxrecomp`; it cannot create the upstream branch/PR. The source artifact and exact apply/check commands are now durable in EsVb. Submodule pin unchanged.

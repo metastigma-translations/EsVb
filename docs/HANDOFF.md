@@ -11845,3 +11845,13 @@ No game code, executable, overlay, EPICA, Resource120, translation, font, textur
 - The final CI used the default SDL3 path and installed `libxtst-dev`. Earlier SDL2 attempt failed on an SDL3-only API result expectation in `main.cpp`; do not treat that as a patch defect. Earlier SDL3 configure failed until the XTEST development package was included.
 - Temporary carrier/workflow lives only on `temp-overlay-validation-ci-20261219`; no workflow/patch carrier was added to EsVb `main`. EsVb submodule still pins `b55dd441...`; no upstream code was changed. Runtime fallback remains enabled.
 - **Next action:** open a dedicated change against PSXRecomp at the exact pin using the verified patch, if upstream write permission is available. Do not update EsVb's submodule pointer on this step. After an upstream reviewable commit exists, update pin separately and compile/link the EsVb-generated game code, then boot from a full CUE/BIN.
+
+
+## 2026-12-19 — Patch archived; upstream publication blocked by repository permission
+
+- Re-verified main before archival at `9af5cf59f2bb18675b63865990b3584c37592d87`.
+- Retrieved the exact temporary-branch patch carrier from commit `018cfece648d1969ffad1f253d57a2b894de713f`, the source used by successful run `50499614068`.
+- Archived the compressed/base64 patch under `patches/upstream/psxrecomp-overlay-validation-fix.patch.gz.b64`. Its decompressed SHA-256 is `1c359a849c7acb1b4de6767e1e2e70453a82a0973d021cce6dd590ad3bfda0a5`; the run applied it to exact upstream pin `b55dd44151ba76cc5c2d8ba8ee32cec34e527300` and passed six production-linked tests plus the standalone runtime link.
+- The connected GitHub account has pull permission but `push=false` on upstream `RetroPortingToolKit/psxrecomp`. No upstream branch or PR was created. To proceed with publication, a writable fork/remote must be connected or permission must be granted.
+- EsVb submodule pin remains unchanged; no game-generated code, original assets or runtime executable are in the archive. Interpreter fallback remains enabled.
+- Apply/verify commands are recorded in `docs/EPICA_OVERLAY_LOAD_ROOTS_2026-12-19.md`.
