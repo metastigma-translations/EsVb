@@ -7560,3 +7560,12 @@ Build a standalone Windows x64 diagnostic executable against the exact SDL 3.4.1
 - **Correction:** the 2026-12-20 trace of Resource-1 writes to G+0x1536 relates to record5 on the separate script path. It must not be used to infer current-case record0 cursor state.
 - **Derived:** 81 glyph packets in the four-row case reuse 11 slots; the 82-glyph three-row reference seed is not an exact proxy for the user's text. Exact user row text/token count remains an input gap.
 - **No game patch or resource changes.** Continue from record0 and preserve the broader 0x800205A8–0x8002077C analysis boundary.
+
+
+## 2026-12-20 — Overlay-validation integration synchronized with current main
+
+- **Implemented on the draft PR branch, not yet merged:** root CMake now invokes the pinned overlay-cache correction before PSXRecomp runtime CMake; the helper verifies exact PSXRecomp HEAD and decompressed patch SHA-256, rejects overlapping tracked edits, validates patch paths, and verifies idempotence.
+- The implementation was previously exercised successfully by Actions run 50543916474: seven applicator tests, exact recursive PSXRecomp pin, CMake-driven first apply, repeat-apply checks, patch diff check, standalone runtime configure, six production-linked regression tests and standalone runtime link all passed.
+- The PR branch had diverged from main after later Resource120 and generated-C evidence commits. It has now been synchronized while preserving both histories and current main's root CMake settings. A new CI run against the refreshed PR head remains the required next gate.
+- **Not yet verified:** full EsVb generated-C root configure/build with private local inputs, Windows game executable rebuild after the correction, physical Windows launch, disc boot or gameplay. Do not equate standalone PSXRecomp runtime success with game-level overlay-cache validation.
+- Exact dependency pins and patch digest remain documented in `docs/OVERLAY_VALIDATION_RUNTIME_PATCH_2026-12-20.md`; no change to the PSXRecomp gitlink.
