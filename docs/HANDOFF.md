@@ -11806,3 +11806,12 @@ No game code, executable, overlay, EPICA, Resource120, translation, font, textur
 - Important distinction: upstream `test_raw_ram_writers.py` is a kernel-bless raw-write inventory; it does not assert overlay watcher notifications. It cannot be used as proof that static overlay CRC cache is fully invalidated.
 - `psx_mod_write_code_word` has no in-tree caller at the pinned revision; its executable-range marker is not a substitute for overlay code-write notification. In active render-pass mode its underlying host write takes the raw render-pass branch.
 - **Next:** turn the three confirmed issues (same-process boot reset, active render-pass code-range writes, CoSim raw injection) into source-level regression tests and evaluate the smallest safe runtime API boundary. Do not patch external PSXRecomp without creating a reproducible local fork/patch; keep fallback enabled.
+
+## 2026-12-19 — Unified overlay write-observer correction plan
+
+- Confirmed all three `psx_write_word/half/byte` wrappers take the same active-render-pass early return before the ordinary RAM watcher. Thus neither `psx_write_byte` nor `psx_host_write_byte` is a universal fix for CoSim injection.
+- CoSim applies its pending XOR from `cosim_state_hash`, called at an instruction-count guest-retirement checkpoint. That may occur with render-pass mode active.
+- Candidate correction: make overlay RAM-write notification an explicit public observer; call it from the real normal store path, from the RAM branch of render_pass_plan via an optional callback, and explicitly before CoSim's direct XOR. Preserve CoSim hash and kernel-bless side effects.
+- Candidate reset correction: invalidate static matcher cache + dynamic validation memos after `dirty_ram_reset_for_boot` resets pagegen/watch state, using a neutrally named helper shared with savestate restore.
+- Regression plan is recorded in `docs/EPICA_OVERLAY_LOAD_ROOTS_2026-12-19.md`: extend production `static_match_cache_test`, `render_pass_plan_test`, add CoSim active-pass injection test, and assert boot reset ordering. Existing raw-RAM test covers kernel-bless only.
+- **Not done:** no upstream pinned-source patch applied or full runtime build. A patch must be implemented in a reproducible worktree/fork and tests run before changing the submodule pin. Continue to keep interpreter fallback enabled.

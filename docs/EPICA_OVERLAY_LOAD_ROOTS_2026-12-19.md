@@ -442,3 +442,32 @@ Pinned references:
 - [memory.c: host write helpers](https://github.com/RetroPortingToolKit/psxrecomp/blob/b55dd44151ba76cc5c2d8ba8ee32cec34e527300/runtime/src/memory.c#L3018-L3033)
 - [text_xlate.cpp: raw data writer and patch call sites](https://github.com/RetroPortingToolKit/psxrecomp/blob/b55dd44151ba76cc5c2d8ba8ee32cec34e527300/runtime/src/text_xlate.cpp#L52-L67)
 - [test_raw_ram_writers.py: kernel-bless-only raw-write policy](https://github.com/RetroPortingToolKit/psxrecomp/blob/b55dd44151ba76cc5c2d8ba8ee32cec34e527300/runtime/tests/test_raw_ram_writers.py#L1-L18)
+
+### Exact write-wrapper behavior and corrected CoSim remedy
+
+The active-render-pass early return is present in all three guest-store widths, not only word stores:
+
+- `psx_write_word`: `memory.c:2308-2312`
+- `psx_write_half`: `memory.c:2525-2528`
+- `psx_write_byte`: `memory.c:3002-3006`
+
+Each branches to `render_pass_store` when `g_psx_render_pass_active` is set, before its normal raw-store implementation reaches `overlay_watch_note_write`. `psx_host_write_byte` merely calls `psx_write_byte`, so it has the same limitation.
+
+**Correction to the earlier CoSim fix suggestion:** routing the injection through `psx_write_byte` or `psx_host_write_byte` would fix the normal path but is not sufficient for the CoSim checkpoint if it runs inside an active render pass. `cosim_record_checkpoint()` calls `cosim_state_hash()` at an instruction-count retirement boundary (`cosim.c:82-95`); the injection is applied there. A generic explicit overlay RAM-write observer is needed so the notification cannot be intercepted by render-pass sandboxing.
+
+**Unified candidate patch design (not yet applied to the pinned submodule):**
+
+1. Extract the current `overlay_watch_note_write(phys,size)` logic from `memory.c` into a public memory/overlay observer API. Preserve all its effects: watched-page generation increment, negative-candidate epoch invalidation, and active-native-entry write check. Keep its page-watch check so unrelated RAM-data writes are cheap.
+2. Add an optional RAM-write observer callback to `RenderPassStoreTarget` in both runtime and overlay-toolchain copies of `render_pass_plan.h`. `memory.c::render_pass_store()` supplies the observer. `render_pass_store_to()` invokes it immediately before each actual guest-RAM write (after address folding/range validation), not for scratchpad/MMIO/cache-only writes. This covers word, halfword and byte writes intercepted by the active render pass.
+3. In the CoSim injection path, call the public observer explicitly before the direct XOR mutation, while retaining `cosim_note_ram_write` for CoSim hash dirtiness and `psx_kernel_bless_note_range` for kernel-bless bookkeeping. Do not route through `psx_write_byte` as the only invalidation mechanism.
+4. After `dirty_ram_reset_for_boot()` clears page watches and page generations, invalidate loader validation memos and the static CRC cache. Prefer a neutral helper name such as `overlay_loader_invalidate_validation_cache()`; the current `overlay_loader_resync_validation_after_restore()` name is restore-specific even though its body only invalidates host-side validation state. Use the same neutral helper from savestate restore.
+
+**Regression test plan around existing upstream targets:**
+
+- Extend `static_match_cache_test` (already links production `overlay_loader.c`) with: warm a positive gen-0 match; replace RAM and reset generation/watch state to zero; prove the old cache would be stale; invoke the neutral invalidator; prove the matcher rehashes and returns the new byte-derived result. Keep the existing saturation/eviction test.
+- Extend `render_pass_plan_test` with a `RenderPassStoreTarget` observer spy. Verify RAM writes (word/half/byte widths) notify the physical folded address before bytes change, while scratchpad/MMIO/cache-isolated/dropped writes do not.
+- Add a CoSim injection regression that asserts the explicit observer runs before XOR and CoSim dirty-page notification still occurs. Exercise it with active render-pass mode in the fixture; a call to `psx_write_byte` alone must not satisfy the test.
+- Keep `test_raw_ram_writers.py` separate: it protects kernel-bless notifications, not the overlay AOT matcher.
+- Add a source/lifecycle regression asserting the boot reset invalidator runs after `dirty_ram_reset_for_boot()` has reset the page-generation state.
+
+**Important:** this is a source-derived patch design and test plan, not an applied or compiled upstream fix. No pinned runtime files have been modified. Interpreter fallback remains required until the production runtime tests pass.
