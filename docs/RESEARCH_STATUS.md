@@ -7018,3 +7018,13 @@ No game code or assets changed. This checkpoint is documentation-only; prior dat
 - **Conclusion:** ring wrap replaces both the old glyph's position record and bitmap tile. The new row3/row4 glyph appears at its later pen coordinates using the reused slot; the old row2 symbol disappears because its draw record and texture cell have been reassigned, not because of alpha fade or direct erase.
 - Exact user-test lost-glyph count remains dependent on unavailable four-row text; use formula/range only.
 - No game files/assets/code changed; docs only.
+
+
+## 2026-12-19 — Screenshot inventory confirms only the old three-row index-2 reference
+
+- Visually inspected saved screenshot images and the two screenshot archives in Library.
+- Screenshot_5.webp and Screenshot_14.webp show the old three-row/two-break index-2 text (speaker plus two dialogue rows), not the user-reported four-row/three-break test.
+- Screenshot_23.webp shows a separate two-row dialogue with overlaid glyphs; it does not depict the target block2 line sequence or the row3-to-row4 transition.
+- Screenshot_13/21/22 are glyph/sample-sheet previews; Screenshot_.zip contains menu shots; Screenshot_20.zip contains a pixel-glyph close-up. None supplies the exact four-row text or runtime sequence.
+- **Conclusion:** the exact tested per-line lengths remain unavailable. Do not assign the archived three-row text or 81-token example to the user's test; continue to use L2/L3 formulas and corpus-based bounds only.
+- No game files/assets/code changed; docs only.
