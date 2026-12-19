@@ -12096,3 +12096,11 @@ Detailed evidence and exact limits: `docs/MOD_SYSTEM_BUILD_2026-12-19.md`.
 - The standalone pinned runtime configured successfully, all six production-linked regression targets built and CTest passed 6/6, and the standalone `psx-runtime` target linked successfully.
 - Logs artifact: `17336372210`; pinned libwebp source artifact: `17336401649`.
 - This run validates the synchronized integration on the current PR head. It does **not** constitute the EsVb generated-game-C root build, a Windows executable rebuild, or a gameplay/boot test. PR #2 remains draft pending the full product target validation.
+
+
+## 2026-12-20 — Root-build prerequisite audit after overlay CI pass
+
+- Recovered source-export artifact 17319557052; ZIP SHA-256 `9b78f3164c411fde37960f43681c4483c9134c0fe19f93245e268448ed127f05` matches the earlier recorded artifact. Its PSXRecomp source snapshot includes 3,946 files and the five previously recorded critical source blobs match the exact pinned revision.
+- Recovered LLVM-MinGW artifact 17310055600; ZIP SHA-256 `1f552e0854992fb50b8e9402d1b4fd96cfc264808ae828bac9ab4d6cdcd215f9` matches the Windows build record. Toolchain metadata identifies Nightly 2026-12-19, LLVM commit `3a4d2c195d1cb0c2c0096103ac5f68f42cdc1b3f`, and mingw-w64 commit `d3ebccee8801867aaeb0fe8c0e813945392718e1`; the x86-64 Windows compiler wrappers are present.
+- **Local root-build blocker:** the source artifact is a file export, not a recursive Git checkout. It has no root `.gitmodules`, no PSXRecomp `.git` metadata, no `recomp-ui` checkout, and its nested `psxrecomp/lib/retcomm-rbengine` directory is empty. The integrated patch applicator intentionally requires a real Git checkout at the exact pin; the full-feature build also requires the exact UI and Rewind submodules.
+- Do not bypass these prerequisites by disabling UI/Rewind or weakening the revision guard. The exact recursive checkout, patch application, six runtime tests and standalone runtime link are already proven by run 50553574805; the missing gate is the full EsVb root build with private generated C.
