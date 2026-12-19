@@ -11782,3 +11782,10 @@ No game code, executable, overlay, EPICA, Resource120, translation, font, textur
 - Added a local harness control for watched guest code write → raw byte restore → CRC rehash. GCC O2 and ASan/UBSan PASS. Harness remains local; generated code/binaries not committed.
 - **Audit status:** render-pass and shadow-diff rollback paths classified safe for ordinary CPU guest stores. Full savestate restore explicitly invalidates all overlay validation. memory_init same-process reset remains a confirmed stale-cache lifecycle defect; CoSim raw XOR remains a specific unobserved writer.
 - **Next:** investigate the narrowest source correction for reinitialization and CoSim injection without conflating kernel-bless notifications with overlay page watches; validate the correction in the focused harness and against the pinned source contract.
+
+## 2026-12-19 — Upstream correction points ready for integration
+
+- Candidate boot-reset fix: invoke the existing overlay_loader_resync_validation_after_restore() immediately after dirty_ram_reset_for_boot() clears RAM page-watch state. The helper clears dynamic candidate memos and static AOT match caches and does not run the broader text-guard/kernel restore path.
+- Candidate CoSim fix: route the injected byte through psx_write_byte to get the overlay watcher and CoSim hash hook; keep the kernel-bless note unless independently shown redundant.
+- Harness validates: cache clear at RAM reset restores correct variant selection; observed store plus raw snapshot restore preserves generation and rehashes; unobserved raw XOR reproduces stale cache. No changes were made to the pinned external submodule itself.
+- **Next:** decide/integrate the pinned-submodule patch in a controlled way, then build/link the full runtime and run the same live-RAM test against the actual memory.c and overlay_loader.c instead of transcriptions. Preserve interpreter fallback until that passes.

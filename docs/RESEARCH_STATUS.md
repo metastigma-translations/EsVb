@@ -7273,3 +7273,9 @@ No game code or assets changed. This checkpoint is documentation-only; prior dat
 - **Confirmed:** render-pass RAM rollback and overlay shadow-diff RAM restores use raw memcpy, but neither resets or decrements page generations. The interpreter/native guest store passes before those restores use the configured CPU write callbacks.
 - **Harness control PASS:** changed a watched code byte via the watched-store path, restored its original byte via raw memcpy, and verified the generation remained incremented and the live matcher rehashed the restored range. O2 and ASan/UBSan both pass.
 - **Classification:** these specific rollback copies do not independently stale the static match cache for ordinary CPU guest stores. The CoSim direct raw XOR injection and same-process memory_init page-generation reset remain separate confirmed bypasses.
+
+## 2026-12-19 — Narrow upstream correction identified
+
+- For the rematch reset, reuse the existing validation invalidator immediately after dirty_ram_reset_for_boot() resets watcher/page generations. It clears both dynamic-candidate validation epochs and static AOT matcher cache without invoking the savestate text-guard/kernel-bless resync path.
+- For CoSim injection, route the changed byte through psx_write_byte so overlay page-watch and CoSim hash dirtiness both run. The existing byte-store path calls cosim_note_ram_write under PSX_COSIM; avoid duplicate notification. Preserve the facility's separate kernel-bless note unless source/test confirms it is redundant.
+- These are correction points for the pinned submodule, not yet applied to that external source tree. The local harness has behaviorally modelled both controls; full runtime compilation remains outstanding.

@@ -388,3 +388,18 @@ Pinned references:
 - [render_pass.c: snapshot and bulk rollback](https://github.com/RetroPortingToolKit/psxrecomp/blob/b55dd44151ba76cc5c2d8ba8ee32cec34e527300/runtime/src/render_pass.c#L648-L715)
 - [overlay_loader.c: interpreter/native shadow passes and restores](https://github.com/RetroPortingToolKit/psxrecomp/blob/b55dd44151ba76cc5c2d8ba8ee32cec34e527300/runtime/src/overlay_loader.c#L4958-L5010)
 - [overlay_loader.c: authoritative interpreter-state restore](https://github.com/RetroPortingToolKit/psxrecomp/blob/b55dd44151ba76cc5c2d8ba8ee32cec34e527300/runtime/src/overlay_loader.c#L5099-L5105)
+
+### Narrow correction points identified and behaviorally modelled
+
+The two confirmed bypasses have separate, narrowly scoped remedies:
+
+1. **RAM boot/rematch reset:** after dirty_ram_reset_for_boot() has cleared overlay_watch_bitmap and reset overlay_page_gen, call overlay_loader_resync_validation_after_restore(). This existing loader routine only invalidates dynamic candidate validation epochs and, when PSX_HAS_OVERLAY_DISPATCH is enabled, clears s_static_match_cache and s_static_match_victim. Unlike overlay_watch_invalidate_after_ram_restore(), it does not invoke text-guard or kernel-bless resynchronization, so it avoids treating the just-zeroed boot RAM as a savestate image. Generalize its comment to say the caller has reset or advanced page generations, rather than only "bumped after restore".
+2. **CoSim raw injection:** replace the raw XOR store in cosim_state.c with psx_write_byte(phys, (uint8_t)(ram[phys] ^ xor)), while retaining the kernel-bless range note if still required by that facility. The pinned psx_write_byte RAM path calls overlay_watch_note_write and, under PSX_COSIM, cosim_note_ram_write itself. Do not call the CoSim dirty-page notifier twice.
+
+**Behavioral controls already passed:** the local harness's explicit static-cache/victim clear after the simulated RAM reset restores correct Resource-1 dispatch; its watched-byte mutation followed by snapshot memcpy restore preserves the generation and forces a rehash; its CoSim-like direct XOR reproduces a stale result, whereas the same mutation followed by the watched-store notification invalidates it. This validates the decision logic, not the complete source patch or full runtime build.
+
+Pinned references:
+- [memory.c: boot reset hook point](https://github.com/RetroPortingToolKit/psxrecomp/blob/b55dd44151ba76cc5c2d8ba8ee32cec34e527300/runtime/src/memory.c#L1150-L1161)
+- [overlay_loader.c: reusable candidate/static-cache invalidator](https://github.com/RetroPortingToolKit/psxrecomp/blob/b55dd44151ba76cc5c2d8ba8ee32cec34e527300/runtime/src/overlay_loader.c#L3460-L3474)
+- [memory.c: psx_write_byte side effects, overlay and CoSim hooks](https://github.com/RetroPortingToolKit/psxrecomp/blob/b55dd44151ba76cc5c2d8ba8ee32cec34e527300/runtime/src/memory.c#L3045-L3060)
+- [cosim_state.c: raw injected write to be routed through psx_write_byte](https://github.com/RetroPortingToolKit/psxrecomp/blob/b55dd44151ba76cc5c2d8ba8ee32cec34e527300/runtime/src/cosim_state.c#L155-L165)
