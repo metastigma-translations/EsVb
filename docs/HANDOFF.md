@@ -12053,3 +12053,13 @@ Detailed evidence and exact limits: `docs/MOD_SYSTEM_BUILD_2026-12-19.md`.
 - Artifact snapshot contains no EsVb game-generated C. Its generated/ folder only includes framework OpenBIOS C. Therefore generated game shards and overlay C must be reproduced from the original inputs.
 - Recompiler Release configure succeeded. Recompiler build was still running at checkpoint time; no generated game C or EsVb root link claimed yet.
 - Detailed evidence: docs/GENERATED_GAME_CODE_REBUILD_2026-12-20.md.
+
+
+## 2026-12-20 — Recompiler and complete game-C generation reproduced
+
+- Built exact-pin PSXRecomp recompiler targets `psxrecomp-game`, `psxrecomp-bios`, and `psxrecomp-toml` successfully; codegen hash `68ad6057`.
+- Regenerated main `SLPS_014.65`: 1,316 functions, 32,866 basic blocks, 1,023 loops, 37 full-C shards / 1,373,397 C lines, dispatcher and ranges manifest.
+- Regenerated all four EPICA variants with pinned `compile_overlays.py --static`: 4 built, 0 skipped, 0 failed; 18,058 exact function identities; 17 static roots with per-image counts [6,2,2,7]; dispatcher + four split C units.
+- Both main EXE generation and overlay pipeline exited 0. No generated game C or original proprietary inputs are committed.
+- **Next:** use the exact pinned runtime (with the independently tested overlay-cache correction) to compile/link the generated main shards and all four static overlays into a fresh EsVb root target. The build-input source snapshot lacks the recomp-ui checkout and the present local build is not yet a full Windows/UI/Rewind package.
+- Detailed command/output evidence: `docs/GENERATED_GAME_CODE_REBUILD_2026-12-20.md`.

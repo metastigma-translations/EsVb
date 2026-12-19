@@ -7535,3 +7535,12 @@ Build a standalone Windows x64 diagnostic executable against the exact SDL 3.4.1
 - The artifact does not include EsVb-generated game C; only OpenBIOS C is present in its generated/ directory.
 - PSXRecomp Release recompiler configure passed; compile is in progress. Generation of game C and a root EsVb link remain pending.
 - See docs/GENERATED_GAME_CODE_REBUILD_2026-12-20.md.
+
+
+## 2026-12-20 — Game-specific C regenerated from the original binary inputs
+
+- Exact-pin PSXRecomp recompiler targets built successfully; codegen hash 68ad6057.
+- Main executable generation PASS: 1,316 functions, 32,866 basic blocks, 1,023 loops, 37 shards / 1,373,397 lines, dispatcher + ranges manifest.
+- EPICA static pipeline PASS: all four code images built; 18,058 exact identities; 17 static-discovery roots [6,2,2,7]; dispatcher plus four translation units; zero failed/skipped images.
+- This is actual game-specific generated C, not merely a PSXRecomp shell build. The fresh root runtime compile/link has not yet been completed and no gameplay is claimed.
+- Local proprietary inputs/generated C remain uncommitted. Detailed evidence: docs/GENERATED_GAME_CODE_REBUILD_2026-12-20.md.

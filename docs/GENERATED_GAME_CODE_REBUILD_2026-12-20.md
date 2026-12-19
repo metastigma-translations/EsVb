@@ -55,3 +55,26 @@ Next steps:
 5. Keep the final Windows/gameplay validation boundary explicit; a complete sector-accurate disc image is still required for gameplay boot.
 
 No game input, translation, font bitmap, texture, original executable, or EPICA payload was modified.
+
+
+## 2026-12-20 — Main EXE and all four EPICA variants regenerated from original inputs
+
+### Recompiler build
+- The pinned PSXRecomp recompiler targets `psxrecomp-game`, `psxrecomp-bios`, and `psxrecomp-toml` built successfully from the recovered exact-pin source checkout (Release/Ninja, GCC).
+- Recompiler codegen hash: `68ad6057`.
+
+### Main executable translation
+- Ran `psxrecomp/recompiler/build/psxrecomp-game --config game.toml --project-root psxrecomp` against original `inputs/SLPS_014.65`.
+- **Confirmed:** 1,316 functions, 32,866 basic blocks, 1,023 loops, 1,373,397 lines of C.
+- **Confirmed:** 37 `SLPS_014.65_full_NN.c` shards, shared decls header, 1,316-entry dispatcher, and the `SLPS_014.65_full.ranges` code-range manifest were emitted.
+- Command exit code: 0.
+
+### Four fixed-base EPICA code images
+- Recreated the four-record v3 capture input with `tools/port/prepare_epica_overlay_captures.py` from the exact-hash original EXE/EPICA payloads.
+- Ran the pinned `psxrecomp/tools/compile_overlays.py --static` pipeline on all four images at guest base `0x8006BDB8`.
+- **PASS:** 4 built, 0 skipped, 0 failed; 18,058 exact function identities; 17 static-discovery roots [6, 2, 2, 7]; 17,534 static universal CPS resume wrappers; no unsupported instruction TODOs or unknown/bad targets reported for the per-image recompile summaries.
+- **Confirmed output:** `generated/overlays/overlays_static.c` dispatcher plus four split C translation units `overlays_static_0000.c` through `overlays_static_0003.c`.
+- Overlay pipeline exit code: 0.
+
+### Important boundary
+These results regenerate game-specific C from original binary inputs; they do not prove the generated units are linked into a fresh root game executable. That is the next step. The private generated C and proprietary original inputs remain local-only and are not committed.
