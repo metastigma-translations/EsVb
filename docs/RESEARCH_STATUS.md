@@ -7138,3 +7138,13 @@ No game code or assets changed. This checkpoint is documentation-only; prior dat
 - Confirmed Boot 0x80013088 calls 0x800421C0 with callback 0x80013AE4 and subslot index4; 0x80042984 stores it in 0x80062EC4[4]. Fanout 0x80042918 increments 0x80062EE4 and calls all non-null subslots. Queue-A pump 0x80013AE4 dispatches table 0x800639E0 and increments 0x8005354C.
 - **Open:** the base EXE has no separate direct reader of top-level table 0x80061E20 after its setter, so the exact BIOS/interrupt/overlay caller that invokes slot0 and fanout 0x80042918 remains unproven. Registration and VBlank association are confirmed; do not state the final ISR call chain yet.
 - Next: trace external/BIOS callback invocation for 0x80061E20[0], inspect the two priority-chain handler bodies (0x8003FECC first, 0x8003FE64 conditional second), and map the dynamic users of root-counter slots 4–6.
+
+
+## 2026-12-19 — Fixed-base EPICA code overlays made reproducible
+
+- Verified EPICA.BIN directory: 768 little-endian {offset,size} slots, 702 nonzero payloads, one zero-size terminal entry (ID702 at 0x02BFC000), 65 empty slots. All nonzero payload ranges are in-bounds and non-overlapping.
+- Resources 0–3 are four distinct code images mapped at 0x8006BDB8. Added tools/port/extract_epica_overlays.py with whole-archive identity gate, directory/range validation, per-resource offset/size/SHA checks, local-only extraction and JSON manifest. Local run extracted all four; every output hash matches the reference. The source archive and output blobs remain local/untracked under inputs/.
+- Added five extractor tests covering directory parsing, valid terminal/empty records, directory overlap, out-of-bounds payload, overlapping payloads and archive identity rejection; all five pass.
+- Aligned-word JAL census (candidate inventory, not reachability proof): Resource0 1,613 JAL / 312 unique targets / 404 intra-image / 1,189 boot-EXE / 20 other; Resource1 1,993 / 319 / 715 / 1,258 / 20; Resource2 757 / 183 / 94 / 483 / 180; Resource3 1,254 / 247 / 399 / 849 / 6.
+- Confirmed seven direct overlay calls to main-EXE selector 0x800212D0: five in Resource1 (+0x03EAC, +0x18248, +0x18304, +0x19BDC, +0x19D28) and two in Resource3 (+0x09BE4, +0x0F1AC). Resource3 +0x09BE4 passes A0=lh(0x94(sp)), A1=0 after an alternate setup/wait path; the other six pass A1=1. Exact per-site instruction context is recorded in docs/EPICA_OVERLAY_INPUTS_2026-12-19.md.
+- Next: reconstruct each overlay's callable entry roots from loader descriptors and same-image JAL evidence, then feed only identity-scoped roots into PSXRecomp overlay compilation. Keep same-base variants separate; unresolved code remains eligible for runtime capture/interpreter fallback.
