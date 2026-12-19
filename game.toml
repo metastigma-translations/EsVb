@@ -30,6 +30,10 @@ renderer = "opengl"
 aspect_ratio = "4:3"
 
 [controller]
-# Release build starts with Player 1 assigned to the first SDL GameController.
-# User settings / launcher can still choose another source.
-p1_device = "gamepad"
+# The original EsVb pad protocol is digital-only. Lock all PSX ports to digital
+# so saved launcher settings cannot switch the game to unsupported DualShock mode.
+default_mode = "digital"
+lock_mode = true
+# Probe logs: only this XInput endpoint emitted live input. The first enumerated
+# Xbox-compatible endpoint was silent, so do not use the generic first-pad selector.
+p1_device = "03007ba65e0400008e02000004017801"
