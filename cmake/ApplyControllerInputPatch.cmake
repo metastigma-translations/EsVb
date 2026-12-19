@@ -89,6 +89,28 @@ if(NOT _runtime_source MATCHES "SDL_GameControllerOpen failed for slot")
     string(REPLACE "${_old_open_end}" "${_new_open_end}" _runtime_source "${_runtime_source}")
 endif()
 
+set(_old_startup [=[
+    refresh_player_devices();  /* open SDL handles to match the player config */
+]=])
+set(_new_startup [=[
+    refresh_player_devices();  /* open SDL handles to match the player config */
+    for (int s = 0; s < PSX_MAX_PLAYERS; ++s) {
+        const PlayerInput& input = g_players[s];
+        std::fprintf(stdout,
+            "psxrecomp runtime: Player %d source kind=%d GUID=%s preferred_instance=%d "
+            "opened=%s live_instance=%d\\n",
+            s + 1, input.kind, input.guid[0] ? input.guid : "(auto)",
+            (int)input.preferred_instance, input.handle ? "yes" : "no",
+            (int)input.instance);
+    }
+]=])
+if(NOT _runtime_source MATCHES "Player %d source kind=")
+    string(FIND "${_runtime_source}" "${_old_startup}" _startup_pos)
+    if(_startup_pos EQUAL -1)
+        message(FATAL_ERROR "Controller patch refused: P1 startup log anchor was not found")
+    endif()
+    string(REPLACE "${_old_startup}" "${_new_startup}" _runtime_source "${_runtime_source}")
+endif()
 if(NOT "${_runtime_source}" STREQUAL "${_runtime_source_original}")
     file(WRITE "${_runtime_main}" "${_runtime_source}")
     message(STATUS "Applied EsVb Flydigi XInput routing and controller diagnostics to pinned PSXRecomp runtime")

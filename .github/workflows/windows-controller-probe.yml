@@ -30,6 +30,7 @@ jobs:
           if ($source -notmatch 'SDL_JOYSTICK_HIDAPI_FLYDIGI", "0"') { throw "Flydigi XInput override missing" }
           if ($source -notmatch 'gamepad_candidates') { throw "SDL device diagnostics missing" }
           if ($source -notmatch 'SDL_GameControllerOpen failed for slot') { throw "Open failure diagnostic missing" }
+          if ($source -notmatch "Player %d source kind=") { throw "P1 resolved assignment diagnostic missing" }
           Write-Host "Pinned PSXRecomp source patch verified"
       - name: Configure pinned SDL 3.4.10 and probe
         run: cmake -S tools/controller-probe -B build/controller-probe -G Ninja -DCMAKE_BUILD_TYPE=Release
