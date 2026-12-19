@@ -7092,3 +7092,15 @@ No game code or assets changed. This checkpoint is documentation-only; prior dat
 - Confirmed 0x8001EDF4 produces an 84-byte glyph tile and a 44-byte child record; source and child cursors advance by 84 and 44 bytes respectively.
 - Confirmed the upload callback uses 3 VRAM words (=12 pixels) width and 14 rows per glyph, exactly 84 bytes at 4 bpp. Runs are split at the 18-slot atlas-row boundary before calling LoadImage (0x80031348).
 - Next: trace which custom text controls create distinct run pairs, and reverse callback 0x80013F88 plus the Queue-B gate at 0x80063ABC.
+
+
+## 2026-12-19 — Correction: dispatcher/pump addresses rechecked against raw instructions
+
+- **Retraction:** the earlier callback note's attribution of 0x80012E94 as the generic dispatcher, 0x80013AE4 as the Queue-A pump, and 0x80012D80 as the Queue-B pump is incorrect. The earlier statement that 0x80012D80 drains Queue B immediately after RefreshTextChildSprites is withdrawn.
+- Confirmed generic dispatcher entry is 0x80012EC0. It checks suppression byte 0x80063AA0, then walks four 12-byte records at the A0 table base and uses state bits 0/1 to call and retain/clear entries.
+- 0x80012E94 is a shared 32-byte-frame exit epilogue: increments 0x80053550, restores RA/S1/S0 from +0x18/+0x14/+0x10, adds 0x20 to SP, returns. It ignores A0.
+- 0x80013AE4 is a NOP entry in the delay slot after JR RA at 0x80013AE0; it falls through to JR RA at 0x80013AE8. The boot setup passes this empty stub through an indirect method-table call; it is not Queue-A dispatch.
+- 0x80012D80 is a tail-cleanup entry reached by 17 direct JAL call sites, including the post-RefreshTextChildSprites call at 0x80019D68. It runs 0x80041ED4 and 0x80042224, then restores a 48-byte frame. It does not dispatch Queue B.
+- A separate function begins at 0x80012DAC. It polls 0x80041F10/0x8003109C, uses transient halfword 0x80063ABC, may call 0x800345F0, and exits through 0x80012E94. The Queue-B base written into A0 in its delay slot is ignored by that epilogue.
+- Queue registration facts remain intact: 0x8001EB2C registers UploadGlyphAtlasRanges (0x8001EBDC) into Queue B with a descriptor argument and state 1. The dispatcher caller/path remains **Open**; a static scan found no direct JAL, jump, branch or in-image materialized address to 0x80012EC0.
+- Next: trace the indirect method-table at 0x80062E84/0x80062EA4 and IRQ/backend call paths, then find the actual caller of 0x80012EC0 before claiming the glyph callback is drained.

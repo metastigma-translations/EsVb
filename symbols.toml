@@ -97,10 +97,18 @@ note = "Returns guest $sp in V0 in the JR delay slot; BootInitialization stores 
 
 [[func]]
 pc = 0x80012E94
-name = "DispatchCallbackQueue"
+name = "Shared32ByteFrameExit"
 emit = false
 status = "confirmed"
-note = "Walks four 12-byte entries at 0x800639E0; tests state bits, calls active callbacks, and clears nonpersistent entries."
+note = "Shared epilogue for a 32-byte frame: increments 0x80053550, restores RA/S1/S0 from +0x18/+0x14/+0x10, advances SP by 0x20, and returns. It does not inspect A0 or dispatch a callback table."
+
+[[func]]
+pc = 0x80012EC0
+name = "DispatchFourEntryCallbackQueue"
+emit = false
+status = "confirmed"
+note = "Generic dispatcher: if byte 0x80063AA0 is zero, walks four 12-byte records at the A0 table base; state bit0 invokes callback with arg, bit1 retains the record."
+
 
 [[func]]
 pc = 0x80012F1C
@@ -154,10 +162,18 @@ note = "Called from BootEntry after InitHeap; performs ordered machine, callback
 
 [[func]]
 pc = 0x80012D80
-name = "UpdateCycleAndQueueBPump"
+name = "RefreshTailFrameExit"
+emit = false
+status = "inferred"
+note = "Entry used by 17 direct JAL callers, including the path after RefreshTextChildSprites. Executes 0x80041ED4 and 0x80042224 then restores a 48-byte frame; it does not dispatch the callback queues."
+
+[[func]]
+pc = 0x80012DAC
+name = "UpdateSelectorWaitGate"
 emit = false
 status = "guessed"
-note = "Has 17 direct JAL callers; samples the 0x80061Dxx hardware path and conditionally dispatches the Queue-B table at 0x80063A10 through 0x80012E94. Frequently called immediately after RefreshTextChildSprites."
+note = "Separate routine beginning at 0x80012DAC. Samples 0x80041F10/0x8003109C, uses transient halfword 0x80063ABC, may call 0x800345F0, and exits through Shared32ByteFrameExit. Its higher-level role and callers remain open."
+
 
 
 
