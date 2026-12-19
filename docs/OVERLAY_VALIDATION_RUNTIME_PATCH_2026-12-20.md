@@ -100,3 +100,12 @@ The exact archived patch digest above was previously applied to the exact PSXRec
 - **PASS:** complete standalone pinned runtime CMake configure; six production-linked regression targets built and CTest reports 100% passed (6/6); standalone PSXRecomp psx-runtime links successfully.
 - **Artifact:** CI log bundle artifact ID 17332750570.
 - **Still not verified:** the private EsVb generated-C root target, full-feature Windows game executable after this patch, or an EsVb disc boot/gameplay session. The PR intentionally remains draft until the integrated EsVb target can be rebuilt with local generated C and proprietary input files restored.
+
+
+## 2026-12-20 — Synchronized integration CI result
+
+- **PASS:** Actions run 50553574805 on synchronized PR head `66d193f807288755d4ed4f5e9dad62fd91ca5600`.
+- Exact recursive PSXRecomp pin passed; seven applicator tests passed; real archived patch was applied through EsVb's CMake hook; subsequent invocations detected the already-applied patch; `git diff --check` passed.
+- Standalone pinned runtime CMake configure passed; the six production-linked regression targets built and passed CTest 6/6; standalone `psx-runtime` linked successfully.
+- CI artifacts: log bundle `17336372210`; pinned libwebp archive `17336401649`.
+- **Validation boundary unchanged:** this does not build EsVb's private generated-C root target or Windows game executable and does not prove game boot/gameplay. Next gate is the full EsVb target with local generated C and proprietary inputs restored.
