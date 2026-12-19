@@ -11815,3 +11815,11 @@ No game code, executable, overlay, EPICA, Resource120, translation, font, textur
 - Candidate reset correction: invalidate static matcher cache + dynamic validation memos after `dirty_ram_reset_for_boot` resets pagegen/watch state, using a neutrally named helper shared with savestate restore.
 - Regression plan is recorded in `docs/EPICA_OVERLAY_LOAD_ROOTS_2026-12-19.md`: extend production `static_match_cache_test`, `render_pass_plan_test`, add CoSim active-pass injection test, and assert boot reset ordering. Existing raw-RAM test covers kernel-bless only.
 - **Not done:** no upstream pinned-source patch applied or full runtime build. A patch must be implemented in a reproducible worktree/fork and tests run before changing the submodule pin. Continue to keep interpreter fallback enabled.
+
+## 2026-12-19 — Latest upstream comparison and minimal patch boundary
+
+- Compared current upstream `master` `e59d6f7aceec6c230de94621d59306772884b955` against EsVb's pinned `b55dd44151ba76cc5c2d8ba8ee32cec34e527300`. Master still has the same unhandled boot pagegen reset, active render-pass store bypass, and raw CoSim injection. No fix is available to cherry-pick.
+- Span code executes its own range in the interpreter, but calls leaving the range use `psx_dispatch_call`; mixed interpreter→compiled dispatch is supported and the static overlay tier is in `dirty_ram_dispatch_inner`. Therefore native overlay execution during a pass is possible, though an EsVb write to exact AOT code bytes is not evidenced.
+- Simplified render-pass hook integration: only `memory.c::render_pass_store()` is a production caller of `render_pass_store_to`; inject the validation observer there for RAM-only, non-IsC writes after the mod-store early return. No RenderPassStoreTarget ABI/callback addition needed.
+- CoSim requires the same public observer explicitly before XOR because `psx_write_byte` would take the active-pass bypass. Boot reset must clear the static matcher cache separately.
+- **Next:** create a reproducible worktree patch against the pinned external source, update the existing tests (`static_match_cache_test`, `test_render_pass_guards.py`, CoSim raw-write policy) and run them before moving the submodule. Keep current runtime fallback.

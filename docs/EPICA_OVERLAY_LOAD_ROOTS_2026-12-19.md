@@ -471,3 +471,34 @@ Each branches to `render_pass_store` when `g_psx_render_pass_active` is set, bef
 - Add a source/lifecycle regression asserting the boot reset invalidator runs after `dirty_ram_reset_for_boot()` has reset the page-generation state.
 
 **Important:** this is a source-derived patch design and test plan, not an applied or compiled upstream fix. No pinned runtime files have been modified. Interpreter fallback remains required until the production runtime tests pass.
+
+### Current upstream master comparison and span-to-compiled dispatch proof
+
+Current upstream `master` was checked at `e59d6f7aceec6c230de94621d59306772884b955` (2026-12-19), after confirming the EsVb submodule remains pinned at `b55dd44151ba76cc5c2d8ba8ee32cec34e527300`. The current master retains the same three relevant behaviors:
+
+- `memory.c::dirty_ram_reset_for_boot()` still clears overlay watch bits/page generations without invalidating the static matcher cache; the loader's restore validator remains a separate function.
+- `psx_write_word`, `psx_write_half`, and `psx_write_byte` still early-return to `render_pass_store` while a render pass is active, before normal raw-store watcher calls.
+- `cosim_state.c` still mutates `ram[s_inj_ram_phys]` directly with XOR and records CoSim dirtiness/kernel bless, but not overlay page generation.
+- `test_render_pass_guards.py` explicitly asserts that active-pass word/half/byte writes are diverted to `render_pass_store`; `test_raw_ram_writers.py` still verifies only kernel-bless notification. `static_match_cache_test` tests generation changes and cache behavior but has no boot-reset generation-zero case.
+
+Thus no already-landed upstream fix can be copied into EsVb as of the checked upstream HEAD. No submodule update is recommended until a targeted patch passes its runtime tests.
+
+The render-pass AOT risk is a possible execution path, not a proven EsVb gameplay occurrence:
+
+- `psx_mod_run_guest_span()` runs `dirty_ram_run_span()`, whose contract forces PCs inside the draw span through the interpreter.
+- When that interpreter encounters a call leaving the forced span, `dirty_ram_run_span()` calls `psx_dispatch_call(cpu, pc, ra)` (current master `dirty_ram_interp.c:3087-3095`). The interpreter describes these as calls that leave the span and use their normal backend.
+- The interpreter's mixed-mode path can enter compiled code; the static overlay AOT tier is part of `dirty_ram_dispatch_inner()` (`dirty_ram_interp.c:3583-3593`). Therefore AOT dispatch can be reached from a call leaving a span while the render pass is active. The stale-cache result still requires an active-pass store to overlap an exact compiled-function byte range and a subsequent dispatch before rollback.
+- The concrete sprite-scene plugin targets actor/camera data and OT/display packet bytes; no evidence currently shows those configured addresses overlap exact generated EsVb function ranges.
+
+**Correction to the candidate patch design:** `render_pass_store_to()` has exactly one production call site at the pinned/current runtime: `memory.c::render_pass_store()`; the other call sites are isolated tests. Therefore adding an observer callback to both `runtime/include/render_pass_plan.h` and `overlay_toolchain/include/render_pass_plan.h` is unnecessary. The narrower integration point is in `memory.c::render_pass_store()`: after the mod-arena early return and after determining IsC/cache isolation, but before `render_pass_store_to()`, fold the guest address with the live RAM geometry and call the overlay observer only for a real guest-RAM target when IsC is not set. This leaves the render-pass plan ABI unchanged and keeps scratchpad/MMIO/cache-isolated/dropped writes out of the RAM observer.
+  
+The CoSim injection still needs an explicit observer call before its raw XOR: routing through `psx_write_byte` is insufficient because that wrapper has the same active-pass early return. The boot-reset cache invalidation remains independent.
+
+Current-upstream source links:
+- [master HEAD](https://github.com/RetroPortingToolKit/psxrecomp/commit/e59d6f7aceec6c230de94621d59306772884b955)
+- [memory.c: boot reset and render-pass write wrappers](https://github.com/RetroPortingToolKit/psxrecomp/blob/e59d6f7aceec6c230de94621d59306772884b955/runtime/src/memory.c)
+- [dirty_ram_interp.c: span call-out and static overlay dispatch tier](https://github.com/RetroPortingToolKit/psxrecomp/blob/e59d6f7aceec6c230de94621d59306772884b955/runtime/src/dirty_ram_interp.c)
+- [cosim_state.c: raw injected write](https://github.com/RetroPortingToolKit/psxrecomp/blob/e59d6f7aceec6c230de94621d59306772884b955/runtime/src/cosim_state.c)
+- [test_render_pass_guards.py](https://github.com/RetroPortingToolKit/psxrecomp/blob/e59d6f7aceec6c230de94621d59306772884b955/runtime/tests/test_render_pass_guards.py)
+- [test_static_match_cache.c](https://github.com/RetroPortingToolKit/psxrecomp/blob/e59d6f7aceec6c230de94621d59306772884b955/runtime/tests/test_static_match_cache.c)
+- [test_raw_ram_writers.py](https://github.com/RetroPortingToolKit/psxrecomp/blob/e59d6f7aceec6c230de94621d59306772884b955/runtime/tests/test_raw_ram_writers.py)
