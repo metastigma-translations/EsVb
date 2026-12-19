@@ -12040,3 +12040,14 @@ Detailed evidence and exact limits: `docs/MOD_SYSTEM_BUILD_2026-12-19.md`.
 - Root cause: the new test import was written with literal backslash-n sequences rather than actual line breaks, causing a Python syntax error. The production applicator and CMake hook were not reached; the submodule remained untouched.
 - Correction: replace the literal escape sequences with real source newlines. The archive-decoding regression test remains in the suite, bringing it to seven tests.
 - State: no runtime test or standalone runtime link was executed in this run. Wait for the next Actions result before claiming validation.
+
+
+## 2026-12-20 — Corrected automatic patch integration validated in EsVb PR CI
+
+- **PASS:** Actions run 50543916474, source commit 6afa45fe72912a4f72d6e35625a616ad5439063c, job 155957697317.
+- **PASS:** recursive EsVb checkout and exact PSXRecomp commit b55dd44151ba76cc5c2d8ba8ee32cec34e527300.
+- **PASS:** 7/7 Python applicator tests, including decoding the actual archived production patch and checking its SHA-256.
+- **PASS:** the same CMake hook used by the root project reports the archived patch applied; two subsequent direct helper invocations report "already applied". The submodule diff passes git diff --check.
+- **PASS:** complete standalone pinned runtime CMake configure; six production-linked regression targets built and CTest reports 100% passed (6/6); standalone PSXRecomp psx-runtime links successfully.
+- **Artifact:** CI log bundle artifact ID 17332750570.
+- **Still not verified:** the private EsVb generated-C root target, full-feature Windows game executable after this patch, or an EsVb disc boot/gameplay session. The PR intentionally remains draft until the integrated EsVb target can be rebuilt with local generated C and proprietary input files restored.
