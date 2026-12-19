@@ -53,5 +53,6 @@ jobs:
             build/controller-probe/esvb_controller_probe.exe
             tools/controller-probe/RUN_XINPUT_MODE.bat
             tools/controller-probe/RUN_FLYDIGI_HIDAPI_MODE.bat
+            tools/controller-probe/README_RU.txt
           if-no-files-found: error
           retention-days: 30

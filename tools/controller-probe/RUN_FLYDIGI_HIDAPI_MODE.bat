@@ -4,7 +4,12 @@ cd /d "%~dp0"
 echo.
 echo EsVb controller probe - Flydigi HIDAPI route
 echo This is the comparison run with the Flydigi HIDAPI driver enabled.
-echo Press controller buttons and move both sticks, then press ESC in the probe window.
+echo Press controller buttons and move the sticks, then press ESC in the probe window.
+echo The full diagnostic will be saved as probe_flydigi.log.
 echo.
-esvb_controller_probe.exe --flydigi-hidapi=1
+esvb_controller_probe.exe --flydigi-hidapi=1 > "%~dp0probe_flydigi.log" 2>&1
+type "%~dp0probe_flydigi.log"
+echo.
+echo Saved: %~dp0probe_flydigi.log
+pause
 endlocal
