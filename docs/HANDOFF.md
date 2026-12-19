@@ -11985,3 +11985,16 @@ No physical receiver input has been observed in this environment. Hardware fix r
 - **Game-specific constraint from the user:** EsVb supports the original digital PS1 pad only. The previous `game.toml` omitted the pad mode, leaving PSXRecomp's default analog mode in effect. PSXRecomp's game config accepts `default_mode = "digital"` and `lock_mode = true`; this pins every player slot to the supported digital pad type even if stale settings request analog.
 - **Config correction committed:** `game.toml` now sets `default_mode = "digital"`, `lock_mode = true`, and P1's preferred device to active endpoint GUID `03007ba65e0400008e02000004017801`. If that exact GUID is absent on another host, PSXRecomp's existing fallback still opens the first available controller.
 - **Remaining runtime verification:** launch the rebuilt EsVb executable and confirm its startup diagnostics show P1 opened with GUID `03007ba65e0400008e02000004017801` / live instance corresponding to `XInput#2`; then test movement and buttons in the game. Do not mark the game input fixed until that test succeeds.
+
+
+## EsVb bundled mods / runtime integration and local build — 2026-12-19
+
+Confirmed the old project root had forcibly disabled `PSX_RECOMP_UI` and `PSX_REWIND`, and did not pass the runtime's `PGXP` target option. This explained why the package catalog was staged but there was no Mods UI, and why PGXP hooks were not active in the previous binary.
+
+Current `main` commit `df7a1cb1c6ad5828bba3e64bbc8de4cfca8fe23a` corrects the root CMake configuration: shared `recomp-ui` is pinned as a root submodule, the UI/Mods/rewind options default ON, PGXP is passed to the game runtime target, and `PRELOADED_MODS_DIR` is declared. Netplay stays OFF for this single-player project. Recursive submodule checkout is required to populate root `recomp-ui` and nested `psxrecomp/lib/retcomm-rbengine`.
+
+Local Linux validation build succeeded: `build/EsVb`, ELF64 x86-64, 86,374,064 bytes, SHA-256 `4514bfc6f4b6e0dd1d3ba5afcade0f946125d767ff7352cddd410aa738aa125d`; `ldd -r` clean; `--help` exit 0. Actual compiler commands have `PSX_PGXP=1`, `PSX_OVERLAY_FLAVOR=2`; framework catalog check passes with 12 bundled package manifests, including Internal Resolution and PGXP. The runtime scans `<exe-dir>/mods/bundled` through the package manager and activates plugin registrations at session start; this folder is build output, not a tracked source folder.
+
+Caveats: local source snapshot lacked both new/nested UI and rewind submodule contents, so this build was configured with UI/rewind OFF for validation. A no-launcher start reads game.toml and then refuses at `no_disc`, since no sector-accurate CUE/BIN is present. The plugin audit therefore shows `psx.rewind` as the one missing manifest (12 bundled vs 13 registered); a temporary Rewind manifest brought the count to 13/13 and passed, then was removed. Re-run the audit only after the full recursive, Rewind-enabled build. This local build is Linux, not Windows, and no GUI/gameplay test has been done.
+
+Detailed evidence and exact limits: `docs/MOD_SYSTEM_BUILD_2026-12-19.md`.
