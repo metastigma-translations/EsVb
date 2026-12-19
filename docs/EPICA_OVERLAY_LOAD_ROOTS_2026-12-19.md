@@ -261,3 +261,10 @@ Pinned source links:
 - [overlay_loader.c, exact pinned revision](https://github.com/RetroPortingToolKit/psxrecomp/blob/b55dd44151ba76cc5c2d8ba8ee32cec34e527300/runtime/src/overlay_loader.c#L833-L960)
 - [memory.c, page watches and page-generation sum](https://github.com/RetroPortingToolKit/psxrecomp/blob/b55dd44151ba76cc5c2d8ba8ee32cec34e527300/runtime/src/memory.c#L1163-L1195)
 - [memory.c, guest-write generation invalidation](https://github.com/RetroPortingToolKit/psxrecomp/blob/b55dd44151ba76cc5c2d8ba8ee32cec34e527300/runtime/src/memory.c#L1250-L1279)
+
+### Independent raw-payload CRC cross-check
+
+- Parsed the generated same-PC entry `0x8006C9D0` and its two range descriptors from `generated/overlays/overlays_static.c`.
+- Resource 2 descriptor: physical RAM offset `0x0006C8B4`, length `0x144`; relative to overlay load base `0x8006BDB8`, the payload slice begins at `0xAFC`. Python `zlib.crc32` over the corresponding original Resource-2 payload bytes returns `0x659EB669`, exactly matching the generated expected CRC.
+- Resource 1 descriptor: physical RAM offset `0x0006C960`, length `0x88`; relative payload offset `0xBA8`. Python `zlib.crc32` over the original Resource-1 payload slice returns `0xCD4E8C61`, exactly matching the generated expected CRC.
+- This independently confirms that the two dispatcher CRCs are hashes of their exact per-function source payload ranges, not whole-resource image CRCs. It does not yet test the runtime's page-generation cache or dispatcher end-to-end.

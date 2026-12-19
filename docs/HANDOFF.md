@@ -11735,3 +11735,6 @@ No game code, executable, overlay, EPICA, Resource120, translation, font, textur
 - Confirmed the two EsVb generated functions sharing guest PC `0x8006C9D0` are gated by different exact byte ranges: Resource 2 `0x0006C8B4 + 0x144`, CRC `0x659EB669`; Resource 1 `0x0006C960 + 0x88`, CRC `0xCD4E8C61`.
 - Evidence level: runtime behavior is **source-confirmed**; the previous end-to-end generated-dispatch harness is **dispatcher-tested with a CRC stub**. The full runtime matcher has not yet been executed against live RAM.
 - **Next executable action:** create and run a focused host harness using the exact pinned matcher/page-watch logic and the four local extracted overlay images. Verify true/false per candidate before and after swapping the image bytes and bumping watched-page generation. Continue from that result; keep runtime overlay cache/interpreter fallback enabled until the actual runtime link and boot are validated.
+
+- Additional raw-byte cross-check: Python `zlib.crc32` over Resource 2 payload offset `0xAFC` / length `0x144` equals `0x659EB669`; Resource 1 offset `0xBA8` / length `0x88` equals `0xCD4E8C61`. Both agree with the generated function-range table at shared PC `0x8006C9D0`.
+- The source-verification checkpoint above is on `main` at verified commit `92f1a37e8b264f3ac0f13b28ef70cf913b3db37d`.
