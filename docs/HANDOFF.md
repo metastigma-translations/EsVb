@@ -11855,3 +11855,14 @@ No game code, executable, overlay, EPICA, Resource120, translation, font, textur
 - The connected GitHub account has pull permission but `push=false` on upstream `RetroPortingToolKit/psxrecomp`. No upstream branch or PR was created. To proceed with publication, a writable fork/remote must be connected or permission must be granted.
 - EsVb submodule pin remains unchanged; no game-generated code, original assets or runtime executable are in the archive. Interpreter fallback remains enabled.
 - Apply/verify commands are recorded in `docs/EPICA_OVERLAY_LOAD_ROOTS_2026-12-19.md`.
+
+
+## 2026-12-19 — Native-port priority and next executable milestone
+
+- Re-verified EsVb main at 35b03cdc829d78192afaa09dbcd7e835093ece76 before this checkpoint.
+- **User priority:** the task is a working native PC port of the game. Do not redirect work into creating a PSXRecomp fork or publishing the archived overlay-validation patch as a PR. The patch under patches/upstream/ is a saved supporting artifact, not the current deliverable. Do not ask the user to create a fork or change the submodule pin as a prerequisite.
+- **Current port state (from the recorded local validation):** main EXE C was generated from 664 seeds into 37 shards plus dispatcher; four EPICA overlay images were compiled to static C; all 43 generated C units were GCC object-compiled. The EsVb-specific game executable has not yet been linked or booted.
+- **Root link contract:** CMakeLists.txt includes the pinned psxrecomp/runtime/runtime.cmake, declares psxrecomp_add_game_runtime(psx-runtime ...), links generated/overlays/overlays_static.c, marks generated/SLPS_014.65_dispatch.c, and includes generated/SLPS_014.65_full_*.c. Once the generated files and pinned submodule are present, configure Release with Ninja and build target psx-runtime; resolve actual title-link failures before any claim of a game executable.
+- **Confirmed boot setup:** with bios_hle=false, BIOS starts at 0xBFC00000, reads SYSTEM.CNF STACK=0x801FFF00, then game BootEntry changes SP to 0x801FFFF8. game.toml's current 0x801FFF00 is correct; the EXE header's 0x801FFFF0 field is not the BIOS/Exec initial stack.
+- **Media limitation:** the Library archive contains extracted SLPS_014.65, EPICA.BIN, STELLA.XA, and SYSTEM.CNF, not a sector-accurate CUE/BIN disc. This does not block a link test, but it does block a faithful full-disc boot test.
+- **Execution environment limitation at this checkpoint:** the container cannot resolve github.com (git clone fails with DNS resolution error). GitHub API reads remain available, but a full local source checkout/build cannot be run from this container. Do not report the framework-only PSXRecomp link as the EsVb game link. Next action remains the EsVb root psx-runtime link using the generated main + static overlays and exact pinned framework, then a full-disc boot when a sector-accurate image is available.
