@@ -7007,3 +7007,14 @@ Reason: ADDIU sign-extends the low 16-bit immediate. Function prologues/epilogue
 - 0x8002077C internal clip-field stores remain closed; do not infer exact clip edges from caller arguments alone.
 
 No game code or assets changed. This checkpoint is documentation-only; prior dated entries remain as historical research with the corrections above controlling.
+
+
+## 2026-12-19 — One 70-ring slot replaces both draw coordinates and atlas glyph image
+
+- **Confirmed in 0x800201D4:** the event cursor is multiplied by44 and added to CTX+0x34; the result is stored as manager+0x04 current draw-record pointer. The same cursor is written as the start of the pending atlas-upload range.
+- **Confirmed in 0x8001EDF4:** the selected glyph bitmap is staged through manager+0x08 (84 bytes/glyph); the current CTX pen X/Y are stored to draw-record+0/+2; manager+0x04 advances by44 bytes.
+- **Confirmed in 0x8001EBDC:** uploader maps each queued start slot to atlas VRAM coordinates using quotient/remainder by18 and uploads the staged glyph data at 84 bytes/glyph. Thus the same ring slot selects its draw record and atlas tile.
+- **Confirmed in 0x8001E880:** renderer reads draw-record local X/Y, adds child translation, writes selected SPRT copy at+8/+A and inserts it into OT. Renderer refresh precedes the text parser; next refresh consumes the replaced record, after the next atlas upload has been dispatched.
+- **Conclusion:** ring wrap replaces both the old glyph's position record and bitmap tile. The new row3/row4 glyph appears at its later pen coordinates using the reused slot; the old row2 symbol disappears because its draw record and texture cell have been reassigned, not because of alpha fade or direct erase.
+- Exact user-test lost-glyph count remains dependent on unavailable four-row text; use formula/range only.
+- No game files/assets/code changed; docs only.
