@@ -83,13 +83,13 @@ if(NOT _runtime_source MATCHES "no SDL GameController for slot")
 endif()
 
 set(_old_open_end [=[
+        p.rumble_known = false;
         p.rumble_warned = false;
     }
 }
-
-/* Forward the emulated DualShock's two motors
 ]=])
 set(_new_open_end [=[
+        p.rumble_known = false;
         p.rumble_warned = false;
     } else {
         std::fprintf(stderr,
@@ -98,8 +98,6 @@ set(_new_open_end [=[
             self_slot + 1, chosen, SDL_GetError());
     }
 }
-
-/* Forward the emulated DualShock's two motors
 ]=])
 if(NOT _runtime_source MATCHES "SDL_GameControllerOpen failed for slot")
     string(FIND "${_runtime_source}" "${_old_open_end}" _open_end_pos)
@@ -108,6 +106,5 @@ if(NOT _runtime_source MATCHES "SDL_GameControllerOpen failed for slot")
     endif()
     string(REPLACE "${_old_open_end}" "${_new_open_end}" _runtime_source "${_runtime_source}")
 endif()
-
 file(WRITE "${_runtime_main}" "${_runtime_source}")
 message(STATUS "Applied EsVb Flydigi XInput routing and controller diagnostics to pinned PSXRecomp runtime")
