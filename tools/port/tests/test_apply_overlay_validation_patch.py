@@ -4,7 +4,14 @@ import tempfile
 import unittest
 from pathlib import Path
 
-from tools.port.apply_overlay_validation_patch import (\n    EXPECTED_PATCH_SHA256,\n    PATCH_ARCHIVE_RELATIVE,\n    PatchError,\n    apply_patch_bytes,\n    decode_patch_archive,\n    patch_paths,\n)
+from tools.port.apply_overlay_validation_patch import (
+    EXPECTED_PATCH_SHA256,
+    PATCH_ARCHIVE_RELATIVE,
+    PatchError,
+    apply_patch_bytes,
+    decode_patch_archive,
+    patch_paths,
+)
 
 PATCH = b"""diff --git a/runtime.c b/runtime.c
 index 1111111..2222222 100644

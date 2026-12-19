@@ -81,3 +81,11 @@ The exact archived patch digest above was previously applied to the exact PSXRec
 - Root cause: the first version of `cmake/ApplyOverlayValidationPatch.cmake` contained escaped `${...}` sequences, so CMake passed literal variable expressions instead of the Python path, PSXRECOMP_ROOT and diagnostic variables. The first workflow command also escaped the shell's GITHUB_WORKSPACE expansion.
 - Correction on this branch: remove unintended escaping from CMake variable references and use `$GITHUB_WORKSPACE/psxrecomp` in the workflow. Add an additional unit test that decodes the real archived patch and checks its SHA-256, so the helper suite tests production patch bytes as well as synthetic apply/idempotence safety.
 - Verification state: first run is recorded as FAIL before patch application; no PSXRecomp source was modified in that run. The corrected workflow must complete before this integration is described as validated.
+
+
+## 2026-12-20 — Second PR workflow failure and correction
+
+- Observed run 50543678729: recursive checkout completed, but the applicator test step failed before submodule revision/application steps.
+- Root cause: the new test import was written with literal backslash-n sequences rather than actual line breaks, causing a Python syntax error. The production applicator and CMake hook were not reached; the submodule remained untouched.
+- Correction: replace the literal escape sequences with real source newlines. The archive-decoding regression test remains in the suite, bringing it to seven tests.
+- State: no runtime test or standalone runtime link was executed in this run. Wait for the next Actions result before claiming validation.
