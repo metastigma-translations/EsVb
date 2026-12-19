@@ -10,22 +10,30 @@ if(NOT EXISTS "${PSXRECOMP_ROOT}/runtime/runtime.cmake")
         "or set -DPSXRECOMP_ROOT=<framework checkout>.")
 endif()
 
-# No launcher/UI submodule is needed for the initial native port.
-set(PSX_RECOMP_UI OFF CACHE BOOL "Build without the optional launcher UI" FORCE)
-set(PSX_NETPLAY OFF CACHE BOOL "Netplay is not part of the initial port" FORCE)
-set(PSX_REWIND OFF CACHE BOOL "Rewind is not part of the initial port" FORCE)
+# The shared recomp-ui supplies the actual launcher and the Mods page. The
+# packages were already staged by the framework, but without this UI there was
+# no in-game/launcher surface to configure them.
+option(PSX_RECOMP_UI "Build the shared recomp-ui launcher and in-game menu" ON)
+option(RECOMP_UI_ENABLE_MODS "Expose the built-in and title-local Mods catalog" ON)
+option(PSX_REWIND "Build and expose local rewind support" ON)
+set(PSX_NETPLAY OFF CACHE BOOL "Netplay is not part of this single-player port" FORCE)
 
 include("${CMAKE_CURRENT_SOURCE_DIR}/cmake/ApplyControllerInputPatch.cmake")
 
 include("${PSXRECOMP_ROOT}/runtime/runtime.cmake")
 
 psxrecomp_add_game_runtime(psx-runtime
+    # Compile the PGXP hook flavor into this one executable. The generated C
+    # already contains PGXP_* hooks; without this flag those calls preprocess
+    # away and the PGXP mod cannot deliver full-precision projection tracking.
+    PGXP
     WINDOW_TITLE "EsVb"
     DEFAULT_GAME_CONFIG_PATH "game.toml"
     MAX_PLAYERS 1
     GEN_MARKER "generated/SLPS_014.65_dispatch.c"
-    # Forwarded to psxrecomp_add_runtime_target; keep before GEN_FULL_GLOB,
-    # which the game-runtime wrapper parses as a multi-value argument.
+    PRELOADED_MODS_DIR "${CMAKE_CURRENT_SOURCE_DIR}/mods/preloaded"
+    # Keep before GEN_FULL_GLOB, which the game-runtime wrapper parses as a
+    # multi-value argument.
     GAME_OVERLAY_STATIC_C "${CMAKE_CURRENT_SOURCE_DIR}/generated/overlays/overlays_static.c"
     GEN_FULL_GLOB "generated/SLPS_014.65_full_*.c"
 )

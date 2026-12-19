@@ -36,3 +36,16 @@ A commit is a checkpoint, **not** a stopping point. After every verified commit,
 - [Post-decompression Japanese dialogue dumper (diagnostics)](tools/japanese/dump_lzss_dialogue.py)
 - [Editable LE32/LE16 insertion for all 192 inner-LZSS resources](tools/japanese/lzss_nested_text.py)
 - [Inner-LZSS edit, pointer rebuild and repack workflow](tools/epica/README_RESOURCE_LZSS_RU.md)
+
+## Runtime UI and built-in enhancements
+
+The runtime uses the pinned `psxrecomp` and `recomp-ui` submodules. Clone with
+recursive submodules (or run `git submodule update --init --recursive`) so the
+shared launcher, Mods page, and the nested rewind backend are present.
+
+The framework stages its built-in packages and this repository's
+`mods/preloaded/packages` into the executable's `mods/bundled` directory.
+The launcher exposes their features and options. PGXP instrumentation is
+compiled into the EsVb runtime; PGXP remains an opt-in feature in the Mods page.
+Internal Resolution is enabled by its framework manifest at 4x on a fresh
+profile.
