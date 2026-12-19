@@ -7456,3 +7456,14 @@ Build a standalone Windows x64 diagnostic executable against the exact SDL 3.4.1
 - Actions artifact ID 17326465311, SHA-256 d707481ef5a1f7bb01afb195cca9bb37c87959811c27f96043f5ab29839c8d4b. Packaged local file EsVb_Controller_Probe_Windows_x64.zip, SHA-256 eb8e09a4997cfd96e3ed087a2d7b7c54f341e38557ab212344ebf877046f7e9c; includes executable, two launchers and Russian guide with correct relative folder structure.
 - **Open:** physical receiver telemetry is not available here. The XInput-first and Flydigi-HIDAPI comparison logs are required to establish which SDL path enumerates and reports input. No claim of hardware fix before event logs and rebuilt game verification.
 - Full EsVb runtime/game target has not been linked as Windows x64; only the diagnostic executable has the Windows x64 build check.
+
+
+## Physical Vader 4 Pro probe results — 2026-12-19
+
+- **Confirmed from both uploaded logs:** SDL compile/runtime are 3.4.10. SDL enumerates two devices in both runs, both classified as GameController and both open successfully. Both are exposed as generic `Xbox 360 Controller` XInput devices; no separate native Flydigi HIDAPI device appears.
+- **Confirmed active endpoint:** `XInput#0`, instance 4, GUID `0300fa675e0400008e02000014017801`, produces no button or axis events in either log. `XInput#2`, instance 3, GUID `03007ba65e0400008e02000004017801`, produces all observed button, hat and axis events. This is the endpoint actuated during the probe.
+- **A/B result:** `SDL_JOYSTICK_HIDAPI_FLYDIGI=0` and `=1` produce the same two XInput candidates and the same active instance/GUID. The hint toggle does not explain the missing game input.
+- **Confirmed runtime selection bug:** pinned `open_player()` chooses the first unclaimed candidate when the configured GUID is empty. `p1_device = "gamepad"` sets an empty GUID, so it selects the silent first candidate (instance 4), not the active endpoint (instance 3).
+- **Game-specific constraint from the user:** EsVb supports the original digital PS1 pad only. The previous `game.toml` omitted the pad mode, leaving PSXRecomp's default analog mode in effect. PSXRecomp's game config accepts `default_mode = "digital"` and `lock_mode = true`; this pins every player slot to the supported digital pad type even if stale settings request analog.
+- **Config correction committed:** `game.toml` now sets `default_mode = "digital"`, `lock_mode = true`, and P1's preferred device to active endpoint GUID `03007ba65e0400008e02000004017801`. If that exact GUID is absent on another host, PSXRecomp's existing fallback still opens the first available controller.
+- **Remaining runtime verification:** launch the rebuilt EsVb executable and confirm its startup diagnostics show P1 opened with GUID `03007ba65e0400008e02000004017801` / live instance corresponding to `XInput#2`; then test movement and buttons in the game. Do not mark the game input fixed until that test succeeds.
