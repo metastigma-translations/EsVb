@@ -11902,3 +11902,13 @@ No game code, executable, overlay, EPICA, Resource120, translation, font, textur
 - **Next:** run the executable on actual Windows, verify visible SDL/OpenGL window and a physical controller, then run `--help` and the launcher. Actual gameplay boot remains blocked by missing full sector-accurate CUE/BIN or CHD; the supplied archive only contains extracted files. Obtain/use the original full disc image, then test boot/gameplay and fix any runtime failures.
 - Do not tell the user the Windows GUI or controller is physically tested; the current Linux build host has no Wine/Windows desktop or controller. The PE format and import table are verified only.
 - Public `main` contains docs only; no EXE, generated C or proprietary game files. PSXRecomp remains pinned at `b55dd44151ba76cc5c2d8ba8ee32cec34e527300`.
+
+
+## 2026-12-19 — Windows controller assignment fix
+
+- The user's `input.ini` button mapping was not itself wrong. The runtime's Release default Player 1 source was `keyboard`; gamepad mapping only operates after Player 1 is assigned to an SDL GameController.
+- The legacy-looking `input.ini [controller] device = 0` is parsed but currently unused elsewhere in runtime code. It does not choose Player 1's host device.
+- Root `game.toml` now defaults to `[controller] p1_device = "gamepad"`.
+- Deliver the small Windows overlay ZIP `EsVb-Windows-controller-fix.zip` to replace `START_ESVB.bat` and `game.toml`, and add `START_ESVB.ps1`. Its run-only `--set controller.p1_device="gamepad"` also overrides old `settings.toml` keyboard assignment on every run. Do not overwrite the user's `input.ini`.
+- Next verification: user starts only with updated `START_ESVB.bat`. If still no input, check Windows `joy.cpl` and capture exact make/model + USB/Bluetooth/Steam Input path; determine SDL GameController recognition before changing mappings. No physical Windows controller test has been performed from this host.
+- Evidence: `docs/CONTROLLER_INPUT_DIAGNOSIS_2026-12-19.md`.
