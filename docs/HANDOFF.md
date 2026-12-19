@@ -11956,3 +11956,10 @@ The probe keeps joystick/gamepad handles open while collecting SDL events, shows
 
 Current repo head after the newline cleanup is ac74eeb87eca6d67fedca1ead05d40392d33e44b. The only remaining decisive unknown is how this physical receiver enumerates and reports input under these two SDL paths. Do not mark the hardware fixed before logs prove an opened device plus live button/axis events. Next action after logs arrive: choose the correct backend/mapping path from the results and rebuild the final Windows game target.
 
+
+
+## SDL3 enumeration hypothesis checked — 2026-12-19
+
+Inspected pinned PSXRecomp runtime/include/psx_sdl.h. The SDL2-style index calls in main.cpp are adapted for SDL3: psx_sdl_joystick_id_for_index enumerates SDL_GetJoysticks and yields the instance ID; psx_sdl_is_game_controller and psx_sdl_game_controller_open call SDL_IsGamepad / SDL_OpenGamepad with that ID. The suspected index/instance-ID off-by-one failure is disproved for this pinned revision.
+
+The CMake controller patch now also logs every gamepad candidate's index, instance ID, VID/PID and GUID. It already logs rejected SDL devices, no candidates, failed open and P1's resolved source/open/live-instance state. The remaining unknown is actual receiver enumeration and input-event delivery, to be determined from the A/B probe logs. Current routing preference (Flydigi HIDAPI off for XInput path) remains provisional until those logs are inspected.

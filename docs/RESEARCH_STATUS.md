@@ -7441,3 +7441,10 @@ Build a standalone Windows x64 diagnostic executable against the exact SDL 3.4.1
 - **Open:** No hardware telemetry from the user's Vader 4 Pro has been received. Hardware success is unverified. Next input needed is the pair of probe logs; the user should not be asked to repeat Windows detection or controller mode checks.
 - Current main SHA after final CMake logging cleanup: ac74eeb87eca6d67fedca1ead05d40392d33e44b.
 
+
+
+## SDL3 joystick API concern rejected — 2026-12-19
+
+- **Disproved:** the index-vs-instance-ID mismatch hypothesis does not apply to pinned PSXRecomp because runtime/include/psx_sdl.h wraps the SDL2-style calls. On SDL3, index enumeration is translated through SDL_GetJoysticks() to SDL_JoystickID before calling SDL_IsGamepad and SDL_OpenGamepad.
+- **Implemented:** controller patch logs every recognized GameController candidate with index, instance ID, VID/PID and GUID. Existing diagnostics log rejected SDL joysticks, missing candidate, failed open, and P1's resolved source/open state.
+- **Open:** physical receiver enumeration and the device selected by EsVb require the probe logs. The current XInput-vs-Flydigi route comparison is provisional; don't assert hardware fix until input events are confirmed.

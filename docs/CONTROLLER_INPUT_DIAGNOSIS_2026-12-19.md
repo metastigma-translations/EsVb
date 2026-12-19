@@ -64,3 +64,12 @@ Primary source locations (SDL release-3.4.10):
 - Current repo head after correcting this log's newline handling: ac74eeb87eca6d67fedca1ead05d40392d33e44b.
 - Open hardware proof: the actual Vader 4 Pro receiver has not yet been enumerated from the user's PC. The two logs from the probe are the required evidence to select the final branch. No source-only claim that the hardware is fixed is permitted.
 
+
+
+## Rejected SDL3 index/instance-ID hypothesis and expanded candidate diagnostics
+
+- A source-level concern was raised that the runtime's SDL2-style calls (SDL_NumJoysticks, SDL_IsGameController(index), SDL_GameControllerOpen(index)) might pass device indices where SDL3 requires instance IDs. This would create an off-by-one failure for a single pad.
+- **Disproved for the pinned PSXRecomp runtime:** runtime/include/psx_sdl.h provides explicit SDL3 compatibility wrappers. SDL_NumJoysticks is mapped to psx_sdl_num_joysticks(), SDL_IsGameController to psx_sdl_is_game_controller(index), and SDL_GameControllerOpen to psx_sdl_game_controller_open(index). The wrappers enumerate with SDL_GetJoysticks(), translate each index to its actual SDL_JoystickID, then call SDL_IsGamepad(id) / SDL_OpenGamepad(id). The same seam translates device GUID and instance-ID queries. Thus the apparent SDL2-index/SDL3-instance mismatch is not the reason for this failure in this source revision.
+- **Confirmed new diagnostics:** each SDL GameController candidate is now logged with its enumeration index, actual instance ID, VID/PID and GUID, in addition to non-GameController SDL devices, no-candidate result, open failure, and resolved P1 source kind/GUID/preferred-instance/open/live-instance.
+- **Open:** Which candidate the user's receiver exposes, which candidate EsVb opens, and whether it emits button/axis events remain hardware observations. A/B probe logs are still the decisive next evidence; no other Windows checks are needed.
+- The A/B runtime selection remains deliberately provisional: the current package tests the Windows XInput route first and Flydigi HIDAPI second. Do not mark the game fixed until probe output and rebuilt game input are verified.
