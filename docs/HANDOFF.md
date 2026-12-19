@@ -11798,3 +11798,11 @@ No game code, executable, overlay, EPICA, Resource120, translation, font, textur
 - This is a conditional runtime correctness risk only when a pass store touches an exact compiled code byte and that candidate dispatches before rollback; not evidence of such a live gameplay occurrence.
 - Shadow-diff remains distinct: ordinary interpreter/native guest stores there use hooked `psx_write_*`; raw snapshot restores do not rewind page generations.
 - **Next:** continue the pinned raw writer inventory. Verify the sprite-scene host writes and text translation direct writes against their exact targets; then define one shared invalidation contract for boot reset, active render-pass writes, and CoSim injection. No upstream dependency source has been patched.
+
+## 2026-12-19 — Raw writer inventory narrowed
+
+- Audited the concrete sprite-scene plugin path: its configured mod writes address actor/camera data and GPU draw/OT packets. It also executes a guest Draw span inside active render-pass mode. No source evidence found that the plugin's specific data destinations overlap a static AOT code range, but the general render-pass direct-store path accepts any guest RAM address and does not update overlay page generations.
+- Audited text_xlate raw writes: they patch data tables/text, glyph-label bytes, message separators and a temporary stack scratch buffer. It updates kernel-bless/text guard state but not overlay generation. No exact code-byte overlap demonstrated.
+- Important distinction: upstream `test_raw_ram_writers.py` is a kernel-bless raw-write inventory; it does not assert overlay watcher notifications. It cannot be used as proof that static overlay CRC cache is fully invalidated.
+- `psx_mod_write_code_word` has no in-tree caller at the pinned revision; its executable-range marker is not a substitute for overlay code-write notification. In active render-pass mode its underlying host write takes the raw render-pass branch.
+- **Next:** turn the three confirmed issues (same-process boot reset, active render-pass code-range writes, CoSim raw injection) into source-level regression tests and evaluate the smallest safe runtime API boundary. Do not patch external PSXRecomp without creating a reproducible local fork/patch; keep fallback enabled.

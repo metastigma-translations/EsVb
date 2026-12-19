@@ -7288,3 +7288,10 @@ No game code or assets changed. This checkpoint is documentation-only; prior dat
 - **Harness reproduction:** an active-render-pass model changed an exact byte in the cached Resource-2 function range. Live CRC changed; pagegen remained 4; actual generated dispatcher reused the stale positive match. GCC O2 and ASan/UBSan PASS.
 - **Scope:** conditional on a pass store overlapping exact AOT code bytes and a dispatch occurring before rollback; no in-game EsVb event claimed. Shadow-diff outside the active pass remains separately classified safe for normal guest stores.
 - The earlier `Bulk rollback writer audit` statement must be read with this correction; its blanket render-pass safety claim is superseded.
+
+## 2026-12-19 — Raw writer audit scope refined
+
+- **Confirmed:** sprite-scene active-pass stores use mod write APIs that route to `psx_write_*`, then the render-pass interception/direct RAM path. The concrete configured writes are actor/camera data and draw/OT packets; no exact overlap with compiled function bytes is currently evidenced.
+- **Confirmed:** text_xlate's direct `gwb` writes patch glyph labels, text records/separators and temporary stack scratch, with kernel-bless/text-image notifications but no overlay-page notification. No exact AOT code-range collision is established; keep open if future patch targets can be executable bytes.
+- **Confirmed test limitation:** pinned `test_raw_ram_writers.py` verifies kernel-bless bookkeeping, not overlay watcher generations or static CRC cache invalidation; its rule checks `psx_kernel_bless_note_range`, not `overlay_watch_note_write`.
+- **Confirmed API nuance:** `psx_mod_write_code_word` has no in-tree call site at the pin; it adds executable marking after a host write, but that marking alone is not overlay page-generation invalidation. Outside active render pass normal host writes are watched; inside active render pass they take the direct-store bypass.
