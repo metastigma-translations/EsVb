@@ -7225,3 +7225,14 @@ No game code or assets changed. This checkpoint is documentation-only; prior dat
 - **Open:** the existing dispatcher test supplied a test CRC callback and did not execute the runtime's live-RAM matcher. The full runtime remains unlinked. Next, compile a focused host harness around the exact pinned matcher and page-watch implementation, feed it each real EsVb overlay image at `0x8006BDB8`, then change the resident image and verify the page-generation invalidation forces rehash and switches the same-PC result. Do not claim a full runtime or boot test from this harness.
 
 - **Confirmed (raw bytes):** independent Python `zlib.crc32` checks over the four-range inputs for shared PC `0x8006C9D0` reproduced both generated expected CRCs from the actual local overlay payloads: Resource 2 slice offset `0xAFC`, length `0x144` → `0x659EB669`; Resource 1 slice offset `0xBA8`, length `0x88` → `0xCD4E8C61`. Load base is `0x8006BDB8`. This is a raw-payload cross-check, not yet a runtime matcher test.
+
+
+## 2026-12-19 — Source-derived live-RAM CRC harness passed
+
+- **Confirmed (focused host harness):** direct transcriptions of pinned `overlay_loader.c:866-960` and `crc32.c:74-91` were compiled with the generated EsVb `overlays_static.c` dispatcher and actual extracted Resource-1/Resource-2 payloads. Pinned `memory.c` watch-arm/pagegen-sum logic and watched-page generation increment branch were reproduced in the harness.
+- Resource 2 resident at load base `0x0006BDB8`: range `0x0006C8B4 + 0x144` matched `0x659EB669`; Resource 1 range `0x0006C960 + 0x88` rejected `0xCD4E8C61`; generated same-PC dispatcher at `0x8006C9D0` selected Resource 2.
+- After Resource 1 replacement and watched-page notification at `0x0006C960`, page generation incremented; the cached Resource-2 match was recomputed/rejected, Resource 1 matched, and the dispatcher selected Resource 1. After replacement back to Resource 2 and another watched-page notification, selection switched back.
+- Unknown CRC, unresolved range crossing the retail 2 MiB RAM boundary, and range count 4097 all failed closed.
+- GCC `-O2 -Wall -Wextra` PASS; GCC ASan+UBSan PASS. Output: 10 CRC rehashes, one unchanged-generation fast-path hit, seven CRC/range misses, three function-stub invocations.
+- **Scope limit:** harness-local RAM; direct source transcriptions, page-watch helper copies and explicit watched-page notification after `memcpy`; generated function bodies are no-op stubs. It tests the live-byte CRC/cache and generated dispatcher decision path, not the actual `memory.c` write chokepoint, DMA path, full runtime link, or game boot.
+- **Next:** inspect the pinned runtime's actual RAM-write and DMA destination paths to establish which operations reach `overlay_watch_note_write` and whether bulk-transfer writers trigger the same page generation. Then proceed to complete runtime link/build setup; keep interpreter fallback enabled.

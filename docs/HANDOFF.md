@@ -11738,3 +11738,12 @@ No game code, executable, overlay, EPICA, Resource120, translation, font, textur
 
 - Additional raw-byte cross-check: Python `zlib.crc32` over Resource 2 payload offset `0xAFC` / length `0x144` equals `0x659EB669`; Resource 1 offset `0xBA8` / length `0x88` equals `0xCD4E8C61`. Both agree with the generated function-range table at shared PC `0x8006C9D0`.
 - The source-verification checkpoint above is on `main` at verified commit `92f1a37e8b264f3ac0f13b28ef70cf913b3db37d`.
+
+
+## 2026-12-19 — Live-RAM CRC gate and same-PC switch harness
+
+- Verified prior `main` head `f22c97a9659fd50c2ac16a9262f25cf07a8b8760` before editing.
+- Ran a focused C harness against actual extracted overlay Resource 1 and Resource 2 bytes. The harness directly transcribes the exact pinned `psx_overlay_static_code_matches` and `crc32_update` function bodies, plus pinned page-watch helpers; it links the actual generated `overlays_static.c` dispatcher and substitutes no-op stubs for generated overlay bodies.
+- Verified at guest PC `0x8006C9D0`: Resource 2 selected while resident, then Resource 1 after image replacement + watched-page generation bump, then Resource 2 again after the second replacement + bump. The matcher also rejects an unknown CRC, invalid retail 2 MiB range and count >4096. Reproduced under GCC -O2 and GCC ASan/UBSan. Exact counts and source references are in `docs/EPICA_OVERLAY_LOAD_ROOTS_2026-12-19.md`.
+- Evidence level: source contract **confirmed**; generated same-PC dispatcher **tested with function stubs**; direct-transcription CRC/pagegen harness **passed**. Still **not** a full runtime link, actual emulator RAM-write/DMA execution test, native body execution test or boot.
+- **Next action:** trace real pinned runtime RAM-write entrypoints including bulk DMA destinations, and prove how they reach the watched-page notification. Then resume full runtime integration prerequisites. `game.toml` must retain `runtime.overlay_cache = true`.

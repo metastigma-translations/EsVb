@@ -268,3 +268,24 @@ Pinned source links:
 - Resource 2 descriptor: physical RAM offset `0x0006C8B4`, length `0x144`; relative to overlay load base `0x8006BDB8`, the payload slice begins at `0xAFC`. Python `zlib.crc32` over the corresponding original Resource-2 payload bytes returns `0x659EB669`, exactly matching the generated expected CRC.
 - Resource 1 descriptor: physical RAM offset `0x0006C960`, length `0x88`; relative payload offset `0xBA8`. Python `zlib.crc32` over the original Resource-1 payload slice returns `0xCD4E8C61`, exactly matching the generated expected CRC.
 - This independently confirms that the two dispatcher CRCs are hashes of their exact per-function source payload ranges, not whole-resource image CRCs. It does not yet test the runtime's page-generation cache or dispatcher end-to-end.
+
+
+### Focused live-RAM CRC / watched-page dispatch harness
+
+A local-only C harness now exercises the pinned static matcher logic against the actual extracted Resource-1 and Resource-2 payload bytes, and then passes the decisions through the actual generated EsVb dispatcher table.
+
+- The harness directly transcribes the pinned `overlay_loader.c` `psx_overlay_static_code_matches` body (lines 866–960) and pinned `crc32.c` `crc32_update` implementation (lines 74–91) at submodule revision `b55dd44151ba76cc5c2d8ba8ee32cec34e527300`. It also reproduces the pinned `memory.c` watch-arm and page-generation-sum helpers (lines 1163–1195), plus the watched-page generation increment branch at lines 1265–1279.
+- It uses the real generated `overlays_static.c` entry/variant/range tables and dispatcher code, with no-op C stubs for the generated function bodies. The same-PC dispatch point is `0x8006C9D0`; both variant CRCs are computed from the actual original extracted overlay files loaded at physical base `0x0006BDB8`.
+- Resource 2 resident: its range `0x0006C8B4 + 0x144` matches `0x659EB669`; the Resource-1 range `0x0006C960 + 0x88` does not match `0xCD4E8C61`. The generated dispatcher invokes the Resource-2 function stub.
+- After replacing the RAM image with Resource 1 and notifying the watched page at `0x0006C960`, the page-generation sum increments from 0 to 1. The old Resource-2 cached match is rejected after rehash; Resource 1 matches and the generated dispatcher invokes its function stub.
+- After replacing the image with Resource 2 and notifying the watched page at `0x0006C8B4`, the page-generation sum increments to 2; dispatch switches back to Resource 2.
+- Unknown expected CRC, an unresolved retail-RAM range crossing the 2 MiB limit, and a range count of 4097 all fail closed.
+- Result, repeated in GCC `-O2 -Wall -Wextra` and GCC AddressSanitizer + UndefinedBehaviorSanitizer builds: **PASS**. The test recorded 10 CRC rehashes, one unchanged-generation cache fast-path hit, seven negative CRC/range checks, and exactly three generated function-stub calls.
+
+**Scope limit:** this is not the complete emulator runtime. The matcher and CRC functions are direct source transcriptions; RAM backing is a local harness, watch/page-generation helpers are copied from the pinned runtime source, and the harness explicitly calls the watched-page notification after replacing the RAM buffer with `memcpy`. It does not link the full `memory.c` store path, prove DMA-to-`psx_write_*` routing, run compiled overlay function bodies, build the root executable, or boot the game. The C harness and its binaries remain in the local ignored build folder and are not committed.
+
+Pinned source references:
+- [overlay_loader.c matcher](https://github.com/RetroPortingToolKit/psxrecomp/blob/b55dd44151ba76cc5c2d8ba8ee32cec34e527300/runtime/src/overlay_loader.c#L866-L960)
+- [crc32.c incremental CRC](https://github.com/RetroPortingToolKit/psxrecomp/blob/b55dd44151ba76cc5c2d8ba8ee32cec34e527300/runtime/src/crc32.c#L63-L95)
+- [memory.c watch and page-generation helpers](https://github.com/RetroPortingToolKit/psxrecomp/blob/b55dd44151ba76cc5c2d8ba8ee32cec34e527300/runtime/src/memory.c#L1163-L1195)
+- [memory.c watched-page write observer](https://github.com/RetroPortingToolKit/psxrecomp/blob/b55dd44151ba76cc5c2d8ba8ee32cec34e527300/runtime/src/memory.c#L1250-L1279)
