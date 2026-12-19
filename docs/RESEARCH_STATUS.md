@@ -7478,3 +7478,19 @@ Build a standalone Windows x64 diagnostic executable against the exact SDL 3.4.1
 - Validation boundary: local source snapshot lacked root recomp-ui and nested rbengine checkouts, so the successful local build was configured UI/rewind OFF; it does not verify the new Mods UI or Rewind. The plugin audit flags only `psx.rewind` in that configuration; temporary addition of the excluded Rewind manifest yielded 13/13 PASS, then it was removed. A clean production build must initialize submodules recursively and run with UI/rewind ON.
 - Not yet verified: Windows binary, actual GUI/Mods page, full-disc gameplay, or controller input in game. The no-launcher smoke test reads game.toml then correctly exits at `no_disc` because no sector-accurate disc image is available.
 - See `docs/MOD_SYSTEM_BUILD_2026-12-19.md` for full proof and caveats.
+
+
+## Full-feature Windows x64 runtime build — 2026-12-20
+
+- **Confirmed build:** the real `psx-runtime` target was cross-compiled and linked to PE32+ AMD64 / Windows GUI. This supersedes the earlier preliminary Windows build record in which UI and Rewind were disabled.
+- **Reproduction record:** `docs/WINDOWS_BUILD_2026-12-20.md` is authoritative. It records exact pins, required local/private generated-C inputs, the official llvm-mingw UCRT x86-64 toolchain artifact and compiler version, pinned dependency sources/hashes, CMake flags, build command, compile evidence and output hashes.
+- **Pinned source revisions:** project root build configuration `020b554bd431ce08e0977c1e073150746318ba0e`; PSXRecomp `b55dd44151ba76cc5c2d8ba8ee32cec34e527300`; `recomp-ui` `027080943a8df2a54e3162dce42f722389a8aa29`; nested rbengine Rewind backend `28a2a472986a7d692d0378a22e756b0936413507`.
+- **PGXP:** compile database contains `PSX_PGXP=1`; PGXP implementation/session and built-in PGXP mod objects were compiled.
+- **UI/Mods:** shared `recomp-ui` launcher, ImGui and SDL3 backend sources were compiled; compile database contains `RECOMP_UI_ENABLE_MODS=1`.
+- **Rewind:** build compiled `psx_rewind.c`, `mod_builtin_rewind.c`, and the actual nested `rbe_snap_ring.c`; compile definitions include `RECOMP_UI_PSX_HAS_REWIND=1` and `PSX_HAS_RBENGINE_SNAP=1`.
+- **Bundled catalog:** successful repeat build reported 13 framework-owned package manifests staged and verified under `mods/bundled`, zero game-owned manifests, and no use of legacy `mods/packages`. The portable package contains all 13 manifests, including Internal Resolution, PGXP and Rewind.
+- **SDL/input/video:** SDL 3.4.10 configured for Windows with Windows video, OpenGL, DirectInput, HIDAPI, Raw Input, WGI and XInput. SDL3 is statically linked; PE imports `OPENGL32.dll` and has no `SDL3.dll` dependency. The game configuration locks the original digital pad mode and pins the P1 XInput endpoint from the supplied probe evidence.
+- **Artifacts:** `EsVb.exe`, 54,817,280 bytes, SHA-256 `f7bc584904b2b035200e5fffd13a54baf726e2c81dbd6c22d868fdea96e48a2e`; `EsVb-Windows-x64.zip`, 16,735,922 bytes, SHA-256 `7b39a0252aa5fb946a5790c7deece90e661ce48a4045973b7414a1a91a5b8f13`.
+- **Not confirmed:** running this PE on an actual Windows desktop, visually opening/navigating the Mods UI, physical controller input in the final executable, or gameplay boot. A full sector-accurate CUE/BIN or CHD is still required for the boot test.
+- The old local Linux build note in `docs/MOD_SYSTEM_BUILD_2026-12-19.md` remains a historical record of that Linux validation run only; its earlier “not yet verified Windows/UI/Rewind” limitation is superseded by the Windows record. Do not treat it as the current build state.
+- Overall reverse-engineering/port completion percentage is not changed by this build milestone; this entry records only the Windows x64 build scope and its explicit verification boundary.

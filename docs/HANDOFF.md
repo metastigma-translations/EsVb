@@ -11998,3 +11998,17 @@ Local Linux validation build succeeded: `build/EsVb`, ELF64 x86-64, 86,374,064 b
 Caveats: local source snapshot lacked both new/nested UI and rewind submodule contents, so this build was configured with UI/rewind OFF for validation. A no-launcher start reads game.toml and then refuses at `no_disc`, since no sector-accurate CUE/BIN is present. The plugin audit therefore shows `psx.rewind` as the one missing manifest (12 bundled vs 13 registered); a temporary Rewind manifest brought the count to 13/13 and passed, then was removed. Re-run the audit only after the full recursive, Rewind-enabled build. This local build is Linux, not Windows, and no GUI/gameplay test has been done.
 
 Detailed evidence and exact limits: `docs/MOD_SYSTEM_BUILD_2026-12-19.md`.
+
+
+## Full-feature Windows x64 build confirmed — 2026-12-20
+
+- **Confirmed:** the actual `psx-runtime` target has been cross-compiled and linked as a Windows x64 PE32+ GUI executable. This is not the earlier Linux ELF and not the controller probe.
+- **Authoritative record:** `docs/WINDOWS_BUILD_2026-12-20.md` contains the exact CMake configure/build commands, source pins, LLVM-MinGW provenance/version, SDL3/libwebp/libchdr inputs and hashes, compile evidence, PE checks, package contents, output hashes, and the remaining verification boundary.
+- **Source baseline:** root `main` configuration at `020b554bd431ce08e0977c1e073150746318ba0e`; PSXRecomp `b55dd44151ba76cc5c2d8ba8ee32cec34e527300`; `recomp-ui` `027080943a8df2a54e3162dce42f722389a8aa29`; nested rbengine `28a2a472986a7d692d0378a22e756b0936413507`.
+- **Compiler:** official llvm-mingw UCRT x86-64 nightly toolchain from 2026-12-19, Clang 24.0.0git, target `x86_64-w64-windows-gnu`. The old statement “no Windows toolchain is installed” is not a valid reason to stop: this exact Linux-to-Windows route was used successfully.
+- **Features confirmed in the build graph:** PGXP target flavor; recomp-ui launcher and Mods UI; Rewind using the real nested rbengine snap ring; SDL3 Windows video/OpenGL, HIDAPI, DirectInput, Raw Input, WGI and XInput; static SDL3; and 13 framework-owned manifests staged/verified under `mods/bundled`.
+- **Verified outputs:** `EsVb.exe` 54,817,280 bytes, SHA-256 `f7bc584904b2b035200e5fffd13a54baf726e2c81dbd6c22d868fdea96e48a2e`; `EsVb-Windows-x64.zip` 16,735,922 bytes, SHA-256 `7b39a0252aa5fb946a5790c7deece90e661ce48a4045973b7414a1a91a5b8f13`.
+- A repeat `cmake --build build-windows --target psx-runtime --parallel 2` returned exit code 0 and revalidated the generated C and 13-package stage.
+- **Still Open:** physical Windows desktop launch/visible Mods-page test, final executable input test with the physical controller, and gameplay boot. The available input archive does not contain a sector-accurate CUE/BIN or CHD. No claim is made that these three runtime tests have passed.
+- The previous Windows milestone from 2026-12-19 disabled UI and Rewind; it is superseded by the full-feature 2026-12-20 record. The previous Linux-only validation limitation applies only to that earlier local invocation.
+- **Next action:** on a Windows desktop, extract the recorded ZIP, start via `START_ESVB.bat` with a full disc image, verify visible launcher/Mods page and capture the runtime P1 diagnostics while testing the controller. Do not rebuild from scratch merely because the current host lacks a Windows shell; use the documented cross-build path if a rebuild is actually needed.
