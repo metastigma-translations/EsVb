@@ -11515,3 +11515,16 @@ The current consolidated sections at the ends of the technical note and RESEARCH
 The static cursor/scroll/renderer path is now bounded. Continue only where new evidence can be obtained: look for an exact saved user test input/build/runtime capture in conversation or Library; absent that, use the parametric formulas and don't invent exact text/counts. Any new child-overlay investigation must start with an actual active descriptor/coordinate source, not a generic possibility. No game code or assets are authorized for modification.
 
 No game code, executable, overlay, EPICA, Resource120, translation, font, texture, atlas or build-kit file was changed in this investigation. Documentation only.
+
+## 2026-12-19 handoff — 70-slot reuse proven to replace draw position and atlas image together
+
+- Technical checkpoint 4e847215dc50b6b7faa997d43fb883ef7551ef22 documents the full original-EXE chain; Research Status checkpoint c4d68e0817dac6e183381bb185ff560a3d06dff5 records the concise result.
+- In 0x800201D4, event+0x12 is multiplied by44 and added to CTX+0x34; this pointer is stored in manager+0x04 before CP932 parsing. The same event cursor is enqueued as the atlas upload range start at manager+0x18.
+- In 0x8001EDF4, the selected ID5 glyph bitmap is written to the staging pointer manager+0x08 (84 bytes/glyph), current pen X/Y are stored to draw-record+0/+2, and manager+0x04 advances by44.
+- In 0x8001EBDC, the queued range start is mapped to atlas VRAM coordinates using quotient/remainder by18; the uploader consumes the staging buffer at84 bytes per glyph and calls LoadImage 0x80031348.
+- In 0x8001E880, renderer resolves child packet base/active count, reads local X/Y from the 44-byte draw record, adds child translation, writes the selected SPRT copy at+8/+A and inserts it into OT.
+- Because render refresh is before text tick, ring-slot reuse updates the draw record and queues the atlas bitmap after the current refresh; the next refresh rebuilds the sprite at the replacement glyph's row3/row4 pen coordinates using the newly uploaded atlas tile.
+- **Closed:** the old row2 glyph is lost because its paired draw record and matching atlas cell have been reassigned to the later row glyph. This is not a fade, alpha effect, explicit erase, or clip-side truncation.
+- **Still Open:** exact number of row2 glyphs lost in the user's run, because exact four-row text/per-row tokens are absent. Keep the L2/L3 formula and corpus estimate; no exact string/count inference.
+- No game files/assets/code changed; docs only.
+- **Next:** verify all three docs contain this latest conclusion and main points to the handoff commit; then provide the result. No more reverse work is justified without exact runtime text/capture or a new evidence source.
