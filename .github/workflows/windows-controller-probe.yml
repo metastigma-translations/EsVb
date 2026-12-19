@@ -1,0 +1,42 @@
+name: Windows x64 controller probe
+
+on:
+  push:
+    paths:
+      - "tools/controller-probe/**"
+      - ".github/workflows/windows-controller-probe.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: windows-2022
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - uses: lukka/get-cmake@latest
+      - name: Configure pinned SDL 3.4.10 and probe
+        run: cmake -S tools/controller-probe -B build/controller-probe -G Ninja -DCMAKE_BUILD_TYPE=Release
+      - name: Build Windows x64 probe
+        run: cmake --build build/controller-probe --config Release --parallel
+      - name: Verify PE architecture
+        shell: pwsh
+        run: |
+          $exe = "build/controller-probe/esvb_controller_probe.exe"
+          if (!(Test-Path $exe)) { throw "Probe EXE missing" }
+          $bytes = [IO.File]::ReadAllBytes($exe)
+          if ($bytes[0] -ne 0x4D -or $bytes[1] -ne 0x5A) { throw "Not a PE executable" }
+          $pe = [BitConverter]::ToInt32($bytes, 0x3C)
+          if ([BitConverter]::ToUInt32($bytes, $pe) -ne 0x00004550) { throw "Invalid PE signature" }
+          if ([BitConverter]::ToUInt16($bytes, $pe + 4) -ne 0x8664) { throw "Not x86-64 PE" }
+          Write-Host "Verified Windows x64 PE"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: EsVb-Controller-Probe-Windows-x64
+          path: build/controller-probe/esvb_controller_probe.exe
+          if-no-files-found: error
+          retention-days: 30
