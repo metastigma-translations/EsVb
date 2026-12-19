@@ -1,0 +1,104 @@
+name: EsVb pinned overlay-validation runtime patch
+on:
+  push:
+    branches: [main]
+    paths:
+      - .github/workflows/overlay-validation-patch.yml
+      - CMakeLists.txt
+      - cmake/ApplyOverlayValidationPatch.cmake
+      - tools/port/apply_overlay_validation_patch.py
+      - tools/port/tests/test_apply_overlay_validation_patch.py
+      - patches/upstream/psxrecomp-overlay-validation-fix.patch.gz.b64
+  pull_request:
+    paths:
+      - .github/workflows/overlay-validation-patch.yml
+      - CMakeLists.txt
+      - cmake/ApplyOverlayValidationPatch.cmake
+      - tools/port/apply_overlay_validation_patch.py
+      - tools/port/tests/test_apply_overlay_validation_patch.py
+      - patches/upstream/psxrecomp-overlay-validation-fix.patch.gz.b64
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  overlay-runtime-validation:
+    runs-on: ubuntu-latest
+    timeout-minutes: 50
+    steps:
+      - name: Checkout EsVb and its exact recursive submodules
+        uses: actions/checkout@v4
+        with:
+          submodules: recursive
+          fetch-depth: 0
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - name: Verify the patch applicator safety contract
+        run: python -m unittest tools.port.tests.test_apply_overlay_validation_patch -v
+      - name: Confirm the pinned PSXRecomp submodule revision
+        shell: bash
+        run: |
+          set -euxo pipefail
+          test "$(git -C psxrecomp rev-parse HEAD)" = "b55dd44151ba76cc5c2d8ba8ee32cec34e527300"
+      - name: Apply the exact patch through the same CMake hook used by EsVb
+        shell: bash
+        run: |
+          set -euxo pipefail
+          cmake -DPSXRECOMP_ROOT="\${GITHUB_WORKSPACE}/psxrecomp" -P cmake/ApplyOverlayValidationPatch.cmake
+          python tools/port/apply_overlay_validation_patch.py --target psxrecomp
+          python tools/port/apply_overlay_validation_patch.py --target psxrecomp
+          git -C psxrecomp diff --check
+          git -C psxrecomp diff --stat
+      - name: Install Linux runtime build dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends \
+            build-essential cmake ninja-build pkg-config python3 \
+            zlib1g-dev libzstd-dev libpng-dev libjpeg-dev \
+            libsdl2-dev libgl1-mesa-dev libegl1-mesa-dev \
+            libx11-dev libxext-dev libxrandr-dev libxcursor-dev \
+            libxi-dev libxinerama-dev libxss-dev libxkbcommon-dev \
+            libwayland-dev libdecor-0-dev libasound2-dev libpulse-dev \
+            libudev-dev libdbus-1-dev libdrm-dev libgbm-dev libxtst-dev \
+            libssl-dev libcurl4-openssl-dev libarchive-dev libbz2-dev liblzma-dev
+      - name: Configure the complete pinned runtime CMake project
+        shell: bash
+        run: |
+          set -euxo pipefail
+          cmake -S psxrecomp/runtime -B psxrecomp/build-overlay-validation -G Ninja \
+            -DCMAKE_BUILD_TYPE=Debug \
+            -DBUILD_TESTING=ON \
+            -DPSX_OPENXR=OFF \
+            -DPSX_ENABLE_VULKAN=OFF \
+            -DPSX_PGXP_VARIANT=OFF \
+            -DPSX_DEBUG_TOOLS=OFF \
+            -DPSX_RECOMP_UI=OFF
+      - name: Build patched production-linked runtime regression targets
+        shell: bash
+        run: |
+          set -euxo pipefail
+          cmake --build psxrecomp/build-overlay-validation --parallel 2 --target \
+            static_match_cache_test psx_ram_runtime_map_test render_pass_plan_test \
+            cosim_overlay_write_test isc_store_test pgxp_untracked_store_test
+      - name: Run patched production-linked runtime regression targets
+        shell: bash
+        run: |
+          set -euxo pipefail
+          ctest --test-dir psxrecomp/build-overlay-validation --output-on-failure \
+            -R '^(static_match_cache_test|psx_ram_runtime_map_test|render_pass_plan_test|cosim_overlay_write_test|isc_store_test|pgxp_untracked_store_test)$'
+      - name: Link the complete standalone PSX runtime executable
+        shell: bash
+        run: |
+          set -euxo pipefail
+          cmake --build psxrecomp/build-overlay-validation --parallel 2 --target psx-runtime
+      - name: Upload CMake configuration and test logs
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: esvb-overlay-validation-runtime-logs
+          path: |
+            psxrecomp/build-overlay-validation/CMakeCache.txt
+            psxrecomp/build-overlay-validation/Testing/Temporary/LastTest.log
+          if-no-files-found: warn
+          retention-days: 7

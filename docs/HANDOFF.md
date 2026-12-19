@@ -12012,3 +12012,15 @@ Detailed evidence and exact limits: `docs/MOD_SYSTEM_BUILD_2026-12-19.md`.
 - **Still Open:** physical Windows desktop launch/visible Mods-page test, final executable input test with the physical controller, and gameplay boot. The available input archive does not contain a sector-accurate CUE/BIN or CHD. No claim is made that these three runtime tests have passed.
 - The previous Windows milestone from 2026-12-19 disabled UI and Rewind; it is superseded by the full-feature 2026-12-20 record. The previous Linux-only validation limitation applies only to that earlier local invocation.
 - **Next action:** on a Windows desktop, extract the recorded ZIP, start via `START_ESVB.bat` with a full disc image, verify visible launcher/Mods page and capture the runtime P1 diagnostics while testing the controller. Do not rebuild from scratch merely because the current host lacks a Windows shell; use the documented cross-build path if a rebuild is actually needed.
+
+
+## 2026-12-20 — Integrating the pinned overlay-validation correction into EsVb configure
+
+- Confirmed source baseline: root main starts from 2e1249a633b9bdc88cdeb1f734ee388c875fd331; PSXRecomp remains pinned at b55dd44151ba76cc5c2d8ba8ee32cec34e527300.
+- Reason: the previously tested 13-file runtime correction for overlay validation was only archived under patches/upstream; the root build did not apply it to the pinned PSXRecomp submodule. The correction handles boot RAM reset, savestate restore, active render-pass RAM stores and CoSim raw RAM injection.
+- Integration: root CMake now has a pre-runtime configure hook. The helper decodes the archived patch, checks decompressed SHA-256 1c359a849c7acb1b4de6767e1e2e70453a82a0973d021cce6dd590ad3bfda0a5, verifies the exact PSXRecomp pin, refuses overlapping local edits, uses git apply --check, and proves idempotence by reverse-checking an already-applied patch.
+- The submodule gitlink is intentionally unchanged. The source correction is applied locally to the pinned checkout at configure time; generated game C and original game inputs remain outside Git.
+- Local helper validation: 6/6 isolated unit tests pass for application, idempotence, wrong revision/hash, conflicting edits, and unsafe patch paths. This does not yet prove the real archive applied to a full submodule checkout.
+- Prior runtime evidence: exact patch had already passed six production-linked PSXRecomp regression targets and standalone runtime link in Actions run 50499614068. No EsVb gameplay or boot was covered by that run.
+- Current validation step: new .github/workflows/overlay-validation-patch.yml repeats that test suite from the recursive checkout and invokes the patch via the same CMake script used by product configuration. Do not mark the integrated game runtime verified until this workflow and the full EsVb build pass.
+- Detailed procedure and limits: docs/OVERLAY_VALIDATION_RUNTIME_PATCH_2026-12-20.md.
