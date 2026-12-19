@@ -57,7 +57,7 @@ set(_new_filter [=[    int gamepad_candidates = 0;
         const SDL_JoystickID candidate_instance = SDL_JoystickGetDeviceInstanceID(i);
         std::fprintf(stdout,
             "psxrecomp runtime: SDL GameController candidate index %d instance %d "
-            "(VID:PID=%04x:%04x GUID=%s)\\n",
+            "(VID:PID=%04x:%04x GUID=%s)\n",
             i, (int)candidate_instance, candidate_vid, candidate_pid,
             candidate_guid_text);]=])
 if(NOT _runtime_source MATCHES "gamepad_candidates")
