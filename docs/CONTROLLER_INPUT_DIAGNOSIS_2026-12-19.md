@@ -73,3 +73,15 @@ Primary source locations (SDL release-3.4.10):
 - **Confirmed new diagnostics:** each SDL GameController candidate is now logged with its enumeration index, actual instance ID, VID/PID and GUID, in addition to non-GameController SDL devices, no-candidate result, open failure, and resolved P1 source kind/GUID/preferred-instance/open/live-instance.
 - **Open:** Which candidate the user's receiver exposes, which candidate EsVb opens, and whether it emits button/axis events remain hardware observations. A/B probe logs are still the decisive next evidence; no other Windows checks are needed.
 - The A/B runtime selection remains deliberately provisional: the current package tests the Windows XInput route first and Flydigi HIDAPI second. Do not mark the game fixed until probe output and rebuilt game input are verified.
+
+
+## Final Windows x64 probe package — 2026-12-19
+
+- Latest workflow run: 50528453607, source commit a44241a2801d1c90acf2ec6335c7e9d8b95426b9. All steps passed: repository checkout, pinned PSXRecomp patch application twice, source-marker checks, SDL 3.4.10 configure, probe build, PE32+ x86-64 verification and artifact upload.
+- Actions artifact: 17326465311; SHA-256 d707481ef5a1f7bb01afb195cca9bb37c87959811c27f96043f5ab29839c8d4b.
+- Downloaded and repacked as EsVb_Controller_Probe_Windows_x64.zip with its original relative directory structure so both BAT files resolve build/controller-probe/esvb_controller_probe.exe correctly. Packaged ZIP SHA-256: eb8e09a4997cfd96e3ed087a2d7b7c54f341e38557ab212344ebf877046f7e9c.
+- PE inspection confirms the executable is PE32+ / x86-64. Executable size: 4,935,456 bytes. Archive also contains README_RU.txt and the XInput-first / Flydigi-HIDAPI A/B launchers.
+- The P1 startup diagnostic reports the final selected configuration after settings overrides; each valid SDL GameController candidate reports enumeration index, instance ID, VID/PID and GUID; rejected SDL joystick devices and open failures are separately logged.
+- A local Linux object-only compile of runtime main.cpp succeeded after mirroring the new candidate-tracing block with PSX_SDL3=1. The full EsVb runtime was not linked, and this is not a Windows game-executable build.
+- The user's physical receiver has not yet been enumerated by this environment. Final hardware status remains **Open** pending the two probe logs; do not state that the controller is fixed until a real device is opened and button/axis events are observed.
+- At the start of this checkpoint, main was a44241a2801d1c90acf2ec6335c7e9d8b95426b9.

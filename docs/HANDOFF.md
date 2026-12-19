@@ -11963,3 +11963,14 @@ Current repo head after the newline cleanup is ac74eeb87eca6d67fedca1ead05d40392
 Inspected pinned PSXRecomp runtime/include/psx_sdl.h. The SDL2-style index calls in main.cpp are adapted for SDL3: psx_sdl_joystick_id_for_index enumerates SDL_GetJoysticks and yields the instance ID; psx_sdl_is_game_controller and psx_sdl_game_controller_open call SDL_IsGamepad / SDL_OpenGamepad with that ID. The suspected index/instance-ID off-by-one failure is disproved for this pinned revision.
 
 The CMake controller patch now also logs every gamepad candidate's index, instance ID, VID/PID and GUID. It already logs rejected SDL devices, no candidates, failed open and P1's resolved source/open/live-instance state. The remaining unknown is actual receiver enumeration and input-event delivery, to be determined from the A/B probe logs. Current routing preference (Flydigi HIDAPI off for XInput path) remains provisional until those logs are inspected.
+
+
+## Final Vader 4 Pro probe handoff — 2026-12-19
+
+Windows run 50528453607 (source a44241a2801d1c90acf2ec6335c7e9d8b95426b9) passed: CMake patch applied twice and verified, SDL 3.4.10 configured, diagnostic compiled, PE32+ x86-64 verified, artifact uploaded. Artifact 17326465311, SHA-256 d707481ef5a1f7bb01afb195cca9bb37c87959811c27f96043f5ab29839c8d4b.
+
+Final local package: /mnt/data/EsVb_Controller_Probe_Windows_x64.zip; SHA-256 eb8e09a4997cfd96e3ed087a2d7b7c54f341e38557ab212344ebf877046f7e9c. It preserves build/controller-probe and tools/controller-probe paths; launchers write probe_xinput.log and probe_flydigi.log. The first run disables only SDL's Flydigi HIDAPI subdriver to use the standard Windows XInput path, while the second enables it for comparison. Both runs mirror the runtime's other controller hints.
+
+The runtime patch logs rejected SDL joystick devices, every GameController candidate (index, instance ID, VID/PID, GUID), no-candidate/open failures, and P1's resolved source kind/GUID/preferred instance/open/live instance. The SDL3 index/ID mismatch suspicion was disproved by PSXRecomp runtime/include/psx_sdl.h wrappers.
+
+No physical receiver input has been observed in this environment. Hardware fix remains Open until both logs are returned. The full EsVb Windows game executable is not built by this diagnostic pipeline; only the probe has been compiled and PE-verified.

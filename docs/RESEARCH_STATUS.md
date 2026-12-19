@@ -7448,3 +7448,11 @@ Build a standalone Windows x64 diagnostic executable against the exact SDL 3.4.1
 - **Disproved:** the index-vs-instance-ID mismatch hypothesis does not apply to pinned PSXRecomp because runtime/include/psx_sdl.h wraps the SDL2-style calls. On SDL3, index enumeration is translated through SDL_GetJoysticks() to SDL_JoystickID before calling SDL_IsGamepad and SDL_OpenGamepad.
 - **Implemented:** controller patch logs every recognized GameController candidate with index, instance ID, VID/PID and GUID. Existing diagnostics log rejected SDL joysticks, missing candidate, failed open, and P1's resolved source/open state.
 - **Open:** physical receiver enumeration and the device selected by EsVb require the probe logs. The current XInput-vs-Flydigi route comparison is provisional; don't assert hardware fix until input events are confirmed.
+
+
+## Final controller probe package — 2026-12-19
+
+- **Windows CI passed:** run 50528453607 / source a44241a2801d1c90acf2ec6335c7e9d8b95426b9. Verified patch application twice, source markers, SDL 3.4.10 configure, Windows x64 build, PE32+ x86-64 and artifact upload.
+- Actions artifact ID 17326465311, SHA-256 d707481ef5a1f7bb01afb195cca9bb37c87959811c27f96043f5ab29839c8d4b. Packaged local file EsVb_Controller_Probe_Windows_x64.zip, SHA-256 eb8e09a4997cfd96e3ed087a2d7b7c54f341e38557ab212344ebf877046f7e9c; includes executable, two launchers and Russian guide with correct relative folder structure.
+- **Open:** physical receiver telemetry is not available here. The XInput-first and Flydigi-HIDAPI comparison logs are required to establish which SDL path enumerates and reports input. No claim of hardware fix before event logs and rebuilt game verification.
+- Full EsVb runtime/game target has not been linked as Windows x64; only the diagnostic executable has the Windows x64 build check.
