@@ -109,3 +109,11 @@ The exact archived patch digest above was previously applied to the exact PSXRec
 - Standalone pinned runtime CMake configure passed; the six production-linked regression targets built and passed CTest 6/6; standalone `psx-runtime` linked successfully.
 - CI artifacts: log bundle `17336372210`; pinned libwebp archive `17336401649`.
 - **Validation boundary unchanged:** this does not build EsVb's private generated-C root target or Windows game executable and does not prove game boot/gameplay. Next gate is the full EsVb target with local generated C and proprietary inputs restored.
+
+
+## 2026-12-20 — Local product-build dependency audit
+
+- The synchronized PR's Actions validation is complete and green (run 50553574805, tested code head `66d193f807288755d4ed4f5e9dad62fd91ca5600`). It covers the actual recursive submodule checkout, patch hook, six runtime regression tests and standalone PSX runtime link.
+- The local toolchain archive was restored and hash-verified (artifact 17310055600, SHA-256 `1f552e0854992fb50b8e9402d1b4fd96cfc264808ae828bac9ab4d6cdcd215f9`); the recorded LLVM/mingw-w64 commits match the prior Windows build record.
+- Local source archive 17319557052 has SHA-256 `9b78f3164c411fde37960f43681c4483c9134c0fe19f93245e268448ed127f05`, but it is a source export, not a recursive clone. It lacks Git metadata/root submodule registration, the `recomp-ui` checkout and nested Rewind rbengine files. A local EsVb root configure with the strict patch applicator and full features therefore remains blocked.
+- Do not claim a root game link or disable UI/Rewind to bypass the missing source. Restore the exact recursive submodules at the recorded pins before running the full-feature product build.
