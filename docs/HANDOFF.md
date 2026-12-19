@@ -12087,3 +12087,12 @@ Detailed evidence and exact limits: `docs/MOD_SYSTEM_BUILD_2026-12-19.md`.
 - The branch refresh creates a new PR head, so a fresh Actions result for that exact refreshed head is required before calling the refreshed checkpoint CI-verified.
 - **Still Open:** EsVb's private generated-C root target has not yet been rebuilt with the automatic hook; the full-feature Windows game executable has not been rebuilt after this integration; no Windows desktop launch, disc boot or gameplay test is claimed. Keep PR #2 draft until root-target validation is complete.
 - PSXRecomp stays pinned at `b55dd44151ba76cc5c2d8ba8ee32cec34e527300`. No submodule gitlink, original game binary, EPICA resource, generated game C or overlay payload was changed.
+
+
+## 2026-12-20 — Overlay-validation integration passes on synchronized PR head
+
+- **PASS on current synchronized PR head:** Actions run [50553574805](https://github.com/metastigma-translations/EsVb/actions/runs/50553574805), source commit `66d193f807288755d4ed4f5e9dad62fd91ca5600`, completed successfully.
+- Recursive checkout confirmed PSXRecomp pin `b55dd44151ba76cc5c2d8ba8ee32cec34e527300`. The seven applicator tests passed; the CMake hook applied the archived patch; two repeat helper invocations reported it was already applied; `git diff --check` passed.
+- The standalone pinned runtime configured successfully, all six production-linked regression targets built and CTest passed 6/6, and the standalone `psx-runtime` target linked successfully.
+- Logs artifact: `17336372210`; pinned libwebp source artifact: `17336401649`.
+- This run validates the synchronized integration on the current PR head. It does **not** constitute the EsVb generated-game-C root build, a Windows executable rebuild, or a gameplay/boot test. PR #2 remains draft pending the full product target validation.
