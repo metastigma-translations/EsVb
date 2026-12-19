@@ -53,3 +53,14 @@ Primary source locations (SDL release-3.4.10):
 - The Windows CI build proves the diagnostic executable compiles; it cannot enumerate the user's physical receiver.
 - The actual failure mode is not confirmed until the probe is run on the user's machine and its output is available. If the default probe still lists zero joysticks, the next branch is Windows XInput enumeration; if it lists the receiver but SDL_IsGamepad=false, the next branch is SDL XInput GUID/mapping classification; if the controller opens but button events are absent, the next branch is the receiver's XInput data path.
 - The current patch is a targeted runtime routing fix for the user's declared XInput mode. Do not claim the controller is fixed until the rebuilt EsVb executable is tested with the receiver.
+
+
+## Latest Windows probe build — 2026-12-19
+
+- GitHub Actions run 50526883001 completed successfully for source commit c7dd72b50e484780deef3fae14a731c5b8107d81. The patch-application check, second idempotent application, SDL 3.4.10 configure, Windows x64 compilation, PE architecture check and artifact upload all passed.
+- Artifact ID 17324874436 contains a 4,934,944-byte Windows PE32+ x86-64 executable plus both launchers and the Russian readme. The artifact digest is SHA-256 2b2ccae119b418eb972eba7a6230ccb13f0bb8fe7e1fabcc53e631fe716b606e.
+- The probe was rebuilt from the corrected source with the device handles held open while monitoring, a live event window, and launchers that save complete logs. The XInput-mode run is the first run; the Flydigi HIDAPI-on run is the A/B comparison.
+- A further runtime patch now logs the resolved Player 1 source kind, configured GUID, preferred instance, whether the SDL handle opened, and the actual live instance immediately after startup device refresh. This differentiates a saved keyboard/other P1 assignment from an SDL discovery/open failure.
+- Current repo head after correcting this log's newline handling: ac74eeb87eca6d67fedca1ead05d40392d33e44b.
+- Open hardware proof: the actual Vader 4 Pro receiver has not yet been enumerated from the user's PC. The two logs from the probe are the required evidence to select the final branch. No source-only claim that the hardware is fixed is permitted.
+

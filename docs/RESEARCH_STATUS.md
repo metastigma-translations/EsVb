@@ -7430,3 +7430,14 @@ Build a standalone Windows x64 diagnostic executable against the exact SDL 3.4.1
 - **Retracted:** Prior diagnosis text that described a portable START_ESVB.ps1 / replacement START_ESVB.bat overlay as already present was incorrect. No such files exist in the repository tree.
 - Next: verify current Windows workflow run and artifact, then obtain the first actual SDL probe output from the user's receiver; no further Windows-side prerequisite checks are needed.
 
+
+
+## Vader 4 Pro Windows probe — completed build checkpoint (2026-12-19)
+
+- **Confirmed:** Windows x64 diagnostic artifact built successfully in Actions run 50526883001 for commit c7dd72b50e484780deef3fae14a731c5b8107d81. Both runtime patch application passes succeeded; the patch check, pinned SDL 3.4.10 configuration, compilation, PE32+ x86-64 check and artifact upload passed.
+- Artifact 17324874436 includes the probe executable, XInput-first launcher, Flydigi-HIDAPI comparison launcher, and Russian readme. SHA-256 of the uploaded Actions artifact: 2b2ccae119b418eb972eba7a6230ccb13f0bb8fe7e1fabcc53e631fe716b606e.
+- The runtime source patch now reports rejected SDL joysticks (VID/PID/GUID), missing GameController candidates, open errors, and resolved P1 source kind/GUID/preferred instance/open state/live instance. The CMake patch is idempotent: it does not rewrite an unchanged pinned runtime source on every configure.
+- The current patch intentionally prefers Windows XInput for the user's declared XInput mode while retaining global HIDAPI/Xbox/Steam support; actual receiver behaviour remains unconfirmed until the A/B probe logs are examined.
+- **Open:** No hardware telemetry from the user's Vader 4 Pro has been received. Hardware success is unverified. Next input needed is the pair of probe logs; the user should not be asked to repeat Windows detection or controller mode checks.
+- Current main SHA after final CMake logging cleanup: ac74eeb87eca6d67fedca1ead05d40392d33e44b.
+

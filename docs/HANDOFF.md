@@ -11946,3 +11946,13 @@ A standalone SDL 3.4.10 probe is in tools/controller-probe; it supports both Fly
 
 Previous checkpoint SHA: 164325e0e4c45f50552172b2a7e74419f4f5f38b. Current checkpoint must be advanced after Windows CI verification. Do not claim hardware playability until probe and rebuilt EsVb.exe are run with the actual receiver. Next executable action: verify the current Windows x64 workflow, download its artifact, and preserve run/commit IDs.
 
+
+
+## Vader 4 Pro controller — latest build handoff (2026-12-19)
+
+Windows probe run 50526883001 passed end-to-end for source commit c7dd72b50e484780deef3fae14a731c5b8107d81. It applied the PSXRecomp source patch twice, configured pinned SDL 3.4.10, built the Windows x64 probe, verified PE32+ x86-64 and uploaded artifact 17324874436. Artifact includes the executable, two A/B launchers and Russian README. SHA-256: 2b2ccae119b418eb972eba7a6230ccb13f0bb8fe7e1fabcc53e631fe716b606e.
+
+The probe keeps joystick/gamepad handles open while collecting SDL events, shows a live SDL window, and saves logs automatically. First run: Flydigi HIDAPI off, matching the runtime patch and XInput preference. Second: Flydigi HIDAPI on for comparison. The runtime patch also logs P1 source kind, GUID, preferred instance, open state and live instance, in addition to rejected joystick VID/PID/GUID and candidate/open errors.
+
+Current repo head after the newline cleanup is ac74eeb87eca6d67fedca1ead05d40392d33e44b. The only remaining decisive unknown is how this physical receiver enumerates and reports input under these two SDL paths. Do not mark the hardware fixed before logs prove an opened device plus live button/axis events. Next action after logs arrive: choose the correct backend/mapping path from the results and rebuild the final Windows game target.
+
