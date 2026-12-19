@@ -12021,3 +12021,12 @@ Detailed evidence and exact limits: `docs/MOD_SYSTEM_BUILD_2026-12-19.md`.
 - Reversed the descriptor constructor `0x8001E548`: it allocates 84 bytes per `+0x04`, 64 bytes per `+0x06`, and 44 bytes per `+0x08`. Initializers `0x80016654` and `0x8001942C` set `(128,32,288)` and `(160,32,288)` respectively. Thus 288 is the 44-byte metadata-entry count, not the glyph packet pool. The 96+96 suggestion is withdrawn: 192 requested slots exceed the 160 tile-slot allocation if the two ranges share that context.
 - No 70-capacity patch was made. The exact overwrite diagnosis remains conditional until event record 5 child ID, starting cursor, and effective child capacity are established. The prior excluded helper range `0x800205A8–0x8002077C` remains closed; continue from caller-side evidence.
 - Detailed correction: `docs/RESOURCE120_CHILD_RING_OWNERSHIP_RECHECK_2026-12-20.md`, appended correction in `docs/RESOURCE120_PACKET_RING_OVERFLOW_2026-12-16.md`.
+
+
+## 2026-12-20 — Resource120 record-5 cursor reset paths traced
+
+- Correct event record: script 3 command 0A 02 05 00 selects text block index 2 / event-state record 5. Record 5 base is G+0x1524; cursor field +0x12 is G+0x1536; child index field +0x08 is G+0x152C.
+- Confirmed reset path: Resource-1 0x80080368 loads G via lw s0,0x80066628 and clears G+0x1536 at 0x800803D4. Main-EXE caller is 0x8001B5C4.
+- Confirmed reset path: Resource-1 0x80094D28 also loads G. A0=0 clears G+0x1536 at 0x80094DA4; A0=1 clears it at 0x80094FD0. Caller 0x800937BC supplies a signed script-state byte.
+- Still Open: after resolver 0x800942F8 writes record-5 text pointer, it calls 0x800205A8; the effective cursor after that call and the child-row index G+0x152C remain unknown. The user-excluded range 0x800205A8–0x8002077C was not inspected. No ring capacity patch.
+- Detail added to RESOURCE120_CHILD_RING_OWNERSHIP_RECHECK_2026-12-20.md, RESOURCE120_PACKET_RING_OVERFLOW_2026-12-16.md, and RESOURCE120_GLYPH_PIPELINE_REVIEW_2026-12-18.md.

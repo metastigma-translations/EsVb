@@ -2510,3 +2510,12 @@ The available Library screenshots and screenshot archives were inspected visuall
 **Conclusion:** no inspected saved screenshot or screenshot archive contains the exact user-tested four-row text or an unambiguous before/during/after sequence for its second-row loss. The archived three-row images must not be used to assign L1/L2/L3/L4 to the reported test. Continue to report the ring mechanism and parametric formulas, not an exact number of missing characters.
 
 No game code or assets were changed; documentation only.
+
+## 2026-12-20 — Event record 5 cursor field reset stores identified
+
+A follow-up raw-instruction scan located two reset paths for the packet cursor of the actual text-block-2 event record:
+- Record 5 base is G+0x14AC+5*24 = G+0x1524; record +0x12 is G+0x1536.
+- Resource-1 function 0x80080368 loads global G from 0x80066628 and clears G+0x1536 at 0x800803D4. Its main-EXE caller is 0x8001B5C4.
+- Resource-1 function 0x80094D28 also loads G from 0x80066628. Its A0=0 branch clears G+0x1536 at 0x80094DA4; its A0=1 branch clears it at 0x80094FD0. Caller 0x800937BC passes a sign-extended byte from the current script-state pointer.
+
+The resolver 0x800942F8 later calls the still-excluded 0x800205A8 on record 5 before the per-frame parser uses it. So these are confirmed reset values, not yet the final cursor value at the exact parser call. Record 5 +0x08 child ownership also remains Open. No packet-capacity modification is justified.

@@ -7504,3 +7504,12 @@ Build a standalone Windows x64 diagnostic executable against the exact SDL 3.4.1
 - **Correction:** event record 5 child-row index, cursor base, and effective capacity remain Open; the existing evidence does not tie the 82 glyphs to either 70-entry range. The prior claim that the first 12 glyphs are certainly overwritten is downgraded to a candidate. The earlier 96+96 capacity suggestion is withdrawn because it could request 192 tile slots against a 160-slot descriptor buffer when both ranges share the context.
 - No binary or game text changes. No packet-capacity patch applied. Continue caller-side tracing of record 5 `+0x08` / `+0x12`, preserving the existing analysis boundary around `0x800205A8–0x8002077C`.
 - Details: `docs/RESOURCE120_CHILD_RING_OWNERSHIP_RECHECK_2026-12-20.md` and the appended correction in `docs/RESOURCE120_PACKET_RING_OVERFLOW_2026-12-16.md`.
+
+
+## 2026-12-20 — Resource120 record-5 cursor reset paths confirmed
+
+- For text block 2 / event record 5, the parser's cursor field is G+0x1536 (record base G+0x1524, offset +0x12).
+- Confirmed: Resource-1 routine 0x80080368 loads G from 0x80066628 and clears G+0x1536 at 0x800803D4; main-EXE caller is 0x8001B5C4.
+- Confirmed: Resource-1 routine 0x80094D28 loads the same G and clears G+0x1536 when A0 is 0 (0x80094DA4) or 1 (0x80094FD0). Caller 0x800937BC supplies a signed script-state byte.
+- Open: resolver 0x800942F8 invokes excluded helper 0x800205A8 after writing the text pointer; its effect on cursor field and record-5 child index G+0x152C has not been inspected. The exact child row/capacity and parse-time cursor remain unproven. No packet-ring patch.
+- See RESOURCE120_CHILD_RING_OWNERSHIP_RECHECK_2026-12-20.md and the follow-up in RESOURCE120_GLYPH_PIPELINE_REVIEW_2026-12-18.md.

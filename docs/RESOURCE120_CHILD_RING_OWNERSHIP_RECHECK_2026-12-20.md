@@ -75,3 +75,42 @@ The assignments of record 5 `+0x08` and `+0x12` remain Open. They depend on `0x8
 Continue caller-side analysis of writes to event record 5 and its producer/consumer lifecycle, without reopening `0x800205A8–0x8002077C`. Search other code paths that assign the child-row and cursor fields, and correlate the actual selected child record's `+0x02` / `+0x06` values before making any change.
 
 No game input, binary, overlay, generated C, font, translation, or user asset was modified.
+
+
+## 2026-12-20 follow-up — direct reset writes to event record 5 packet cursor
+
+A new caller-side scan identified explicit writes to the tested event record 5 cursor field without entering the excluded helper range.
+
+The record layout already established above gives:
+- Event record 5 base: G + 0x14AC + 5*0x18 = G + 0x1524.
+- Packet cursor: event record +0x12 = G + 0x1536.
+- Child-row index: event record +0x08 = G + 0x152C.
+
+### Confirmed reset path A — Resource-1 function 0x80080368
+
+At Resource-1 0x80080368, the function loads the global state pointer from 0x80066628 into s0 at 0x80080380. It then clears the exact address G+0x1536:
+- 0x800803D4: sh zero,0x1536(s0).
+
+The main EXE has a direct caller at 0x8001B5C4. In the caller, this runs after 0x8007C83C returns zero and after the local state flags are updated. Thus the original code explicitly clears event record 5's packet cursor during this state-reset/transition path.
+
+### Confirmed reset path B — Resource-1 function 0x80094D28
+
+The function at 0x80094D28 also loads G=*(0x80066628) into s0 at 0x80094D34.
+
+Its caller at 0x800937BC passes the sign-extended byte at the current script-state pointer as A0. The function has two explicit branches that clear the same global field:
+- For A0==0, 0x80094DA4 stores zero to G+0x1536.
+- For A0==1, the branch at 0x80094F8C enters the second initializer and 0x80094FD0 stores zero to G+0x1536.
+- Other A0 values do not take these two initialization paths; do not generalize the clear to all invocations.
+
+Both stores are to the exact event record 5 cursor field, not merely to a similarly named local variable.
+
+### Important remaining boundary at text-block resolution
+
+For script 3 command 0A 02 05 00, resolver 0x800942F8 calculates event record 5, writes the selected string pointer at record +0x00, then calls 0x800205A8 at 0x800943A0 with A0 pointing to that event record. The delay slot writes the text pointer. The resolver subsequently reads record +0x08 at 0x800943E0 and passes it to 0x80020734.
+
+The excluded helper 0x800205A8–0x8002077C remains untouched. It may change the cursor or child-row association after the explicit reset stores above. Therefore:
+- Confirmed: event record 5 cursor field G+0x1536 is explicitly cleared to zero in the two reset paths above.
+- Open: the effective value of record 5 +0x12 after the resolver's 0x800205A8 call and immediately before 0x800201D4.
+- Open: event record 5 child-row index at G+0x152C and the selected child's effective +0x02 base / +0x06 capacity.
+
+This narrows the state lifecycle but does not yet prove the packet ring used by the 82-glyph block. No ring-capacity patch was made.

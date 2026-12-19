@@ -118,3 +118,12 @@ Still Open:
 The known evidence places assignment/reset work in helper `0x800205A8` and the adjacent range `0x800205A8–0x8002077C`, which remains outside the scope of this pass. Continue from caller-side stores, resource tables, and other call paths without reopening that range. Do not patch either 70 immediate until the selected child and cursor are established.
 
 **No EXE, EPICA payload, generated C, translation, font, or user asset was changed.**
+
+
+## 2026-12-20 follow-up — record 5 cursor reset writes found, parse-time state still open
+
+The direct reset-path scan found that Resource-1 0x80080368 loads the global state pointer from 0x80066628 and stores zero at G+0x1536 (0x800803D4). The main EXE calls this routine at 0x8001B5C4.
+
+A second reset routine, Resource-1 0x80094D28, also loads the same global state pointer and stores zero to G+0x1536 on its A0==0 path (0x80094DA4) and its A0==1 path (0x80094FD0). Its caller 0x800937BC supplies the sign-extended byte from the current script-state pointer.
+
+With event record 5 base G+0x1524, this exact address is record +0x12, the packet cursor. This confirms that the packet cursor is cleared on those reset paths. It does not close the parse-time cursor question: the text-block resolver later calls 0x800205A8 on record 5 after storing its string pointer, and the behavior of that excluded helper is not inspected here. Event record 5 +0x08 (child-row index) also remains Open. Thus no claim is made that the 82 glyph packets necessarily target the first or second 70-entry ring.
