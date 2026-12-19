@@ -261,3 +261,53 @@ emit = false
 status = "confirmed"
 note = "Stores A1 at 0x80062EC4 + (A0*4), unless the selected slot already contains that pointer."
 
+
+
+[[func]]
+pc = 0x8002FDB4
+name = "InstallPriorityOneInterruptNode"
+emit = false
+status = "confirmed"
+note = "Under the game critical-section syscalls, builds node 0x80066730 with handler pointers 0x8003FE64/0x8003FECC, removes any existing node with C0:03, then enqueues it at priority 1 with C0:02."
+
+[[func]]
+pc = 0x8002FE2C
+name = "RemovePriorityOneInterruptNode"
+emit = false
+status = "confirmed"
+note = "Under critical section, calls C0:03 SysDeqIntRP with priority 1 and node 0x80066730."
+
+[[func]]
+pc = 0x8002FD7C
+name = "DisablePriorityOneInterruptService"
+emit = false
+status = "confirmed"
+note = "Performs service shutdown helpers, removes the priority-1 interrupt node through 0x8002FE2C, and clears global 0x8006C174."
+
+[[func]]
+pc = 0x80041ED4
+name = "DisablePriorityOneInterruptServiceWrapper"
+emit = false
+status = "confirmed"
+note = "Wrapper called from the Queue-B pump; invokes 0x8002FD7C, which removes the game's priority-1 BIOS interrupt node."
+
+[[func]]
+pc = 0x8002FF70
+name = "BIOS_C0_02_SysEnqIntRP"
+emit = false
+status = "confirmed"
+note = "Three-instruction BIOS C0:02 trampoline; SysEnqIntRP(priority,node)."
+
+[[func]]
+pc = 0x8002FF80
+name = "BIOS_C0_03_SysDeqIntRP"
+emit = false
+status = "confirmed"
+note = "Three-instruction BIOS C0:03 trampoline; SysDeqIntRP(priority,node)."
+
+[[func]]
+pc = 0x80042120
+name = "BIOS_C0_0A_ChangeClearRCnt"
+emit = false
+status = "confirmed"
+note = "Three-instruction BIOS C0:0A trampoline; ChangeClearRCnt(timer,flag), called by the object callback registrar for timer channels 0-3."

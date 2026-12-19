@@ -196,3 +196,8 @@ The parser/producer pair count, not the callback queue's one-shot lifetime, dete
 
 - **Confirmed:** descriptor allocation sizes and offsets; context cursors; 32-pair maximum; pair element-count semantics; both producers; glyph parser return value as the glyph count; 18-slot row splitting; 12×14 4bpp, 84-byte tile geometry.
 - **Open:** exact higher-level meaning of every 44-byte child metadata field and which custom text controls intentionally force separate upload pairs.
+
+
+## Priority-1 interrupt node interaction
+
+A separate BIOS priority-1 interrupt node is built at `0x80066730` by `0x8002FDB4`. Its handler pointers are `0x8003FE64` and `0x8003FECC`; it is removed with C0:03 and reinserted with C0:02 at priority 1. The Queue-B pump `0x80012D80` calls `0x80041ED4` near entry, which reaches `0x8002FD7C` and removes that node. See [BIOS_INTERRUPT_CHAIN_2026-12-19.md](BIOS_INTERRUPT_CHAIN_2026-12-19.md). The BIOS handler-pair contract remains open.

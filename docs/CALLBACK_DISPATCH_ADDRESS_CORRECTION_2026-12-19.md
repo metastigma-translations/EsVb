@@ -55,3 +55,8 @@ The following claims from that checkpoint were wrong and are withdrawn:
 ## Next trace
 
 Continue from the confirmed top-level callback table `0x80061E20`: prove which BIOS IRQ/event invokes its entry 0, and then identify which object/interrupt path executes `0x80042918`. Separately reverse the state meanings used by persistent Queue-A callback `0x80013F88`.
+
+
+## Additional confirmed interrupt-chain linkage (2026-12-19)
+
+The Queue-B pump's helper `0x80041ED4` calls `0x8002FD7C`, which removes a game-owned BIOS priority-1 interrupt node at `0x80066730` via C0:03. Its installation routine `0x8002FDB4` registers two handler pointers (`0x8003FE64` and `0x8003FECC`) in that node with C0:02. The C0:02/C0:03/C0:0A meanings and exact raw thunk words are documented in [BIOS_INTERRUPT_CHAIN_2026-12-19.md](BIOS_INTERRUPT_CHAIN_2026-12-19.md). The callback pair's BIOS invocation order is still Open.

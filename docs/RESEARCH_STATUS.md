@@ -7116,3 +7116,14 @@ No game code or assets changed. This checkpoint is documentation-only; prior dat
 - Confirmed 0x80013F88 is a real 64-byte-frame function, registered persistently in Queue A twice (0x80014404 and 0x800144C0). It reads state 0..26 from 0x80063AE4 and uses the 27-entry jump table at 0x8001002C; its high-level state domain remains open.
 - Confirmed the second-level eight-slot registry: 0x800428C0 clears 0x80062EC4 and returns setter 0x80042984; 0x800422C4 installs that setter in object method slot +0x14; 0x800421C0 registers callback 0x80013AE4 at slot 4; 0x80042918 walks eight registry entries. The top-level IRQ/event invoking 0x80061E20[0] remains open.
 - Next: trace the BIOS/IRQ source that invokes top-level callback table 0x80061E20, then reverse persistent Queue-A state switch 0x80013F88. Continue with the first EPICA load once callback timing/ownership is documented.
+
+
+## 2026-12-19 — BIOS priority-1 interrupt chain recovered
+
+- Confirmed raw C-vector thunks: 0x8002FF70 = C0:02 SysEnqIntRP; 0x8002FF80 = C0:03 SysDeqIntRP; 0x80042120 = C0:0A ChangeClearRCnt.
+- 0x8002FDB4 constructs interrupt node at 0x80066730: link=0, function pointers at +4=0x8003FE64 and +8=0x8003FECC, reserved +0xC=0. Under a critical-section guard it dequeues (priority 1) then enqueues (priority 1) this exact node.
+- 0x8002FE2C dequeues the same node at priority 1. 0x8002FD7C invokes that removal and clears 0x8006C174; wrapper 0x80041ED4 reaches 0x8002FD7C.
+- Queue-B pump 0x80012D80 calls 0x80041ED4 at its start, so the node is removed before the Queue-B dispatcher 0x80012E94 runs.
+- The eight-slot object callback registrar at 0x8004256C calls C0:0A ChangeClearRCnt for specific callback indices: index0→timer3 (plus B0:5B ChangeClearPAD), index4→timer0, index5→timer1, index6→timer2. This ties the eight-slot callback table to PAD/root-counter interrupt-clear policy.
+- **Open:** the BIOS priority-chain order/contract for handler pointers 0x8003FE64/0x8003FECC, exact interrupt source invoking them, and re-install/re-enable timing after Queue B teardown.
+- Next: trace the exact BIOS handler-pair contract and locate all reinsertion paths for node 0x80066730; then map interrupt sources to the 0x80061E20 callback-table indices.
