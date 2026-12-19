@@ -11528,3 +11528,14 @@ No game code, executable, overlay, EPICA, Resource120, translation, font, textur
 - **Still Open:** exact number of row2 glyphs lost in the user's run, because exact four-row text/per-row tokens are absent. Keep the L2/L3 formula and corpus estimate; no exact string/count inference.
 - No game files/assets/code changed; docs only.
 - **Next:** verify all three docs contain this latest conclusion and main points to the handoff commit; then provide the result. No more reverse work is justified without exact runtime text/capture or a new evidence source.
+
+
+## 2026-12-19 handoff — saved screenshots are not the user's four-row test
+
+- Technical screenshot checkpoint 99b44f09d001cf591b78af4e3d553b3bb4ac2b8e and Research Status checkpoint 975876c095f3e9097a786b2d1e3ba5431868485c record the visual inventory.
+- Inspected Screenshot_5.webp and Screenshot_14.webp: both show the old three-row/two-break index-2 message (speaker plus two dialogue rows), not the user-reported four-row/three-break test.
+- Screenshot_23.webp shows a different two-row message with overlaid glyphs; it does not show the target block2 text or row3-to-row4 scroll transition.
+- Screenshot_13/21/22 are glyph/sample-sheet previews; Screenshot_.zip contains menu shots; Screenshot_20.zip contains a pixel-glyph close-up. No inspected saved screenshot supplies the exact four-row text or a before/during/after runtime sequence.
+- Therefore exact L1/L2/L3/L4 counts are still unavailable; do not infer them from the old three-row image. Keep the 40–42 full-row estimate as corpus-based only and use the exact parametric ring formulas.
+- No game files/assets/code changed; docs only.
+- **Current stopping condition:** static path is now closed from parser cursor → draw record → atlas tile → next renderer refresh. More exact numerical progress requires the actual four-row text or a runtime screenshot/capture of that specific test. Without that input there is no further responsible static fact to add; retain the consolidated diagnosis and do not patch anything.
