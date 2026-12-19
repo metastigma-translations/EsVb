@@ -49,6 +49,9 @@ jobs:
       - uses: actions/upload-artifact@v4
         with:
           name: EsVb-Controller-Probe-Windows-x64
-          path: build/controller-probe/esvb_controller_probe.exe
+          path: |
+            build/controller-probe/esvb_controller_probe.exe
+            tools/controller-probe/RUN_XINPUT_MODE.bat
+            tools/controller-probe/RUN_FLYDIGI_HIDAPI_MODE.bat
           if-no-files-found: error
           retention-days: 30
