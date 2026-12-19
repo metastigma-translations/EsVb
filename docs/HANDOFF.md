@@ -11834,3 +11834,14 @@ No game code, executable, overlay, EPICA, Resource120, translation, font, textur
 - Verified patch application to a fresh extraction of the same pin with `git apply --check`, then `git apply`; `git diff --check` passed.
 - **Limit:** local source export and focused tests only. Not a full PSXRecomp repository build, root runtime CMake link, executable boot or in-game run. Patch has not been merged upstream or applied to EsVb's submodule. Pin remains unchanged; interpreter fallback stays enabled.
 - **Next action:** acquire/use a complete checkout of the exact pinned PSXRecomp revision plus its declared dependencies and run the complete root runtime CMake configure/build/link for the patched source. If that passes, publish the patch in a dedicated external branch and update the EsVb submodule pin as a separate reviewable step.
+
+
+## 2026-12-19 — Complete pinned runtime validation checkpoint
+
+- Resumed from verified EsVb `main` `05c955adc5e0bd2ebb04eda96eb6e2b6f0cb5eb4`.
+- Latest reproducible patch against pinned PSXRecomp `b55dd44151ba76cc5c2d8ba8ee32cec34e527300`: SHA-256 `1c359a849c7acb1b4de6767e1e2e70453a82a0973d021cce6dd590ad3bfda0a5`; 13 files, 267 insertions / 24 deletions; local source-export worktree commit `a960625fa0cb0a00f35482ad087086c35c3ff11c`. It includes C11 compile feature declarations for `psx_ram_runtime_map_test`, `isc_store_test`, and `pgxp_untracked_store_test`, since `dma.c` uses C11 `timespec_get`.
+- Successful complete checkout CI: [run 50499614068](https://github.com/metastigma-translations/EsVb/actions/runs/50499614068). Checkout verified exact pin; patch apply/check passed; full runtime CMake configure passed with default SDL3; all six production-linked runtime tests built and passed (6/6); standalone `psx-runtime` linked as `PSXRecomp`.
+- Distinguish the three validation levels: runtime component/harness tests pass; the full framework standalone runtime executable links; the EsVb game-specific generated main + overlay C executable has **not** been linked or booted. No full game BIN/CUE boot test.
+- The final CI used the default SDL3 path and installed `libxtst-dev`. Earlier SDL2 attempt failed on an SDL3-only API result expectation in `main.cpp`; do not treat that as a patch defect. Earlier SDL3 configure failed until the XTEST development package was included.
+- Temporary carrier/workflow lives only on `temp-overlay-validation-ci-20261219`; no workflow/patch carrier was added to EsVb `main`. EsVb submodule still pins `b55dd441...`; no upstream code was changed. Runtime fallback remains enabled.
+- **Next action:** open a dedicated change against PSXRecomp at the exact pin using the verified patch, if upstream write permission is available. Do not update EsVb's submodule pointer on this step. After an upstream reviewable commit exists, update pin separately and compile/link the EsVb-generated game code, then boot from a full CUE/BIN.

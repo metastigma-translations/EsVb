@@ -7324,3 +7324,14 @@ No game code or assets changed. This checkpoint is documentation-only; prior dat
 - The new header is not part of overlay codegen hash inputs; RenderPassStoreTarget ABI is unchanged. No game assets, generated game C or binaries were included in EsVb.
 - **Not done:** complete emulator runtime CMake build/link or game boot. No runtime patch is committed to EsVb and the submodule pin remains unchanged. Keep interpreter fallback enabled.
 - **Next:** run the patch in a complete pinned upstream checkout and validate the supported root runtime configure/link; then publish/integrate the external patch and consider a submodule update only after full runtime tests pass.
+
+
+## 2026-12-19 — Full pinned runtime CMake/link validation passed
+
+- **Confirmed:** GitHub Actions checked out PSXRecomp exactly at `b55dd44151ba76cc5c2d8ba8ee32cec34e527300`, applied the current 13-file patch (SHA-256 `1c359a849c7acb1b4de6767e1e2e70453a82a0973d021cce6dd590ad3bfda0a5`), and ran the complete runtime CMake configure with the default SDL3 backend.
+- **PASS:** all six production-linked test targets built, linked, and passed CTest: static matcher; RAM geometry/savestate/render pass/DMA; render-pass plan; CoSim raw observer; IsC; PGXP. CTest result 6/6, 0.17 sec.
+- **PASS:** complete standalone framework `psx-runtime` built and linked; build log confirms `Linking CXX executable PSXRecomp`.
+- Successful CI: [run 50499614068](https://github.com/metastigma-translations/EsVb/actions/runs/50499614068), temporary branch commit `018cfece648d1969ffad1f253d57a2b894de713f`.
+- The current patch supersedes the old artifact hash `4a91283e...` with `1c359a849c7acb1b4de6767e1e2e70453a82a0973d021cce6dd590ad3bfda0a5`; the follow-up added explicit C11 compile features for test targets that compile `dma.c`, resolving the first full-CMake build failure.
+- **Scope:** framework CMake configure, six test executables and standalone PSXRecomp runtime link passed. No EsVb generated game executable link or in-game boot was attempted. Submodule pin in EsVb remains unchanged; no runtime source was committed to EsVb. Interpreter fallback remains enabled.
+- **Next:** publish the patch in a dedicated PSXRecomp branch/PR if access permits; keep the EsVb submodule pointer unchanged until the upstream change is reviewable. Then validate EsVb-generated main EXE + four overlays in the complete runtime and boot from a full BIN/CUE.

@@ -536,3 +536,24 @@ A concrete patch has now been implemented in a separate local worktree derived f
 **Scope limits:** these are focused runtime-component tests compiled and linked from the pinned source export, not the complete emulator executable. A complete CMake runtime build/link, end-to-end live game test and boot from a full disc image remain outstanding. The patch is local and reproducible; EsVb's submodule pointer remains unchanged at the pin above. Keep the interpreter fallback enabled.
 
 Next: validate the patch in a complete PSXRecomp checkout/build environment, including the supported root runtime CMake/link path. Only after that, publish/integrate the patch in a dedicated external branch and deliberately decide whether to update the submodule pin.
+
+
+## 2026-12-19 — Full pinned CMake and standalone runtime link passed
+
+The pinned runtime patch is now verified in a complete PSXRecomp checkout by GitHub Actions, not only in the local source-export harness.
+
+- Exact PSXRecomp source pin: `b55dd44151ba76cc5c2d8ba8ee32cec34e527300`; workflow verified the checkout SHA before applying the patch.
+- Latest patch artifact SHA-256: `1c359a849c7acb1b4de6767e1e2e70453a82a0973d021cce6dd590ad3bfda0a5` (13 files, 267 insertions / 24 deletions). This supersedes the earlier local-only patch SHA `4a91283e...`; it includes explicit C11 compile features for the RAM-map, IsC and PGXP test targets that build `dma.c`.
+- Complete runtime CMake configure passed with the default SDL3 backend, Vulkan/OpenXR disabled, and debug tooling off.
+- All six selected production-linked runtime regression targets built and linked:
+  `static_match_cache_test`, `psx_ram_runtime_map_test`, `render_pass_plan_test`, `cosim_overlay_write_test`, `isc_store_test`, `pgxp_untracked_store_test`.
+- CTest result: **6/6 PASS**, total 0.17 seconds. The RAM-map target linked actual `memory.c`, `render_pass_plan.c`, DMA and savestate integration; CoSim test linked actual `cosim_state.c` and the observer path.
+- The full framework standalone target `psx-runtime` also built and linked successfully under SDL3. The final build log reports `[668/669] Linking CXX executable PSXRecomp`, then stages the icon and bundled OpenBIOS files.
+- Successful workflow: [GitHub Actions run 50499614068](https://github.com/metastigma-translations/EsVb/actions/runs/50499614068), commit `018cfece648d1969ffad1f253d57a2b894de713f` on the temporary validation branch.
+- The two earlier full-build attempts exposed test/build-host configuration issues, not the overlay patch: test targets needed explicit C11 because `dma.c` uses `timespec_get`; standalone SDL3 configure needed `libxtst-dev`; forcing SDL2 hit an SDL3-only return-value use in `main.cpp`. The final default-SDL3 run passed after correcting the test standard and CI packages/backend.
+
+**Scope limit:** this proves the patched pinned framework runtime configures, its six real runtime regression executables link and pass, and the standalone PSXRecomp runtime executable links. It does **not** link the EsVb-generated main EXE + four generated overlay C units into a game executable, boot a game, or validate gameplay from a full BIN/CUE disc image. No runtime patch has been applied to EsVb's submodule; the pin remains unchanged. Keep interpreter fallback enabled.
+
+**Patch contents** remain as listed above: boot-reset cache invalidation; an explicit observer for writes diverted through an active render pass; CoSim raw XOR observer; no RenderPassStoreTarget ABI change; no codegen-hash input change.
+
+Next: publish the verified patch as a dedicated branch/PR against the pinned PSXRecomp source, if repository permissions allow. Keep the EsVb submodule pin unchanged until that upstream patch is reviewable; then treat any pin update as a separate reviewable change. After upstream integration, run the EsVb-specific generated main/overlay C link and boot validation.
