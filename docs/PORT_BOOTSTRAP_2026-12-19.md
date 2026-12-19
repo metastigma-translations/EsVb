@@ -24,7 +24,7 @@ SYSTEM.CNF identifies cdrom:\\SLPS_014.65;1. The executable header independently
 | Loaded text size | 0x00054000 | header offset 0x1C |
 | Header stack base | 0x801FFFF0 | header offset 0x30 |
 
-SYSTEM.CNF also contains STACK=801fff00, which differs from the PS-X EXE header stack field. The initial game.toml follows the executable header, matching psxrecomp-toml's documented config generation. Do not silently reconcile this difference; verify the actual BIOS Exec startup path before changing the runtime stack value.
+SYSTEM.CNF contains STACK=801fff00, while the PS-X EXE header stack field at offset 0x30 is 0x801FFFF0. These values serve different startup stages. With the configured bios_hle=false path, the runtime begins at the BIOS reset vector 0xBFC00000; the BIOS parses SYSTEM.CNF and passes 0x801FFF00 as the BOOT executable's initial stack. The game's BootEntry then overwrites $sp with 0x801FFFF8 at 0x80042D5C. Therefore game.toml correctly uses stack_base = 0x801FFF00; do not replace it with the EXE header value. See BOOT_SP_TRACE_2026-12-19.md for the instruction-level trace.
 
 ## Framework and first-pass function seeds
 
