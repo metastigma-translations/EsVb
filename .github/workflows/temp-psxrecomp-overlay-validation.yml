@@ -45,7 +45,7 @@ jobs:
             libx11-dev libxext-dev libxrandr-dev libxcursor-dev \
             libxi-dev libxinerama-dev libxss-dev libxkbcommon-dev \
             libwayland-dev libdecor-0-dev libasound2-dev libpulse-dev \
-            libudev-dev libdbus-1-dev libdrm-dev libgbm-dev \
+            libudev-dev libdbus-1-dev libdrm-dev libgbm-dev libxtst-dev \
             libssl-dev libcurl4-openssl-dev libarchive-dev libbz2-dev liblzma-dev
       - name: Configure the complete runtime CMake project
         shell: bash
