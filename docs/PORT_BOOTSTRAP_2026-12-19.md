@@ -50,3 +50,12 @@ No translation tool, original EXE, EPICA resource, XA file, texture, font, or us
 
 
 See the detailed runtime/entry-code stack and heap trace in [BOOT_SP_TRACE_2026-12-19.md](BOOT_SP_TRACE_2026-12-19.md).
+
+
+## Rebuilt native game executable — 2026-12-19
+
+- The main EXE and four EPICA overlay C sources were regenerated from the original Library archive on a complete source checkout with the exact PSXRecomp pin `b55dd44151ba76cc5c2d8ba8ee32cec34e527300`.
+- Main generated C: 1,316 functions, 32,866 basic blocks, 1,023 loops, 37 full-C shards and dispatcher. Four static overlay images: CRCs `459036E8`, `D13ABF96`, `B3545811`, `F347E144`; 190/170/55/109 functions respectively; 18,058 exact function identities; no unsupported instruction TODOs or unknown/bad targets.
+- Root target `psx-runtime` configured with `PSXRECOMP_REQUIRE_GAME_C=ON` and successfully linked the title-specific `build/EsVb` executable. ELF64 x86-64 PIE, 89,133,848 bytes; SHA-256 `a14072b0eff4a9cb72f5e1fc8f0a3738c14155beeaa106c1baf470acfc444732`. `ldd -r` and `--help` both pass.
+- Build host was headless: SDL configured with dummy/offscreen video drivers because X11/Wayland development headers were unavailable. This is a link-validation build, not a confirmed interactive desktop build.
+- Headless runtime reached `main()`, loaded `game.toml`, then correctly refused launch because no disc image was supplied. The Library ZIP is extracted-file form; a sector-accurate full `.cue`/BIN set or equivalent `.chd` is still required for actual boot. No game boot or gameplay claim is made.
