@@ -40,3 +40,16 @@ The old local build is a Linux validation build and was configured before the UI
 - **Known local-validation limitation:** the source snapshot used for this Linux build did not contain the root `recomp-ui` submodule nor the nested `psxrecomp/lib/retcomm-rbengine` checkout. Therefore this *local validation invocation* explicitly used `PSX_RECOMP_UI=OFF` and `PSX_REWIND=OFF`. It validates the runtime, PGXP code path and package staging, but not the newly enabled shared UI/Mods page or functional Rewind. The committed root build configuration now defaults UI, Mods and Rewind ON and pins `recomp-ui`; a real full build must use `git submodule update --init --recursive` so both UI and the nested rewind backend exist.
 - **Plugin audit caveat:** the local `./EsVb --audit-mod-plugins ./mods/bundled` reports 12 manifests vs 13 registered plugins and names only `psx.rewind` as undeclared. This is explained by the deliberate local `PSX_REWIND=OFF` override excluding the rewind package while the runtime's rewind plugin remains registered. Temporarily adding the framework's Rewind manifest made the audit pass at 13/13, and that temporary manifest was removed. This is not a passing audit for the production Rewind-enabled configuration; rerun it after recursive checkout and a full Rewind-enabled build.
 - **Not verified:** no Windows executable was built in this validation pass, no graphical desktop was available to open the launcher/Mods page, and no game boot or physical controller-in-game test was possible without the complete disc image. Do not equate the Linux link result with a Windows/gameplay validation.
+
+
+## Superseding full-feature Windows x64 build — 2026-12-20
+
+The preceding Linux-only validation and its local limitation notes remain historically accurate for that earlier invocation, but they no longer describe the current build state. A full Windows x64 runtime was subsequently configured and linked with the recursive pinned submodules and all requested compile features enabled.
+
+- **Supersedes this document's Windows/UI/Rewind limitation:** full Windows x64 build record: `docs/WINDOWS_BUILD_2026-12-20.md`.
+- **Confirmed:** PGXP target flavor, recomp-ui/Mods UI, Rewind with the real nested rbengine snapshot-ring backend, SDL3 Windows video/OpenGL/input backends, and 13 framework-owned manifests staged and verified under `mods/bundled`.
+- **Confirmed artifact:** `EsVb.exe`, PE32+ AMD64 / Windows GUI, 54,817,280 bytes, SHA-256 `f7bc584904b2b035200e5fffd13a54baf726e2c81dbd6c22d868fdea96e48a2e`.
+- **Confirmed package:** `EsVb-Windows-x64.zip`, 16,735,922 bytes, SHA-256 `7b39a0252aa5fb946a5790c7deece90e661ce48a4045973b7414a1a91a5b8f13`.
+- **Still open:** physical Windows GUI launch, visible Mods-page interaction, physical controller input in the final executable and gameplay boot with a full sector-accurate disc image. The build record explicitly preserves these verification limits.
+
+Do not repeat the earlier local Linux build limitation as a limitation of the current Windows build. Use the exact source pins, CMake command, toolchain provenance and artifact checks in the 2026-12-20 Windows build record.
