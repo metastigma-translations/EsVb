@@ -89,7 +89,15 @@ def _read_overlay_image(overlay_dir: Path, item: dict[str, object],
         raise ValueError(f"overlay order/identity mismatch for resource {resource_id}")
     if item.get("load_address") != OVERLAY_BASE:
         raise ValueError(f"resource {resource_id}: wrong overlay load address")
-    if item.get("size") != expected_size:
+    manifest_size = item.get("size")
+    stored_payload_size = item.get("stored_payload_size")
+    if manifest_size is None:
+        manifest_size = stored_payload_size
+    elif stored_payload_size is not None and stored_payload_size != manifest_size:
+        raise ValueError(
+            f"resource {resource_id}: manifest size fields disagree"
+        )
+    if manifest_size != expected_size:
         raise ValueError(f"resource {resource_id}: manifest size mismatch")
     if item.get("sha256") != expected_hash:
         raise ValueError(f"resource {resource_id}: manifest hash mismatch")

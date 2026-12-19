@@ -94,6 +94,24 @@ class PrepareEpicaCapturesTests(unittest.TestCase):
             self.assertNotIn("executed_pcs", capture)
             self.assertNotIn("function_entry_pcs", capture)
 
+    def test_accepts_analyzer_stored_payload_size_field(self):
+        for item in self.manifest["overlays"]:
+            item["stored_payload_size"] = item.pop("size")
+        captures = MODULE.build_captures(
+            self.manifest, self.overlay_dir, self.identity
+        )
+        self.assertEqual(len(captures), 4)
+        self.assertEqual(
+            [len(c["static_discovery_entry_pcs"]) for c in captures],
+            [1, 2, 1, 1],
+        )
+
+    def test_rejects_conflicting_manifest_size_fields(self):
+        item = self.manifest["overlays"][0]
+        item["stored_payload_size"] = item["size"] + 4
+        with self.assertRaisesRegex(ValueError, "manifest size fields disagree"):
+            MODULE.build_captures(self.manifest, self.overlay_dir, self.identity)
+
     def test_candidate_can_be_omitted(self):
         captures = MODULE.build_captures(
             self.manifest, self.overlay_dir, self.identity,

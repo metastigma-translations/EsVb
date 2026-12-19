@@ -7191,3 +7191,13 @@ No game code or assets changed. This checkpoint is documentation-only; prior dat
 - Reverified the local original EXE, EPICA archive and four extracted overlay size/SHA identities; all match the adapter's reference constants. Original assets remain untracked and local-only.
 - **Open / blocker:** actual `compile_overlays.py --static`, four-image C dispatcher exercise and final executable link remain unrun. Recursive clone fails because this environment cannot resolve `github.com`; there is no initialized pinned submodule or built `psxrecomp-game` binary. Build prerequisites (Python/CMake/GCC/Ninja) are present.
 - Next: run the full documented compiler and link on a network-enabled host with the pinned submodule; add/perform a four-variant same-PC selection check using the actual generated C before claiming native overlay coverage.
+
+
+## 2026-12-19 — Fixed analyzer/adapter manifest size-field mismatch
+
+- Reproduced the exact integration failure with the tracked analyzer manifest schema: `analyze_epica_overlay_loads.py` writes `stored_payload_size`; the capture adapter previously accepted only `size` and stopped with `resource 0: manifest size mismatch`.
+- Updated `prepare_epica_overlay_captures.py` to accept either `size` or the analyzer's `stored_payload_size`. If both are present and disagree, it rejects the manifest instead of silently choosing one.
+- Added regression coverage for the analyzer field and conflicting dual fields. The adapter test file now has 7 tests.
+- Executed the tracked analyzer and patched tracked adapter locally against the original extracted EPICA inputs. Analyzer validated all 21 loader-wrapper calls and wrote 17 roots. Adapter produced four v3 captures with root counts `[6, 2, 2, 7]`; `--exclude-candidates` produced `[6, 1, 2, 7]`. All four capture payloads round-trip byte-exactly to the four extracted files; runtime-observation fields remain absent.
+- Local adapter regression tests: 7/7 PASS.
+- Native `compile_overlays.py --static` and final executable link remain blocked by the unavailable pinned PSXRecomp checkout/build in this environment.

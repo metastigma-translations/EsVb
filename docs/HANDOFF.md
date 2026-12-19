@@ -11702,3 +11702,13 @@ No game code, executable, overlay, EPICA, Resource120, translation, font, textur
 - **Execution blocker:** recursive clone cannot resolve `github.com`; no local pinned submodule checkout or built `psxrecomp-game` exists. Python 3.13, CMake 3.31, GCC 14 and Ninja 1.12 are available, so the missing input is the framework source/build, not the native C toolchain.
 - **Not claimed:** no static C was generated from these four captures, no final `.exe` was linked, and no in-game dispatch has been verified. Keep `runtime.overlay_cache = true` and interpreter fallback enabled.
 - Next executable step: on a network-enabled build host, initialize submodules recursively and verify the checked-out PSXRecomp SHA is exactly `b55dd44151ba76cc5c2d8ba8ee32cec34e527300`; build `psxrecomp-game`; generate the four captures; run the documented `--static` command; run a four-variant same-PC CRC-selection harness against the actual generated dispatcher; then configure/build the root CMake target and verify the resulting executable.
+
+
+## 2026-12-19 — Fixed analyzer/adapter manifest size-field mismatch
+
+- Reproduced the exact integration failure with the tracked analyzer manifest schema: `analyze_epica_overlay_loads.py` writes `stored_payload_size`; the capture adapter previously accepted only `size` and stopped with `resource 0: manifest size mismatch`.
+- Updated `prepare_epica_overlay_captures.py` to accept either `size` or the analyzer's `stored_payload_size`. If both are present and disagree, it rejects the manifest instead of silently choosing one.
+- Added regression coverage for the analyzer field and conflicting dual fields. The adapter test file now has 7 tests.
+- Executed the tracked analyzer and patched tracked adapter locally against the original extracted EPICA inputs. Analyzer validated all 21 loader-wrapper calls and wrote 17 roots. Adapter produced four v3 captures with root counts `[6, 2, 2, 7]`; `--exclude-candidates` produced `[6, 1, 2, 7]`. All four capture payloads round-trip byte-exactly to the four extracted files; runtime-observation fields remain absent.
+- Local adapter regression tests: 7/7 PASS.
+- Native `compile_overlays.py --static` and final executable link remain blocked by the unavailable pinned PSXRecomp checkout/build in this environment.
