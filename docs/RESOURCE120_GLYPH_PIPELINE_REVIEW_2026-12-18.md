@@ -2497,3 +2497,16 @@ This closes the mechanism that turns the 70-slot ring arithmetic into visible le
 **Confirmed from original EXE:** event cursor selects CTX+0x34+44*cursor and the atlas upload range start; constructor stages a new glyph bitmap and writes current pen X/Y into that draw record; uploader maps the same range start to VRAM atlas coordinates and consumes 84 bytes per glyph; renderer reads the replaced record coordinates and uses the selected SPRT copy.
 
 No game code, executable, overlay, EPICA, Resource120, translation, font, atlas, texture, or build-kit file was changed. Documentation only.
+
+## 2026-12-19 — Saved screenshot inventory does not contain the user's four-row test input
+
+The available Library screenshots and screenshot archives were inspected visually to check whether they could supply the missing line lengths or runtime sequence.
+
+- Screenshot_5.webp and Screenshot_14.webp both show the same old index-2 message: speaker "Имперский солдат 2:" followed by two dialogue rows ("Похоже, в этой деревне из Нейро-мехов" / "есть только эти две машины"). They are a three-row/two-break reference, not the user's explicitly reported four-row/three-break test.
+- Screenshot_23.webp shows a different two-row dialogue panel with visibly overlaid/corrupted glyphs. It does not show the target block2 wording or the row3-to-row4 scroll transition.
+- Screenshot_13.webp, Screenshot_21.webp and Screenshot_22.webp are glyph/sample-sheet previews, not a runtime four-row dialogue capture.
+- Screenshot_.zip contains two menu screenshots (43/44), and Screenshot_20.zip contains a pixel-glyph close-up; neither supplies the target four-row text or runtime sequence.
+
+**Conclusion:** no inspected saved screenshot or screenshot archive contains the exact user-tested four-row text or an unambiguous before/during/after sequence for its second-row loss. The archived three-row images must not be used to assign L1/L2/L3/L4 to the reported test. Continue to report the ring mechanism and parametric formulas, not an exact number of missing characters.
+
+No game code or assets were changed; documentation only.
