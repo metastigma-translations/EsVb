@@ -45,7 +45,7 @@ jobs:
         shell: bash
         run: |
           set -euxo pipefail
-          cmake -DPSXRECOMP_ROOT="\${GITHUB_WORKSPACE}/psxrecomp" -P cmake/ApplyOverlayValidationPatch.cmake
+          cmake -DPSXRECOMP_ROOT="$GITHUB_WORKSPACE/psxrecomp" -P cmake/ApplyOverlayValidationPatch.cmake
           python tools/port/apply_overlay_validation_patch.py --target psxrecomp
           python tools/port/apply_overlay_validation_patch.py --target psxrecomp
           git -C psxrecomp diff --check
