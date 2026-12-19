@@ -7525,3 +7525,13 @@ Build a standalone Windows x64 diagnostic executable against the exact SDL 3.4.1
 - Full standalone runtime CMake configure passed; all six production-linked runtime regression tests built and CTest reported 100% passed (6/6); standalone PSXRecomp psx-runtime linked successfully.
 - Actions log artifact: 17332750570.
 - **Not covered:** EsVb root configure/build with private generated game C, full-feature Windows game executable after patch integration, or gameplay/boot. Keep PR draft until a full EsVb target validation can be performed.
+
+
+## 2026-12-20 — Port source/input restoration checkpoint
+
+- Actions artifact 17319557052 / run 50512781207 was re-downloaded and SHA-256 verified as 9b78f3164c411fde37960f43681c4483c9134c0fe19f93245e268448ed127f05.
+- Recovered PSXRecomp source files match exact pin b55dd44151ba76cc5c2d8ba8ee32cec34e527300 by five independent Git blob hash comparisons.
+- Original input hashes are unchanged; committed preparation scripts were re-run successfully: 664 EXE seeds, 4 EPICA code images, 21 loader calls validated, and static overlay roots [6,2,2,7].
+- The artifact does not include EsVb-generated game C; only OpenBIOS C is present in its generated/ directory.
+- PSXRecomp Release recompiler configure passed; compile is in progress. Generation of game C and a root EsVb link remain pending.
+- See docs/GENERATED_GAME_CODE_REBUILD_2026-12-20.md.

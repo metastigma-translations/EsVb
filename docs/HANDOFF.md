@@ -12042,3 +12042,14 @@ Detailed evidence and exact limits: `docs/MOD_SYSTEM_BUILD_2026-12-19.md`.
 - Full standalone runtime CMake configure passed; all six production-linked runtime regression tests built and CTest reported 100% passed (6/6); standalone PSXRecomp psx-runtime linked successfully.
 - Actions log artifact: 17332750570.
 - **Not covered:** EsVb root configure/build with private generated game C, full-feature Windows game executable after patch integration, or gameplay/boot. Keep PR draft until a full EsVb target validation can be performed.
+
+
+## 2026-12-20 — Recovered original source artifact and regenerated port inputs
+
+- Re-downloaded Actions artifact esvb-native-port-source (run 50512781207, artifact 17319557052); ZIP SHA-256 matched the existing handoff value 9b78f3164c411fde37960f43681c4483c9134c0fe19f93245e268448ed127f05.
+- Verified recovered PSXRecomp pin b55dd44151ba76cc5c2d8ba8ee32cec34e527300 by comparing exact Git blob hashes for runtime/runtime.cmake, recompiler/CMakeLists.txt, runtime/CMakeLists.txt, runtime/src/overlay_loader.c, and runtime/src/memory.c; all match.
+- Restored the original game inputs locally; SLPS_014.65, EPICA.BIN and SYSTEM.CNF hashes match the recorded baseline.
+- Re-ran input preparation: 664 main EXE seed addresses; four verified EPICA code images at 0x8006BDB8; 21 overlay-loader calls validated; 17 static image-specific roots prepared with per-resource counts [6,2,2,7].
+- Artifact snapshot contains no EsVb game-generated C. Its generated/ folder only includes framework OpenBIOS C. Therefore generated game shards and overlay C must be reproduced from the original inputs.
+- Recompiler Release configure succeeded. Recompiler build was still running at checkpoint time; no generated game C or EsVb root link claimed yet.
+- Detailed evidence: docs/GENERATED_GAME_CODE_REBUILD_2026-12-20.md.
