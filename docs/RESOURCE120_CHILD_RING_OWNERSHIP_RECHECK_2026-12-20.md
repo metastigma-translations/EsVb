@@ -114,3 +114,39 @@ The excluded helper 0x800205A8–0x8002077C remains untouched. It may change the
 - Open: event record 5 child-row index at G+0x152C and the selected child's effective +0x02 base / +0x06 capacity.
 
 This narrows the state lifecycle but does not yet prove the packet ring used by the 82-glyph block. No ring-capacity patch was made.
+
+
+## 2026-12-20 follow-up — record-5 cursor reset path contains conditional nonzero assignments
+
+A complete instruction-level pass over Resource-1 function 0x80080368 changes the interpretation of the earlier clear-only observation.
+
+### Confirmed global pointer and caller
+
+- Resource-1 0x80080368 loads the global state pointer G from absolute word 0x80066628 into s0 at 0x80080380.
+- It first clears G+0x1536 at 0x800803D4.
+- The main EXE calls this function at 0x8001B5C4. The caller reaches the call only after helper 0x8007C83C returns zero; immediately before it, the caller updates flags in global G and the selected actor record. This proves a state-transition call path, not that it necessarily precedes Resource120 script-3 text block 2.
+
+### Later writes in the same function
+
+The clear at 0x800803D4 is not necessarily the final value left by the function:
+
+- At 0x80080564 the function calls Resource-1 helper 0x800800C8 with A0=G+0x14EE, A1=G+0x150E, A2=0, and a set of stack arguments copied from G fields.
+- If that helper returns 2 and the previously computed global index delta s2 is zero, 0x80080584 writes halfword 1 to G+0x1536.
+- In a later branch, 0x80080640 calls the same helper with A0/A1 reversed and other state arguments. If it returns 1 and s2 is zero, 0x8008065C stores the returned value v1 (which is 1 on that branch) to G+0x1536.
+- The helper's higher-level result semantics and the branch conditions for the opening scene are not yet established. Do not claim that every call leaves the cursor zero.
+
+### Other references found by a bounded immediate scan
+
+- Resource-1 0x8007AB70, 0x8007ABA0, and 0x8007AD04 load a halfword at offset +0x1536 from pointers derived as s2+v1. The pointer base/record identity at these sites is not proven to be G or event record 5; they are not counted as record-5 accesses yet.
+- Resource-1 0x80088224 and 0x80088344 store zero to +0x1536(t0). The identity of t0 at these sites is not yet proven to be G or record 5; retain as candidate writes, not confirmed writes to G+0x1536.
+
+### Updated conclusion
+
+The following are now distinct:
+
+- **Confirmed:** G+0x1536 is event record 5's packet-cursor field under the previously established record layout.
+- **Confirmed:** function 0x80080368 clears that field, and has two conditional branches that subsequently set it to 1.
+- **Open:** whether that function is called in the opening Resource120 scene; which branch is taken; and what subsequent resolver call to excluded helper 0x800205A8 does before the parser reads the record.
+- **Open:** whether the candidate t0/s2+v1 accesses target the same record.
+
+The 82-glyph/70-capacity overflow remains unproven for text block 2. No binary or capacity patch was made.

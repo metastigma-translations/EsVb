@@ -12063,3 +12063,12 @@ Detailed evidence and exact limits: `docs/MOD_SYSTEM_BUILD_2026-12-19.md`.
 - Both main EXE generation and overlay pipeline exited 0. No generated game C or original proprietary inputs are committed.
 - **Next:** use the exact pinned runtime (with the independently tested overlay-cache correction) to compile/link the generated main shards and all four static overlays into a fresh EsVb root target. The build-input source snapshot lacks the recomp-ui checkout and the present local build is not yet a full Windows/UI/Rewind package.
 - Detailed command/output evidence: `docs/GENERATED_GAME_CODE_REBUILD_2026-12-20.md`.
+
+
+## 2026-12-20 — Resource120 cursor path: conditional nonzero stores found
+
+- Expanded the full Resource-1 routine 0x80080368. It loads G from 0x80066628, clears event record 5's cursor at G+0x1536 (0x800803D4), but can later write 1 to the same field at 0x80080584 or 0x8008065C after conditional calls to 0x800800C8.
+- Main-EXE caller 0x8001B5C4 reaches 0x80080368 only after 0x8007C83C returns zero and state/actor fields have been updated. This is a conditional state-transition path, not yet linked to the opening Resource120 script command.
+- Additional Resource-1 references to +0x1536 at 0x8007AB70/ABA0/AD04 (base s0/s1 derived from s2+v1) and 0x80088224/88344 (base t0) remain candidates because their pointer identity is unproven.
+- Parse-time record 5 cursor after resolver's call to excluded helper 0x800205A8 remains Open. No packet-capacity patch.
+- Detail appended to docs/RESOURCE120_CHILD_RING_OWNERSHIP_RECHECK_2026-12-20.md, docs/RESOURCE120_PACKET_RING_OVERFLOW_2026-12-16.md, and docs/RESOURCE120_GLYPH_PIPELINE_REVIEW_2026-12-18.md.

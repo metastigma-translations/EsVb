@@ -7544,3 +7544,11 @@ Build a standalone Windows x64 diagnostic executable against the exact SDL 3.4.1
 - EPICA static pipeline PASS: all four code images built; 18,058 exact identities; 17 static-discovery roots [6,2,2,7]; dispatcher plus four translation units; zero failed/skipped images.
 - This is actual game-specific generated C, not merely a PSXRecomp shell build. The fresh root runtime compile/link has not yet been completed and no gameplay is claimed.
 - Local proprietary inputs/generated C remain uncommitted. Detailed evidence: docs/GENERATED_GAME_CODE_REBUILD_2026-12-20.md.
+
+
+## 2026-12-20 — Resource120 cursor initialization branches further traced
+
+- **Confirmed:** Resource-1 function 0x80080368 loads global G from 0x80066628; clears G+0x1536 at 0x800803D4; and conditionally writes 1 at 0x80080584 (helper 0x800800C8 returns 2, delta s2=0) or 0x8008065C (second helper call returns 1, delta s2=0).
+- **Confirmed caller:** main EXE 0x8001B5C4 calls this routine only after helper 0x8007C83C returns zero, following actor/state updates. No link to the specific opening scene has been established.
+- **Candidates only:** Resource-1 accesses at 0x8007AB70/ABA0/AD04 and stores at 0x80088224/88344 use non-G base registers whose identity is still Open.
+- **Open:** final record-5 +0x12 value after resolver 0x800942F8 invokes the excluded helper 0x800205A8; the selected child row remains Open. No packet patch. See the Resource120 recheck and follow-up docs.

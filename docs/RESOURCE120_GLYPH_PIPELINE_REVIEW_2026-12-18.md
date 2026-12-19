@@ -2519,3 +2519,15 @@ A follow-up raw-instruction scan located two reset paths for the packet cursor o
 - Resource-1 function 0x80094D28 also loads G from 0x80066628. Its A0=0 branch clears G+0x1536 at 0x80094DA4; its A0=1 branch clears it at 0x80094FD0. Caller 0x800937BC passes a sign-extended byte from the current script-state pointer.
 
 The resolver 0x800942F8 later calls the still-excluded 0x800205A8 on record 5 before the per-frame parser uses it. So these are confirmed reset values, not yet the final cursor value at the exact parser call. Record 5 +0x08 child ownership also remains Open. No packet-capacity modification is justified.
+
+
+## 2026-12-20 — Resource120 record-5 cursor assignment branches expanded
+
+The complete function `0x80080368` was decoded beyond its early cursor-clear instruction:
+
+- `0x80080380` loads global G from `0x80066628` into s0.
+- `0x800803D4` clears G+0x1536.
+- Main-EXE caller `0x8001B5C4` reaches it after `0x8007C83C` returns zero and updates a selected actor record/flags.
+- Same function later calls `0x800800C8`. If the first call returns 2 and delta s2 is zero, `0x80080584` writes 1 to G+0x1536. A second call may write its returned value 1 at `0x8008065C` if it returns 1 and s2 is zero.
+
+Thus the early zero is not necessarily the function's final cursor value. Helper semantics and scene-specific branch values remain Open. Additional matches at 0x8007AB70/ABA0/AD04 and 0x80088224/88344 remain candidate references because their base-register identity has not been proven to equal G/event record 5. The excluded 0x800205A8–0x8002077C helper was not inspected. No ring capacity change.

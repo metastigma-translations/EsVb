@@ -127,3 +127,10 @@ The direct reset-path scan found that Resource-1 0x80080368 loads the global sta
 A second reset routine, Resource-1 0x80094D28, also loads the same global state pointer and stores zero to G+0x1536 on its A0==0 path (0x80094DA4) and its A0==1 path (0x80094FD0). Its caller 0x800937BC supplies the sign-extended byte from the current script-state pointer.
 
 With event record 5 base G+0x1524, this exact address is record +0x12, the packet cursor. This confirms that the packet cursor is cleared on those reset paths. It does not close the parse-time cursor question: the text-block resolver later calls 0x800205A8 on record 5 after storing its string pointer, and the behavior of that excluded helper is not inspected here. Event record 5 +0x08 (child-row index) also remains Open. Thus no claim is made that the 82 glyph packets necessarily target the first or second 70-entry ring.
+
+
+## 2026-12-20 follow-up — cursor clear is followed by conditional value 1 stores
+
+Resource-1 function 0x80080368 loads global state G from 0x80066628, clears G+0x1536 at 0x800803D4, but later in the same function can write 1 to that field at 0x80080584 or 0x8008065C. The former branch requires helper 0x800800C8 to return 2 and computed delta s2 to equal zero; the latter requires the second 0x800800C8 call to return 1 and s2 to equal zero. The routine is called by main-EXE site 0x8001B5C4 after 0x8007C83C returns zero. This confirms a conditional cursor initialization, not an unconditional final zero.
+
+Other immediate matches at Resource-1 0x8007AB70/ABA0/AD04 use s0/s1 pointers derived from s2+v1, and 0x80088224/88344 use t0; those pointer identities are not established as G or event record 5 and remain candidates only. The final parse-time value after the resolver's call to excluded helper 0x800205A8 remains Open. Do not infer the 82-glyph overwrite or patch capacity from the early clear.
