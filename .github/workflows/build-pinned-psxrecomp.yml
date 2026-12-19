@@ -56,6 +56,9 @@ jobs:
           mkdir -p pinned-build/bin pinned-build/runtime pinned-build/tools
           cp psxrecomp/recompiler/build/psxrecomp-game pinned-build/bin/
           cp -a psxrecomp/runtime/include pinned-build/runtime/
+          cp psxrecomp/recompiler/build/runtime/include/overlay_codegen_hash.h pinned-build/runtime/include/
+          mkdir -p pinned-build/bios
+          cp psxrecomp/bios/SCPH1001.toml pinned-build/bios/
           cp psxrecomp/tools/compile_overlays.py pinned-build/tools/
           git -C psxrecomp rev-parse HEAD > pinned-build/PSXRECOMP_COMMIT
           sha256sum pinned-build/bin/psxrecomp-game > pinned-build/SHA256SUMS
