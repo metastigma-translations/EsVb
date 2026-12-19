@@ -78,3 +78,35 @@ No game input, translation, font bitmap, texture, original executable, or EPICA 
 
 ### Important boundary
 These results regenerate game-specific C from original binary inputs; they do not prove the generated units are linked into a fresh root game executable. That is the next step. The private generated C and proprietary original inputs remain local-only and are not committed.
+
+
+## 2026-12-20 — Verified local Windows rebuild-input package
+
+- Located the Library package `EsVb-Windows-Rebuild-Inputs.zip` and extracted it into a private local worktree; the archive CRC test passed.
+- Archive SHA-256: `afeb3f2a19c00c7175131afd71b4db5dac93bb1b17807dd928e8e1dba470524e`.
+- The package's SHA-256 manifest contains 46 entries: all 46 files matched, with no missing files or mismatches.
+- The package contains 43 generated C translation units: 37 main full-C shards, the main dispatcher, the static-overlay dispatcher and four per-image overlay shards. It also includes the declarations header and ranges manifest.
+- Original input comparison against `Epica Stella (Japan).zip`: `SLPS_014.65` matches SHA-256 `c36a188db515e05cbd86a70b61e787276edfdbcc234e5783dffb7795ba24782a`; `EPICA.BIN` matches `cc3ad5580d3705cf428abd9058a35ffab08f8f61a61d2399e48874c789b5236e`; `SYSTEM.CNF` matches `fd8824d670a3d4585ef027e048e09286404903e8133268c2f34af34d10214bc8`.
+- **Privacy boundary:** original game binaries, generated game C and local build inputs remain in the private worktree and are not committed or uploaded to the public repository.
+- **Next:** restore these files into the local build tree, initialize the exact recursive submodules and pinned dependency sources, then run EsVb root configure/build with the overlay hook enabled. The successful standalone PSXRecomp CI run is not a substitute for this game-target link.
+
+
+## 2026-12-20 — Rebuild source/toolchain audit
+
+- The complete generated-C and original-input package remains verified separately as recorded above.
+- Retrieved the prior `esvb-native-port-source` Actions artifact (ID 17319557052; SHA-256 `9b78f3164c411fde37960f43681c4483c9134c0fe19f93245e268448ed127f05`). It supplies a PSXRecomp file snapshot but no Git metadata or recursive UI/Rewind submodules. Five critical PSXRecomp files were previously checked against Git blob IDs at the required pin; this does not turn the export into a complete Git checkout.
+- Retrieved LLVM-MinGW artifact 17310055600 (SHA-256 `1f552e0854992fb50b8e9402d1b4fd96cfc264808ae828bac9ab4d6cdcd215f9`); toolchain is Nightly 2026-12-19 with LLVM commit `3a4d2c195d1cb0c2c0096103ac5f68f42cdc1b3f` and mingw-w64 commit `d3ebccee8801867aaeb0fe8c0e813945392718e1`.
+- **Current local blocker:** source export lacks root `.gitmodules` and `.git`, the `recomp-ui` submodule is absent, and nested `psxrecomp/lib/retcomm-rbengine` is empty. A complete recursive checkout is still required for the exact-pin applicator and full-feature UI/Rewind build; do not remove the strict checks or disable those features.
+- The updated PR's green Actions run performs the recursive checkout on GitHub and validates the correction plus standalone runtime. It is not the EsVb root game build.
+
+
+## 2026-12-20 — Restored private generated-C package linked into full Windows game target
+
+- Restored the previously hash-verified generated inputs locally (46/46 manifest entries matched): 37 main full-C shards, main dispatcher, static overlay dispatcher and four static overlay image shards, plus the required headers/ranges files and original PS-X EXE input.
+- Combined them with the exact recursive checkout, SDL3 3.4.10 source, pinned libwebp source and LLVM-MinGW UCRT x86-64 toolchain. Original EXE/EPICA/SYSTEM.CNF hashes were independently checked against the Japanese source ZIP.
+- Root configure and link now pass on the Windows target with all private generated C present. The `psx-runtime` target compiled all 37 main shards and all four EPICA static overlay shards and linked the 54,901,248-byte PE32+ executable (SHA-256 `3a8be9023cc1dbee97cb3809a41cb66006c17ef68d41a240871017c15b4ef633`).
+- No original game input or generated C was added to Git or Actions artifacts. The public branch contains only source tooling, patch archive, workflow and documentation.
+- A portable ZIP was produced locally from the verified distribution, replacing the executable and game config and retaining assets, BIOS/license, launcher, input EXE and 13 bundled manifests; ZIP SHA-256 `4ada0d9e59f5c4f852cf719c6d58e709dcc56f7b51268170fd98d272d9cec104`.
+- Runtime boundary remains: PE not launched on Windows; no real disc image/CUE available for boot or gameplay. The separate `g_players[1]` debug-JSON warning with `PSX_MAX_PLAYERS=1` remains unfixed.
+
+- Final portable package includes the matching `EsVb.execution.json` sidecar (SHA-256 `106835988af2f23b632e4cebd4af373154165574c30a348288a8a6cba2ce6cbc`); final archive contains 39 files and 13 bundled manifests, CRC verified. Final ZIP SHA-256: `4ada0d9e59f5c4f852cf719c6d58e709dcc56f7b51268170fd98d272d9cec104`.

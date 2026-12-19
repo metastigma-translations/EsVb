@@ -19,6 +19,7 @@ option(PSX_REWIND "Build and expose local rewind support" ON)
 set(PSX_NETPLAY OFF CACHE BOOL "Netplay is not part of this single-player port" FORCE)
 
 include("${CMAKE_CURRENT_SOURCE_DIR}/cmake/ApplyControllerInputPatch.cmake")
+include("${CMAKE_CURRENT_SOURCE_DIR}/cmake/ApplyOverlayValidationPatch.cmake")
 
 include("${PSXRECOMP_ROOT}/runtime/runtime.cmake")
 

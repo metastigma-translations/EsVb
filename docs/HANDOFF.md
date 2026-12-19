@@ -12076,3 +12076,45 @@ Detailed evidence and exact limits: `docs/MOD_SYSTEM_BUILD_2026-12-19.md`.
 - **Scope correction (2026-12-20):** the user-relevant block-2 command is scenario0 at Resource120 offset 0x4C, raw bytes 0A 01 02 00, selecting event record0. The 0A 02 05 00 bytes at offset 0xAB belong to a different script. The record5 cursor-write trace from this checkpoint is real but irrelevant to the user's block-2 screen.
 - Re-extracted Resource120 from the original EPICA archive; SHA-256 e9e2b0105e6580b24b5a543668489c0b814ba86c484cff42880757642dfcaae0. For the actual case, event record0 receives the first child range [0,70); record1 gets [70,140). The previously documented narrow lifecycle analysis confirms the resolver preserves record0's child ID and resets packet cursor to the first-use -1 sentinel, after which parser initializes from child base0.
 - An 81-glyph four-row message reuses 11 packet indices; the archived 82-glyph three-row fixture is separate and cannot supply the exact count of the user's four-row text. The broader 0x800205A8–0x8002077C evidence boundary remains closed.
+
+
+## 2026-12-20 — Overlay-validation integration refreshed against current main
+
+- **Confirmed baseline:** current main at synchronization was `266676724990d27a5ec5de38c8e71fe2815c143e`. The archived production patch and evidence document were already present, but the automatic CMake hook, applicator, focused tests and overlay-validation workflow were not on main.
+- The previous draft PR branch was based on `2e1249a633b9bdc88cdeb1f734ee388c875fd331` and had diverged from current main (7 main-only commits, 8 branch-only commits). The branch is now synchronized with a two-parent merge commit; no force-push and no direct main update.
+- The integration adds `cmake/ApplyOverlayValidationPatch.cmake`, `tools/port/apply_overlay_validation_patch.py`, its seven-test suite, and the Actions workflow. Root CMake includes the hook immediately after `ApplyControllerInputPatch.cmake` and before `runtime/runtime.cmake`; current main's UI/Mods/PGXP and controller settings are preserved.
+- **Previously confirmed CI:** run 50543916474, source commit `6afa45fe72912a4f72d6e35625a616ad5439063c`, passed recursive checkout, exact PSXRecomp pin, 7/7 applicator tests, first CMake-hook application, two idempotent repeats, `git diff --check`, runtime configure, six production-linked runtime regression targets and standalone `psx-runtime` link.
+- The branch refresh creates a new PR head, so a fresh Actions result for that exact refreshed head is required before calling the refreshed checkpoint CI-verified.
+- **Still Open:** EsVb's private generated-C root target has not yet been rebuilt with the automatic hook; the full-feature Windows game executable has not been rebuilt after this integration; no Windows desktop launch, disc boot or gameplay test is claimed. Keep PR #2 draft until root-target validation is complete.
+- PSXRecomp stays pinned at `b55dd44151ba76cc5c2d8ba8ee32cec34e527300`. No submodule gitlink, original game binary, EPICA resource, generated game C or overlay payload was changed.
+
+
+## 2026-12-20 — Overlay-validation integration passes on synchronized PR head
+
+- **PASS on current synchronized PR head:** Actions run [50553574805](https://github.com/metastigma-translations/EsVb/actions/runs/50553574805), source commit `66d193f807288755d4ed4f5e9dad62fd91ca5600`, completed successfully.
+- Recursive checkout confirmed PSXRecomp pin `b55dd44151ba76cc5c2d8ba8ee32cec34e527300`. The seven applicator tests passed; the CMake hook applied the archived patch; two repeat helper invocations reported it was already applied; `git diff --check` passed.
+- The standalone pinned runtime configured successfully, all six production-linked regression targets built and CTest passed 6/6, and the standalone `psx-runtime` target linked successfully.
+- Logs artifact: `17336372210`; pinned libwebp source artifact: `17336401649`.
+- This run validates the synchronized integration on the current PR head. It does **not** constitute the EsVb generated-game-C root build, a Windows executable rebuild, or a gameplay/boot test. PR #2 remains draft pending the full product target validation.
+
+
+## 2026-12-20 — Root-build prerequisite audit after overlay CI pass
+
+- Recovered source-export artifact 17319557052; ZIP SHA-256 `9b78f3164c411fde37960f43681c4483c9134c0fe19f93245e268448ed127f05` matches the earlier recorded artifact. Its PSXRecomp source snapshot includes 3,946 files and the five previously recorded critical source blobs match the exact pinned revision.
+- Recovered LLVM-MinGW artifact 17310055600; ZIP SHA-256 `1f552e0854992fb50b8e9402d1b4fd96cfc264808ae828bac9ab4d6cdcd215f9` matches the Windows build record. Toolchain metadata identifies Nightly 2026-12-19, LLVM commit `3a4d2c195d1cb0c2c0096103ac5f68f42cdc1b3f`, and mingw-w64 commit `d3ebccee8801867aaeb0fe8c0e813945392718e1`; the x86-64 Windows compiler wrappers are present.
+- **Local root-build blocker:** the source artifact is a file export, not a recursive Git checkout. It has no root `.gitmodules`, no PSXRecomp `.git` metadata, no `recomp-ui` checkout, and its nested `psxrecomp/lib/retcomm-rbengine` directory is empty. The integrated patch applicator intentionally requires a real Git checkout at the exact pin; the full-feature build also requires the exact UI and Rewind submodules.
+- Do not bypass these prerequisites by disabling UI/Rewind or weakening the revision guard. The exact recursive checkout, patch application, six runtime tests and standalone runtime link are already proven by run 50553574805; the missing gate is the full EsVb root build with private generated C.
+
+
+## 2026-12-20 — Full EsVb Windows x64 root target linked with overlay-cache correction
+
+- **PASS:** root CMake configure and `psx-runtime` build completed using the exact recursive source pins: PSXRecomp `b55dd44151ba76cc5c2d8ba8ee32cec34e527300`, recomp-ui `027080943a8df2a54e3162dce42f722389a8aa29`, nested rbengine `28a2a472986a7d692d0378a22e756b0936413507`.
+- CMake invoked `cmake/ApplyOverlayValidationPatch.cmake` before PSXRecomp runtime CMake. The helper verified the archived decompressed patch SHA-256 `1c359a849c7acb1b4de6767e1e2e70453a82a0973d021cce6dd590ad3bfda0a5`; first configure applied the patch and a repeated configure returned `already applied`. The controller-input patch also passed its idempotent repeat check.
+- **Full product target, not standalone runtime:** `cmake --build build-windows-overlay --target psx-runtime --parallel 2` completed all 726 Ninja steps with exit code 0. Output: `EsVb.exe`, PE32+ AMD64, Windows GUI subsystem, 54,901,248 bytes, SHA-256 `3a8be9023cc1dbee97cb3809a41cb66006c17ef68d41a240871017c15b4ef633`.
+- Build graph included the 37 main full-C shards, main dispatcher, four per-image EPICA static-overlay C shards and overlay dispatcher. Compile definitions confirmed `PSX_PGXP=1`, `RECOMP_UI_ENABLE_MODS=1`, `RECOMP_UI_PSX_HAS_REWIND=1`, and `PSX_HAS_RBENGINE_SNAP=1`. Rewind's actual nested rbengine ring compiled. The staged catalog contains 13 framework-owned manifests under `mods/bundled`.
+- PE imports `OPENGL32.dll` and does not import `SDL3.dll` (SDL3 is static). The environment did not contain Vulkan SDK headers/`glslc`; the Vulkan renderer compiled as its software stub. The configured game renderer remains OpenGL.
+- **Separate warning, not changed here:** compiler reports an out-of-bounds read in `psxrecomp/runtime/src/main.cpp:19445`: `psx_debug_menu_host_json()` reads `g_players[1].kind` while the EsVb target is built with `PSX_MAX_PLAYERS=1`. This is outside the overlay-cache patch; it is recorded as a separate follow-up, not silently folded into this change.
+- A portable package was assembled locally by replacing only `EsVb.exe` and `game.toml` in the previously verified distribution. It retains the launcher, BIOS/license, assets, original `inputs/SLPS_014.65`, and 13 bundled manifests. ZIP CRC passed. Package SHA-256: `4ada0d9e59f5c4f852cf719c6d58e709dcc56f7b51268170fd98d272d9cec104`.
+- **Not tested:** launching the PE on a physical Windows desktop, visible Mods page, live physical controller input, disc boot, gameplay, or Resource-1/Resource-2 overlay transitions. This Linux environment has no Wine and the available original ZIP does not contain a sector-accurate CUE/BIN/CHD. Do not equate successful linking with gameplay validation.
+
+- Final portable package includes the matching `EsVb.execution.json` sidecar (SHA-256 `106835988af2f23b632e4cebd4af373154165574c30a348288a8a6cba2ce6cbc`); final archive contains 39 files and 13 bundled manifests, CRC verified. Final ZIP SHA-256: `4ada0d9e59f5c4f852cf719c6d58e709dcc56f7b51268170fd98d272d9cec104`.

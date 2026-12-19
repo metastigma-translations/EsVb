@@ -7560,3 +7560,39 @@ Build a standalone Windows x64 diagnostic executable against the exact SDL 3.4.1
 - **Correction:** the 2026-12-20 trace of Resource-1 writes to G+0x1536 relates to record5 on the separate script path. It must not be used to infer current-case record0 cursor state.
 - **Derived:** 81 glyph packets in the four-row case reuse 11 slots; the 82-glyph three-row reference seed is not an exact proxy for the user's text. Exact user row text/token count remains an input gap.
 - **No game patch or resource changes.** Continue from record0 and preserve the broader 0x800205A8–0x8002077C analysis boundary.
+
+
+## 2026-12-20 — Overlay-validation integration synchronized with current main
+
+- **Implemented on the draft PR branch, not yet merged:** root CMake now invokes the pinned overlay-cache correction before PSXRecomp runtime CMake; the helper verifies exact PSXRecomp HEAD and decompressed patch SHA-256, rejects overlapping tracked edits, validates patch paths, and verifies idempotence.
+- The implementation was previously exercised successfully by Actions run 50543916474: seven applicator tests, exact recursive PSXRecomp pin, CMake-driven first apply, repeat-apply checks, patch diff check, standalone runtime configure, six production-linked regression tests and standalone runtime link all passed.
+- The PR branch had diverged from main after later Resource120 and generated-C evidence commits. It has now been synchronized while preserving both histories and current main's root CMake settings. A new CI run against the refreshed PR head remains the required next gate.
+- **Not yet verified:** full EsVb generated-C root configure/build with private local inputs, Windows game executable rebuild after the correction, physical Windows launch, disc boot or gameplay. Do not equate standalone PSXRecomp runtime success with game-level overlay-cache validation.
+- Exact dependency pins and patch digest remain documented in `docs/OVERLAY_VALIDATION_RUNTIME_PATCH_2026-12-20.md`; no change to the PSXRecomp gitlink.
+
+
+## 2026-12-20 — Overlay-validation synchronized PR CI passed
+
+- **Confirmed:** Actions run 50553574805 completed successfully for exact PR head `66d193f807288755d4ed4f5e9dad62fd91ca5600`.
+- Recursive checkout, PSXRecomp pin check, seven applicator tests, first CMake-hook application, repeat/idempotence checks and submodule `git diff --check` passed.
+- Standalone PSXRecomp runtime configure passed; all six production-linked regression targets built and passed CTest (6/6); standalone `psx-runtime` linked successfully.
+- Artifact IDs: runtime logs `17336372210`; pinned libwebp source `17336401649`.
+- **Still Open:** EsVb's root target with private generated game C and the overlay hook, rebuilt full-feature Windows executable, physical Windows launch, disc boot and gameplay. Do not equate standalone runtime success with full game validation. Keep PR #2 draft.
+
+
+## 2026-12-20 — Local full-root build blocked by incomplete source export
+
+- Recovered and hash-verified the prior PSXRecomp source-export artifact (ZIP SHA-256 `9b78f3164c411fde37960f43681c4483c9134c0fe19f93245e268448ed127f05`) and the LLVM-MinGW Linux-hosted Windows x64 toolchain artifact (ZIP SHA-256 `1f552e0854992fb50b8e9402d1b4fd96cfc264808ae828bac9ab4d6cdcd215f9`).
+- Toolchain identity matches the earlier Windows build record (LLVM `3a4d2c195d1cb0c2c0096103ac5f68f42cdc1b3f`; mingw-w64 `d3ebccee8801867aaeb0fe8c0e813945392718e1`).
+- The source export is not a recursive checkout: root `.gitmodules` and PSXRecomp Git metadata are absent, `recomp-ui` is absent, and nested `psxrecomp/lib/retcomm-rbengine` is empty. Therefore this local snapshot cannot satisfy the applicator's exact-HEAD guard or produce the full UI/Rewind build.
+- Do not disable those features or weaken the pin to force a nominal build. The current PR CI already validates the actual recursive checkout, the patch and standalone runtime; the full EsVb product target remains Open pending a complete recursive checkout plus private generated-C inputs.
+
+
+## 2026-12-20 — Overlay correction included in a successful full EsVb Windows root link
+
+- **Confirmed:** after recursive source recovery, private input restoration and clean Windows x64 CMake configuration, the real EsVb `psx-runtime` root target built successfully (726/726 Ninja steps, exit 0).
+- The automatic overlay patch helper applied the exact archived patch at configure time against PSXRecomp pin `b55dd44151ba76cc5c2d8ba8ee32cec34e527300`; repeated configure identified it as already applied. Patch SHA-256: `1c359a849c7acb1b4de6767e1e2e70453a82a0973d021cce6dd590ad3bfda0a5`.
+- Output PE32+ AMD64 GUI: `EsVb.exe`, 54,901,248 bytes, SHA-256 `3a8be9023cc1dbee97cb3809a41cb66006c17ef68d41a240871017c15b4ef633`. All 37 main generated-C shards, main dispatcher, all four EPICA image shards and overlay dispatcher were compiled.
+- UI/Mods, PGXP and Rewind were compiled; nested rbengine snapshot ring is present; 13 framework manifests were staged under `mods/bundled`. SDL3 is statically linked; PE has system `OPENGL32.dll` import and no `SDL3.dll` import.
+- Build warning separately recorded: `psx_debug_menu_host_json()` reads `g_players[1].kind` although `PSX_MAX_PLAYERS=1`. No fix is mixed into the overlay patch.
+- **Still Open:** physical Windows launch, Mods-page visual test, physical controller movement/button test, full-disc boot, gameplay, and actual overlay transition/reset/savestate exercise. Vulkan SDK was absent; Vulkan renderer is a software stub in this package.
