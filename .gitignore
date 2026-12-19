@@ -1,0 +1,15 @@
+# Original disc/game inputs are supplied locally and must never be committed.
+/inputs/
+/disc/
+
+# Static-recompiler outputs and native builds.
+/generated/
+/build/
+/build-*/
+/saves/
+/cache/
+/overlay_captures.json
+/overlay_cache/
+/seeds/ghidra_funcs.txt
+*.sav
+*.mcd

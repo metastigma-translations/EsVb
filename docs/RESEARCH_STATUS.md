@@ -7028,3 +7028,16 @@ No game code or assets changed. This checkpoint is documentation-only; prior dat
 - Screenshot_13/21/22 are glyph/sample-sheet previews; Screenshot_.zip contains menu shots; Screenshot_20.zip contains a pixel-glyph close-up. None supplies the exact four-row text or runtime sequence.
 - **Conclusion:** the exact tested per-line lengths remain unavailable. Do not assign the archived three-row text or 81-token example to the user's test; continue to use L2/L3 formulas and corpus-based bounds only.
 - No game files/assets/code changed; docs only.
+
+
+## 2026-12-19 — Native port project bootstrap created
+
+- Corrected the project direction: EsVb is a native PS1 static-recompilation/port workspace; code and port project files are allowed to change. The translation-tool reference kits and original disc inputs remain untouched.
+- Verified original Library source archive contents: four loose files (SLPS_014.65, EPICA.BIN, STELLA.XA, SYSTEM.CNF), not a sector-accurate BIN/CUE disc image.
+- Verified PS-X EXE SHA-256 c36a188db515e05cbd86a70b61e787276edfdbcc234e5783dffb7795ba24782a, load 0x80010000, entry 0x80042D24, text size 0x54000, header stack 0x801FFFF0.
+- SYSTEM.CNF confirms BOOT target SLPS_014.65 and separately lists STACK=801fff00; the difference from the EXE header stack remains an explicit open startup/Exec detail, not silently normalized.
+- Verified 663 unique in-range direct JAL targets plus the EXE entry (664 first-pass seeds total). Added a reproducible local generator with exact-reference SHA/header checks and 3 passing unit tests.
+- Added root game-project CMake/TOML, progressive symbols for confirmed EXE functions, pinned PSXRecomp submodule at b55dd44151ba76cc5c2d8ba8ee32cec34e527300, and bootstrap documentation. UI, netplay and rewind are disabled in the initial target; overlay capture/cache remains enabled.
+- No translation tools, EPICA/EXE/XA binary, fonts, textures, or ZIP references were modified. The source inputs/, generated C, build outputs and seed output remain local/ignored.
+- Open: full sector-accurate disc CUE/BIN is absent from the available loose-file ZIP; therefore no runtime boot/playability claim yet. The dynamic EPICA overlay map and Resource-1 load region still need runtime capture/validation against 0x8006BDB8.
+- Next: initialize/build the pinned framework, generate the static game C from the verified EXE, then trace BIOS Exec startup to resolve the stack discrepancy before first boot. Capture the first runtime-loaded EPICA overlays and compare them with the existing Resource-1 map.

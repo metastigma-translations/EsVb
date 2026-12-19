@@ -1,0 +1,66 @@
+# Progressive symbol map for the original PS-X EXE.
+# Names are limited to functions already tied to instruction-level evidence.
+# Keep emit=false until a function is explicitly safe to own as a host hook.
+
+[[func]]
+pc = 0x80042D24
+name = "BootEntry"
+emit = false
+status = "confirmed"
+note = "Entry PC from PS-X EXE header; matches SYSTEM.CNF BOOT executable."
+
+[[func]]
+pc = 0x8001479C
+name = "LoadRawEpicaResource"
+emit = false
+status = "confirmed"
+note = "Raw EPICA resource loader; ID120-175 selected table reaches this loader."
+
+[[func]]
+pc = 0x800148FC
+name = "LoadCompressedEpicaResource"
+emit = false
+status = "confirmed"
+note = "Compressed EPICA resource loader."
+
+[[func]]
+pc = 0x80017D3C
+name = "LoadSelectedStageResource"
+emit = false
+status = "confirmed"
+note = "Reads selected stage descriptor; its table maps indices 0-55 to resources 120-175."
+
+[[func]]
+pc = 0x8001E880
+name = "RefreshTextChildSprites"
+emit = false
+status = "confirmed"
+note = "Resolves active child descriptors, updates glyph SPRTs and inserts DR_AREA."
+
+[[func]]
+pc = 0x8001EBDC
+name = "UploadGlyphAtlasRanges"
+emit = false
+status = "confirmed"
+note = "Uploads queued 84-byte glyph tiles using packet-slot-derived atlas coordinates."
+
+[[func]]
+pc = 0x8001EDF4
+name = "ConstructTextGlyph"
+emit = false
+status = "confirmed"
+note = "Decodes selected font glyph and writes its draw-record coordinates."
+
+[[func]]
+pc = 0x8001F1CC
+name = "ParseCp932Text"
+emit = false
+status = "confirmed"
+note = "Shared CP932 parser; ordinary glyphs, custom 84xx markers and CR/LF controls."
+
+[[func]]
+pc = 0x800201D4
+name = "NormalizeAndParseEventFragment"
+emit = false
+status = "confirmed"
+note = "Normalizes event text fragments, selects glyph packet records and advances event cursor."

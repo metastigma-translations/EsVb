@@ -1,0 +1,30 @@
+# PS-X EXE values are read from the original SLPS_014.65 header.
+# The original files stay in inputs/ and are intentionally excluded from Git.
+
+[game]
+name = "EsVb"
+id = "SLPS-01465"
+players = 1
+exe = "inputs/SLPS_014.65"
+load_address = "0x80010000"
+entry_pc = "0x80042D24"
+text_size = "0x00054000"
+stack_base = "0x801FFFF0"
+# Runtime disc path is intentionally not pinned: the available source archive
+# contains extracted files, not a sector-accurate BIN/CUE image.
+# Supply a legally obtained full disc CUE at launch with --disc <path-to-cue>.
+
+[recompiler]
+seeds = "seeds/ghidra_funcs.txt"
+out_dir = "generated"
+strict = true
+
+[runtime]
+window_title = "EsVb"
+memcard_dir = "saves"
+bios_hle = false
+overlay_cache = true
+
+[video]
+renderer = "opengl"
+aspect_ratio = "4:3"
