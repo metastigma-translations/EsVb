@@ -1,7 +1,7 @@
 EsVb controller probe (Windows x64, SDL 3.4.10)
 
 1. Leave the existing game configuration files unchanged.
-2. Run RUN_XINPUT_MODE.bat first.
+2. Keep the extracted folders build/ and tools/ together. Run tools/controller-probe/RUN_XINPUT_MODE.bat first.
 3. In the probe window, press several controller buttons and move the left and right sticks. Press ESC to close it.
 4. The complete result is saved in probe_xinput.log.
 5. Run RUN_FLYDIGI_HIDAPI_MODE.bat and repeat the same button/stick test. Its result is saved in probe_flydigi.log.
