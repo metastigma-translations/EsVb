@@ -7148,3 +7148,15 @@ No game code or assets changed. This checkpoint is documentation-only; prior dat
 - Aligned-word JAL census (candidate inventory, not reachability proof): Resource0 1,613 JAL / 312 unique targets / 404 intra-image / 1,189 boot-EXE / 20 other; Resource1 1,993 / 319 / 715 / 1,258 / 20; Resource2 757 / 183 / 94 / 483 / 180; Resource3 1,254 / 247 / 399 / 849 / 6.
 - Confirmed seven direct overlay calls to main-EXE selector 0x800212D0: five in Resource1 (+0x03EAC, +0x18248, +0x18304, +0x19BDC, +0x19D28) and two in Resource3 (+0x09BE4, +0x0F1AC). Resource3 +0x09BE4 passes A0=lh(0x94(sp)), A1=0 after an alternate setup/wait path; the other six pass A1=1. Exact per-site instruction context is recorded in docs/EPICA_OVERLAY_INPUTS_2026-12-19.md.
 - Next: reconstruct each overlay's callable entry roots from loader descriptors and same-image JAL evidence, then feed only identity-scoped roots into PSXRecomp overlay compilation. Keep same-base variants separate; unresolved code remains eligible for runtime capture/interpreter fallback.
+
+
+## 2026-12-19 — EPICA resource-index loader and per-image Recompiler inputs recovered
+
+- Reversed main-EXE wrapper 0x80014748: A0 indexes the halfword map at 0x800100B8 ([0,1,2,3]); it then calls raw EPICA loader 0x8001479C with resource ID and destination pointer. The base/end table at 0x80010000 was checked against the four explicit end addresses in the EXE.
+- Exhaustively found all 21 direct JAL callers of the wrapper: 8 explicit ID0, 2 ID1, 3 ID2, 7 ID3 and one dynamic A0 site at 0x800275F4 that remains unassigned.
+- Confirmed 16 unique overlay entry roots with explicit resource-load context and JR RA boundary in that resource's own bytes: ID0 six, ID1 one, ID2 two, ID3 seven. Root 0x800893EC is reached from two ID0 paths and is deduplicated.
+- A further main-EXE call at 0x800176C4 targets 0x80096C50. It lies only inside Resource 1's interval and has a JR RA boundary, but its preceding load event was not proven; it remains a Resource-1 candidate. Total generated roots: 17 (16 confirmed + 1 candidate).
+- Added tools/port/analyze_epica_overlay_loads.py and six tests. It checks EXE SHA/header, resource-index/base/end tables, all 21 wrapper callsites, A0 source words, overlay payload hashes, caller JALs and in-image function boundaries.
+- The tool emits four image-specific seed lists, loader_manifest.json and four synthetic PS-X EXE analysis wrappers preserving raw payload bytes at 0x8006BDB8. These wrappers are Recompiler parser inputs only, not bootable replacements for the retail executable.
+- Real-input local run validated 21 wrapper calls and wrote 17 seeds (ID0=6, ID1=2, ID2=2, ID3=7). All 11 port-tool tests pass.
+- Open: run PSXRecomp --overlay code generation for each wrapper after framework build, then integrate the image-specific outputs with resource-ID-aware runtime dispatch. Actual compiler generation is not yet run; this container cannot clone/build the pinned framework. Keep runtime overlay cache/interpreter fallback enabled.

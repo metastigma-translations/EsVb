@@ -27,7 +27,7 @@ Resources 0–3 are separate code images loaded at the same guest address, 0x800
 | 0 | 0x1800 | 0x23F88 | 0x8006BDB8–0x8008FD40 | d75fcaa72eba7ebed44565663aa4dc2a41d7d35ea65f911b080a81330a3a0424 |
 | 1 | 0x25800 | 0x2C648 | 0x8006BDB8–0x80098400 | 75e138f35a9a7ba83654eb0fda7cec96b009fc9e3f1c5545878e01e6a45c20d2 |
 | 2 | 0x52000 | 0x15C74 | 0x8006BDB8–0x80081A2C | e6d10cd04cfa54ae4d960a9f81539991b39601ef4dcd88602aee8a333ce9b618 |
-| 3 | 0x68000 | 0x1A438 | 0x8006BDB8–0x800858F0 | ee7a8a03d5e09b1f3aad94a4379e11b41b391d872e915ced7ce85f3bf13dee5a |
+| 3 | 0x68000 | 0x1A438 | 0x8006BDB8–0x800861F0 | ee7a8a03d5e09b1f3aad94a4379e11b41b391d872e915ced7ce85f3bf13dee5a |
 
 **Do not composite these four resources into one RAM image for function analysis.** A virtual address identifies a code location only together with the active resource ID. This is the same-address overlay collision already observed in the Resource-1 function audit.
 
@@ -83,3 +83,6 @@ The call at Resource-3 0x8007AF64 sits after an indirect dispatch through a stat
 ## Next port step
 
 Use per-image byte identity, direct local JAL roots and loader-established entry references to build per-overlay analysis inputs. Never transfer seeds between same-base images without a matching resource identity. The runtime's existing overlay capture/cache remains the fallback for code images or entry paths not yet covered by static evidence.
+
+
+Detailed loader callsites and entry roots: see [EPICA_OVERLAY_LOAD_ROOTS_2026-12-19.md](EPICA_OVERLAY_LOAD_ROOTS_2026-12-19.md).
