@@ -134,3 +134,12 @@ With event record 5 base G+0x1524, this exact address is record +0x12, the packe
 Resource-1 function 0x80080368 loads global state G from 0x80066628, clears G+0x1536 at 0x800803D4, but later in the same function can write 1 to that field at 0x80080584 or 0x8008065C. The former branch requires helper 0x800800C8 to return 2 and computed delta s2 to equal zero; the latter requires the second 0x800800C8 call to return 1 and s2 to equal zero. The routine is called by main-EXE site 0x8001B5C4 after 0x8007C83C returns zero. This confirms a conditional cursor initialization, not an unconditional final zero.
 
 Other immediate matches at Resource-1 0x8007AB70/ABA0/AD04 use s0/s1 pointers derived from s2+v1, and 0x80088224/88344 use t0; those pointer identities are not established as G or event record 5 and remain candidates only. The final parse-time value after the resolver's call to excluded helper 0x800205A8 remains Open. Do not infer the 82-glyph overwrite or patch capacity from the early clear.
+
+
+## 2026-12-20 scope correction — actual block-2 event is record 0, not record 5
+
+The user-relevant Resource120 command is scenario 0 at resource offset 0x4C: bytes 0A 01 02 00 (actor selector 1, text block 2, event record 0). The resource itself is SHA-256 e9e2b0105e6580b24b5a543668489c0b814ba86c484cff42880757642dfcaae0. The separate command 0A 02 05 00 at offset 0xAB belongs to a different script path and must not be used to identify the user's message.
+
+For scenario 0, setup assigns event record 0 the first 70-packet child range [0,70), and record 1 the second range [70,140). The relevant resolver selects event record 0. The already-documented narrow lifecycle analysis of 0x800205A8 confirms it preserves the selected child ID and sets the packet cursor to the -1 first-use sentinel; the parser initializes from child+0x02, so record 0 begins at packet base 0. The 2026-12-20 record-5 cursor-store trace is valid only for the separate script, not for this case.
+
+CR/LF does not reset the packet cursor. Consequently an 81-glyph four-row message reuses 11 slots, while the archived 82-glyph three-row fixture reuses 12. Do not attribute the user's exact symptom to the archived fixture's exact count; the user's actual four-row text is still not in the archived kit.

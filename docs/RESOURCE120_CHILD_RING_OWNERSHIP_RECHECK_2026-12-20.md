@@ -150,3 +150,38 @@ The following are now distinct:
 - **Open:** whether the candidate t0/s2+v1 accesses target the same record.
 
 The 82-glyph/70-capacity overflow remains unproven for text block 2. No binary or capacity patch was made.
+
+
+## 2026-12-20 scope correction — the user's block-2 case is scenario 0 / event record 0
+
+This correction supersedes the earlier emphasis on script-3 event record 5 in this file. That record-5 trace is valid for a different Resource120 script, but it does not identify the event record used by the user's current block-2 battle-message case.
+
+### Re-read of original Resource120 bytes
+
+- Original extracted resource: `EPICA_work/resources/0120.bin`.
+- SHA-256: `e9e2b0105e6580b24b5a543668489c0b814ba86c484cff42880757642dfcaae0`.
+- At resource offset `0x4C`, the original bytes are `0A 01 02 00`: actor selector 1, text-block index 2, event-state record 0.
+- At resource offset `0xAB`, a different script contains `0A 02 05 00`: actor selector 2, text-block index 5, event-state record 0? (payload byte +2 = 5). This command is not the scenario-0 block-2 command; the record-5 interpretation used in the previous checkpoint describes this separate command.
+
+For the user's known block-2 case the selected event object is record 0 at `G+0x14AC`, not record 5 at `G+0x1524`.
+
+### Correct ring ownership for scenario 0
+
+The existing caller-side Resource-1 setup trace confirms:
+
+- Event record 0 receives the first 70-entry child descriptor at `0x80092820`, after allocation at `0x80092814`.
+- With the context allocator cursor reset to zero, its packet-record range is `[0,70)`.
+- Event record 1 receives the second range `[70,140)`.
+- The scenario-0 resolver selects event record 0 for block 2.
+- The already-recorded direct examination of the narrowly relevant lifecycle instructions in `0x800205A8` shows it reads and preserves the existing event-record child ID, clears the child active count/Y displacement, restores saved geometry, and writes the `-1` first-use sentinel to event+0x12.
+- The parser's first-use path initializes event+0x12 from the selected child's +0x02 packet base. For record 0, the message therefore starts at packet base 0 with capacity 70.
+
+The standing scope boundary over the rest of `0x800205A8–0x8002077C` remains in force. Do not reopen unrelated helper instructions or infer extra state transitions from the record-5 caller paths.
+
+### Consequence for the packet-ring question
+
+The 70-packet ring is relevant to the user's scenario-0 block 2. LF/CR controls do not reset its packet cursor; parser return glyph counts advance the cursor and it wraps only at the child capacity. Thus an 81-glyph four-row message reuses packet indices 0–10; an 82-glyph reference fixture reuses indices 0–11. The archived 82-glyph three-row seed is not the user's exact four-row text and must not be used as its exact glyph count.
+
+The record-5 cursor reset/conditional-write findings added on 2026-12-20 remain valid observations about the separate script path, but they are **not evidence** about the scenario-0 block-2 ring.
+
+No binary, generated C, translation, font, or resource bytes were modified.

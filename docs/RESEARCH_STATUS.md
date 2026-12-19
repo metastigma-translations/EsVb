@@ -7552,3 +7552,11 @@ Build a standalone Windows x64 diagnostic executable against the exact SDL 3.4.1
 - **Confirmed caller:** main EXE 0x8001B5C4 calls this routine only after helper 0x8007C83C returns zero, following actor/state updates. No link to the specific opening scene has been established.
 - **Candidates only:** Resource-1 accesses at 0x8007AB70/ABA0/AD04 and stores at 0x80088224/88344 use non-G base registers whose identity is still Open.
 - **Open:** final record-5 +0x12 value after resolver 0x800942F8 invokes the excluded helper 0x800205A8; the selected child row remains Open. No packet patch. See the Resource120 recheck and follow-up docs.
+
+## 2026-12-20 — Resource120 current-case selector re-confirmed from raw archive bytes
+
+- **Confirmed raw input:** Resource120 SHA-256 e9e2b0105e6580b24b5a543668489c0b814ba86c484cff42880757642dfcaae0; offset 0x4C bytes are 0A 01 02 00, selecting scenario-0 actor1 / text block2 / event record0. Offset 0xAB bytes 0A 02 05 00 are a separate script command and not the user's current block-2 message.
+- **Confirmed setup:** scenario0 event record0 receives child range [0,70); record1 receives [70,140). The already documented narrow 0x800205A8 lifecycle path preserves record0's child ID and sets event cursor to -1; parser first-use then initializes from child packet base0.
+- **Correction:** the 2026-12-20 trace of Resource-1 writes to G+0x1536 relates to record5 on the separate script path. It must not be used to infer current-case record0 cursor state.
+- **Derived:** 81 glyph packets in the four-row case reuse 11 slots; the 82-glyph three-row reference seed is not an exact proxy for the user's text. Exact user row text/token count remains an input gap.
+- **No game patch or resource changes.** Continue from record0 and preserve the broader 0x800205A8–0x8002077C analysis boundary.
