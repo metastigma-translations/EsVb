@@ -60,6 +60,7 @@ jobs:
             -DPSX_PGXP_VARIANT=OFF \
             -DPSX_DEBUG_TOOLS=OFF \
             -DPSX_RECOMP_UI=OFF
+      # Retry after the patch adds explicit C11 compile features to the RAM-map, IsC and PGXP test targets.
       - name: Build patched production-linked runtime regression targets
         shell: bash
         run: |
