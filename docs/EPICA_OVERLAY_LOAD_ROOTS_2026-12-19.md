@@ -198,3 +198,49 @@ built pinned PSXRecomp submodule or psxrecomp-game executable.
 - Executed the tracked analyzer and patched tracked adapter locally against the original extracted EPICA inputs. Analyzer validated all 21 loader-wrapper calls and wrote 17 roots. Adapter produced four v3 captures with root counts `[6, 2, 2, 7]`; `--exclude-candidates` produced `[6, 1, 2, 7]`. All four capture payloads round-trip byte-exactly to the four extracted files; runtime-observation fields remain absent.
 - Local adapter regression tests: 7/7 PASS.
 - Native `compile_overlays.py --static` and final executable link remain blocked by the unavailable pinned PSXRecomp checkout/build in this environment.
+
+
+## 2026-12-19 — Four EPICA overlays compiled to native C; dispatcher variant selection exercised
+
+### Pinned compiler and static overlay compilation
+
+- Built psxrecomp-game from the exact submodule revision pinned by this project: b55dd44151ba76cc5c2d8ba8ee32cec34e527300. The build ran in an isolated GitHub Actions Linux runner because this local container could not resolve github.com. The downloaded artifact included matching runtime headers and CMake-generated overlay_codegen_hash.h; binary SHA-256: d136910c4d0c37a305171647302645ac046e4b6693ad2ccece87d6e6d1918d50.
+- Recompiler staleness guard passed: baked codegen hash 68ad6057 equals the hash read from the matching runtime header. No stale-guard bypass was used.
+- Re-ran the tracked extractor, loader analyser and capture adapter against the original local Japanese EXE and EPICA.BIN. All source identities and four overlay payload size/SHA checks passed; the analyser validated 21 loader-wrapper call sites and produced 17 roots. The adapter emitted four v3 captures with static_discovery_entry_pcs counts [6, 2, 2, 7]; candidate-excluded counts [6, 1, 2, 7]. All four base64 image payloads round-trip byte-exactly to the extracted images.
+- Ran the pinned compile_overlays.py --static successfully on all four actual images. Per-image output:
+  - ID0: image CRC 459036E8, 190 compiled function bodies / exact function identities.
+  - ID1: image CRC D13ABF96, 170 compiled function bodies / exact function identities. The additional Resource-1 candidate 0x80096C50 was included and independently accepted by the compiler's root classification.
+  - ID2: image CRC B3545811, 55 compiled function bodies / exact function identities.
+  - ID3: image CRC F347E144, 109 compiled function bodies / exact function identities.
+- Every capture passed generated-C audit: Unsupported instruction TODOs = 0, Unknown/bad targets = 0; no capture failed. Final compiler summary: 4 built, 0 skipped, 0 failed.
+- Generated output contains overlays_static.c and four split C files; the dispatcher has 15,799 unique guest-PC entry addresses, 18,058 exact function identities, 2,126 addresses with multiple variants, and at most three variants per address. The compiler synthesized 17,534 universal CPS resume wrappers; it needed no isolated interior shards for this capture set.
+- The generated overlay dispatcher and all four generated overlay translation units passed GCC syntax validation and object compilation.
+
+### Same-address variant-selection check
+
+- Built a C harness against the actual generated overlays_static.c, with stubs for its external function symbols and a test CRC callback.
+- At shared guest PC 0x8006C9D0, the generated table has two actual compiled occupants:
+  - Resource 2: ov_0006BDB8_B3545811_DD466FF4_func_8006C9D0, function-range CRC 0x659EB669.
+  - Resource 1: ov_0006BDB8_D13ABF96_6816E3B4_func_8006C9D0, function-range CRC 0xCD4E8C61.
+- The harness proved that the dispatcher selects Resource 2 for the first CRC, then switches to Resource 1 when the resident CRC changes at the same guest PC. An unknown CRC returns no native dispatch, preserving interpreter fallback.
+- Scope limit: the harness used a stub for psx_overlay_static_code_matches; it verifies the generated dispatcher's address lookup, candidate ordering, CRC-based selection and fallback, but does not execute the runtime's live-RAM CRC/page-generation implementation. The runtime implementation was source-inspected separately.
+
+### Main EXE C generation and host compiler validation
+
+- Generated the local-only 664-address seed file with the tracked tools/port/generate_seeds.py from the verified EXE and extracted SYSTEM.CNF.
+- Ran the pinned psxrecomp-game --config game.toml --project-root psxrecomp against the real SLPS_014.65. The recompiler discovered 1,316 functions, built 32,866 basic blocks and detected 1,023 loops. It emitted 1,373,397 lines of main C across 37 split translation units, plus SLPS_014.65_decls.h, SLPS_014.65_dispatch.c and SLPS_014.65_full.ranges.
+- All 37 main EXE shards, the main dispatcher and the five overlay C translation units passed GCC -fsyntax-only.
+- GCC then compiled all 43 generated C translation units into object files successfully: 43/43 objects, approximately 28 MiB total. This checks native C compilation, not a final link.
+
+### Port-tool regression suite and repository hygiene
+
+- Fixed the analyzer test fixture so it writes the JR RA boundary for the Resource-1 candidate 0x80096C50, as the real candidate verification requires.
+- Full tools/port/tests suite passes: 25/25.
+- Temporary GitHub Actions workflows used only to fetch the pinned compiler and tools were removed from main. No original game EXE, EPICA.BIN, overlay payload, generated C or object file was added to Git.
+
+### Remaining work / not claimed
+
+- Native C generation is confirmed for all four overlays and for the main EXE; a linked game executable is not yet confirmed. The local compiler artifact contains runtime headers but not the full runtime source tree. The local host also lacks SDL3, OpenGL and Vulkan development headers/packages needed by the runtime build. Root CMake configure/link has therefore not been completed.
+- The C harness did not exercise the runtime's real RAM-reading CRC gate. That requires linking and running the full runtime.
+- The available Library archive contains extracted game files, not a sector-accurate BIN/CUE disc image. Runtime boot/play validation remains open until the project is given a full supported CUE/BIN image.
+- Next: prepare a complete build host with the exact pinned PSXRecomp submodule and its runtime sources/dependencies; configure and link the root target with the generated main and overlay sources; then run a four-image live dispatch test using the runtime's real RAM CRC/page-generation gate and boot from a full CUE/BIN disc.

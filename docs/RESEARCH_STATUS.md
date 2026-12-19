@@ -7201,3 +7201,16 @@ No game code or assets changed. This checkpoint is documentation-only; prior dat
 - Executed the tracked analyzer and patched tracked adapter locally against the original extracted EPICA inputs. Analyzer validated all 21 loader-wrapper calls and wrote 17 roots. Adapter produced four v3 captures with root counts `[6, 2, 2, 7]`; `--exclude-candidates` produced `[6, 1, 2, 7]`. All four capture payloads round-trip byte-exactly to the four extracted files; runtime-observation fields remain absent.
 - Local adapter regression tests: 7/7 PASS.
 - Native `compile_overlays.py --static` and final executable link remain blocked by the unavailable pinned PSXRecomp checkout/build in this environment.
+
+
+## 2026-12-19 — Static EPICA C generation and main EXE C generation passed
+
+- Confirmed: exact pinned PSXRecomp b55dd44151ba76cc5c2d8ba8ee32cec34e527300 built successfully via Linux CI. Its psxrecomp-game binary passed the baked/runtime codegen hash guard (68ad6057).
+- Confirmed: all four original EPICA overlay captures compiled with --static: image CRCs 459036E8, D13ABF96, B3545811, F347E144; per-image function bodies 190/170/55/109; 18,058 exact function identities after CPS resume wrappers; 0 compiler failures; 0 unsupported-instruction TODOs; 0 unknown/bad targets.
+- Confirmed: generated dispatcher has 15,799 unique guest PCs; 2,126 PCs have multiple variants. C harness on generated code selected Resource 2 and Resource 1 at the same PC 0x8006C9D0 for CRCs 0x659EB669 and 0xCD4E8C61, respectively; unknown CRC fell back. Harness CRC matcher was a stub, so live runtime RAM/page-generation matching remains untested.
+- Confirmed: main SLPS_014.65 generated from 664 local seeds into 1,316 functions, 32,866 basic blocks, 1,023 loops, 37 C shards / 1,373,397 lines, dispatch and code-range manifest.
+- Confirmed: GCC syntax-checked all 37 main shards + main dispatcher + 5 overlay C units; GCC object-compiled all 43 generated units, 43/43 PASS (about 28 MiB object output).
+- Port-tool unit tests: 25/25 PASS after the Resource-1 candidate-boundary fixture fix.
+- Temporary artifact-fetch workflows were deleted from main; proprietary EXE/EPICA/overlay bytes and generated C/objects remain local-only.
+- Not confirmed: root CMake runtime configure/link or a runnable EXE. Local workspace lacks full runtime sources and SDL3/OpenGL/Vulkan development files. The archive is extracted-file form, not a sector-accurate BIN/CUE, so no in-game boot/play test was run.
+- Next: complete runtime source/dependency setup, link the generated game, and exercise the real RAM CRC/page-generation path for all four variants before claiming runtime native-overlay dispatch.

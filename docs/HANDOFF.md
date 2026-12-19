@@ -11712,3 +11712,17 @@ No game code, executable, overlay, EPICA, Resource120, translation, font, textur
 - Executed the tracked analyzer and patched tracked adapter locally against the original extracted EPICA inputs. Analyzer validated all 21 loader-wrapper calls and wrote 17 roots. Adapter produced four v3 captures with root counts `[6, 2, 2, 7]`; `--exclude-candidates` produced `[6, 1, 2, 7]`. All four capture payloads round-trip byte-exactly to the four extracted files; runtime-observation fields remain absent.
 - Local adapter regression tests: 7/7 PASS.
 - Native `compile_overlays.py --static` and final executable link remain blocked by the unavailable pinned PSXRecomp checkout/build in this environment.
+
+
+## 2026-12-19 — Four EPICA overlays and main EXE generated; runtime link remains open
+
+- The pinned PSXRecomp compiler was built for exact submodule SHA b55dd44151ba76cc5c2d8ba8ee32cec34e527300 using GitHub Actions as a transport/build workaround for the local DNS failure. The artifact carried matching runtime headers and the build-generated codegen hash header; stale guard passed at 68ad6057.
+- The actual four EPICA payloads were re-extracted and validated from the original local archive. Analyzer: 21 loader calls / 17 roots. Capture roots: [6, 2, 2, 7].
+- Static overlay generation succeeded for all 4 captures: 190/170/55/109 per-image function bodies, 18,058 exact identities, 17,534 CPS resume wrappers, zero TODO/unknown audit failures, zero compiler failures.
+- Dispatcher: 15,799 distinct PC entries, 2,126 same-PC multi-variant addresses, max 3 variants. C harness with test CRC stub proved Resource-2/Resource-1 switch at PC 0x8006C9D0 using 0x659EB669/0xCD4E8C61, and unknown CRC fallback. Do not equate this harness with running live RAM CRC/page-generation logic.
+- Main EXE recompiled from the generated 664-address seed list: 1,316 functions, 32,866 basic blocks, 1,023 loops, 37 split C shards, 1,373,397 lines, dispatch and range manifest.
+- GCC syntax validation passed for 43 generated units (37 main + main dispatch + 5 overlay); GCC object compilation passed for all 43 (28 MiB objects). Generated files remain under the local ignored generated/ tree and are not committed.
+- Full tools/port/tests: 25/25 PASS. Analyzer fixture now correctly writes the candidate's JR RA boundary.
+- Temporary GitHub Actions build/artifact workflows have been removed from main. The game archive and all generated binary/source artifacts remain local-only.
+- Remaining: no root runtime configure/link, no executable, and no actual game boot. Current local compiler artifact includes runtime headers but not the full runtime source tree; SDL3/OpenGL/Vulkan development files are also absent. The Library archive contains loose extracted game files, not a full CUE/BIN disc image.
+- Next: complete runtime source/dependency setup and obtain a supported full disc CUE/BIN; root CMake configure/build; validate runtime's real page-watch/CRC selection across all four image variants in a live boot.
