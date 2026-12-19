@@ -11823,3 +11823,14 @@ No game code, executable, overlay, EPICA, Resource120, translation, font, textur
 - Simplified render-pass hook integration: only `memory.c::render_pass_store()` is a production caller of `render_pass_store_to`; inject the validation observer there for RAM-only, non-IsC writes after the mod-store early return. No RenderPassStoreTarget ABI/callback addition needed.
 - CoSim requires the same public observer explicitly before XOR because `psx_write_byte` would take the active-pass bypass. Boot reset must clear the static matcher cache separately.
 - **Next:** create a reproducible worktree patch against the pinned external source, update the existing tests (`static_match_cache_test`, `test_render_pass_guards.py`, CoSim raw-write policy) and run them before moving the submodule. Keep current runtime fallback.
+
+
+## 2026-12-19 — Pinned runtime overlay-validation patch checkpoint
+
+- Resumed from verified `main` `cf674c79aaed53aac5c3a689eecc61786eb2d759`; read current handoff/status and overlay-load-root report.
+- Implemented a local 13-file patch against exact submodule pin `b55dd44151ba76cc5c2d8ba8ee32cec34e527300`, in source-export worktree commit `8b0d4d9621a6c25f53170672f2a7c1c3d323b821` (baseline export commit `ab4735259608f723546dc0c01c94a9935caed180`). Patch SHA-256 `4a91283e7f68acf865998bac2d12d23a1fd7b0f27bf6a44b841218aeccdfe594`; 254 insertions / 24 deletions.
+- Patch adds the overlay RAM observer, boot-reset cache invalidation, active-render-pass RAM write notification in the sole production `render_pass_store()` caller, and explicit CoSim XOR notification. It does not change RenderPassStoreTarget ABI or the codegen hash inputs.
+- Validation: static-match cache, actual memory/render-pass/DMA/savestate RAM-map test, render-pass plan, CoSim active-pass injection, IsC, PGXP and Python guards all PASS. The focused cache, RAM-map, CoSim and IsC C tests also pass GCC ASan/UBSan.
+- Verified patch application to a fresh extraction of the same pin with `git apply --check`, then `git apply`; `git diff --check` passed.
+- **Limit:** local source export and focused tests only. Not a full PSXRecomp repository build, root runtime CMake link, executable boot or in-game run. Patch has not been merged upstream or applied to EsVb's submodule. Pin remains unchanged; interpreter fallback stays enabled.
+- **Next action:** acquire/use a complete checkout of the exact pinned PSXRecomp revision plus its declared dependencies and run the complete root runtime CMake configure/build/link for the patched source. If that passes, publish the patch in a dedicated external branch and update the EsVb submodule pin as a separate reviewable step.

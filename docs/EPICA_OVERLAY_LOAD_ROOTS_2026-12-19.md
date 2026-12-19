@@ -502,3 +502,37 @@ Current-upstream source links:
 - [test_render_pass_guards.py](https://github.com/RetroPortingToolKit/psxrecomp/blob/e59d6f7aceec6c230de94621d59306772884b955/runtime/tests/test_render_pass_guards.py)
 - [test_static_match_cache.c](https://github.com/RetroPortingToolKit/psxrecomp/blob/e59d6f7aceec6c230de94621d59306772884b955/runtime/tests/test_static_match_cache.c)
 - [test_raw_ram_writers.py](https://github.com/RetroPortingToolKit/psxrecomp/blob/e59d6f7aceec6c230de94621d59306772884b955/runtime/tests/test_raw_ram_writers.py)
+
+
+### Reproducible pinned-runtime correction patch — validated locally
+
+A concrete patch has now been implemented in a separate local worktree derived from the exact pinned PSXRecomp source export. It is not yet applied to EsVb's submodule or to the external upstream repository.
+
+- PSXRecomp input pin: `b55dd44151ba76cc5c2d8ba8ee32cec34e527300`.
+- Local source-export baseline commit: `ab4735259608f723546dc0c01c94a9935caed180`.
+- Local patch worktree commit: `8b0d4d9621a6c25f53170672f2a7c1c3d323b821`.
+- Patch artifact: `psxrecomp-overlay-validation-fix.patch`, 13 files, 254 insertions / 24 deletions; SHA-256 `4a91283e7f68acf865998bac2d12d23a1fd7b0f27bf6a44b841218aeccdfe594`.
+- The exact patch was applied with `git apply --check` and `git apply` to a fresh extraction of the same pinned source archive; `git diff --check` passed. No source path outside `runtime/` is changed; no RenderPassStoreTarget ABI change is introduced; the new runtime-only header is not a compiler codegen-hash input.
+
+**Patch behavior and regression coverage:**
+
+1. Introduces a narrow public `psx_overlay_ram_write_notify(phys,size)` observer delegating to the existing watched-page invalidation logic.
+2. Invalidates dynamic candidate validation memos and static AOT CRC matches after `dirty_ram_reset_for_boot()` resets page generations, and reuses the same neutral invalidator after savestate RAM replacement. The restore-specific function remains as a compatibility wrapper.
+3. Notifies the overlay watcher for actual folded live-RAM stores diverted through active render-pass handling, after mod-arena and IsC decisions, immediately before the real RAM store. Scratchpad, MMIO, mod arenas, cache-isolated writes and dropped stores do not notify it.
+4. Notifies before the CoSim raw RAM XOR, while preserving CoSim hash dirtiness and kernel-bless side effects. This is explicit because the CoSim checkpoint can execute while render-pass mode is active, where routing only through `psx_write_byte` would still be intercepted.
+5. Adds generation-zero boot-reset regression, actual `memory.c` + `render_pass_plan.c` active-pass store coverage, and a CoSim active-pass injection test.
+
+**Verified test results in the pinned-source worktree:**
+
+- `static_match_cache_test`: PASS, including generation-zero boot reset and explicit validation-cache invalidation.
+- `psx_ram_runtime_map_test`: PASS against actual `memory.c`, `render_pass_plan.c`, DMA and savestate paths (2 MiB and 8 MiB geometry).
+- `render_pass_plan_test`: PASS.
+- `cosim_overlay_write_test`: PASS, linking actual `cosim_state.c` and the real memory observer while render-pass mode is active.
+- `isc_store_test`: PASS.
+- `pgxp_untracked_store_test`: PASS.
+- Python guards `test_render_pass_guards.py`, `test_raw_ram_writers.py` (542 files scanned, 15 raw guest-RAM write statements) and `test_memory_debug_trace_guard.py`: PASS; relevant Python files also pass `py_compile`.
+- GCC AddressSanitizer + UndefinedBehaviorSanitizer runs: PASS for static-match cache, RAM-map/savestate/render-pass integration, CoSim active-pass injection and IsC store test.
+
+**Scope limits:** these are focused runtime-component tests compiled and linked from the pinned source export, not the complete emulator executable. A complete CMake runtime build/link, end-to-end live game test and boot from a full disc image remain outstanding. The patch is local and reproducible; EsVb's submodule pointer remains unchanged at the pin above. Keep the interpreter fallback enabled.
+
+Next: validate the patch in a complete PSXRecomp checkout/build environment, including the supported root runtime CMake/link path. Only after that, publish/integrate the patch in a dedicated external branch and deliberately decide whether to update the submodule pin.

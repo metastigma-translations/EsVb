@@ -7312,3 +7312,15 @@ No game code or assets changed. This checkpoint is documentation-only; prior dat
 - **Narrower patch point:** `render_pass_store_to()` has one production caller, `memory.c::render_pass_store()`. Add the overlay write observer in that caller after mod-store and IsC decisions, for folded live-RAM targets only, before `render_pass_store_to`. Do not add a callback field to duplicate render-pass headers.
 - Keep CoSim on an explicit observer call before raw XOR (not merely `psx_write_byte`, which is also diverted in an active pass). Keep the boot-reset cache invalidator. Regression plan remains static-cache gen-zero, render-pass source/behavior guard, CoSim active-pass raw injection, and boot-reset ordering.
 - No upstream source patch or submodule bump made. Do not enable AOT-only behavior without interpreter fallback and runtime tests.
+
+
+## 2026-12-19 — Pinned runtime correction patch implemented and focused tests passed
+
+- Built a reproducible 13-file patch against exact PSXRecomp pin `b55dd44151ba76cc5c2d8ba8ee32cec34e527300`. Separate local worktree commit: `8b0d4d9621a6c25f53170672f2a7c1c3d323b821`; source-export baseline: `ab4735259608f723546dc0c01c94a9935caed180`.
+- Patch SHA-256: `4a91283e7f68acf865998bac2d12d23a1fd7b0f27bf6a44b841218aeccdfe594`. 13 runtime files, 254 insertions / 24 deletions. Fresh extraction of the same pinned source accepted `git apply --check`, `git apply`, and `git diff --check`.
+- **Confirmed patch behavior:** public observer for watched guest-RAM mutation; boot reset + savestate invalidation of dynamic/static overlay validation caches; active render-pass live-RAM stores notify after mod-arena and IsC filtering; CoSim raw XOR notifies explicitly before mutation while retaining hash and kernel-bless side effects.
+- **PASS:** static-match cache generation-zero reset; real memory/render-pass/DMA/savestate RAM-map test (2/8 MiB); render-pass plan; CoSim active-pass write; IsC; PGXP untracked-store; Python render-pass/raw-writer/debug-trace guards; Python syntax compile.
+- **PASS under ASan/UBSan:** static matcher, RAM-map/savestate/render-pass integration, CoSim injection with active render-pass, and IsC stores.
+- The new header is not part of overlay codegen hash inputs; RenderPassStoreTarget ABI is unchanged. No game assets, generated game C or binaries were included in EsVb.
+- **Not done:** complete emulator runtime CMake build/link or game boot. No runtime patch is committed to EsVb and the submodule pin remains unchanged. Keep interpreter fallback enabled.
+- **Next:** run the patch in a complete pinned upstream checkout and validate the supported root runtime configure/link; then publish/integrate the external patch and consider a submodule update only after full runtime tests pass.
