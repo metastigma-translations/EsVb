@@ -11885,3 +11885,11 @@ No game code, executable, overlay, EPICA, Resource120, translation, font, textur
 - **Boot attempt:** runtime `main()` and game config load were reached. Startup then refused with `no_disc`: current Library contains only the extracted-file ZIP, not the sector-accurate `.cue`/BIN multi-track image. No gameplay boot is claimed. Do not synthesize CUE/BIN placement from the extracted archive; obtain the actual full disc image or equivalent CHD and retry.
 - `--audit-mod-plugins` returns a separate warning/failure: 12 manifests, 12 declared IDs, 13 registered IDs; `psx.rewind` is reported undeclared despite rewind being disabled. Keep as an independent audit item; it did not prevent the title executable from linking.
 - Temporary source-handoff workflow was removed and main re-read after deletion. Do not create a fork or PR for PSXRecomp as a prerequisite; submodule stays pinned at b55dd44151ba76cc5c2d8ba8ee32cec34e527300. Do not commit proprietary inputs, generated C, build objects or binary.
+
+## 2026-12-19 — Required next output is native Windows executable
+
+- User correctly pointed out the delivered `EsVb-native-port-linux-x86_64.elf` cannot run natively on Windows. Own this as a build-target mistake; do not make the user install WSL or treat WSL as a substitute.
+- The Linux ELF was built with `SDL_UNIX_CONSOLE_BUILD=ON` (dummy/offscreen video) and is suitable only as a Linux/headless link+smoke-test artifact. It is not the Windows player build and does not provide an interactive game window.
+- **Next milestone:** obtain/build with a Windows x64 toolchain (MSYS2 MinGW-w64 preferred, or MSVC) and produce `EsVb.exe` from the exact same generated main EXE C, four static overlays, and pinned runtime. Ensure SDL3 has desktop video support; package required Windows runtime DLLs/assets. Confirm PE x64 using `file`/`objdump`, run `--help` under Windows, then perform boot once a full CUE/BIN or CHD is available.
+- Current container has Linux GCC/Clang, Ninja/CMake but no `x86_64-w64-mingw32-gcc`, MSVC, or Wine. The generated C tree exists locally (116 MiB) but remains outside Git; proprietary game inputs and generated C are not to be committed to public main.
+- Do not repeat the prior mistake of presenting a Linux ELF as the end-user build. The Linux link is an internal milestone only.
