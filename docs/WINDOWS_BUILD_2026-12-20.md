@@ -212,8 +212,10 @@ This is a new root-project build performed after the archived overlay-cache corr
 - Build log warnings include generated-MIPS tautological self-comparisons and one independent out-of-bounds warning in `psx_debug_menu_host_json()`: `g_players[1].kind` when `PSX_MAX_PLAYERS=1`. No unrelated runtime changes were made.
 
 ### Portable package and validation boundary
-- Updated local package: `EsVb-Windows-x64-overlay-cache-validated.zip`, SHA-256 `a1a5a2295991c1c7b77941c2eb94785825fcb73802bc34fe610f68119074f06e`. It keeps the known launcher, assets, BIOS/license, game input EXE and all 13 bundled package manifests, replacing only the new executable and `game.toml` and regenerating `SHA256SUMS.txt`.
+- Updated local package: `EsVb-Windows-x64-overlay-cache-validated.zip`, SHA-256 `4ada0d9e59f5c4f852cf719c6d58e709dcc56f7b51268170fd98d272d9cec104`. It keeps the known launcher, assets, BIOS/license, game input EXE and all 13 bundled package manifests, replacing only the new executable and `game.toml` and regenerating `SHA256SUMS.txt`.
 - ZIP CRC validation passed. This package was built locally; no proprietary game inputs/generated C were committed or uploaded.
 - No Windows desktop launch or physical controller test was possible here (no Wine). The original ZIP does not contain a sector-accurate CUE/BIN/CHD, so no disc boot/gameplay or actual overlay transition/reset/savestate test is claimed.
 
-- Final portable package includes the matching `EsVb.execution.json` sidecar (SHA-256 `e210fdf5ede2b99937869e534c684eecf527714ee6db2631bc620b29ad15fda8`); final archive contains 39 files and 13 bundled manifests, CRC verified. Final ZIP SHA-256: `a1a5a2295991c1c7b77941c2eb94785825fcb73802bc34fe610f68119074f06e`.
+- Final portable package includes the matching `EsVb.execution.json` sidecar (SHA-256 `106835988af2f23b632e4cebd4af373154165574c30a348288a8a6cba2ce6cbc`); final archive contains 39 files and 13 bundled manifests, CRC verified. Final ZIP SHA-256: `4ada0d9e59f5c4f852cf719c6d58e709dcc56f7b51268170fd98d272d9cec104`.
+
+- Release staging reran `release_stage.py stage-execution`: the execution identity was found inside the PE and the sidecar was bound to this exact executable. `release_stage.py stage-mods` independently verified and staged all 13 packages against the build-published catalog. Final sidecar SHA-256: `106835988af2f23b632e4cebd4af373154165574c30a348288a8a6cba2ce6cbc`; final portable ZIP SHA-256: `4ada0d9e59f5c4f852cf719c6d58e709dcc56f7b51268170fd98d272d9cec104`.
