@@ -8,6 +8,7 @@ if(NOT EXISTS "${_runtime_main}")
 endif()
 
 file(READ "${_runtime_main}" _runtime_source)
+set(_runtime_source_original "${_runtime_source}")
 
 # Vader 4 Pro is being used in standard XInput mode. Keep SDL HIDAPI enabled
 # for other controller families and Steam, but disable the proprietary Flydigi
@@ -88,5 +89,10 @@ if(NOT _runtime_source MATCHES "SDL_GameControllerOpen failed for slot")
     string(REPLACE "${_old_open_end}" "${_new_open_end}" _runtime_source "${_runtime_source}")
 endif()
 
-file(WRITE "${_runtime_main}" "${_runtime_source}")
+if(NOT "${_runtime_source}" STREQUAL "${_runtime_source_original}")
+    file(WRITE "${_runtime_main}" "${_runtime_source}")
+    message(STATUS "Applied EsVb Flydigi XInput routing and controller diagnostics to pinned PSXRecomp runtime")
+else()
+    message(STATUS "EsVb controller patch already applied; pinned PSXRecomp runtime unchanged")
+endif()
 message(STATUS "Applied EsVb Flydigi XInput routing and controller diagnostics to pinned PSXRecomp runtime")
