@@ -4,6 +4,8 @@ on:
   push:
     paths:
       - "tools/controller-probe/**"
+      - "cmake/ApplyControllerInputPatch.cmake"
+      - "CMakeLists.txt"
       - ".github/workflows/windows-controller-probe.yml"
   workflow_dispatch:
 
@@ -31,6 +33,7 @@ jobs:
           if ($source -notmatch 'gamepad_candidates') { throw "SDL device diagnostics missing" }
           if ($source -notmatch 'SDL_GameControllerOpen failed for slot') { throw "Open failure diagnostic missing" }
           if ($source -notmatch "Player %d source kind=") { throw "P1 resolved assignment diagnostic missing" }
+          if ($source -notmatch "SDL GameController candidate index") { throw "SDL candidate identity diagnostic missing" }
           Write-Host "Pinned PSXRecomp source patch verified"
       - name: Configure pinned SDL 3.4.10 and probe
         run: cmake -S tools/controller-probe -B build/controller-probe -G Ninja -DCMAKE_BUILD_TYPE=Release
