@@ -1,0 +1,64 @@
+name: Temporary pinned runtime source audit
+
+on:
+  push:
+    branches:
+      - tmp/overlay-watcher-source-audit-20261219
+    paths:
+      - .github/workflows/tmp-overlay-watcher-source-audit.yml
+
+permissions:
+  contents: read
+
+jobs:
+  collect-pinned-runtime:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout EsVb and exact pinned submodule
+        uses: actions/checkout@v4
+        with:
+          submodules: recursive
+
+      - name: Verify the exact PSXRecomp pin
+        shell: bash
+        run: |
+          set -euxo pipefail
+          expected=b55dd44151ba76cc5c2d8ba8ee32cec34e527300
+          actual="$(git -C psxrecomp rev-parse HEAD)"
+          echo "EsVb commit: $GITHUB_SHA"
+          echo "PSXRecomp expected: $expected"
+          echo "PSXRecomp actual:   $actual"
+          test "$actual" = "$expected"
+
+      - name: Build and run existing production static matcher test
+        shell: bash
+        run: |
+          set -euxo pipefail
+          cd psxrecomp
+          gcc -std=gnu11 -O2 -flto -ffunction-sections -fdata-sections -UNDEBUG \
+            -DPSX_HAS_OVERLAY_DISPATCH -DPSX_NO_DEBUG_TOOLS \
+            -Iruntime/include \
+            runtime/tests/test_static_match_cache.c \
+            runtime/src/overlay_loader.c runtime/src/host_span_ring.c runtime/src/crc32.c \
+            -Wl,--gc-sections -o /tmp/static_match_cache_test
+          /tmp/static_match_cache_test
+
+      - name: Package exact source tree for local patch validation
+        shell: bash
+        run: |
+          set -euxo pipefail
+          mkdir -p /tmp/audit-source/runtime /tmp/audit-source/overlay_toolchain
+          cp -a psxrecomp/runtime /tmp/audit-source/
+          mkdir -p /tmp/audit-source/overlay_toolchain/include
+          cp psxrecomp/overlay_toolchain/include/render_pass_plan.h /tmp/audit-source/overlay_toolchain/include/
+          printf '%s\n' "$GITHUB_SHA" > /tmp/audit-source/esvb_commit.txt
+          git -C psxrecomp rev-parse HEAD > /tmp/audit-source/psxrecomp_pin.txt
+          tar -czf /tmp/pinned-runtime-source.tar.gz -C /tmp/audit-source .
+
+      - name: Upload source archive
+        uses: actions/upload-artifact@v4
+        with:
+          name: pinned-runtime-source-audit
+          path: /tmp/pinned-runtime-source.tar.gz
+          if-no-files-found: error
+          retention-days: 2
