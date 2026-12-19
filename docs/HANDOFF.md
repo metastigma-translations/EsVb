@@ -11912,3 +11912,23 @@ No game code, executable, overlay, EPICA, Resource120, translation, font, textur
 - Deliver the small Windows overlay ZIP `EsVb-Windows-controller-fix.zip` to replace `START_ESVB.bat` and `game.toml`, and add `START_ESVB.ps1`. Its run-only `--set controller.p1_device="gamepad"` also overrides old `settings.toml` keyboard assignment on every run. Do not overwrite the user's `input.ini`.
 - Next verification: user starts only with updated `START_ESVB.bat`. If still no input, check Windows `joy.cpl` and capture exact make/model + USB/Bluetooth/Steam Input path; determine SDL GameController recognition before changing mappings. No physical Windows controller test has been performed from this host.
 - Evidence: `docs/CONTROLLER_INPUT_DIAGNOSIS_2026-12-19.md`.
+
+
+## Vader 4 Pro / SDL input path — confirmed source checkpoint (2026-12-19)
+
+### Confirmed
+
+- The user's `game.toml` key `[controller] p1_device = "gamepad"` is a recognized runtime key: the pinned PSXRecomp `recompiler/src/config_loader.cpp` reads it at lines 1256–1260 into `default_p1_device` and sets `has_default_p1_device`.
+- Runtime applies that setting to Player 1 at `runtime/src/main.cpp` lines 20842–20845. `set_player_device()` maps `gamepad` to controller kind 2 at lines 6786–6791.
+- `open_player()` scans `SDL_NumJoysticks()`, drops every entry for which `SDL_IsGameController(i)` is false, and then calls `SDL_GameControllerOpen()`. If no qualifying device is found, it returns silently. Its success path logs the opened controller name; the no-device/no-open paths have no equivalent diagnostic.
+- On the normal Windows startup path, runtime sets `SDL_HINT_JOYSTICK_HIDAPI=1` and `SDL_HINT_JOYSTICK_RAWINPUT=0` before `SDL_Init(SDL_INIT_VIDEO | SDL_INIT_GAMECONTROLLER)`. It also enables HIDAPI Xbox and Steam subdrivers. In SDL 3.4.10, the Flydigi HIDAPI subdriver's enable predicate inherits `SDL_HINT_JOYSTICK_HIDAPI` when `SDL_HINT_JOYSTICK_HIDAPI_FLYDIGI` is unset, so the source-level default is enabled when this SDL source is actually linked.
+- SDL 3.4.10 source contains the Flydigi HIDAPI driver and identifies Vader 4 Pro device IDs 85, 91 and 105 as `SDL_FLYDIGI_VADER4_PRO`.
+
+### Corrected / still unproven
+
+- The exact SDL version compiled into the supplied `EsVb.exe` has **not** been proven from the executable or retained build log. The pinned PSXRecomp CMake does `find_package(SDL3 3.4 CONFIG QUIET)` first and accepts an already available SDL3 package; when one is found it skips the pinned SDL3 FetchContent archive. Therefore the dependency manifest's SDL 3.4.10 pin does not, by itself, prove this particular EXE used 3.4.10.
+- Windows device visibility in the OS does not establish that SDL enumerates the receiver as a GameController. No hardware observation from SDL exists yet.
+
+### Next action
+
+Build a standalone Windows x64 diagnostic executable against the exact SDL 3.4.10 source archive and identical SDL hints. It must report SDL runtime version, every joystick's name/path/VID/PID/GUID/type, `SDL_IsGamepad`, raw joystick open/counts, gamepad open result, and live button/axis events. Use that result to choose the runtime fix; do not alter the user's `input.ini`, `game.toml`, or keyboard bindings as an experiment.
