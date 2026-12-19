@@ -4,7 +4,7 @@ import tempfile
 import unittest
 from pathlib import Path
 
-from tools.port.apply_overlay_validation_patch import PatchError, apply_patch_bytes, patch_paths
+from tools.port.apply_overlay_validation_patch import (\n    EXPECTED_PATCH_SHA256,\n    PATCH_ARCHIVE_RELATIVE,\n    PatchError,\n    apply_patch_bytes,\n    decode_patch_archive,\n    patch_paths,\n)
 
 PATCH = b"""diff --git a/runtime.c b/runtime.c
 index 1111111..2222222 100644
@@ -60,6 +60,12 @@ class OverlayPatchApplicationTests(unittest.TestCase):
         with self.assertRaisesRegex(PatchError, "local changes"):
             apply_patch_bytes(self.repo, PATCH, expected_commit=self.base,
                 expected_patch_sha256=self.digest)
+
+    def test_decode_archived_production_patch(self):
+        archive = Path(__file__).resolve().parents[3] / PATCH_ARCHIVE_RELATIVE
+        patch = decode_patch_archive(archive)
+        self.assertEqual(hashlib.sha256(patch).hexdigest(), EXPECTED_PATCH_SHA256)
+        self.assertGreater(len(patch), 20000)
 
     def test_patch_paths_are_reported(self):
         self.assertEqual(patch_paths(PATCH), {"runtime.c"})
