@@ -7387,3 +7387,13 @@ No game code or assets changed. This checkpoint is documentation-only; prior dat
 - **Not yet confirmed:** execution on a real Windows desktop, visible window presentation, physical controller behavior, or in-game boot. No Wine or physical Windows test environment is available in this container.
 - The supplied archive has extracted game files but no sector-accurate CUE/BIN or CHD. The Windows package includes the extracted files; game startup still requires a full disc image selected with `--disc` or in the launcher.
 - The Windows executable and ZIP remain local conversation artifacts; do not commit generated C, binaries, or proprietary inputs. Submodule remains pinned at `b55dd44151ba76cc5c2d8ba8ee32cec34e527300`.
+
+
+## 2026-12-19 — Windows controller assignment bug isolated
+
+- **Confirmed:** the reported `input.ini` maps SDL GameController controls to PSX pad buttons, but does not select which host input source drives Player 1.
+- **Confirmed:** Release `player_device[0]` defaults to `keyboard` when `game.toml` and `settings.toml` do not supply a gamepad assignment. The launcher can override and persist the source.
+- **Confirmed:** `input.ini [controller] device = 0` is read into `controller_device_index`, but no other runtime code references that variable; it does not currently select device index 0.
+- **Fix:** `game.toml` now defaults `[controller] p1_device = "gamepad"`. The separately supplied Windows controller-fix overlay replaces the starter BAT and adds a PowerShell wrapper that passes run-only `--set controller.p1_device="gamepad"`, overriding an earlier saved keyboard source without editing `input.ini`.
+- **Not yet confirmed:** Windows/SDL enumeration of the user's specific physical gamepad and button delivery. The host environment has no physical Windows controller.
+- Evidence and next diagnostic branch: `docs/CONTROLLER_INPUT_DIAGNOSIS_2026-12-19.md`.
