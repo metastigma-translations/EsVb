@@ -34,7 +34,9 @@ def fake(root):
     images={rid:bytearray(x[0]) for rid,x in MODULE.OVERLAYS.items()}
     for rid,_,_,entry in MODULE.ROOTS:
         pos=entry-MODULE.OV_BASE; struct.pack_into("<I",images[rid],pos-8,0x03E00008)
-    pos=entry-MODULE.OV_BASE; struct.pack_into("<I",images[rid],pos-8,0x03E00008)
+    candidate_rid,_,candidate_entry=MODULE.CANDIDATE
+    candidate_pos=candidate_entry-MODULE.OV_BASE
+    struct.pack_into("<I",images[candidate_rid],candidate_pos-8,0x03E00008)
     for rid,b in images.items(): (folder/f"epica_resource_{rid:03d}.bin").write_bytes(b)
     return exe_path,folder
 
