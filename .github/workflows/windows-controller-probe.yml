@@ -15,10 +15,21 @@ jobs:
     runs-on: windows-2022
     steps:
       - uses: actions/checkout@v4
+        with:
+          submodules: recursive
       - uses: actions/setup-python@v5
         with:
           python-version: "3.12"
       - uses: lukka/get-cmake@latest
+      - name: Apply and verify EsVb controller patch
+        shell: pwsh
+        run: |
+          cmake -DPSXRECOMP_ROOT="$PWD/psxrecomp" -P cmake/ApplyControllerInputPatch.cmake
+          $source = Get-Content "psxrecomp/runtime/src/main.cpp" -Raw
+          if ($source -notmatch 'SDL_JOYSTICK_HIDAPI_FLYDIGI", "0"') { throw "Flydigi XInput override missing" }
+          if ($source -notmatch 'gamepad_candidates') { throw "SDL device diagnostics missing" }
+          if ($source -notmatch 'SDL_GameControllerOpen failed for slot') { throw "Open failure diagnostic missing" }
+          Write-Host "Pinned PSXRecomp source patch verified"
       - name: Configure pinned SDL 3.4.10 and probe
         run: cmake -S tools/controller-probe -B build/controller-probe -G Ninja -DCMAKE_BUILD_TYPE=Release
       - name: Build Windows x64 probe

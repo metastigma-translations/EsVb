@@ -1,6 +1,7 @@
 #include <SDL3/SDL.h>
 #include <stdio.h>
 #include <stdbool.h>
+#include <string.h>
 
 static void print_device(SDL_JoystickID id)
 {
@@ -51,15 +52,24 @@ static void print_device(SDL_JoystickID id)
     }
 }
 
-int main(void)
+int main(int argc, char **argv)
 {
+    const char *flydigi_hint = "0";
+    if (argc > 1) {
+        if (strcmp(argv[1], "--flydigi-hidapi=1") == 0) flydigi_hint = "1";
+        else if (strcmp(argv[1], "--flydigi-hidapi=0") == 0) flydigi_hint = "0";
+        else {
+            printf("Usage: %s [--flydigi-hidapi=0|1]\\n", argv[0]);
+            return 2;
+        }
+    }
     printf("EsVb SDL controller probe\n");
     printf("SDL compile=%d runtime=%d revision=%s\n",
            SDL_VERSION, SDL_GetVersion(), SDL_GetRevision());
     SDL_SetHint(SDL_HINT_JOYSTICK_HIDAPI, "1");
     SDL_SetHint(SDL_HINT_JOYSTICK_RAWINPUT, "0");
     SDL_SetHint(SDL_HINT_JOYSTICK_HIDAPI_XBOX, "1");
-    SDL_SetHint(SDL_HINT_JOYSTICK_HIDAPI_FLYDIGI, "1");
+    SDL_SetHint(SDL_HINT_JOYSTICK_HIDAPI_FLYDIGI, flydigi_hint);
 
     if (!SDL_Init(SDL_INIT_JOYSTICK | SDL_INIT_GAMEPAD)) {
         printf("SDL_Init FAILED: %s\n", SDL_GetError());
