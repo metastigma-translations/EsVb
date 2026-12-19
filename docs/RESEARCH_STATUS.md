@@ -7569,3 +7569,12 @@ Build a standalone Windows x64 diagnostic executable against the exact SDL 3.4.1
 - The PR branch had diverged from main after later Resource120 and generated-C evidence commits. It has now been synchronized while preserving both histories and current main's root CMake settings. A new CI run against the refreshed PR head remains the required next gate.
 - **Not yet verified:** full EsVb generated-C root configure/build with private local inputs, Windows game executable rebuild after the correction, physical Windows launch, disc boot or gameplay. Do not equate standalone PSXRecomp runtime success with game-level overlay-cache validation.
 - Exact dependency pins and patch digest remain documented in `docs/OVERLAY_VALIDATION_RUNTIME_PATCH_2026-12-20.md`; no change to the PSXRecomp gitlink.
+
+
+## 2026-12-20 — Overlay-validation synchronized PR CI passed
+
+- **Confirmed:** Actions run 50553574805 completed successfully for exact PR head `66d193f807288755d4ed4f5e9dad62fd91ca5600`.
+- Recursive checkout, PSXRecomp pin check, seven applicator tests, first CMake-hook application, repeat/idempotence checks and submodule `git diff --check` passed.
+- Standalone PSXRecomp runtime configure passed; all six production-linked regression targets built and passed CTest (6/6); standalone `psx-runtime` linked successfully.
+- Artifact IDs: runtime logs `17336372210`; pinned libwebp source `17336401649`.
+- **Still Open:** EsVb's root target with private generated game C and the overlay hook, rebuilt full-feature Windows executable, physical Windows launch, disc boot and gameplay. Do not equate standalone runtime success with full game validation. Keep PR #2 draft.
