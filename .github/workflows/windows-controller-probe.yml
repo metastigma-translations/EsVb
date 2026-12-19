@@ -25,6 +25,7 @@ jobs:
         shell: pwsh
         run: |
           cmake -DPSXRECOMP_ROOT="$PWD/psxrecomp" -P cmake/ApplyControllerInputPatch.cmake
+          cmake -DPSXRECOMP_ROOT="$PWD/psxrecomp" -P cmake/ApplyControllerInputPatch.cmake
           $source = Get-Content "psxrecomp/runtime/src/main.cpp" -Raw
           if ($source -notmatch 'SDL_JOYSTICK_HIDAPI_FLYDIGI", "0"') { throw "Flydigi XInput override missing" }
           if ($source -notmatch 'gamepad_candidates') { throw "SDL device diagnostics missing" }
