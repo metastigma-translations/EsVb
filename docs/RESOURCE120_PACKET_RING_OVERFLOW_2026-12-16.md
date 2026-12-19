@@ -65,3 +65,56 @@ The current integrated Event120 atomic-scroll parameter patch changes scroll tim
 **Not claimed:** a live emulator frame or console capture. The visual mapping follows directly from the packet arithmetic and matches the reported removed prefix, but an emulator capture is still the final runtime confirmation.
 
 No game binary, EXE, seed, font bitmap, metrics CSV or runtime patch was changed for this investigation.
+
+
+## 2026-12-20 correction — block 2 child-ring ownership is not yet proven
+
+**Status correction:** the earlier headline conclusion that this 82-glyph block is proven to overwrite the first 12 glyphs of a 70-entry ring is too strong. The 82-glyph encoder count and the two 70-entry ranges created by Event120 are confirmed, but the tested text block's event-state record does not yet have a proven child-row index or initial packet cursor. The exact overwrite sequence is therefore an **unresolved candidate**, not a confirmed explanation.
+
+### Correct event-state record for text block index 2
+
+The later caller-side trace in `docs/RESOURCE120_GLYPH_PIPELINE_REVIEW_2026-12-18.md` establishes the actual route:
+
+- Resource120 script 3, command at resource offset `0x00AB`, is `0A 02 05 00`.
+- Command byte `+1` is text-block index `2`; command byte `+2` is event-state record index `5`.
+- Resolver `0x800942F8` stores the selected text pointer in event record `G + 0x14AC + 24*5`.
+- The per-frame updater later reads the same event-state index from interpreter state and passes that record to `0x800201D4`.
+- The parser reads event-record `+0x08` as the child-row index and `+0x12` as the packet cursor.
+
+This supersedes any interpretation that the JSON text-block index 2 is itself event-state record 2.
+
+### What the two 70-entry allocations actually prove
+
+Resource-1 setup `0x800927B8` creates two 24-byte event objects at `G+0x14AC` and `G+0x14C4`. Both store the same context pointer `G+0x142C`. The setup resets `CTX+0x16` to zero, then calls `0x8001FE88` twice with `A0=70` at `0x80092814` and `0x8009289C`.
+
+At `0x8001FE88`, the requested count is stored in child-record `+0x06`; the current `CTX+0x16` value is stored as child-record `+0x02`, then `CTX+0x16` advances by the requested count. Therefore these two calls create ranges `[0,70)` and `[70,140)` in the shared tile/packet index space. They do **not** by themselves prove that event-state record 5 uses either range.
+
+### Parent descriptor capacities; why 96+96 is not a safe proposal
+
+The original descriptor constructor `0x8001E548` allocates three arrays from descriptor counts:
+
+- `84 * descriptor+0x04` bytes for glyph tile source storage;
+- `64 * descriptor+0x06` bytes for child records;
+- `44 * descriptor+0x08` bytes for child-entry metadata.
+
+Two confirmed descriptor initializers set these count triples:
+
+| Initializer | `+0x04` tile capacity | `+0x06` 64-byte child records | `+0x08` 44-byte entries |
+|---|---:|---:|---:|
+| `0x80016654` | 128 | 32 | 288 |
+| `0x8001942C` | 160 | 32 | 288 |
+
+The allocator's `CTX+0x16` cursor advances by each child ring's requested count. The value 288 is the number of 44-byte child-entry metadata records, **not** 288 glyph SPRT packets. For the 160-tile descriptor, changing both 70-entry ranges to 96 would request 192 tile slots, exceeding the descriptor's 160-entry glyph tile source allocation if both belong to that same context. The earlier recommendation to raise both allocations to 96 based on a 288-record pool is withdrawn.
+
+### Remaining proof required before changing the game
+
+Still Open:
+
+1. The value written to event record 5 `+0x08` (which child-record index it uses).
+2. The initial value written to event record 5 `+0x12` (fresh ring base or preserved cursor).
+3. Whether either selected child record's `+0x06` capacity is exactly 70 at the time block 2 is parsed.
+4. Whether other allocations or resets alter `CTX+0x16` between Event120 setup and the block-2 parser call.
+
+The known evidence places assignment/reset work in helper `0x800205A8` and the adjacent range `0x800205A8–0x8002077C`, which remains outside the scope of this pass. Continue from caller-side stores, resource tables, and other call paths without reopening that range. Do not patch either 70 immediate until the selected child and cursor are established.
+
+**No EXE, EPICA payload, generated C, translation, font, or user asset was changed.**

@@ -12012,3 +12012,12 @@ Detailed evidence and exact limits: `docs/MOD_SYSTEM_BUILD_2026-12-19.md`.
 - **Still Open:** physical Windows desktop launch/visible Mods-page test, final executable input test with the physical controller, and gameplay boot. The available input archive does not contain a sector-accurate CUE/BIN or CHD. No claim is made that these three runtime tests have passed.
 - The previous Windows milestone from 2026-12-19 disabled UI and Rewind; it is superseded by the full-feature 2026-12-20 record. The previous Linux-only validation limitation applies only to that earlier local invocation.
 - **Next action:** on a Windows desktop, extract the recorded ZIP, start via `START_ESVB.bat` with a full disc image, verify visible launcher/Mods page and capture the runtime P1 diagnostics while testing the controller. Do not rebuild from scratch merely because the current host lacks a Windows shell; use the documented cross-build path if a rebuild is actually needed.
+
+
+## 2026-12-20 — Resource120 packet-ring ownership requalified
+
+- Corrected the earlier `RESOURCE120_PACKET_RING_OVERFLOW` claim: Resource120 script 3 command `0A 02 05 00` at `+0xAB` selects text block index 2 but event-state record 5. The parser later takes its child-row index from event-record `+0x08` and packet cursor from `+0x12`; those two values are not yet proven.
+- Event120 setup `0x800927B8` creates two event objects sharing context `G+0x142C`, resets `CTX+0x16`, and allocates two 70-entry ranges `[0,70)` and `[70,140)`. This does not yet prove event record 5 selects either range.
+- Reversed the descriptor constructor `0x8001E548`: it allocates 84 bytes per `+0x04`, 64 bytes per `+0x06`, and 44 bytes per `+0x08`. Initializers `0x80016654` and `0x8001942C` set `(128,32,288)` and `(160,32,288)` respectively. Thus 288 is the 44-byte metadata-entry count, not the glyph packet pool. The 96+96 suggestion is withdrawn: 192 requested slots exceed the 160 tile-slot allocation if the two ranges share that context.
+- No 70-capacity patch was made. The exact overwrite diagnosis remains conditional until event record 5 child ID, starting cursor, and effective child capacity are established. The prior excluded helper range `0x800205A8–0x8002077C` remains closed; continue from caller-side evidence.
+- Detailed correction: `docs/RESOURCE120_CHILD_RING_OWNERSHIP_RECHECK_2026-12-20.md`, appended correction in `docs/RESOURCE120_PACKET_RING_OVERFLOW_2026-12-16.md`.

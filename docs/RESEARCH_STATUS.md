@@ -7494,3 +7494,13 @@ Build a standalone Windows x64 diagnostic executable against the exact SDL 3.4.1
 - **Not confirmed:** running this PE on an actual Windows desktop, visually opening/navigating the Mods UI, physical controller input in the final executable, or gameplay boot. A full sector-accurate CUE/BIN or CHD is still required for the boot test.
 - The old local Linux build note in `docs/MOD_SYSTEM_BUILD_2026-12-19.md` remains a historical record of that Linux validation run only; its earlier “not yet verified Windows/UI/Rewind” limitation is superseded by the Windows record. Do not treat it as the current build state.
 - Overall reverse-engineering/port completion percentage is not changed by this build milestone; this entry records only the Windows x64 build scope and its explicit verification boundary.
+
+
+## 2026-12-20 — Resource120 70-packet overflow claim downgraded pending child ownership
+
+- **Confirmed:** seed translation for text block index 2 produces 82 glyph packets; script 3 command at Resource120 `+0xAB` is `0A 02 05 00`, selecting text-block index 2 and event-state record 5. The per-frame parser uses record 5 `+0x08` for the child row and `+0x12` for the current packet cursor.
+- **Confirmed:** Event120 setup `0x800927B8` creates two event objects sharing `G+0x142C`, resets `CTX+0x16`, and calls allocator `0x8001FE88` twice with 70, yielding ranges `[0,70)` and `[70,140)`.
+- **Confirmed:** constructor `0x8001E548` allocates 84 bytes per descriptor `+0x04`, 64 bytes per `+0x06`, and 44 bytes per `+0x08`. Initializers set `(128,32,288)` at `0x80016654` and `(160,32,288)` at `0x8001942C`. Therefore `+0x08=288` is not a 288-glyph packet pool.
+- **Correction:** event record 5 child-row index, cursor base, and effective capacity remain Open; the existing evidence does not tie the 82 glyphs to either 70-entry range. The prior claim that the first 12 glyphs are certainly overwritten is downgraded to a candidate. The earlier 96+96 capacity suggestion is withdrawn because it could request 192 tile slots against a 160-slot descriptor buffer when both ranges share the context.
+- No binary or game text changes. No packet-capacity patch applied. Continue caller-side tracing of record 5 `+0x08` / `+0x12`, preserving the existing analysis boundary around `0x800205A8–0x8002077C`.
+- Details: `docs/RESOURCE120_CHILD_RING_OWNERSHIP_RECHECK_2026-12-20.md` and the appended correction in `docs/RESOURCE120_PACKET_RING_OVERFLOW_2026-12-16.md`.
