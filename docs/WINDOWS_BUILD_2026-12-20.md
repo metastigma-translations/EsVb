@@ -189,3 +189,29 @@ The supplied local materials contain extracted program/media files, not a sector
 ## Maintenance rule
 
 Do not report that a Windows compiler is unavailable merely because the current shell does not have a preinstalled MinGW/MSVC command. This project has a demonstrated Linux-to-Windows route: restore the pinned llvm-mingw UCRT toolchain, initialize all three source pins, restore the private generated C/input files, set the SDL3/libwebp source overrides, and run the exact CMake/build commands above. If a later environment lacks one of these inputs, identify that specific missing input and restore it from its pinned source; do not disable PGXP, UI, Mods or Rewind to get a misleading partial build.
+
+
+## 2026-12-20 — Overlay-cache patch included in a fresh full-feature EsVb Windows build
+
+This is a new root-project build performed after the archived overlay-cache correction was integrated through CMake. It supersedes the earlier executable/package hashes above for this patch-validation checkpoint.
+
+### Source pins and patch
+- EsVb working tree: synchronized integration branch, exact recursive dependency checkout.
+- PSXRecomp: `b55dd44151ba76cc5c2d8ba8ee32cec34e527300`.
+- recomp-ui: `027080943a8df2a54e3162dce42f722389a8aa29`.
+- nested rbengine: `28a2a472986a7d692d0378a22e756b0936413507`.
+- Overlay patch decompressed SHA-256: `1c359a849c7acb1b4de6767e1e2e70453a82a0973d021cce6dd590ad3bfda0a5`.
+- The CMake helper applied the patch on first configure and reported `already applied` on the repeat configure. The controller-source patch likewise passed repeat-application checks.
+
+### Root target result
+- Full root target: `psx-runtime`, output `EsVb.exe`, Ninja 726/726, exit 0.
+- PE: Windows PE32+ AMD64, GUI subsystem, 54,901,248 bytes, SHA-256 `3a8be9023cc1dbee97cb3809a41cb66006c17ef68d41a240871017c15b4ef633`.
+- Main generated code: 37 full-C shards + dispatcher. Static EPICA overlays: 4 per-image C shards + dispatcher. All were compiled into the product target.
+- Feature evidence: PGXP compile definition; shared recomp-ui + Mods UI; Rewind and actual nested rbengine snapshot ring; 13 framework-owned mod manifests staged in `mods/bundled`.
+- SDL3 is static; PE imports system `OPENGL32.dll`, not `SDL3.dll`. Vulkan SDK/`glslc` unavailable in this environment, so the Vulkan renderer was a software stub; game config uses OpenGL.
+- Build log warnings include generated-MIPS tautological self-comparisons and one independent out-of-bounds warning in `psx_debug_menu_host_json()`: `g_players[1].kind` when `PSX_MAX_PLAYERS=1`. No unrelated runtime changes were made.
+
+### Portable package and validation boundary
+- Updated local package: `EsVb-Windows-x64-overlay-cache-validated.zip`, SHA-256 `b3d81a274d781d02f7c8a0e8dd19767ca1f2943aac9ce3af7bfe98ca5d10c397`. It keeps the known launcher, assets, BIOS/license, game input EXE and all 13 bundled package manifests, replacing only the new executable and `game.toml` and regenerating `SHA256SUMS.txt`.
+- ZIP CRC validation passed. This package was built locally; no proprietary game inputs/generated C were committed or uploaded.
+- No Windows desktop launch or physical controller test was possible here (no Wine). The original ZIP does not contain a sector-accurate CUE/BIN/CHD, so no disc boot/gameplay or actual overlay transition/reset/savestate test is claimed.
