@@ -90,3 +90,69 @@ The analyser and wrappers have been run locally against the original Japanese EX
 ## Resource-0 loader site 0x800275F4 resolved
 
 The call at 0x800275F4 is not dynamic. The caller executes 0x800275BC: addu s6,zero,zero, then 0x800275C8: addu a0,s6,zero. Therefore the resource-index argument is exactly zero. The same function subsequently calls Resource-0 entries 0x800811E0 (at 0x800276B4 and 0x80027748), 0x8008D484 (0x800276EC) and 0x800869C0 (0x8002785C). These targets already have verified JR RA boundaries in Resource 0; this load path adds provenance to their existing roots without increasing the unique seed count.
+
+
+
+## Native static-overlay generation input (content-validated variants)
+
+The framework's tools/compile_overlays.py --static accepts a list of v3
+overlay-capture records. The project adapter
+tools/port/prepare_epica_overlay_captures.py converts the verified loader
+manifest and four raw images into exactly that schema:
+
+```powershell
+py -3 tools/port/prepare_epica_overlay_captures.py `
+  --manifest inputs/overlays/psxrecomp/loader_manifest.json `
+  --overlays inputs/overlays `
+  --exe inputs/SLPS_014.65 `
+  --out inputs/overlays/psxrecomp/overlay_captures.json
+```
+
+The generated file has four distinct records. Each record contains the exact
+image bytes, load_addr = 0x8006BDB8, guard_bytes = 0, and its own
+static_discovery_entry_pcs. Root provenance is retained in project-specific
+metadata. The default set is 17 roots: Resource 0 = 6, Resource 1 = 2,
+Resource 2 = 2, Resource 3 = 7. Resource 1's second root (0x80096C50) remains
+labelled candidate: it has a direct main-EXE call and a local JR RA boundary
+and is unique to the Resource-1 interval, but its preceding load event is
+unresolved. Use --exclude-candidates to build the conservative 16-root set.
+
+These are static-discovery roots, not runtime observations. The adapter does
+not populate executed_pcs or function_entry_pcs; the framework still checks
+each root against the image bytes and its callable-boundary/CFG rules. All
+four byte variants stay separate despite their identical virtual load address.
+
+After initializing and building the pinned PSXRecomp submodule, compile all
+four variants into native C:
+
+```powershell
+py -3 psxrecomp/tools/compile_overlays.py --static `
+  --captures inputs/overlays/psxrecomp/overlay_captures.json `
+  --game-toml game.toml `
+  --project-root psxrecomp `
+  --recompiler psxrecomp/recompiler/build/psxrecomp-game.exe `
+  --runtime-include psxrecomp/runtime/include `
+  --out-dir generated/overlays `
+  --gcc gcc `
+  --jobs 2
+```
+
+The output is generated/overlays/overlays_static.c plus split
+overlays_static_NNNN.c translation units. Root CMakeLists.txt now passes that
+dispatcher to GAME_OVERLAY_STATIC_C; PSXRecomp's runtime CMake helper links
+the dispatcher and its generated parts. Its static overlay dispatcher checks
+live code ranges against each compiled variant's expected CRC before calling
+native code. Thus same-base images are selected by actual code identity; a
+separate hand-written resource-ID dispatcher is not required.
+
+game.toml keeps runtime.overlay_cache = true. The captured static roots give
+native coverage to known entry functions; other runtime-loaded code and
+uncovered entry paths still have the framework's overlay-cache/interpreter
+fallback.
+
+The capture adapter was run on the original local EXE and EPICA inputs. It
+produced four records with root counts [6, 2, 2, 7]; decoded bytes and all
+four SHA-256 values match the extracted reference images. Its five portable
+unit tests pass. The actual compile_overlays.py --static compiler stage and
+final CMake link are not yet run: this environment has no initialized or
+built pinned PSXRecomp submodule or psxrecomp-game executable.

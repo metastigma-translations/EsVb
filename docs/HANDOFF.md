@@ -11680,3 +11680,14 @@ No game code, executable, overlay, EPICA, Resource120, translation, font, textur
 - Reclassified 0x800275F4 as explicit ID0, added both A0-provenance instructions to the analyzer's reference signature, and added the four post-load overlay calls to the root provenance list.
 - All 21 direct loader-wrapper callsites now have statically proven IDs: ID0=9, ID1=2, ID2=3, ID3=7. No direct wrapper site remains unassigned. The unique seed total remains 17: ID0=6, ID1=2 (one candidate), ID2=2, ID3=7.
 - Added a test that asserts the 0x800275F4 resource ID is 0 and its post-load roots retain the loader-call provenance. Local port-tool suite: 11 tests pass; the real Japanese EXE/EPICA run also passes.
+
+
+## 2026-12-19 — EPICA overlays connected to PSXRecomp static variant compilation
+
+- Rechecked the pinned PSXRecomp source at b55dd44151ba76cc5c2d8ba8ee32cec34e527300. Its compile_overlays.py --static input schema accepts four independent v3 overlay records with exact bytes and static_discovery_entry_pcs. The output is a dispatcher plus split C translation units, and the runtime validates each candidate against the live code-range CRC. This already resolves same-base variants; a project-specific resource-ID runtime dispatcher is unnecessary.
+- Added tools/port/prepare_epica_overlay_captures.py. It validates the original PS-X EXE SHA/header, loader-manifest identity, all four payload sizes/hashes, and every entry's resource ID, image offset, alignment, direct-call evidence and preceding JR RA boundary. It emits four PSXRecomp v3 records using static discovery roots only; it deliberately does not invent executed_pcs or function_entry_pcs.
+- Default static input contains 17 roots: ID0=6, ID1=2 (one candidate), ID2=2, ID3=7. The candidate can be excluded with --exclude-candidates.
+- Ran the adapter against the original local EXE and EPICA payloads. It generated four records at load base 0x8006BDB8, with byte-for-byte payload identity and the above root counts.
+- Added five portable unit tests. Full local port-tool suite: 16 tests pass.
+- Updated root CMakeLists.txt to link generated/overlays/overlays_static.c through PSXRecomp's GAME_OVERLAY_STATIC_C hook; added the exact manual static compile command and input-generation workflow to docs/EPICA_OVERLAY_LOAD_ROOTS_2026-12-19.md.
+- Not run: actual static code generation and final executable link. This environment still has no initialized/built pinned PSXRecomp submodule or psxrecomp-game binary. game.toml retains overlay cache/interpreter fallback until the static compile and runtime are verified.

@@ -22,6 +22,9 @@ psxrecomp_add_game_runtime(psx-runtime
     DEFAULT_GAME_CONFIG_PATH "game.toml"
     MAX_PLAYERS 1
     GEN_MARKER "generated/SLPS_014.65_dispatch.c"
+    # Forwarded to psxrecomp_add_runtime_target; keep before GEN_FULL_GLOB,
+    # which the game-runtime wrapper parses as a multi-value argument.
+    GAME_OVERLAY_STATIC_C "${CMAKE_CURRENT_SOURCE_DIR}/generated/overlays/overlays_static.c"
     GEN_FULL_GLOB "generated/SLPS_014.65_full_*.c"
 )
 
