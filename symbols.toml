@@ -64,3 +64,11 @@ name = "NormalizeAndParseEventFragment"
 emit = false
 status = "confirmed"
 note = "Normalizes event text fragments, selects glyph packet records and advances event cursor."
+
+
+[[func]]
+pc = 0x80042EA4
+name = "BIOS_A0_39_InitHeap_Thunk"
+emit = false
+status = "confirmed"
+note = "Three-instruction PSY-Q trampoline sets T2=0xA0 and T1=0x39; BootEntry calls it with A0=0x8006BDBC and A1=0x18C240."

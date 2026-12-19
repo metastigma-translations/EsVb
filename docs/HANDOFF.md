@@ -11561,3 +11561,14 @@ No game code, executable, overlay, EPICA, Resource120, translation, font, textur
 - Audited pinned PSXRecomp header parsing: its PS1ExeHeader names offset 0x34 initial_fp and 0x38 stack_base, while the PS-X EXE layout has s_size at 0x34 and the Exec register-shunt area at 0x38-0x4B. Config auto-read reads the shunt area as stack_base and falls back to 0x801FFFF0 when it is zero. No framework source is changed yet; the game config override avoids that path for this title.
 - Updated tools/port/generate_seeds.py to validate the paired SYSTEM.CNF BOOT/STACK and record both EXE and boot stack values in its generated seed-file header. Added 4 tests for EXE s_addr/s_size, CNF parsing, first-duplicate-key precedence, and reference CNF validation; all 7 seed-generator tests pass.
 - Next: trace the BIOS Exec register setup / initial CPU state in the pinned framework and compare the startup SP with 0x801FFF00; then continue into the EPICA overlay loader and runtime capture.
+
+
+## 2026-12-19 — BootEntry stack override and InitHeap call proved
+
+- Independently decoded original EXE bytes at 0x80042D24. BIOS enters with SYSTEM.CNF STACK=0x801FFF00, but BootEntry immediately computes and installs $sp=0x801FFFF8 from RAM-size constant 0x00200000 minus 8, OR KSEG0.
+- Confirmed RAM constants: [0x80053544]=0x00200000 and [0x80053548]=0x00008000. BootEntry computes InitHeap arguments: A0=0x8006BDBC after the JAL delay slot, A1=0x0018C240; heap end is 0x801F7FFC.
+- Confirmed 0x80042EA4 is a three-instruction A0:39 BIOS thunk (T2=0xA0; JR T2; delay slot T1=0x39), called by BootEntry. BIOS A0:39 is InitHeap(addr,size).
+- BootEntry first clears [0x80063968,0x8006BDB8), exactly 0x8450 bytes. Semantic ownership remains Open; the PS-X EXE BSS fields are zero, so it is not labelled a standard header-declared BSS clear.
+- After InitHeap and RA restore, BootEntry calls 0x80012B14. That routine has a 32-byte frame and 18 ordered direct call targets recorded in docs/BOOT_SP_TRACE_2026-12-19.md. No speculative function names are assigned to those targets yet.
+- **Inferred:** excluding the top 0x8000 bytes from the heap is consistent with a reserved stack/system area; validate its consumers before asserting the purpose.
+- Next: reverse 0x80012B14 and its callees, then trace the first EPICA load and overlay-window boundary.
