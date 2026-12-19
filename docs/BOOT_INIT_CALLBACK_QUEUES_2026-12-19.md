@@ -43,7 +43,7 @@ Every entry has three 32-bit fields, established by the code that inserts, remov
 
 ### Dispatching and removing callbacks
 
-- `0x80012E94` dispatches Queue A. It walks exactly four entries. For an entry with `state & 1`, it calls the function pointer at `+0` with the value at `+4` as `a0`.
+- `0x80012E94` is a generic four-entry dispatcher; the table base is passed in `a0`. It walks exactly four entries. For an entry with `state & 1`, it calls the function pointer at `+0` with the value at `+4` as `a0`.
 - After the call, if `state & 2` is clear, the state word is zeroed. State 3 therefore persists across dispatch; state 1 is consumed after one dispatch. This lifetime interpretation follows directly from the bit tests and state values written by the registration functions.
 - A nonzero global byte at `0x80063AA0` suppresses dispatch.
 - `0x8001300C` removes a Queue-A entry by callback pointer identity; `0x80013048` does the same for Queue B. Both clear the matching state word at `+8`.
@@ -127,3 +127,64 @@ The Queue-A pump thunk `0x80013AE4` passes base `0x800639E0` to the same generic
 ## Corrected dispatcher naming
 
 `0x80012E94` is not Queue-A-specific. It is a generic four-entry dispatcher whose table base is supplied in `a0`. Queue A is `0x800639E0`; Queue B is `0x80063A10`. The symbol label has been corrected accordingly.
+
+
+## Text-to-atlas run-list production and upload geometry
+
+The deferred Queue-B callback's input was traced back through the two text-processing paths. The queue callback does not derive glyph runs itself; those runs are explicitly produced while text is parsed.
+
+### Descriptor allocations
+
+The constructor `0x8001E548` allocates four related blocks and stores their pointers in the descriptor:
+
+| Descriptor offset | Allocation | Size rule | Contents |
+|---:|---|---|---|
+| `+0x30` | context | fixed `0xC4` (196 bytes) | cursors, run-list, state, GPU child objects |
+| `+0x34` | child-entry array | `44 × lh(desc+8)` | one 44-byte entry per child |
+| `+0x38` | glyph-record array | `64 × lh(desc+6)` | one 64-byte record per glyph/placement slot |
+| `+0x3C` | source glyph buffer | `84 × lh(desc+4)` | decoded glyph tiles |
+
+The context fields confirmed by the constructor, initializer, decoder and uploader are:
+
+| Context offset | Meaning |
+|---:|---|
+| `+0x04` | current output cursor into the descriptor's 44-byte child-entry array; assigned before parsing and advanced by 44 for each decoded glyph |
+| `+0x08` | current output cursor in the 84-byte-per-glyph source buffer |
+| `+0x0C` | end pointer of that source buffer |
+| `+0x10` | glyph/placement state count used by the record-building helpers |
+| `+0x14` | number of 16-bit elements currently stored in the upload run-list; always incremented by two for a completed pair |
+| `+0x18` | array of up to 32 pairs of 16-bit values: starting glyph index, then glyph count |
+
+The initializer `0x8001E644` clears the 64 halfword run-list slots at `+0x18..+0x97`, sets the element count at `+0x14` to zero, initializes the source cursor/end pointers, and marks each 64-byte glyph record invalid.
+
+**Important count correction:** `context+0x14` is not a count of pairs. It is the number of 16-bit elements. The uploader advances this count by two per pair, so the number of pending upload runs is `count / 2`. The 64 cleared halfwords provide a maximum of 32 pairs.
+
+### Pair construction by the text paths
+
+Two confirmed paths append pairs to the same list.
+
+1. `0x80020050` receives the current 64-byte glyph-record index and the text descriptor. It reads the record's starting glyph index from `record+0x02`, writes that value at `context+0x18 + 2*N`, reserves the first halfword by incrementing the context element count, sets the context child-entry cursor to `descriptor+0x34`, then calls `0x8001F1CC`. That parser returns the number of glyphs decoded. The caller writes the returned glyph count to the next halfword and increments the count again. Thus one completed operation appends the pair `(startIndex, glyphCount)`.
+2. `0x800201D4` is the second path. It writes the current text-record glyph index as the first halfword, increments the element count, calls the same parser, then appends the parser's returned glyph count as the second halfword and increments the count again.
+
+Both stores use the context's 16-bit pair list, not the 44-byte child-entry array. The decoder `0x8001EDF4` separately fills each 84-byte tile and writes its 44-byte child metadata record through the context+4 cursor.
+
+### Deferred atlas upload
+
+The callback `0x8001EBDC` consumes the list:
+
+- It reads `N = *(context+0x14)`.
+- For `i = 0; i < N; i += 2`, it reads `startIndex = *(u16*)(context+0x18+2*i)` and `glyphCount = *(u16*)(context+0x1A+2*i)`.
+- It computes the first column as `startIndex % 18`, the row as `floor(startIndex / 18)`, and available slots in that row as `18 - column`.
+- The upload run is split to `min(glyphCount, 18-column)`; the source cursor advances by `84 × runLength`. The loop repeats until all glyphs in the pair have been uploaded.
+- The GPU rectangle is **3 VRAM words wide** and **14 rows per glyph**. Three 16-bit VRAM words are 12 pixels, so each glyph tile is 12×14 pixels at 4 bpp: `3 words × 2 bytes × 14 rows = 84 bytes`. A run uploads a rectangle 3 words wide by `14 × runLength` rows through `0x80031348` (LoadImage).
+
+This yields a complete, instruction-backed relationship:
+
+`text parser → (startIndex,glyphCount) pairs → split at 18-glyph atlas-row boundary → 84-byte source tiles → LoadImage`.
+
+The parser/producer pair count, not the callback queue's one-shot lifetime, determines how many rectangles the atlas uploader submits.
+
+## Confirmed / Open
+
+- **Confirmed:** descriptor allocation sizes and offsets; context cursors; 32-pair maximum; pair element-count semantics; both producers; glyph parser return value as the glyph count; 18-slot row splitting; 12×14 4bpp, 84-byte tile geometry.
+- **Open:** exact higher-level meaning of every 44-byte child metadata field and which custom text controls intentionally force separate upload pairs.

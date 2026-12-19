@@ -11592,3 +11592,14 @@ No game code, executable, overlay, EPICA, Resource120, translation, font, textur
 - Confirmed 0x80012D80 calls the generic dispatcher with A0=0x80063A10 on its gated path. It has 17 direct JAL call sites in the main EXE; multiple call sites immediately follow 0x8001E880 (RefreshTextChildSprites), including 0x80019D3C, 0x8002A22C, 0x8002A9E0, 0x8002B540, 0x8002B5CC, 0x8002D588, 0x8002DBD8, 0x8002DCC0, 0x8002E24C, 0x8002EB2C and 0x8002EC30.
 - Confirmed two persistent Queue-A registrations from 0x80014404 and 0x800144C0: callback 0x80013F88, argument zero, A2=1 -> state 3. The callback's semantic role remains Open.
 - Next: reverse Queue-A callback 0x80013F88 and the Queue-B pump gate/state at 0x80063ABC, then trace how the glyph callback argument is produced by the 0x8001EB2C caller.
+
+
+## 2026-12-19 — Glyph upload run-list producer decoded
+
+- Reversed the descriptor constructor 0x8001E548: context is 0xC4 bytes; descriptor+0x34 is 44 bytes × child count; descriptor+0x38 is 64 bytes × record count; descriptor+0x3C is 84 bytes × glyph count.
+- Context+4 is the current 44-byte child-record output cursor (set to descriptor+0x34 before parsing); context+8 is the 84-byte source buffer cursor; +0xC is its end pointer; +0x10 is glyph/placement state; +0x14 counts 16-bit run-list elements; +0x18 stores (startIndex,glyphCount) halfword pairs.
+- Corrected prior count wording: context+0x14 counts halfwords, not run pairs. It is increased by 2 per completed pair. The initializer clears 64 halfwords, i.e. room for 32 pairs.
+- Confirmed two run-pair producers: 0x80020050 and 0x800201D4. Both append a starting glyph index, call parser 0x8001F1CC, then append its returned decoded-glyph count. This explains the pair shape consumed by UploadGlyphAtlasRanges.
+- Confirmed 0x8001EDF4 produces an 84-byte glyph tile and a 44-byte child record; source and child cursors advance by 84 and 44 bytes respectively.
+- Confirmed the upload callback uses 3 VRAM words (=12 pixels) width and 14 rows per glyph, exactly 84 bytes at 4 bpp. Runs are split at the 18-slot atlas-row boundary before calling LoadImage (0x80031348).
+- Next: trace which custom text controls create distinct run pairs, and reverse callback 0x80013F88 plus the Queue-B gate at 0x80063ABC.

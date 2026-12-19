@@ -159,3 +159,53 @@ emit = false
 status = "guessed"
 note = "Has 17 direct JAL callers; samples the 0x80061Dxx hardware path and conditionally dispatches the Queue-B table at 0x80063A10 through 0x80012E94. Frequently called immediately after RefreshTextChildSprites."
 
+
+
+[[func]]
+pc = 0x8001E548
+name = "CreateTextGlyphDescriptor"
+emit = false
+status = "confirmed"
+note = "Allocates the 196-byte text/glyph context, 84-byte-per-glyph source buffer, 44-byte child-entry array and 64-byte glyph-record array, then calls the context initializer."
+
+[[func]]
+pc = 0x8001E644
+name = "InitializeTextGlyphContext"
+emit = false
+status = "confirmed"
+note = "Initializes 196-byte context cursors, clears 64 halfword atlas-run slots, invalidates 64-byte glyph records and initializes two GPU primitive objects."
+
+[[func]]
+pc = 0x8001EDF4
+name = "DecodeCp932GlyphRecord"
+emit = false
+status = "confirmed"
+note = "Maps the CP932/custom glyph code to bitmap bytes, writes an 84-byte tile and one 44-byte child metadata record, then advances the context source and child cursors."
+
+[[func]]
+pc = 0x8001F1CC
+name = "ParseTextIntoGlyphContext"
+emit = false
+status = "confirmed"
+note = "Parses a NUL-terminated text stream, dispatches custom text controls, invokes DecodeCp932GlyphRecord and returns the number of decoded glyphs."
+
+[[func]]
+pc = 0x80020050
+name = "AppendGlyphAtlasRunPair"
+emit = false
+status = "confirmed"
+note = "Appends one atlas upload pair (starting glyph index, parsed glyph count) to context+0x18; context+0x14 counts halfwords and advances by two."
+
+[[func]]
+pc = 0x800201D4
+name = "AppendTextAtlasRunPair"
+emit = false
+status = "confirmed"
+note = "Second text path appends the current glyph start index and ParseTextIntoGlyphContext result to the same context halfword-pair list."
+
+[[func]]
+pc = 0x8001EBDC
+name = "UploadGlyphAtlasRanges"
+emit = false
+status = "confirmed"
+note = "Consumes context+0x14 as a halfword count and context+0x18 as (startIndex,glyphCount) pairs; splits each run at 18-slot row boundaries and calls LoadImage with 12x14 4bpp rectangles."
