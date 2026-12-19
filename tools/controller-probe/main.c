@@ -3,18 +3,58 @@
 #include <stdbool.h>
 #include <string.h>
 
+#define MAX_OPEN_DEVICES 32
+
+typedef struct {
+    SDL_JoystickID id;
+    SDL_Joystick *joystick;
+    SDL_Gamepad *gamepad;
+} OpenDevice;
+
+static OpenDevice g_open_devices[MAX_OPEN_DEVICES];
+static int g_open_device_count;
+
+static int find_open_device(SDL_JoystickID id)
+{
+    for (int i = 0; i < g_open_device_count; ++i) {
+        if (g_open_devices[i].id == id) return i;
+    }
+    return -1;
+}
+
+static void close_device(SDL_JoystickID id)
+{
+    const int index = find_open_device(id);
+    if (index < 0) return;
+
+    if (g_open_devices[index].gamepad) {
+        SDL_CloseGamepad(g_open_devices[index].gamepad);
+    } else if (g_open_devices[index].joystick) {
+        SDL_CloseJoystick(g_open_devices[index].joystick);
+    }
+
+    --g_open_device_count;
+    if (index != g_open_device_count) {
+        g_open_devices[index] = g_open_devices[g_open_device_count];
+    }
+    memset(&g_open_devices[g_open_device_count], 0,
+           sizeof(g_open_devices[g_open_device_count]));
+}
+
 static void print_device(SDL_JoystickID id)
 {
+    if (find_open_device(id) >= 0) return;
+
     SDL_GUID guid = SDL_GetJoystickGUIDForID(id);
     char guid_text[64] = {0};
     SDL_GUIDToString(guid, guid_text, sizeof(guid_text));
     const char *name = SDL_GetJoystickNameForID(id);
     const char *path = SDL_GetJoystickPathForID(id);
-    Uint16 vendor = SDL_GetJoystickVendorForID(id);
-    Uint16 product = SDL_GetJoystickProductForID(id);
-    Uint16 version = SDL_GetJoystickProductVersionForID(id);
-    SDL_JoystickType type = SDL_GetJoystickTypeForID(id);
-    bool is_gamepad = SDL_IsGamepad(id);
+    const Uint16 vendor = SDL_GetJoystickVendorForID(id);
+    const Uint16 product = SDL_GetJoystickProductForID(id);
+    const Uint16 version = SDL_GetJoystickProductVersionForID(id);
+    const SDL_JoystickType type = SDL_GetJoystickTypeForID(id);
+    const bool is_gamepad = SDL_IsGamepad(id);
 
     printf("\nDEVICE instance=%u\n", (unsigned)id);
     printf("  name=%s\n", name ? name : "(null)");
@@ -24,57 +64,90 @@ static void print_device(SDL_JoystickID id)
     printf("  GUID=%s\n", guid_text);
     printf("  SDL_IsGamepad=%s\n", is_gamepad ? "true" : "false");
 
-    SDL_Joystick *joy = SDL_OpenJoystick(id);
-    if (joy) {
-        printf("  raw-open=OK axes=%d buttons=%d hats=%d\n",
-               SDL_GetNumJoystickAxes(joy), SDL_GetNumJoystickButtons(joy),
-               SDL_GetNumJoystickHats(joy));
-        SDL_CloseJoystick(joy);
-    } else {
-        printf("  raw-open=FAILED error=%s\n", SDL_GetError());
+    if (g_open_device_count >= MAX_OPEN_DEVICES) {
+        puts("  open=SKIPPED (probe device limit reached)");
+        return;
     }
 
-    SDL_Gamepad *pad = NULL;
+    OpenDevice opened = {0};
+    opened.id = id;
     if (is_gamepad) {
-        pad = SDL_OpenGamepad(id);
-        if (pad) {
+        opened.gamepad = SDL_OpenGamepad(id);
+        if (opened.gamepad) {
+            opened.joystick = SDL_GetGamepadJoystick(opened.gamepad);
             printf("  gamepad-open=OK name=%s\n",
-                   SDL_GetGamepadName(pad) ? SDL_GetGamepadName(pad) : "(null)");
-            char *mapping = SDL_GetGamepadMapping(pad);
+                   SDL_GetGamepadName(opened.gamepad)
+                       ? SDL_GetGamepadName(opened.gamepad) : "(null)");
+            char *mapping = SDL_GetGamepadMapping(opened.gamepad);
             printf("  mapping=%s\n", mapping ? mapping : "(null)");
             SDL_free(mapping);
-            SDL_CloseGamepad(pad);
         } else {
             printf("  gamepad-open=FAILED error=%s\n", SDL_GetError());
         }
-    } else {
-        printf("  gamepad-open=SKIPPED (SDL_IsGamepad=false)\n");
     }
+
+    if (!opened.gamepad) {
+        opened.joystick = SDL_OpenJoystick(id);
+        if (opened.joystick) {
+            printf("  raw-open=OK axes=%d buttons=%d hats=%d\n",
+                   SDL_GetNumJoystickAxes(opened.joystick),
+                   SDL_GetNumJoystickButtons(opened.joystick),
+                   SDL_GetNumJoystickHats(opened.joystick));
+        } else {
+            printf("  raw-open=FAILED error=%s\n", SDL_GetError());
+            return;
+        }
+    } else {
+        printf("  axes=%d buttons=%d hats=%d\n",
+               SDL_GetNumJoystickAxes(opened.joystick),
+               SDL_GetNumJoystickButtons(opened.joystick),
+               SDL_GetNumJoystickHats(opened.joystick));
+    }
+
+    /* Keep the device open while monitoring, otherwise SDL emits no input events. */
+    g_open_devices[g_open_device_count++] = opened;
 }
 
 int main(int argc, char **argv)
 {
+    setvbuf(stdout, NULL, _IONBF, 0);
+
     const char *flydigi_hint = "0";
     if (argc > 1) {
         if (strcmp(argv[1], "--flydigi-hidapi=1") == 0) flydigi_hint = "1";
         else if (strcmp(argv[1], "--flydigi-hidapi=0") == 0) flydigi_hint = "0";
         else {
-            printf("Usage: %s [--flydigi-hidapi=0|1]\\n", argv[0]);
+            printf("Usage: %s [--flydigi-hidapi=0|1]\n", argv[0]);
             return 2;
         }
     }
+
     printf("EsVb SDL controller probe\n");
     printf("SDL compile=%d runtime=%d revision=%s\n",
            SDL_VERSION, SDL_GetVersion(), SDL_GetRevision());
+    printf("SDL_JOYSTICK_HIDAPI_FLYDIGI=%s\n", flydigi_hint);
+
     SDL_SetHint(SDL_HINT_JOYSTICK_HIDAPI, "1");
     SDL_SetHint(SDL_HINT_JOYSTICK_RAWINPUT, "0");
     SDL_SetHint(SDL_HINT_JOYSTICK_HIDAPI_XBOX, "1");
     SDL_SetHint(SDL_HINT_JOYSTICK_HIDAPI_FLYDIGI, flydigi_hint);
 
-    if (!SDL_Init(SDL_INIT_JOYSTICK | SDL_INIT_GAMEPAD)) {
+    if (!SDL_Init(SDL_INIT_VIDEO | SDL_INIT_JOYSTICK | SDL_INIT_GAMEPAD)) {
         printf("SDL_Init FAILED: %s\n", SDL_GetError());
         return 2;
     }
+
+    SDL_Window *window = SDL_CreateWindow(
+        "EsVb Controller Probe - press ESC or close this window to exit",
+        760, 260, 0);
+    if (!window) {
+        printf("SDL_CreateWindow FAILED: %s\n", SDL_GetError());
+        SDL_Quit();
+        return 2;
+    }
+
+    SDL_SetJoystickEventsEnabled(true);
+    SDL_SetGamepadEventsEnabled(true);
 
     int count = 0;
     SDL_JoystickID *ids = SDL_GetJoysticks(&count);
@@ -82,8 +155,9 @@ int main(int argc, char **argv)
     for (int i = 0; i < count; ++i) print_device(ids[i]);
     SDL_free(ids);
 
-    puts("\nLive input monitor: press buttons/sticks; ESC or close window to exit.");
-    puts("If no events appear, the device may still be listed above.");
+    puts("\nPress controller buttons / move sticks. Close the probe window or press ESC to exit.");
+    puts("Leave this window focused or in the background; joystick background events are enabled.");
+
     bool running = true;
     while (running) {
         SDL_Event event;
@@ -91,6 +165,9 @@ int main(int argc, char **argv)
             switch (event.type) {
             case SDL_EVENT_QUIT:
                 running = false;
+                break;
+            case SDL_EVENT_KEY_DOWN:
+                if (event.key.key == SDLK_ESCAPE) running = false;
                 break;
             case SDL_EVENT_JOYSTICK_ADDED:
                 printf("EVENT JOYSTICK_ADDED instance=%u\n",
@@ -100,6 +177,17 @@ int main(int argc, char **argv)
             case SDL_EVENT_JOYSTICK_REMOVED:
                 printf("EVENT JOYSTICK_REMOVED instance=%u\n",
                        (unsigned)event.jdevice.which);
+                close_device(event.jdevice.which);
+                break;
+            case SDL_EVENT_GAMEPAD_ADDED:
+                printf("EVENT GAMEPAD_ADDED instance=%u\n",
+                       (unsigned)event.gdevice.which);
+                print_device(event.gdevice.which);
+                break;
+            case SDL_EVENT_GAMEPAD_REMOVED:
+                printf("EVENT GAMEPAD_REMOVED instance=%u\n",
+                       (unsigned)event.gdevice.which);
+                close_device(event.gdevice.which);
                 break;
             case SDL_EVENT_JOYSTICK_BUTTON_DOWN:
             case SDL_EVENT_JOYSTICK_BUTTON_UP:
@@ -135,6 +223,11 @@ int main(int argc, char **argv)
         }
         SDL_Delay(8);
     }
+
+    while (g_open_device_count > 0) {
+        close_device(g_open_devices[g_open_device_count - 1].id);
+    }
+    SDL_DestroyWindow(window);
     SDL_Quit();
     return 0;
 }
