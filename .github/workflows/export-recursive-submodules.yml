@@ -1,0 +1,39 @@
+name: Temporary recursive submodule source export
+on:
+  push:
+    branches:
+      - codex/overlay-validation-patch-integration-20261220
+    paths:
+      - .github/workflows/export-recursive-submodules.yml
+permissions:
+  contents: read
+jobs:
+  export-recursive-sources:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - name: Checkout the exact recursive project dependencies
+        uses: actions/checkout@v4
+        with:
+          submodules: recursive
+          fetch-depth: 0
+      - name: Verify all required dependency pins
+        shell: bash
+        run: |
+          set -euxo pipefail
+          test "$(git -C psxrecomp rev-parse HEAD)" = "b55dd44151ba76cc5c2d8ba8ee32cec34e527300"
+          test "$(git -C recomp-ui rev-parse HEAD)" = "027080943a8df2a54e3162dce42f722389a8aa29"
+          test "$(git -C psxrecomp/lib/retcomm-rbengine rev-parse HEAD)" = "28a2a472986a7d692d0378a22e756b0936413507"
+      - name: Export dependency worktrees and Git metadata only
+        shell: bash
+        run: |
+          set -euxo pipefail
+          tar -czf "$RUNNER_TEMP/esvb-recursive-submodule-checkout.tar.gz" .git psxrecomp recomp-ui
+          sha256sum "$RUNNER_TEMP/esvb-recursive-submodule-checkout.tar.gz"
+      - name: Upload temporary recursive source artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: temporary-esvb-recursive-submodule-checkout
+          path: ${{ runner.temp }}/esvb-recursive-submodule-checkout.tar.gz
+          if-no-files-found: error
+          retention-days: 1
