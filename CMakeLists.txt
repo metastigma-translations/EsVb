@@ -15,6 +15,8 @@ set(PSX_RECOMP_UI OFF CACHE BOOL "Build without the optional launcher UI" FORCE)
 set(PSX_NETPLAY OFF CACHE BOOL "Netplay is not part of the initial port" FORCE)
 set(PSX_REWIND OFF CACHE BOOL "Rewind is not part of the initial port" FORCE)
 
+include("${CMAKE_CURRENT_SOURCE_DIR}/cmake/ApplyControllerInputPatch.cmake")
+
 include("${PSXRECOMP_ROOT}/runtime/runtime.cmake")
 
 psxrecomp_add_game_runtime(psx-runtime
