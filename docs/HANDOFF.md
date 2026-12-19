@@ -11764,3 +11764,13 @@ No game code, executable, overlay, EPICA, Resource120, translation, font, textur
 - The invalidator increments every overlay page generation and calls `overlay_loader_resync_validation_after_restore`; that routine clears the AOT static-match cache and its victim array as well as invalidating dynamic candidates.
 - This closes the whole-savestate RAM restore case. `psx_kernel_bless_note_range` alone is not equivalent: it maintains kernel-bless state only.
 - **Next:** classify the remaining listed raw RAM writers individually; focus on the CoSim byte injection and the render-pass / overlay shadow rollback copies.
+
+
+## 2026-12-19 — Rematch cache lifecycle defect confirmed
+
+- Re-verified parent `main` at `c2ded6554df947a64701b817ccc8c65ce8fbce13` before this checkpoint.
+- Traced exact pinned source order: `overlay_loader_init` precedes `session_reboot:`; rematch jumps to the label, repeats `memory_init`, and does not re-run loader init. `memory_init` resets the watch bitmap and page generations to zero; static matcher cache remains process-global and is not cleared by that path.
+- Reproduced using original Resource 2/Resource 1 payloads and the actual generated same-PC dispatcher. Old gen=0 Resource 2 positive cache was reused after reset when Resource 1 was resident (live R2-range CRC `A4BCA935` vs expected `659EB669`). Dispatcher called the stale Resource-2 stub. Explicit cache clear control selected Resource 1 correctly.
+- GCC O2 and ASan/UBSan PASS. Harness, generated C and binaries remain local ignored test artefacts, not committed.
+- Also reproduced a separate CoSim-only raw-XOR writer bypass: `cosim_state.c` does not notify overlay pagegen; a changed live CRC can reuse a cached match. Standard CPU/DMA writes inspected so far route through `psx_write_*`.
+- **Next:** obtain/integrate a narrow upstream loader-cache reset on `memory_init` / session re-entry, and notify overlay tracking for CoSim fault injection. Then validate with the pinned full runtime, not only the source-derived harness. Continue audit of render-pass/shadow rollback raw copies; their guest mutations may have already advanced generation through ordinary store hooks, but that needs an explicit proof/test.

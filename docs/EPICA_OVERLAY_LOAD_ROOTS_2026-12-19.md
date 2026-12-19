@@ -324,3 +324,48 @@ Pinned references:
 - [boot_state.c RAM restore and final overlay invalidation](https://github.com/RetroPortingToolKit/psxrecomp/blob/b55dd44151ba76cc5c2d8ba8ee32cec34e527300/runtime/src/boot_state.c#L863-L870)
 - [memory.c restore-wide page-generation invalidation](https://github.com/RetroPortingToolKit/psxrecomp/blob/b55dd44151ba76cc5c2d8ba8ee32cec34e527300/runtime/src/memory.c#L1239-L1247)
 - [overlay_loader.c cache resynchronization](https://github.com/RetroPortingToolKit/psxrecomp/blob/b55dd44151ba76cc5c2d8ba8ee32cec34e527300/runtime/src/overlay_loader.c#L3460-L3474)
+
+
+### Confirmed same-process rematch stale static-overlay cache defect
+
+**Source-level lifecycle:**
+
+- In pinned `runtime/src/main.cpp:21415`, `overlay_loader_init(...)` is called before the `session_reboot:` label at line 22859.
+- The rematch path at `main.cpp:25611-25620` reaches `goto session_reboot`. It re-enters the code at line 22859, including the `memory_init(bios_path_str.c_str())` call at line 22938, but it does not jump back over the earlier `overlay_loader_init` call. Therefore the in-process rematch reinitializes guest RAM without reinitializing the loader's process-global static-match cache.
+- `runtime/src/memory.c:1515-1530` clears the RAM backing and invokes `dirty_ram_reset_for_boot()`. At lines 1150-1161 that function clears `overlay_watch_bitmap` and resets all `overlay_page_gen` values to zero.
+- The static matcher cache and victim state are separate process-global arrays in `runtime/src/overlay_loader.c:851-852`. The loader's init path at lines 3292-3316 does not clear them, and is not re-entered at the rematch label. The only observed reset of those arrays is `overlay_loader_resync_validation_after_restore()` at lines 3460-3474, called from the full savestate RAM-restore path, not from `memory_init()`.
+
+**Reproduction using the generated EsVb dispatcher and original payload bytes:**
+
+- First-session Resource 2 was loaded at `0x0006BDB8`; the same-PC Resource-2 candidate was positively cached with page-generation sum 0. Resource 1's candidate miss was also cached at generation 0.
+- The harness modelled the relevant effects of pinned `memory_init()` + `dirty_ram_reset_for_boot()`: RAM zeroed; page-watch bitmap and page generations cleared; static matcher cache left untouched. Resource 1 was then loaded at the same base. A store notification at its function page did not increment generation because the reset had cleared the watcher bitmap.
+- Live Resource-1 bytes at the Resource-2 function range `[0x0006C8B4, 0x0006C9F8)` produce CRC `0xA4BCA935`, not expected Resource-2 CRC `0x659EB669`. Nevertheless the preserved gen=0 cache returned the old positive result and the generated dispatcher invoked the Resource-2 function stub at shared PC `0x8006C9D0`.
+- Control: after explicitly clearing the static cache/victim arrays in the harness, dispatch rehashed resident bytes, selected Resource 1, and armed the watchers. Subsequent watched Resource-1/Resource-2 replacements switched variants correctly.
+- GCC `-O2 -Wall -Wextra` and GCC AddressSanitizer + UndefinedBehaviorSanitizer builds both passed the harness, including ordinary page-generation swaps, the same-process reset reproduction, the cache-clear control and fail-closed invalid descriptors.
+
+**Conclusion / scope:** this is a confirmed stale-cache lifecycle flaw in the pinned runtime source and focused source-derived harness. It can select a previous-session static overlay variant if a different overlay occupies the same guest range after an in-process rematch and its old cache entry had generation sum zero. It is not yet a full emulator run or proof that this exact Resource 1/2 sequence occurs in a normal EsVb play session. The harness directly models the RAM/page-generation reset and transcribes the pinned matcher; it does not link `memory.c` or execute `main.cpp`.
+
+**Recommended upstream correction:** ensure the static matcher cache and candidate-validation memo state are invalidated whenever `memory_init()` resets RAM/page-generation state. A narrowly scoped loader-reset API is preferable to treating a boot reset as a savestate restore, because the latter also performs text-guard/kernel resynchronization work. Keep runtime overlay cache/interpreter fallback enabled until the corrected lifecycle is integrated and the same scenario passes against the linked runtime.
+
+Pinned source references:
+- [main.cpp: loader init before the session-reboot label](https://github.com/RetroPortingToolKit/psxrecomp/blob/b55dd44151ba76cc5c2d8ba8ee32cec34e527300/runtime/src/main.cpp#L21415-L21425)
+- [main.cpp: rematch label and memory_init](https://github.com/RetroPortingToolKit/psxrecomp/blob/b55dd44151ba76cc5c2d8ba8ee32cec34e527300/runtime/src/main.cpp#L22859-L22940)
+- [main.cpp: rematch goto](https://github.com/RetroPortingToolKit/psxrecomp/blob/b55dd44151ba76cc5c2d8ba8ee32cec34e527300/runtime/src/main.cpp#L25611-L25620)
+- [memory.c: boot reset clears page watches and page generations](https://github.com/RetroPortingToolKit/psxrecomp/blob/b55dd44151ba76cc5c2d8ba8ee32cec34e527300/runtime/src/memory.c#L1150-L1161)
+- [memory.c: memory_init reset sequence](https://github.com/RetroPortingToolKit/psxrecomp/blob/b55dd44151ba76cc5c2d8ba8ee32cec34e527300/runtime/src/memory.c#L1515-L1531)
+- [overlay_loader.c: static cache storage](https://github.com/RetroPortingToolKit/psxrecomp/blob/b55dd44151ba76cc5c2d8ba8ee32cec34e527300/runtime/src/overlay_loader.c#L851-L852)
+- [overlay_loader.c: only observed full validation reset](https://github.com/RetroPortingToolKit/psxrecomp/blob/b55dd44151ba76cc5c2d8ba8ee32cec34e527300/runtime/src/overlay_loader.c#L3460-L3474)
+
+
+### Additional raw writer: optional CoSim RAM fault injection bypasses overlay page-generation tracking
+
+- Pinned `runtime/src/cosim_state.c:155-164` applies a queued RAM injection as `ram[s_inj_ram_phys] ^= s_inj_ram_xor`, then calls `cosim_note_ram_write` and `psx_kernel_bless_note_range`. Neither is the overlay watcher; the code does not call `psx_write_byte`, `overlay_watch_note_write`, or full restore invalidation.
+- The injection API accepts an arbitrary RAM physical address (`runtime/include/cosim_state.h:59-63`); the CoSim command handler forwards `inject ram <addr> <value>` (`runtime/src/cosim.c:273-279`). The CoSim build can compile the static overlay dispatch as well: runtime CMake collects overlay static sources and defines `PSX_HAS_OVERLAY_DISPATCH` when present, and independently defines `PSX_COSIM` for the CoSim target.
+- The local harness applied the same raw XOR to a byte in the cached Resource-2 code range. Its exact live CRC changed to `0xA74A6EDA`, page generation remained unchanged, and the same-PC dispatcher reused the cached positive Resource-2 result. This confirms a stale result is possible if CoSim injection targets a watched native-code range.
+- **Scope:** this is specific to the optional CoSim fault-injection facility, not the normal CPU/DMA write path. Either the injector must notify overlay code-write tracking or explicitly invalidate static overlay validation when it mutates RAM.
+
+Sources:
+- [cosim_state.c: raw injected RAM write](https://github.com/RetroPortingToolKit/psxrecomp/blob/b55dd44151ba76cc5c2d8ba8ee32cec34e527300/runtime/src/cosim_state.c#L155-L165)
+- [cosim_state.h: arbitrary physical-address injection contract](https://github.com/RetroPortingToolKit/psxrecomp/blob/b55dd44151ba76cc5c2d8ba8ee32cec34e527300/runtime/include/cosim_state.h#L59-L63)
+- [cosim.c: RAM injection command](https://github.com/RetroPortingToolKit/psxrecomp/blob/b55dd44151ba76cc5c2d8ba8ee32cec34e527300/runtime/src/cosim.c#L273-L279)
+- [runtime.cmake: static overlay dispatch source inclusion](https://github.com/RetroPortingToolKit/psxrecomp/blob/b55dd44151ba76cc5c2d8ba8ee32cec34e527300/runtime/runtime.cmake#L1699-L1723)

@@ -7251,3 +7251,18 @@ No game code or assets changed. This checkpoint is documentation-only; prior dat
 - **Confirmed:** `boot_state.c:863-869` copies the complete live RAM section, then `boot_state.c:1527-1528` calls `overlay_watch_invalidate_after_ram_restore()` after the restore flow.
 - **Confirmed:** `memory.c:1239-1247` increments all page-generation counters and invokes loader/text/kernel resynchronization. `overlay_loader.c:3460-3474` invalidates candidate validation epochs and zeroes the static matcher cache + victim array. Full savestate replacement cannot retain an old static CRC match.
 - This is not done by `psx_kernel_bless_note_range`; that function updates kernel-bless state only. The distinction is relevant to the remaining raw RAM-writer audit.
+
+
+## 2026-12-19 — Same-process rematch leaves stale static overlay matcher cache
+
+- **Confirmed source lifecycle:** `main.cpp:21415` calls `overlay_loader_init` before `session_reboot:` at 22859. The lobby rematch goes to that label (25619) and calls `memory_init` again (22938), without re-running `overlay_loader_init`.
+- **Confirmed source reset:** `memory_init` clears RAM and calls `dirty_ram_reset_for_boot`, which clears `overlay_watch_bitmap` and resets `overlay_page_gen` to 0. The independent static matcher cache arrays live in `overlay_loader.c`; loader init does not clear them. The only observed full static-cache reset is in savestate restore resync.
+- **Confirmed focused reproduction:** Resource 2 positive matcher entry cached at pagegen=0; simulate rematch RAM/watch/pagegen reset while preserving the static cache; load Resource 1 at the same base. Resource-2 range's actual live CRC is `0xA4BCA935`, but stale generation-zero cache returns true and the generated same-PC dispatcher at `0x8006C9D0` invokes Resource 2. Explicitly clearing static cache restores correct Resource-1 selection. O2 and ASan/UBSan builds PASS.
+- **Scope:** source-derived host harness models the memory/page-watch reset and transcribes the pinned matcher; it does not link full runtime/main or prove the specific overlay sequence happens in a live EsVb session. Conditional on a different overlay occupying the same range after in-process rematch, this cache can select the previous-session variant.
+- **Recommended fix:** add a narrow overlay-loader validation reset on every guest-RAM lifecycle reset; do not rely on savestate-only invalidation. Do not disable static cache as a workaround; keep interpreter fallback active until retested.
+
+## 2026-12-19 — CoSim raw RAM injection bypass
+
+- **Confirmed source:** optional CoSim fault injection mutates `memory_get_ram_ptr()[phys]` directly and only informs CoSim hashing + kernel-bless tracking, not overlay page generation.
+- **Confirmed focused reproduction:** raw XOR at Resource-2 function byte changes live CRC to `0xA74A6EDA` while pagegen remains unchanged and generated dispatcher keeps using the cached positive Resource-2 result.
+- **Scope:** optional CoSim test/fault-injection path only. Notify overlay code-write tracking when injecting into guest RAM or explicitly invalidate overlay validation. No evidence that standard CPU/DMA RAM stores bypass the watcher.
