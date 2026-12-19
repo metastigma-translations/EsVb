@@ -7378,3 +7378,12 @@ No game code or assets changed. This checkpoint is documentation-only; prior dat
 - The ELF and successful root `psx-runtime` link remain valid evidence that the game main C plus all four static overlay C units link against the pinned runtime. `--help` and dependency resolution pass; the headless runtime exits with `no_disc` when no disc image is supplied.
 - **Next deliverable:** produce and validate a native Windows x86-64 `EsVb.exe` using a Windows-capable toolchain (the pinned framework documents MSYS2 MinGW-w64 or MSVC). The Windows build must use a window-capable SDL3 backend, not `SDL_UNIX_CONSOLE_BUILD`/dummy video. Verify PE format, DLL/runtime packaging, `--help`, and then boot with the full sector-accurate disc image.
 - The current container has GCC/Clang for Linux but no MinGW cross toolchain or Wine. Do not instruct the user to run the Linux ELF directly on Windows or imply WSL provides a usable GUI build here.
+
+## 2026-12-19 — Windows x64 EsVb executable linked
+
+- **Confirmed:** root `psx-runtime` now produces a PE32+ AMD64 Windows GUI executable. Exact output, SHA-256, toolchain, CMake/SDL settings, import verification, package contents, and limitations are recorded in [WINDOWS_BUILD_2026-12-19.md](WINDOWS_BUILD_2026-12-19.md).
+- `EsVb.exe` is 70,595,584 bytes; SHA-256 `a19ede8ad40f3576fdd76377493996a6a9aeb8d7fc73813a6575a2444355b380`. PE verification confirms AMD64 + Windows GUI subsystem and an `OPENGL32.dll` import. SDL3 is statically linked and its Windows video and controller backends were selected at configure time.
+- The complete generated game C and four static overlays compiled and linked. Ninja's follow-up target validation exited successfully and re-verified the generated C and 12 bundled runtime mod manifests.
+- **Not yet confirmed:** execution on a real Windows desktop, visible window presentation, physical controller behavior, or in-game boot. No Wine or physical Windows test environment is available in this container.
+- The supplied archive has extracted game files but no sector-accurate CUE/BIN or CHD. The Windows package includes the extracted files; game startup still requires a full disc image selected with `--disc` or in the launcher.
+- The Windows executable and ZIP remain local conversation artifacts; do not commit generated C, binaries, or proprietary inputs. Submodule remains pinned at `b55dd44151ba76cc5c2d8ba8ee32cec34e527300`.
