@@ -7578,3 +7578,11 @@ Build a standalone Windows x64 diagnostic executable against the exact SDL 3.4.1
 - Standalone PSXRecomp runtime configure passed; all six production-linked regression targets built and passed CTest (6/6); standalone `psx-runtime` linked successfully.
 - Artifact IDs: runtime logs `17336372210`; pinned libwebp source `17336401649`.
 - **Still Open:** EsVb's root target with private generated game C and the overlay hook, rebuilt full-feature Windows executable, physical Windows launch, disc boot and gameplay. Do not equate standalone runtime success with full game validation. Keep PR #2 draft.
+
+
+## 2026-12-20 — Local full-root build blocked by incomplete source export
+
+- Recovered and hash-verified the prior PSXRecomp source-export artifact (ZIP SHA-256 `9b78f3164c411fde37960f43681c4483c9134c0fe19f93245e268448ed127f05`) and the LLVM-MinGW Linux-hosted Windows x64 toolchain artifact (ZIP SHA-256 `1f552e0854992fb50b8e9402d1b4fd96cfc264808ae828bac9ab4d6cdcd215f9`).
+- Toolchain identity matches the earlier Windows build record (LLVM `3a4d2c195d1cb0c2c0096103ac5f68f42cdc1b3f`; mingw-w64 `d3ebccee8801867aaeb0fe8c0e813945392718e1`).
+- The source export is not a recursive checkout: root `.gitmodules` and PSXRecomp Git metadata are absent, `recomp-ui` is absent, and nested `psxrecomp/lib/retcomm-rbengine` is empty. Therefore this local snapshot cannot satisfy the applicator's exact-HEAD guard or produce the full UI/Rewind build.
+- Do not disable those features or weaken the pin to force a nominal build. The current PR CI already validates the actual recursive checkout, the patch and standalone runtime; the full EsVb product target remains Open pending a complete recursive checkout plus private generated-C inputs.
