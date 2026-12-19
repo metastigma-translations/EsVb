@@ -7417,3 +7417,16 @@ No game code or assets changed. This checkpoint is documentation-only; prior dat
 ### Next action
 
 Build a standalone Windows x64 diagnostic executable against the exact SDL 3.4.10 source archive and identical SDL hints. It must report SDL runtime version, every joystick's name/path/VID/PID/GUID/type, `SDL_IsGamepad`, raw joystick open/counts, gamepad open result, and live button/axis events. Use that result to choose the runtime fix; do not alter the user's `input.ini`, `game.toml`, or keyboard bindings as an experiment.
+
+
+## Vader 4 Pro XInput controller fix — 2026-12-19
+
+- **Confirmed:** The user's P1 gamepad assignment in game.toml is valid and applied by the pinned framework. input.ini device=0 is not a player selector; input.ini mapping only maps controls after an SDL GameController is opened.
+- **Confirmed:** Pinned runtime only opens SDL devices classified by SDL_IsGameController and silently returns when no candidate exists or open fails.
+- **Confirmed:** SDL 3.4.10 includes Flydigi Vader 4 Pro HIDAPI support and a special Flydigi V2 exception that preserves the XInput interface. Do not claim the HIDAPI driver unconditionally hides XInput.
+- **Implemented in repo:** Root CMake applies cmake/ApplyControllerInputPatch.cmake to pinned PSXRecomp main.cpp. It explicitly disables only SDL's Flydigi HIDAPI subdriver for this XInput-mode build and adds diagnostics to the controller-open path; global HIDAPI, Xbox and Steam subdrivers remain enabled. The patch fails closed if source anchors change.
+- **Diagnostic:** tools/controller-probe builds SDL 3.4.10 with an A/B option (--flydigi-hidapi=0|1) and reports enumeration/classification/open/events. Windows CI verifies the PSXRecomp source patch is idempotent and builds an x64 PE.
+- **Open:** No hardware telemetry from the user's receiver has been returned. The actual runtime fix is not hardware-verified; the rebuilt game EXE must be tested. If the probe still fails, use its stage-by-stage output to choose between XInput enumeration, GUID/mapping, and input-report branches.
+- **Retracted:** Prior diagnosis text that described a portable START_ESVB.ps1 / replacement START_ESVB.bat overlay as already present was incorrect. No such files exist in the repository tree.
+- Next: verify current Windows workflow run and artifact, then obtain the first actual SDL probe output from the user's receiver; no further Windows-side prerequisite checks are needed.
+

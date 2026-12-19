@@ -11932,3 +11932,17 @@ No game code, executable, overlay, EPICA, Resource120, translation, font, textur
 ### Next action
 
 Build a standalone Windows x64 diagnostic executable against the exact SDL 3.4.10 source archive and identical SDL hints. It must report SDL runtime version, every joystick's name/path/VID/PID/GUID/type, `SDL_IsGamepad`, raw joystick open/counts, gamepad open result, and live button/axis events. Use that result to choose the runtime fix; do not alter the user's `input.ini`, `game.toml`, or keyboard bindings as an experiment.
+
+
+## Vader 4 Pro XInput controller checkpoint — 2026-12-19
+
+Inspected the pinned PSXRecomp runtime and SDL 3.4.10 source. The user's game.toml P1 assignment is valid; input.ini device=0 is unused as a selector. Runtime open_player() ignores non-GameController SDL devices and previously returned silently for zero candidates/open failure.
+
+SDL 3.4.10 Flydigi implementation recognises Vader 4 Pro and inherits the global HIDAPI hint, but HIDAPI_IsDevicePresent() has an explicit Flydigi V2 exception to preserve the XInput interface. Therefore the exact hardware failure cannot be declared from source alone.
+
+EsVb main now applies cmake/ApplyControllerInputPatch.cmake before including pinned PSXRecomp runtime CMake. The patch disables only SDL_JOYSTICK_HIDAPI_FLYDIGI for this XInput-mode setup, preserving the global HIDAPI/Xbox/Steam options, and adds VID/PID/GUID plus no-candidate/open-failure diagnostics. The patch is designed to be idempotent and to fail closed if upstream source anchors change.
+
+A standalone SDL 3.4.10 probe is in tools/controller-probe; it supports both Flydigi HIDAPI enabled and disabled runs and logs device enumeration, mapping, opening and live events.
+
+Previous checkpoint SHA: 164325e0e4c45f50552172b2a7e74419f4f5f38b. Current checkpoint must be advanced after Windows CI verification. Do not claim hardware playability until probe and rebuilt EsVb.exe are run with the actual receiver. Next executable action: verify the current Windows x64 workflow, download its artifact, and preserve run/commit IDs.
+

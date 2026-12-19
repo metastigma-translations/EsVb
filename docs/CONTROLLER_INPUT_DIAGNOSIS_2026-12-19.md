@@ -1,41 +1,55 @@
-# Windows controller assignment diagnosis — 2026-12-19
+# Vader 4 Pro / SDL input diagnosis — 2026-12-19
 
-## Confirmed cause of "controller not seen"
+## User-confirmed operating conditions
 
-- The supplied `input.ini` content is a **button mapping**, not the player/device assignment. Its `[mapping]` section translates SDL GameController sources (A/B/X/Y, d-pad, triggers and axes) into PSX pad buttons after a controller has been opened.
-- In the Release runtime, Player 1 starts as `keyboard` unless the game config `[controller] p1_device` or persisted `settings.toml [controller] p1_device` changes the source. This default is explicit in `runtime/src/main.cpp` around the `player_device[]` initialization: Debug builds default to `auto`, Release builds default to `keyboard`.
-- `input.ini [controller] device = 0` is parsed into `controller_device_index`, but repository search confirms that variable is not read anywhere else. It currently does not select a controller or route it to Player 1.
-- The runtime only opens entries for which `SDL_IsGameController(i)` is true. It then uses SDL GameController button/axis names to evaluate the configured mappings. An unrecognized raw joystick needs a valid SDL GameController mapping before it can feed this path.
-- A saved `settings.toml [controller] p1_device` overrides the game.toml default; the launcher may also change and persist the assignment.
+- Flydigi Vader 4 Pro.
+- Original 2.4 GHz receiver.
+- White status light: the controller is in XInput mode.
+- Windows already detects the controller.
+- The supplied game.toml contains [controller] p1_device = "gamepad".
+- The supplied input.ini maps standard SDL GameController names to the PSX pad. Do not ask the user to repeat Windows detection or mode checks.
 
-## Fix applied
+## Confirmed configuration facts
 
-- `game.toml` now declares `[controller] p1_device = "gamepad"`, so a fresh Release install defaults Player 1 to the first recognized SDL GameController.
-- The portable Windows controller-fix overlay adds `START_ESVB.ps1` and replaces `START_ESVB.bat`. The script passes `--set controller.p1_device="gamepad"` for this launch. This run-only override takes priority over an old saved keyboard assignment without overwriting the user's settings.
-- The overlay intentionally does not replace `input.ini`; user's button map remains unchanged.
-- `--set` parser accepts `controller.p1_device` through the same validated per-player setting family used by the runtime; its semantics are a run-only setting.
+- input.ini [controller] device=0 is parsed into controller_device_index; the pinned runtime source contains no consumer of that value. It is not Player 1 assignment.
+- input.ini [mapping] maps already-opened SDL GameController controls. It does not discover or assign a device.
+- The user's game.toml [controller] p1_device="gamepad" is valid. Pinned recompiler/src/config_loader.cpp reads it at lines 1256–1260; runtime/src/main.cpp applies it to Player 1 at lines 20842–20845; set_player_device() converts gamepad to controller kind 2 at lines 6786–6791.
+- Release runtime defaults P1 to keyboard when no setting is supplied, but the user's game.toml overrides that default. A persisted settings.toml setting can override game.toml later.
+- Correction: an earlier note claimed a portable overlay with START_ESVB.ps1 and a replacement START_ESVB.bat existed. Those files are not in the repository tree. That claim is retracted; no such overlay is part of this fix.
 
-## Remaining hardware verification
+## Confirmed SDL 3.4.10 source behaviour
 
-- The current build host has no physical Windows controller and no Windows desktop/Wine, so device enumeration and actual button delivery cannot be tested here.
-- If the fixed launcher still produces no input, next determine whether Windows exposes the pad in `joy.cpl` and whether SDL classifies it as a GameController. Record the exact controller make/model and connect path (USB/Bluetooth/Steam Input); do not change the user's button map before that evidence exists.
+- EsVb's pinned PSXRecomp startup sets SDL_HINT_JOYSTICK_HIDAPI=1, SDL_HINT_JOYSTICK_RAWINPUT=0, SDL_HINT_JOYSTICK_HIDAPI_XBOX=1, and SDL_HINT_JOYSTICK_HIDAPI_STEAM=1 before SDL initialization.
+- SDL 3.4.10's Flydigi HIDAPI driver inherits the global HIDAPI hint if SDL_HINT_JOYSTICK_HIDAPI_FLYDIGI is not set. Its supported-device check uses Flydigi VID/PID identities; its device identity parser maps Vader 4 Pro IDs 85, 91 and 105.
+- The Flydigi V2 HIDAPI path reads a status response and marks its HIDAPI joystick unavailable when status byte data[9] is not 1. This path is not the same as the standard Windows XInput backend.
+- SDL's driver order puts HIDAPI before the Windows joystick driver. However, SDL 3.4.10 contains an explicit Flydigi V2 exception in HIDAPI_IsDevicePresent(): it skips Flydigi V2 devices when deciding whether to suppress the XInput interface. The source comment says this preserves the XInput interface, though that interface can have no input when the controller is in enhanced mode.
+- Windows SDL's XInput backend uses XInputGetCapabilities to enumerate connected XInput pads and reports standard axes/buttons. SDL supplies a generic XInput mapping when the generated joystick GUID is recognized as XInput.
+- Therefore, the earlier broad claim that Flydigi HIDAPI necessarily hides the Windows XInput device was too strong. The exact cause on this receiver is not yet hardware-confirmed.
 
+Primary source locations (SDL release-3.4.10):
+- src/joystick/hidapi/SDL_hidapi_flydigi.c: Flydigi enable predicate, VID/PID support, Vader 4 identity and status handling.
+- src/joystick/hidapi/SDL_hidapijoystick.c: Flydigi V2 exception in HIDAPI device-presence matching.
+- src/joystick/SDL_joystick.c: HIDAPI driver priority and SDL_JoystickHandledByAnotherDriver().
+- src/joystick/windows/SDL_xinputjoystick.c: XInput enumeration, device info, open and button/axis polling.
+- Pinned source: RetroPortingToolKit/psxrecomp commit b55dd44151ba76cc5c2d8ba8ee32cec34e527300.
 
-## Vader 4 Pro / SDL input path — confirmed source checkpoint (2026-12-19)
+## Runtime patch added
 
-### Confirmed
+- EsVb's root CMake now applies cmake/ApplyControllerInputPatch.cmake to the pinned PSXRecomp runtime/src/main.cpp before including the runtime build.
+- The patch explicitly sets SDL_JOYSTICK_HIDAPI_FLYDIGI=0, while leaving global HIDAPI, Xbox HIDAPI and Steam HIDAPI enabled. This makes the selected backend for this XInput-mode setup the Windows XInput route rather than SDL's vendor-specific Flydigi HIDAPI path.
+- The same patch removes the silent blind spot in open_player(): it logs non-GameController SDL joysticks with VID/PID/GUID, logs when no candidate exists, and logs SDL_GameControllerOpen() failures. Existing selection and input.ini mappings are unchanged.
+- The source patch is idempotent and fails configuration if the pinned runtime source no longer matches the expected anchors. It does not modify user data or controller configuration files.
 
-- The user's `game.toml` key `[controller] p1_device = "gamepad"` is a recognized runtime key: the pinned PSXRecomp `recompiler/src/config_loader.cpp` reads it at lines 1256–1260 into `default_p1_device` and sets `has_default_p1_device`.
-- Runtime applies that setting to Player 1 at `runtime/src/main.cpp` lines 20842–20845. `set_player_device()` maps `gamepad` to controller kind 2 at lines 6786–6791.
-- `open_player()` scans `SDL_NumJoysticks()`, drops every entry for which `SDL_IsGameController(i)` is false, and then calls `SDL_GameControllerOpen()`. If no qualifying device is found, it returns silently. Its success path logs the opened controller name; the no-device/no-open paths have no equivalent diagnostic.
-- On the normal Windows startup path, runtime sets `SDL_HINT_JOYSTICK_HIDAPI=1` and `SDL_HINT_JOYSTICK_RAWINPUT=0` before `SDL_Init(SDL_INIT_VIDEO | SDL_INIT_GAMECONTROLLER)`. It also enables HIDAPI Xbox and Steam subdrivers. In SDL 3.4.10, the Flydigi HIDAPI subdriver's enable predicate inherits `SDL_HINT_JOYSTICK_HIDAPI` when `SDL_HINT_JOYSTICK_HIDAPI_FLYDIGI` is unset, so the source-level default is enabled when this SDL source is actually linked.
-- SDL 3.4.10 source contains the Flydigi HIDAPI driver and identifies Vader 4 Pro device IDs 85, 91 and 105 as `SDL_FLYDIGI_VADER4_PRO`.
+## Diagnostic build
 
-### Corrected / still unproven
+- tools/controller-probe/main.c builds a separate Windows x64 probe against SDL 3.4.10.
+- Run default (Flydigi HIDAPI off, matching the runtime patch): esvb_controller_probe.exe.
+- Compare with the prior routing: esvb_controller_probe.exe --flydigi-hidapi=1.
+- The probe reports SDL compile/runtime versions, every joystick's name/path/VID/PID/GUID/type, SDL_IsGamepad, raw/gamepad open results, mappings and live button/axis events.
+- GitHub Actions verifies the runtime patch applies twice and builds/verifies the probe as a Windows x64 PE.
 
-- The exact SDL version compiled into the supplied `EsVb.exe` has **not** been proven from the executable or retained build log. The pinned PSXRecomp CMake does `find_package(SDL3 3.4 CONFIG QUIET)` first and accepts an already available SDL3 package; when one is found it skips the pinned SDL3 FetchContent archive. Therefore the dependency manifest's SDL 3.4.10 pin does not, by itself, prove this particular EXE used 3.4.10.
-- Windows device visibility in the OS does not establish that SDL enumerates the receiver as a GameController. No hardware observation from SDL exists yet.
+## Remaining proof
 
-### Next action
-
-Build a standalone Windows x64 diagnostic executable against the exact SDL 3.4.10 source archive and identical SDL hints. It must report SDL runtime version, every joystick's name/path/VID/PID/GUID/type, `SDL_IsGamepad`, raw joystick open/counts, gamepad open result, and live button/axis events. Use that result to choose the runtime fix; do not alter the user's `input.ini`, `game.toml`, or keyboard bindings as an experiment.
+- The Windows CI build proves the diagnostic executable compiles; it cannot enumerate the user's physical receiver.
+- The actual failure mode is not confirmed until the probe is run on the user's machine and its output is available. If the default probe still lists zero joysticks, the next branch is Windows XInput enumeration; if it lists the receiver but SDL_IsGamepad=false, the next branch is SDL XInput GUID/mapping classification; if the controller opens but button events are absent, the next branch is the receiver's XInput data path.
+- The current patch is a targeted runtime routing fix for the user's declared XInput mode. Do not claim the controller is fixed until the rebuilt EsVb executable is tested with the receiver.
