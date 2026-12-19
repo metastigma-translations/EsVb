@@ -1,0 +1,233 @@
+name: Temporary Windows x64 full-feature build
+
+on:
+  push:
+    branches:
+      - build/windows-full-20261219
+
+permissions:
+  contents: read
+  actions: read
+
+jobs:
+  build:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 90
+    steps:
+      - name: Checkout pinned project
+        uses: actions/checkout@v4
+        with:
+          submodules: false
+          fetch-depth: 0
+
+      - name: Fetch exact framework submodules
+        shell: bash
+        run: |
+          set -euo pipefail
+          git submodule update --init psxrecomp recomp-ui
+          git -C psxrecomp submodule update --init lib/retcomm-rbengine
+          git -C recomp-ui submodule update --init --recursive
+          test "$(git -C psxrecomp rev-parse HEAD)" = "b55dd44151ba76cc5c2d8ba8ee32cec34e527300"
+          test "$(git -C recomp-ui rev-parse HEAD)" = "027080943a8df2a54e3162dce42f722389a8aa29"
+          test "$(git -C psxrecomp/lib/retcomm-rbengine rev-parse HEAD)" = "28a2a472986a7d692d0378a22e756b0936413507"
+          test -f recomp-ui/recomp_ui.cmake
+          test -f psxrecomp/lib/retcomm-rbengine/src/snap/rbe_snap_ring.c
+          echo "PSXRecomp, recomp-ui fork, and Rewind ring pins verified."
+
+      - name: Restore generated game and overlay translation units
+        uses: actions/download-artifact@v4
+        with:
+          name: esvb-native-port-source
+          repository: metastigma-translations/EsVb
+          run-id: 50512781207
+          github-token: ${{ secrets.GITHUB_TOKEN }}
+          path: .cache/generated-inputs
+      - name: Install generated C locally (never commit it)
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p .cache/source generated inputs
+          test -s .cache/generated-inputs/esvb-native-port-source.tar.gz
+          tar -xzf .cache/generated-inputs/esvb-native-port-source.tar.gz -C .cache/source
+          test -s .cache/source/generated/SLPS_014.65_dispatch.c
+          test -s .cache/source/generated/SLPS_014.65_full_00.c
+          test -s .cache/source/generated/SLPS_014.65_full_36.c
+          test -s .cache/source/generated/overlays/overlays_static.c
+          test -s .cache/source/inputs/SLPS_014.65
+          cp -a .cache/source/generated/. generated/
+          cp .cache/source/inputs/SLPS_014.65 inputs/SLPS_014.65
+          echo "Restored $(find generated -maxdepth 1 -name 'SLPS_014.65_full_*.c' | wc -l) main-game shards and $(find generated/overlays -maxdepth 1 -name 'overlays_static_*.c' | wc -l) static overlay shards."
+
+      - name: Install build tools
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y cmake ninja-build python3 curl zip unzip file
+
+      - name: Install pinned LLVM-MinGW UCRT toolchain
+        shell: bash
+        run: |
+          set -euo pipefail
+          URL="https://github.com/mstorsjo/llvm-mingw/releases/download/20261215/llvm-mingw-20261215-ucrt-ubuntu-22.04-x86_64.tar.xz"
+          SHA="7f4e94c4c3a22644d55d161c15c3c0cb4aae2373a83af87e460bb8c0af7058be"
+          curl --fail --location --retry 5 --retry-all-errors --output "$RUNNER_TEMP/llvm-mingw.tar.xz" "$URL"
+          echo "$SHA  $RUNNER_TEMP/llvm-mingw.tar.xz" | sha256sum --check
+          mkdir -p "$RUNNER_TEMP/llvm-mingw"
+          tar -xJf "$RUNNER_TEMP/llvm-mingw.tar.xz" -C "$RUNNER_TEMP/llvm-mingw" --strip-components=1
+          echo "$RUNNER_TEMP/llvm-mingw/bin" >> "$GITHUB_PATH"
+          echo "LLVM_MINGW_ROOT=$RUNNER_TEMP/llvm-mingw" >> "$GITHUB_ENV"
+          x86_64-w64-mingw32-gcc --version
+          test "$(x86_64-w64-mingw32-gcc -dumpmachine)" = "x86_64-w64-windows-gnu"
+
+      - name: Prepare pinned SDL3 and WebP sources
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p .cache/deps/SDL3-3.4.10 .cache/deps/libwebp
+          tar -xzf psxrecomp/third_party/SDL3-3.4.10.tar.gz -C .cache/deps/SDL3-3.4.10 --strip-components=1
+          curl --fail --location --retry 5 --retry-all-errors \
+            -o "$RUNNER_TEMP/libwebp.tar.gz" \
+            "https://codeload.github.com/webmproject/libwebp/tar.gz/4fa21912338357f89e4fd51cf2368325b59e9bd9"
+          echo "923f3382a47a2af185c3240c954cf004428b237bd7317413a95146d01eb4b94b  $RUNNER_TEMP/libwebp.tar.gz" | sha256sum --check
+          tar -xzf "$RUNNER_TEMP/libwebp.tar.gz" -C .cache/deps/libwebp --strip-components=1
+          test -f .cache/deps/SDL3-3.4.10/CMakeLists.txt
+          test -f .cache/deps/libwebp/CMakeLists.txt
+          echo "PSX_SDL3_SOURCE_DIR=$GITHUB_WORKSPACE/.cache/deps/SDL3-3.4.10" >> "$GITHUB_ENV"
+          echo "PSX_LIBWEBP_SOURCE_DIR=$GITHUB_WORKSPACE/.cache/deps/libwebp" >> "$GITHUB_ENV"
+
+      - name: Configure Windows GUI runtime with all requested features
+        shell: bash
+        run: |
+          set -euo pipefail
+          cmake -S . -B build-windows -G Ninja \
+            -DCMAKE_SYSTEM_NAME=Windows \
+            -DCMAKE_BUILD_TYPE=Release \
+            -DCMAKE_EXPORT_COMPILE_COMMANDS=ON \
+            -DCMAKE_C_COMPILER="$LLVM_MINGW_ROOT/bin/x86_64-w64-mingw32-gcc" \
+            -DCMAKE_CXX_COMPILER="$LLVM_MINGW_ROOT/bin/x86_64-w64-mingw32-g++" \
+            -DCMAKE_RC_COMPILER="$LLVM_MINGW_ROOT/bin/x86_64-w64-mingw32-windres" \
+            -DCMAKE_AR="$LLVM_MINGW_ROOT/bin/x86_64-w64-mingw32-ar" \
+            -DCMAKE_RANLIB="$LLVM_MINGW_ROOT/bin/x86_64-w64-mingw32-ranlib" \
+            -DCMAKE_CXX_FLAGS="-include exception" \
+            -DPSXRECOMP_REQUIRE_GAME_C=ON \
+            -DPSXRECOMP_BIOS_STALE_FATAL=ON \
+            -DPSXRECOMP_FORCE_SETUP_HOST=OFF \
+            -DPSXRECOMP_ALLOW_NO_BIOS=OFF \
+            -DPSXRECOMP_BIOS_STEMS=OpenBIOS \
+            -DPSX_RECOMP_UI=ON \
+            -DRECOMP_UI_ENABLE_MODS=ON \
+            -DPSX_REWIND=ON \
+            -DPSX_NETPLAY=OFF \
+            -DPSX_SDL_BACKEND=SDL3 \
+            -DPSX_SDL3_FETCH=ON \
+            -DPSX_STATIC_RUNTIME=ON 2>&1 | tee configure.log
+          grep -q '^PSX_RECOMP_UI:BOOL=ON$' build-windows/CMakeCache.txt
+          grep -q '^RECOMP_UI_ENABLE_MODS:BOOL=ON$' build-windows/CMakeCache.txt
+          grep -q '^PSX_REWIND:BOOL=ON$' build-windows/CMakeCache.txt
+          grep -q 'psxrecomp: rewind snap_ring' configure.log
+          grep -q 'recomp-ui' configure.log
+
+      - name: Build Windows x64 runtime
+        shell: bash
+        run: |
+          set -euo pipefail
+          cmake --build build-windows --target psx-runtime --parallel 2 2>&1 | tee build.log
+
+      - name: Verify PE, PGXP, UI, Rewind, SDL, and bundled mods
+        shell: bash
+        run: |
+          set -euo pipefail
+          EXE="$(find build-windows -type f -name EsVb.exe -print -quit)"
+          test -n "$EXE"
+          file "$EXE"
+          x86_64-w64-mingw32-objdump -f "$EXE" | tee pe-format.txt
+          grep -q 'pei-x86-64' pe-format.txt
+          x86_64-w64-mingw32-objdump -p "$EXE" > pe-imports.txt
+          grep -qi 'OPENGL32.dll' pe-imports.txt
+          if grep -qi 'SDL3.dll' pe-imports.txt; then
+            echo "SDL3 must be statically linked in this package." >&2
+            exit 1
+          fi
+          grep -q 'PSX_PGXP=1' build-windows/compile_commands.json
+          MODS_DIR="$(dirname "$EXE")/mods/bundled"
+          for id in psx.enhancement.internal-resolution psx.enhancement.pgxp psx.feature.rewind; do
+            test -s "$MODS_DIR/$id/1.0.0/manifest.toml"
+          done
+          COUNT="$(find "$MODS_DIR" -type f -name manifest.toml | wc -l)"
+          test "$COUNT" -ge 13
+          printf 'EXE=%s\n' "$EXE" > build-report.txt
+          printf 'EXE_SIZE=%s\n' "$(stat -c %s "$EXE")" >> build-report.txt
+          printf 'EXE_SHA256=%s\n' "$(sha256sum "$EXE" | cut -d' ' -f1)" >> build-report.txt
+          printf 'PE_FORMAT=PE32+ AMD64\n' >> build-report.txt
+          printf 'OPENGL32=linked\nSDL3=static\n' >> build-report.txt
+          printf 'PGXP_COMPILE_DEFINE=PSX_PGXP=1\n' >> build-report.txt
+          printf 'RECOMP_UI=ON\nRECOMP_UI_ENABLE_MODS=ON\nPSX_REWIND=ON\n' >> build-report.txt
+          printf 'MODS_BUNDLED_MANIFESTS=%s\n' "$COUNT" >> build-report.txt
+          printf 'MODS_BUNDLED=%s\n' "$MODS_DIR" >> build-report.txt
+          {
+            echo "## Windows x64 build verification"
+            echo
+            cat build-report.txt
+          } >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Package portable Windows x64 build
+        shell: bash
+        run: |
+          set -euo pipefail
+          EXE="$(find build-windows -type f -name EsVb.exe -print -quit)"
+          OUT="$GITHUB_WORKSPACE/dist/EsVb-Windows-x64"
+          mkdir -p "$OUT/inputs" "$OUT/bios"
+          cp "$EXE" "$OUT/EsVb.exe"
+          cp game.toml "$OUT/game.toml"
+          cp inputs/SLPS_014.65 "$OUT/inputs/SLPS_014.65"
+          cp psxrecomp/bios/openbios.bin "$OUT/bios/openbios.bin"
+          cp psxrecomp/bios/OpenBIOS.LICENSE "$OUT/bios/OpenBIOS.LICENSE"
+          cp -a "$(dirname "$EXE")/mods" "$OUT/mods"
+          for dir in assets licenses; do
+            if [ -d "$(dirname "$EXE")/$dir" ]; then
+              cp -a "$(dirname "$EXE")/$dir" "$OUT/$dir"
+            fi
+          done
+          cat > "$OUT/START_ESVB.bat" <<'BAT'
+          @echo off
+          cd /d "%~dp0"
+          if "%~1"=="" (
+            echo Drag a full CUE file onto this BAT, or pass its path as an argument.
+            set /p DISC=CUE path: 
+          ) else (
+            set "DISC=%~1"
+          )
+          if not defined DISC (
+            echo No disc image was selected.
+            pause
+            exit /b 1
+          )
+          "%~dp0EsVb.exe" --disc "%DISC%"
+          if errorlevel 1 pause
+          BAT
+          cat > "$OUT/README_RU.txt" <<'TXT'
+          Windows x64 build with PGXP, recomp-ui Mods page, local Rewind, OpenGL, and SDL3 Windows input backends.
+          The Mods catalog is installed under mods\bundled. Internal Resolution, PGXP, and Rewind manifests are included.
+          Use START_ESVB.bat with a full sector-accurate CUE/BIN or CHD image. The extracted SLPS_014.65 file is included only as the recompiled program identity; it is not a full disc image.
+          The build has not been run on a physical Windows desktop or tested with a connected gamepad.
+          TXT
+          (cd "$OUT" && zip -qr -9 ../EsVb-Windows-x64.zip .)
+          cp "$EXE" "$GITHUB_WORKSPACE/dist/EsVb.exe"
+          sha256sum "$GITHUB_WORKSPACE/dist/EsVb.exe" "$GITHUB_WORKSPACE/dist/EsVb-Windows-x64.zip" | tee package-sha256.txt
+          cat package-sha256.txt >> build-report.txt
+
+      - name: Upload Windows x64 build and verification logs
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: EsVb-Windows-x64-full
+          path: |
+            dist/EsVb-Windows-x64.zip
+            dist/EsVb.exe
+            build-report.txt
+            configure.log
+            build.log
+            pe-format.txt
+            pe-imports.txt
+            package-sha256.txt
+          if-no-files-found: warn
+          retention-days: 7
