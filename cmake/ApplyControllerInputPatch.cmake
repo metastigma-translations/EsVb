@@ -98,7 +98,7 @@ set(_new_startup [=[
         const PlayerInput& input = g_players[s];
         std::fprintf(stdout,
             "psxrecomp runtime: Player %d source kind=%d GUID=%s preferred_instance=%d "
-            "opened=%s live_instance=%d\\n",
+            "opened=%s live_instance=%d\n",
             s + 1, input.kind, input.guid[0] ? input.guid : "(auto)",
             (int)input.preferred_instance, input.handle ? "yes" : "no",
             (int)input.instance);
