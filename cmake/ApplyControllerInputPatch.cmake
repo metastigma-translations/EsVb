@@ -45,7 +45,21 @@ set(_new_filter [=[    int gamepad_candidates = 0;
                 i, ignored_vid, ignored_pid, ignored_guid_text);
             continue;
         }
-        ++gamepad_candidates;]=])
+        ++gamepad_candidates;
+        SDL_JoystickGUID candidate_guid = SDL_JoystickGetDeviceGUID(i);
+        char candidate_guid_text[40] = {0};
+        SDL_JoystickGetGUIDString(candidate_guid, candidate_guid_text,
+                                  (int)sizeof(candidate_guid_text));
+        const unsigned candidate_vid =
+            (unsigned)candidate_guid.data[4] | ((unsigned)candidate_guid.data[5] << 8);
+        const unsigned candidate_pid =
+            (unsigned)candidate_guid.data[8] | ((unsigned)candidate_guid.data[9] << 8);
+        const SDL_JoystickID candidate_instance = SDL_JoystickGetDeviceInstanceID(i);
+        std::fprintf(stdout,
+            "psxrecomp runtime: SDL GameController candidate index %d instance %d "
+            "(VID:PID=%04x:%04x GUID=%s)\\n",
+            i, (int)candidate_instance, candidate_vid, candidate_pid,
+            candidate_guid_text);]=])
 if(NOT _runtime_source MATCHES "gamepad_candidates")
     string(FIND "${_runtime_source}" "${_old_filter}" _filter_pos)
     if(_filter_pos EQUAL -1)
