@@ -1,0 +1,43 @@
+name: Export pinned framework sources for local build
+
+on:
+  push:
+    branches:
+      - build/export-framework-deps-20261219
+
+permissions:
+  contents: read
+
+jobs:
+  export:
+    runs-on: ubuntu-24.04
+    steps:
+      - name: Checkout project and pinned submodules
+        uses: actions/checkout@v4
+        with:
+          submodules: false
+      - name: Fetch exact pinned source dependencies
+        shell: bash
+        run: |
+          set -euo pipefail
+          git submodule update --init psxrecomp recomp-ui
+          git -C psxrecomp submodule update --init lib/retcomm-rbengine
+          test "$(git -C psxrecomp rev-parse HEAD)" = "b55dd44151ba76cc5c2d8ba8ee32cec34e527300"
+          test "$(git -C recomp-ui rev-parse HEAD)" = "027080943a8df2a54e3162dce42f722389a8aa29"
+          test "$(git -C psxrecomp/lib/retcomm-rbengine rev-parse HEAD)" = "28a2a472986a7d692d0378a22e756b0936413507"
+      - name: Archive the exact UI and Rewind dependency trees
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p export/recomp-ui export/rbengine
+          tar -C recomp-ui --exclude=.git -czf export/recomp-ui/recomp-ui.tar.gz .
+          tar -C psxrecomp/lib/retcomm-rbengine --exclude=.git -czf export/rbengine/rbengine.tar.gz .
+          sha256sum export/recomp-ui/recomp-ui.tar.gz export/rbengine/rbengine.tar.gz | tee export/SHA256SUMS
+          du -h export/recomp-ui/recomp-ui.tar.gz export/rbengine/rbengine.tar.gz
+      - name: Upload source archives as a private Actions artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: pinned-recomp-ui-rbengine-sources
+          path: export/
+          if-no-files-found: error
+          retention-days: 7
