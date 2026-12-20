@@ -7170,3 +7170,12 @@ Build a standalone Windows x64 diagnostic executable against the exact SDL 3.4.1
 - **Open:** which of the five callers of `0x800811E0` supplies selector 1; whether `0x80081854` copies the loaded Resource482 text data into the exact context offset table used by `0x80082F30`; and how record38 becomes the string pointer later counted/allocated.
 - **Next:** inspect call argument setup at `0x800276B4`, `0x80027748`, `0x800278BC`, `0x80027A74`, and `0x8002FB24`; isolate the invocation with A0=1; then trace `0x80081854` copy ranges into the `s7+0xF764` string-set table and follow the selected record38 pointer.
 - Detailed trace added in `docs/RESOURCE482_RECORD38_TEXT_ALLOCATION_TRACE_2026-12-20.md`, commit `5412125e373f592475ba49229789c90916bd7022`. No code patch or game binary change.
+
+## 2026-12-20 — Main-EXE row-0 selector links the initializer to Resource482
+
+- Main EXE table VA `0x8005BB84` (file offset `0x4C384`) is indexed as 7-byte rows using the value at `s0+8`. Row 0 bytes are `00 FF FF 00 00 FF 01`.
+- At main-EXE `0x80027A74`, column 6 is loaded into A0 and passed to Resource0 `0x800811E0` when not `0xFF`. For row 0, that selector is **1**.
+- Selector 1 maps through Resource0 `0x8008EF64` to resource ID 482, and mode byte `0x8008F065 = 1` routes it through `0x800148FC`.
+- **Confirmed chain:** `0x8005BB84[row0][col6] = 1 → 0x80027A74 → 0x800811E0(1) → 0x8008173C → Resource482 → LZSS loader`.
+- **Still Open:** whether the user's actual in-game scene is using row 0; how `0x80081854` copies the nested segment and its pointer table into the working context; and which exact runtime path resolves record38 into the pointer passed to the renderer.
+- **Next:** trace `0x80081854` copies and parser expectations against Resource482's actual nested LE16 pointer table; inspect the caller context/row selection; then identify record38's renderer path and buffer owner. Technical trace commit: `622d4d5a93735cdd90787409020e19a66bed22d8`.
