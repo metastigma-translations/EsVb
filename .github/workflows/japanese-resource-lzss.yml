@@ -13,6 +13,8 @@ on:
       - "tools/epica/tests/test_epica_texture_tool.py"
       - "tools/epica/unpack_resource_lzss.py"
       - "tools/epica/tests/test_inner_resource_lzss.py"
+      - "tools/epica/resource0_text_ring.py"
+      - "tools/epica/tests/test_resource0_text_ring.py"
       - "tools/japanese/dump_lzss_dialogue.py"
       - "tools/japanese/lzss_nested_text.py"
       - "tools/japanese/patch_ascii_compat.py"
