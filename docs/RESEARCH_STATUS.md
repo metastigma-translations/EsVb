@@ -7198,3 +7198,12 @@ Build a standalone Windows x64 diagnostic executable against the exact SDL 3.4.1
 - **Open:** the consumer of that stored pointer, actual pointer/count/renderer call values, buffer owner/capacity, and why the visible «Кам» prefix is overwritten/hidden.
 - **Next:** xref the per-context record and child descriptors to the frame/update consumer; then determine where text is parsed into glyph packets and the effective capacity. No fix is applied.
 - Detailed trace: `docs/RESOURCE482_RECORD38_TEXT_ALLOCATION_TRACE_2026-12-20.md`, commit `5ff8d71ca4d0e1029a6fa3ddff0020f346d4bfe2`.
+
+## 2026-12-20 — Resource0 EA80/EA98 descriptor allocation: confirmed 54-slot ranges
+
+- `0x80081EBC` initializes the parent child-slot allocator. Resource0 initializer `0x8008085C..0x80080884` allocates the EA80 descriptor family with main-EXE `0x8001FE88(A0=54)`; `0x8008091C..0x80080934` allocates EA98 with a separate A0=54 range.
+- Allocator `0x8001FE88` stores A0 in child-slot record `+6`, uses parent `+0x16` as the start cursor, advances it by A0, and returns a child index. The child record stride is 64 bytes.
+- Parser `0x800201D4` uses descriptor `+8` to select the 64-byte slot, initializes its cursor from slot `+2`, and bounds/wraps against slot `+6`. Therefore the EA80/EA98 descriptors allocated by this initializer have **54 glyph-packet slots each**.
+- Resource0 tail `0x8007DA00) calls `0x800201D4` for EA80/EAB0 descriptors; `0x800870F8` stores the record38 raw pointer into the EA80 descriptor selected by its selector/mapping logic. This makes the EA80 path relevant, but exact live EAE0/EAE2 indices remain Open.
+- **Do not call 54 the root cause yet:** conditional Russian count 51 is below 54. Actual importer bytes, initial cursor values, additional glyph work, parallel descriptor writes, and runtime state selection still need proof. No capacity patch was made.
+- Detailed trace: `docs/RESOURCE482_RECORD38_TEXT_ALLOCATION_TRACE_2026-12-20.md`, commit `2b6f069343de7302c6eee39eccfc6636baaa33d3`.
