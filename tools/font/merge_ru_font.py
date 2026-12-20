@@ -27,7 +27,7 @@ EVENT120_DIALOGUE_RING_FIRST_CALL_OFFSET = 0x26A5C
 EVENT120_DIALOGUE_RING_SECOND_CAP_OFFSET = 0x26AD0
 EVENT120_DIALOGUE_RING_SECOND_CALL_OFFSET = 0x26AE4
 EVENT120_DIALOGUE_RING_CAP_OLD = bytes.fromhex("46000424")
-EVENT120_DIALOGUE_RING_CAP_NEW = bytes.fromhex("80000424")
+EVENT120_DIALOGUE_RING_CAP_NEW = bytes.fromhex("a0000424")
 EVENT120_DIALOGUE_RING_SECOND_CAP = bytes.fromhex("46000424")
 EVENT120_DIALOGUE_RING_ALLOCATOR_CALL = bytes.fromhex("a27f000c")
 
@@ -313,7 +313,7 @@ def build_parser() -> argparse.ArgumentParser:
     )
     verify.add_argument(
         "--event120-dialogue-ring-128", action="store_true",
-        help="allow only the verified first Event120 ring capacity change from 70 to 128",
+        help="allow only the verified first Event120 ring capacity change from 70 to 160",
     )
     verify.set_defaults(func=lambda a: verify_packed(
         Path(a.workdir), Path(a.checkdir), Path(a.container),
