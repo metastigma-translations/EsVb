@@ -11592,3 +11592,16 @@ A direct indexed byte check confirms command start `0x22D` / absolute decoded pa
   - package validator correctly requires zero Event120 references in workflow_two_bat.py, but the build completion banner itself mentioned the removed subsystem; the banner now says only that no Resource1 capacity patch is applied.
   - test_resource0_text_ring.py initially added its own test directory to sys.path, so the top-level resource0_text_ring module was not found on GitHub Actions. The path now points to tools/epica, matching the test package layout.
 - Re-run both Windows/Linux tests and the Resource0-only build-kit package validator before issuing the 128-slot artifact.
+
+
+## 2026-12-20 — Resource0 128-packet story-dialogue build kit verified
+
+- Implementation commit: `afa901ab3fca288dc4a4b5b39d95713eba5f0451`; CI integration correction: `bc5fc62cf16ac2e623e054a9e7b11f10226b8097`.
+- Packaging run `50644928129`: **PASS**. Artifact ID `17374055812`, `EsVb_RU_FULL_BUILD_KIT_128_POOLFIX.zip`, size 261,942 bytes, SHA-256 `163f457f9b83a42e3b070fdcfc466f577b5757a4a20b87f3e992a5eccc1ad982`.
+- Archive inspection: ZIP integrity PASS; 60 files; exactly two root BAT entry points; no Event120 patcher/docs/files and no Event120 reference in packaged `workflow_two_bat.py`; 128-slot Resource0 patcher, 128-slot technical note and the normal build/verify stages present.
+- CI test run `50644928030`: **PASS** on Ubuntu and Windows, Python 3.11. EPICA/LZSS tests, Japanese dialogue dumper, Cyrillic codec and nested insertion pipeline all passed. Fourteen Resource0 patcher tests are included in EPICA test discovery.
+- The exact patcher extracted from the downloaded ZIP was run against a fresh original EPICA unpack. It patched six ring sites to 128 and backing pools to 513/513/257; independent verify PASS.
+- The exact packaged patcher was used for a complete original EPICA pack/self-test/unpack. All 702 resources recovered; 73 external and 192 internal LZSS resources decoded. Resource0 changed at exactly 12 intended byte positions and round-tripped identically after unpack. Resource1 and Resource482 remained byte-identical to their original decoded payloads.
+- Resource0 patched payload SHA-256: `67b865c8f9df107b77e62cd5fc8d89306a5fed2090a8a5b8e8da5b5a92c95f47`. Rebuilt EPICA SHA-256: `b365423a872afd0551eec53a9460b4adaa43fbe7b7726ccea8a408dc7713f243` (46,120,960 bytes).
+- Story seed analysis that motivated 128: bank 0482 max 91 packets (8 records >64), 0483 max 90 (4 >64); 12/61 combined story records exceed 64. 128 leaves at least 37 packets above the current measured maximum. Allocator masks capacity to 8 bits, so 256 is not valid.
+- **Gameplay gate remains OPEN:** the 128-slot package has not yet been tested in-game. Next test should use long story dialogue in 0482 and 0483, check that the full line renders, and then check the next dialogue message. Battlefield/Event120 behavior is not modified.

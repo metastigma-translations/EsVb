@@ -7342,3 +7342,13 @@ Build a standalone Windows x64 diagnostic executable against the exact SDL 3.4.1
   - package validator correctly requires zero Event120 references in workflow_two_bat.py, but the build completion banner itself mentioned the removed subsystem; the banner now says only that no Resource1 capacity patch is applied.
   - test_resource0_text_ring.py initially added its own test directory to sys.path, so the top-level resource0_text_ring module was not found on GitHub Actions. The path now points to tools/epica, matching the test package layout.
 - Re-run both Windows/Linux tests and the Resource0-only build-kit package validator before issuing the 128-slot artifact.
+
+
+## 2026-12-20 — Resource0 story-dialogue 128-slot kit: CI and exact-package EPICA round-trip PASS
+
+- Current implementation commit `afa901ab3fca288dc4a4b5b39d95713eba5f0451`; CI correction commit `bc5fc62cf16ac2e623e054a9e7b11f10226b8097`.
+- Package CI `50644928129`: PASS. Artifact `EsVb_RU_FULL_BUILD_KIT_128_POOLFIX.zip`, ID `17374055812`, 261,942 bytes, SHA-256 `163f457f9b83a42e3b070fdcfc466f577b5757a4a20b87f3e992a5eccc1ad982`.
+- Japanese/EPICA test CI `50644928030`: Windows and Ubuntu PASS, Python 3.11. Fourteen Resource0 patcher tests are included in EPICA test discovery.
+- Exact downloaded package patcher verified on original EPICA. Six rings = 128; pools = 513/513/257; exact 12-byte-offset footprint; Resource1 and Resource482 unchanged.
+- Complete EPICA pack/self-test/unpack: 702 resources, 73 external LZSS, 192 internal LZSS. Rebuilt container SHA-256 `b365423a872afd0551eec53a9460b4adaa43fbe7b7726ccea8a408dc7713f243`.
+- Gameplay test of long 0482/0483 story entries remains OPEN. This package is a build kit, not a prebuilt translated game.
