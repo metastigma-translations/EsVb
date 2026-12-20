@@ -47,7 +47,7 @@ def validate_unchanged_text_dump(dump: dict[str, Any], original: bytes,
             if record.get(field) != source_record.get(field):
                 raise ValueError(f"record {index}: immutable field {field} was edited")
         if kind == "event" and source_record.get("status") == "editable":
-            EVENT_TEXT_COMPAT_MARKER
+            # EPICA Event text compatibility: preserve original bytes and migrate legacy text edits.
             # The original CP932 bytes (raw_hex/raw_text_hex) are the identity.
             # Older user-edited dumps sometimes replace the decoded display
             # field "text" instead of adding "translation". Accept that legacy
