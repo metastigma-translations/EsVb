@@ -2,7 +2,7 @@
 
 ## Baseline and scope
 
-Rechecked the repository after the tools re-upload. Baseline: `main` HEAD `17529f368e1ebd3a40af53e1c95c895872e1c515` (commit message: `Add files via upload`). This is a source/documentation audit only. No executable, EPICA resource, font, translation, or tool code was changed.
+Rechecked the repository after the tools re-upload. Pre-cleanup baseline: `main` HEAD `6eb3b55ff9c4b5efef74750655b3a74c30fcd6ca`. The confirmed glyph ownership analysis below is retained; the obsolete Event120 build integration and its false success claims have since been removed from the current build path.
 
 The exact glyph-write chain is already reconstructed in [RESOURCE120_GLYPH_PIPELINE_REVIEW_2026-12-18.md](RESOURCE120_GLYPH_PIPELINE_REVIEW_2026-12-18.md), especially its consolidated state and the instruction-level record/atlas mapping at lines 2388–2497. This note records the current conclusion and corrects the implementation/tooling status against the re-uploaded `main`.
 
@@ -53,16 +53,18 @@ Keep these as separate mechanisms:
 - possible dirty-list overrun on an unflushed call sequence: a distinct risk, not the confirmed explanation for the visible row loss;
 - 70-entry child packet-ring reuse: the confirmed mechanism that replaces the old glyph's position and atlas image in the tested Event120 path.
 
-## Current `main` tooling audit
+## Obsolete Event120 build wiring removed
 
-The current files do not match the previous “160-slot fix is integrated” handoff claim:
+The pre-cleanup `main` tree at `6eb3b55ff9c4b5efef74750655b3a74c30fcd6ca` had a workflow/tool mismatch:
 
-- `tools/epica/epica_tool.py` at blob `ee5f7f752fa18e9e6101ee3c1297618e1ff283d7` contains no `event120` pack flags or `verify-event120-*` commands.
-- The current recursive tree contains no Event120 patch module; the only path matching `event120` is `tools/epica/tests/test_event120_atomic_scroll.py`.
-- That test imports `patch_event120_atomic_scroll`, but the imported module is absent from the current tree.
-- In contrast, `workflow_two_bat.py` at blob `5a7501496d3fdd45932221b24cc18bc364c34a51` still calls `epica_tool.py pack` with `--event120-atomic-scroll` and `--event120-dialogue-ring-160`, then calls the two `verify-event120-*` commands (lines 455–470), and its report still claims a 160-entry first row. Static source inspection therefore shows a stale workflow/tool mismatch; no successful build using this current combination is established.
+- `epica_tool.py pack` supported only its ordinary `--base` / `--force` options; it did not implement either Event120 flag or the `verify-event120-*` commands.
+- `merge_ru_font.py verify-packed` accepted only `--workdir`, `--checkdir` and `--container`.
+- `workflow_two_bat.py` nevertheless passed `--event120-atomic-scroll` and `--event120-dialogue-ring-160`, called the nonexistent verifiers, and wrote unsupported PASS/capacity claims into the build report.
+- `test_event120_atomic_scroll.py` imported a patcher module absent from the tree. The standalone document `RESOURCE120_VISIBLE_WINDOW_RING_FIX_2026-12-20.md` incorrectly presented a 160-slot capacity change as completed retention behavior.
 
-Do not use the historical “160-slot visible-window ring fix” note as evidence that the current `main` can apply that patch. Even in the older pipeline it was only a capacity increase, not a row-shift/retention implementation.
+The cleanup removes those calls, report fields, orphan test and false-fix document. The build workflow now performs the supported plain EPICA pack, `selftest`, full unpack and `merge_ru_font.py verify-packed` comparison. No packet-capacity or scroll-cadence patch is part of the ordinary build.
+
+This is a tooling cleanup, not a gameplay fix. The 70-packet cursor-overwrite mechanism remains the confirmed static explanation for glyph replacement; visible-row packet retention/recycling is still unimplemented and requires a real in-game test.
 
 ## The open text-extraction PR and existing editor tool
 

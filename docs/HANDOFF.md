@@ -121,7 +121,6 @@ References: PSX Wiki, CD-ROM disc format (subheader/submode/coding information):
 
 References: PsyQ Run-Time Library Reference, `CdReady` and `CdReadyCallback` definitions: https://psx.arthus.net/sdk/Psy-Q/DOCS/LibRef47.pdf#page=705 and https://psx.arthus.net/sdk/Psy-Q/DOCS/LibRef47.pdf#page=706 ; PsyQ Run-Time Library Overview, sector-buffer status and `CdGetSector` timing: https://psx.arthus.net/sdk/Psy-Q/DOCS/LibOver47.pdf#page=185 ; PSX Wiki, [CD/Streaming Library](https://psx.wiki/sdk/psy-q/libcd/).
 
-
 ### Static-reference status of the 57-entry range reader
 
 - `0x800212D0` is the only direct caller currently found for `0x80014438`; the call is at `0x80021338`.
@@ -154,7 +153,6 @@ The functions around `0x80040F14` are a match for the PsyQ `libcd` streaming rin
 
 References: PsyQ Run-Time Library Reference, `StFreeRing` (10-47), `StGetNext` (10-49), `StSetRing` (10-56), `StSetStream` (10-57): https://psx.arthus.net/sdk/Psy-Q/DOCS/LibRef47.pdf#page=715 ; https://psx.arthus.net/sdk/Psy-Q/DOCS/LibRef47.pdf#page=717 ; https://psx.arthus.net/sdk/Psy-Q/DOCS/LibRef47.pdf#page=724 ; https://psx.arthus.net/sdk/Psy-Q/DOCS/LibRef47.pdf#page=725 . Run-Time Library Overview, ring layout and Form-1-only limitation: https://psx.arthus.net/sdk/Psy-Q/DOCS/Devrefs/Libovr.pdf#page=195 and #page=196.
 
-
 ### Active audio-subsystem initialization: 4×4 record grid
 
 - `0x80013B58` has two direct callers in the executable: `0x80012B84` and `0x80012D18`. Both call it with `$a0=2`, `$a1=4`, `$a2=4` (the third argument is supplied in the JAL delay slot). These are active startup/reinitialization paths, not merely an unreferenced library helper.
@@ -176,10 +174,6 @@ References: PsyQ Run-Time Library Reference, `StFreeRing` (10-47), `StGetNext` (
 - The saved event descriptor at `0x80063170` is opened inline in `0x8004D9EC` with BIOS `OpenEvent` class `0xF0000009`, spec `0x20`, mode `0x2000`, callback null. The observed caller chain is `0x80013B58` → `0x800449F4` → `0x80044A04` → `0x8004D8E4` → `0x8004D904` → `0x8004D944` → `0x8004D9EC`. The direct callers of `0x80013B58` have not yet been exhaustively resolved.
 - The per-chunk stub at `0x8004FDE4` sets BIOS B-function number `0x0A` in the `jr $t2` delay slot; this is `WaitEvent`, not `CloseEvent`. `0x8004FC44` calls it with the descriptor at `0x80063170` on the chunk path, so the transfer loop waits on the previously opened SPU interrupt event.
 - Boundary: the SPU transfer path is active and has direct code callers, but no direct caller/data-flow edge has yet connected `0x8004FC44`, `0x80063658`, or `0x8004E028` to the CD-XA `CdReady`/sector-ring path or to any of the seven resource-ID-4 ranges. It is not yet established as XA ADPCM playback.
-
-
-
-
 
 #### Secondary indirect-command dispatcher checked; no proven route to the upload flag
 
@@ -223,7 +217,6 @@ References: PsyQ Run-Time Library Reference, `StFreeRing` (10-47), `StGetNext` (
 - The eight events opened by `0x80052BC0` are memory-card events: four `0xF4000001` specs (`0x0004`, `0x8000`, `0x0100`, `0x2000`) and four `0xF0000011` specs with the same values. Their handlers at `0x80052AE4`–`0x80052B70` set memory-card completion/error flags at `0x8007BD68`–`0x8007BD84`. They are unrelated to CD-XA sector-ready processing.
 - Boundary: the SPU IRQ/RAM-transfer code is a separate path. No instruction-level link has yet connected it to the XA extent-ring consumer or established XA ADPCM decode output.
 
-
 ### `0x8003E4C0` is the CD-ROM hardware IRQ dispatcher, not an XA subheader parser
 
 - The four global register pointers are literal initialized data in the executable: `0x80061C24 = 0x1F801800`, `0x80061C28 = 0x1F801801`, `0x80061C2C = 0x1F801802`, and `0x80061C30 = 0x1F801803`. These are the four byte-wide CD-ROM I/O registers, selected through the PS1 CD-ROM register bank.
@@ -247,7 +240,6 @@ References: PsyQ Run-Time Library Reference, `StFreeRing` (10-47), `StGetNext` (
 - The exact active code path that reads the 4-byte XA subheader from each 2,352-byte sector and routes Form-2 audio sectors remains open. The next search must focus on sector-buffer consumers and their actual payload pointers, not this IRQ cause parser.
 
 References: PsyQ Run-Time Library Overview, normal subsystem status codes (`CdlDataReady=1`, `CdlComplete=2`, `CdlAcknowledge=3`, `CdlDataEnd=4`, `CdlDiskError=5`): https://psx.arthus.net/sdk/Psy-Q/DOCS/LibOver47.pdf#page=199 ; PSX Wiki, [CD-ROM Registers](https://psx.wiki/hardware/cd-rom/registers/) (INT0–INT5 cause mapping).
-
 
 ### INTR interface gate behind the channel-3 data-callback registration
 
@@ -340,7 +332,6 @@ References: PSX Wiki, CD-ROM disc format (subheader/submode/coding information):
 
 References: PsyQ Run-Time Library Reference, `CdReady` and `CdReadyCallback` definitions: https://psx.arthus.net/sdk/Psy-Q/DOCS/LibRef47.pdf#page=705 and https://psx.arthus.net/sdk/Psy-Q/DOCS/LibRef47.pdf#page=706 ; PsyQ Run-Time Library Overview, sector-buffer status and `CdGetSector` timing: https://psx.arthus.net/sdk/Psy-Q/DOCS/LibOver47.pdf#page=185 ; PSX Wiki, [CD/Streaming Library](https://psx.wiki/sdk/psy-q/libcd/).
 
-
 ### Static-reference status of the 57-entry range reader
 
 - `0x800212D0` is the only direct caller currently found for `0x80014438`; the call is at `0x80021338`.
@@ -373,7 +364,6 @@ The functions around `0x80040F14` are a match for the PsyQ `libcd` streaming rin
 
 References: PsyQ Run-Time Library Reference, `StFreeRing` (10-47), `StGetNext` (10-49), `StSetRing` (10-56), `StSetStream` (10-57): https://psx.arthus.net/sdk/Psy-Q/DOCS/LibRef47.pdf#page=715 ; https://psx.arthus.net/sdk/Psy-Q/DOCS/LibRef47.pdf#page=717 ; https://psx.arthus.net/sdk/Psy-Q/DOCS/LibRef47.pdf#page=724 ; https://psx.arthus.net/sdk/Psy-Q/DOCS/LibRef47.pdf#page=725 . Run-Time Library Overview, ring layout and Form-1-only limitation: https://psx.arthus.net/sdk/Psy-Q/DOCS/Devrefs/Libovr.pdf#page=195 and #page=196.
 
-
 ### Active audio-subsystem initialization: 4×4 record grid
 
 - `0x80013B58` has two direct callers in the executable: `0x80012B84` and `0x80012D18`. Both call it with `$a0=2`, `$a1=4`, `$a2=4` (the third argument is supplied in the JAL delay slot). These are active startup/reinitialization paths, not merely an unreferenced library helper.
@@ -395,10 +385,6 @@ References: PsyQ Run-Time Library Reference, `StFreeRing` (10-47), `StGetNext` (
 - The saved event descriptor at `0x80063170` is opened inline in `0x8004D9EC` with BIOS `OpenEvent` class `0xF0000009`, spec `0x20`, mode `0x2000`, callback null. The observed caller chain is `0x80013B58` → `0x800449F4` → `0x80044A04` → `0x8004D8E4` → `0x8004D904` → `0x8004D944` → `0x8004D9EC`. The direct callers of `0x80013B58` have not yet been exhaustively resolved.
 - The per-chunk stub at `0x8004FDE4` sets BIOS B-function number `0x0A` in the `jr $t2` delay slot; this is `WaitEvent`, not `CloseEvent`. `0x8004FC44` calls it with the descriptor at `0x80063170` on the chunk path, so the transfer loop waits on the previously opened SPU interrupt event.
 - Boundary: the SPU transfer path is active and has direct code callers, but no direct caller/data-flow edge has yet connected `0x8004FC44`, `0x80063658`, or `0x8004E028` to the CD-XA `CdReady`/sector-ring path or to any of the seven resource-ID-4 ranges. It is not yet established as XA ADPCM playback.
-
-
-
-
 
 #### Secondary indirect-command dispatcher checked; no proven route to the upload flag
 
@@ -441,7 +427,6 @@ References: PsyQ Run-Time Library Reference, `StFreeRing` (10-47), `StGetNext` (
 - `0x8004FC44` uses the saved descriptor with BIOS B(0Ah) `WaitEvent` while transferring data in chunks no larger than `0x400` bytes. The call goes through stub `0x8004FDE4`: `addiu $t2,$zero,0xB0; jr $t2; addiu $t1,$zero,0x0A` (the delay-slot instruction supplies BIOS function number `0x0A`).
 - The eight events opened by `0x80052BC0` are memory-card events: four `0xF4000001` specs (`0x0004`, `0x8000`, `0x0100`, `0x2000`) and four `0xF0000011` specs with the same values. Their handlers at `0x80052AE4`–`0x80052B70` set memory-card completion/error flags at `0x8007BD68`–`0x8007BD84`. They are unrelated to CD-XA sector-ready processing.
 - Boundary: the SPU IRQ/RAM-transfer code is a separate path. No instruction-level link has yet connected it to the XA extent-ring consumer or established XA ADPCM decode output.
-
 
 ### `0x8003E4C0` is the CD-ROM hardware IRQ dispatcher, not an XA subheader parser
 
@@ -486,8 +471,6 @@ Reference: PsyQ Run-Time Library Reference, `CdDataCallback`: https://psx.arthus
 - The mode byte is taken from `$a0 & 0xFF`; additional input flag tests (`0x100` and `0x20`) control state around the callback registration. The exact bit semantics and corresponding `CdlSetmode` bit interpretation remain open.
 - `CdlSetfilter` (`0x0D`) is confirmed in the `0x80013F88` state machine at `0x80014014`; see the section below for its exact parameter bytes and caller-supplied filter channel.
 
-
-
 #### CD range-service state table recovered from the executable header
 
 - `0x80013F88` loads the current state from `0x80063AE4`, verifies it is below 27, computes `0x8001002C + state*4`, reads the handler address, and jumps to it with `jr`. This is a true function-pointer state dispatch.
@@ -518,8 +501,6 @@ Reference: PsyQ Run-Time Library Reference, `CdDataCallback`: https://psx.arthus
 
 - This table establishes that `CdlSetfilter` is state 2 and that the filter command is part of the same 27-state sector-range control machine that later issues `CdlReadS`. The exact PsyQ names for command IDs `0x10`, `0x15`, `0x0B`, and `0x09` are deliberately left unassigned here.
 - The base PS-X EXE has no direct call sites for the state-machine setup helpers. This is superseded for the whole supplied program by direct calls in raw code-bearing resource overlays: seven `JAL 0x800212D0` sites and eight `JAL 0x8001433C` sites in resources 0–3. The range callback is registered through `0x80012F1C`; see the fixed-base overlay and selector-manifest checkpoints.
-
-
 
 ### Active CD-audio input / SPU initialization during subsystem startup
 
@@ -566,7 +547,6 @@ References: PSX Wiki, [XA Audio](https://psx.wiki/hardware/cd-rom/xa-audio/) (fi
 - **Base-EXE-only boundary (superseded):** the boot executable has no direct call to `0x8001433C`; raw code overlays 0–3 contain eight direct calls to it and seven direct calls to selector `0x800212D0`. The Setfilter/ReadS sequence is therefore referenced by game overlay code; dynamic event activation still needs mapping.
 - This state-machine `CdlReadS` branch is separate from the `CdlReadS` setup sequence inside `0x80040E90`. That other function also has no confirmed caller and its channel-3 callback registration is gated by the statically zero INTR method slot at `0x80062E88`. Do not merge the two paths into one active audio pipeline without a demonstrated caller.
 - `CdlSetfilter` is compatible with the XA sidecar's file-number convention (the sidecar sectors use file number 1); however, because the state machine's runtime reachability and caller-selected channel are unresolved, this does not yet prove that any specific XA audio channel (0–7) is selected during playback.
-
 
 ### CD-ROM XA audio is routed through SPU CD input (SPUCNT bit 0)
 
@@ -615,7 +595,6 @@ Expanded resource ID 6 header:
 - Resource 5 has 1,470 primary glyphs; resource 6 has 550.
 - Resource 5 also has a secondary map at `0xCE7C` and glyph data at `0xD27C`: 512 map entries, 199 distinct glyph IDs. The 2 trailing bytes at the end of that section remain unexplained.
 - Both observed text-renderer descriptor initializers set descriptor `+0x20=0`, so their primary map path is selected.
-
 
 ### Resource ID 6 / `W_FONT`: confirmed Resource-1 glyph cache and atlas upload path
 
@@ -1209,7 +1188,6 @@ Stop-path checkpoint commits: `docs/HANDOFF.md` — `8d941a5d6b95803f35cd302edb3
 
 Keep README, commit messages, issue titles, and research notes generic. Do not add the original product name, publisher, disc serial, cover art, copyrighted media, or the original media basename.
 
-
 ## 2026-12-09 checkpoint: dynamic XA selector call arguments traced
 
 ### Confirmed
@@ -1238,7 +1216,6 @@ Keep README, commit messages, issue titles, and research notes generic. Do not a
 
 - Preceding handoff checkpoint commit: 55a9a349bc47cbecc75059c4d35a99549d5f4206.
 - Verified base before this bookkeeping commit: main HEAD 55a9a349bc47cbecc75059c4d35a99549d5f4206.
-
 
 ## 2026-12-09 checkpoint: command-record buffer address formulas recovered
 
@@ -1290,7 +1267,6 @@ Keep README, commit messages, issue titles, and research notes generic. Do not a
 - Pre-bookkeeping handoff checkpoint commit: f362ff444f31d3fa24ec1d5d42ec62d130720f94.
 - The preceding manifest and status commits are `0db0848afeb6d77eddae5152bb30b9e5be849f35` and `9eac60c157e44bca45017430ed3cdadc137478de`.
 
-
 ## 2026-12-09 checkpoint: resource-3 command-stream population path confirmed
 
 ### Confirmed — pool selection and storage
@@ -1330,7 +1306,6 @@ Keep README, commit messages, issue titles, and research notes generic. Do not a
 - Pre-bookkeeping handoff checkpoint commit: a07b66935e2cacdc6878718da32c362d3caa2c9d.
 - The immediately preceding evidence commits are manifest `37df96fd2f0f00acc6f35b9e2d086ea8111fc3bd` and status `390b14678161f5ba1d2e6a8fb2ab47d544ccc277`.
 
-
 ## 2026-12-09 checkpoint: resource-1 command-table pointer writer not yet found
 
 ### Confirmed — setup descriptor and object initialization
@@ -1363,7 +1338,6 @@ Keep README, commit messages, issue titles, and research notes generic. Do not a
 
 - Pre-bookkeeping handoff checkpoint commit: 433e42469fa4ed17114c4fa7730052103f4c9f9c.
 - Corresponding evidence commits: manifest `28afc96dcc953d214c133dcd14853d830d3acb3f`, status `4c84e8f7fc03a8bf06bbf833dfdd8490c9859c6d`.
-
 
 ## 2026-12-09 checkpoint: resource-1 command-table pointer writer resolved
 
@@ -1401,7 +1375,6 @@ Keep README, commit messages, issue titles, and research notes generic. Do not a
 - Pre-bookkeeping handoff checkpoint commit: c169149d00ec39d07e664446c391ed7d20bf0712.
 - Pointer-alias evidence commits: manifest `0b02fe0a9c3e9ae6b67114c0f0c82f833b090e62`; status `b82ef2ceb4f332a0e209933fcb134cf4924ec436`.
 
-
 ## 2026-12-09 handoff: resource-1 command roots and CD decompression chain
 
 ### Verified correction
@@ -1422,7 +1395,6 @@ Trace the writer of state-relative table root `*(0x80066628)+0x53FB4`, then reco
 
 Detailed instruction addresses and data flow are in `docs/XA_SELECTOR_MANIFEST.md`.
 
-
 ## 2026-12-09 handoff correction: first root producer found
 
 Do not resume by chasing incoming `$a1` at `0x8001B5DC`: it is overwritten inside `0x80017098`. The real producer/loader registration is now traced:
@@ -1436,7 +1408,6 @@ Do not resume by chasing incoming `$a1` at `0x8001B5DC`: it is overwritten insid
 **Important correction:** `0x80040C90(4,0x80063AF8,0x80)` does not prove a 128-byte read. `0x80040C90` stores `a2` as control flags and examines bits `0x30`; the earlier claim that this means a 128-byte / 16-entry table is withdrawn. Keep the actual extent and source-read contract of `0x80063AF8` open. The mapping at `0x80053868` contains early resource indices up to `0x163`, but a full reachable-domain analysis is still needed.
 
 Next: determine the exact table source/extent, then map actual code-byte values to resource indices and inspect the corresponding command payloads. Do not repeat the already closed `object+0x11B0` writer analysis.
-
 
 ## 2026-12-09 handoff: exact EPICA directory read and PSXRecomp tooling comparison
 
@@ -1458,7 +1429,6 @@ The separate public PS1 recompilation example was inspected at project and frame
 
 Trace the runtime code byte feeding the 46-halfword primary map back to object creation/initialization and establish which map rows are reachable. Then dump one confirmed selected resource pair and decode its actual 32-byte command blocks. Do not repeat the resolved EPICA directory preload, `object+0x11B0` alias writer, or resource-3 copy loop.
 
-
 ## 2026-12-09 handoff: static object descriptors now supply 34 observed map codes
 
 The map-size question is resolved: the former 92-entry description was two adjacent independent maps, each 46 halfwords.
@@ -1472,7 +1442,6 @@ The map-size question is resolved: the former 92-entry description was two adjac
 
 Next: trace optional-list producer and enumerate its codes; then decode the command blocks in one pair (starting with a main-array pair such as `0x0127/0x0128`) and join command byte 27 to XA selector IDs.
 
-
 ## 2026-12-09 handoff correction: LZSS ring indices wrap on every byte
 
 The earlier "read-index wrap/boundary" item is closed. Initialization `0x80015388` zeroes the 1 KiB dictionary, sets write cursor 958 and clears the persistent decoder globals. Back-reference source cursor is masked per byte by `andi $t1,$t1,0x3FF` at `0x80015500`, inside the copy loop; destination cursor likewise masks at `0x80015514`. Flags are LSB-first, 0 literal / 1 reference. Decoder cursors/state persist across consecutive input chunks.
@@ -1483,7 +1452,6 @@ Validated local output:
 - selected pair `0x127/0x128`: `0x39C6E` / `0x6E86A` expanded bytes. Their internal structure and event meaning remain open.
 
 Next: inspect the decoded `0x127/0x128` block schema and trace the separate optional-object pointer list passed to `0x80019B80 → 0x80017530`. Do not repeat the dictionary-boundary analysis.
-
 
 ## 2026-12-09 handoff correction: type-2 resources are raw sector copies
 
@@ -1499,7 +1467,6 @@ The LZSS per-byte wrap finding remains correct for type-3 resources (e.g. startu
 
 Next: inspect raw pair `0x127/0x128` internal structure and enumerate optional-object pointer entries from `sp+0x11C`; then join interpreter command byte 27 to XA selectors.
 
-
 ## 2026-12-09 handoff: optional-list producer established; raw pair schema sample
 
 The optional-object pointer list is constructed at EXE `0x80029050`, not loaded from an unlocated global table:
@@ -1514,7 +1481,6 @@ Raw companion structure example: resource `0x128` (for map code byte `0x0F`) beg
 
 Next: enumerate optional-pointer code bytes and map the 30 record descriptors/sub-blocks to their actual consumers. Keep type-2 raw copy separate from type-3 LZSS.
 
-
 ## 2026-12-09 handoff: first concrete command-record → XA selector mapping
 
 Use resource `0x128` from the raw code-byte pair `0x0F → 0x127/0x128`:
@@ -1526,7 +1492,6 @@ Use resource `0x128` from the raw code-byte pair `0x0F → 0x127/0x128`:
 
 Next: trace which command handlers choose those table block indices and map the remaining opcode types. Keep semantic event labels unknown; this proves selector/range use, not track names.
 
-
 ## 2026-12-09 handoff: common command-table schema and all-static-pair XA census
 
 The scan now covers all 34 distinct raw companion resources `n+1` selected by the 34 main-list code bytes. Every one has the same 64-entry word-offset block table and bounded 32-byte command-record layout. Across them are 16,777 records; 272 opcode-3 records map to 11 XA selector IDs: `0,3,14,15,30,32,33,41,44,48,50`. The two code bytes `0x0C` and `0x2C` have no opcode-3 record in their static 64 blocks.
@@ -1534,7 +1499,6 @@ The scan now covers all 34 distinct raw companion resources `n+1` selected by th
 See `docs/XA_SELECTOR_MANIFEST.md` for the full 34-row cross-reference, selector frequency counts, channels and sidecar-sector intervals.
 
 Block selection is runtime: `0x8006F338(a0=slot,a1=block_id)` stores `a1` into object `+0x148A` at `0x8006F438`; `0x8006F53C` later reads that selector. Next trace the per-object block-index table pointers `+0x14D8/+0x14DC`, then enumerate optional-object code bytes. Do not equate the block ID with the XA selector ID.
-
 
 ## 2026-12-09 handoff: resource-1 transition-table pointer source is now known
 
@@ -1551,7 +1515,6 @@ Exact instructions are `0x8006CAA8/0x8006CAB8/0x8006CAC8/0x8006CAD8`. Readers in
 Do not confuse resource-3 stores at same offsets (`0x80081AB8/0x80081AE4`): those write halfword geometry values into a different object layout, not pointers.
 
 Next: find who populates the four main-state arrays at `0x14EE–0x152D), then trace the state conditions and block IDs. Separately, optional object setup has many more `0x80029180` callers than the two previously inspected; its active templates and code-byte domain need their own pass.
-
 
 ## 2026-12-09 handoff: resource-1 transition-array first entries have a runtime writer
 
@@ -1582,7 +1545,6 @@ Optional helpers are independent:
 
 Next: inventory all 29 and 21 callsites with template pointers/values, then follow each helper's created records into 0x80017D3C and distinguish primary-map Q[0] from secondary-map Q[1].
 
-
 ## 2026-12-09 handoff: optional-helper callsite census saved
 
 Direct JAL counts in the original boot EXE:
@@ -1590,7 +1552,6 @@ Direct JAL counts in the original boot EXE:
 - 0x80029080: 21 callsites, 20-byte templates, 12 marker slots.
 
 Every callsite is mapped to its effective 0x8005xxxx boot-EXE template pointer and exact bytes in XA_SELECTOR_MANIFEST.md. Some templates are reused; the callsite rows are retained separately. Keep the two record layouts separate and continue from the pointer/ID fields that feed Q[0] and Q[1] of the 46-entry primary and secondary maps.
-
 
 ## 2026-12-09 handoff: optional code-byte mapping chain fully linked
 
@@ -1604,7 +1565,6 @@ All 29 0x80029180 callsites reduce to 19 unique six-byte template values. Their 
 
 Next: trace the downstream read/consumer of the secondary-map result and the state branches selecting each optional template. Do not reopen the now-closed pointer-list linkage or merge the 12-slot and 24-slot layouts.
 
-
 ## 2026-12-09 handoff: secondary map is a compressed-resource index
 
 Do not treat 0x800538C4 as an unlabeled metadata map. Q[1] indexes it; the mapped resource ID is saved in the second local list at sp+0x90. Consumer 0x8001828C–0x80018338 loads each new mapped ID by calling 0x800148FC(id,s4), the type-3 LZSS loader. The decoded output is parsed/installed by 0x80073E20 at 0x8001834C.
@@ -1616,7 +1576,6 @@ Thus:
 Optional six-byte templates in the current set use equal Q[0] and Q[1], so each selected optional record resolves both resource classes. Do not assume all main descriptors have equal bytes until their full records are checked.
 
 Next: classify the 39 populated secondary resource payloads and follow the 0x80073E20 structure consumers. Keep secondary zero sentinels distinct from missing primary rows.
-
 
 ## 2026-12-09 handoff: secondary map resource class identified as compressed graphics/image sets
 
@@ -1668,7 +1627,6 @@ At 0x8001828C the initializer checks the signed object index for <0; it does not
 
 However, the 38 observed main+optional Q[1] keys do not use any of the seven zero positions (0x0E,0x15,0x18,0x23,0x24,0x28,0x29). Treat them as currently unused map slots for the enumerated corpus; do not claim global dynamic unreachability until all descriptor sources are accounted for.
 
-
 ## Mandatory research workflow rule — document at first opportunity
 
 This is a hard project rule, not a preference:
@@ -1685,13 +1643,11 @@ This is a hard project rule, not a preference:
 
 The next research task must never take priority over recording the result just established.
 
-
 ## 2026-12-09 handoff correction: P1 helper has a direct caller
 
 Direct resource-1 JAL callsite: 0x80078DEC → 0x8007809C. Caller takes object index from the local descriptor at stack+0xC90; callee builds O=G+0x1A8+0x84*index and consumes P1 at O+4. The former "direct callers not found" note is superseded.
 
 Next continue tracing consumers of P0/O+0 and P2/O+8; P1's first consumer and one direct caller are now confirmed.
-
 
 ## 2026-12-09 handoff: resource-1 P0/P2 search boundary
 
@@ -1700,7 +1656,6 @@ P1 has one direct caller: 0x80078DEC → 0x8007809C. No P0/O+0 or P2/O+8 consume
 Do not mistake the loads at raw offset 0x18E94 for O+0/O+4/O+8. Their base register is set to static address 0x80097924 at 0x18E90, and the code copies fixed 16-byte records to a temporary buffer. That is a static-table copy, not a dereference of the object slot.
 
 Next: pivot to boot/runtime paths and other overlays, preserving the object slot base O=G+0x1A8+0x84*i; no need to re-open the 0x18E94 false lead.
-
 
 ## 2026-12-09 handoff: P0 four-section directory decoded, meaning still unknown
 
@@ -1730,7 +1685,6 @@ Corrected values:
 
 The raw offsets and data-flow conclusions remain unchanged: the helper computes `O=G+0x1A8+0x84*object_index`, loads P1 from `O+4), and parses the first P1 directory entry into 4-byte geometry tuples. Only the absolute runtime VA labels are shifted back by 8 bytes. Future overlay VAs must use `runtime_VA = 0x8006BDB8 + raw_offset` for this image.
 
-
 ## 2026-12-09 handoff: resource-1 P0/P2 false leads triaged
 
 Do not mistake these for auxiliary-slot consumers:
@@ -1739,7 +1693,6 @@ Do not mistake these for auxiliary-slot consumers:
 - raw 0x1A100 (runtime 0x80085EB8) is an allocator-backed descriptor constructor, only called by raw 0x02094 after a local descriptor is initialized. It allocates four heap buffers at fields +0x30/+0x34/+0x38/+0x3C; paired destructor is raw 0x1A1A0.
 
 None of these proves use of boot object slot O+0/O+4/O+8. Known P1 geometry helper remains raw 0xC2E4 / runtime 0x8007809C, caller raw 0xD034 / runtime 0x80078DEC. Next pivot to boot-level callback routing and the other resource images for P0/P2.
-
 
 ## 2026-12-09 handoff: P0 now has a confirmed resource-1 consumer
 
@@ -1752,7 +1705,6 @@ Resource-1 raw function `0xA628` (runtime `0x800763E0`) reads the boot-slot P0 p
 
 This closes P0/O+0 consumer existence and direct use of all four P0 region choices. Still open: record field meanings, helper 0x80073F74, and any P2/O+8 consumer. Continue with P2 next; do not repeat the P0 pointer-writer/offset-directory discovery.
 
-
 ## 2026-12-09 handoff: P2 first consumer found
 
 P2 is read in resource-1 helper raw 0x81BC (runtime 0x80073F74), called by the P0 object-slot processor. It receives O in a0 and saves it in $s4/$20. It parses P1 tuples from O+4; tuple byte 3 controls the P2 branch:
@@ -1763,11 +1715,9 @@ P2 is read in resource-1 helper raw 0x81BC (runtime 0x80073F74), called by the P
 
 This closes P2/O+8 consumer existence and proves the linked P0→P1→conditional P2 path. Next decode raw helper 0x15604 and enumerate actual tuple byte-3 values/P2 indices across all 39 resources. Keep semantics unnamed until the helper confirms them.
 
-
 ## 2026-12-09 handoff correction: follow P2 into base EXE, not overlay offset
 
 At resource-1 raw 0x878C the call word is 0x0C005581. MIPS J-format resolves this to absolute boot-EXE VA 0x80015604. Do **not** decode resource1.bin raw offset 0x15604 as the callee; its matching offset is coincidental. Call arguments: a0 = P2 + selected u16 offset, a1 = scratch/destination pointer $s16. Next inspect boot.dis at VA 0x80015604; the P2 directory lookup itself (P2+2*(tuple_byte3-16)) remains confirmed.
-
 
 ## 2026-12-09 handoff: P2 records are compressed 6×24 image uploads
 
@@ -1780,7 +1730,6 @@ Follow P1 tuple byte 3 into P2:
 
 Next: disassemble the exact bitstream format in boot decoder 0x80015604 and enumerate the P1 byte-3 values/P2 indices reached across all 39 resources.
 
-
 ## 2026-12-09 handoff: P2 index reachability from the full P1 tuple corpus
 
 All P1 groups in all 39 secondary resources have now been parsed: 2,934 four-byte tuples. Tuple byte 3 spans 0–39; 881 records have values 16–39 and select P2 indices 0–23 (index = byte3-16). No tuple references P2 indices 24–27. These four table entries are unused by the parsed static data corpus, but dynamic reachability has not been ruled out.
@@ -1788,7 +1737,6 @@ All P1 groups in all 39 secondary resources have now been parsed: 2,934 four-byt
 Important: the first P1 group in each resource contains only values 0–9 (163 tuples total), so it never selects P2. The helper chooses P1 group using O+0x47. P0 parsing sets O+0x47, so the P0-selected record determines which P1 group is processed.
 
 The full byte-3 frequency table is in XA_SELECTOR_MANIFEST.md. Next map P0 records/phases to O+0x47 and inspect the P2 compressed payloads; don't use first-group-only counts as a proxy for all groups.
-
 
 ## 2026-12-09 handoff: initial P0 state now joined to P1 groups
 
@@ -1805,7 +1753,6 @@ Those selected P1 groups contain 648 tuples, including 109 byte-3 values >=16 th
 
 Next trace the P0 nonzero/cursor branch to get further groups, then decode actual P2 compressed payloads.
 
-
 ## 2026-12-09 handoff correction: P0 initial group key is byte 1 directly
 
 The earlier formula `record[1+(record[1]>>1)]` was wrong and the associated census is withdrawn. Raw 0xA8E4 reads P0record[1], and raw 0xA8F0 stores it as O+0x47. P0record[2]>>1 is stored separately as O+0x45 at raw 0xA8B4–0xA8C0; it is not used to calculate the P1 group index.
@@ -1813,7 +1760,6 @@ The earlier formula `record[1+(record[1]>>1)]` was wrong and the associated cens
 Corrected 156 initial P0 starts across 39 resources produce group indexes:
 0=72, 2=1, 4=3, 5=1, 8=3, 9=2, 13=36, 14=2, 15=1, 17=33, 21=2.
 All are in P1 bounds. The corresponding selected groups contain 649 tuples, of which 11 trigger P2 (indices 1,5,10,11,12,14,15). This is only the initial branch; later P0 cursor state is open.
-
 
 ## 2026-12-09 handoff: complete P0 counted-triplet stream and P1/P2 coverage
 
@@ -1828,7 +1774,6 @@ All 39 secondary resources now have their four P0 subregions decoded as counted 
 
 Next: decode base-EXE bitstream helper 0x80015604 precisely and determine output payload/pixel format; investigate what triplet byte1/countdown and byte2/O+0x48 mean; trace which runtime state selects each P0 phase.
 
-
 ## 2026-12-09 handoff: P2 codec is LZW-style; all 1,092 records decode to 6×24 VRAM-word rectangles
 
 Use base-EXE VA 0x80015604 (not an overlay-relative function). It reads MSB-first bits from little-endian 32-bit words. Code width starts at 9; literals 0–255; 0x100=end, 0x101=width increase, 0x102=clear/reset; next dictionary code starts 0x103. Dictionary is prefix/suffix LZW-style. P2 sample streams do not use clear or width-increase commands.
@@ -1836,7 +1781,6 @@ Use base-EXE VA 0x80015604 (not an overlay-relative function). It reads MSB-firs
 All 39 resources have 28 P2 intervals, for 1,092 total. Every interval decompresses without error to exactly 0x120 bytes; compressed size range 0x20–0xD4. That equals staging stride 0x120 and a LoadImage rectangle of 6×24 VRAM words (each transfer word is 16 bits). It does not establish 16bpp texture pixels. Exact P2 TPF/texel depth, CBA/CLUT source, and visual identity remain open.
 
 Next: map P2 index/ordinal to VRAM rectangle coordinates and correlate the P2 pieces with the P1 tuple selection. Do not assume these are the separate 16 image blocks in the root image section.
-
 
 ## 2026-12-09 handoff: P2 VRAM atlas coordinates closed
 
@@ -1849,7 +1793,6 @@ Do not confuse P2 directory index with the global atlas slot:
 This gives a 6-column ×4-row atlas, 21 occupied slots, origin (0x1C0,0x100), extent 36×96. P2 content index and global atlas slot are independent.
 
 Next: compare this P2 atlas against the separate root image-section upload path (16×1 +16×6×24); don't assume same tile content from matching dimensions.
-
 
 ## 2026-12-09 handoff: root image atlas and P2 atlas are separate; byte-level comparison complete
 
@@ -1869,7 +1812,6 @@ This closes the “same dimensions imply same atlas” question; the paths are s
 
 Next: inspect LoadImage/GPU command packing for root ordinals 30–31 whose raw RECT X reaches 0x400; identify the 16×1 strip's real consumer; continue semantic tracing of P0 triplet byte1/2 without naming fields prematurely.
 
-
 ## 2026-12-09 handoff: P0 triplet counters and LoadImage X>=0x400 boundary
 
 P0 triplet interpretation now supported at byte level:
@@ -1884,13 +1826,11 @@ Root atlas boundary:
 
 Next: resolve global callback initializer/target for 0x8005C26C+8; then resume the still-open P0 semantic mapping and the 16×1 strip consumer.
 
-
 ## 2026-12-09 handoff: LoadImage callback pointer resolved; final handler next
 
 Global 0x8005C26C points to dispatch structure 0x8005C22C. Its +8 field is 0x80032F10; +0x20 field is 0x80032940. Base wrapper 0x80031348 invokes 0x80032F10 with original RECT* and image data. The 0x80032F10 wrapper queues/waits, then indirectly calls the 0x80032940 handler with the same RECT* and data; no coordinate mask/rewrite occurs in this wrapper.
 
 Next: inspect base-EXE function 0x80032940 and its callees, tracing RECT.x to the GP0/GPU command word. Specific unresolved case: root resource ordinals 30–31 calculate X >= 0x400. Do not conclude wrap/rejection until final packet field operation is seen.
-
 
 ## 2026-12-09 handoff: root X>=0x400 result closed — GPU wraps to left edge
 
@@ -1899,7 +1839,6 @@ The final handler is base EXE 0x80032940 (offset 0x22940), reached through 0x800
 PS1 GP0 CPU→VRAM transfers use Xpos AND 0x3FF and Ypos AND 0x1FF, with no carry between axes (PSX-SPX GPU memory transfer documentation). Hence root ordinals 30–31 raw X 0x400–0x43C are seen by the GPU as 0x000–0x03C; the separately computed Y rows remain unchanged. This is hardware wrap to the left VRAM edge, not a software clamp. Supersedes the former “callback behavior unknown” note.
 
 Next: determine whether the wrapped edge uploads are referenced or overwritten later, then continue with the 16×1 strip consumer and P0 phase/state semantics.
-
 
 ## 2026-12-09 handoff: root strip = per-resource 16-color CLUT; root textures are 4bpp
 
@@ -1913,7 +1852,6 @@ Scope: this is proven for the root tuple byte3<16 path. The P2 byte3>=16 branch 
 
 Next: identify P2 draw packet/TPage state independently; then correlate root tile UVs/CLUT selections with actual sprite/object identity.
 
-
 ## 2026-12-09 handoff: P2 render branch has no local CBA/TPAGE writes
 
 In resource-1 FT4 builder raw 0xC2E4 / runtime 0x8007809C:
@@ -1922,7 +1860,6 @@ In resource-1 FT4 builder raw 0xC2E4 / runtime 0x8007809C:
 - root-only path byte3<16 writes TPAGE packet+0x16 at raw 0xC47C and CBA packet+0x0E at raw 0xC4C4.
 
 The P2 branch bypasses both stores. Do not infer its CBA/TPAGE as zero: a caller/template may initialize the packet fields. Next inspect the output packet buffer passed in a3 (in the current caller it is a stack buffer under sp+0xD38) and find who sets +0x0E/+0x16 for P2 records. Determine P2 TPF/CLUT/page separately; root 4bpp proof does not automatically transfer.
-
 
 ## 2026-12-09 handoff: P2 FT4 packets are staged in two alternating stack banks
 
@@ -1937,7 +1874,6 @@ Because banks alternate and stack is reused, bytes could persist from a previous
 
 Next: trace both banks' reuse and all writers to packet+0x0E/+0x16, then determine P2 TPF/CLUT/page separately.
 
-
 ## 2026-12-09 handoff: resource-1 initializer is reached via boot state dispatcher 7
 
 Boot EXE raw 0xC480 dispatches on G+0x16C through table 0x800111F4. Entry 7 (0x80011210) targets resource-1 VA 0x8007858C via direct JAL at boot raw 0xC514. a0 is *(G+0x1384) from raw 0xC498. Resource-1 VA 0x8007858C = overlay raw 0xC7D4; it creates its own 0x1000 stack frame, then computes P1-helper output pointer sp+0xD38+0x140*selector.
@@ -1948,7 +1884,6 @@ P2 CBA/TPAGE remains open: root tuples set +0x0E/+0x16, P2 branch skips them; th
 
 Next: locate the outer event/update loop that invokes dispatch state 7 and compare with toggle calls; continue searching concrete writers/retained state for P2 packet +0x0E/+0x16.
 
-
 ## 2026-12-09 handoff: direct caller and cadence boundary for state-7 dispatch
 
 Boot function 0x80019B7C (raw 0x9B7C) prepares object/resource state, calls 0x80017C64 with the slot at descriptor+0x174, runs setup helpers, then calls the state dispatcher 0x8001C480 once at raw 0x9C0C. The dispatcher chooses by G+0x16C and supplies a0=*(G+0x1384); state 7 selects resource-1 VA 0x8007858C. After return, the caller invokes 0x80076AFC, 0x80019DAC and 0x800763E0, then continues based on s0+0x19E.
@@ -1956,7 +1891,6 @@ Boot function 0x80019B7C (raw 0x9B7C) prepares object/resource state, calls 0x80
 There is no local loop repeating the dispatcher inside 0x80019B7C. This is a confirmed preparation/dispatch/post-dispatch sequence, not evidence of per-frame repetition. Other callers of 0x80019B7C and global re-entry cadence remain open. Do not infer the two stack packet banks persist between invocations or supply inherited P2 CBA/TPAGE.
 
 Next: enumerate callers of 0x80019B7C, then continue finding concrete CBA/TPAGE initialization for tuple byte3>=16.
-
 
 ## 2026-12-09 handoff: direct caller of the state-7 preparation/dispatch sequence identified
 
@@ -1970,7 +1904,6 @@ Static boot EXE scan:
 
 Next: check callers and function-pointer references of 0x80018F2C/0x80019B7C; inspect 0x80016144 return/status path; continue concrete packet CBA/TPAGE field tracing for P2.
 
-
 ## 2026-12-09 handoff: 0x80081904 / 0x800819C0 checked; P2 FT4 source not established
 
 - 0x80081904 (overlay raw 0x15B4C) calls boot helper 0x80020028 with script string 0x8006C134 (starts `NOW LOADING`), state halfword G+0x146C, and G+0x142C. It does not set graphics packet fields.
@@ -1981,7 +1914,6 @@ Next: check callers and function-pointer references of 0x80018F2C/0x80019B7C; in
 **Correction:** LoadImage RECT width counts 16-bit VRAM words. P2's 6×24 rectangle and 0x120-byte output mean six transfer halfwords per row for 24 rows; no P2 16bpp texel-depth conclusion follows. Root TPF=0 establishes 4bpp only for the root branch.
 
 Next: trace any write/copy to +0x0E/+0x16 of the two state-7 FT4 banks, and prove whether those values are initialized or retained across bank reuse before assigning P2 TPF/CBA.
-
 
 ## 2026-12-09 handoff: stack aliases corrected; research status 76%
 
@@ -2075,7 +2007,6 @@ Next: trace any write/copy to +0x0E/+0x16 of the two state-7 FT4 banks, and prov
 - This route is GPU command output, not proof of PAD/SIO setup; removed it from the candidate input-producer path. The known callback queue also carries GPU/backend transfers, not the raw input records.
 - Next: find the producer of `0x80063990`/`0x800639B2` directly from serial/SIO hardware accesses, event callbacks, or input-driver state. Do not continue treating GPU transfer setup as controller initialization.
 
-
 ## Current durable resume point — 2026-12-09
 
 ### Confirmed and saved in the manifest/status
@@ -2094,7 +2025,6 @@ Trace the producer/refresher for `0x80063990` and `0x800639B2` using direct and 
 ### Progress accounting
 
 Overall technical documentation remains **76%** under the existing ten-track equal-weight method. These new results clarify already-open tracks; they do not justify increasing the percentage until a tracked area actually closes. This is research/documentation progress, not a playable-build percentage.
-
 
 ## 2026-12-09 checkpoint: the two 34-byte input slots are BIOS PAD buffers
 
@@ -2122,7 +2052,6 @@ Overall technical documentation remains **76%** under the existing ten-track equ
 **Next:** trace the application-side interpretation of PAD-buffer bytes and the type-1/type-4 branches in `0x80013190` / `0x80013340`; distinguish BIOS-populated fields from fields the game merely reads. Check the reset/disconnect handling and any use of `B0:15/B0:16` separately. Do not claim BIOS internal writes are disassembled.
 
 **Progress:** overall technical documentation remains **76%** under the existing ten-track equal-weight method. Producer identification closes this specific proof gap but does not yet close the entire input/protocol track.
-
 
 ## 2026-12-09 checkpoint: input mapper distinguishes digital PAD reports from mouse reports
 
@@ -2158,7 +2087,6 @@ Overall technical documentation remains **76%** under the existing ten-track equ
 
 **Progress:** overall technical documentation remains **76%**. The report-type distinction is now documented, but downstream mouse consumers and the complete PAD input track are still open.
 
-
 ## 2026-12-09 checkpoint: PAD repeat output, mouse-coordinate consumers, and unused PAD helper wrappers
 
 ### Confirmed — repeat/state output at descriptor +8
@@ -2187,7 +2115,6 @@ Overall technical documentation remains **76%** under the existing ten-track equ
 
 **Progress:** overall technical documentation remains **76%**. The PAD report formats and repeat logic are resolved; mouse-motion use/reachability and the full polling cadence remain open.
 
-
 ## 2026-12-09 correction: resource-3 code consumes mouse motion through PAD slot 2
 
 **Confirmed from the loaded resource-3 payload:**
@@ -2206,7 +2133,6 @@ Overall technical documentation remains **76%** under the existing ten-track equ
 **Next:** find an indirect/computed entry to resource-3 routine `0x80075E64` and determine its cadence. In parallel, classify direct callers of boot input checker `0x80012D80` across the executable and all code-bearing resource overlays, distinguishing per-update callers from one-off state paths.
 
 **Progress:** overall documentation remains **76%**. The PAD2 mouse coordinate transformation and signedness quirk are now established; routine reachability and polling cadence remain open.
-
 
 ## 2026-12-09 correction: resource-3 mouse callback is persistently registered and removed at overlay teardown
 
@@ -2233,7 +2159,6 @@ Overall technical documentation remains **76%** under the existing ten-track equ
 
 **Progress:** overall documentation remains **76%**. The mouse callback reachability and its lifecycle are now established; actual event cadence and downstream coordinate-field consumers remain open.
 
-
 ## 2026-12-09 correction: mouse delta sign is restored by the coordinate consumer
 
 **Supersedes the preliminary signedness concern in the preceding PAD2 mouse trace.**
@@ -2245,7 +2170,6 @@ Overall technical documentation remains **76%** under the existing ten-track equ
 - `0x80075EC0` clears the full 32-bit accumulators at `+0x1B8/+0x1BC` after consumption. Its currently identified direct call from the resource-3 entry is `0x8007FDA0`; any additional/computed call path and repeated cadence remain to be established.
 
 **Next:** determine whether `0x80075EC0` is invoked repeatedly while the persistent mouse callback is active, and bound the maximum number of PAD2 motion callbacks that can accumulate before its low-byte consumption. Do not mark the signed mouse input as broken on the basis of the `lbu` at the accessor alone.
-
 
 ## 2026-12-09 reachability correction: resource-3 handler-table entries are not yet runtime-proven
 
@@ -2286,7 +2210,6 @@ Overall technical documentation remains **76%** under the existing ten-track equ
 
 **Progress:** overall documentation remains **76%**. The PAD report parsing and mouse coordinate conversion are understood statically, but entry/reachability of the relevant resource-3 handlers is now explicitly marked open.
 
-
 ## 2026-12-09 checkpoint: unique resource-data literal for PAD2 accessor found in EPICA resource 699
 
 **Confirmed byte-level evidence:**
@@ -2308,7 +2231,6 @@ Overall technical documentation remains **76%** under the existing ten-track equ
 
 **Progress:** overall documentation remains 76%. This is a new cross-resource xref lead, not a closed PAD/runtime-reachability track.
 
-
 ## 2026-12-09 statistical correction: the resource-699 0x80013340 word is not evidence of a pointer table
 
 **Supersedes the preceding description of the resource-699 literal as a “strong candidate” stored callback/function address.**
@@ -2325,7 +2247,6 @@ Overall technical documentation remains **76%** under the existing ten-track equ
 
 **Progress:** overall documentation remains 76%.
 
-
 ## 2026-12-09 correction: resource-566 apparent J-to-dispatcher word is data, not a proven code xref
 
 **Withdraw the preliminary report that resource ID 566 contains a new executable entry to 0x80015DE0.**
@@ -2340,7 +2261,6 @@ Overall technical documentation remains **76%** under the existing ten-track equ
 **Next:** continue from the genuine code-bearing images and their verified entry/callback tables. Keep arbitrary instruction-shaped words inside script, dialogue, texture, or compressed resources out of the executable xref graph unless an executable consumer proves they are code.
 
 **Progress:** overall documentation remains 76%.
-
 
 ## 2026-12-09 checkpoint: the PAD mapper has a concrete boot path and a variable 0–12-call batch
 
@@ -2367,7 +2287,6 @@ Overall technical documentation remains **76%** under the existing ten-track equ
 
 **Next:** continue classifying the remaining direct checker call sites by outer owner and gate state, then inspect whether any proven steady-state update caller supplies a frame-synchronous cadence. Keep the 76% overall project progress unchanged until the input research track itself closes.
 
-
 ## 2026-12-09 correction: the 0x80019B7C retry loop calls the PAD mapper again through 0x80019CE8
 
 **Supersedes the preceding statement that the 0x80019BF4–0x80019C44 retry/update loop does not invoke 0x80012D80 again.**
@@ -2382,7 +2301,6 @@ Overall technical documentation remains **76%** under the existing ten-track equ
 - No high-level meaning is assigned to object+0x19E; its tested value and loop condition are confirmed, but the semantic state name is still open.
 
 **Next:** determine what writes object+0x19E and what event/state transition makes it equal 1; then bound the retry loop and its relation to the input sampling cadence. Keep the 12-slot batch count separate from per-context retries.
-
 
 ## 2026-12-09 checkpoint: 0x80019B7C retry completion is gated by object state 40→41, not a frame timer
 
@@ -2414,7 +2332,6 @@ Overall technical documentation remains **76%** under the existing ten-track equ
 
 **Progress:** overall documentation remains 76%. The retry exit predicate is now linked to the object state machine, but status-code semantics and the input/event update scheduler remain open.
 
-
 ## 2026-12-09 correction: state 40 is cleared to state 0; a direct 40-to-41 completion link is not yet proven
 
 **This supersedes the preceding shorthand that described 0x8001DE98 as the direct state-40-to-state-41 transition responsible for the 0x80019B7C wait-loop latch.**
@@ -2445,7 +2362,6 @@ Overall technical documentation remains **76%** under the existing ten-track equ
 
 **Progress:** overall documentation remains 76%. PAD mapping, repeat-call sites, and the independent state-handler operations are documented; the wait-loop completion cause is not closed.
 
-
 ## 2026-12-09 checkpoint: resource-0 stores at +0x19E are coordinate/record fields, not the wait-loop completion latch
 
 **The two resource-0 stores previously listed as possible +0x19E writers have now been traced to a separate data context.**
@@ -2460,7 +2376,6 @@ Overall technical documentation remains **76%** under the existing ten-track equ
 **Next:** continue tracing how the wait-loop object moves from state 0 after handler 40 clears +0x16C toward state 41, and identify the actual state-41/latch producer path for the same object. Treat the state-1 caller path through 0x8001B4B8 → 0x8001DE98 as a candidate only after same-object progression is proved.
 
 **Progress:** overall documentation remains 76%.
-
 
 ## 2026-12-09 resolution: the wait loop itself advances object state 40 → 0 → 41 and sets its completion latch
 
@@ -2502,7 +2417,6 @@ These are exact observed branch predicates. Higher-level names for status codes 
 **Next:** trace writers and lifecycle of *(object+0x1380) and object field +0x13BE; identify the source of the status values and selected record index. Separately map the producer and cadence behind 0x8001383C globals 0x80063A4C/0x80063A4E/0x80063A50. Keep the mapper's 0x10/0x04 repeat counters in invocations, not frames.
 
 **Progress:** overall documentation remains 76%. The wait-loop completion path is now closed at instruction level; status semantics and helper timing remain open.
-
 
 ## 2026-12-09 checkpoint: 55-row input-state dispatch table and source of object subrecord progress fields
 
@@ -2561,7 +2475,6 @@ These are exact observed branch predicates. Higher-level names for status codes 
 **Next:** decode the 28-byte per-state descriptor rows at `0x80057DAC + index*28` for the event-state indices used by the 55-row table; trace the producer of the primary/optional source-pointer arrays (+0x10/+0x18), then inspect helpers `0x800811E0`, `0x8008D484`, and `0x800869C0` without assigning semantic names from table values alone. The same-object 40→0→41 wait-loop transition is closed by the later instruction-level proof; keep only the upstream meaning of object+0x1380 and the timing/input behavior of 0x8001383C open.
 
 **Progress:** overall documentation remains **76%**. The state-index source, boot call path, +0x1380 context layout, and +0x1C6/+0x1C8 resource producer are now established; state-table column semantics remain open; the same-object 40→0→41 progression is closed, while upstream object+0x1380 meaning and 0x8001383C timing remain open.
-
 
 ## 2026-12-09 checkpoint: 28-byte per-state descriptor format and resource/subrecord loading are recovered
 
@@ -2636,7 +2549,6 @@ State 44 reuses the same primary/optional descriptor arrays as state 11 (0x80056
 
 **Progress:** overall documentation remains **76%**. The descriptor-table schema and the resource-driven subrecord source are now established; resource semantics remain open; the same-object state-40/state-41 completion path is closed by the later proof.
 
-
 ## 2026-12-09 checkpoint: audio selector table resolves to paired VAB + SEQ containers; compressed resource outputs validated
 
 ### Audio selector lookup and resource triplets
@@ -2703,7 +2615,6 @@ State 44 reuses the same primary/optional descriptor arrays as state 11 (0x80056
 
 **Next:** trace the remaining open SEQ payload grammar and the consumer(s) of the separate 37-entry table; inspect the auxiliary sections copied from the four state-specific graphics resources; then tie the VAB/SEQ object fields at +0x13C4/+0x13C6 to the state handler's use/stop paths. Keep the 55×7 state helper selector columns as a separate task. The third triplet element is now narrowed to “written, no direct consumer found in the three direct lookup callers”; indirect use and intended meaning remain open. The same-object 40→0→41 completion path is closed.
 
-
 ## 2026-12-09 checkpoint: static callers of audio triplet lookup consume only slots +0 and +2
 
 ### Complete direct-caller audit of 0x800210C8
@@ -2747,7 +2658,6 @@ A potentially confusing load in the `0x8002A450` path was checked: `lhu 0x4($s18
 
 **Progress accounting:** the direct-caller audit of `0x800210C8` is **100% complete (3/3 direct JAL callers)**. Overall technical-documentation progress remains **76%** under the existing ten-area equal-weight formula; none of those ten area scores has been changed without a defined sub-area denominator. This is not a port/build/playability percentage.
 
-
 ## 2026-12-09 correction and checkpoint: SEQ mask is a 32-slot allocation bitmap, not a command-type mask
 
 The prior checkpoint incorrectly described `0x8006A9C0` as a handler-selection mask and `0x80046BD4` as a selected command handler. The original executable disproves that interpretation. The mask is a **32-slot busy/unavailable bitmap** for SEQ stream instances; `0x80046BD4` initializes one record inside an allocated slot.
@@ -2785,7 +2695,6 @@ Function `0x80044A24` also writes 37 code pointers into a separate table spannin
 ### Progress checkpoint
 
 The SEQ stream-slot lifecycle subtask is **100% complete for the bounded lifecycle question** (configuration, allocation, update gating, and release all have instruction-level evidence). The broader SEQ payload interpretation is still open. The repository's aggregate **76%** remains the historical ten-area equal-weight score; this stream-lifecycle subtask was not a separately weighted row in that formula, so the aggregate cannot honestly be claimed to have increased from this finding alone. This is a documentation/reverse-engineering score, not a port or playability score.
-
 
 ## 2026-12-09 SEQ record-parser checkpoint: header prefix, timing field and 7-bit continuation cursor
 
@@ -2827,7 +2736,6 @@ The VAB/SEQ workstream now has an explicit six-item denominator:
 **VAB/SEQ workstream: 70.8%** (4.25 of 6 equally weighted items). This is separate from the XA sector/event-name workstream.
 
 The previous aggregate of 76.0% averaged 10 areas and omitted VAB/SEQ as a separately weighted area. Adding this distinct 11th area (70.8%) gives a **rebased aggregate of 75.5%**: `(760.0 + 70.8) / 11 = 75.5`. The lower normalized number is a denominator correction, not lost work. Use 75.5% as the current aggregate from this checkpoint onward; preserve earlier 76.0% entries as historical snapshots.
-
 
 ## 2026-12-09 checkpoint: 37-entry SEQ dispatch table has two confirmed parser consumers
 
@@ -2918,7 +2826,6 @@ Unmatched selectors take the local fallback path through `0x80044144`, which adv
 - **Open:** behavior and data layout inside the 16 handlers reached by the observed routes; any consumers of slots 5 and 17–36; payload meanings and playback/update/stop semantics.
 - **Next executable step:** trace one routed leaf at a time, starting with the 0xB0 → slot 4 → secondary selector path, and record each handler's exact input reads, record writes, return value, and cursor advancement before assigning semantic names.
 
-
 ## 2026-12-09 checkpoint: secondary SEQ dispatch bank is dynamically indexed by record+0x1A
 
 This refines the previous static-reference boundary. Slots 17–36 are not merely “without direct references”: the parser uses them through a computed base-plus-index access in handler `0x80044DB4`.
@@ -2950,7 +2857,6 @@ The verified route is:
 ### Next executable step
 
 Trace the first second-bank callback, table slot 17 → `0x800459B4`, including its callees `0x80048734` and `0x80049404`. Resolve its exact input fields, output bytes, cursor changes and return behavior; then compare against the other indices only after the index source and valid range are established.
-
 
 ## 2026-12-09 checkpoint: second-bank slot 17 is a guarded 24-byte record read/modify/write callback
 
@@ -2995,7 +2901,6 @@ Because `0x800459B4` changes only `local_buffer[0]` between the read and write c
 - **Open:** semantic identity of the backing pool and its records; interpretation of the caller-stack replacement byte; remaining second-bank callback slots 18–36 and their field maps.
 - **Next:** trace the producer and lifecycle of `0x8006BA78`, `0x8006BA50), and `0x8006BA5F`; then compare slot 18 (`0x80045A44`) to determine whether it uses the same backing record layout or a different operation.
 
-
 ## 2026-12-09 checkpoint: VAB slot-state lifecycle and current-bank context behind the SEQ callback buffer
 
 ### VAB slot state array at 0x8006BA78
@@ -3034,7 +2939,6 @@ This helper explains how the slot-17/slot-18 callbacks reach the backing buffer:
 - **Closed:** VAB slot-state reset/reserve/header/body-ready/close transitions; the 0–15 slot range; validation performed by `0x8004D234); source of current-context pointers and byte at `0x8006BA5F`; link from VAB subrecords (0xB0 stride) to the second-bank callback backing region (0x20 stride).
 - **Open:** semantic labels for the three per-slot pointer arrays; intended meaning of the byte at `0x8006BA5F`; semantics of the 0x20-stride records; whether slot 18's post-transfer mode switch is a general VAB/voice setting or a narrower callback action.
 - **Next:** finish comparing slot 18 (`0x80045A44`) with slot 17, then trace writers/readers of the pointer arrays `0x8006B9B8`, `0x8006B978`, and `0x8006BA00` to identify their initialization and storage ownership.
-
 
 ## 2026-12-09 checkpoint: slot 18 performs guarded SPU-enable control; VAB per-slot pointer arrays have concrete sources
 
@@ -3089,7 +2993,6 @@ The context binder `0x8004D234` later loads the three arrays above and binds the
 - **Open:** semantic labels for the SEQ byte values 0 and 4; meaning of the two regions addressed by the derived pointers; format meaning of the 256 halfword table and the allocated buffer; initialization/ownership of the range list at `0x80063250`; remaining second-bank handlers.
 - **Next:** trace the lifecycle and writers/readers of the range-list globals `0x80063210` / `0x80063250`, then compare slot 19 (`0x80045B04`) to determine whether it uses another SPU control bit or a different record side effect.
 
-
 ## 2026-12-09 correction: 0x80063250 is the SPU sound-RAM range allocator, not a DMA-range list
 
 The previous slot-18 checkpoint called the structure at `0x80063250` an “active DMA list”. That label was incorrect. Its initializer and allocator prove that it tracks free/allocated ranges inside the PS1 SPU sound RAM address space.
@@ -3134,7 +3037,6 @@ The exact higher-level meaning of the SEQ values 0 and 4 remains open. What is n
 - **Open:** semantic labels for the ten SPU address entries; relationship of the special `0xFFFE` value to the slot-18 gate; full meaning of the SPU-control mode transitions; remaining second-bank callbacks.
 - **Next:** trace slot 19 (`0x80045B04`) and compare its modified record byte and side effects with slots 17/18. Separately trace the writers/callers that assign the ten-entry SPU address table if any non-static producer is reachable.
 
-
 ## 2026-12-09 correction and checkpoint: slots 19 and 20 patch record bytes +6 and +7; the transfer helpers do not swap offsets
 
 ### Correction to the slot-17 transfer-layout note
@@ -3168,7 +3070,6 @@ For the handlers traced so far, the exact byte effects are:
 All four operate on the selected VAB subrecord's current-context backing entry through `0x80048734` / `0x80049404`. The 0x20-byte backing-record stride and VAB slot/subrecord context binding remain as previously documented.
 
 **Next executable step:** trace slot 21 (`0x80045C24`), which uses a larger local buffer and invokes two additional helpers before writing the record back. Record its exact fields, branch conditions, and any SPU register effects before assigning meaning.
-
 
 ## 2026-12-09 checkpoint: second-bank slot 21 repacks caller parameters; backing VAB record is unchanged
 
@@ -3222,7 +3123,6 @@ No SPU register write or other hardware side effect is observed in this handler.
 - **Slot 21 / `0x80045C24`:** packed caller-parameter decode/replace/re-encode; backing VAB entry is unchanged.
 - **Next:** trace slot 22 (`0x80045DD4`) and compare its record reads/writes and any caller-stack parameter changes with slot 21. Continue to retain raw bit fields until their consumers establish semantics.
 
-
 ## 2026-12-09 checkpoint: second-bank slot 22 updates the same packed A field but preserves its bit-15 flag
 
 ### Slot 22 / handler 0x80045DD4
@@ -3254,7 +3154,6 @@ A and B remain raw packed fields; no semantic names are assigned.
 
 **Next:** trace slot 23 / `0x80045E94`, which writes the incoming byte into intermediate field +0x02 instead of +0x00, then compare the affected A bit range and any flag writes.
 
-
 ## 2026-12-09 checkpoint: second-bank slot 23 replaces A's 4-bit field at bits 4–7
 
 ### Slot 23 / handler 0x80045E94
@@ -3277,7 +3176,6 @@ A and B remain raw packed fields; no semantic names are assigned.
 
 **Next:** trace slot 24 / `0x80045F44`, which writes the incoming byte into intermediate +0x04 (A bits 0–3), then continue with the B-side field handlers.
 
-
 ## 2026-12-09 checkpoint: second-bank slot 24 replaces A's low nibble
 
 ### Slot 24 / handler 0x80045F44
@@ -3299,7 +3197,6 @@ A and B remain raw packed fields; no semantic names are assigned.
 | 24 | `0x80045F44` | A bits 0–3 | Preserve |
 
 **Next:** trace slot 25 / `0x80045FF4`, which writes a replacement value into B bits 6–12 and clears B bit 15; compare with slot 26, which appears to set that flag.
-
 
 ## 2026-12-09 checkpoint: second-bank slots 25 and 26 replace B bits 6–12 with opposite bit-15 modes
 
@@ -3335,7 +3232,6 @@ All six handlers preserve the selected 0x20-stride backing VAB entry; their veri
 
 **Next:** trace slot 27 / `0x80046164`, which replaces B's low five-bit field and clears B bit 5; compare with slot 28 / `0x80046214`, which sets that flag.
 
-
 ## 2026-12-09 checkpoint: slot 27 clears B bit 5; slot 28 has an uninitialized repacker-input anomaly
 
 ### Slot 27 / handler 0x80046164 — confirmed packed-field update
@@ -3364,7 +3260,6 @@ This handler has the same frame shape and calls `0x80048734` to read the selecte
 - **Closed:** slot 27 replaces B bits 0–4 and clears bit 5; its VAB backing record remains unchanged.
 - **Open/anomalous:** slot 28 has no local call to the packed-field decoder, initializes only two repacker fields, and then passes the incomplete structure to `0x80045D30`. The valid range of selector byte `record+0x1A` is not yet known, so reachability of slot 28 is also unproven.
 - **Next:** trace all producers/callers of `record+0x1A` and establish its possible runtime values. This determines whether slot 28 is reachable before its undefined-looking repacker input can have runtime significance. Then inspect slot 29 / `0x800462C4` separately; it is a distinct handler with its own local bounds/flag logic.
-
 
 ## 2026-12-09 correction: record+0x1A is the raw byte immediately following selector 'b'; no index-range guard exists in the dispatch path
 
@@ -3401,7 +3296,6 @@ This confirms that record +0x1A is a one-byte value embedded immediately after t
 - **Closed:** exact source byte for record +0x1A; parser cursor advance; sole confirmed producer store; both dynamic consumers; exact pointer arithmetic; absence of local 0–19 range validation.
 - **Open:** actual byte values following selector `b` in the nine loaded SEQ payloads; whether index 11 occurs in valid content; behavior of out-of-range values; semantic meaning of the 20 second-bank callbacks.
 - **Next:** extract/decode the nine SEQ payloads referenced by selectors 0x08–0x10 and scan the actual command stream to collect every `b` argument value. Use that corpus to establish the valid index set and determine the runtime reachability of slot 28 before labeling the anomaly as live or dormant.
-
 
 ## 2026-12-09 correction: 0x80013CC8 receives the opened VAB handle, not the raw companion body pointer
 
@@ -3502,7 +3396,6 @@ The earlier 192-cell pack and all prior grids are superseded. The CP932 66-targe
 
 ## 2026-12-10 handoff — final wide crop geometry
 
-
 ## 2026-12-10 final geometry correction — wide crop is 16×15, row pitch is 16
 
 The previous FULLGRID pack still used 16×16 for the wide crop. The actual wide glyph crop is **16×15**, while the row pitch is **16px**. The narrow crop is **8×16**, also with a 16px row pitch. Do not confuse crop height with vertical pitch.
@@ -3523,7 +3416,6 @@ The new archive is CP932_Russian_Font_Photoshop_Pack_FULLGRID_WIDE15.zip.
 
 This supersedes CP932_Russian_Font_Photoshop_Pack_FULLGRID.zip and every earlier geometry version. Only use the FULLGRID_WIDE15 archive. The CP932 66-letter target map and post-Photoshop importer are unchanged. Real Russian glyph artwork and in-game rendering are still pending.
 
-
 ## 2026-12-10 durable resume point — nine pQES streams exclude selector 'b' / slot 28
 
 - Current verified research checkpoint: selectors 0x08–0x10, triplet[0] resources 0x1B0, 0x1B2, 0x1B4, 0x1B6, 0x1B8, 0x1BA, 0x1BC, 0x1BE, 0x1C0 were decoded from the supplied EPICA archive and scanned from pQES at resource offset 0x0C to the embedded pBAV header.
@@ -3535,13 +3427,11 @@ This supersedes CP932_Russian_Font_Photoshop_Pack_FULLGRID.zip and every earlier
 - **Next:** disassemble and trace secondary selector 'c' handler 0x800456D4 (slot 12), since it is the only secondary selector observed in these payloads. Preserve exact byte offsets, stores and cursor changes. After this, check other sequence-resource families before making any global reachability claim.
 - The immediately preceding documentation/tool checkpoint is recorded by commit 3a446442008cb4bc9fe262dcafecdfb19cb73df5. This SEQ census is to be committed as a separate checkpoint before continuing.
 
-
 ### Verified Git checkpoint — 2026-12-10
 
 - SEQ payload census, scanner, RESEARCH_STATUS and HANDOFF checkpoint committed as `b7094c3a1b187c5bc13263b9bfc10a08f32b7344`.
 - Fresh read of `main` confirmed it points to that exact SHA. Scanner path: `tools/japanese/scan_seq_selector_payloads.py`.
 - Next executable analysis action: trace handler `0x800456D4` (secondary selector `c`, slot 12) against the 25 observed occurrences, then check the remaining sequence-resource families before making any global reachability claim.
-
 
 ## 2026-12-10 durable resume point — selector-c handler and field lifecycle
 
@@ -3554,13 +3444,11 @@ This supersedes CP932_Russian_Font_Photoshop_Pack_FULLGRID.zip and every earlier
 - The nine known pQES streams initialize command cursors at resource offsets 0x19 (eight resources) and 0x1A (resource 0x1B0). The initialized-interval raw scan finds 25 selector-c candidates but no selector-b or selector-0x06 candidates. A full command parser/emulator is still needed before treating every raw byte pattern as an executed command.
 - Next: inspect the audio selector lookup table and its literal callers (selectors 0 and 3) to identify other VAB/SEQ triplets; extend the validated scan to those additional streams, then emulate sequential command cursor alignment in one stream.
 
-
 ### Verified Git checkpoint — selector-c handler dataflow — 2026-12-10
 
 - Commit `37a78e86d537e48bf730622bb25bc43ff224933a` records the slot-12/slot-6 dataflow, initialized pQES command cursor, bounded candidate census, refreshed scanner and research status.
 - Fresh read of `main` confirmed that exact SHA. Scanner: `tools/japanese/scan_seq_selector_payloads.py`.
 - Next executable analysis step: read the actual 0x8005AB28 selector halfword table and trace all selector-0 and selector-3 literal callers of 0x800210C8, identify their triplet[0]/triplet[1] resource IDs, then validate any additional pQES/pBAV boundaries and include them in the command-area census.
-
 
 ## 2026-12-10 durable resume point — selector 0/3 containers decoded; LZSS census extended to 14 streams
 
@@ -3571,19 +3459,16 @@ This supersedes CP932_Russian_Font_Photoshop_Pack_FULLGRID.zip and every earlier
 - Reproducible extended scanner: tools/japanese/scan_seq_selector_payloads.py.
 - **Next:** emulate one direct-call sequence's command stream sequentially. Start with selector 0 / resource 0x1A6: initialized cursor 0x19; first raw candidate B9 63 14 at resource offset 0x2F; last candidate at 0x1C89. Prove every intervening cursor advance from 0x80043B04 through 0x80043D94 / 0x80046684 and handler calls before describing either as executed.
 
-
 ### Verified Git checkpoint — expanded selector-family LZSS correction — 2026-12-10
 
 - The next commit records the 14-resource census, updates the scanner, replaces the EPICA unpacker package with v1.0.2, and updates the three research documents.
 - After verification, the next concrete action is sequential parser emulation in resource 0x1A6, from cursor 0x19 to first candidate 0x2F, then to the second candidate 0x1C89.
-
 
 ### Verified Git checkpoint — expanded selector-family LZSS correction — 2026-12-10
 
 - Commit f5463bd8bae16fa2ddaf8f5b923c4f27a50a973a records the early five-resource decoder correction, 14-stream byte census, extended scanner, updated status/manifest, and EPICA tool v1.0.2.
 - A fresh read of main confirmed that exact SHA. EPICA self-test: 61 LZSS resources; 416,520 stored -> 853,595 expanded bytes. Full 702-resource extraction: 61 LZSS / 641 raw. No-edit rebuild is byte-identical to original EPICA.BIN.
 - **Next executable step:** sequentially emulate the selector-0 stream resource 0x1A6 from initialized cursor 0x19 to first raw c candidate B9 63 14 at 0x2F, then through the closing candidate at 0x1C89. Establish every command length and helper cursor move; do not treat byte patterns as executed until this is proven.
-
 
 ## 2026-12-10 corrected command cursor and first executed selector-c route
 
@@ -3594,7 +3479,6 @@ This supersedes CP932_Russian_Font_Photoshop_Pack_FULLGRID.zip and every earlier
 - This proves the first raw selector-c candidate in resource 0x1A6 is an executed command, not a byte-pattern accident.
 - Next: continue emulating resource 0x1A6 from cursor 0x33 to the closing candidate at 0x1C89, recording exact byte consumption, timing accumulation and direct handler calls.
 
-
 ## 2026-12-10 durable resume point — cached-B0 selector-0x06 route proven in resource 0x1A6
 
 - The parser has executed B9 63 14 01 at offsets 0x2F..0x32; c/0x14 handler 0x800456D4 sets record+0x1C=1 and leaves cursor 0x33.
@@ -3604,20 +3488,17 @@ This supersedes CP932_Russian_Font_Photoshop_Pack_FULLGRID.zip and every earlier
 - This proves the content exercises the previously inferred cross-handler field transition. It also explains why the earlier raw 0xB? 0x06 pattern scan missed this path; the selector06 is dispatched via cached-B0 mode rather than as an adjacent raw pair.
 - Next: continue sequential emulation from cursor 0x36, byte 0x99, and trace mode changes/handlers through the closing raw candidate at 0x1C89. Do not claim later candidates execute until individually reached by the cursor model.
 
-
 ### Verified Git checkpoint — cached-B0 selector-0x06 execution — 2026-12-10
 
 - Commit 2820c2c3b311f1258bf20ae0047ecc07ae282ee9 records the actual selector-0x06 execution in resource 0x1A6, the +0x1C/+0x1D/+0x15 field transition, scanner limitation, and exact next cursor.
 - A fresh read of main confirmed that exact SHA.
 - Next: continue sequential emulation at resource offset 0x36 (byte 0x99) through the 0x90 branch and subsequent handler calls, then test whether the closing selector-c candidate at 0x1C89 is actually reached.
 
-
 ### Verified Git checkpoint — cached-B0 selector-0x06 execution — 2026-12-10
 
 - Commit 2820c2c3b311f1258bf20ae0047ecc07ae282ee9 records the actual selector-0x06 execution in resource 0x1A6, the +0x1C/+0x1D/+0x15 field transition, scanner limitation, and exact next cursor.
 - A fresh read of main confirmed that exact SHA. A separate handoff checkpoint follows this note.
 - Next: continue sequential emulation at resource offset 0x36 (byte 0x99), through the 0x90 mode path and following cached-mode commands, then test whether the closing selector-c candidate at 0x1C89 is actually reached.
-
 
 ## 2026-12-10 durable resume point — 0x1A6 cursor reaches closing B9 63 1E
 
@@ -3628,14 +3509,11 @@ This supersedes CP932_Russian_Font_Photoshop_Pack_FULLGRID.zip and every earlier
 - Reproducer: tools/japanese/trace_seq_mode90.py.
 - **Next:** audit 0x80046A84's lower-level call graph for writes to the subrecord flag/counter bytes; then emulate the first replay from 0x33, including the selector-0x06 alternate branch.
 
-
-
 ### Verified Git checkpoint — mode-0x90 cursor walk to closing selector-c — 2026-12-10
 
 - Commit 49bc8ec882b17e78c43d0fa5ca5dd0361fbe044d records the bounded mode-0x90 cursor walk, reproducible walker, and reached closing B9 63 1E command.
 - A fresh read of main confirmed that exact SHA.
 - Next: inspect the transitive slot-0 leaf callees reached through 0x80046A84 for writes to the current subrecord's +0x1D/+0x1C/+0x15 fields. This is required before deciding whether the closing c/0x1E command takes its >=0x7F cursor-rewind branch. Then emulate the first replay from cursor 0x33.
-
 
 ## 2026-12-10 durable resume point — slot-0 call graph preserves SEQ loop fields; rewind is confirmed
 
@@ -3645,7 +3523,6 @@ This supersedes CP932_Russian_Font_Photoshop_Pack_FULLGRID.zip and every earlier
 - The first replay at 0x33 hits selector06 again. With +1E=0, branch 0x80044E78 skips; with +1F=0, branch 0x80044FE4 skips; common tail consumes helper 01 at 0x35 and returns cursor 0x36 without changing the loop fields.
 - Confirmed bounded internal cycle: 0x33 -> 0x36 -> 0x1C89 -> 0x33. This is not a process-wide infinite-loop claim; external handlers or lifecycle events may set +1E/+1F to 2.
 - Next: trace producers 0x8004584C and 0x800458BC for +0x1E/+0x1F, find their selector IDs and runtime callers, and search other loaded resources for those selector paths.
-
 
 ### Verified Git checkpoint — slot-0 side-effect audit and internal SEQ repeat cycle — 2026-12-10
 
@@ -3661,7 +3538,6 @@ This supersedes CP932_Russian_Font_Photoshop_Pack_FULLGRID.zip and every earlier
 - These are the concrete producers for the +0x1E==2 and +0x1F==2 branch gates in 0x80044DB4. Initializer/reset paths also clear the counters.
 - The traced 0x1A6 cycle contains no d/e or c/other producer commands, so its internal repeat remains active absent external updates.
 - Next: scan all 14 pQES streams for these producer routes, including cached-B0 command forms, then sequentially emulate candidate paths.
-
 
 ### Verified Git checkpoint — selector d/e and c-other counter producers — 2026-12-10
 
@@ -3685,7 +3561,6 @@ This supersedes CP932_Russian_Font_Photoshop_Pack_FULLGRID.zip and every earlier
 - These are the concrete producers for the +0x1E==2 and +0x1F==2 branch gates in 0x80044DB4. The already-traced 0x1A6 cycle does not contain these producers.
 - Next: scan all 14 pQES streams for d/e and c/other-argument routes, including cached-B0 forms; distinguish raw candidates from sequentially proven calls.
 
-
 ## 2026-12-10 durable resume point — 14-stream sequential counter-producer scan complete
 
 - Reproducer: tools/japanese/scan_seq_counter_producers.py, importing the validated game-LZSS loader from scan_seq_selector_payloads.py.
@@ -3696,13 +3571,11 @@ This supersedes CP932_Russian_Font_Photoshop_Pack_FULLGRID.zip and every earlier
 - Detailed offsets, per-resource counts and reproduction command: docs/SEQ_COUNTER_PRODUCER_SCAN.md. Result is bounded to selector resources 0x00..0x10 and does not exclude external state writes or other SEQ families.
 - **Next:** inspect selector-table entries 0x11..0x1F from the actual EXE table; identify their base resource IDs and literal/dynamic call paths, then inspect each selected first resource for codec, pQES, pBAV and runtime loader before scanning it.
 
-
 ### Verified Git checkpoint — 14-stream sequential SEQ counter census — 2026-12-10
 
 - Commit cbe144112bef02f7396d39955479b768bc87d3df records the parser-cursor walker, the 14-resource counter-producer report, the correction of five raw B?63 false positives, and updates to SEQ trace/status/handoff.
 - Fresh reads confirmed main points to this exact SHA; the scanner and report paths are present on main.
 - **Next executable action:** inspect the actual selector table at 0x8005AB28 for values 0x11..0x1F, map their base resource IDs, then trace which paths actually pass those first-triplet resources to the compressed loader before assuming they share pQES/LZSS layout.
-
 
 ## 2026-12-10 durable resume point — selector table 0x11..0x1F validated
 
@@ -3714,13 +3587,11 @@ This supersedes CP932_Russian_Font_Photoshop_Pack_FULLGRID.zip and every earlier
 - Reproducer: tools/japanese/scan_seq_selector_table_tail.py. Full data: docs/SEQ_SELECTOR_TABLE_TAIL_2026-12-10.md.
 - **Next:** trace consumers of $23+0x8C3B4 and $23+0x913B4, starting at call 0x800134F8 after the two fixed resource loads. Establish field layout/use through actual reads before naming either payload.
 
-
 ### Verified Git checkpoint — selector table tail / pQES resource validation — 2026-12-10
 
 - Commit 40e52376e556adb68f306cab0df7db66df78adf7 records the complete 32-entry selector table, static caller domain, 13 additional LZSS pQES/pBAV resources, two pQES-only exceptions, updated research status/manifest/trace, and the reproducible table-tail scanner.
 - Fresh reads confirmed main points to this exact SHA; the scanner and selector-tail report are present on main.
 - **Next executable action:** trace consumers and later readers of fixed-load destinations $23+0x8C3B4 (resource 0x1DC) and $23+0x913B4 (resource 0x1DD), beginning with the call at 0x800134F8. Do not assign their semantic role until the dataflow supports it.
-
 
 ## 2026-12-10 durable resume point — fixed-loaded pQES-only streams 476/477 traced
 
@@ -3734,14 +3605,12 @@ This supersedes CP932_Russian_Font_Photoshop_Pack_FULLGRID.zip and every earlier
 - Reproducer: tools/japanese/trace_seq_fixed_resources.py. Detailed report: docs/SEQ_PQES_ONLY_FIXED_RESOURCES_476_477.md.
 - **Next:** trace 0x80013DB4 and its callees for the sequence handles returned from 0x80013CC8. Preserve numeric arguments 0x28/0x26 until actual use gives them meaning.
 
-
 ### Verified Git checkpoint — fixed-loaded pQES-only resources 476/477 — 2026-12-10
 
 - Commit efee7e04d7fd29cc24dc3bdaa3531897f8364de3 adds the detailed resource/consumer report, updates SEQ trace/status/handoff, and adds tools/japanese/trace_seq_fixed_resources.py.
 - A fresh read of main confirmed that exact SHA. The repo file checks confirm the two-resource evidence, new tool path, and next-step entry.
 - Local byte-level validation of decoded resources 476/477 reproduced the parser counts and secondary routes recorded in the report. The repository wrapper script is designed to reproduce the same check from the EPICA work directory and manifest.
 - **Next:** trace 0x80013DB4 and its callees for sequence handles returned from 0x80013CC8. Keep arguments 0x28 and 0x26 numeric until instruction-level use establishes their meaning.
-
 
 ## 2026-12-10 durable resume point — 0x80013DB4 setup path resolved to bit-0x20 updater
 
@@ -3754,7 +3623,6 @@ This supersedes CP932_Russian_Font_Photoshop_Pack_FULLGRID.zip and every earlier
 - Full evidence: docs/SEQ_HANDLE_CONFIG_13DB4.md.
 - **Next:** follow 0x800435E4 → 0x8004C474 and terminal state/flag changes after +0xA0 becomes negative; prove update cadence before assigning units to 0x28/0x26.
 
-
 ## 2026-12-10 durable resume point — bit-0x20 updater terminal paths closed
 
 - 0x800435E4 decrements current subrecord +0xA0 once per handler dispatch. If the signed result is negative, it branches to 0x80043934, clears only +0x98 bit 0x20 and returns current +0x58/+0x5A via 0x8004C9F8.
@@ -3765,14 +3633,11 @@ This supersedes CP932_Russian_Font_Photoshop_Pack_FULLGRID.zip and every earlier
 - Full evidence: docs/SEQ_HANDLE_CONFIG_13DB4.md.
 - **Next:** trace upstream registration/indirect invocations of 0x80013B3C/0x80013F50 and the descriptor/consumer chain behind global arrays 0x8006B770/0x8006B790.
 
-
 ### Verified Git checkpoint — bit-0x20 updater terminal paths — 2026-12-10
 
 - Commit 551323dd53ee42e12b76be06801e90e676e914a4 records the 0x800435E4 underflow exit, the two boundary-exhaustion exits, 0x8004C474 clamping/fan-out, and the still-open scheduler cadence.
 - A fresh read of main confirmed this exact SHA.
 - **Next:** identify indirect/callback registration and upstream invocation of wrappers 0x80013B3C and 0x80013F50; in parallel, trace descriptor writers/readers for global tables 0x8006B770 and 0x8006B790 used by 0x8004C474/0x8004CAEC.
-
-
 
 ## 2026-12-10 durable resume point — registered SEQ updater callback and independent update route
 
@@ -3786,8 +3651,6 @@ This supersedes CP932_Russian_Font_Photoshop_Pack_FULLGRID.zip and every earlier
 - Therefore the bit-0x20 handler decrements +0xA0 once per handler dispatch, but aggregate cadence can be affected by both the alternating callback route and the independent direct route. Do not convert 42336, 600, 0x28 or 0x26 to a time unit.
 - Full instruction-level evidence and remaining unknowns: docs/SEQ_HANDLE_CONFIG_13DB4.md.
 - **Next:** trace the producer of runtime function table 0x80062EA4 and its +0x08 entry; follow all five 0x80013F40 callers outward; continue producers/consumers for 0x8006B770, 0x8006B790 and 0x8006B792.
-
-
 
 ## 2026-12-10 durable resume point — Timer 2 callback cadence established
 
@@ -3803,9 +3666,6 @@ This supersedes CP932_Russian_Font_Photoshop_Pack_FULLGRID.zip and every earlier
 - Existing aggregate progress values remain as documented: VAB/SEQ 70.8%, normalized aggregate 75.5%. No denominator change was made; this checkpoint closes the registered Timer 2 subtask but does not close the independent call-context work.
 - **Next:** follow the three state/event owners outward (0x8002A34C, 0x8002AB00, 0x8002E340), identify any indirect registrations that invoke 0x8002AB00, and resume the descriptor/consumer chain for 0x8006B770 / 0x8006B790 / 0x8006B792.
 
-
-
-
 ## 2026-12-10 durable resume point — IRQ-to-Timer-2 callback path closed
 
 - 0x800422C4 saves an exception-return context at 0x80061E54 and installs it through BIOS B(19h) HookEntryInt. The saved return path resumes at 0x8004232C after a completed exception and falls through to dispatcher 0x8004239C.
@@ -3816,9 +3676,6 @@ This supersedes CP932_Russian_Font_Photoshop_Pack_FULLGRID.zip and every earlier
 - 0x28 and 0x26 therefore equal 40/38 dispatches, or nominal 0.80/0.76 seconds under the regular Timer 2 path only. Five direct calls to 0x80013F40 can consume extra dispatches; no universal wall-clock lifetime is claimed.
 - Full machine-code evidence: docs/SEQ_HANDLE_CONFIG_13DB4.md, §13. No resource 476/477 rescanning was performed.
 - **Next:** follow outer state/event conditions for owners 0x8002A34C, 0x8002AB00 and 0x8002E340; then return to producers/consumers for 0x8006B770, 0x8006B790 and 0x8006B792.
-
-
-
 
 ## 2026-12-10 durable resume point — three independent updater routes bounded by state conditions
 
@@ -3832,9 +3689,6 @@ This supersedes CP932_Russian_Font_Photoshop_Pack_FULLGRID.zip and every earlier
 - Existing progress stays VAB/SEQ 70.8%, normalized aggregate 75.5%; the denominator is unchanged.
 - **Next:** trace upstream registration/invocation paths for 0x800275A4 and 0x80028C94; then producers/consumers for 0x8006B770, 0x8006B790 and 0x8006B792.
 
-
-
-
 ## 2026-12-10 durable resume point — indexed SEQ queue stride corrected
 
 - Critical correction: flag array is dense. Flag address is 0x8006B770 + index (stride 1), not 0x8006B770 + 0x10*index. The old stride claim is replaced in the preceding handoff text.
@@ -3846,9 +3700,6 @@ This supersedes CP932_Russian_Font_Photoshop_Pack_FULLGRID.zip and every earlier
 - Full evidence: docs/SEQ_HANDLE_CONFIG_13DB4.md, §15.
 - Existing VAB/SEQ progress remains 70.8%, overall normalized aggregate 75.5%; no denominator change.
 - **Next:** trace the structure and consumers behind [0x800631E8], then map all producers for row fields +0/+2/+4/+6/+8/+A and flag masks 1/4/8/10.
-
-
-
 
 ## 2026-12-10 durable resume point — indexed queue identified as SPU voice-register updates
 
@@ -3863,9 +3714,6 @@ This supersedes CP932_Russian_Font_Photoshop_Pack_FULLGRID.zip and every earlier
 
 **Next:** trace VAB-derived source records behind 0x8006BA44/0x8006BA50 to identify the semantic origin of row +0x08/+0x0A.
 
-
-
-
 ## 2026-12-10 correction — SPU queue effective addresses
 
 - Critical address correction: the SPU queue arrays are at 0x8006B770 and 0x8006B790, not 0x8007B770 / 0x8007B790. LUI 0x8007 plus signed displacements -0x4890/-0x4870/-0x486E resolves to 0x8006B770/0x8006B790/0x8006B792.
@@ -3879,9 +3727,6 @@ This supersedes CP932_Russian_Font_Photoshop_Pack_FULLGRID.zip and every earlier
 - VAB/SEQ remains 70.8%, normalized aggregate 75.5%; denominator unchanged.
 - **Next:** trace VAB-derived source records behind 0x8006BA44/0x8006BA50; BA72/BA74 voice-index arithmetic is already resolved.
 
-
-
-
 ## 2026-12-10 durable resume point — VAB row source and voice-index identity resolved
 
 - Corrected §17.3 arithmetic: 0x8006BA72 is the resolved voice index; 0x8006BA74 = 8*BA72; row payload byte offset is 2*BA74 = 0x10*voice_index. The row +0x06 address is 0x8006B796 + 2*BA74. Pending flags use 0x8006B770 + BA72.
@@ -3894,9 +3739,6 @@ This supersedes CP932_Russian_Font_Photoshop_Pack_FULLGRID.zip and every earlier
 - Existing VAB/SEQ progress remains 70.8%, normalized aggregate 75.5%; denominator unchanged.
 - **Next:** trace VAB record producers behind [0x8006BA44]/[0x8006BA50] and compare all direct 0x80050524 packet builders.
 
-
-
-
 ## 2026-12-10 correction — flag 0x10 queue action mask is 0x00060000; ADSR transfer closed
 
 - At 0x8004A53C, LUI $3,0x6 yields 0x00060000 (not 0x6000). The queue ORs this into packet action mask, then copies row +0x08/+0x0A to packet +0x3A/+0x3C.
@@ -3907,18 +3749,12 @@ This supersedes CP932_Russian_Font_Photoshop_Pack_FULLGRID.zip and every earlier
 - Full evidence: docs/SEQ_HANDLE_CONFIG_13DB4.md, §19. VAB/SEQ remains 70.8%, overall normalized aggregate 75.5%; denominator unchanged.
 - **Next:** trace the VAB-derived source records behind pointers 0x8006BA44/0x8006BA50 and determine the source meaning of row +0x08/+0x0A.
 
-
-
-
 ## 2026-12-10 correction — SEQ queue re-entry guard effective address
 
 - Verified from 0x80043068/0x8004306C: LUI 0x8007 followed by LW -0x5644 resolves to 0x8006A9BC.
 - 0x800430A0/0x800430A4 writes 1 to that same address before calling 0x8004A204; exit 0x8004329C/0x800432A0 clears it.
 - Therefore the guard is 0x8006A9BC, not 0x8007A9BC. This is separate from slot-base table 0x8006A9C8, queue flags 0x8006B770 and payload rows 0x8006B790.
 - Full instruction-level evidence: docs/SEQ_HANDLE_CONFIG_13DB4.md, §20.
-
-
-
 
 ## 2026-12-10 durable resume point — VAB ToneAttr source and ADSR2 addend mapped
 
@@ -3931,9 +3767,6 @@ This supersedes CP932_Russian_Font_Photoshop_Pack_FULLGRID.zip and every earlier
 - Full evidence: docs/SEQ_HANDLE_CONFIG_13DB4.md, §20. VAB/SEQ remains 70.8%, overall normalized aggregate 75.5%; denominator unchanged.
 - **Next:** trace the origin of BA5F / ProgramAttr+0x08 and the command contexts that pass a2 to handler slot 10.
 
-
-
-
 ## 2026-12-10 durable resume point — ToneAttr VAG number identified; resource 13 VAB layout checked
 
 - At 0x80048B28, 0x80048974 loads u16 ToneAttr+0x16; at 0x80048B30 it stores this to scratch 0x8006BA70. VAB layout names +0x16 vag, the referenced VAG number. 0x80049A34 later tests its parity and selects ProgramAttr +0x0C or +0x0E.
@@ -3943,9 +3776,6 @@ This supersedes CP932_Russian_Font_Photoshop_Pack_FULLGRID.zip and every earlier
 - The raw resource-13 .VH has 0xFFFF at ProgramAttr +0x0C/+0x0E, but VAB loader 0x8004D424 overwrites these reserved2 halves with computed SPU sample-start addresses. ToneAttr.vag selects the correct pair half; see §22.
 - Full evidence: docs/SEQ_HANDLE_CONFIG_13DB4.md, §21. VAB/SEQ progress remains 70.8%, normalized aggregate 75.5%; no denominator change.
 - **Next:** trace BA5F/reserved ProgramAttr+0x08 and the reason VAG parity selects +0x0C/+0x0E.
-
-
-
 
 ## 2026-12-10 durable resume point — VAB loader to SPU SSA mapping closed
 
@@ -3958,8 +3788,6 @@ This supersedes CP932_Russian_Font_Photoshop_Pack_FULLGRID.zip and every earlier
 - Full evidence: docs/SEQ_HANDLE_CONFIG_13DB4.md, §22. Existing VAB/SEQ progress remains 70.8%, overall normalized aggregate 75.5%; no denominator change.
 - **Next:** investigate ProgramAttr reserved1 byte +0x08 copied to BA5F and the indirect VAB attribute-access callers/arguments. Do not re-open the now-closed VAG-to-SSA mapping.
 
-
-
 ## 2026-12-10 durable resume point — ToneAttr ordinal and VAG outputs separated
 
 - 0x8004A9E4 calls 0x8004CBA4 with A0=sp+0x90 (ordinal output list) and A1=sp+0x10 (VAG-number output list).
@@ -3970,7 +3798,6 @@ This supersedes CP932_Russian_Font_Photoshop_Pack_FULLGRID.zip and every earlier
 - Evidence: docs/SEQ_HANDLE_CONFIG_13DB4.md, §24. VAB/SEQ 70.8%, normalized aggregate 75.5%; denominator unchanged.
 - **Next:** trace ProgramAttr+0x08/BA5F and the cache-record producers; map five direct 0x80048974 callers. VAG-to-SSA §22 remains closed.
 
-
 ## 2026-12-10 correction — ToneAttr scan uses constant BA5F and BA5A
 
 - At 0x8004CBA4, $8 points to BA5F and is not advanced; $10 points to BA58 and is not advanced. 0x8004CBD0 and 0x8004CBF4 therefore reuse fixed bytes s8[BA5F] and s8[BA5A] on every loop iteration.
@@ -3979,7 +3806,6 @@ This supersedes CP932_Russian_Font_Photoshop_Pack_FULLGRID.zip and every earlier
 - 0x8004A9E4 stores the A1 value in BA70+0x13*i and A0 in BA64+0x13*i; therefore BA70=VAG number, BA64=ToneAttr ordinal.
 - Corrected technical proof: docs/SEQ_HANDLE_CONFIG_13DB4.md, §24. Progress remains 70.8% / 75.5%.
 - **Next:** prove ProgramAttr+0x08/BA5F's role and trace the 0x36-byte cache-row producer; then finish caller arguments for 0x80048974.
-
 
 ## 2026-12-10 durable resume point — five VAB attribute-access calls mapped
 
@@ -3990,7 +3816,6 @@ This supersedes CP932_Russian_Font_Photoshop_Pack_FULLGRID.zip and every earlier
 - Progress remains 70.8% VAB/SEQ and 75.5% normalized aggregate.
 - **Next:** identify lookup-table initializers and writer of 0x8006B260's 0x36-byte cache records; then test semantics of signed ProgramAttr+0x08 group offset. Do not reopen closed VAG-to-SSA.
 
-
 ## 2026-12-10 durable resume point — 0x36-byte cache row producer found
 
 - 0x8004A9E4 builds runtime rows at 0x8006B260 with stride 0x36. 0x800497A4 returns the row index, saved in the temporary descriptor at +2.
@@ -4000,7 +3825,6 @@ This supersedes CP932_Russian_Font_Photoshop_Pack_FULLGRID.zip and every earlier
 - Evidence: docs/SEQ_HANDLE_CONFIG_13DB4.md, §26. VAB/SEQ remains 70.8%, overall 75.5%.
 - **Next:** trace runtime lookup-table data initializers and validate ProgramAttr+0x08 / BA5F's signed group-offset range. §§21–22 remain closed.
 
-
 ## 2026-12-10 durable resume point — lookup bases mapped inside runtime clear interval
 
 - 0x80044904 clears [0x8006AA48,0x8006B248), exactly 32 rows of 0x40 bytes (16 zeroed dwords per row).
@@ -4009,7 +3833,6 @@ This supersedes CP932_Russian_Font_Photoshop_Pack_FULLGRID.zip and every earlier
 - The attribute lookup views are mutable runtime memory, zeroed at init. Their post-init producer is still open; do not automatically label them callback pointers.
 - Evidence: docs/SEQ_HANDLE_CONFIG_13DB4.md, §27. Current progress remains 70.8% / 75.5%.
 - **Next:** trace post-init writer or bulk-copy source for [0x8006AA48,0x8006B248), then validate ProgramAttr+0x08/BA5F range. Keep VAG-to-SSA closed.
-
 
 ## 2026-12-10 durable resume point — ProgramAttr dense ordinal and physical slot separated
 
@@ -4021,7 +3844,6 @@ This supersedes CP932_Russian_Font_Photoshop_Pack_FULLGRID.zip and every earlier
 - §25 argument mapping is corrected: A0 VAB handle; A1 physical ProgramAttr slot; A2 ToneAttr ordinal; A3 input key; stack arg5=0. See §28 for instruction and data evidence.
 - **Next:** trace population of the lookup area [0x8006AA48,0x8006B248), distinguishing callback-table entries from attribute lookup fields. VAG-to-SSA §§21–22 remain closed.
 
-
 ## 2026-12-10 durable resume point — selector array signed addresses corrected
 
 - Wrapper LUI 0x8006 + ADDIU immediate must sign-extend. All five 0x80048974 callsite wrappers read static EXE bytes at 0x8005AA5C, AA8C, AAD0, AAF4, AB18, AB68, AB7C and AB88, not 0x8006AAxx. Exact file offsets and all pair/key/fallback values are in docs/SEQ_HANDLE_CONFIG_13DB4.md §27.
@@ -4030,7 +3852,6 @@ This supersedes CP932_Russian_Font_Photoshop_Pack_FULLGRID.zip and every earlier
 - Corrected 0x8004D5FC delay-slot interpretation: SW 0x8004D600 executes for every physical ProgramAttr slot; ordinal counter increments only when ProgramAttr+0 is nonzero. Empty slots receive the current count as an unused +8 value; active slots get compact ordinals.
 - Technical source §§27–28. Progress remains 70.8% / 75.5%.
 - **Next:** compare the static pair families with the three VAB records and determine which VAB handle/mode each wrapper uses. Keep VAG-to-SSA closed.
-
 
 ## 2026-12-10 durable resume point — selector arrays mapped to actual VAB resources
 
@@ -4043,7 +3864,6 @@ This supersedes CP932_Russian_Font_Photoshop_Pack_FULLGRID.zip and every earlier
 - Evidence: docs/SEQ_HANDLE_CONFIG_13DB4.md §29. Progress 70.8% / 75.5%.
 - **Next:** trace the source of selector values at both callers of 0x80020D38 and the unknown dispatcher into 0x80020E78. Specifically establish whether selector28 can occur. Keep VAG-to-SSA closed.
 
-
 ## 2026-12-10 durable resume point — overlay sound-wrapper callers found
 
 - Base and overlays now have 20 direct JAL sites to 0x80020D38; resource0 contributes 0x80079ECC/0x8008836C, resource1 contributes 13 sites (listed in §30), resource3 contributes 0x80075B0C/0x8007B978/0x8008007C; resource2 none.
@@ -4052,7 +3872,6 @@ This supersedes CP932_Russian_Font_Photoshop_Pack_FULLGRID.zip and every earlier
 - Resource3 0x75B20 follows signed [SP+0x9C] >= 0x18; A0 becomes input-0x18, A1/A2=0x7F. Wrapper range demands original input 0x18..0x1E. The containing function zero-initializes SP+0x9C at 0x75690; later writes/reachability are open.
 - Evidence: technical doc §30. VAG-to-SSA and BA5F/64/70 mappings remain closed.
 - **Next:** find writer/source of resource0 cursor records and SP+0x9C; complete caller A0 census in resource1/3; determine if DSE mode1 selector28 is reachable. Do not reopen closed VAG-to-SSA.
-
 
 ## 2026-12-10 durable resume point — overlay calls to 0x80020E78
 
@@ -4063,7 +3882,6 @@ This supersedes CP932_Russian_Font_Photoshop_Pack_FULLGRID.zip and every earlier
 - Two base-exe D38 callers always send selector29 from profile/template computation; mode1 selects VAB13 pair(3,1), populated ToneAttr record49. This does not settle selector28 globally because overlay D38 callers (especially resource1's 13 direct sites) remain open.
 - See docs/SEQ_HANDLE_CONFIG_13DB4.md §30. Progress 70.8% / 75.5%.
 - **Next:** trace resource0 pointer/buffer lifecycle and resource1 selector callsites. VAG-to-SSA and BA5F/BA64/BA70 remain closed.
-
 
 ## 2026-12-10 durable resume point — resource-0 event cursor producer closed
 
@@ -4076,7 +3894,6 @@ This supersedes CP932_Russian_Font_Photoshop_Pack_FULLGRID.zip and every earlier
 - Evidence: technical doc §31. Progress remains 70.8% VAB/SEQ, 75.5% normalized aggregate.
 - **Next:** find direct/indirect constructors/caller selector values, parse resource first partitions and map event bytes, and continue resource1 D38 selectors/mode. Resource3 >=0x18 E78 branch is locally unreachable; VAG-to-SSA remains closed.
 
-
 ## 2026-12-10 durable resume point — resource-1 stack-template selector path bounded
 
 - In resource-1 function 0x8009467C, selector $23 = u8[SP+0x28+s8[0x80058D58+16*rowIndex+9]].
@@ -4087,7 +3904,6 @@ This supersedes CP932_Russian_Font_Photoshop_Pack_FULLGRID.zip and every earlier
 - Evidence: technical doc §32. Progress remains 70.8% / 75.5%.
 - **Next:** establish rowIndex producer/range, trace the remaining 11 resource1 callsites, and parse resource0 cursor partitions. VAG-to-SSA stays closed.
 
-
 ## 2026-12-10 durable resume point — second resource-1 dynamic selector bounded
 
 - 0x8006F13C maps A3 row index (guarded by signed $6<44) through 44 five-byte rows at 0x8009742C; non-sentinel row+1→object+0x23A, signed row+3→+0x23C, signed row+2→+0x23E.
@@ -4095,7 +3911,6 @@ This supersedes CP932_Russian_Font_Photoshop_Pack_FULLGRID.zip and every earlier
 - Exhaustive row+1 values: FF,01,00,FF,FF,05,00,FF,FF,09,02,FF,FF,0D,00,FF,FF,0F,00,FF,FF,13,00,FF,FF,17,00,FF,FF,1B,00,FF,FF,1F,00,FF,FF,23,00,FF,FF,27,00,FF. No selector28 occurs in rows 0..43; row lower bound still to validate.
 - The separate 0x708E0 call gets A0 from object+0x14B5; only writer 0x70374 stores u8[$18-1], with +0x14B6 countdown from u8[$18]+1 at 0x70388. Need find the source of this three-byte command cursor stream.
 - Evidence §33. **Next:** trace $18 input buffer and decode stream bytes at the cursor boundary; this remains the key open resource1 selector28 path. VAG-to-SSA stays closed.
-
 
 ## 2026-12-10 durable audit — nothing lost; font source/target geometry separated
 
@@ -4108,7 +3923,6 @@ This supersedes CP932_Russian_Font_Photoshop_Pack_FULLGRID.zip and every earlier
 - Detail: `docs/RUSSIAN_FONT_SUPPORT.md` §15 and `docs/PHOTOSHOP_CROP_GEOMETRY_CORRECTION.md`.
 - **Next:** decode the remaining resource-1 three-byte stream for selector byte +0x14B5; prepare a separate target-cell adapter once the 66 source-cell-to-letter assignments are known. Do not alter source slicing.
 
-
 ## 2026-12-10 synthetic ID5 importer round-trip verified on original EPICA
 
 - Original `EPICA.BIN` hash matched the importer. A synthetic 176×120 BMP with 66 nonblank 12×13 cells was accepted by the archived importer.
@@ -4118,7 +3932,6 @@ This supersedes CP932_Russian_Font_Photoshop_Pack_FULLGRID.zip and every earlier
 - This closes the importer/EPICA repack path structurally. It does not complete real Russian glyph art or the 16×15-to-12×13 adaptation.
 - Source splitter remains untouched. Canonical crop package and target dimensions are recorded in `docs/RUSSIAN_FONT_SUPPORT.md` §15.
 - **Next:** create an independent target-cell adapter once each Russian letter has a confirmed source crop; keep source 16×15 PNGs unchanged.
-
 
 ## 2026-12-10 correction — English Latin advances versus planned Cyrillic font
 
@@ -4130,7 +3943,6 @@ This supersedes CP932_Russian_Font_Photoshop_Pack_FULLGRID.zip and every earlier
 - Proposed resulting ID5 layout after the existing 66-glyph insertion plus metric extension: width table starts `0xD418`, secondary map `0xD708`, secondary bitmap `0xDB08`, expanded end `0xEF40`; still below the `0xF000` allocation by `0xC0` bytes. Header words +0x0C/+0x10/+0x14 must be updated accordingly; +0x08 remains `0xD418`.
 - **Not done:** no EXE/resource patch for proportional Cyrillic has been applied; the 66 real glyph designs and per-letter advance values remain open. The previous synthetic importer test covered bitmap insertion only. Full formulas, byte evidence and guardrails are in `docs/RUSSIAN_FONT_SUPPORT.md` §17.
 - **Next:** choose/derive RU advances from reviewed 12×13 artwork, extend the importer and guarded ID5 patcher, then test mixed English/Russian strings in an emulator. Keep the approved source-crop archive and source splitter unchanged.
-
 
 ## 2026-12-10 durable resume point — proportional Cyrillic metric-table dry run passed
 
@@ -4158,7 +3970,6 @@ This supersedes CP932_Russian_Font_Photoshop_Pack_FULLGRID.zip and every earlier
 
 - Wrap-guard invariant: line layout still checks a full 12-pixel draw quad after applying the per-letter pen advance. Keep that 12px check; only the pen increment is proportional.
 
-
 ## 2026-12-10 durable resume point — proportional Cyrillic patcher ready for final artwork and metrics
 
 - User handles recognition/placement/redrawing of the 66 letters. Assistant scope for this task is the renderer's horizontal advance mechanism. Do not restart crop-to-letter analysis or ask the user to assign source crop filenames.
@@ -4171,14 +3982,12 @@ This supersedes CP932_Russian_Font_Photoshop_Pack_FULLGRID.zip and every earlier
 - A deliberately corrupted copy of source resource 3 was rejected before output creation. The original EPICA and EXE are unchanged.
 - **Next:** when the user has completed the 176×120 BMP and chosen all 66 advance_px values, run the patcher against the original EPICA work directory and original SLPS_014.65, then test in emulator: narrow strings, wide strings, mixed Latin/Cyrillic, and line wrapping. No finished artwork or final advance values exist yet; synthetic fixtures are not usable in a real build.
 
-
 ## 2026-12-10 correction — CI and 13-pixel advance test passed
 
 - The latest follow-up CI is not pending: GitHub Actions run 5 completed successfully for the unsigned-byte range change. Run link: https://github.com/metastigma-translations/EsVb/actions/runs/48618869790.
 - advance_px is accepted as 1..255 (zero rejected), because the renderer reads an unsigned byte and imposes no 12-pixel cap. The target quad remains 12 px wide. Example: visible width 8 at x=0 plus right sidebearing 1 => advance 9; visible width 12 plus right sidebearing 1 => advance 13.
 - End-to-end pack/unpack with synthetic index 564 advance 13 passed: ID5 byte at D418+564 is 13; 702 resources verified; ID5 byte-identical after unpack; EPICA size 46,120,960. Output hashes are recorded in docs/RUSSIAN_FONT_SUPPORT.md §17.4 and docs/RESEARCH_STATUS.md.
 - **Current state:** patching mechanism, guardrails, unit tests and CI are complete. Remaining are only the real 176×120 Russian glyph sheet, 66 chosen advances, and actual emulator/game rendering and wrapping tests.
-
 
 ## 2026-12-10 durable resume point — Windows BAT workflow and glyph shadow path
 
@@ -4264,7 +4073,6 @@ This supersedes CP932_Russian_Font_Photoshop_Pack_FULLGRID.zip and every earlier
 - Detailed audit: `docs/RESOURCE1_OVERLAY_FUNCTIONS_AND_WFONT_AUDIT_2026-12-11.md`. The 56-row lookup data remains structurally documented; `cellClass` is still not established as an original engine symbol.
 - Existing CI run [48639847470](https://github.com/metastigma-translations/EsVb/actions/runs/48639847470) validates synthetic parser fixtures only; this documentation-only overlay audit was checked against original local binary hashes and does not add the copyrighted binaries to CI.
 
-
 ## 2026-12-11 checkpoint: original archive revalidated; EXE size corrected
 
 - Re-opened the supplied archive `/mnt/data/EsVb_source/Epica Stella (Japan).zip`. It uses PKWARE ZIP-LZMA (method 14, ZIP version 6.3); the system `unzip` 6.0 skips the three binary members, but Python's standard `zipfile` reader extracts them successfully. This is an extraction-tool compatibility issue, not a damaged archive.
@@ -4274,7 +4082,6 @@ This supersedes CP932_Russian_Font_Photoshop_Pack_FULLGRID.zip and every earlier
 - **Correction:** the PS-X EXE file size is `346,112` bytes, not `338,944`. It includes a `0x800`-byte header. Header text address is `0x80010000`, declared text size is `0x54000` (344,064 bytes), and the PS-X EXE initial PC is `0x80042D24`. The previously recorded SHA-256 was correct; only the decimal file-size field was wrong. Corrected in `docs/SEQ_MAP_CELL_D3A_AUDIT_2026-12-10.md`.
 - Verified correction commit on `main`: `9d76ff6d8c51d1fbed10d5ce25f4442f6962ded6`.
 - **Next executable action:** derive the exact EPICA resource/container offsets for the Resource-1 overlay containing `0x8006DF88` and `0x8006DDC4`, disassemble their call boundaries and effects, then trace the origin/overlay ownership of helper `0x80080F10`. Keep the older Resource-1 pointer-normalization role of `0x8006D010` separate from any Resource-6/map-loader use until actual call sites prove a connection.
-
 
 ## 2026-12-11 checkpoint: W_FONT glyph decode and VRAM atlas upload traced
 
@@ -4290,7 +4097,6 @@ This supersedes CP932_Russian_Font_Photoshop_Pack_FULLGRID.zip and every earlier
 - Exact byte-pair lookup arithmetic is now included in technical §7.6: `0x8001ED68` returns 283 for `0x82A0`; its two arithmetic branches are documented from instructions, with no encoding-name assumption. It is called by Resource-1 `0x80086508`; adjacent `0x8001EDF4` is a separate helper for the EXE/Resource-5 path.
 - Technical trace: `docs/RESOURCE1_OVERLAY_FUNCTIONS_AND_WFONT_AUDIT_2026-12-11.md`, §§7.2–7.10.
 
-
 ## 2026-12-11 checkpoint: selected W_FONT ordering table reaches DrawOTag
 
 - Resource-1 `0x8006C8DC–0x8006C95C` (called from `0x8006C7F8`) calls `0x80034450`, stores the selector at G+0x1FA, and chooses one of two OT backing pointers: selector 0 → global `0x8009839C`; selector 1 → global `0x800983A0`. It stores the chosen pointer at G+0x1E8 and initializes OT objects at selected+0 and selected+0x4014.
@@ -4298,7 +4104,6 @@ This supersedes CP932_Russian_Font_Photoshop_Pack_FULLGRID.zip and every earlier
 - EXE `0x80035250` reads OT+0x10 and calls `0x80031690`. The latter contains the `DrawOTag(%08x)...` diagnostic string at EXE file offset 0x26BC and dispatches indirectly through interface pointer global `0x8006C26C`: method at +8, context at +0x18, arguments (context, OT tail, 0, 0). Dynamic method target is not statically resolved.
 - R1 `0x8006C960–0x8006C9E4` (called from `0x8006C8A4`) inserts its packet at `*(s1+4)+4`, then calls W_FONT initializer `0x80086178` at 0x8006C9A0 with the same bucket head and descriptor G+0x240. It runs callback/dispatch calls `0x80014A98` and `0x80012D80`, then calls `0x80035250(s1+0x4014)` followed by `0x80035250(s1)`. The W_FONT-containing OT (`s1`) is therefore sent second.
 - Detailed sequence and bounds are documented in technical §7.10. The backend's indirect DrawOTag implementation, OT depth values/backing layout, display flip semantics and named screen/caller mapping remain open.
-
 
 ## 2026-12-11 handoff — concrete DrawOTag backend and GPU DMA2 submission traced
 
@@ -4309,9 +4114,7 @@ This supersedes CP932_Russian_Font_Photoshop_Pack_FULLGRID.zip and every earlier
 - Exact file offsets, instruction boundaries, table values, register pointers, and source references are in technical audit §7.11. Earlier statements that the backend method/traversal were wholly unresolved are historical and superseded by this checkpoint.
 - **Next executable action:** trace `0x800336AC`, `0x800336E0`, and `0x800422AC` from the backend queue path; find the separate DPCR channel-2 enable/priority write; then continue the still-open helper contracts called by Resource-1 `0x8006DF88` (`0x80034BA0`, `0x80036530`, `0x8003654C`, `0x800346C0`). Do not repeat the already closed Resource-1 function-boundary, W_FONT decode, OT packet, or DrawOTag target work.
 
-
 - Correction: in `0x800336E0`, `0x800337B8` writes `0x401` to DMA2 CHCR (`0x1F8010A8`) via global `0x8005C388`; the separate DPCR pointer at `0x8005C398` points to `0x1F8010F0`, read at `0x800337C8`, ORed with `0x800` at `0x800337D0`, and written at `0x800337D4`. This still confirms DMA2 DPCR enable bit 11, but does not attribute CHCR's `0x401` value to DPCR.
-
 
 ## 2026-12-11 handoff — I_MASK save/restore identified in DrawOTag queue recovery
 
@@ -4320,16 +4123,12 @@ This supersedes CP932_Russian_Font_Photoshop_Pack_FULLGRID.zip and every earlier
 - Technical proof and all nine direct JAL sites are in audit §7.13.
 - **Next:** analyze `0x800336AC` initialization and all incoming paths; then trace `0x800336E0` queue-full/recovery branch conditions and ring/slot globals. Continue with the remaining direct callers of `0x800422AC` after this queue path is understood.
 
-
-
 ## 2026-12-11 handoff — queue timer-window initializer resolved
 
 - `0x800336AC` calls `0x80041F10(-1)`; the helper returns a low-16-bit delta from the saved baseline using Timer 1 COUNT at `0x1F801110`.
 - It stores `delta+0xF0` at global `0x8005C3B0` and clears `0x8005C3B4`. `0x800336E0` uses these as a timer-delta limit and retry/iteration count.
 - Direct callers: `0x800326A0`, `0x80032964`, `0x80032B9C`, `0x80032F34`, `0x80033580`.
 - **Next:** trace `0x800336E0` from its entry and each branch: timer comparison, retry count limit, I_MASK masking, DMA2 stop, DPCR, GP1 reset sequence, and return values. Do not infer the physical duration represented by `0xF0` until Timer 1 mode/clock initialization is traced.
-
-
 
 ## 2026-12-11 handoff — GPU timeout/recovery branch closed
 
@@ -4339,14 +4138,11 @@ This supersedes CP932_Russian_Font_Photoshop_Pack_FULLGRID.zip and every earlier
 - The GP1 writes are not a full GPU reset. Exact register values, instruction ranges, queue log arguments, and 11 direct callers are in audit §7.15.
 - **Next:** trace producers/consumers of `0x8005C39C`, `0x8005C3A0`, and `0x8005C3A4` (especially the six-bit queue difference in the timeout log); then inspect caller loops around the 11 `0x800336E0` callsites. Continue toward the remaining backend queue helper contracts and Timer 1 configuration.
 
-
-
 ## 2026-12-11 correction — timeout resets the producer and consumer indices
 
 - Exact disassembly shows `0x800336E0` zeroes `0x8005C3A0` (consumer index) at `0x8003378C`, and `0x8005C39C` (producer index) at `0x800337A8`.
 - `0x8005C3A4` is not copied from the zeroed index; it is the producer's saved I_MASK at `0x80032F90`, restored through `0x800422AC` at `0x80033024`.
 - The earlier sentence assigning C3A4 as the timeout-reset destination is superseded.
-
 
 ## 2026-12-11 handoff — 64-slot GPU callback ring traced
 
@@ -4357,8 +4153,6 @@ This supersedes CP932_Russian_Font_Photoshop_Pack_FULLGRID.zip and every earlier
 - The queue base is outside the static EXE image and standard BSS is not declared in the header; the runtime allocator/owner is still unknown.
 - **Next:** investigate the auxiliary fast-path structure `0x8005C274–0x8005C280`, the CHCR bit-18 gate, and direct caller contexts; then trace Timer 1 COUNT baseline initialization and DPCR priority bits. Do not rederive the queue record or ring arithmetic.
 
-
-
 ## 2026-12-11 handoff — 0x80033420 reset modes documented
 
 - `0x80033420` is a mode-dependent GPU/DMA reset path called from setup routine `0x80030D20`.
@@ -4366,8 +4160,6 @@ This supersedes CP932_Russian_Font_Photoshop_Pack_FULLGRID.zip and every earlier
 - Modes 1/3 set up DMA2/DPCR and send GP1(02h) IRQ acknowledge plus GP1(01h) command-buffer reset. Modes 2/4/6/7 do not execute either hardware-reset branch.
 - Restores I_MASK via C3AC. Direct parent caller is `0x80030DC0`; the parent setup function has four known direct callers in boot/runtime init.
 - Full ranges/values in audit §7.17. **Next:** trace `0x80033824` post-reset readback/TPage code, then map `0x8005C274–0x8005C280` creation and its auxiliary callback lifecycle. Do not repeat the queue layout or timeout branch.
-
-
 
 ## 2026-12-11 handoff — GPU-version probe and optional VRAM mode decoded
 
@@ -4377,8 +4169,6 @@ This supersedes CP932_Russian_Font_Photoshop_Pack_FULLGRID.zip and every earlier
 - Detailed byte/instruction mapping and hardware reference in audit §7.18.
 - **Next:** trace 0x80030D20's selected lookup tables and the rest of the C274 auxiliary record; map callers' mode flags including bit 3.
 
-
-
 ## 2026-12-11 handoff — auxiliary queue-drained callback fields resolved
 
 - 0x80030D20 initializes the C274 0x80-byte record; GPU status return goes at +0, enabled/initialized byte +1=1, table values at +4/+6.
@@ -4387,16 +4177,12 @@ This supersedes CP932_Russian_Font_Photoshop_Pack_FULLGRID.zip and every earlier
 - Likely a one-shot queue-drained notification, but event identity and callback ABI remain inferred/open. Exact instruction evidence in audit §7.19.
 - **Next:** locate all C280 callback-pointer writers and inspect the callback's registration path; separately characterize C274+2/C274+1 and the GPU lookup halfword consumers.
 
-
-
 ## 2026-12-11 handoff — indirect mode-1 reset pass found in graphics setup
 
 - C26C points to dispatch table C22C; slot +0x34 is 0x80033420. The same table provides DrawOTag method +8, GPU callback +0x18, and queue drain +0x24.
 - Setup 0x80030D20 calls 0x80033420 directly with its incoming mode, initializes C274, then calls the table's +0x34 entry indirectly at 0x80030E78 with a0=1.
 - Thus every setup pass includes a second mode-1 GPU/queue reset, after the optional full reset mode. Technical proof in §7.20.
 - **Next:** continue tracing C280 registration. The setter 0x80030FA4 has no direct JAL caller in EXE and no direct JAL target in overlays 0–3; inspect indirect dispatch/API exposure and all C274+2 state transitions.
-
-
 
 ## 2026-12-11 handoff — named graphics API wrappers and DrawSyncCallback slot
 
@@ -4407,8 +4193,6 @@ This supersedes CP932_Russian_Font_Photoshop_Pack_FULLGRID.zip and every earlier
 - Setters/getter have no located static xrefs across EXE and overlays 0–3; exact-byte entry-pointer scan across all 702 EPICA resources also found none. Treat external/computed registration as open, not as impossible.
 - **Next:** trace 0x80033570 DrawSync wait implementation, then inspect how DrawSyncCallback is registered by any dynamic path and characterize 0x80042190(2,0) and its interface object.
 
-
-
 ## 2026-12-11 handoff — DrawSync wait and poll contracts
 
 - DrawSync wrapper 0x8003109C uses backend method 0x80033570.
@@ -4416,7 +4200,6 @@ This supersedes CP932_Russian_Font_Photoshop_Pack_FULLGRID.zip and every earlier
 - DrawSync(nonzero) is nonblocking: snapshots queue depth, tries one drain, then polls CHCR/GPUSTAT. Returns 0 when complete; nonzero when work is pending (initial depth, or 1 when queue is empty but GPUSTAT not ready).
 - Full instruction-level detail in audit §7.22.
 - **Next:** inspect 0x80042190(2,0) call chain and the initialization of C2EA4+4/+0x14, including why the constructor stores the result of BIOS A(72h) in the +4 callback slot.
-
 
 ## 2026-12-11 handoff — DMA callback setter and unresolved A72 return in interface slot +4
 
@@ -4426,16 +4209,12 @@ This supersedes CP932_Russian_Font_Photoshop_Pack_FULLGRID.zip and every earlier
 - Channel 7 appears in one +0x14 caller but is outside the actual hardware channel and dispatch loop range 0..6; identify its purpose before assigning semantics.
 - **Next:** follow channel 7 registration and callback 0x8005254C, then inspect DICR dispatcher/event registration details and other interface methods. Revisit A72 behavior only with BIOS-level evidence; don't mark slot+4 confirmed from the matching call arguments alone.
 
-
-
 ## 2026-12-11 handoff — channel-7 DMA callback anomaly
 
 - 0x80050F2C registers 0x8005254C at callback index7 through 0x800421F4; 0x80050F7C unregisters it.
 - 0x80042BAC accepts index7, storing to C2EF8+0x1C (0x80062F14) and setting DICR bit23, which is the master-enable bit, not a channel7 enable bit.
 - DMA interrupt handler 0x80042A2C loops index<7 and loads callback slots0..6 only; table slot7 is not read by that handler. No other callback-table consumer was located in the original static image.
 - **Next:** trace the asynchronous request subsystem around 0x80050F2C/0x80050FC4 and callback 0x8005254C to find how completion is actually signalled. Keep the distinction between DMA channels0..6 and software callback slot7.
-
-
 
 ## 2026-12-11 handoff — asynchronous request completion pump decoded
 
@@ -4488,7 +4267,6 @@ The standard `04_DUMP_ALL_TEXT.bat` now calls the inner-LZSS dialogue dumper wit
 
 Добавлены тесты на повторное сжатие после правки равной длины, после изменения длины с обновлённой конечной границей и на отказ при устаревшей границе. Командная грамматика, перестройка сегментов при переводах другой длины и релокация внутренних указателей остаются отдельной незакрытой задачей; один лишь pack не делает text dumper inserter-ом.
 
-
 ### 2026-12-11 — применён существующий nested LE32/LE16 inserter к 192 внутренним LZSS-ресурсам
 
 Предыдущая пометка read-only была ошибочной. После декомпрессии внутреннего LZSS все 192 ресурса проходят существующий jp_text_tool.py nested parser; всего найдено 4 220 реальных NUL-terminated pointer-записей. Каждый no-op вызов build_nested_le32_le16_bank возвращает исходный decoded-файл байт-в-байт.
@@ -4501,7 +4279,6 @@ CP932-fragment dumper с 16 349 runs оставлен диагностическ
 
 Windows steps 04_DUMP_ALL_TEXT.bat, 05_INSERT_ALL_AND_PACK.bat, 06_VERIFY_TRANSLATED.bat и CI workflow подключены к этому порядку. Новые tests проверяют variable-length insert, inner pointer shift, preserved opaque segment, no-op byte equality и verification after simulated fresh manifest.
 
-
 ### Current implementation checkpoint — commits and CI
 
 Implementation commit: 0ccd89ed46be7e90f42dfbe1f2fa86874d280dcf (adapter, tests, Windows dump/insert/verify BATs and CI integration). Documentation/handoff cleanup commit: 3dafe8175fb7210288e7977deb78660bc6ceeed2.
@@ -4510,7 +4287,6 @@ GitHub Actions run 48690774546 completed successfully on ubuntu-latest and windo
 
 Local full-original integration was also rerun: one variable-length ID482 string edit was inserted; the existing builder recalculated LE16 pointer and LE32 segment tables; the inner LZSS packer and outer EPICA pack completed; a fresh outer unpack + all-192 inner decode + verify reported resource_count=192, record_count=4220, verified_translated_records=1.
 
-
 ### 2026-12-11 — end-to-end русская строка после nested inserter
 
 Проведён полный тест на оригинальном EPICA.BIN. В JSON ID482 первая запись заменена с японского текста на `Регина\nДосадно вышло.`. CP932-строка занимает 39 байт вместо 25. Существующий jp_text_tool builder пересчитал LE16 указатели строк и LE32 границы сегментов; `epica_tool.py pack` пересжал только ресурс 482; повторные outer unpack + inner LZSS decode + verify восстановили строку дословно.
@@ -4518,8 +4294,6 @@ Local full-original integration was also rerun: one variable-length ID482 string
 Результат проверки: 192 resources / 4,220 records / verified_translated_records=1. Размер тестового контейнера 46,120,960; SHA-256 `09c7248c6ac9dd6cc8b8763b023658d3d29cbc5d4ae750828ca012b80e34b4d2`. Это data round-trip, не проверка вывода глифов на экране: ID5 bitmap/lookup patch остаётся отдельным пунктом.
 
 Строгий CP932 encoder отклоняет U+00AB/U+00BB (типографские русские кавычки-ёлочки); латинские кавычки/другая поддерживаемая пунктуация допустимы. 66 русских букв, включая Ё/ё, проходят кодирование.
-
-
 
 ## 2026-12-11 handoff — optional async completion callback setter found
 
@@ -4530,7 +4304,6 @@ Local full-original integration was also rerun: one variable-length ID482 string
 - The hardware dispatcher still does not invoke slot 7, and no static invocation path to 0x8005254C has yet been proven.
 - **Next:** classify the internal task callbacks enqueued via 0x800529E0 and trace their context writes; continue the bounded invocation-path search for 0x8005254C.
 
-
 ## 2026-12-11 handoff — corrected asynchronous continuation-stack enqueue helper
 
 - **Verified source:** original Japanese `SLPS_014.65`, SHA-256 `c36a188db515e05cbd86a70b61e787276edfdbcc234e5783dffb7795ba24782a`.
@@ -4539,7 +4312,6 @@ Local full-original integration was also rerun: one variable-length ID482 string
 - This retracts the prior inaccurate description of the callback-pointer loop. No glyph/font assets or game binaries were changed.
 - Overall research aggregate remains 75.5%; VAB/SEQ remains 70.8%.
 - **Next:** classify the 11 direct enqueue call sites and trace callback context fields; continue the bounded search for the runtime invocation path to `0x8005254C`.
-
 
 ## 2026-12-11 handoff — Memory Card BIOS event layer
 
@@ -4553,8 +4325,6 @@ Local full-original integration was also rerun: one variable-length ID482 string
 - Aggregate remains 75.5%; VAB/SEQ remains 70.8%. No glyph/font assets, atlases, or game binaries changed.
 - Next: classify public file-operation wrappers and trace the file-list/delete/format paths while maintaining a separate search for the pump's caller.
 
-
-
 ## 2026-12-11 handoff — public Memory Card operation map verified from original EXE
 
 - Original `SLPS_014.65` re-extracted from the Library source archive; SHA-256 `c36a188db515e05cbd86a70b61e787276edfdbcc234e5783dffb7795ba24782a`.
@@ -4565,8 +4335,6 @@ Local full-original integration was also rerun: one variable-length ID482 string
 - **Next:** trace 0x8007BCC8 writer/consumer and classify public status returns. Continue a separate call-path search for 0x8005254C.
 - Progress remains 75.5% aggregate / 70.8% VAB-SEQ. No font/glyph work was performed.
 
-
-
 ## 2026-12-11 handoff — directory callback dispatch traced to device-record +0x34
 
 - 0x800526A0 scans 80-byte entries at base 0x80000150; count comes from 0x80000154. A match with non-null record+0x34 copies that callback pointer to global 0x8007BCC8 at 0x80052788.
@@ -4575,15 +4343,12 @@ Local full-original integration was also rerun: one variable-length ID482 string
 - Exact callback identity and argument names remain open. No semantic label is assigned to the function pointer without its runtime target.
 - **Next:** trace the initializer/populator for 0x80000150/0x80000154 and callback field +0x34; keep 0x8005254C's actual invocation path as a separate unresolved task.
 
-
-
 ## 2026-12-11 handoff correction — DCB table-of-tables size field
 
 - Correction: 0x00000150 is the BIOS Table-of-Tables DCB entry. Its first dword is the DCB-array base pointer; 0x00000154 is the total byte size, **not** a count.
 - The EXE computes count = size / 0x50 and iterates DCB entries with 0x50 stride. The BIOS DCB schema identifies +0x34 as the firstfile2 pointer and +0x38 as nextfile.
 - This supersedes the earlier inaccurate phrase “record count from 0x80000154”. Raw EXE reads are documented in audit §7.30.
 - Next: identify the BIOS-populated DCB firstfile2 pointer and actual callback target/ABI; separately continue the unresolved completion-pump invocation search.
-
 
 ## 2026-12-11 handoff correction — DCB branch opcode re-read; matching firstfile trampoline
 
@@ -4717,7 +4482,6 @@ References: PSX Wiki, CD-ROM disc format (subheader/submode/coding information):
 
 References: PsyQ Run-Time Library Reference, `CdReady` and `CdReadyCallback` definitions: https://psx.arthus.net/sdk/Psy-Q/DOCS/LibRef47.pdf#page=705 and https://psx.arthus.net/sdk/Psy-Q/DOCS/LibRef47.pdf#page=706 ; PsyQ Run-Time Library Overview, sector-buffer status and `CdGetSector` timing: https://psx.arthus.net/sdk/Psy-Q/DOCS/LibOver47.pdf#page=185 ; PSX Wiki, [CD/Streaming Library](https://psx.wiki/sdk/psy-q/libcd/).
 
-
 ### Static-reference status of the 57-entry range reader
 
 - `0x800212D0` is the only direct caller currently found for `0x80014438`; the call is at `0x80021338`.
@@ -4750,7 +4514,6 @@ The functions around `0x80040F14` are a match for the PsyQ `libcd` streaming rin
 
 References: PsyQ Run-Time Library Reference, `StFreeRing` (10-47), `StGetNext` (10-49), `StSetRing` (10-56), `StSetStream` (10-57): https://psx.arthus.net/sdk/Psy-Q/DOCS/LibRef47.pdf#page=715 ; https://psx.arthus.net/sdk/Psy-Q/DOCS/LibRef47.pdf#page=717 ; https://psx.arthus.net/sdk/Psy-Q/DOCS/LibRef47.pdf#page=724 ; https://psx.arthus.net/sdk/Psy-Q/DOCS/LibRef47.pdf#page=725 . Run-Time Library Overview, ring layout and Form-1-only limitation: https://psx.arthus.net/sdk/Psy-Q/DOCS/Devrefs/Libovr.pdf#page=195 and #page=196.
 
-
 ### Active audio-subsystem initialization: 4×4 record grid
 
 - `0x80013B58` has two direct callers in the executable: `0x80012B84` and `0x80012D18`. Both call it with `$a0=2`, `$a1=4`, `$a2=4` (the third argument is supplied in the JAL delay slot). These are active startup/reinitialization paths, not merely an unreferenced library helper.
@@ -4772,10 +4535,6 @@ References: PsyQ Run-Time Library Reference, `StFreeRing` (10-47), `StGetNext` (
 - The saved event descriptor at `0x80063170` is opened inline in `0x8004D9EC` with BIOS `OpenEvent` class `0xF0000009`, spec `0x20`, mode `0x2000`, callback null. The observed caller chain is `0x80013B58` → `0x800449F4` → `0x80044A04` → `0x8004D8E4` → `0x8004D904` → `0x8004D944` → `0x8004D9EC`. The direct callers of `0x80013B58` have not yet been exhaustively resolved.
 - The per-chunk stub at `0x8004FDE4` sets BIOS B-function number `0x0A` in the `jr $t2` delay slot; this is `WaitEvent`, not `CloseEvent`. `0x8004FC44` calls it with the descriptor at `0x80063170` on the chunk path, so the transfer loop waits on the previously opened SPU interrupt event.
 - Boundary: the SPU transfer path is active and has direct code callers, but no direct caller/data-flow edge has yet connected `0x8004FC44`, `0x80063658`, or `0x8004E028` to the CD-XA `CdReady`/sector-ring path or to any of the seven resource-ID-4 ranges. It is not yet established as XA ADPCM playback.
-
-
-
-
 
 #### Secondary indirect-command dispatcher checked; no proven route to the upload flag
 
@@ -4819,7 +4578,6 @@ References: PsyQ Run-Time Library Reference, `StFreeRing` (10-47), `StGetNext` (
 - The eight events opened by `0x80052BC0` are memory-card events: four `0xF4000001` specs (`0x0004`, `0x8000`, `0x0100`, `0x2000`) and four `0xF0000011` specs with the same values. Their handlers at `0x80052AE4`–`0x80052B70` set memory-card completion/error flags at `0x8007BD68`–`0x8007BD84`. They are unrelated to CD-XA sector-ready processing.
 - Boundary: the SPU IRQ/RAM-transfer code is a separate path. No instruction-level link has yet connected it to the XA extent-ring consumer or established XA ADPCM decode output.
 
-
 ### `0x8003E4C0` is the CD-ROM hardware IRQ dispatcher, not an XA subheader parser
 
 - The four global register pointers are literal initialized data in the executable: `0x80061C24 = 0x1F801800`, `0x80061C28 = 0x1F801801`, `0x80061C2C = 0x1F801802`, and `0x80061C30 = 0x1F801803`. These are the four byte-wide CD-ROM I/O registers, selected through the PS1 CD-ROM register bank.
@@ -4843,7 +4601,6 @@ References: PsyQ Run-Time Library Reference, `StFreeRing` (10-47), `StGetNext` (
 - The exact active code path that reads the 4-byte XA subheader from each 2,352-byte sector and routes Form-2 audio sectors remains open. The next search must focus on sector-buffer consumers and their actual payload pointers, not this IRQ cause parser.
 
 References: PsyQ Run-Time Library Overview, normal subsystem status codes (`CdlDataReady=1`, `CdlComplete=2`, `CdlAcknowledge=3`, `CdlDataEnd=4`, `CdlDiskError=5`): https://psx.arthus.net/sdk/Psy-Q/DOCS/LibOver47.pdf#page=199 ; PSX Wiki, [CD-ROM Registers](https://psx.wiki/hardware/cd-rom/registers/) (INT0–INT5 cause mapping).
-
 
 ### INTR interface gate behind the channel-3 data-callback registration
 
@@ -4936,7 +4693,6 @@ References: PSX Wiki, CD-ROM disc format (subheader/submode/coding information):
 
 References: PsyQ Run-Time Library Reference, `CdReady` and `CdReadyCallback` definitions: https://psx.arthus.net/sdk/Psy-Q/DOCS/LibRef47.pdf#page=705 and https://psx.arthus.net/sdk/Psy-Q/DOCS/LibRef47.pdf#page=706 ; PsyQ Run-Time Library Overview, sector-buffer status and `CdGetSector` timing: https://psx.arthus.net/sdk/Psy-Q/DOCS/LibOver47.pdf#page=185 ; PSX Wiki, [CD/Streaming Library](https://psx.wiki/sdk/psy-q/libcd/).
 
-
 ### Static-reference status of the 57-entry range reader
 
 - `0x800212D0` is the only direct caller currently found for `0x80014438`; the call is at `0x80021338`.
@@ -4969,7 +4725,6 @@ The functions around `0x80040F14` are a match for the PsyQ `libcd` streaming rin
 
 References: PsyQ Run-Time Library Reference, `StFreeRing` (10-47), `StGetNext` (10-49), `StSetRing` (10-56), `StSetStream` (10-57): https://psx.arthus.net/sdk/Psy-Q/DOCS/LibRef47.pdf#page=715 ; https://psx.arthus.net/sdk/Psy-Q/DOCS/LibRef47.pdf#page=717 ; https://psx.arthus.net/sdk/Psy-Q/DOCS/LibRef47.pdf#page=724 ; https://psx.arthus.net/sdk/Psy-Q/DOCS/LibRef47.pdf#page=725 . Run-Time Library Overview, ring layout and Form-1-only limitation: https://psx.arthus.net/sdk/Psy-Q/DOCS/Devrefs/Libovr.pdf#page=195 and #page=196.
 
-
 ### Active audio-subsystem initialization: 4×4 record grid
 
 - `0x80013B58` has two direct callers in the executable: `0x80012B84` and `0x80012D18`. Both call it with `$a0=2`, `$a1=4`, `$a2=4` (the third argument is supplied in the JAL delay slot). These are active startup/reinitialization paths, not merely an unreferenced library helper.
@@ -4991,10 +4746,6 @@ References: PsyQ Run-Time Library Reference, `StFreeRing` (10-47), `StGetNext` (
 - The saved event descriptor at `0x80063170` is opened inline in `0x8004D9EC` with BIOS `OpenEvent` class `0xF0000009`, spec `0x20`, mode `0x2000`, callback null. The observed caller chain is `0x80013B58` → `0x800449F4` → `0x80044A04` → `0x8004D8E4` → `0x8004D904` → `0x8004D944` → `0x8004D9EC`. The direct callers of `0x80013B58` have not yet been exhaustively resolved.
 - The per-chunk stub at `0x8004FDE4` sets BIOS B-function number `0x0A` in the `jr $t2` delay slot; this is `WaitEvent`, not `CloseEvent`. `0x8004FC44` calls it with the descriptor at `0x80063170` on the chunk path, so the transfer loop waits on the previously opened SPU interrupt event.
 - Boundary: the SPU transfer path is active and has direct code callers, but no direct caller/data-flow edge has yet connected `0x8004FC44`, `0x80063658`, or `0x8004E028` to the CD-XA `CdReady`/sector-ring path or to any of the seven resource-ID-4 ranges. It is not yet established as XA ADPCM playback.
-
-
-
-
 
 #### Secondary indirect-command dispatcher checked; no proven route to the upload flag
 
@@ -5037,7 +4788,6 @@ References: PsyQ Run-Time Library Reference, `StFreeRing` (10-47), `StGetNext` (
 - `0x8004FC44` uses the saved descriptor with BIOS B(0Ah) `WaitEvent` while transferring data in chunks no larger than `0x400` bytes. The call goes through stub `0x8004FDE4`: `addiu $t2,$zero,0xB0; jr $t2; addiu $t1,$zero,0x0A` (the delay-slot instruction supplies BIOS function number `0x0A`).
 - The eight events opened by `0x80052BC0` are memory-card events: four `0xF4000001` specs (`0x0004`, `0x8000`, `0x0100`, `0x2000`) and four `0xF0000011` specs with the same values. Their handlers at `0x80052AE4`–`0x80052B70` set memory-card completion/error flags at `0x8007BD68`–`0x8007BD84`. They are unrelated to CD-XA sector-ready processing.
 - Boundary: the SPU IRQ/RAM-transfer code is a separate path. No instruction-level link has yet connected it to the XA extent-ring consumer or established XA ADPCM decode output.
-
 
 ### `0x8003E4C0` is the CD-ROM hardware IRQ dispatcher, not an XA subheader parser
 
@@ -5082,8 +4832,6 @@ Reference: PsyQ Run-Time Library Reference, `CdDataCallback`: https://psx.arthus
 - The mode byte is taken from `$a0 & 0xFF`; additional input flag tests (`0x100` and `0x20`) control state around the callback registration. The exact bit semantics and corresponding `CdlSetmode` bit interpretation remain open.
 - `CdlSetfilter` (`0x0D`) is confirmed in the `0x80013F88` state machine at `0x80014014`; see the section below for its exact parameter bytes and caller-supplied filter channel.
 
-
-
 #### CD range-service state table recovered from the executable header
 
 - `0x80013F88` loads the current state from `0x80063AE4`, verifies it is below 27, computes `0x8001002C + state*4`, reads the handler address, and jumps to it with `jr`. This is a true function-pointer state dispatch.
@@ -5114,8 +4862,6 @@ Reference: PsyQ Run-Time Library Reference, `CdDataCallback`: https://psx.arthus
 
 - This table establishes that `CdlSetfilter` is state 2 and that the filter command is part of the same 27-state sector-range control machine that later issues `CdlReadS`. The exact PsyQ names for command IDs `0x10`, `0x15`, `0x0B`, and `0x09` are deliberately left unassigned here.
 - The base PS-X EXE has no direct call sites for the state-machine setup helpers. This is superseded for the whole supplied program by direct calls in raw code-bearing resource overlays: seven `JAL 0x800212D0` sites and eight `JAL 0x8001433C` sites in resources 0–3. The range callback is registered through `0x80012F1C`; see the fixed-base overlay and selector-manifest checkpoints.
-
-
 
 ### Active CD-audio input / SPU initialization during subsystem startup
 
@@ -5162,7 +4908,6 @@ References: PSX Wiki, [XA Audio](https://psx.wiki/hardware/cd-rom/xa-audio/) (fi
 - **Base-EXE-only boundary (superseded):** the boot executable has no direct call to `0x8001433C`; raw code overlays 0–3 contain eight direct calls to it and seven direct calls to selector `0x800212D0`. The Setfilter/ReadS sequence is therefore referenced by game overlay code; dynamic event activation still needs mapping.
 - This state-machine `CdlReadS` branch is separate from the `CdlReadS` setup sequence inside `0x80040E90`. That other function also has no confirmed caller and its channel-3 callback registration is gated by the statically zero INTR method slot at `0x80062E88`. Do not merge the two paths into one active audio pipeline without a demonstrated caller.
 - `CdlSetfilter` is compatible with the XA sidecar's file-number convention (the sidecar sectors use file number 1); however, because the state machine's runtime reachability and caller-selected channel are unresolved, this does not yet prove that any specific XA audio channel (0–7) is selected during playback.
-
 
 ### CD-ROM XA audio is routed through SPU CD input (SPUCNT bit 0)
 
@@ -5211,7 +4956,6 @@ Expanded resource ID 6 header:
 - Resource 5 has 1,470 primary glyphs; resource 6 has 550.
 - Resource 5 also has a secondary map at `0xCE7C` and glyph data at `0xD27C`: 512 map entries, 199 distinct glyph IDs. The 2 trailing bytes at the end of that section remain unexplained.
 - Both observed text-renderer descriptor initializers set descriptor `+0x20=0`, so their primary map path is selected.
-
 
 ### Resource ID 6 / `W_FONT`: confirmed Resource-1 glyph cache and atlas upload path
 
@@ -5805,7 +5549,6 @@ Stop-path checkpoint commits: `docs/HANDOFF.md` — `8d941a5d6b95803f35cd302edb3
 
 Keep README, commit messages, issue titles, and research notes generic. Do not add the original product name, publisher, disc serial, cover art, copyrighted media, or the original media basename.
 
-
 ## 2026-12-09 checkpoint: dynamic XA selector call arguments traced
 
 ### Confirmed
@@ -5834,7 +5577,6 @@ Keep README, commit messages, issue titles, and research notes generic. Do not a
 
 - Preceding handoff checkpoint commit: 55a9a349bc47cbecc75059c4d35a99549d5f4206.
 - Verified base before this bookkeeping commit: main HEAD 55a9a349bc47cbecc75059c4d35a99549d5f4206.
-
 
 ## 2026-12-09 checkpoint: command-record buffer address formulas recovered
 
@@ -5886,7 +5628,6 @@ Keep README, commit messages, issue titles, and research notes generic. Do not a
 - Pre-bookkeeping handoff checkpoint commit: f362ff444f31d3fa24ec1d5d42ec62d130720f94.
 - The preceding manifest and status commits are `0db0848afeb6d77eddae5152bb30b9e5be849f35` and `9eac60c157e44bca45017430ed3cdadc137478de`.
 
-
 ## 2026-12-09 checkpoint: resource-3 command-stream population path confirmed
 
 ### Confirmed — pool selection and storage
@@ -5926,7 +5667,6 @@ Keep README, commit messages, issue titles, and research notes generic. Do not a
 - Pre-bookkeeping handoff checkpoint commit: a07b66935e2cacdc6878718da32c362d3caa2c9d.
 - The immediately preceding evidence commits are manifest `37df96fd2f0f00acc6f35b9e2d086ea8111fc3bd` and status `390b14678161f5ba1d2e6a8fb2ab47d544ccc277`.
 
-
 ## 2026-12-09 checkpoint: resource-1 command-table pointer writer not yet found
 
 ### Confirmed — setup descriptor and object initialization
@@ -5959,7 +5699,6 @@ Keep README, commit messages, issue titles, and research notes generic. Do not a
 
 - Pre-bookkeeping handoff checkpoint commit: 433e42469fa4ed17114c4fa7730052103f4c9f9c.
 - Corresponding evidence commits: manifest `28afc96dcc953d214c133dcd14853d830d3acb3f`, status `4c84e8f7fc03a8bf06bbf833dfdd8490c9859c6d`.
-
 
 ## 2026-12-09 checkpoint: resource-1 command-table pointer writer resolved
 
@@ -5997,7 +5736,6 @@ Keep README, commit messages, issue titles, and research notes generic. Do not a
 - Pre-bookkeeping handoff checkpoint commit: c169149d00ec39d07e664446c391ed7d20bf0712.
 - Pointer-alias evidence commits: manifest `0b02fe0a9c3e9ae6b67114c0f0c82f833b090e62`; status `b82ef2ceb4f332a0e209933fcb134cf4924ec436`.
 
-
 ## 2026-12-09 handoff: resource-1 command roots and CD decompression chain
 
 ### Verified correction
@@ -6018,7 +5756,6 @@ Trace the writer of state-relative table root `*(0x80066628)+0x53FB4`, then reco
 
 Detailed instruction addresses and data flow are in `docs/XA_SELECTOR_MANIFEST.md`.
 
-
 ## 2026-12-09 handoff correction: first root producer found
 
 Do not resume by chasing incoming `$a1` at `0x8001B5DC`: it is overwritten inside `0x80017098`. The real producer/loader registration is now traced:
@@ -6032,7 +5769,6 @@ Do not resume by chasing incoming `$a1` at `0x8001B5DC`: it is overwritten insid
 **Important correction:** `0x80040C90(4,0x80063AF8,0x80)` does not prove a 128-byte read. `0x80040C90` stores `a2` as control flags and examines bits `0x30`; the earlier claim that this means a 128-byte / 16-entry table is withdrawn. Keep the actual extent and source-read contract of `0x80063AF8` open. The mapping at `0x80053868` contains early resource indices up to `0x163`, but a full reachable-domain analysis is still needed.
 
 Next: determine the exact table source/extent, then map actual code-byte values to resource indices and inspect the corresponding command payloads. Do not repeat the already closed `object+0x11B0` writer analysis.
-
 
 ## 2026-12-09 handoff: exact EPICA directory read and PSXRecomp tooling comparison
 
@@ -6054,7 +5790,6 @@ The separate public PS1 recompilation example was inspected at project and frame
 
 Trace the runtime code byte feeding the 46-halfword primary map back to object creation/initialization and establish which map rows are reachable. Then dump one confirmed selected resource pair and decode its actual 32-byte command blocks. Do not repeat the resolved EPICA directory preload, `object+0x11B0` alias writer, or resource-3 copy loop.
 
-
 ## 2026-12-09 handoff: static object descriptors now supply 34 observed map codes
 
 The map-size question is resolved: the former 92-entry description was two adjacent independent maps, each 46 halfwords.
@@ -6068,7 +5803,6 @@ The map-size question is resolved: the former 92-entry description was two adjac
 
 Next: trace optional-list producer and enumerate its codes; then decode the command blocks in one pair (starting with a main-array pair such as `0x0127/0x0128`) and join command byte 27 to XA selector IDs.
 
-
 ## 2026-12-09 handoff correction: LZSS ring indices wrap on every byte
 
 The earlier "read-index wrap/boundary" item is closed. Initialization `0x80015388` zeroes the 1 KiB dictionary, sets write cursor 958 and clears the persistent decoder globals. Back-reference source cursor is masked per byte by `andi $t1,$t1,0x3FF` at `0x80015500`, inside the copy loop; destination cursor likewise masks at `0x80015514`. Flags are LSB-first, 0 literal / 1 reference. Decoder cursors/state persist across consecutive input chunks.
@@ -6079,7 +5813,6 @@ Validated local output:
 - selected pair `0x127/0x128`: `0x39C6E` / `0x6E86A` expanded bytes. Their internal structure and event meaning remain open.
 
 Next: inspect the decoded `0x127/0x128` block schema and trace the separate optional-object pointer list passed to `0x80019B80 → 0x80017530`. Do not repeat the dictionary-boundary analysis.
-
 
 ## 2026-12-09 handoff correction: type-2 resources are raw sector copies
 
@@ -6095,7 +5828,6 @@ The LZSS per-byte wrap finding remains correct for type-3 resources (e.g. startu
 
 Next: inspect raw pair `0x127/0x128` internal structure and enumerate optional-object pointer entries from `sp+0x11C`; then join interpreter command byte 27 to XA selectors.
 
-
 ## 2026-12-09 handoff: optional-list producer established; raw pair schema sample
 
 The optional-object pointer list is constructed at EXE `0x80029050`, not loaded from an unlocated global table:
@@ -6110,7 +5842,6 @@ Raw companion structure example: resource `0x128` (for map code byte `0x0F`) beg
 
 Next: enumerate optional-pointer code bytes and map the 30 record descriptors/sub-blocks to their actual consumers. Keep type-2 raw copy separate from type-3 LZSS.
 
-
 ## 2026-12-09 handoff: first concrete command-record → XA selector mapping
 
 Use resource `0x128` from the raw code-byte pair `0x0F → 0x127/0x128`:
@@ -6122,7 +5853,6 @@ Use resource `0x128` from the raw code-byte pair `0x0F → 0x127/0x128`:
 
 Next: trace which command handlers choose those table block indices and map the remaining opcode types. Keep semantic event labels unknown; this proves selector/range use, not track names.
 
-
 ## 2026-12-09 handoff: common command-table schema and all-static-pair XA census
 
 The scan now covers all 34 distinct raw companion resources `n+1` selected by the 34 main-list code bytes. Every one has the same 64-entry word-offset block table and bounded 32-byte command-record layout. Across them are 16,777 records; 272 opcode-3 records map to 11 XA selector IDs: `0,3,14,15,30,32,33,41,44,48,50`. The two code bytes `0x0C` and `0x2C` have no opcode-3 record in their static 64 blocks.
@@ -6130,7 +5860,6 @@ The scan now covers all 34 distinct raw companion resources `n+1` selected by th
 See `docs/XA_SELECTOR_MANIFEST.md` for the full 34-row cross-reference, selector frequency counts, channels and sidecar-sector intervals.
 
 Block selection is runtime: `0x8006F338(a0=slot,a1=block_id)` stores `a1` into object `+0x148A` at `0x8006F438`; `0x8006F53C` later reads that selector. Next trace the per-object block-index table pointers `+0x14D8/+0x14DC`, then enumerate optional-object code bytes. Do not equate the block ID with the XA selector ID.
-
 
 ## 2026-12-09 handoff: resource-1 transition-table pointer source is now known
 
@@ -6147,7 +5876,6 @@ Exact instructions are `0x8006CAA8/0x8006CAB8/0x8006CAC8/0x8006CAD8`. Readers in
 Do not confuse resource-3 stores at same offsets (`0x80081AB8/0x80081AE4`): those write halfword geometry values into a different object layout, not pointers.
 
 Next: find who populates the four main-state arrays at `0x14EE–0x152D), then trace the state conditions and block IDs. Separately, optional object setup has many more `0x80029180` callers than the two previously inspected; its active templates and code-byte domain need their own pass.
-
 
 ## 2026-12-09 handoff: resource-1 transition-array first entries have a runtime writer
 
@@ -6178,7 +5906,6 @@ Optional helpers are independent:
 
 Next: inventory all 29 and 21 callsites with template pointers/values, then follow each helper's created records into 0x80017D3C and distinguish primary-map Q[0] from secondary-map Q[1].
 
-
 ## 2026-12-09 handoff: optional-helper callsite census saved
 
 Direct JAL counts in the original boot EXE:
@@ -6186,7 +5913,6 @@ Direct JAL counts in the original boot EXE:
 - 0x80029080: 21 callsites, 20-byte templates, 12 marker slots.
 
 Every callsite is mapped to its effective 0x8005xxxx boot-EXE template pointer and exact bytes in XA_SELECTOR_MANIFEST.md. Some templates are reused; the callsite rows are retained separately. Keep the two record layouts separate and continue from the pointer/ID fields that feed Q[0] and Q[1] of the 46-entry primary and secondary maps.
-
 
 ## 2026-12-09 handoff: optional code-byte mapping chain fully linked
 
@@ -6200,7 +5926,6 @@ All 29 0x80029180 callsites reduce to 19 unique six-byte template values. Their 
 
 Next: trace the downstream read/consumer of the secondary-map result and the state branches selecting each optional template. Do not reopen the now-closed pointer-list linkage or merge the 12-slot and 24-slot layouts.
 
-
 ## 2026-12-09 handoff: secondary map is a compressed-resource index
 
 Do not treat 0x800538C4 as an unlabeled metadata map. Q[1] indexes it; the mapped resource ID is saved in the second local list at sp+0x90. Consumer 0x8001828C–0x80018338 loads each new mapped ID by calling 0x800148FC(id,s4), the type-3 LZSS loader. The decoded output is parsed/installed by 0x80073E20 at 0x8001834C.
@@ -6212,7 +5937,6 @@ Thus:
 Optional six-byte templates in the current set use equal Q[0] and Q[1], so each selected optional record resolves both resource classes. Do not assume all main descriptors have equal bytes until their full records are checked.
 
 Next: classify the 39 populated secondary resource payloads and follow the 0x80073E20 structure consumers. Keep secondary zero sentinels distinct from missing primary rows.
-
 
 ## 2026-12-09 handoff: secondary map resource class identified as compressed graphics/image sets
 
@@ -6264,7 +5988,6 @@ At 0x8001828C the initializer checks the signed object index for <0; it does not
 
 However, the 38 observed main+optional Q[1] keys do not use any of the seven zero positions (0x0E,0x15,0x18,0x23,0x24,0x28,0x29). Treat them as currently unused map slots for the enumerated corpus; do not claim global dynamic unreachability until all descriptor sources are accounted for.
 
-
 ## Mandatory research workflow rule — document at first opportunity
 
 This is a hard project rule, not a preference:
@@ -6281,13 +6004,11 @@ This is a hard project rule, not a preference:
 
 The next research task must never take priority over recording the result just established.
 
-
 ## 2026-12-09 handoff correction: P1 helper has a direct caller
 
 Direct resource-1 JAL callsite: 0x80078DEC → 0x8007809C. Caller takes object index from the local descriptor at stack+0xC90; callee builds O=G+0x1A8+0x84*index and consumes P1 at O+4. The former "direct callers not found" note is superseded.
 
 Next continue tracing consumers of P0/O+0 and P2/O+8; P1's first consumer and one direct caller are now confirmed.
-
 
 ## 2026-12-09 handoff: resource-1 P0/P2 search boundary
 
@@ -6296,7 +6017,6 @@ P1 has one direct caller: 0x80078DEC → 0x8007809C. No P0/O+0 or P2/O+8 consume
 Do not mistake the loads at raw offset 0x18E94 for O+0/O+4/O+8. Their base register is set to static address 0x80097924 at 0x18E90, and the code copies fixed 16-byte records to a temporary buffer. That is a static-table copy, not a dereference of the object slot.
 
 Next: pivot to boot/runtime paths and other overlays, preserving the object slot base O=G+0x1A8+0x84*i; no need to re-open the 0x18E94 false lead.
-
 
 ## 2026-12-09 handoff: P0 four-section directory decoded, meaning still unknown
 
@@ -6326,7 +6046,6 @@ Corrected values:
 
 The raw offsets and data-flow conclusions remain unchanged: the helper computes `O=G+0x1A8+0x84*object_index`, loads P1 from `O+4), and parses the first P1 directory entry into 4-byte geometry tuples. Only the absolute runtime VA labels are shifted back by 8 bytes. Future overlay VAs must use `runtime_VA = 0x8006BDB8 + raw_offset` for this image.
 
-
 ## 2026-12-09 handoff: resource-1 P0/P2 false leads triaged
 
 Do not mistake these for auxiliary-slot consumers:
@@ -6335,7 +6054,6 @@ Do not mistake these for auxiliary-slot consumers:
 - raw 0x1A100 (runtime 0x80085EB8) is an allocator-backed descriptor constructor, only called by raw 0x02094 after a local descriptor is initialized. It allocates four heap buffers at fields +0x30/+0x34/+0x38/+0x3C; paired destructor is raw 0x1A1A0.
 
 None of these proves use of boot object slot O+0/O+4/O+8. Known P1 geometry helper remains raw 0xC2E4 / runtime 0x8007809C, caller raw 0xD034 / runtime 0x80078DEC. Next pivot to boot-level callback routing and the other resource images for P0/P2.
-
 
 ## 2026-12-09 handoff: P0 now has a confirmed resource-1 consumer
 
@@ -6348,7 +6066,6 @@ Resource-1 raw function `0xA628` (runtime `0x800763E0`) reads the boot-slot P0 p
 
 This closes P0/O+0 consumer existence and direct use of all four P0 region choices. Still open: record field meanings, helper 0x80073F74, and any P2/O+8 consumer. Continue with P2 next; do not repeat the P0 pointer-writer/offset-directory discovery.
 
-
 ## 2026-12-09 handoff: P2 first consumer found
 
 P2 is read in resource-1 helper raw 0x81BC (runtime 0x80073F74), called by the P0 object-slot processor. It receives O in a0 and saves it in $s4/$20. It parses P1 tuples from O+4; tuple byte 3 controls the P2 branch:
@@ -6359,11 +6076,9 @@ P2 is read in resource-1 helper raw 0x81BC (runtime 0x80073F74), called by the P
 
 This closes P2/O+8 consumer existence and proves the linked P0→P1→conditional P2 path. Next decode raw helper 0x15604 and enumerate actual tuple byte-3 values/P2 indices across all 39 resources. Keep semantics unnamed until the helper confirms them.
 
-
 ## 2026-12-09 handoff correction: follow P2 into base EXE, not overlay offset
 
 At resource-1 raw 0x878C the call word is 0x0C005581. MIPS J-format resolves this to absolute boot-EXE VA 0x80015604. Do **not** decode resource1.bin raw offset 0x15604 as the callee; its matching offset is coincidental. Call arguments: a0 = P2 + selected u16 offset, a1 = scratch/destination pointer $s16. Next inspect boot.dis at VA 0x80015604; the P2 directory lookup itself (P2+2*(tuple_byte3-16)) remains confirmed.
-
 
 ## 2026-12-09 handoff: P2 records are compressed 6×24 image uploads
 
@@ -6376,7 +6091,6 @@ Follow P1 tuple byte 3 into P2:
 
 Next: disassemble the exact bitstream format in boot decoder 0x80015604 and enumerate the P1 byte-3 values/P2 indices reached across all 39 resources.
 
-
 ## 2026-12-09 handoff: P2 index reachability from the full P1 tuple corpus
 
 All P1 groups in all 39 secondary resources have now been parsed: 2,934 four-byte tuples. Tuple byte 3 spans 0–39; 881 records have values 16–39 and select P2 indices 0–23 (index = byte3-16). No tuple references P2 indices 24–27. These four table entries are unused by the parsed static data corpus, but dynamic reachability has not been ruled out.
@@ -6384,7 +6098,6 @@ All P1 groups in all 39 secondary resources have now been parsed: 2,934 four-byt
 Important: the first P1 group in each resource contains only values 0–9 (163 tuples total), so it never selects P2. The helper chooses P1 group using O+0x47. P0 parsing sets O+0x47, so the P0-selected record determines which P1 group is processed.
 
 The full byte-3 frequency table is in XA_SELECTOR_MANIFEST.md. Next map P0 records/phases to O+0x47 and inspect the P2 compressed payloads; don't use first-group-only counts as a proxy for all groups.
-
 
 ## 2026-12-09 handoff: initial P0 state now joined to P1 groups
 
@@ -6401,7 +6114,6 @@ Those selected P1 groups contain 648 tuples, including 109 byte-3 values >=16 th
 
 Next trace the P0 nonzero/cursor branch to get further groups, then decode actual P2 compressed payloads.
 
-
 ## 2026-12-09 handoff correction: P0 initial group key is byte 1 directly
 
 The earlier formula `record[1+(record[1]>>1)]` was wrong and the associated census is withdrawn. Raw 0xA8E4 reads P0record[1], and raw 0xA8F0 stores it as O+0x47. P0record[2]>>1 is stored separately as O+0x45 at raw 0xA8B4–0xA8C0; it is not used to calculate the P1 group index.
@@ -6409,7 +6121,6 @@ The earlier formula `record[1+(record[1]>>1)]` was wrong and the associated cens
 Corrected 156 initial P0 starts across 39 resources produce group indexes:
 0=72, 2=1, 4=3, 5=1, 8=3, 9=2, 13=36, 14=2, 15=1, 17=33, 21=2.
 All are in P1 bounds. The corresponding selected groups contain 649 tuples, of which 11 trigger P2 (indices 1,5,10,11,12,14,15). This is only the initial branch; later P0 cursor state is open.
-
 
 ## 2026-12-09 handoff: complete P0 counted-triplet stream and P1/P2 coverage
 
@@ -6424,7 +6135,6 @@ All 39 secondary resources now have their four P0 subregions decoded as counted 
 
 Next: decode base-EXE bitstream helper 0x80015604 precisely and determine output payload/pixel format; investigate what triplet byte1/countdown and byte2/O+0x48 mean; trace which runtime state selects each P0 phase.
 
-
 ## 2026-12-09 handoff: P2 codec is LZW-style; all 1,092 records decode to 6×24 VRAM-word rectangles
 
 Use base-EXE VA 0x80015604 (not an overlay-relative function). It reads MSB-first bits from little-endian 32-bit words. Code width starts at 9; literals 0–255; 0x100=end, 0x101=width increase, 0x102=clear/reset; next dictionary code starts 0x103. Dictionary is prefix/suffix LZW-style. P2 sample streams do not use clear or width-increase commands.
@@ -6432,7 +6142,6 @@ Use base-EXE VA 0x80015604 (not an overlay-relative function). It reads MSB-firs
 All 39 resources have 28 P2 intervals, for 1,092 total. Every interval decompresses without error to exactly 0x120 bytes; compressed size range 0x20–0xD4. That equals staging stride 0x120 and a LoadImage rectangle of 6×24 VRAM words (each transfer word is 16 bits). It does not establish 16bpp texture pixels. Exact P2 TPF/texel depth, CBA/CLUT source, and visual identity remain open.
 
 Next: map P2 index/ordinal to VRAM rectangle coordinates and correlate the P2 pieces with the P1 tuple selection. Do not assume these are the separate 16 image blocks in the root image section.
-
 
 ## 2026-12-09 handoff: P2 VRAM atlas coordinates closed
 
@@ -6445,7 +6154,6 @@ Do not confuse P2 directory index with the global atlas slot:
 This gives a 6-column ×4-row atlas, 21 occupied slots, origin (0x1C0,0x100), extent 36×96. P2 content index and global atlas slot are independent.
 
 Next: compare this P2 atlas against the separate root image-section upload path (16×1 +16×6×24); don't assume same tile content from matching dimensions.
-
 
 ## 2026-12-09 handoff: root image atlas and P2 atlas are separate; byte-level comparison complete
 
@@ -6465,7 +6173,6 @@ This closes the “same dimensions imply same atlas” question; the paths are s
 
 Next: inspect LoadImage/GPU command packing for root ordinals 30–31 whose raw RECT X reaches 0x400; identify the 16×1 strip's real consumer; continue semantic tracing of P0 triplet byte1/2 without naming fields prematurely.
 
-
 ## 2026-12-09 handoff: P0 triplet counters and LoadImage X>=0x400 boundary
 
 P0 triplet interpretation now supported at byte level:
@@ -6480,13 +6187,11 @@ Root atlas boundary:
 
 Next: resolve global callback initializer/target for 0x8005C26C+8; then resume the still-open P0 semantic mapping and the 16×1 strip consumer.
 
-
 ## 2026-12-09 handoff: LoadImage callback pointer resolved; final handler next
 
 Global 0x8005C26C points to dispatch structure 0x8005C22C. Its +8 field is 0x80032F10; +0x20 field is 0x80032940. Base wrapper 0x80031348 invokes 0x80032F10 with original RECT* and image data. The 0x80032F10 wrapper queues/waits, then indirectly calls the 0x80032940 handler with the same RECT* and data; no coordinate mask/rewrite occurs in this wrapper.
 
 Next: inspect base-EXE function 0x80032940 and its callees, tracing RECT.x to the GP0/GPU command word. Specific unresolved case: root resource ordinals 30–31 calculate X >= 0x400. Do not conclude wrap/rejection until final packet field operation is seen.
-
 
 ## 2026-12-09 handoff: root X>=0x400 result closed — GPU wraps to left edge
 
@@ -6495,7 +6200,6 @@ The final handler is base EXE 0x80032940 (offset 0x22940), reached through 0x800
 PS1 GP0 CPU→VRAM transfers use Xpos AND 0x3FF and Ypos AND 0x1FF, with no carry between axes (PSX-SPX GPU memory transfer documentation). Hence root ordinals 30–31 raw X 0x400–0x43C are seen by the GPU as 0x000–0x03C; the separately computed Y rows remain unchanged. This is hardware wrap to the left VRAM edge, not a software clamp. Supersedes the former “callback behavior unknown” note.
 
 Next: determine whether the wrapped edge uploads are referenced or overwritten later, then continue with the 16×1 strip consumer and P0 phase/state semantics.
-
 
 ## 2026-12-09 handoff: root strip = per-resource 16-color CLUT; root textures are 4bpp
 
@@ -6509,7 +6213,6 @@ Scope: this is proven for the root tuple byte3<16 path. The P2 byte3>=16 branch 
 
 Next: identify P2 draw packet/TPage state independently; then correlate root tile UVs/CLUT selections with actual sprite/object identity.
 
-
 ## 2026-12-09 handoff: P2 render branch has no local CBA/TPAGE writes
 
 In resource-1 FT4 builder raw 0xC2E4 / runtime 0x8007809C:
@@ -6518,7 +6221,6 @@ In resource-1 FT4 builder raw 0xC2E4 / runtime 0x8007809C:
 - root-only path byte3<16 writes TPAGE packet+0x16 at raw 0xC47C and CBA packet+0x0E at raw 0xC4C4.
 
 The P2 branch bypasses both stores. Do not infer its CBA/TPAGE as zero: a caller/template may initialize the packet fields. Next inspect the output packet buffer passed in a3 (in the current caller it is a stack buffer under sp+0xD38) and find who sets +0x0E/+0x16 for P2 records. Determine P2 TPF/CLUT/page separately; root 4bpp proof does not automatically transfer.
-
 
 ## 2026-12-09 handoff: P2 FT4 packets are staged in two alternating stack banks
 
@@ -6533,7 +6235,6 @@ Because banks alternate and stack is reused, bytes could persist from a previous
 
 Next: trace both banks' reuse and all writers to packet+0x0E/+0x16, then determine P2 TPF/CLUT/page separately.
 
-
 ## 2026-12-09 handoff: resource-1 initializer is reached via boot state dispatcher 7
 
 Boot EXE raw 0xC480 dispatches on G+0x16C through table 0x800111F4. Entry 7 (0x80011210) targets resource-1 VA 0x8007858C via direct JAL at boot raw 0xC514. a0 is *(G+0x1384) from raw 0xC498. Resource-1 VA 0x8007858C = overlay raw 0xC7D4; it creates its own 0x1000 stack frame, then computes P1-helper output pointer sp+0xD38+0x140*selector.
@@ -6544,7 +6245,6 @@ P2 CBA/TPAGE remains open: root tuples set +0x0E/+0x16, P2 branch skips them; th
 
 Next: locate the outer event/update loop that invokes dispatch state 7 and compare with toggle calls; continue searching concrete writers/retained state for P2 packet +0x0E/+0x16.
 
-
 ## 2026-12-09 handoff: direct caller and cadence boundary for state-7 dispatch
 
 Boot function 0x80019B7C (raw 0x9B7C) prepares object/resource state, calls 0x80017C64 with the slot at descriptor+0x174, runs setup helpers, then calls the state dispatcher 0x8001C480 once at raw 0x9C0C. The dispatcher chooses by G+0x16C and supplies a0=*(G+0x1384); state 7 selects resource-1 VA 0x8007858C. After return, the caller invokes 0x80076AFC, 0x80019DAC and 0x800763E0, then continues based on s0+0x19E.
@@ -6552,7 +6252,6 @@ Boot function 0x80019B7C (raw 0x9B7C) prepares object/resource state, calls 0x80
 There is no local loop repeating the dispatcher inside 0x80019B7C. This is a confirmed preparation/dispatch/post-dispatch sequence, not evidence of per-frame repetition. Other callers of 0x80019B7C and global re-entry cadence remain open. Do not infer the two stack packet banks persist between invocations or supply inherited P2 CBA/TPAGE.
 
 Next: enumerate callers of 0x80019B7C, then continue finding concrete CBA/TPAGE initialization for tuple byte3>=16.
-
 
 ## 2026-12-09 handoff: direct caller of the state-7 preparation/dispatch sequence identified
 
@@ -6566,7 +6265,6 @@ Static boot EXE scan:
 
 Next: check callers and function-pointer references of 0x80018F2C/0x80019B7C; inspect 0x80016144 return/status path; continue concrete packet CBA/TPAGE field tracing for P2.
 
-
 ## 2026-12-09 handoff: 0x80081904 / 0x800819C0 checked; P2 FT4 source not established
 
 - 0x80081904 (overlay raw 0x15B4C) calls boot helper 0x80020028 with script string 0x8006C134 (starts `NOW LOADING`), state halfword G+0x146C, and G+0x142C. It does not set graphics packet fields.
@@ -6577,7 +6275,6 @@ Next: check callers and function-pointer references of 0x80018F2C/0x80019B7C; in
 **Correction:** LoadImage RECT width counts 16-bit VRAM words. P2's 6×24 rectangle and 0x120-byte output mean six transfer halfwords per row for 24 rows; no P2 16bpp texel-depth conclusion follows. Root TPF=0 establishes 4bpp only for the root branch.
 
 Next: trace any write/copy to +0x0E/+0x16 of the two state-7 FT4 banks, and prove whether those values are initialized or retained across bank reuse before assigning P2 TPF/CBA.
-
 
 ## 2026-12-09 handoff: stack aliases corrected; research status 76%
 
@@ -6671,7 +6368,6 @@ Next: trace any write/copy to +0x0E/+0x16 of the two state-7 FT4 banks, and prov
 - This route is GPU command output, not proof of PAD/SIO setup; removed it from the candidate input-producer path. The known callback queue also carries GPU/backend transfers, not the raw input records.
 - Next: find the producer of `0x80063990`/`0x800639B2` directly from serial/SIO hardware accesses, event callbacks, or input-driver state. Do not continue treating GPU transfer setup as controller initialization.
 
-
 ## Current durable resume point — 2026-12-09
 
 ### Confirmed and saved in the manifest/status
@@ -6690,7 +6386,6 @@ Trace the producer/refresher for `0x80063990` and `0x800639B2` using direct and 
 ### Progress accounting
 
 Overall technical documentation remains **76%** under the existing ten-track equal-weight method. These new results clarify already-open tracks; they do not justify increasing the percentage until a tracked area actually closes. This is research/documentation progress, not a playable-build percentage.
-
 
 ## 2026-12-09 checkpoint: the two 34-byte input slots are BIOS PAD buffers
 
@@ -6718,7 +6413,6 @@ Overall technical documentation remains **76%** under the existing ten-track equ
 **Next:** trace the application-side interpretation of PAD-buffer bytes and the type-1/type-4 branches in `0x80013190` / `0x80013340`; distinguish BIOS-populated fields from fields the game merely reads. Check the reset/disconnect handling and any use of `B0:15/B0:16` separately. Do not claim BIOS internal writes are disassembled.
 
 **Progress:** overall technical documentation remains **76%** under the existing ten-track equal-weight method. Producer identification closes this specific proof gap but does not yet close the entire input/protocol track.
-
 
 ## 2026-12-09 checkpoint: input mapper distinguishes digital PAD reports from mouse reports
 
@@ -6754,7 +6448,6 @@ Overall technical documentation remains **76%** under the existing ten-track equ
 
 **Progress:** overall technical documentation remains **76%**. The report-type distinction is now documented, but downstream mouse consumers and the complete PAD input track are still open.
 
-
 ## 2026-12-09 checkpoint: PAD repeat output, mouse-coordinate consumers, and unused PAD helper wrappers
 
 ### Confirmed — repeat/state output at descriptor +8
@@ -6783,7 +6476,6 @@ Overall technical documentation remains **76%** under the existing ten-track equ
 
 **Progress:** overall technical documentation remains **76%**. The PAD report formats and repeat logic are resolved; mouse-motion use/reachability and the full polling cadence remain open.
 
-
 ## 2026-12-09 correction: resource-3 code consumes mouse motion through PAD slot 2
 
 **Confirmed from the loaded resource-3 payload:**
@@ -6802,7 +6494,6 @@ Overall technical documentation remains **76%** under the existing ten-track equ
 **Next:** find an indirect/computed entry to resource-3 routine `0x80075E64` and determine its cadence. In parallel, classify direct callers of boot input checker `0x80012D80` across the executable and all code-bearing resource overlays, distinguishing per-update callers from one-off state paths.
 
 **Progress:** overall documentation remains **76%**. The PAD2 mouse coordinate transformation and signedness quirk are now established; routine reachability and polling cadence remain open.
-
 
 ## 2026-12-09 correction: resource-3 mouse callback is persistently registered and removed at overlay teardown
 
@@ -6829,7 +6520,6 @@ Overall technical documentation remains **76%** under the existing ten-track equ
 
 **Progress:** overall documentation remains **76%**. The mouse callback reachability and its lifecycle are now established; actual event cadence and downstream coordinate-field consumers remain open.
 
-
 ## 2026-12-09 correction: mouse delta sign is restored by the coordinate consumer
 
 **Supersedes the preliminary signedness concern in the preceding PAD2 mouse trace.**
@@ -6841,7 +6531,6 @@ Overall technical documentation remains **76%** under the existing ten-track equ
 - `0x80075EC0` clears the full 32-bit accumulators at `+0x1B8/+0x1BC` after consumption. Its currently identified direct call from the resource-3 entry is `0x8007FDA0`; any additional/computed call path and repeated cadence remain to be established.
 
 **Next:** determine whether `0x80075EC0` is invoked repeatedly while the persistent mouse callback is active, and bound the maximum number of PAD2 motion callbacks that can accumulate before its low-byte consumption. Do not mark the signed mouse input as broken on the basis of the `lbu` at the accessor alone.
-
 
 ## 2026-12-09 reachability correction: resource-3 handler-table entries are not yet runtime-proven
 
@@ -6882,7 +6571,6 @@ Overall technical documentation remains **76%** under the existing ten-track equ
 
 **Progress:** overall documentation remains **76%**. The PAD report parsing and mouse coordinate conversion are understood statically, but entry/reachability of the relevant resource-3 handlers is now explicitly marked open.
 
-
 ## 2026-12-09 checkpoint: unique resource-data literal for PAD2 accessor found in EPICA resource 699
 
 **Confirmed byte-level evidence:**
@@ -6904,7 +6592,6 @@ Overall technical documentation remains **76%** under the existing ten-track equ
 
 **Progress:** overall documentation remains 76%. This is a new cross-resource xref lead, not a closed PAD/runtime-reachability track.
 
-
 ## 2026-12-09 statistical correction: the resource-699 0x80013340 word is not evidence of a pointer table
 
 **Supersedes the preceding description of the resource-699 literal as a “strong candidate” stored callback/function address.**
@@ -6921,7 +6608,6 @@ Overall technical documentation remains **76%** under the existing ten-track equ
 
 **Progress:** overall documentation remains 76%.
 
-
 ## 2026-12-09 correction: resource-566 apparent J-to-dispatcher word is data, not a proven code xref
 
 **Withdraw the preliminary report that resource ID 566 contains a new executable entry to 0x80015DE0.**
@@ -6936,7 +6622,6 @@ Overall technical documentation remains **76%** under the existing ten-track equ
 **Next:** continue from the genuine code-bearing images and their verified entry/callback tables. Keep arbitrary instruction-shaped words inside script, dialogue, texture, or compressed resources out of the executable xref graph unless an executable consumer proves they are code.
 
 **Progress:** overall documentation remains 76%.
-
 
 ## 2026-12-09 checkpoint: the PAD mapper has a concrete boot path and a variable 0–12-call batch
 
@@ -6963,7 +6648,6 @@ Overall technical documentation remains **76%** under the existing ten-track equ
 
 **Next:** continue classifying the remaining direct checker call sites by outer owner and gate state, then inspect whether any proven steady-state update caller supplies a frame-synchronous cadence. Keep the 76% overall project progress unchanged until the input research track itself closes.
 
-
 ## 2026-12-09 correction: the 0x80019B7C retry loop calls the PAD mapper again through 0x80019CE8
 
 **Supersedes the preceding statement that the 0x80019BF4–0x80019C44 retry/update loop does not invoke 0x80012D80 again.**
@@ -6978,7 +6662,6 @@ Overall technical documentation remains **76%** under the existing ten-track equ
 - No high-level meaning is assigned to object+0x19E; its tested value and loop condition are confirmed, but the semantic state name is still open.
 
 **Next:** determine what writes object+0x19E and what event/state transition makes it equal 1; then bound the retry loop and its relation to the input sampling cadence. Keep the 12-slot batch count separate from per-context retries.
-
 
 ## 2026-12-09 checkpoint: 0x80019B7C retry completion is gated by object state 40→41, not a frame timer
 
@@ -7010,7 +6693,6 @@ Overall technical documentation remains **76%** under the existing ten-track equ
 
 **Progress:** overall documentation remains 76%. The retry exit predicate is now linked to the object state machine, but status-code semantics and the input/event update scheduler remain open.
 
-
 ## 2026-12-09 correction: state 40 is cleared to state 0; a direct 40-to-41 completion link is not yet proven
 
 **This supersedes the preceding shorthand that described 0x8001DE98 as the direct state-40-to-state-41 transition responsible for the 0x80019B7C wait-loop latch.**
@@ -7041,7 +6723,6 @@ Overall technical documentation remains **76%** under the existing ten-track equ
 
 **Progress:** overall documentation remains 76%. PAD mapping, repeat-call sites, and the independent state-handler operations are documented; the wait-loop completion cause is not closed.
 
-
 ## 2026-12-09 checkpoint: resource-0 stores at +0x19E are coordinate/record fields, not the wait-loop completion latch
 
 **The two resource-0 stores previously listed as possible +0x19E writers have now been traced to a separate data context.**
@@ -7056,7 +6737,6 @@ Overall technical documentation remains **76%** under the existing ten-track equ
 **Next:** continue tracing how the wait-loop object moves from state 0 after handler 40 clears +0x16C toward state 41, and identify the actual state-41/latch producer path for the same object. Treat the state-1 caller path through 0x8001B4B8 → 0x8001DE98 as a candidate only after same-object progression is proved.
 
 **Progress:** overall documentation remains 76%.
-
 
 ## 2026-12-09 resolution: the wait loop itself advances object state 40 → 0 → 41 and sets its completion latch
 
@@ -7098,7 +6778,6 @@ These are exact observed branch predicates. Higher-level names for status codes 
 **Next:** trace writers and lifecycle of *(object+0x1380) and object field +0x13BE; identify the source of the status values and selected record index. Separately map the producer and cadence behind 0x8001383C globals 0x80063A4C/0x80063A4E/0x80063A50. Keep the mapper's 0x10/0x04 repeat counters in invocations, not frames.
 
 **Progress:** overall documentation remains 76%. The wait-loop completion path is now closed at instruction level; status semantics and helper timing remain open.
-
 
 ## 2026-12-09 checkpoint: 55-row input-state dispatch table and source of object subrecord progress fields
 
@@ -7157,7 +6836,6 @@ These are exact observed branch predicates. Higher-level names for status codes 
 **Next:** decode the 28-byte per-state descriptor rows at `0x80057DAC + index*28` for the event-state indices used by the 55-row table; trace the producer of the primary/optional source-pointer arrays (+0x10/+0x18), then inspect helpers `0x800811E0`, `0x8008D484`, and `0x800869C0` without assigning semantic names from table values alone. The same-object 40→0→41 wait-loop transition is closed by the later instruction-level proof; keep only the upstream meaning of object+0x1380 and the timing/input behavior of 0x8001383C open.
 
 **Progress:** overall documentation remains **76%**. The state-index source, boot call path, +0x1380 context layout, and +0x1C6/+0x1C8 resource producer are now established; state-table column semantics remain open; the same-object 40→0→41 progression is closed, while upstream object+0x1380 meaning and 0x8001383C timing remain open.
-
 
 ## 2026-12-09 checkpoint: 28-byte per-state descriptor format and resource/subrecord loading are recovered
 
@@ -7232,7 +6910,6 @@ State 44 reuses the same primary/optional descriptor arrays as state 11 (0x80056
 
 **Progress:** overall documentation remains **76%**. The descriptor-table schema and the resource-driven subrecord source are now established; resource semantics remain open; the same-object state-40/state-41 completion path is closed by the later proof.
 
-
 ## 2026-12-09 checkpoint: audio selector table resolves to paired VAB + SEQ containers; compressed resource outputs validated
 
 ### Audio selector lookup and resource triplets
@@ -7299,7 +6976,6 @@ State 44 reuses the same primary/optional descriptor arrays as state 11 (0x80056
 
 **Next:** trace the remaining open SEQ payload grammar and the consumer(s) of the separate 37-entry table; inspect the auxiliary sections copied from the four state-specific graphics resources; then tie the VAB/SEQ object fields at +0x13C4/+0x13C6 to the state handler's use/stop paths. Keep the 55×7 state helper selector columns as a separate task. The third triplet element is now narrowed to “written, no direct consumer found in the three direct lookup callers”; indirect use and intended meaning remain open. The same-object 40→0→41 completion path is closed.
 
-
 ## 2026-12-09 checkpoint: static callers of audio triplet lookup consume only slots +0 and +2
 
 ### Complete direct-caller audit of 0x800210C8
@@ -7343,7 +7019,6 @@ A potentially confusing load in the `0x8002A450` path was checked: `lhu 0x4($s18
 
 **Progress accounting:** the direct-caller audit of `0x800210C8` is **100% complete (3/3 direct JAL callers)**. Overall technical-documentation progress remains **76%** under the existing ten-area equal-weight formula; none of those ten area scores has been changed without a defined sub-area denominator. This is not a port/build/playability percentage.
 
-
 ## 2026-12-09 correction and checkpoint: SEQ mask is a 32-slot allocation bitmap, not a command-type mask
 
 The prior checkpoint incorrectly described `0x8006A9C0` as a handler-selection mask and `0x80046BD4` as a selected command handler. The original executable disproves that interpretation. The mask is a **32-slot busy/unavailable bitmap** for SEQ stream instances; `0x80046BD4` initializes one record inside an allocated slot.
@@ -7381,7 +7056,6 @@ Function `0x80044A24` also writes 37 code pointers into a separate table spannin
 ### Progress checkpoint
 
 The SEQ stream-slot lifecycle subtask is **100% complete for the bounded lifecycle question** (configuration, allocation, update gating, and release all have instruction-level evidence). The broader SEQ payload interpretation is still open. The repository's aggregate **76%** remains the historical ten-area equal-weight score; this stream-lifecycle subtask was not a separately weighted row in that formula, so the aggregate cannot honestly be claimed to have increased from this finding alone. This is a documentation/reverse-engineering score, not a port or playability score.
-
 
 ## 2026-12-09 SEQ record-parser checkpoint: header prefix, timing field and 7-bit continuation cursor
 
@@ -7423,7 +7097,6 @@ The VAB/SEQ workstream now has an explicit six-item denominator:
 **VAB/SEQ workstream: 70.8%** (4.25 of 6 equally weighted items). This is separate from the XA sector/event-name workstream.
 
 The previous aggregate of 76.0% averaged 10 areas and omitted VAB/SEQ as a separately weighted area. Adding this distinct 11th area (70.8%) gives a **rebased aggregate of 75.5%**: `(760.0 + 70.8) / 11 = 75.5`. The lower normalized number is a denominator correction, not lost work. Use 75.5% as the current aggregate from this checkpoint onward; preserve earlier 76.0% entries as historical snapshots.
-
 
 ## 2026-12-09 checkpoint: 37-entry SEQ dispatch table has two confirmed parser consumers
 
@@ -7514,7 +7187,6 @@ Unmatched selectors take the local fallback path through `0x80044144`, which adv
 - **Open:** behavior and data layout inside the 16 handlers reached by the observed routes; any consumers of slots 5 and 17–36; payload meanings and playback/update/stop semantics.
 - **Next executable step:** trace one routed leaf at a time, starting with the 0xB0 → slot 4 → secondary selector path, and record each handler's exact input reads, record writes, return value, and cursor advancement before assigning semantic names.
 
-
 ## 2026-12-09 checkpoint: secondary SEQ dispatch bank is dynamically indexed by record+0x1A
 
 This refines the previous static-reference boundary. Slots 17–36 are not merely “without direct references”: the parser uses them through a computed base-plus-index access in handler `0x80044DB4`.
@@ -7546,7 +7218,6 @@ The verified route is:
 ### Next executable step
 
 Trace the first second-bank callback, table slot 17 → `0x800459B4`, including its callees `0x80048734` and `0x80049404`. Resolve its exact input fields, output bytes, cursor changes and return behavior; then compare against the other indices only after the index source and valid range are established.
-
 
 ## 2026-12-09 checkpoint: second-bank slot 17 is a guarded 24-byte record read/modify/write callback
 
@@ -7591,7 +7262,6 @@ Because `0x800459B4` changes only `local_buffer[0]` between the read and write c
 - **Open:** semantic identity of the backing pool and its records; interpretation of the caller-stack replacement byte; remaining second-bank callback slots 18–36 and their field maps.
 - **Next:** trace the producer and lifecycle of `0x8006BA78`, `0x8006BA50), and `0x8006BA5F`; then compare slot 18 (`0x80045A44`) to determine whether it uses the same backing record layout or a different operation.
 
-
 ## 2026-12-09 checkpoint: VAB slot-state lifecycle and current-bank context behind the SEQ callback buffer
 
 ### VAB slot state array at 0x8006BA78
@@ -7630,7 +7300,6 @@ This helper explains how the slot-17/slot-18 callbacks reach the backing buffer:
 - **Closed:** VAB slot-state reset/reserve/header/body-ready/close transitions; the 0–15 slot range; validation performed by `0x8004D234); source of current-context pointers and byte at `0x8006BA5F`; link from VAB subrecords (0xB0 stride) to the second-bank callback backing region (0x20 stride).
 - **Open:** semantic labels for the three per-slot pointer arrays; intended meaning of the byte at `0x8006BA5F`; semantics of the 0x20-stride records; whether slot 18's post-transfer mode switch is a general VAB/voice setting or a narrower callback action.
 - **Next:** finish comparing slot 18 (`0x80045A44`) with slot 17, then trace writers/readers of the pointer arrays `0x8006B9B8`, `0x8006B978`, and `0x8006BA00` to identify their initialization and storage ownership.
-
 
 ## 2026-12-09 checkpoint: slot 18 performs guarded SPU-enable control; VAB per-slot pointer arrays have concrete sources
 
@@ -7685,7 +7354,6 @@ The context binder `0x8004D234` later loads the three arrays above and binds the
 - **Open:** semantic labels for the SEQ byte values 0 and 4; meaning of the two regions addressed by the derived pointers; format meaning of the 256 halfword table and the allocated buffer; initialization/ownership of the range list at `0x80063250`; remaining second-bank handlers.
 - **Next:** trace the lifecycle and writers/readers of the range-list globals `0x80063210` / `0x80063250`, then compare slot 19 (`0x80045B04`) to determine whether it uses another SPU control bit or a different record side effect.
 
-
 ## 2026-12-09 correction: 0x80063250 is the SPU sound-RAM range allocator, not a DMA-range list
 
 The previous slot-18 checkpoint called the structure at `0x80063250` an “active DMA list”. That label was incorrect. Its initializer and allocator prove that it tracks free/allocated ranges inside the PS1 SPU sound RAM address space.
@@ -7730,7 +7398,6 @@ The exact higher-level meaning of the SEQ values 0 and 4 remains open. What is n
 - **Open:** semantic labels for the ten SPU address entries; relationship of the special `0xFFFE` value to the slot-18 gate; full meaning of the SPU-control mode transitions; remaining second-bank callbacks.
 - **Next:** trace slot 19 (`0x80045B04`) and compare its modified record byte and side effects with slots 17/18. Separately trace the writers/callers that assign the ten-entry SPU address table if any non-static producer is reachable.
 
-
 ## 2026-12-09 correction and checkpoint: slots 19 and 20 patch record bytes +6 and +7; the transfer helpers do not swap offsets
 
 ### Correction to the slot-17 transfer-layout note
@@ -7764,7 +7431,6 @@ For the handlers traced so far, the exact byte effects are:
 All four operate on the selected VAB subrecord's current-context backing entry through `0x80048734` / `0x80049404`. The 0x20-byte backing-record stride and VAB slot/subrecord context binding remain as previously documented.
 
 **Next executable step:** trace slot 21 (`0x80045C24`), which uses a larger local buffer and invokes two additional helpers before writing the record back. Record its exact fields, branch conditions, and any SPU register effects before assigning meaning.
-
 
 ## 2026-12-09 checkpoint: second-bank slot 21 repacks caller parameters; backing VAB record is unchanged
 
@@ -7818,7 +7484,6 @@ No SPU register write or other hardware side effect is observed in this handler.
 - **Slot 21 / `0x80045C24`:** packed caller-parameter decode/replace/re-encode; backing VAB entry is unchanged.
 - **Next:** trace slot 22 (`0x80045DD4`) and compare its record reads/writes and any caller-stack parameter changes with slot 21. Continue to retain raw bit fields until their consumers establish semantics.
 
-
 ## 2026-12-09 checkpoint: second-bank slot 22 updates the same packed A field but preserves its bit-15 flag
 
 ### Slot 22 / handler 0x80045DD4
@@ -7850,7 +7515,6 @@ A and B remain raw packed fields; no semantic names are assigned.
 
 **Next:** trace slot 23 / `0x80045E94`, which writes the incoming byte into intermediate field +0x02 instead of +0x00, then compare the affected A bit range and any flag writes.
 
-
 ## 2026-12-09 checkpoint: second-bank slot 23 replaces A's 4-bit field at bits 4–7
 
 ### Slot 23 / handler 0x80045E94
@@ -7873,7 +7537,6 @@ A and B remain raw packed fields; no semantic names are assigned.
 
 **Next:** trace slot 24 / `0x80045F44`, which writes the incoming byte into intermediate +0x04 (A bits 0–3), then continue with the B-side field handlers.
 
-
 ## 2026-12-09 checkpoint: second-bank slot 24 replaces A's low nibble
 
 ### Slot 24 / handler 0x80045F44
@@ -7895,7 +7558,6 @@ A and B remain raw packed fields; no semantic names are assigned.
 | 24 | `0x80045F44` | A bits 0–3 | Preserve |
 
 **Next:** trace slot 25 / `0x80045FF4`, which writes a replacement value into B bits 6–12 and clears B bit 15; compare with slot 26, which appears to set that flag.
-
 
 ## 2026-12-09 checkpoint: second-bank slots 25 and 26 replace B bits 6–12 with opposite bit-15 modes
 
@@ -7931,7 +7593,6 @@ All six handlers preserve the selected 0x20-stride backing VAB entry; their veri
 
 **Next:** trace slot 27 / `0x80046164`, which replaces B's low five-bit field and clears B bit 5; compare with slot 28 / `0x80046214`, which sets that flag.
 
-
 ## 2026-12-09 checkpoint: slot 27 clears B bit 5; slot 28 has an uninitialized repacker-input anomaly
 
 ### Slot 27 / handler 0x80046164 — confirmed packed-field update
@@ -7960,7 +7621,6 @@ This handler has the same frame shape and calls `0x80048734` to read the selecte
 - **Closed:** slot 27 replaces B bits 0–4 and clears bit 5; its VAB backing record remains unchanged.
 - **Open/anomalous:** slot 28 has no local call to the packed-field decoder, initializes only two repacker fields, and then passes the incomplete structure to `0x80045D30`. The valid range of selector byte `record+0x1A` is not yet known, so reachability of slot 28 is also unproven.
 - **Next:** trace all producers/callers of `record+0x1A` and establish its possible runtime values. This determines whether slot 28 is reachable before its undefined-looking repacker input can have runtime significance. Then inspect slot 29 / `0x800462C4` separately; it is a distinct handler with its own local bounds/flag logic.
-
 
 ## 2026-12-09 correction: record+0x1A is the raw byte immediately following selector 'b'; no index-range guard exists in the dispatch path
 
@@ -7997,7 +7657,6 @@ This confirms that record +0x1A is a one-byte value embedded immediately after t
 - **Closed:** exact source byte for record +0x1A; parser cursor advance; sole confirmed producer store; both dynamic consumers; exact pointer arithmetic; absence of local 0–19 range validation.
 - **Open:** actual byte values following selector `b` in the nine loaded SEQ payloads; whether index 11 occurs in valid content; behavior of out-of-range values; semantic meaning of the 20 second-bank callbacks.
 - **Next:** extract/decode the nine SEQ payloads referenced by selectors 0x08–0x10 and scan the actual command stream to collect every `b` argument value. Use that corpus to establish the valid index set and determine the runtime reachability of slot 28 before labeling the anomaly as live or dormant.
-
 
 ## 2026-12-09 correction: 0x80013CC8 receives the opened VAB handle, not the raw companion body pointer
 
@@ -8098,7 +7757,6 @@ The earlier 192-cell pack and all prior grids are superseded. The CP932 66-targe
 
 ## 2026-12-10 handoff — final wide crop geometry
 
-
 ## 2026-12-10 final geometry correction — wide crop is 16×15, row pitch is 16
 
 The previous FULLGRID pack still used 16×16 for the wide crop. The actual wide glyph crop is **16×15**, while the row pitch is **16px**. The narrow crop is **8×16**, also with a 16px row pitch. Do not confuse crop height with vertical pitch.
@@ -8119,7 +7777,6 @@ The new archive is CP932_Russian_Font_Photoshop_Pack_FULLGRID_WIDE15.zip.
 
 This supersedes CP932_Russian_Font_Photoshop_Pack_FULLGRID.zip and every earlier geometry version. Only use the FULLGRID_WIDE15 archive. The CP932 66-letter target map and post-Photoshop importer are unchanged. Real Russian glyph artwork and in-game rendering are still pending.
 
-
 ## 2026-12-10 durable resume point — nine pQES streams exclude selector 'b' / slot 28
 
 - Current verified research checkpoint: selectors 0x08–0x10, triplet[0] resources 0x1B0, 0x1B2, 0x1B4, 0x1B6, 0x1B8, 0x1BA, 0x1BC, 0x1BE, 0x1C0 were decoded from the supplied EPICA archive and scanned from pQES at resource offset 0x0C to the embedded pBAV header.
@@ -8131,13 +7788,11 @@ This supersedes CP932_Russian_Font_Photoshop_Pack_FULLGRID.zip and every earlier
 - **Next:** disassemble and trace secondary selector 'c' handler 0x800456D4 (slot 12), since it is the only secondary selector observed in these payloads. Preserve exact byte offsets, stores and cursor changes. After this, check other sequence-resource families before making any global reachability claim.
 - The immediately preceding documentation/tool checkpoint is recorded by commit 3a446442008cb4bc9fe262dcafecdfb19cb73df5. This SEQ census is to be committed as a separate checkpoint before continuing.
 
-
 ### Verified Git checkpoint — 2026-12-10
 
 - SEQ payload census, scanner, RESEARCH_STATUS and HANDOFF checkpoint committed as `b7094c3a1b187c5bc13263b9bfc10a08f32b7344`.
 - Fresh read of `main` confirmed it points to that exact SHA. Scanner path: `tools/japanese/scan_seq_selector_payloads.py`.
 - Next executable analysis action: trace handler `0x800456D4` (secondary selector `c`, slot 12) against the 25 observed occurrences, then check the remaining sequence-resource families before making any global reachability claim.
-
 
 ## 2026-12-10 durable resume point — selector-c handler and field lifecycle
 
@@ -8150,13 +7805,11 @@ This supersedes CP932_Russian_Font_Photoshop_Pack_FULLGRID.zip and every earlier
 - The nine known pQES streams initialize command cursors at resource offsets 0x19 (eight resources) and 0x1A (resource 0x1B0). The initialized-interval raw scan finds 25 selector-c candidates but no selector-b or selector-0x06 candidates. A full command parser/emulator is still needed before treating every raw byte pattern as an executed command.
 - Next: inspect the audio selector lookup table and its literal callers (selectors 0 and 3) to identify other VAB/SEQ triplets; extend the validated scan to those additional streams, then emulate sequential command cursor alignment in one stream.
 
-
 ### Verified Git checkpoint — selector-c handler dataflow — 2026-12-10
 
 - Commit `37a78e86d537e48bf730622bb25bc43ff224933a` records the slot-12/slot-6 dataflow, initialized pQES command cursor, bounded candidate census, refreshed scanner and research status.
 - Fresh read of `main` confirmed that exact SHA. Scanner: `tools/japanese/scan_seq_selector_payloads.py`.
 - Next executable analysis step: read the actual 0x8005AB28 selector halfword table and trace all selector-0 and selector-3 literal callers of 0x800210C8, identify their triplet[0]/triplet[1] resource IDs, then validate any additional pQES/pBAV boundaries and include them in the command-area census.
-
 
 ## 2026-12-10 durable resume point — selector 0/3 containers decoded; LZSS census extended to 14 streams
 
@@ -8167,19 +7820,16 @@ This supersedes CP932_Russian_Font_Photoshop_Pack_FULLGRID.zip and every earlier
 - Reproducible extended scanner: tools/japanese/scan_seq_selector_payloads.py.
 - **Next:** emulate one direct-call sequence's command stream sequentially. Start with selector 0 / resource 0x1A6: initialized cursor 0x19; first raw candidate B9 63 14 at resource offset 0x2F; last candidate at 0x1C89. Prove every intervening cursor advance from 0x80043B04 through 0x80043D94 / 0x80046684 and handler calls before describing either as executed.
 
-
 ### Verified Git checkpoint — expanded selector-family LZSS correction — 2026-12-10
 
 - The next commit records the 14-resource census, updates the scanner, replaces the EPICA unpacker package with v1.0.2, and updates the three research documents.
 - After verification, the next concrete action is sequential parser emulation in resource 0x1A6, from cursor 0x19 to first candidate 0x2F, then to the second candidate 0x1C89.
-
 
 ### Verified Git checkpoint — expanded selector-family LZSS correction — 2026-12-10
 
 - Commit f5463bd8bae16fa2ddaf8f5b923c4f27a50a973a records the early five-resource decoder correction, 14-stream byte census, extended scanner, updated status/manifest, and EPICA tool v1.0.2.
 - A fresh read of main confirmed that exact SHA. EPICA self-test: 61 LZSS resources; 416,520 stored -> 853,595 expanded bytes. Full 702-resource extraction: 61 LZSS / 641 raw. No-edit rebuild is byte-identical to original EPICA.BIN.
 - **Next executable step:** sequentially emulate the selector-0 stream resource 0x1A6 from initialized cursor 0x19 to first raw c candidate B9 63 14 at 0x2F, then through the closing candidate at 0x1C89. Establish every command length and helper cursor move; do not treat byte patterns as executed until this is proven.
-
 
 ## 2026-12-10 corrected command cursor and first executed selector-c route
 
@@ -8190,7 +7840,6 @@ This supersedes CP932_Russian_Font_Photoshop_Pack_FULLGRID.zip and every earlier
 - This proves the first raw selector-c candidate in resource 0x1A6 is an executed command, not a byte-pattern accident.
 - Next: continue emulating resource 0x1A6 from cursor 0x33 to the closing candidate at 0x1C89, recording exact byte consumption, timing accumulation and direct handler calls.
 
-
 ## 2026-12-10 durable resume point — cached-B0 selector-0x06 route proven in resource 0x1A6
 
 - The parser has executed B9 63 14 01 at offsets 0x2F..0x32; c/0x14 handler 0x800456D4 sets record+0x1C=1 and leaves cursor 0x33.
@@ -8200,20 +7849,17 @@ This supersedes CP932_Russian_Font_Photoshop_Pack_FULLGRID.zip and every earlier
 - This proves the content exercises the previously inferred cross-handler field transition. It also explains why the earlier raw 0xB? 0x06 pattern scan missed this path; the selector06 is dispatched via cached-B0 mode rather than as an adjacent raw pair.
 - Next: continue sequential emulation from cursor 0x36, byte 0x99, and trace mode changes/handlers through the closing raw candidate at 0x1C89. Do not claim later candidates execute until individually reached by the cursor model.
 
-
 ### Verified Git checkpoint — cached-B0 selector-0x06 execution — 2026-12-10
 
 - Commit 2820c2c3b311f1258bf20ae0047ecc07ae282ee9 records the actual selector-0x06 execution in resource 0x1A6, the +0x1C/+0x1D/+0x15 field transition, scanner limitation, and exact next cursor.
 - A fresh read of main confirmed that exact SHA.
 - Next: continue sequential emulation at resource offset 0x36 (byte 0x99) through the 0x90 branch and subsequent handler calls, then test whether the closing selector-c candidate at 0x1C89 is actually reached.
 
-
 ### Verified Git checkpoint — cached-B0 selector-0x06 execution — 2026-12-10
 
 - Commit 2820c2c3b311f1258bf20ae0047ecc07ae282ee9 records the actual selector-0x06 execution in resource 0x1A6, the +0x1C/+0x1D/+0x15 field transition, scanner limitation, and exact next cursor.
 - A fresh read of main confirmed that exact SHA. A separate handoff checkpoint follows this note.
 - Next: continue sequential emulation at resource offset 0x36 (byte 0x99), through the 0x90 mode path and following cached-mode commands, then test whether the closing selector-c candidate at 0x1C89 is actually reached.
-
 
 ## 2026-12-10 durable resume point — 0x1A6 cursor reaches closing B9 63 1E
 
@@ -8224,14 +7870,11 @@ This supersedes CP932_Russian_Font_Photoshop_Pack_FULLGRID.zip and every earlier
 - Reproducer: tools/japanese/trace_seq_mode90.py.
 - **Next:** audit 0x80046A84's lower-level call graph for writes to the subrecord flag/counter bytes; then emulate the first replay from 0x33, including the selector-0x06 alternate branch.
 
-
-
 ### Verified Git checkpoint — mode-0x90 cursor walk to closing selector-c — 2026-12-10
 
 - Commit 49bc8ec882b17e78c43d0fa5ca5dd0361fbe044d records the bounded mode-0x90 cursor walk, reproducible walker, and reached closing B9 63 1E command.
 - A fresh read of main confirmed that exact SHA.
 - Next: inspect the transitive slot-0 leaf callees reached through 0x80046A84 for writes to the current subrecord's +0x1D/+0x1C/+0x15 fields. This is required before deciding whether the closing c/0x1E command takes its >=0x7F cursor-rewind branch. Then emulate the first replay from cursor 0x33.
-
 
 ## 2026-12-10 durable resume point — slot-0 call graph preserves SEQ loop fields; rewind is confirmed
 
@@ -8241,7 +7884,6 @@ This supersedes CP932_Russian_Font_Photoshop_Pack_FULLGRID.zip and every earlier
 - The first replay at 0x33 hits selector06 again. With +1E=0, branch 0x80044E78 skips; with +1F=0, branch 0x80044FE4 skips; common tail consumes helper 01 at 0x35 and returns cursor 0x36 without changing the loop fields.
 - Confirmed bounded internal cycle: 0x33 -> 0x36 -> 0x1C89 -> 0x33. This is not a process-wide infinite-loop claim; external handlers or lifecycle events may set +1E/+1F to 2.
 - Next: trace producers 0x8004584C and 0x800458BC for +0x1E/+0x1F, find their selector IDs and runtime callers, and search other loaded resources for those selector paths.
-
 
 ### Verified Git checkpoint — slot-0 side-effect audit and internal SEQ repeat cycle — 2026-12-10
 
@@ -8257,7 +7899,6 @@ This supersedes CP932_Russian_Font_Photoshop_Pack_FULLGRID.zip and every earlier
 - These are the concrete producers for the +0x1E==2 and +0x1F==2 branch gates in 0x80044DB4. Initializer/reset paths also clear the counters.
 - The traced 0x1A6 cycle contains no d/e or c/other producer commands, so its internal repeat remains active absent external updates.
 - Next: scan all 14 pQES streams for these producer routes, including cached-B0 command forms, then sequentially emulate candidate paths.
-
 
 ### Verified Git checkpoint — selector d/e and c-other counter producers — 2026-12-10
 
@@ -8281,7 +7922,6 @@ This supersedes CP932_Russian_Font_Photoshop_Pack_FULLGRID.zip and every earlier
 - These are the concrete producers for the +0x1E==2 and +0x1F==2 branch gates in 0x80044DB4. The already-traced 0x1A6 cycle does not contain these producers.
 - Next: scan all 14 pQES streams for d/e and c/other-argument routes, including cached-B0 forms; distinguish raw candidates from sequentially proven calls.
 
-
 ## 2026-12-10 durable resume point — 14-stream sequential counter-producer scan complete
 
 - Reproducer: tools/japanese/scan_seq_counter_producers.py, importing the validated game-LZSS loader from scan_seq_selector_payloads.py.
@@ -8292,13 +7932,11 @@ This supersedes CP932_Russian_Font_Photoshop_Pack_FULLGRID.zip and every earlier
 - Detailed offsets, per-resource counts and reproduction command: docs/SEQ_COUNTER_PRODUCER_SCAN.md. Result is bounded to selector resources 0x00..0x10 and does not exclude external state writes or other SEQ families.
 - **Next:** inspect selector-table entries 0x11..0x1F from the actual EXE table; identify their base resource IDs and literal/dynamic call paths, then inspect each selected first resource for codec, pQES, pBAV and runtime loader before scanning it.
 
-
 ### Verified Git checkpoint — 14-stream sequential SEQ counter census — 2026-12-10
 
 - Commit cbe144112bef02f7396d39955479b768bc87d3df records the parser-cursor walker, the 14-resource counter-producer report, the correction of five raw B?63 false positives, and updates to SEQ trace/status/handoff.
 - Fresh reads confirmed main points to this exact SHA; the scanner and report paths are present on main.
 - **Next executable action:** inspect the actual selector table at 0x8005AB28 for values 0x11..0x1F, map their base resource IDs, then trace which paths actually pass those first-triplet resources to the compressed loader before assuming they share pQES/LZSS layout.
-
 
 ## 2026-12-10 durable resume point — selector table 0x11..0x1F validated
 
@@ -8310,13 +7948,11 @@ This supersedes CP932_Russian_Font_Photoshop_Pack_FULLGRID.zip and every earlier
 - Reproducer: tools/japanese/scan_seq_selector_table_tail.py. Full data: docs/SEQ_SELECTOR_TABLE_TAIL_2026-12-10.md.
 - **Next:** trace consumers of $23+0x8C3B4 and $23+0x913B4, starting at call 0x800134F8 after the two fixed resource loads. Establish field layout/use through actual reads before naming either payload.
 
-
 ### Verified Git checkpoint — selector table tail / pQES resource validation — 2026-12-10
 
 - Commit 40e52376e556adb68f306cab0df7db66df78adf7 records the complete 32-entry selector table, static caller domain, 13 additional LZSS pQES/pBAV resources, two pQES-only exceptions, updated research status/manifest/trace, and the reproducible table-tail scanner.
 - Fresh reads confirmed main points to this exact SHA; the scanner and selector-tail report are present on main.
 - **Next executable action:** trace consumers and later readers of fixed-load destinations $23+0x8C3B4 (resource 0x1DC) and $23+0x913B4 (resource 0x1DD), beginning with the call at 0x800134F8. Do not assign their semantic role until the dataflow supports it.
-
 
 ## 2026-12-10 durable resume point — fixed-loaded pQES-only streams 476/477 traced
 
@@ -8330,14 +7966,12 @@ This supersedes CP932_Russian_Font_Photoshop_Pack_FULLGRID.zip and every earlier
 - Reproducer: tools/japanese/trace_seq_fixed_resources.py. Detailed report: docs/SEQ_PQES_ONLY_FIXED_RESOURCES_476_477.md.
 - **Next:** trace 0x80013DB4 and its callees for the sequence handles returned from 0x80013CC8. Preserve numeric arguments 0x28/0x26 until actual use gives them meaning.
 
-
 ### Verified Git checkpoint — fixed-loaded pQES-only resources 476/477 — 2026-12-10
 
 - Commit efee7e04d7fd29cc24dc3bdaa3531897f8364de3 adds the detailed resource/consumer report, updates SEQ trace/status/handoff, and adds tools/japanese/trace_seq_fixed_resources.py.
 - A fresh read of main confirmed that exact SHA. The repo file checks confirm the two-resource evidence, new tool path, and next-step entry.
 - Local byte-level validation of decoded resources 476/477 reproduced the parser counts and secondary routes recorded in the report. The repository wrapper script is designed to reproduce the same check from the EPICA work directory and manifest.
 - **Next:** trace 0x80013DB4 and its callees for sequence handles returned from 0x80013CC8. Keep arguments 0x28 and 0x26 numeric until instruction-level use establishes their meaning.
-
 
 ## 2026-12-10 durable resume point — 0x80013DB4 setup path resolved to bit-0x20 updater
 
@@ -8350,7 +7984,6 @@ This supersedes CP932_Russian_Font_Photoshop_Pack_FULLGRID.zip and every earlier
 - Full evidence: docs/SEQ_HANDLE_CONFIG_13DB4.md.
 - **Next:** follow 0x800435E4 → 0x8004C474 and terminal state/flag changes after +0xA0 becomes negative; prove update cadence before assigning units to 0x28/0x26.
 
-
 ## 2026-12-10 durable resume point — bit-0x20 updater terminal paths closed
 
 - 0x800435E4 decrements current subrecord +0xA0 once per handler dispatch. If the signed result is negative, it branches to 0x80043934, clears only +0x98 bit 0x20 and returns current +0x58/+0x5A via 0x8004C9F8.
@@ -8361,14 +7994,11 @@ This supersedes CP932_Russian_Font_Photoshop_Pack_FULLGRID.zip and every earlier
 - Full evidence: docs/SEQ_HANDLE_CONFIG_13DB4.md.
 - **Next:** trace upstream registration/indirect invocations of 0x80013B3C/0x80013F50 and the descriptor/consumer chain behind global arrays 0x8006B770/0x8006B790.
 
-
 ### Verified Git checkpoint — bit-0x20 updater terminal paths — 2026-12-10
 
 - Commit 551323dd53ee42e12b76be06801e90e676e914a4 records the 0x800435E4 underflow exit, the two boundary-exhaustion exits, 0x8004C474 clamping/fan-out, and the still-open scheduler cadence.
 - A fresh read of main confirmed this exact SHA.
 - **Next:** identify indirect/callback registration and upstream invocation of wrappers 0x80013B3C and 0x80013F50; in parallel, trace descriptor writers/readers for global tables 0x8006B770 and 0x8006B790 used by 0x8004C474/0x8004CAEC.
-
-
 
 ## 2026-12-10 durable resume point — registered SEQ updater callback and independent update route
 
@@ -8382,8 +8012,6 @@ This supersedes CP932_Russian_Font_Photoshop_Pack_FULLGRID.zip and every earlier
 - Therefore the bit-0x20 handler decrements +0xA0 once per handler dispatch, but aggregate cadence can be affected by both the alternating callback route and the independent direct route. Do not convert 42336, 600, 0x28 or 0x26 to a time unit.
 - Full instruction-level evidence and remaining unknowns: docs/SEQ_HANDLE_CONFIG_13DB4.md.
 - **Next:** trace the producer of runtime function table 0x80062EA4 and its +0x08 entry; follow all five 0x80013F40 callers outward; continue producers/consumers for 0x8006B770, 0x8006B790 and 0x8006B792.
-
-
 
 ## 2026-12-10 durable resume point — Timer 2 callback cadence established
 
@@ -8399,9 +8027,6 @@ This supersedes CP932_Russian_Font_Photoshop_Pack_FULLGRID.zip and every earlier
 - Existing aggregate progress values remain as documented: VAB/SEQ 70.8%, normalized aggregate 75.5%. No denominator change was made; this checkpoint closes the registered Timer 2 subtask but does not close the independent call-context work.
 - **Next:** follow the three state/event owners outward (0x8002A34C, 0x8002AB00, 0x8002E340), identify any indirect registrations that invoke 0x8002AB00, and resume the descriptor/consumer chain for 0x8006B770 / 0x8006B790 / 0x8006B792.
 
-
-
-
 ## 2026-12-10 durable resume point — IRQ-to-Timer-2 callback path closed
 
 - 0x800422C4 saves an exception-return context at 0x80061E54 and installs it through BIOS B(19h) HookEntryInt. The saved return path resumes at 0x8004232C after a completed exception and falls through to dispatcher 0x8004239C.
@@ -8412,9 +8037,6 @@ This supersedes CP932_Russian_Font_Photoshop_Pack_FULLGRID.zip and every earlier
 - 0x28 and 0x26 therefore equal 40/38 dispatches, or nominal 0.80/0.76 seconds under the regular Timer 2 path only. Five direct calls to 0x80013F40 can consume extra dispatches; no universal wall-clock lifetime is claimed.
 - Full machine-code evidence: docs/SEQ_HANDLE_CONFIG_13DB4.md, §13. No resource 476/477 rescanning was performed.
 - **Next:** follow outer state/event conditions for owners 0x8002A34C, 0x8002AB00 and 0x8002E340; then return to producers/consumers for 0x8006B770, 0x8006B790 and 0x8006B792.
-
-
-
 
 ## 2026-12-10 durable resume point — three independent updater routes bounded by state conditions
 
@@ -8428,9 +8050,6 @@ This supersedes CP932_Russian_Font_Photoshop_Pack_FULLGRID.zip and every earlier
 - Existing progress stays VAB/SEQ 70.8%, normalized aggregate 75.5%; the denominator is unchanged.
 - **Next:** trace upstream registration/invocation paths for 0x800275A4 and 0x80028C94; then producers/consumers for 0x8006B770, 0x8006B790 and 0x8006B792.
 
-
-
-
 ## 2026-12-10 durable resume point — indexed SEQ queue stride corrected
 
 - Critical correction: flag array is dense. Flag address is 0x8006B770 + index (stride 1), not 0x8006B770 + 0x10*index. The old stride claim is replaced in the preceding handoff text.
@@ -8442,9 +8061,6 @@ This supersedes CP932_Russian_Font_Photoshop_Pack_FULLGRID.zip and every earlier
 - Full evidence: docs/SEQ_HANDLE_CONFIG_13DB4.md, §15.
 - Existing VAB/SEQ progress remains 70.8%, overall normalized aggregate 75.5%; no denominator change.
 - **Next:** trace the structure and consumers behind [0x800631E8], then map all producers for row fields +0/+2/+4/+6/+8/+A and flag masks 1/4/8/10.
-
-
-
 
 ## 2026-12-10 durable resume point — indexed queue identified as SPU voice-register updates
 
@@ -8459,9 +8075,6 @@ This supersedes CP932_Russian_Font_Photoshop_Pack_FULLGRID.zip and every earlier
 
 **Next:** trace VAB-derived source records behind 0x8006BA44/0x8006BA50 to identify the semantic origin of row +0x08/+0x0A.
 
-
-
-
 ## 2026-12-10 correction — SPU queue effective addresses
 
 - Critical address correction: the SPU queue arrays are at 0x8006B770 and 0x8006B790, not 0x8007B770 / 0x8007B790. LUI 0x8007 plus signed displacements -0x4890/-0x4870/-0x486E resolves to 0x8006B770/0x8006B790/0x8006B792.
@@ -8475,9 +8088,6 @@ This supersedes CP932_Russian_Font_Photoshop_Pack_FULLGRID.zip and every earlier
 - VAB/SEQ remains 70.8%, normalized aggregate 75.5%; denominator unchanged.
 - **Next:** trace VAB-derived source records behind 0x8006BA44/0x8006BA50; BA72/BA74 voice-index arithmetic is already resolved.
 
-
-
-
 ## 2026-12-10 durable resume point — VAB row source and voice-index identity resolved
 
 - Corrected §17.3 arithmetic: 0x8006BA72 is the resolved voice index; 0x8006BA74 = 8*BA72; row payload byte offset is 2*BA74 = 0x10*voice_index. The row +0x06 address is 0x8006B796 + 2*BA74. Pending flags use 0x8006B770 + BA72.
@@ -8490,9 +8100,6 @@ This supersedes CP932_Russian_Font_Photoshop_Pack_FULLGRID.zip and every earlier
 - Existing VAB/SEQ progress remains 70.8%, normalized aggregate 75.5%; denominator unchanged.
 - **Next:** trace VAB record producers behind [0x8006BA44]/[0x8006BA50] and compare all direct 0x80050524 packet builders.
 
-
-
-
 ## 2026-12-10 correction — flag 0x10 queue action mask is 0x00060000; ADSR transfer closed
 
 - At 0x8004A53C, LUI $3,0x6 yields 0x00060000 (not 0x6000). The queue ORs this into packet action mask, then copies row +0x08/+0x0A to packet +0x3A/+0x3C.
@@ -8503,18 +8110,12 @@ This supersedes CP932_Russian_Font_Photoshop_Pack_FULLGRID.zip and every earlier
 - Full evidence: docs/SEQ_HANDLE_CONFIG_13DB4.md, §19. VAB/SEQ remains 70.8%, overall normalized aggregate 75.5%; denominator unchanged.
 - **Next:** trace the VAB-derived source records behind pointers 0x8006BA44/0x8006BA50 and determine the source meaning of row +0x08/+0x0A.
 
-
-
-
 ## 2026-12-10 correction — SEQ queue re-entry guard effective address
 
 - Verified from 0x80043068/0x8004306C: LUI 0x8007 followed by LW -0x5644 resolves to 0x8006A9BC.
 - 0x800430A0/0x800430A4 writes 1 to that same address before calling 0x8004A204; exit 0x8004329C/0x800432A0 clears it.
 - Therefore the guard is 0x8006A9BC, not 0x8007A9BC. This is separate from slot-base table 0x8006A9C8, queue flags 0x8006B770 and payload rows 0x8006B790.
 - Full instruction-level evidence: docs/SEQ_HANDLE_CONFIG_13DB4.md, §20.
-
-
-
 
 ## 2026-12-10 durable resume point — VAB ToneAttr source and ADSR2 addend mapped
 
@@ -8527,9 +8128,6 @@ This supersedes CP932_Russian_Font_Photoshop_Pack_FULLGRID.zip and every earlier
 - Full evidence: docs/SEQ_HANDLE_CONFIG_13DB4.md, §20. VAB/SEQ remains 70.8%, overall normalized aggregate 75.5%; denominator unchanged.
 - **Next:** trace the origin of BA5F / ProgramAttr+0x08 and the command contexts that pass a2 to handler slot 10.
 
-
-
-
 ## 2026-12-10 durable resume point — ToneAttr VAG number identified; resource 13 VAB layout checked
 
 - At 0x80048B28, 0x80048974 loads u16 ToneAttr+0x16; at 0x80048B30 it stores this to scratch 0x8006BA70. VAB layout names +0x16 vag, the referenced VAG number. 0x80049A34 later tests its parity and selects ProgramAttr +0x0C or +0x0E.
@@ -8539,9 +8137,6 @@ This supersedes CP932_Russian_Font_Photoshop_Pack_FULLGRID.zip and every earlier
 - The raw resource-13 .VH has 0xFFFF at ProgramAttr +0x0C/+0x0E, but VAB loader 0x8004D424 overwrites these reserved2 halves with computed SPU sample-start addresses. ToneAttr.vag selects the correct pair half; see §22.
 - Full evidence: docs/SEQ_HANDLE_CONFIG_13DB4.md, §21. VAB/SEQ progress remains 70.8%, normalized aggregate 75.5%; no denominator change.
 - **Next:** trace BA5F/reserved ProgramAttr+0x08 and the reason VAG parity selects +0x0C/+0x0E.
-
-
-
 
 ## 2026-12-10 durable resume point — VAB loader to SPU SSA mapping closed
 
@@ -8554,8 +8149,6 @@ This supersedes CP932_Russian_Font_Photoshop_Pack_FULLGRID.zip and every earlier
 - Full evidence: docs/SEQ_HANDLE_CONFIG_13DB4.md, §22. Existing VAB/SEQ progress remains 70.8%, overall normalized aggregate 75.5%; no denominator change.
 - **Next:** investigate ProgramAttr reserved1 byte +0x08 copied to BA5F and the indirect VAB attribute-access callers/arguments. Do not re-open the now-closed VAG-to-SSA mapping.
 
-
-
 ## 2026-12-10 durable resume point — ToneAttr ordinal and VAG outputs separated
 
 - 0x8004A9E4 calls 0x8004CBA4 with A0=sp+0x90 (ordinal output list) and A1=sp+0x10 (VAG-number output list).
@@ -8566,7 +8159,6 @@ This supersedes CP932_Russian_Font_Photoshop_Pack_FULLGRID.zip and every earlier
 - Evidence: docs/SEQ_HANDLE_CONFIG_13DB4.md, §24. VAB/SEQ 70.8%, normalized aggregate 75.5%; denominator unchanged.
 - **Next:** trace ProgramAttr+0x08/BA5F and the cache-record producers; map five direct 0x80048974 callers. VAG-to-SSA §22 remains closed.
 
-
 ## 2026-12-10 correction — ToneAttr scan uses constant BA5F and BA5A
 
 - At 0x8004CBA4, $8 points to BA5F and is not advanced; $10 points to BA58 and is not advanced. 0x8004CBD0 and 0x8004CBF4 therefore reuse fixed bytes s8[BA5F] and s8[BA5A] on every loop iteration.
@@ -8575,7 +8167,6 @@ This supersedes CP932_Russian_Font_Photoshop_Pack_FULLGRID.zip and every earlier
 - 0x8004A9E4 stores the A1 value in BA70+0x13*i and A0 in BA64+0x13*i; therefore BA70=VAG number, BA64=ToneAttr ordinal.
 - Corrected technical proof: docs/SEQ_HANDLE_CONFIG_13DB4.md, §24. Progress remains 70.8% / 75.5%.
 - **Next:** prove ProgramAttr+0x08/BA5F's role and trace the 0x36-byte cache-row producer; then finish caller arguments for 0x80048974.
-
 
 ## 2026-12-10 durable resume point — five VAB attribute-access calls mapped
 
@@ -8586,7 +8177,6 @@ This supersedes CP932_Russian_Font_Photoshop_Pack_FULLGRID.zip and every earlier
 - Progress remains 70.8% VAB/SEQ and 75.5% normalized aggregate.
 - **Next:** identify lookup-table initializers and writer of 0x8006B260's 0x36-byte cache records; then test semantics of signed ProgramAttr+0x08 group offset. Do not reopen closed VAG-to-SSA.
 
-
 ## 2026-12-10 durable resume point — 0x36-byte cache row producer found
 
 - 0x8004A9E4 builds runtime rows at 0x8006B260 with stride 0x36. 0x800497A4 returns the row index, saved in the temporary descriptor at +2.
@@ -8596,7 +8186,6 @@ This supersedes CP932_Russian_Font_Photoshop_Pack_FULLGRID.zip and every earlier
 - Evidence: docs/SEQ_HANDLE_CONFIG_13DB4.md, §26. VAB/SEQ remains 70.8%, overall 75.5%.
 - **Next:** trace runtime lookup-table data initializers and validate ProgramAttr+0x08 / BA5F's signed group-offset range. §§21–22 remain closed.
 
-
 ## 2026-12-10 durable resume point — lookup bases mapped inside runtime clear interval
 
 - 0x80044904 clears [0x8006AA48,0x8006B248), exactly 32 rows of 0x40 bytes (16 zeroed dwords per row).
@@ -8605,7 +8194,6 @@ This supersedes CP932_Russian_Font_Photoshop_Pack_FULLGRID.zip and every earlier
 - The attribute lookup views are mutable runtime memory, zeroed at init. Their post-init producer is still open; do not automatically label them callback pointers.
 - Evidence: docs/SEQ_HANDLE_CONFIG_13DB4.md, §27. Current progress remains 70.8% / 75.5%.
 - **Next:** trace post-init writer or bulk-copy source for [0x8006AA48,0x8006B248), then validate ProgramAttr+0x08/BA5F range. Keep VAG-to-SSA closed.
-
 
 ## 2026-12-10 durable resume point — ProgramAttr dense ordinal and physical slot separated
 
@@ -8617,7 +8205,6 @@ This supersedes CP932_Russian_Font_Photoshop_Pack_FULLGRID.zip and every earlier
 - §25 argument mapping is corrected: A0 VAB handle; A1 physical ProgramAttr slot; A2 ToneAttr ordinal; A3 input key; stack arg5=0. See §28 for instruction and data evidence.
 - **Next:** trace population of the lookup area [0x8006AA48,0x8006B248), distinguishing callback-table entries from attribute lookup fields. VAG-to-SSA §§21–22 remain closed.
 
-
 ## 2026-12-10 durable resume point — selector array signed addresses corrected
 
 - Wrapper LUI 0x8006 + ADDIU immediate must sign-extend. All five 0x80048974 callsite wrappers read static EXE bytes at 0x8005AA5C, AA8C, AAD0, AAF4, AB18, AB68, AB7C and AB88, not 0x8006AAxx. Exact file offsets and all pair/key/fallback values are in docs/SEQ_HANDLE_CONFIG_13DB4.md §27.
@@ -8626,7 +8213,6 @@ This supersedes CP932_Russian_Font_Photoshop_Pack_FULLGRID.zip and every earlier
 - Corrected 0x8004D5FC delay-slot interpretation: SW 0x8004D600 executes for every physical ProgramAttr slot; ordinal counter increments only when ProgramAttr+0 is nonzero. Empty slots receive the current count as an unused +8 value; active slots get compact ordinals.
 - Technical source §§27–28. Progress remains 70.8% / 75.5%.
 - **Next:** compare the static pair families with the three VAB records and determine which VAB handle/mode each wrapper uses. Keep VAG-to-SSA closed.
-
 
 ## 2026-12-10 durable resume point — selector arrays mapped to actual VAB resources
 
@@ -8639,7 +8225,6 @@ This supersedes CP932_Russian_Font_Photoshop_Pack_FULLGRID.zip and every earlier
 - Evidence: docs/SEQ_HANDLE_CONFIG_13DB4.md §29. Progress 70.8% / 75.5%.
 - **Next:** trace the source of selector values at both callers of 0x80020D38 and the unknown dispatcher into 0x80020E78. Specifically establish whether selector28 can occur. Keep VAG-to-SSA closed.
 
-
 ## 2026-12-10 durable resume point — overlay sound-wrapper callers found
 
 - Base and overlays now have 20 direct JAL sites to 0x80020D38; resource0 contributes 0x80079ECC/0x8008836C, resource1 contributes 13 sites (listed in §30), resource3 contributes 0x80075B0C/0x8007B978/0x8008007C; resource2 none.
@@ -8648,7 +8233,6 @@ This supersedes CP932_Russian_Font_Photoshop_Pack_FULLGRID.zip and every earlier
 - Resource3 0x75B20 follows signed [SP+0x9C] >= 0x18; A0 becomes input-0x18, A1/A2=0x7F. Wrapper range demands original input 0x18..0x1E. The containing function zero-initializes SP+0x9C at 0x75690; later writes/reachability are open.
 - Evidence: technical doc §30. VAG-to-SSA and BA5F/64/70 mappings remain closed.
 - **Next:** find writer/source of resource0 cursor records and SP+0x9C; complete caller A0 census in resource1/3; determine if DSE mode1 selector28 is reachable. Do not reopen closed VAG-to-SSA.
-
 
 ## 2026-12-10 durable resume point — overlay calls to 0x80020E78
 
@@ -8659,7 +8243,6 @@ This supersedes CP932_Russian_Font_Photoshop_Pack_FULLGRID.zip and every earlier
 - Two base-exe D38 callers always send selector29 from profile/template computation; mode1 selects VAB13 pair(3,1), populated ToneAttr record49. This does not settle selector28 globally because overlay D38 callers (especially resource1's 13 direct sites) remain open.
 - See docs/SEQ_HANDLE_CONFIG_13DB4.md §30. Progress 70.8% / 75.5%.
 - **Next:** trace resource0 pointer/buffer lifecycle and resource1 selector callsites. VAG-to-SSA and BA5F/BA64/BA70 remain closed.
-
 
 ## 2026-12-10 durable resume point — resource-0 event cursor producer closed
 
@@ -8672,7 +8255,6 @@ This supersedes CP932_Russian_Font_Photoshop_Pack_FULLGRID.zip and every earlier
 - Evidence: technical doc §31. Progress remains 70.8% VAB/SEQ, 75.5% normalized aggregate.
 - **Next:** find direct/indirect constructors/caller selector values, parse resource first partitions and map event bytes, and continue resource1 D38 selectors/mode. Resource3 >=0x18 E78 branch is locally unreachable; VAG-to-SSA remains closed.
 
-
 ## 2026-12-10 durable resume point — resource-1 stack-template selector path bounded
 
 - In resource-1 function 0x8009467C, selector $23 = u8[SP+0x28+s8[0x80058D58+16*rowIndex+9]].
@@ -8683,7 +8265,6 @@ This supersedes CP932_Russian_Font_Photoshop_Pack_FULLGRID.zip and every earlier
 - Evidence: technical doc §32. Progress remains 70.8% / 75.5%.
 - **Next:** establish rowIndex producer/range, trace the remaining 11 resource1 callsites, and parse resource0 cursor partitions. VAG-to-SSA stays closed.
 
-
 ## 2026-12-10 durable resume point — second resource-1 dynamic selector bounded
 
 - 0x8006F13C maps A3 row index (guarded by signed $6<44) through 44 five-byte rows at 0x8009742C; non-sentinel row+1→object+0x23A, signed row+3→+0x23C, signed row+2→+0x23E.
@@ -8691,7 +8272,6 @@ This supersedes CP932_Russian_Font_Photoshop_Pack_FULLGRID.zip and every earlier
 - Exhaustive row+1 values: FF,01,00,FF,FF,05,00,FF,FF,09,02,FF,FF,0D,00,FF,FF,0F,00,FF,FF,13,00,FF,FF,17,00,FF,FF,1B,00,FF,FF,1F,00,FF,FF,23,00,FF,FF,27,00,FF. No selector28 occurs in rows 0..43; row lower bound still to validate.
 - The separate 0x708E0 call gets A0 from object+0x14B5; only writer 0x70374 stores u8[$18-1], with +0x14B6 countdown from u8[$18]+1 at 0x70388. Need find the source of this three-byte command cursor stream.
 - Evidence §33. **Next:** trace $18 input buffer and decode stream bytes at the cursor boundary; this remains the key open resource1 selector28 path. VAG-to-SSA stays closed.
-
 
 ## 2026-12-10 durable audit — nothing lost; font source/target geometry separated
 
@@ -8704,7 +8284,6 @@ This supersedes CP932_Russian_Font_Photoshop_Pack_FULLGRID.zip and every earlier
 - Detail: `docs/RUSSIAN_FONT_SUPPORT.md` §15 and `docs/PHOTOSHOP_CROP_GEOMETRY_CORRECTION.md`.
 - **Next:** decode the remaining resource-1 three-byte stream for selector byte +0x14B5; prepare a separate target-cell adapter once the 66 source-cell-to-letter assignments are known. Do not alter source slicing.
 
-
 ## 2026-12-10 synthetic ID5 importer round-trip verified on original EPICA
 
 - Original `EPICA.BIN` hash matched the importer. A synthetic 176×120 BMP with 66 nonblank 12×13 cells was accepted by the archived importer.
@@ -8714,7 +8293,6 @@ This supersedes CP932_Russian_Font_Photoshop_Pack_FULLGRID.zip and every earlier
 - This closes the importer/EPICA repack path structurally. It does not complete real Russian glyph art or the 16×15-to-12×13 adaptation.
 - Source splitter remains untouched. Canonical crop package and target dimensions are recorded in `docs/RUSSIAN_FONT_SUPPORT.md` §15.
 - **Next:** create an independent target-cell adapter once each Russian letter has a confirmed source crop; keep source 16×15 PNGs unchanged.
-
 
 ## 2026-12-10 correction — English Latin advances versus planned Cyrillic font
 
@@ -8726,7 +8304,6 @@ This supersedes CP932_Russian_Font_Photoshop_Pack_FULLGRID.zip and every earlier
 - Proposed resulting ID5 layout after the existing 66-glyph insertion plus metric extension: width table starts `0xD418`, secondary map `0xD708`, secondary bitmap `0xDB08`, expanded end `0xEF40`; still below the `0xF000` allocation by `0xC0` bytes. Header words +0x0C/+0x10/+0x14 must be updated accordingly; +0x08 remains `0xD418`.
 - **Not done:** no EXE/resource patch for proportional Cyrillic has been applied; the 66 real glyph designs and per-letter advance values remain open. The previous synthetic importer test covered bitmap insertion only. Full formulas, byte evidence and guardrails are in `docs/RUSSIAN_FONT_SUPPORT.md` §17.
 - **Next:** choose/derive RU advances from reviewed 12×13 artwork, extend the importer and guarded ID5 patcher, then test mixed English/Russian strings in an emulator. Keep the approved source-crop archive and source splitter unchanged.
-
 
 ## 2026-12-10 durable resume point — proportional Cyrillic metric-table dry run passed
 
@@ -8754,7 +8331,6 @@ This supersedes CP932_Russian_Font_Photoshop_Pack_FULLGRID.zip and every earlier
 
 - Wrap-guard invariant: line layout still checks a full 12-pixel draw quad after applying the per-letter pen advance. Keep that 12px check; only the pen increment is proportional.
 
-
 ## 2026-12-10 durable resume point — proportional Cyrillic patcher ready for final artwork and metrics
 
 - User handles recognition/placement/redrawing of the 66 letters. Assistant scope for this task is the renderer's horizontal advance mechanism. Do not restart crop-to-letter analysis or ask the user to assign source crop filenames.
@@ -8767,14 +8343,12 @@ This supersedes CP932_Russian_Font_Photoshop_Pack_FULLGRID.zip and every earlier
 - A deliberately corrupted copy of source resource 3 was rejected before output creation. The original EPICA and EXE are unchanged.
 - **Next:** when the user has completed the 176×120 BMP and chosen all 66 advance_px values, run the patcher against the original EPICA work directory and original SLPS_014.65, then test in emulator: narrow strings, wide strings, mixed Latin/Cyrillic, and line wrapping. No finished artwork or final advance values exist yet; synthetic fixtures are not usable in a real build.
 
-
 ## 2026-12-10 correction — CI and 13-pixel advance test passed
 
 - The latest follow-up CI is not pending: GitHub Actions run 5 completed successfully for the unsigned-byte range change. Run link: https://github.com/metastigma-translations/EsVb/actions/runs/48618869790.
 - advance_px is accepted as 1..255 (zero rejected), because the renderer reads an unsigned byte and imposes no 12-pixel cap. The target quad remains 12 px wide. Example: visible width 8 at x=0 plus right sidebearing 1 => advance 9; visible width 12 plus right sidebearing 1 => advance 13.
 - End-to-end pack/unpack with synthetic index 564 advance 13 passed: ID5 byte at D418+564 is 13; 702 resources verified; ID5 byte-identical after unpack; EPICA size 46,120,960. Output hashes are recorded in docs/RUSSIAN_FONT_SUPPORT.md §17.4 and docs/RESEARCH_STATUS.md.
 - **Current state:** patching mechanism, guardrails, unit tests and CI are complete. Remaining are only the real 176×120 Russian glyph sheet, 66 chosen advances, and actual emulator/game rendering and wrapping tests.
-
 
 ## 2026-12-10 durable resume point — Windows BAT workflow and glyph shadow path
 
@@ -8860,7 +8434,6 @@ This supersedes CP932_Russian_Font_Photoshop_Pack_FULLGRID.zip and every earlier
 - Detailed audit: `docs/RESOURCE1_OVERLAY_FUNCTIONS_AND_WFONT_AUDIT_2026-12-11.md`. The 56-row lookup data remains structurally documented; `cellClass` is still not established as an original engine symbol.
 - Existing CI run [48639847470](https://github.com/metastigma-translations/EsVb/actions/runs/48639847470) validates synthetic parser fixtures only; this documentation-only overlay audit was checked against original local binary hashes and does not add the copyrighted binaries to CI.
 
-
 ## 2026-12-11 checkpoint: original archive revalidated; EXE size corrected
 
 - Re-opened the supplied archive `/mnt/data/EsVb_source/Epica Stella (Japan).zip`. It uses PKWARE ZIP-LZMA (method 14, ZIP version 6.3); the system `unzip` 6.0 skips the three binary members, but Python's standard `zipfile` reader extracts them successfully. This is an extraction-tool compatibility issue, not a damaged archive.
@@ -8870,7 +8443,6 @@ This supersedes CP932_Russian_Font_Photoshop_Pack_FULLGRID.zip and every earlier
 - **Correction:** the PS-X EXE file size is `346,112` bytes, not `338,944`. It includes a `0x800`-byte header. Header text address is `0x80010000`, declared text size is `0x54000` (344,064 bytes), and the PS-X EXE initial PC is `0x80042D24`. The previously recorded SHA-256 was correct; only the decimal file-size field was wrong. Corrected in `docs/SEQ_MAP_CELL_D3A_AUDIT_2026-12-10.md`.
 - Verified correction commit on `main`: `9d76ff6d8c51d1fbed10d5ce25f4442f6962ded6`.
 - **Next executable action:** derive the exact EPICA resource/container offsets for the Resource-1 overlay containing `0x8006DF88` and `0x8006DDC4`, disassemble their call boundaries and effects, then trace the origin/overlay ownership of helper `0x80080F10`. Keep the older Resource-1 pointer-normalization role of `0x8006D010` separate from any Resource-6/map-loader use until actual call sites prove a connection.
-
 
 ## 2026-12-11 checkpoint: W_FONT glyph decode and VRAM atlas upload traced
 
@@ -8886,7 +8458,6 @@ This supersedes CP932_Russian_Font_Photoshop_Pack_FULLGRID.zip and every earlier
 - Exact byte-pair lookup arithmetic is now included in technical §7.6: `0x8001ED68` returns 283 for `0x82A0`; its two arithmetic branches are documented from instructions, with no encoding-name assumption. It is called by Resource-1 `0x80086508`; adjacent `0x8001EDF4` is a separate helper for the EXE/Resource-5 path.
 - Technical trace: `docs/RESOURCE1_OVERLAY_FUNCTIONS_AND_WFONT_AUDIT_2026-12-11.md`, §§7.2–7.10.
 
-
 ## 2026-12-11 checkpoint: selected W_FONT ordering table reaches DrawOTag
 
 - Resource-1 `0x8006C8DC–0x8006C95C` (called from `0x8006C7F8`) calls `0x80034450`, stores the selector at G+0x1FA, and chooses one of two OT backing pointers: selector 0 → global `0x8009839C`; selector 1 → global `0x800983A0`. It stores the chosen pointer at G+0x1E8 and initializes OT objects at selected+0 and selected+0x4014.
@@ -8894,7 +8465,6 @@ This supersedes CP932_Russian_Font_Photoshop_Pack_FULLGRID.zip and every earlier
 - EXE `0x80035250` reads OT+0x10 and calls `0x80031690`. The latter contains the `DrawOTag(%08x)...` diagnostic string at EXE file offset 0x26BC and dispatches indirectly through interface pointer global `0x8006C26C`: method at +8, context at +0x18, arguments (context, OT tail, 0, 0). Dynamic method target is not statically resolved.
 - R1 `0x8006C960–0x8006C9E4` (called from `0x8006C8A4`) inserts its packet at `*(s1+4)+4`, then calls W_FONT initializer `0x80086178` at 0x8006C9A0 with the same bucket head and descriptor G+0x240. It runs callback/dispatch calls `0x80014A98` and `0x80012D80`, then calls `0x80035250(s1+0x4014)` followed by `0x80035250(s1)`. The W_FONT-containing OT (`s1`) is therefore sent second.
 - Detailed sequence and bounds are documented in technical §7.10. The backend's indirect DrawOTag implementation, OT depth values/backing layout, display flip semantics and named screen/caller mapping remain open.
-
 
 ## 2026-12-11 handoff — concrete DrawOTag backend and GPU DMA2 submission traced
 
@@ -8905,9 +8475,7 @@ This supersedes CP932_Russian_Font_Photoshop_Pack_FULLGRID.zip and every earlier
 - Exact file offsets, instruction boundaries, table values, register pointers, and source references are in technical audit §7.11. Earlier statements that the backend method/traversal were wholly unresolved are historical and superseded by this checkpoint.
 - **Next executable action:** trace `0x800336AC`, `0x800336E0`, and `0x800422AC` from the backend queue path; find the separate DPCR channel-2 enable/priority write; then continue the still-open helper contracts called by Resource-1 `0x8006DF88` (`0x80034BA0`, `0x80036530`, `0x8003654C`, `0x800346C0`). Do not repeat the already closed Resource-1 function-boundary, W_FONT decode, OT packet, or DrawOTag target work.
 
-
 - Correction: in `0x800336E0`, `0x800337B8` writes `0x401` to DMA2 CHCR (`0x1F8010A8`) via global `0x8005C388`; the separate DPCR pointer at `0x8005C398` points to `0x1F8010F0`, read at `0x800337C8`, ORed with `0x800` at `0x800337D0`, and written at `0x800337D4`. This still confirms DMA2 DPCR enable bit 11, but does not attribute CHCR's `0x401` value to DPCR.
-
 
 ## 2026-12-11 handoff — I_MASK save/restore identified in DrawOTag queue recovery
 
@@ -8916,16 +8484,12 @@ This supersedes CP932_Russian_Font_Photoshop_Pack_FULLGRID.zip and every earlier
 - Technical proof and all nine direct JAL sites are in audit §7.13.
 - **Next:** analyze `0x800336AC` initialization and all incoming paths; then trace `0x800336E0` queue-full/recovery branch conditions and ring/slot globals. Continue with the remaining direct callers of `0x800422AC` after this queue path is understood.
 
-
-
 ## 2026-12-11 handoff — queue timer-window initializer resolved
 
 - `0x800336AC` calls `0x80041F10(-1)`; the helper returns a low-16-bit delta from the saved baseline using Timer 1 COUNT at `0x1F801110`.
 - It stores `delta+0xF0` at global `0x8005C3B0` and clears `0x8005C3B4`. `0x800336E0` uses these as a timer-delta limit and retry/iteration count.
 - Direct callers: `0x800326A0`, `0x80032964`, `0x80032B9C`, `0x80032F34`, `0x80033580`.
 - **Next:** trace `0x800336E0` from its entry and each branch: timer comparison, retry count limit, I_MASK masking, DMA2 stop, DPCR, GP1 reset sequence, and return values. Do not infer the physical duration represented by `0xF0` until Timer 1 mode/clock initialization is traced.
-
-
 
 ## 2026-12-11 handoff — GPU timeout/recovery branch closed
 
@@ -8935,14 +8499,11 @@ This supersedes CP932_Russian_Font_Photoshop_Pack_FULLGRID.zip and every earlier
 - The GP1 writes are not a full GPU reset. Exact register values, instruction ranges, queue log arguments, and 11 direct callers are in audit §7.15.
 - **Next:** trace producers/consumers of `0x8005C39C`, `0x8005C3A0`, and `0x8005C3A4` (especially the six-bit queue difference in the timeout log); then inspect caller loops around the 11 `0x800336E0` callsites. Continue toward the remaining backend queue helper contracts and Timer 1 configuration.
 
-
-
 ## 2026-12-11 correction — timeout resets the producer and consumer indices
 
 - Exact disassembly shows `0x800336E0` zeroes `0x8005C3A0` (consumer index) at `0x8003378C`, and `0x8005C39C` (producer index) at `0x800337A8`.
 - `0x8005C3A4` is not copied from the zeroed index; it is the producer's saved I_MASK at `0x80032F90`, restored through `0x800422AC` at `0x80033024`.
 - The earlier sentence assigning C3A4 as the timeout-reset destination is superseded.
-
 
 ## 2026-12-11 handoff — 64-slot GPU callback ring traced
 
@@ -8953,8 +8514,6 @@ This supersedes CP932_Russian_Font_Photoshop_Pack_FULLGRID.zip and every earlier
 - The queue base is outside the static EXE image and standard BSS is not declared in the header; the runtime allocator/owner is still unknown.
 - **Next:** investigate the auxiliary fast-path structure `0x8005C274–0x8005C280`, the CHCR bit-18 gate, and direct caller contexts; then trace Timer 1 COUNT baseline initialization and DPCR priority bits. Do not rederive the queue record or ring arithmetic.
 
-
-
 ## 2026-12-11 handoff — 0x80033420 reset modes documented
 
 - `0x80033420` is a mode-dependent GPU/DMA reset path called from setup routine `0x80030D20`.
@@ -8962,8 +8521,6 @@ This supersedes CP932_Russian_Font_Photoshop_Pack_FULLGRID.zip and every earlier
 - Modes 1/3 set up DMA2/DPCR and send GP1(02h) IRQ acknowledge plus GP1(01h) command-buffer reset. Modes 2/4/6/7 do not execute either hardware-reset branch.
 - Restores I_MASK via C3AC. Direct parent caller is `0x80030DC0`; the parent setup function has four known direct callers in boot/runtime init.
 - Full ranges/values in audit §7.17. **Next:** trace `0x80033824` post-reset readback/TPage code, then map `0x8005C274–0x8005C280` creation and its auxiliary callback lifecycle. Do not repeat the queue layout or timeout branch.
-
-
 
 ## 2026-12-11 handoff — GPU-version probe and optional VRAM mode decoded
 
@@ -8973,8 +8530,6 @@ This supersedes CP932_Russian_Font_Photoshop_Pack_FULLGRID.zip and every earlier
 - Detailed byte/instruction mapping and hardware reference in audit §7.18.
 - **Next:** trace 0x80030D20's selected lookup tables and the rest of the C274 auxiliary record; map callers' mode flags including bit 3.
 
-
-
 ## 2026-12-11 handoff — auxiliary queue-drained callback fields resolved
 
 - 0x80030D20 initializes the C274 0x80-byte record; GPU status return goes at +0, enabled/initialized byte +1=1, table values at +4/+6.
@@ -8983,16 +8538,12 @@ This supersedes CP932_Russian_Font_Photoshop_Pack_FULLGRID.zip and every earlier
 - Likely a one-shot queue-drained notification, but event identity and callback ABI remain inferred/open. Exact instruction evidence in audit §7.19.
 - **Next:** locate all C280 callback-pointer writers and inspect the callback's registration path; separately characterize C274+2/C274+1 and the GPU lookup halfword consumers.
 
-
-
 ## 2026-12-11 handoff — indirect mode-1 reset pass found in graphics setup
 
 - C26C points to dispatch table C22C; slot +0x34 is 0x80033420. The same table provides DrawOTag method +8, GPU callback +0x18, and queue drain +0x24.
 - Setup 0x80030D20 calls 0x80033420 directly with its incoming mode, initializes C274, then calls the table's +0x34 entry indirectly at 0x80030E78 with a0=1.
 - Thus every setup pass includes a second mode-1 GPU/queue reset, after the optional full reset mode. Technical proof in §7.20.
 - **Next:** continue tracing C280 registration. The setter 0x80030FA4 has no direct JAL caller in EXE and no direct JAL target in overlays 0–3; inspect indirect dispatch/API exposure and all C274+2 state transitions.
-
-
 
 ## 2026-12-11 handoff — named graphics API wrappers and DrawSyncCallback slot
 
@@ -9003,8 +8554,6 @@ This supersedes CP932_Russian_Font_Photoshop_Pack_FULLGRID.zip and every earlier
 - Setters/getter have no located static xrefs across EXE and overlays 0–3; exact-byte entry-pointer scan across all 702 EPICA resources also found none. Treat external/computed registration as open, not as impossible.
 - **Next:** trace 0x80033570 DrawSync wait implementation, then inspect how DrawSyncCallback is registered by any dynamic path and characterize 0x80042190(2,0) and its interface object.
 
-
-
 ## 2026-12-11 handoff — DrawSync wait and poll contracts
 
 - DrawSync wrapper 0x8003109C uses backend method 0x80033570.
@@ -9012,7 +8561,6 @@ This supersedes CP932_Russian_Font_Photoshop_Pack_FULLGRID.zip and every earlier
 - DrawSync(nonzero) is nonblocking: snapshots queue depth, tries one drain, then polls CHCR/GPUSTAT. Returns 0 when complete; nonzero when work is pending (initial depth, or 1 when queue is empty but GPUSTAT not ready).
 - Full instruction-level detail in audit §7.22.
 - **Next:** inspect 0x80042190(2,0) call chain and the initialization of C2EA4+4/+0x14, including why the constructor stores the result of BIOS A(72h) in the +4 callback slot.
-
 
 ## 2026-12-11 handoff — DMA callback setter and unresolved A72 return in interface slot +4
 
@@ -9022,16 +8570,12 @@ This supersedes CP932_Russian_Font_Photoshop_Pack_FULLGRID.zip and every earlier
 - Channel 7 appears in one +0x14 caller but is outside the actual hardware channel and dispatch loop range 0..6; identify its purpose before assigning semantics.
 - **Next:** follow channel 7 registration and callback 0x8005254C, then inspect DICR dispatcher/event registration details and other interface methods. Revisit A72 behavior only with BIOS-level evidence; don't mark slot+4 confirmed from the matching call arguments alone.
 
-
-
 ## 2026-12-11 handoff — channel-7 DMA callback anomaly
 
 - 0x80050F2C registers 0x8005254C at callback index7 through 0x800421F4; 0x80050F7C unregisters it.
 - 0x80042BAC accepts index7, storing to C2EF8+0x1C (0x80062F14) and setting DICR bit23, which is the master-enable bit, not a channel7 enable bit.
 - DMA interrupt handler 0x80042A2C loops index<7 and loads callback slots0..6 only; table slot7 is not read by that handler. No other callback-table consumer was located in the original static image.
 - **Next:** trace the asynchronous request subsystem around 0x80050F2C/0x80050FC4 and callback 0x8005254C to find how completion is actually signalled. Keep the distinction between DMA channels0..6 and software callback slot7.
-
-
 
 ## 2026-12-11 handoff — asynchronous request completion pump decoded
 
@@ -9084,7 +8628,6 @@ The standard `04_DUMP_ALL_TEXT.bat` now calls the inner-LZSS dialogue dumper wit
 
 Добавлены тесты на повторное сжатие после правки равной длины, после изменения длины с обновлённой конечной границей и на отказ при устаревшей границе. Командная грамматика, перестройка сегментов при переводах другой длины и релокация внутренних указателей остаются отдельной незакрытой задачей; один лишь pack не делает text dumper inserter-ом.
 
-
 ### 2026-12-11 — применён существующий nested LE32/LE16 inserter к 192 внутренним LZSS-ресурсам
 
 Предыдущая пометка read-only была ошибочной. После декомпрессии внутреннего LZSS все 192 ресурса проходят существующий jp_text_tool.py nested parser; всего найдено 4 220 реальных NUL-terminated pointer-записей. Каждый no-op вызов build_nested_le32_le16_bank возвращает исходный decoded-файл байт-в-байт.
@@ -9097,7 +8640,6 @@ CP932-fragment dumper с 16 349 runs оставлен диагностическ
 
 Windows steps 04_DUMP_ALL_TEXT.bat, 05_INSERT_ALL_AND_PACK.bat, 06_VERIFY_TRANSLATED.bat и CI workflow подключены к этому порядку. Новые tests проверяют variable-length insert, inner pointer shift, preserved opaque segment, no-op byte equality и verification after simulated fresh manifest.
 
-
 ### Current implementation checkpoint — commits and CI
 
 Implementation commit: 0ccd89ed46be7e90f42dfbe1f2fa86874d280dcf (adapter, tests, Windows dump/insert/verify BATs and CI integration). Documentation/handoff cleanup commit: 3dafe8175fb7210288e7977deb78660bc6ceeed2.
@@ -9106,7 +8648,6 @@ GitHub Actions run 48690774546 completed successfully on ubuntu-latest and windo
 
 Local full-original integration was also rerun: one variable-length ID482 string edit was inserted; the existing builder recalculated LE16 pointer and LE32 segment tables; the inner LZSS packer and outer EPICA pack completed; a fresh outer unpack + all-192 inner decode + verify reported resource_count=192, record_count=4220, verified_translated_records=1.
 
-
 ### 2026-12-11 — end-to-end русская строка после nested inserter
 
 Проведён полный тест на оригинальном EPICA.BIN. В JSON ID482 первая запись заменена с японского текста на `Регина\nДосадно вышло.`. CP932-строка занимает 39 байт вместо 25. Существующий jp_text_tool builder пересчитал LE16 указатели строк и LE32 границы сегментов; `epica_tool.py pack` пересжал только ресурс 482; повторные outer unpack + inner LZSS decode + verify восстановили строку дословно.
@@ -9114,8 +8655,6 @@ Local full-original integration was also rerun: one variable-length ID482 string
 Результат проверки: 192 resources / 4,220 records / verified_translated_records=1. Размер тестового контейнера 46,120,960; SHA-256 `09c7248c6ac9dd6cc8b8763b023658d3d29cbc5d4ae750828ca012b80e34b4d2`. Это data round-trip, не проверка вывода глифов на экране: ID5 bitmap/lookup patch остаётся отдельным пунктом.
 
 Строгий CP932 encoder отклоняет U+00AB/U+00BB (типографские русские кавычки-ёлочки); латинские кавычки/другая поддерживаемая пунктуация допустимы. 66 русских букв, включая Ё/ё, проходят кодирование.
-
-
 
 ## 2026-12-11 handoff — optional async completion callback setter found
 
@@ -9126,7 +8665,6 @@ Local full-original integration was also rerun: one variable-length ID482 string
 - The hardware dispatcher still does not invoke slot 7, and no static invocation path to 0x8005254C has yet been proven.
 - **Next:** classify the internal task callbacks enqueued via 0x800529E0 and trace their context writes; continue the bounded invocation-path search for 0x8005254C.
 
-
 ## 2026-12-11 handoff — corrected asynchronous continuation-stack enqueue helper
 
 - **Verified source:** original Japanese `SLPS_014.65`, SHA-256 `c36a188db515e05cbd86a70b61e787276edfdbcc234e5783dffb7795ba24782a`.
@@ -9135,7 +8673,6 @@ Local full-original integration was also rerun: one variable-length ID482 string
 - This retracts the prior inaccurate description of the callback-pointer loop. No glyph/font assets or game binaries were changed.
 - Overall research aggregate remains 75.5%; VAB/SEQ remains 70.8%.
 - **Next:** classify the 11 direct enqueue call sites and trace callback context fields; continue the bounded search for the runtime invocation path to `0x8005254C`.
-
 
 ## 2026-12-11 handoff — Memory Card BIOS event layer
 
@@ -9149,8 +8686,6 @@ Local full-original integration was also rerun: one variable-length ID482 string
 - Aggregate remains 75.5%; VAB/SEQ remains 70.8%. No glyph/font assets, atlases, or game binaries changed.
 - Next: classify public file-operation wrappers and trace the file-list/delete/format paths while maintaining a separate search for the pump's caller.
 
-
-
 ## 2026-12-11 handoff — public Memory Card operation map verified from original EXE
 
 - Original `SLPS_014.65` re-extracted from the Library source archive; SHA-256 `c36a188db515e05cbd86a70b61e787276edfdbcc234e5783dffb7795ba24782a`.
@@ -9161,8 +8696,6 @@ Local full-original integration was also rerun: one variable-length ID482 string
 - **Next:** trace 0x8007BCC8 writer/consumer and classify public status returns. Continue a separate call-path search for 0x8005254C.
 - Progress remains 75.5% aggregate / 70.8% VAB-SEQ. No font/glyph work was performed.
 
-
-
 ## 2026-12-11 handoff — directory callback dispatch traced to device-record +0x34
 
 - 0x800526A0 scans 80-byte entries at base 0x80000150; count comes from 0x80000154. A match with non-null record+0x34 copies that callback pointer to global 0x8007BCC8 at 0x80052788.
@@ -9171,15 +8704,12 @@ Local full-original integration was also rerun: one variable-length ID482 string
 - Exact callback identity and argument names remain open. No semantic label is assigned to the function pointer without its runtime target.
 - **Next:** trace the initializer/populator for 0x80000150/0x80000154 and callback field +0x34; keep 0x8005254C's actual invocation path as a separate unresolved task.
 
-
-
 ## 2026-12-11 handoff correction — DCB table-of-tables size field
 
 - Correction: 0x00000150 is the BIOS Table-of-Tables DCB entry. Its first dword is the DCB-array base pointer; 0x00000154 is the total byte size, **not** a count.
 - The EXE computes count = size / 0x50 and iterates DCB entries with 0x50 stride. The BIOS DCB schema identifies +0x34 as the firstfile2 pointer and +0x38 as nextfile.
 - This supersedes the earlier inaccurate phrase “record count from 0x80000154”. Raw EXE reads are documented in audit §7.30.
 - Next: identify the BIOS-populated DCB firstfile2 pointer and actual callback target/ABI; separately continue the unresolved completion-pump invocation search.
-
 
 ## 2026-12-11 handoff correction — DCB branch opcode re-read; matching firstfile trampoline
 
@@ -9190,8 +8720,6 @@ Local full-original integration was also rerun: one variable-length ID482 string
 - InitCARD2 → StartCARD2 → _bu_init evidence remains valid at 0x80052B84; startup callers are 0x80012B8C and 0x80012D20 with A0=1.
 - **Next:** trace the FCB first-dword contract only if direct evidence is available; continue public status mapping and the independent 0x8005254C invocation-path search. Progress remains 75.5% overall / 70.8% VAB-SEQ. No glyph/font files changed.
 
-
-
 ## 2026-12-11 handoff — event-code normalization and read/write status propagation
 
 - `0x80052F74` and `0x80053040` reduce their four callback flags using `(f0 + 2*f1 + 4*f2 + 8*f3) >> 1`, test the opposite event group, and clear their own four flags. For a single raised event: specs 0x0004/0x8000/0x0100/0x2000 produce reducer values 0/1/2/4.
@@ -9200,8 +8728,6 @@ Local full-original integration was also rerun: one variable-length ID482 string
 - `0x80052028` waits on C068+8 when A0=0, returns C068+4 via A2 and C068+0 via A1, clears completion flag, and returns 1. Public wrappers 0x80015D40 (read) and 0x80015D90 (write) return the copied C068+4 value.
 - Combined event flags, application-level status names and C068+0 meaning remain open. The completion pump 0x8005254C call path is still unresolved.
 - **Next:** continue bounded caller-level status mapping and C068+0 ownership; separately search for actual dispatch of 0x8005254C. Do not change any font/glyph assets.
-
-
 
 ## 2026-12-11 handoff — event-code normalization and public read/write status
 
@@ -9212,8 +8738,6 @@ Local full-original integration was also rerun: one variable-length ID482 string
 - Combined event flags, caller-facing status names, and C068+0 meaning remain open. The actual 0x8005254C invocation path remains unresolved.
 - **Next:** determine C068+0 semantics from all writers/callers; separately continue the bounded invocation-source search for 0x8005254C. Do not change glyph/font assets.
 
-
-
 ## 2026-12-11 handoff — C068+0 active-operation tags mapped
 
 - C068+0 at 0x8006BC68 is not an error code. Zero means idle; nonzero prevents another shared Memory Card request from starting and identifies the callback/request family. C068+4 is the result status; C068+8 is completion-ready.
@@ -9221,8 +8745,6 @@ Local full-original integration was also rerun: one variable-length ID482 string
 - 0x80050F7C waits for tag zero. Read/write and other public workers reject start while nonzero. Pump 0x8005254C passes saved tag and saved status values by value as callback A0/A1 before clearing the fields.
 - Tag semantics are bounded to the callback enqueue/body map in audit §7.33; do not invent higher-level names for tags 1,2,5,6.
 - **Next:** resolve application-level callback contracts and preserve the separate open question of who actually invokes 0x8005254C. No glyph/font assets changed.
-
-
 
 ## 2026-12-11 handoff — FCB status and firstfile2 workaround
 
@@ -9235,8 +8757,6 @@ Local full-original integration was also rerun: one variable-length ID482 string
 - Progress remains 75.5% overall / 70.8% VAB-SEQ. No font/glyph files or atlases changed.
 - **Next:** continue status/return mapping and the independent bounded search for the completion pump scheduler.
 
-
-
 ## 2026-12-11 handoff — one-result directory existence sentinel
 
 - 0x80015CA8 wraps 0x80051E08 with a local DIRENTRY, count pointer, start index 0 and max-result count 1. It returns -1 iff output count is exactly one; otherwise it preserves the worker's V0.
@@ -9244,8 +8764,6 @@ Local full-original integration was also rerun: one variable-length ID482 string
 - Path pointers are 0x80011730 (first three callers), 0x800118D4, and 0x800119E0. These strings are not yet semantically named.
 - 0x80015D00 has no direct JAL caller in the original executable; keep its actual use open.
 - **Next:** resolve path strings and public delete/format/list return conventions; independently continue the search for the real invocation source of 0x8005254C. Progress remains 75.5% overall / 70.8% VAB-SEQ. No glyph/font assets changed.
-
-
 
 ## 2026-12-11 handoff — Memory Card path builder and exact save filename
 
@@ -9256,8 +8774,6 @@ Local full-original integration was also rerun: one variable-length ID482 string
 - No direct JAL caller to 0x80015D00 was found.
 - **Next:** finish public erase/format status branch interpretation and slot-2 use audit; separately continue searching for the actual invocation path of 0x8005254C. Progress stays 75.5% / 70.8%; no glyph/font changes.
 
-
-
 ## 2026-12-11 handoff — open/create and format result paths
 
 - Public 0x80015C58 invokes open/create worker 0x80052138 on port 0. First B(32h) open mode=1; if successful close and return 6 (existing file). If not, create using `(blocks<<16)|0x0200`; create succeeds → close and return 0.
@@ -9266,8 +8782,6 @@ Local full-original integration was also rerun: one variable-length ID482 string
 - Format public wrapper 0x80015C38 passes port 0; worker 0x800523C0 calls B(41h), then returns low-level event result normalized by 0x800524F8. Direct callers 0x8002C6C4 and 0x8002F500 map result 0→state0, 1→state1, other→error state5.
 - No slot-2 public format caller found so far. Overall remains 75.5%; VAB/SEQ remains 70.8%. No glyph/font assets changed.
 - **Next:** trace only evidenced UI state labels for these codes, check slot-2 access in any indirect helper, and continue the independent 0x8005254C invocation-source audit.
-
-
 
 ## 2026-12-11 handoff — slot-7 dispatcher boundary and corrected EPICA resource count
 
@@ -9279,8 +8793,6 @@ Local full-original integration was also rerun: one variable-length ID482 string
 - Progress remains 75.5% aggregate / 70.8% VAB-SEQ. No source binary, glyph, font, or atlas bytes changed.
 - **Next:** inspect other generic software callback/interrupt paths and dynamically decoded resources as possible independent invocation routes for 0x8005254C.
 
-
-
 ## 2026-12-11 handoff — completion pump direct-call gap
 
 - `0x8005254C` internally calls stack-empty test `0x80052AD4` at 0x80052554, worker-step `0x80052A60` at 0x80052564, and tests emptiness again at 0x8005256C. The worker-step helper 0x80052A60 has no other direct JAL caller.
@@ -9289,7 +8801,6 @@ Local full-original integration was also rerun: one variable-length ID482 string
 - DICR dispatcher 0x80042A2C reads only callback slots0..6. EPICA stored-byte scan has no direct/literal pump reference (details §7.38).
 - **Open:** a BIOS/device/runtime software scheduler may still be calling the pump indirectly; no concrete dispatch edge has been found. Do not call it dead/unreachable.
 - **Next:** continue inspecting asynchronous BIOS event delivery/IRQ bridges outside the DICR table. Keep overall 75.5% and VAB/SEQ 70.8%; no glyph/font asset changes.
-
 
 ## 2026-12-11 handoff — W_FONT/SCSFONT extraction saved
 
@@ -9300,7 +8811,6 @@ Local full-original integration was also rerun: one variable-length ID482 string
 - **Next action:** continue the five W_FONT wrapper caller traces. Resolve parent object/state types and identify the battle screen caller; extract actual battle strings/byte pairs and map those pairs through `0x8001ED68` to W_FONT lookup indices. Only then create a battle-specific subset; preserve original glyph IDs and table indices.
 - Overall progress remains 75.5%; VAB/SEQ 70.8%. No original game binary or source atlas was changed.
 
-
 ## 2026-12-11 handoff — SCSFONT is confirmed English Latin bank; battle caller still open
 
 - Correction saved in `docs/SCSFONT_ASCII_LOOKUP_CORRECTION_2026-12-11.md`: all 52 A–Z/a–z resolve to nonzero SCSFONT glyph IDs; all 52 resolve to blank glyph ID 0 in W_FONT. This is based on the original EXE remap table at VA 0x8005A8C8 / file offset 0x4B0C8 and the original EPICA ID5/ID6 lookup tables.
@@ -9308,7 +8818,6 @@ Local full-original integration was also rerun: one variable-length ID482 string
 - Retract the earlier W_FONT-as-English-battle-font inference. W_FONT's Latin A–Z/a–z are blank through the standard ASCII route. SCSFONT is the confirmed English letter bank.
 - **Next:** trace EXE SCSFONT renderer calls into parent screen/state routines; find the battle-context path and references to labels such as HP/AP/TP, WEP/DEF/AGL/DEX/POW/BAS. Map the exact strings and calls to SCSFONT parser/glyph lookup; preserve Resource-6 W_FONT metadata separately.
 - Continue from latest main after commit verification. No source binary/assets modified.
-
 
 ## 2026-12-11 handoff — battle HUD ASCII font source confirmed (EPICA ID7)
 
@@ -9321,7 +8830,6 @@ Local full-original integration was also rerun: one variable-length ID482 string
 - Previous W_FONT-as-English hypothesis is superseded; SCSFONT remains the mapped general Latin glyph bank, but the explicit AP/TP/HP HUD path is this separate ID7 bitmap page.
 - **Next:** continue tracing the missing third row and any additional upload to VRAM X=896/Y=200; then enumerate other callsites of renderer 0x80081060 without conflating them with the state-7 HUD.
 
-
 ## 2026-12-11 handoff — battle UI ASCII subset expanded to 27 confirmed characters
 
 - State-7 HUD callsites remain directly confirmed: %2d/%2d, AP, TP, HP, and three %3d/%3d outputs through 0x80081060 at 0x80078E70, 0x80078ED0, 0x80078EE8, 0x80078F00, 0x80078F20, 0x80078F38, 0x80078F58.
@@ -9331,7 +8839,6 @@ Local full-original integration was also rerun: one variable-length ID482 string
 - Updated technical note §6 lists every direct string callsite and keeps screen semantics qualified.
 - **Next:** identify the parent dispatcher/state for the NAME/ATTACK/RANGE/HIT/TYPE/ABILITY callsites; trace more direct 0x80081060 callsites to see whether additional characters are required; keep the resource ID7 0x20–0x5F boundary explicit.
 
-
 ## 2026-12-11 handoff — 30-glyph ASCII inventory includes LV:/ST: stat panel
 
 - Additional exact direct caller group: 0x8007C230 "LV:" (string 0x8006C28C); 0x8007C248 "ST:" (string 0x8006C290); 0x8007C264 "AP"; 0x8007C280 "TP"; 0x8007C29C "HP"; 0x8007C2C0/0x8007C2E0 "%3d/100"; 0x8007C300 "%3d/%3d".
@@ -9339,7 +8846,6 @@ Local full-original integration was also rerun: one variable-length ID482 string
 - v4 package CRC-test passed: `EsVb_Battle_ASCII_Font_Extract_v4.zip`, SHA-256 `1832821e88066b7320da37ce3fa8f871f7d44c1248635f5d9395d92697b2239d`, 101,318 bytes, 41 files. New `battle_status_subset` raw glyph set is 960 bytes.
 - Technical note §7 has exact callsite and source-string addresses; the top-level state dispatcher identity for this stat-panel group is still Open.
 - **Next:** resolve the screen/state parent and continue static string mapping for the remaining direct 0x80081060 callsites; keep ID7 row coverage/third-row source explicit.
-
 
 ## 2026-12-12 handoff — enumerate every battle ASCII renderer input before drawing
 
@@ -9349,14 +8855,12 @@ Local full-original integration was also rerun: one variable-length ID482 string
 - **Next executable step:** recover the arguments/string pointer around all 52 calls; include `%s`-fed names and non-literal data; then connect callers to screen/state dispatchers. Prepare only uppercase Cyrillic characters present in the final translated strings. Lowercase is explicitly out of scope.
 - Do not assume the previous 30 visible ASCII glyphs are the whole screen inventory, and do not assign Cyrillic glyph slots until the full required character set is established.
 
-
 ## 2026-12-12 handoff — follow dynamic strings before selecting Cyrillic cells
 
 - Latest confirmed main checkpoint includes technical audit of 52 direct JAL xrefs and first argument recovery.
 - Two calls (`0x8007A064`, `0x8007B97C`) use `%s` and fetch string pointers from the runtime table rooted at `0x8009763C`; `0x8007C5E0` passes an array element loaded by `lw a0,0(s2)`.
 - Additional formats and evidence are recorded in `docs/BATTLE_ASCII_RENDERER_CALLSITE_AUDIT_2026-12-12.md`. `NOW LOADING` is not counted as battle UI without screen-flow proof.
 - **Next:** trace the producer/writers of `0x8009763C`, recover the `s2` string pointer array used at `0x8007C5E0`, then establish screen state ownership. Keep dynamic strings open and avoid committing a guessed glyph map.
-
 
 ## 2026-12-12 handoff — six dynamic battle stat labels decoded
 
@@ -9365,14 +8869,12 @@ Local full-original integration was also rerun: one variable-length ID482 string
 - This is a label list, not unit names. Keep the final Russian abbreviation choice open; don't derive Cyrillic glyphs from these English source abbreviations.
 - **Next:** recover the pointer array loaded through `lw a0,0(s2)` at `0x8007C5E0`, and determine its full set of strings.
 
-
 ## 2026-12-12 handoff — preserve percent glyph and trace the loading call
 
 - The string-pointer loop at 0x8007C5E0 has exactly three values: AP, TP, HP (0x80097738/3C/40).
 - Renderer handling of %% emits one visible %; codepoint 0x25 uses a nonblank existing ID7 tile at UV (40,184). Preserve it.
 - The 52 direct-call inventory is complete for direct JALs. All discovered dynamic text sources are currently stat labels and AP/TP/HP, not names.
 - **Next:** inspect function/state ownership of 0x80079BF0 (NOW LOADING) and categorize the other callsite clusters; establish actual Russian translation strings/abbreviations before assigning Cyrillic tiles.
-
 
 ## 2026-12-12 handoff — Russian uppercase Resource-7 atlas draft
 
@@ -9385,7 +8887,6 @@ Local full-original integration was also rerun: one variable-length ID482 string
 - Translation is not yet approved: specifically AP→ОД, HP→ОЖ, TP→ТП, ST→КАМ, H→В, HIT→ПОП and menu headings should be checked against the user's chosen glossary and rendered width. ST is Stone per the manual; H is terrain altitude. NOW LOADING shares the renderer but is not battle-only confirmed.
 - Next: run the committed builder against original 0007.bin, compare output hash to the draft package, then integrate only after wording is settled. Preserve format tokens and all original active ASCII. Pack/unpack Resource 1 and Resource 7 with the existing EPICA tool and verify every untouched resource byte-for-byte before emulator testing.
 
-
 ## 2026-12-12 handoff — Resource-1 renderer caller-function groups
 
 - Verified pre-checkpoint `main`: `3089d5982cd31b800945dae773a44d247f5e91c7`. The caller-function grouping checkpoint is committed immediately after this parent; record the returned SHA after verifying `main`.
@@ -9396,7 +8897,6 @@ Local full-original integration was also rerun: one variable-length ID482 string
 - User constraint for this continuation: **do not touch glyphs**. Do not run or integrate the uppercase atlas builder; do not change Resource 1, Resource 7, SCSFONT/W_FONT, atlas pixels, or translated text. Keep the existing atlas work as an unapproved, separate draft.
 - Current aggregate remains 75.5%; VAB/SEQ remains 70.8%. No denominator change.
 - **Next executable analysis:** inspect the common state-manager path that reads the shared object at `0x80066628` and dispatches the rendering/update handlers; compare the entry/argument conventions of `0x8007858C`, `0x8007915C`, and `0x8007B02C`.
-
 
 ## 2026-12-12 handoff — record-selection field semantics
 
@@ -9410,7 +8910,6 @@ Local full-original integration was also rerun: one variable-length ID482 string
 - **Next executable analysis:** trace `0x80080F10` to its owning structure/producer; enumerate every writer/reader of `+0x174`, `+0x178`, `+0x17A`, and `+0x1A2`; then trace the actual state/screen dispatch independently.
 - User constraint remains absolute for this work: **do not touch glyphs, fonts, atlases, Resource 1/7, EXE, or translated strings**. Document/reverse-engineering work only.
 
-
 ## 2026-12-12 handoff — map-cell occupant index
 
 - Latest verified parent: `577d3202077a76dc2ffe07d3e8e26f443ab42f56`.
@@ -9420,7 +8919,6 @@ Local full-original integration was also rerun: one variable-length ID482 string
 - **Important:** clearing at `0x8001C950` writes relative to shifted base `object+0x46A1`, resetting cell bytes `+5/+7/+8/+9`; it does not populate cell byte `+3`. Do not cite that routine as the occupant-index writer.
 - Next: find writers/initializers of cell byte `+3` during stage load and unit movement; identify the rest of the 10-byte cell schema; then separately trace UI state/screen dispatch into the 11 renderer functions.
 - **No glyph changes or binary/atlas modifications.** Continue research/documentation only. Aggregate remains 75.5%; VAB/SEQ 70.8%.
-
 
 ## 2026-12-12 handoff — map occupancy writer found
 
@@ -9434,13 +8932,11 @@ Local full-original integration was also rerun: one variable-length ID482 string
 - Codec discrepancy should be recorded, not silently fixed: manifest currently says raw/unclassified, but game runtime executes the LZSS decoder. First audit all resources using this loader family before changing tooling.
 - Continue documentation/reverse engineering only. No font/glyph/atlas/translated strings, Resource 1/7/16, PS-X EXE, or EPICA payload edits. Aggregate remains 75.5%, VAB/SEQ 70.8%.
 
-
 ## 2026-12-12 follow-up — setup caller and cell placement eligibility
 
 - **Confirmed setup chain:** `0x80029050 -> 0x80019B7C`; both setup branches in `0x80019B7C` execute `0x8001A654` after `0x80083B88`. This is the stage/setup path that reconstructs occupancy after map data and unit records are prepared.
 - Resource-16 byte `cell+0` values: 90 `FF`, 118 `00`, 56 `08`, 16 `04`. Placement helper `0x80094C14` requires both `cell+0 == -1` and `cell+3 == -1`. This makes byte `+0` an additional placement-eligibility gate; exact semantic label remains open.
 - Next: locate all writers of cell byte `+0`, then trace the action dispatch routes into placement/movement functions. Do not assign a terrain/spawn semantic label without writer evidence.
-
 
 ## 2026-12-12 handoff — Resource 16 contains TIM graphics plus map grid
 
@@ -9450,7 +8946,6 @@ Local full-original integration was also rerun: one variable-length ID482 string
 - Offline unpacker labels Resource16 raw/unclassified, but executable runtime uses the LZSS loader path. Keep this discrepancy visible until whole loader family is audited.
 - **Next:** map CLUT group usage/material selection and cell bytes +0/+1/+2. Avoid conflating this resource's graphics with its cell table.
 - No binary or visual asset edits; no glyph changes. Aggregate remains 75.5%; VAB/SEQ 70.8%.
-
 
 ## 2026-12-12 handoff — EPICA resource inventory / compression scan
 
@@ -9464,7 +8959,6 @@ Local full-original integration was also rerun: one variable-length ID482 string
 - Next: update built-in outer codec presets and tests for the 19 missing resources (16 plus 18 pQES streams); write the resource/TIM catalogue with exact offsets, CLUTs and pixel block layout; add safe binary/indexed image export/reimport; then audit IDs 9/10 and the 176–214 format.
 - Do not touch font, glyphs, atlases, or translation. No original resource/container was modified.
 
-
 ## 2026-12-12 handoff — EPICA full resource inventory and texture-aware workflow
 
 - Verified parent `main`: `acb525ed91035951283ccbb40a903b210fea14e7`.
@@ -9474,7 +8968,6 @@ Local full-original integration was also rerun: one variable-length ID482 string
 - Windows BAT: `02_UNPACK_EPICA.bat` performs both decode layers and catalogue; `08_BUILD_TEXTURE_CATALOG.bat` exports TIMs. CI now covers the texture tool.
 - Next: parse custom graphics-set IDs176–214 and startup 9/10; trace texture→material and CLUT selection; continue strict compression/container audit over 435 Open resources.
 - Do not touch fonts, glyphs, atlases, or translation.
-
 
 ## 2026-12-12 handoff — 176–214 custom graphics set is parsed, P2 LZW decoded
 
@@ -9486,7 +8979,6 @@ Local full-original integration was also rerun: one variable-length ID482 string
 - Next: add parser, P2 decoder+encoder, export root CLUTs/4bpp tiles and P2 raw decoded blocks. Import root blocks fixed-size; P2 import must re-encode and rebuild 29 relative offsets and size fields. Do full repack/re-unpack before marking safe.
 - Still continue unknown resource audit (435 IDs), and startup IDs9/10. No glyph/font/translation changes.
 
-
 ## 2026-12-12 handoff — P2 graphics tool integrated
 
 - Current main before this checkpoint: `4930cccf64a8147aa5370dff3c7fbc1171b9f883`.
@@ -9496,7 +8988,6 @@ Local full-original integration was also rerun: one variable-length ID482 string
 - Full real original archive round-trip edited one root tile, one CLUT word and one P2 block in ID176. After pack/unpack/inner decode all 702 resources matched prepared workdir; only ID176 changed. Original EPICA unchanged.
 - Windows: `02_UNPACK_EPICA.bat` assembles tool, unpacks and builds all catalogs; `08_BUILD_TEXTURE_CATALOG.bat` exports TIM + custom P0/P1/P2.
 - Still open: P2 colour depth/CBA/TPAGE, P0/P1 higher semantics, runtime asset names; startup resources9/10; remaining435 Open resources. No glyph/font/translation changes.
-
 
 ## 2026-12-13 handoff — resume P2 FT4 packet provenance from existing stack evidence
 
@@ -9509,7 +9000,6 @@ Local full-original integration was also rerun: one variable-length ID482 string
 - Exact next actions: (1) audit post-0x80017D3C setup and nested 0x80012D80 stack writes at both banks' fields; (2) establish selector 0x8006819C at state-7 P2 packet emission; (3) follow the selected packet through final submission.
 - Aggregate remains 75.5%; VAB/SEQ 70.8%. No binary, resource, tool, glyph, font, atlas, or translation changes.
 
-
 ## 2026-12-13 handoff — continue after nested ID8 intermediate bank overwrite
 
 - Verified parent `main`: 84152610452280e43de119153bd3a8054b0ffdca.
@@ -9520,8 +9010,6 @@ Local full-original integration was also rerun: one variable-length ID482 string
 - Next exact task: inspect stack writes and maximum nested frames of raw loader 0x8001479C plus 0x80013560 parser for IDs9–12, then 17070/12BE4 follow-up and the post-loader preparation to the dispatcher.
 - Do not repeat P0/P1 structure, P2 decode census, root 4bpp/CLUT proof, or the container classification scan. No binary/tool/font/glyph/atlas/translation changes.
 
-
-
 ## 2026-12-13 handoff — raw ID9–12 loader destination traced; nested helper stack effects next
 
 - Verified parent `main`: 9a7e8ac922289cff5ca9c42ebed3eab913c06c64.
@@ -9531,8 +9019,6 @@ Local full-original integration was also rerun: one variable-length ID482 string
 - Next exact audit: `0x8003E14C → 0x8003EF64 → 0x8003EA1C`, `0x8003E2B8 → 0x8003F950`, and `0x80013560 → 0x80031348 → 0x80032F10` descendants. Compare every reachable store with C−0x2F2/C−0x2EA/C−0x1B2/C−0x1AA.
 - P2 fields remain Open; no binary/tool/font/glyph/atlas/translation changed.
 
-
-
 ## 2026-12-13 handoff — raw CD data-transfer control path excluded as FT4 stack writer
 
 - Verified parent `main`: cb2063a51496e50718ac410d8fd80ba975170b01.
@@ -9540,8 +9026,6 @@ Local full-original integration was also rerun: one variable-length ID482 string
 - Nested rawloader SP=C−0x100; wrapper SP=C−0x118. Bank1 aliases are 0x9A/0x92 below the wrapper SP; bank0 farther below. This transfer-control helper cannot hit the FT4 bank fields.
 - Still open: command setup path `0x8003E14C → 0x8003EF64 → 0x8003EA1C` and LoadImage callback descendants.
 - Next: trace exact nested stack writes of those remaining chains. Do not redo the raw resource destination mapping.
-
-
 
 ## 2026-12-13 handoff — raw command helper optional copy-back excluded
 
@@ -9551,8 +9035,6 @@ Local full-original integration was also rerun: one variable-length ID482 string
 - This rules out only the optional copy-back into the rawloader stack parameters. Global CD callbacks and other indirect effects remain open.
 - Next: finish the command-service descendant write audit, then inspect the ID9/10 LoadImage callback chain.
 
-
-
 ## 2026-12-13 handoff — 0x8003EA1C callback argument provenance established
 
 - Verified parent `main`: cb9577f5a5b7f1f6dded97c1a183d6ca0bcd492a.
@@ -9560,8 +9042,6 @@ Local full-original integration was also rerun: one variable-length ID482 string
 - `0x8003EA1C` uses global callback pointers `0x80061960` and `0x8006195C`; if installed, their explicit `a1) outputs are global buffers `0x800784B8` and `0x800784B0`. Neither callback receives the FT4 bank pointers.
 - Open: find callback setter/registration callsites and actual targets; arbitrary callback side effects beyond their arguments remain possible.
 - Next: inspect callers of setters `0x8003DEB4` (pointer 6195C) and `0x8003DEC8` (pointer 61960), beginning with resource/stream setup at 0x80040xxx and loader setup at 0x80014xxx. Then follow target implementations.
-
-
 
 ## 2026-12-13 handoff — callback registration targets found; continue target-body analysis
 
@@ -9572,7 +9052,6 @@ Local full-original integration was also rerun: one variable-length ID482 string
 - Failure path returns zero after four attempts and does not install these pointers.
 - Their high-level semantics remain unnamed. Next inspect callback bodies starting exactly at 0x8004DCA4 and 0x8004DCCC, their callees (notably 0x8004E55C), and direct/global write footprints against the FT4 bank addresses. Do not equate their code region with a semantic subsystem until the accessed hardware/state is traced.
 
-
 ## 2026-12-13 correction — fixed raw-loader callback targets and wrapper stack footprint
 
 - Verified parent main: 138c769137ed5b5b08bb0914e5f71675ba581cab.
@@ -9581,16 +9060,12 @@ Local full-original integration was also rerun: one variable-length ID482 string
 - Raw-loader call-chain anchor: wrapper SP=C−0x1C8; RA save at C−0x1B8..C−0x1B5 does not touch bank-1 CBA/TPAGE C−0x1B2/C−0x1AA.
 - Next: verify no later 0x8003EA1C indirect/global callback writer or other nested raw-loader helper touches bank0/bank1 aliases; then return to LoadImage queue descendants and final bank selector/emission provenance.
 
-
-
 ## 2026-12-13 handoff — callback slots cleared before nested resource reload; check for re-registration
 
 - Verified parent main: 1b87427a24a7c01ef27c547a17d4625d163f67c6.
 - Conditional branch 0x80012D80 → 0x80012BE4. In 0x80012BE4, 0x8001464C is called at 0x80012CF8 before 0x80017070 at 0x80012D40.
 - 0x8001464C calls 0x8003DC20 (fixed callback registration), then 0x80040C90 at 0x800146CC. In 0x80040C90, a0=0 is passed to 0x8003DEB4 at 0x80040D10 and to 0x8003DEC8 at 0x80040D1C, clearing slots 0x8006195C and 0x80061960.
 - Both slots are NULL at the immediate pre-ID5–12 reload boundary. Next: scan the exact 0x80017070 → 0x80016E6C → 0x800148FC/0x8001479C descendant graph for any setter/re-registration before each 0x8003EA1C check; then continue LoadImage callbacks and packet-bank provenance.
-
-
 
 ## 2026-12-13 handoff — static callback-slot lifetime through ID5–12 loader bounded
 
@@ -9601,8 +9076,6 @@ Local full-original integration was also rerun: one variable-length ID482 string
 - Boundary: no direct re-registration or guarded callback execution is found in this path; asynchronous BIOS/event updates remain outside this static proof.
 - Next: shift to the 0x80013560→0x80031348→0x80032F10→0x80032940 LoadImage branch and inspect its error/callback paths; also retain the final P2 bank-selection and packet-submission questions.
 
-
-
 ## 2026-12-13 handoff — LoadImage error callback pointer and RECT bounds block resolved
 
 - Verified parent `main`: 2d839e4bad11bd6d8c7f6df2b03958aa01b9dbd4.
@@ -9611,16 +9084,12 @@ Local full-original integration was also rerun: one variable-length ID482 string
 - Mode1 validator checks positive w/h, nonnegative x/y and x+w/y+h not beyond the two maxima. Error callback 0x80030310 receives fixed diagnostic text and RECT values. Runtime setup of mode/maxima and callback body are next.
 - Next: inspect 0x80030310, find writers/initializers of 0x8005C276/278/27A, evaluate the actual ID9/ID10 rects; then prove whether error path is reachable in the game startup context.
 
-
-
 ## 2026-12-13 handoff — LoadImage initial validation mode and VRAM bounds traced
 
 - Verified parent `main`: ca3cbca44d088c5993cb6d55832b12380780b2aa.
 - Boot `0x80030D20` clears the state block `0x8005C274..0x8005C2F3` via `0x80033D04(S,0,0x80)`. It stores display index at 5C274, sets 5C275=1, and writes max width/height to 5C278/5C27A.
 - Mode byte 5C276 remains zero immediately after this initializer; 31104 mode-1/2 validation branches therefore do not run in this exact post-init state.
 - Next: find all writers of 5C276 and determine whether any set mode 1/2 before ID9/10 LoadImage calls. Also inspect 30310/30350 diagnostic formatting body for any indirect output side effects.
-
-
 
 ## 2026-12-13 handoff — ID9/ID10 startup RECT validation mode is zero
 
@@ -9629,8 +9098,6 @@ Local full-original integration was also rerun: one variable-length ID482 string
 - In 16E6C, ID9 raw load 16FD4 → parser 16FDC; ID10 raw load 16FF0 → parser 16FF8. Both reach 31104 via 13560→31348 while mode remains zero. 3109C/its 33570 target only read/check mode. 30E94 is the only identified writer; no direct JAL or static literal function pointer to it found in the EXE.
 - Therefore validator's mode-1 and mode-2 branches are bypassed on this exact startup path. 32940's separate width/height clamp remains active.
 - Next: trace final 32940 clamping against actual ID9/10 rectangle dimensions and runtime max-width/max-height values; inspect function 30310/30350 diagnostic formatter only if another path can enter the error branch. Then continue final P2 bank selector/packet submission chain.
-
-
 
 ## 2026-12-13 handoff — ID7 original-source dimensions revalidated; TPAGE bitness check next
 
@@ -9641,8 +9108,6 @@ Local full-original integration was also rerun: one variable-length ID482 string
 - RECT1 palette upload: x896,y250,64 VRAM words×6 rows=768 bytes. RECT2 image upload: x896,y0,64 VRAM words×200 rows=25,600 bytes; decoded payload ends exactly at 0x6720.
 - Next: independently verify the actual runtime DR_TPAGE packet/TPF bits in original EXE+Resource1 setup, then calculate pixel dimensions from the proven bpp. Do not equate 25,600 bytes directly with one bpp.
 
-
-
 ## 2026-12-13 handoff — ID7 4bpp / 256×200 texture proof complete
 
 - Verified parent `main`: 8003b9fda2964a6ddfbe52e428deb861ba97ec04.
@@ -9651,8 +9116,6 @@ Local full-original integration was also rerun: one variable-length ID482 string
 - TPF=(0x22E>>7)&3=0 => 4bpp. TBX=14 => X=896 VRAM words; TBY=0. Matched upload RECT x896/y0/w64 words/h200 rows.
 - Dimensions = 64 VRAM words×4 texels/word = 256×200 pixels. Raw 4bpp storage = 25,600 bytes, exactly matches payload.
 - Confirmed: ID7 is a 256×200 4bpp indexed texture. Next optional check: revalidate active CLUT CBA 0x3F38 against palette RECT and original ID7 bytes; no need to redo font-glyph extraction or ASCII callsite census.
-
-
 
 ## 2026-12-13 correction — ID7 dumper dimensions and runtime sampling dimensions are different
 
@@ -9663,8 +9126,6 @@ Local full-original integration was also rerun: one variable-length ID482 string
 - The earlier unqualified “not 128×200 8bpp” conclusion is withdrawn.
 - Next: verify generic TIM exporter metadata and make sure catalogue/export filenames preserve the distinction; keep the game bytes and tool code untouched unless an actual exporter bug is proven.
 
-
-
 ## 2026-12-13 handoff — generic TIM exporter verified; do not alter its ID7 geometry
 
 - Verified parent main: b3cc860f73714adf33777a9ee84fbd2124203bfb.
@@ -9674,8 +9135,6 @@ Local full-original integration was also rerun: one variable-length ID482 string
 - Generic TIM preview palette starts at CLUT +0x14; game HUD CBA 0x3F38 selects a 16-word palette at +0x114. Different palette/interpretation explains why the generic preview is not the runtime font preview.
 - No tool modification needed. Next: if continuing ID7, inspect other consumers of the uploaded image/CLUT and confirm whether they use the TIM-declared 8bpp mode, the 4bpp HUD mode, or different CLUT offsets; maintain separate representations.
 
-
-
 ## 2026-12-13 structural correction — ID7 block header interpretation fixed
 
 - Verified parent main: 1adb7e04db374f9c619bb5a88515ee5ccf4ea1d0.
@@ -9684,8 +9143,6 @@ Local full-original integration was also rerun: one variable-length ID482 string
 - Withdraw old descriptions “dual-rectangle flag” and “relative secondary-descriptor offset”. The standard TIM dumper gives 128×200; the battle HUD separately samples the same bytes via 4bpp TPAGE as 256×200.
 - Next: if more ID7 work is needed, examine other uploaded-resource consumers without re-running TIM parsing or atlas extraction.
 
-
-
 ## 2026-12-13 handoff — preserve separate ID7 import semantics
 
 - Verified parent main: aa277e246a2a3c7fc9a68528d88d89d887b9f986.
@@ -9693,8 +9150,6 @@ Local full-original integration was also rerun: one variable-length ID482 string
 - Runtime HUD treats every such byte as two 4bpp nibble indices, 256×200, row stride128 bytes.
 - The dedicated hash-pinned font builder edits one nibble at offset 0x320+y*128+x//2 and validates every pixel outside approved target glyph cells. This is the correct data model for HUD-font edits, not generic TIM indices import.
 - No edit was run; preserve the user's no-unapproved-glyph-change constraint. Original EPICA and glyph assets remain unchanged.
-
-
 
 ## 2026-12-13 handoff — queued LoadImage polling branch and bank-1 TPAGE overlap
 
@@ -9705,16 +9160,12 @@ Local full-original integration was also rerun: one variable-length ID482 string
 - Queue consumer 0x331C0 waits for bit 0x400 at 0x8005C37C to become set before calling the handler; 0x32940 tests it again. **Open:** can it clear between those tests in this runtime sequence? Also inspect 0x336E0 timeout/error descendants and the actual packet after the optional poll.
 - No P2 TPF/CLUT assignment yet. Continue from this exact status transition / callback branch; do not redo ID9/ID10 loader destination or 42190 callback audits.
 
-
-
 ## 2026-12-13 handoff — LoadImage timeout descendants closed for stack-bank aliases
 
 - Verified parent `main`: 1b36c6277036f870f80097df6be9df88b85686ec.
 - The queued LoadImage handler's optional `0x336E0` timeout path calls diagnostic `0x30310 → 0x30350`. At the timeout path, 30310 SP=C−0x1B8; bank1 aliases are +0x06/+0x0E, while its stack stores are +0x10/+0x18/+0x1C. The formatter 30350 SP=C−0x230 has bank aliases at +0x7E/+0x86, outside its 0x78 frame. It reads varargs; output goes to global buffer 0x80066770 via 30AB0/30BAC. No stack-bank overwrite found.
 - Remaining timeout recovery touches global queue indices, I_MASK, DMA2/GP1/GPU registers only. The conditional 0x41F10 saved-s17 overlap remains the sole known LoadImage poll writer to bank1 TPAGE.
 - Next: trace shared P1 output-bank selector 0x8006819C at the state-7 callsite and determine which bank is passed to the FT4 helper for P2 tuples. Do not redo LoadImage/error callback or timer implementation.
-
-
 
 ## 2026-12-13 handoff correction — find the real dispatcher index-35 entry before any further bank analysis
 
@@ -9726,8 +9177,6 @@ Local full-original integration was also rerun: one variable-length ID482 string
 - **Next exact action:** locate all writers of `G+0x16C` / value 35 (0x23), indirect or direct callers of dispatcher `0x8001C480`, and any direct/indirect call to `0x8007858C`; prove its real caller and stack anchor. Only then resume P2 packet field provenance.
 - Aggregate remains 75.5%; VAB/SEQ 70.8%. No binaries/tools/assets modified.
 
-
-
 ## 2026-12-13 handoff — real index-35 writer found; recompute handler stack from state-0 transition
 
 - Verified parent `main`: be8b02ad1246a930bde9866e361ce59e2579c509.
@@ -9735,8 +9184,6 @@ Local full-original integration was also rerun: one variable-length ID482 string
 - The same `0x80019B7C` wait loop then returns to its next iteration: `0x8001E094` exits early for the now-nonzero state 35, dispatcher selects table index35 at `0x80011280 → 0x8001C514 → 0x8007858C`.
 - **Next:** trace every precondition in `0x8001AF04` before the flag tests, determine the producers of `0x80063AA8.bit4` / `0x80063AB6.bit12`, and calculate the exact dynamic SP at the index-35 `0x8007858C` call. Only then derive actual P1 bank absolute addresses.
 - Do not use prior C-relative alias notes; do not redo closed P0/P1/P2 format or decoder work. No binary/tool/assets changed.
-
-
 
 ## 2026-12-13 handoff — conditional index-35 path restores the correct C-relative P1 stack anchor
 
@@ -9746,8 +9193,6 @@ Local full-original integration was also rerun: one variable-length ID482 string
 - Thus the blanket withdrawal of C-relative bank geometry is superseded for this conditional path. Raw stack overlaps remain intermediate only: selector at state35 entry and final values still open.
 - Next exact task: prove all earlier state-0 guards (including object slot fields and 0x16E bit), determine sources/active lifetime for global bits 0x3AA8.bit4 and 0x3AB6.bit12, and compute `0x8006819C` at the ensuing index-35 invocation.
 
-
-
 ## 2026-12-13 handoff — state-35 trigger bits traced to the refreshed PAD mapper
 
 - Verified parent `main`: d82de4ca985de6686f1e315f8ef3ed8e949ea6f6.
@@ -9756,8 +9201,6 @@ Local full-original integration was also rerun: one variable-length ID482 string
 - For digital report type nibble4: `AA8=~((record[2]<<8)|record[3])`; `AB6=new&(old^new)`. Thus next iteration’s state-0 handler `0x8001AF04` reads refreshed masks; trigger is numeric `AA8&0x10` and `AB6&0x1000`.
 - Next: finish exact object guard(s) in 1AF04; then follow selector `0x8006819C` through 12D80 and 19CE8 toggle callsites to its value at index35 entry. Keep physical button names unassigned.
 
-
-
 ## 2026-12-13 handoff — selector reset at 0x80017974 established; later toggle source remains Open
 
 - Verified parent `main`: 511eecf9c5644426717900545ba28aaaf66e0ccf.
@@ -9765,8 +9208,6 @@ Local full-original integration was also rerun: one variable-length ID482 string
 - 17974 gets current selector; when entry value is 0 it toggles at 0x80017A08, then it always toggles again at 0x80017C28. Since 345F0 maps 0→1 and 1→0, 17974 returns selector=0 for either legal entry state.
 - Do not infer this is the selector at P1 entry: later 12D80 may toggle at 12DE0 when `0x80063ABC==1`; 13B34 is another consumer/toggle site. 63ABC is populated in the delay slot of 12DB4 from the preceding `0x8003109C(0)` return at 12DA0.
 - **Next:** trace interface/global initialization and semantics for `0x8003109C` object at `0x80063D6C), callback pointer `0x80063D70), mode byte `0x80063D76`; find whether return=1 is possible in the relevant wait-loop iteration and order 13B34 relative to the index-35 dispatch.
-
-
 
 ## 2026-12-13 handoff correction — selector toggle in 0x80012D80 is unconditional
 
@@ -9777,8 +9218,6 @@ Local full-original integration was also rerun: one variable-length ID482 string
 - Supersede any prior note claiming ABC is populated from 3109C return.
 - Next: count the actual 12D80 passes before the conditional state35 entry and rule in/out 13B34 between the final toggle and P1 dispatch.
 
-
-
 ## 2026-12-13 handoff — state-35 transition’s object preconditions closed
 
 - Verified parent `main`: c7ee08954c408a93ac56d059d017181685660d72.
@@ -9787,15 +9226,11 @@ Local full-original integration was also rerun: one variable-length ID482 string
 - Then current PAD state `G+0x3AA8.bit4` and new-edge `G+0x3AB6.bit12` must both be set to write state35 at 1AFCC.
 - Next: trace O+1C9/+16E bit1 producers; audit 1A214/80F10/77170/77370 side effects on selector/state; count wait-loop refresh passes to get selector parity at the P1 handler.
 
-
-
 ## 2026-12-13 handoff — 1A214 is bypassed on successful state-35 transition
 
 - Verified parent `main`: 3458f2a86b3bc3712a8b72b2ed50a7e5ef6706ce.
 - AF04 calls 1A214, whose entry checks `G+0x3AA8.bit4` and branches to epilogue 1A644 when set. The later state35 trigger requires that same bit, so a successful state35 route always fast-returns from 1A214. Its main body is not executed. 80F10 still follows.
 - Next: analyze resource-1 overlay 77170/77370 (including 774AC) for the transient state8/snapshot restore, then determine whether any calls affect selector or only object/state metadata. Continue parity calculation from initial 12D80 and 19CE8 loop passes.
-
-
 
 ## 2026-12-13 handoff — 77170/77370 restore object state, not the bank selector directly
 
@@ -9805,8 +9240,6 @@ Local full-original integration was also rerun: one variable-length ID482 string
 - 774AC calls base 20814 per tuple; 20814 stores a computed halfword at (*(G+142C+38))+14. Slot +21F0 is written 0x80 (mode0) or 0x40 (mode1).
 - No direct selector global 6819C access in the bodies of 77170/77370/774AC/20814.
 - Next: audit callees 1FE88, 206C0 and 205E0 for indirect selector/state side effects. Then complete wait-loop toggle parity; avoid redoing the direct function body analysis.
-
-
 
 ## 2026-12-13 handoff — 77170/77370 direct helper descendants are leaf record operations
 
@@ -9818,16 +9251,12 @@ Local full-original integration was also rerun: one variable-length ID482 string
 - Caveat retained: 1FE88/205E0 use pointer-chasing stores; no direct selector access is proven, but pointer disjointness from every global has not been exhaustively established.
 - Next: analyse writers and lifecycle of wait readiness counters `0x80063A4C/4E/50`; then check any indirect caller/order for `0x80013B34` and calculate selector parity at index-35 handler entry.
 
-
-
 ## 2026-12-13 handoff — corrected runtime caller VA for C-relative stack analysis
 
 - Verified parent `main`: 20287faad6d09a3730fe7d0eb85b8d8c0d031086.
 - Direct call is at runtime VA `0x80029050` (boot .text offset 0x19050), target `0x80019B7C`; caller runtime VA `0x80028F2C`, frame size 0x60. Runtime `0x80019050` is an unrelated BGEZ instruction.
 - Define C as SP immediately before JAL at 0x80029050. Relative stack calculations remain: 19B7C SP=C−0x20; dispatcher SP=C−0x38; index35 handler SP=C−0x1038; candidate bank bases C−0x300/C−0x1C0. The VA correction does not change those deltas.
 - Next: use current corrected C definition; continue exact wait-loop counter and selector parity analysis. Do not mix .text offsets with runtime VAs elsewhere.
-
-
 
 ## 2026-12-13 handoff — exact 32-call state-40 countdown established
 
@@ -9836,8 +9265,6 @@ Local full-original integration was also rerun: one variable-length ID482 string
 - Handler 1C620 calls 1383C; it subtracts 8, clamps negative to zero, and returns signed 3A4C because 3A50.bit1 is set. Nonzero keeps state40; zero clears it at 1C638. Exact lifecycle: 31 calls -> 7; call 32 -> clamp −1 to0 and clear state40.
 - 1E094 sees nonzero state40 at E0A8 and returns early, so it cannot change the state during those 32 countdown calls.
 - Next: determine how many 19CE8/12D80 refresh passes complete before the successful state0→35 dispatch; inspect 12E94 queue 63A10 registration to rule in/out any 13B18 callback; then calculate selector parity.
-
-
 
 ## 2026-12-13 handoff — shared PAD-checker / Timer-2 selector latch needs interleaving audit
 
@@ -9850,8 +9277,6 @@ Local full-original integration was also rerun: one variable-length ID482 string
 - Next exact audit: 0x80041F10, 0x8003109C/0x80033570, and 0x80012E94; then confirm Timer-2 wrapper registration on 0x8001B5DC → 0x80017098 → 0x80019B7C path. State-40 countdown already fixed at 32 calls; do not redo it.
 - No binaries, resource payloads, tools, fonts, glyphs, atlases, or translations changed.
 
-
-
 ## 2026-12-13 handoff correction — ABC is cleared before queue dispatch, not after
 
 - Verified parent `main`: 347f0f7b6b172f5f985fec935dd1101ec788c50c.
@@ -9859,8 +9284,6 @@ Local full-original integration was also rerun: one variable-length ID482 string
 - This supersedes any wording that ABC remains set while queue 63A10 callbacks run. LoadImage queue waits and 32F10's I_MASK critical section are outside the latch interval.
 - Remaining possible Timer-2 interleaving is narrowed to the short interval after 0x80012DB8 sets ABC=1 and before 0x80012DF4 clears it. If callback lands before 12DD0 mainline read it can take over the toggle; if after branch decision it can add a second toggle.
 - Next: prove interrupt-mask status and Timer-2 callback registration/active state during that exact interval. Inspect 41F10/42088 and 345F0 callees for critical sections; do not redo state40 countdown or 12E94 queue callback analysis.
-
-
 
 ## 2026-12-13 handoff — toggle-helper IRQ masking is bounded to nested LoadImage work
 
@@ -9870,8 +9293,6 @@ Local full-original integration was also rerun: one variable-length ID482 string
 - This critical section is nested inside toggle-helper GPU work, but does not cover the whole 0x800345F0 invocation. The selector store precedes it and the IRQ mask is restored before helper return.
 - Next: inspect 0x80031700's remaining callees / 0x800331C0 consumer to determine whether there are other masked spans, and establish whether an enabled Timer-2 IRQ can be serviced in the unmasked gaps before ABC clears at 0x80012DF4. No final parity yet.
 
-
-
 ## 2026-12-13 handoff — queued GPU consumer's I_MASK interval confirmed
 
 - Verified parent `main`: d09e63b8b505e0cfd6dfbc8783c26e53b425e116.
@@ -9879,8 +9300,6 @@ Local full-original integration was also rerun: one variable-length ID482 string
 - Consumer, unless initial GPU status bit 0x10000000 is already set, calls `0x800422AC(0)` at 0x800331EC, saves old I_MASK at 0x8005C3A8, polls status/queue, and invokes its queued callback at 0x80033310 while I_MASK=0. It restores at 0x80033378.
 - This is another bounded critical section inside `0x800345F0)'s graphics chain. It does not cover the full toggle helper; after consumer return the Timer-2 IRQ can again be serviced before ABC clears at 0x80012DF4.
 - Next: trace the callback and exact caller path for the two queue records that can be pending here; then test whether the ABC interval is actually interruptible in all target-state branches. Do not recalculate already-saved 32-call timer.
-
-
 
 ## 2026-12-13 handoff — selector toggle is a non-atomic read/modify/write under Timer-2 re-entry
 
@@ -9890,8 +9309,6 @@ Local full-original integration was also rerun: one variable-length ID482 string
 - Earlier simple one-or-two parity cases are superseded by this RMW race. Don't assign a fixed final bank until the exact IRQ timing/window is established.
 - Next: (1) audit remaining indirect behavior in 318CC/31004 pre-store calls; (2) establish Timer-2 enabled/active during the 12DB8–12DF4 latch interval; (3) derive the baseline number of 12D80 passes before the successful state-0→35 dispatch, separately from asynchronous callback races.
 
-
-
 ## 2026-12-13 handoff — diagnostic JALR in pre-store selector helpers is mode-gated
 
 - Verified parent `main`: b203b911a7fd793e9a15aefc9cdcbe8e4658a67d.
@@ -9900,15 +9317,12 @@ Local full-original integration was also rerun: one variable-length ID482 string
 - `0x80030D20` clears block 0x8005C274..0x8005C2F3, including C276=0, at 0x80030D88–0x80030D9C. Setter 0x80030E94 can change C276; no direct JAL to it appears in the base disassembly.
 - Open: find any indirect/computed caller of 0x80030E94 and establish C276 at the exact 345F0 call. Next also inspect diagnostic callback 0x80030310 descendants for stack/IRQ effects. Do not claim callback is active just because its pointer exists.
 
-
-
 ## 2026-12-13 handoff — diagnostic callback descendants have no EXE IRQ/selector side effects
 
 - Verified parent `main`: 347fb42d4f0120d0546e57c25598b1e66f1ba87f.
 - `0x80030310 → 0x80030350`; formatter uses parser jump table and only calls `0x80030AB0` (append to global 0x80066770) and `0x80030BAC → 0x80030D10` (BIOS B(35h) trampoline).
 - No direct 0x800422AC, COP0 Status, 0x8006819C selector, or Timer-2 registration writes occur in the static callback/formatter tree.
 - Scope stops at BIOS B(35h); activation still depends on C276>=2 / dynamic setter 30E94. Next: find any dynamic setter route or document that static EXE has no direct route, then inspect state-35 caller ordering and Timer-2 callback active bit at the latch window.
-
 
 ## 2026-12-13 handoff — 0x8006C270 is Resource-1 static data; other overlays remain to check
 
@@ -9918,7 +9332,6 @@ Local full-original integration was also rerun: one variable-length ID482 string
 - Do not conflate this with base-EXE 0x8005C270=0x80030310. Resource 1/3 share a fixed overlay window, so the same VA can have different contents when a different resource is loaded.
 - Next: inspect ID3 payload at +0x4B8 and trace which overlay is active on the user's 0x8006C270 callback-initializer path. Then continue the Timer-2/state-35 baseline analysis; no P1/P2 or resource-wide scans.
 
-
 ## 2026-12-13 handoff — Resource-2 overlay-specific VA 0x8006C270 mapping confirmed
 
 - Verified parent main: 87466a3788963da7a63ddd9e57f6443b1c97bbc5.
@@ -9927,14 +9340,11 @@ Local full-original integration was also rerun: one variable-length ID482 string
 - Function 0x8006C244 creates object at global 0x80081A18, copies args into it, allocates associated buffers, gets selector via 0x80034450, calls 0x8003DBF0 (ring setup) and 0x80041110 (stream setup), then runs CD command/poll loops.
 - Next: decode which boot dispatch-table selector maps to handler 0x80015E4C, trace active overlay entry/re-entry and the stream object's callback registration/lifecycle. Do not interpret 0x8006C270 without overlay identity or repeat prior P2/EPICA scans.
 
-
 ## 2026-12-13 handoff correction — dispatcher 0x80015DE0 selects table slot 0, not Resource 2 slot 3
 
 - Verified parent main: 872c6364380c66de27657a931037cb7af3727d2d.
 - Table 0x800101D4: slot0=0x80015E30; slot3=0x80015E4C. Dispatcher 0x80015DE0 calls 0x80013AD4, which is jr ra plus delay-slot move v0,zero; result is selector 0. Therefore this call enters slot0 / Resource3. Slot3 / Resource2 code is not reached by this dispatcher with the current base image.
 - This is not a global Resource2-unreachable claim. Next: scan all boot and overlay loader callsites for ID2, and all direct/indirect call entries to Resource2 functions, especially 0x8006C6D0 / 0x8006C244. Keep overlay-specific meaning of 0x8006C270.
-
-
 
 ## 2026-12-13 handoff — Resource-2 independent loader entry found
 
@@ -9944,8 +9354,6 @@ Local full-original integration was also rerun: one variable-length ID482 string
 - This is independent of 0x80015DE0 table slot3 (that specific dispatcher call still selects slot0 because 0x80013AD4 returns zero).
 - Next exact task: disassemble Resource-2 0x8006CF94 through its switch table, identify the 0x80077514 table consumer/entry map and follow indirect dispatch to 0x8006C6D0 / 0x8006C244. Do not redo P2 or EPICA resource inventories.
 
-
-
 ## 2026-12-13 handoff — Resource-2 stage dispatcher mapped; trace stage progression next
 
 - Verified parent main: 27c12e286a6204111963930be5c9013bc48d75b5.
@@ -9954,8 +9362,6 @@ Local full-original integration was also rerun: one variable-length ID482 string
 - Stage4 handler 0x8006D228 calls 0x8006C6D0(5,1,0x23F) at 0x8006D234; that function calls initializer 0x8006C244 at 0x8006C77C. Thus stage4 conditionally reaches the stream-object initializer; 0x8006C270 itself is the local stack-save instruction.
 - Next: trace return/transition logic in stages0–3 and their calls (especially 0x8006CC48, 0x8006D2B0, 0x8006D3B0, 0x8006D344/0x8006D42C) to determine when stage4 is reached and how caller 0x80029B04 handles the result. Then inspect object callbacks/teardown around global 0x80081A18/0x80081A1C.
 
-
-
 ## 2026-12-13 handoff — Resource-2 five-record context geometry confirmed
 
 - Verified parent main: 9741a66af5eb5cda3dd4bfb4025b65cf52f1f11f.
@@ -9963,16 +9369,12 @@ Local full-original integration was also rerun: one variable-length ID482 string
 - 0x8006D344 follows context+0 as a base pointer, then walks five 0x28-stride records from context+0x58. For each, it passes record+4 pointer plus 0x3C and record pointer itself to 0x80033DA0.
 - The five records' semantic names and relationship to switch stages remain Open. Next trace 0x80033DA0 packet/queue writes and the producers of the five record pointer fields; continue stage0–3 transitions and outer 29B04 caller.
 
-
-
 ## 2026-12-13 handoff — exact 0x80033DA0 bit operation established
 
 - Verified parent main: 93bda653c181b8ccf66e04bdd60c9d97363da55e.
 - Helper 0x80033DA0 exchanges the low 24 bits of words at a0 and a1 while preserving each word's high 8 bits. Formula: B'=(B&FF000000)|(A&00FFFFFF); A'=(A&FF000000)|(a1&00FFFFFF), where the second low24 source is the a1 address itself.
 - In the five-record loop, a0=*(record+4)+0x3C and a1=record, so it swaps these two low24 fields per record. Record semantic labels remain Open.
 - Next: trace writers of record+4 pointer fields and the destination word at pointer+0x3C; inspect other 33DA0 callers only where they write the same context. Continue stage0–3 transitions and outer 29B04 return path.
-
-
 
 ## 2026-12-13 correction — fix 0x80033DA0 interpretation before tracing record producers
 
@@ -9984,7 +9386,6 @@ Local full-original integration was also rerun: one variable-length ID482 string
 - Resource-2 call has a1=record and a0=*(record+4)+0x3C; it inserts the record into the list at that link address. The owning list and pointer-field semantics are still Open.
 - Next: trace writers of record+4 pointer and the node's +0x3C link field; continue 6CF94 stage0–3 and outer 29B04 result handling. Do not call this a two-value swap.
 
-
 ## 2026-12-13 handoff correction — one shared DMA link head for Resource-2 five-record list
 
 - Verified parent main: 4d95a6e6a6f6ae54038dd1080dd45374ae1f566d.
@@ -9992,8 +9393,6 @@ Local full-original integration was also rerun: one variable-length ID482 string
 - Builder 0x8006D62C sets [base+4]=base+0x14 at 0x8006D678. Hence a0=base+0x50 remains constant across loop; five nodes are inserted at base+0x58, +0x80, +0xA8, +0xD0, +0xF8.
 - 0x80033DA0 is a linked-list insertion: node link gets old successor from head; head points to node; high bytes preserved. Supersedes the previous record+4 / independent-link interpretation.
 - Next: trace which code consumes/submits the shared list rooted at base+0x50; identify what chooses the active block (selector in context+4); continue Resource-2 stage0–3 progression. No more analysis of unrelated EPICA inventories.
-
-
 
 ## 2026-12-13 handoff — Resource-2 DMA-list build/add/submit path confirmed
 
@@ -10004,16 +9403,12 @@ Local full-original integration was also rerun: one variable-length ID482 string
 - 0x80035250 passes [block+0x10] to 0x80031690. That invokes backend method [*(0x8006C26C)+8] with list head in a1 and backend context in a0.
 - Next: trace the runtime target of this backend method (the table at 0x8006C26C), then inspect 0x80031588 and DMA-list consumer path. The exact GPU/DMAC completion remains Open; do not infer from names alone.
 
-
-
 ## 2026-12-13 handoff — Resource-2 list-mode backend handoff confirmed
 
 - Verified parent main: f40bf5dd71500fe8b5da316b8009b5fc57898388.
 - 0x8006D42C → 0x80035250(block) → 0x80031690([block+0x10]).
 - 0x80031690 reads global pointer slot 0x8005C26C (not 0x8006C26C), obtains base structure 0x8005C22C; method +8 is 0x80032F10 and context +0x18 is a0. It invokes 0x80032F10(context,list_head,0,0).
 - This is list-mode handoff, separate from ordinary LoadImage RECT mode (32F10 invoked with a2=8 and a3=image data). Next: disassemble 32F10 through all branches for a2=0/a3=0; follow list consumption, callbacks, queue wait and DMA completion.
-
-
 
 ## 2026-12-13 handoff — Resource-2 list-mode handler identified as 0x80032E74
 
@@ -10022,16 +9417,12 @@ Local full-original integration was also rerun: one variable-length ID482 string
 - Resource-2 list mode enters scheduler as 0x80032F10(0x80032E74,list_head,0,0). Direct LoadImage uses 0x80032F10(0x80032940,RECT*,8,image_data).
 - Next exact task: disassemble 0x80032E74 and callees to determine how the inserted tag chain is consumed and submitted; do not conflate with 0x80032940 RECT upload path.
 
-
-
 ## 2026-12-13 handoff — Resource-2 packet list reaches GPU DMA2 registers
 
 - Verified parent main: 24162b03521048712ebf960692e60b2580512300.
 - Register pointers from original PS-X EXE: global 0x8005C37C=1F801814 (GP1); 0x8005C380=1F8010A0 (DMA2 MADR); 0x8005C384=1F8010A4 (DMA2 BCR); 0x8005C388=1F8010A8 (DMA2 CHCR).
 - List-mode callback 0x80032E74 writes GP1=0x04000002; MADR=list_head; BCR=0; CHCR=0x01000401. This launches the linked list built by Resource-2 at block+0x50.
 - Next: verify GP1 DMA-direction and CHCR linked-list bit semantics against PS1 hardware docs, then decode the DMA packet/tag and GP0 command fields in the five 0x28-byte nodes and descriptor. Keep pixel depth/CBA/TPAGE independent.
-
-
 
 ## 2026-12-13 handoff — GPU DMA2 linked-list mode confirmed against PSX-SPX
 
@@ -10040,16 +9431,12 @@ Local full-original integration was also rerun: one variable-length ID482 string
 - Each tag: high byte gives additional 32-bit words; low24 gives next-node address/end marker.
 - Next: inspect Resource-2 five node headers and the 16-byte descriptor (tag high bytes, next links, GP0 commands) to compute their exact lengths and graph order. Confirm termination marker and whether the 16-byte descriptor is itself a DMA node or a link node. Keep semantic labels Open until GP0 opcode fields are decoded.
 
-
-
 ## 2026-12-13 handoff — Resource-2 DMA nodes identified as FT4 GP0 packets
 
 - Verified parent main: 28fed79082c805bd294af62fb3253d3102c42062.
 - In 0x8006D62C each of five nodes receives tag byte +3=0x09 and command byte +7=0x2C from 0x80033E30; RGB bytes at +4..+6 are 0x80,0x80,0x80. GP0 word = 0x2C808080.
 - PSX-SPX confirms this is flat-shaded, 4-vertex, textured, opaque, modulated polygon (FT4). DMA tag count 9 gives one GP0 command + eight parameter words.
 - Next: map the eight words at node+8..+0x24 into vertex XY, UV, CLUT and TPAGE; verify any unwritten halfwords from allocator/zero-init before assigning final packet values. Do not infer pixel depth from the opcode alone.
-
-
 
 ## 2026-12-13 handoff — exact mainline refresh count before state-35 handler
 
@@ -10098,7 +9485,6 @@ Source: original PS-X EXE SHA-256 c36a188db515e05cbd86a70b61e787276edfdbcc234e57
 - 0x80042088 is bounded by an 0x8000-iteration timeout. If that poll times out before a qualifying IRQ0, the mainline may still see ABC=1 and take its own toggle branch; a late IRQ can interact with that fallback. Therefore the 34/35 selector-helper count is established for normal successful counter waits, not for timeout/late-IRQ behavior.
 - Relative normal-path count: 33/34 refresh passes by state-35 write/first handler entry, plus one pre-loop selector-helper call at 0x80017548 → 0x80016144 → 0x80016208 = 34/35 calls. The absolute starting selector bit remains unspecified.
 
-
 ## 2026-12-13 font-build handoff — ASCII-space advance validation
 
 - Verified parent `main`: `37da91b70f249b4aaeaf379405d9a7e5d694a7f3`.
@@ -10107,7 +9493,6 @@ Source: original PS-X EXE SHA-256 c36a188db515e05cbd86a70b61e787276edfdbcc234e57
 - Fix: assert only lookup 658 and GID 437; take `advance_px` exclusively from the metrics row. Tracked default row and regression expectation are 3.
 - No BMP, glyph, EPICA, EXE, text or translation data was changed.
 - Next: verify the proportional-font tests on GitHub Actions, record the resulting commit SHA here, then check whether the build-kit packaging workflow needs a refreshed artifact.
-
 
 ## 2026-12-13 correction — regression tests and build output no longer pin user-edited character widths
 
@@ -10118,7 +9503,6 @@ Source: original PS-X EXE SHA-256 c36a188db515e05cbd86a70b61e787276edfdbcc234e57
 - **Scope:** `apply_ru_font.py`, its regression test, and font instructions/status notes only. The user's `RU_CP932_88_metrics.csv`, glyph map, punctuation map, BMP pixels, EPICA resources, EXE, and translation files are not changed.
 - **Structural mapping remains separate:** the CP932 lookup-to-GID routes are still validated; these determine which glyph a character selects and do not prescribe its editable width.
 - **Next:** verify the new proportional-font test workflow on the resulting commit and confirm `main` points to it.
-
 
 ## 2026-12-13 handoff — battle-map text advance correction
 
@@ -10477,7 +9861,6 @@ Source: original PS-X EXE SHA-256 c36a188db515e05cbd86a70b61e787276edfdbcc234e57
 - A separate function starts at 0x80077170 with a new 0x28-byte prologue; its call to 0x800774AC at 0x80077214 is not a callback descendant.
 - Retract the statements that 76FD4 calls 774AC or has that CTX-related descendant. Full function boundary evidence in RESOURCE120 technical analysis note.
 
-
 ## 2026-12-14 handoff — Resource120 glyph advance and callback path separated
 
 - **Technical-note commit:** 0552ee74a6d75df3a4be474ddc186fd6078202d1; **status commit:** 87f4938b9091b0b33ae268335a090a558b4ffa6c.
@@ -10487,14 +9870,12 @@ Source: original PS-X EXE SHA-256 c36a188db515e05cbd86a70b61e787276edfdbcc234e57
 - Keep ASCII space/LF special handling and the full 12-pixel wrap guard separate from ordinary-glyph step.
 - **Remaining limit:** no live emulator register capture at `0x8001F078` was available. Do not repeat the callback address, slot/context, `0x800205A8–0x8002077C`, or `0x1456` scans. The static mechanism is resolved; the only additional proof would be a runtime sample during the actual combat message. No game binary, EPICA, text, translation, BMP, atlas or metrics data changed.
 
-
 ## 2026-12-14 handoff — event-slot X/Y isolation; next inspect child-coordinate producers
 
 - **Confirmed checkpoint:** `0x800201D4` saves shared CTX+0x18/+0x1A, loads selected child-record +0x0C/+0x0E, calls CP932 parser, then restores the shared coordinates. The two event objects have separate child indices even though both store the same CTX pointer.
 - **Confirmed:** parser `0x8001F1CC` returns its ordinary-glyph count (`$s4`), not a pixel width. `0x800201D4` uses this for progress counters; actual pixel advance is still performed by `0x8001EDF4` via metric+bias.
 - **Open next action:** trace writers of the selected child-record +0x0C/+0x0E fields, narrowly around repeated parser batches dispatched by Resource-1 updater `0x80093CE4`. Establish whether the stored origin changes between calls; do not infer continuation from the shared descriptor or parser return count.
 - **Do not repeat:** the already reviewed context/slot creation, `0x800205A8–0x8002077C`, or `0x1456` writer analysis. No binary, EPICA, translation, BMP, atlas or metrics data changed.
-
 
 ## 2026-12-14 correction — Resource120 cursor is saved per child and resumes across batches
 
@@ -10504,14 +9885,12 @@ Source: original PS-X EXE SHA-256 c36a188db515e05cbd86a70b61e787276edfdbcc234e57
 - The parser's own glyph count is internal progress accounting; do not identify it as pixels or as the wrapper's completion status.
 - **Next:** trace the event object's child index lifetime only as needed to establish that the same child record is selected across the repeated `0x93CE4` calls. Do not repeat allocator/slot initialization, `0x800205A8–0x8002077C`, or `0x1456` scans. Full instructions and explicit correction are in the Resource120 technical note. No binaries/user assets changed.
 
-
 ## 2026-12-14 handoff — same child record is reused across repeated event batches
 
 - **Confirmed:** `0x80093CE4` reloads the same interpreter+0x06 slot index and rebuilds the same event-object address for each repeated `0x800201D4` call. State-3 repeated calls occur at `0x80093EA8`; state-4 calls occur at `0x80093F4C`, `0x80093F84`, `0x80093FA4`, and `0x80093FC4`.
 - `0x800201D4` reads event-object+0x08 as child index and does not directly write it. `0x80093CE4` does not directly write its selected slot index +0x06. There are no other calls between repeated invocations.
 - Together with the coordinate commit at `0x8002051C/0x80020528`, the repeated loop resumes the same child cursor across batches. The shared CTX X/Y restoration is scratch-state hygiene, not a cursor reset.
 - **Next:** inspect how the event text path distinguishes its intermediate return statuses (0, 1, -1) and how these interact with the batch loops, without redoing the already completed state/slot scans. Preserve the limit: direct-path proof only, no global alias scan. No game/user assets changed.
-
 
 ## 2026-12-14 handoff — updater status is distinct from glyph count
 
@@ -10520,13 +9899,11 @@ Source: original PS-X EXE SHA-256 c36a188db515e05cbd86a70b61e787276edfdbcc234e57
 - `0x80093CE4` compares the wrapper status: state-3 loop stops at 1 or four calls; state-4 optionally makes up to four calls and tests final status -1.
 - **Next:** trace producers/initializers of event-object +0x16 and its other readers to assign its meaning. Keep exact proven condition and do not infer “line/page” semantics. No source/game/user assets changed.
 
-
 ## 2026-12-14 handoff — event-object +0x16 branch condition proven; producer open
 
 - **Confirmed:** `0x800201D4` decrements event-object+0x16 if nonzero. If it remains nonzero, the routine returns 1; if it reaches zero, event-object+0x14 is cleared. When event-object+0x12 is -1, both +0x14 and +0x16 are reset to zero. Resource-1 setup explicitly zeros +0x16 for event slot 0 at `0x80092804`.
 - **Open:** identify the positive-value producer(s) of Resource120 event-object+0x16 and any other consumers. Until then its semantic name remains unknown; do not infer line/page/frame/delay semantics.
 - **Next:** bounded alias-aware producer search for the specific event-object pointer from resolver `0x800942F8` and updater `0x80093CE4`; do not repeat context, slot allocator, `0x800205A8–0x8002077C), or `0x1456` scans. No binary or user asset changes.
-
 
 ## 2026-12-14 handoff — Resource-1 +0x16 candidate stores classified; no event-object producer yet
 
@@ -10534,7 +9911,6 @@ Source: original PS-X EXE SHA-256 c36a188db515e05cbd86a70b61e787276edfdbcc234e57
 - Remaining Resource-1 aligned +0x16 store candidates resolve to the shared descriptor `state+0x142C`, graphics/cache records, or a generic child-record array; none is a confirmed positive writer to event-object+0x16.
 - **Bounded state:** only `0x800201D4` decrement/reset plus the explicit slot-0 zero at `0x80092804` are proven Resource120 event-object+0x16 mutations. Producer remains open; this is not a global no-writer proof.
 - **Next:** inspect producer/reference paths outside Resource-1 only where there is an exact connection to the event object or its stored pointer. Avoid treating same numeric offsets in the `0x800A8398` object table as aliases, and do not repeat already completed context/slot/prefix or `0x205A8–0x2077C` / `0x1456` scans. No game/user assets changed.
-
 
 ## 2026-12-14 critical correction — event-object +0x16 candidate bases reclassified
 
@@ -10544,14 +9920,12 @@ Source: original PS-X EXE SHA-256 c36a188db515e05cbd86a70b61e787276edfdbcc234e57
 - **Open corrected state:** positive producer and initial value of event-object+0x16 remain unknown. The previously proved `0x800201D4` decrement/clear remains the only confirmed object+0x16 mutation. Do not treat a store to a same-numbered field on a different base as a producer.
 - **Next:** follow only a dataflow path carrying the actual event-object pointer from resolver/updater into a writer/helper. Avoid generic offset scans and all user-excluded prior passes. Full correction/retraction is in the Resource120 technical note. No binaries/user assets changed.
 
-
 ## 2026-12-14 handoff — generic cursor-update wrapper callers classified
 
 - Resource-1's only direct `0x800201D4` callers are the six `0x80093CE4` update sites; their arguments resolve to `G + selected_slot*0x18 + 0x14AC`, i.e. the Resource120 event objects.
 - Resource-0 has 12 direct callers. Proven distinct caller roots include `*(0x8009FC50)+0x5C` at `0x8006F364`, `*(0x8009FC5C)+0x5C` at `0x80071440`, and `*(0x8009FC68)+0x58` at `0x80077238/0x800772E8/0x80077304/0x800774D4`. Remaining computed Resource-0 pointer roots need alias analysis only if they can carry either actual event-object pointer.
 - Resource-2 and Resource-3 have no aligned direct JAL call to `0x800201D4`; their fresh-text wrapper `0x80020028` callers are not direct cursor-update callers.
 - **Next:** follow remaining Resource-0 computed pointer roots only when there is a concrete path from `G+0x14AC` or `G+0x14C4`; do not infer alias from common API/offset/stride. Full caller table in Resource120 technical note. No binaries/user assets changed.
-
 
 ## 2026-12-14 handoff — all direct 0x800201D4 callers classified by object root
 
@@ -10565,7 +9939,6 @@ Source: original PS-X EXE SHA-256 c36a188db515e05cbd86a70b61e787276edfdbcc234e57
 - **Conclusion boundary:** only Resource-1's six direct calls are confirmed Resource120 event-object users. No direct Resource-0 caller derives the pointer from `G=*(0x80066628)`; no cross-family pointer transfer was identified. Do not claim global impossibility of aliasing without evidence.
 - **Next:** resume search for a concrete pointer transfer into either `G+0x14AC` or `G+0x14C4`, not another same-offset scan. The positive writer/initial value of event-object+0x16 remains open. No source/game/user assets changed.
 
-
 ## 2026-12-14 correction — event-object +0x16 producer found inside 0x800201D4
 
 - **Retract:** previous handoff claim that event-object+0x16 had no positive producer.
@@ -10574,14 +9947,12 @@ Source: original PS-X EXE SHA-256 c36a188db515e05cbd86a70b61e787276edfdbcc234e57
 - **Open:** semantic labels and producers of event+0x0C/+0x10 and child+0x02/+0x0E/+0x12. These exact source fields are the next target; do not redo context/slot allocator, `0x800205A8–0x8002077C), or `0x1456`.
 - Full base-EXE instruction evidence/retraction is in the Resource120 technical note. No source/game/user assets changed.
 
-
 ## 2026-12-14 handoff — event-object +0x12 progress cursor bounded
 
 - **Confirmed:** after parser `0x8001F1CC`, `0x800201D4` increments event-object+0x12 by the parser ordinary-glyph count (`0x800204DC–0x800204E8`).
 - It computes child+0x02 + child+0x06; when event+0x12 reaches/exceeds that limit, `0x80020510` resets event+0x12 to child+0x02. On first-use sentinel -1, the same base child+0x02 is loaded at `0x80020230`.
 - **Important separation:** event-object+0x12 is a progress/index cursor; child-record+0x12 is another field used in the event+0x16 threshold comparison. Do not conflate bases or call either pixels.
 - **Next:** trace producers of child-record+0x0E/+0x12 that feed the signed threshold `event+0x0C < child+0x0E + child+0x12`. Keep higher-level meaning open until the producer is established. No binary or user asset changes.
-
 
 ## 2026-12-14 handoff — event +0x16 is an early-return parser gate
 
@@ -10590,14 +9961,12 @@ Source: original PS-X EXE SHA-256 c36a188db515e05cbd86a70b61e787276edfdbcc234e57
 - Therefore +0x16 gates update cadence, not pixel advance. It is separate from event+0x12 progress and from the per-glyph metric+bias formula.
 - **Next:** trace the producer of child-record +0x12 used in the threshold `event+0x0C < child+0x0E + child+0x12`, while avoiding the already user-reviewed `0x800205A8–0x8002077C` region. No binaries/user assets changed.
 
-
 ## 2026-12-14 handoff — 0x8008690C child+0x12 initializer belongs to a different descriptor
 
 - `0x8008690C` zeros target child-record+0x12 at `0x8008695C`, but both direct callers `0x8006D2D8/0x8006D2F0` pass descriptor `state+0x240`, formed at `0x8006D1E0) from global root `*(0x800A8398)`.
 - This is not Resource120 CTX `*(0x80066628)+0x142C`; no pointer-transfer alias is established. Do not use this as the Resource120 child+0x12 initializer.
 - **Remaining blocker/boundary:** no Resource120-specific child+0x12 producer has been established outside the already user-reviewed `0x800205A8–0x8002077C` range. Do not re-open that range. Continue only on other confirmed producers/consumers or exact pointer transfers outside it.
 - Full candidate/caller proof is in the Resource120 technical note. No source/game/user asset changes.
-
 
 ## 2026-12-14 handoff — event-object+0x16 initial allocation baseline confirmed
 
@@ -10607,7 +9976,6 @@ Source: original PS-X EXE SHA-256 c36a188db515e05cbd86a70b61e787276edfdbcc234e57
 - **Scope:** this is allocation-time baseline, not a claim that the fields remain zero after all setup/runtime work. The known threshold branch inside `0x800201D4` can set them later.
 - **Next:** continue only on exact later writers to event+0x0C/+0x10 or child+0x0E/+0x12 that affect the threshold; preserve the open semantic labels. Do not repeat allocator/slot/context setup or excluded `0x800205A8–0x8002077C)/`0x1456` passes. No binary or user asset changes.
 
-
 ## 2026-12-14 handoff — event child+0x0E is saved Y; event+0x0C is a candidate vertical threshold
 
 - **Confirmed:** child+0x0E is saved text-pen Y. `0x80020050` initializes CTX+0x1A from child+0x0A and writes final Y to child+0x0E; `0x800201D4` resumes from child+0x0E into CTX+0x1A and writes final Y back.
@@ -10616,7 +9984,6 @@ Source: original PS-X EXE SHA-256 c36a188db515e05cbd86a70b61e787276edfdbcc234e57
 - **Inferred only:** event+0x0C likely bounds a vertical region 47 pixels below each initial text Y; semantic name remains open pending child+0x12 meaning.
 - **Next:** continue on child+0x12's provenance only through already documented dataflow or producers outside `0x800205A8–0x8002077C`; do not reopen the excluded range. No binary or user asset changes.
 
-
 ## 2026-12-14 handoff — event-object+0x14 is a separate early-return field
 
 - After +0x16 reaches zero, `0x800201D4` clears event-object+0x14 at `0x800202BC`.
@@ -10624,14 +9991,12 @@ Source: original PS-X EXE SHA-256 c36a188db515e05cbd86a70b61e787276edfdbcc234e57
 - This path returns existing `$s4` (0 or -1), not special +0x16 status 1. Keep +0x14 and +0x16 separate.
 - **Open:** positive-value producer and semantic meaning of +0x14. Do not assign frame/line/timer semantics without evidence. Full bounded sequence in the technical note; no assets changed.
 
-
 ## 2026-12-14 handoff — 0x800775CC first-prefix path excluded from event+0x14 producer
 
 - The first block-prefix byte is passed to `0x800775CC`; its body uses block data to prepare an image source and submits two LoadImage RECTs through `0x80031348` (20×200 image plus 32×1 palette/CLUT-like rectangle).
 - Its direct global store toggles upload-bank selector `0x80097638`; it does not form a Resource120 event-object pointer or directly write event+0x14/+0x16.
 - Therefore this first-prefix image upload helper is not the direct producer of event+0x14. Do not reopen the other prefix bytes or prior state/context analysis in this pass.
 - **Open:** positive-value producer and semantic role of event-object+0x14 remain unresolved; the child+0x12 producer outside the excluded range is also unresolved. Keep both open rather than infer a timer name. Full bounded body result in Resource120 technical note. No assets changed.
-
 
 ## 2026-12-14 handoff — Resource120 child+0x12 allocation-time zero confirmed
 
@@ -10641,7 +10006,6 @@ Source: original PS-X EXE SHA-256 c36a188db515e05cbd86a70b61e787276edfdbcc234e57
 - `0x800201D4` already has a separate conditional runtime update at `0x8002029C` that stores child+0x12 minus child+0x0E while event+0x16 is active. This does not identify the later positive/nonzero writer.
 - **Next:** trace only later writes that can make this exact Resource120 child+0x12 nonzero, using the established CTX/child pointer provenance and avoiding `0x800205A8–0x8002077C` and `0x1456`. Keep the positive writer open until an exact store through the Resource120 child pointer is shown. No executable or user asset changed.
 
-
 ## 2026-12-14 handoff — event-object+0x14 producer resolved
 
 - In base EXE `0x800201D4`, `$16` is the event object and `$17` is the selected child record. If event+0x14 is nonzero, `0x800202CC` computes value-1 and `0x800202D4` stores it. If zero, `0x800202DC` reads event+0x0A and `0x800202E4` stores it to event+0x14.
@@ -10650,7 +10014,6 @@ Source: original PS-X EXE SHA-256 c36a188db515e05cbd86a70b61e787276edfdbcc234e57
 - **Confirmed:** direct event+0x14 producer chain is closed. **Open:** semantic ownership and active value selection of global `0x800665A0`; later positive producer for distinct child-record+0x12; semantics of the 47-pixel vertical threshold remain Inferred.
 - Static direct global writes to `0x800665A0` found in the analyzed code are base EXE `0x80027638` (byte from object+0x12), base EXE `0x80029B0C` (literal 1), Resource-1 `0x8007AAF8` (signed byte from +0x04), and Resource-2 `0x8006D880` (signed halfword from +0x90). Trace owning callers before assigning the global a semantic name.
 - Child+0x12 remains distinct: initialized zero by Resource120 allocator `0x8001FE88` at `0x8001FED8`; runtime conditional subtract is `0x8002029C`. Do not conflate any event-object+0x12 parser-progress writes with child+0x12. No excluded `0x800205A8–0x8002077C` or `0x1456` analysis repeated. No executable or user asset changed.
-
 
 ## 2026-12-14 handoff — Resource120 child-array lifecycle resolved
 
@@ -10662,14 +10025,12 @@ Source: original PS-X EXE SHA-256 c36a188db515e05cbd86a70b61e787276edfdbcc234e57
 - The CP932 parser 0x8001F1CC uses a child row pointer but the inspected row store at 0x8001F4D8 writes +0x14, not +0x12; this is not the positive child+0x12 source.
 - **Next:** continue tracing later nonzero writes into an allocated Resource120 child+0x12. Keep event+0x14 producer closed, global 0x800665A0 upstream semantics open, and the 47-pixel event+0x0C threshold Inferred. No excluded range or 0x1456 work repeated; no executable or user asset changed.
 
-
 ## 2026-12-14 handoff — Resource-1 +0x12 graphics-table candidates excluded
 
 - The Resource-1 direct stores at 0x80092AC0, 0x80092C30, and 0x80092D38 belong to the routine at 0x80092C10. Its $16 entry pointer comes from a distinct G+0x1384 table plus 0x9E70 + loop offset; entries advance by 0xA0. This does not alias Resource120 CTX=G+0x142C, whose child array is CTX+0x38 with 0x40-byte rows. Exclude all three as false positives.
 - Within 0x800201D4, 0x80020230/0x800204E8/0x80020510 write event-object+0x12 through $16. The selected child pointer is $17; the confirmed child+0x12 stores remain 0x8001FED8 (allocation reset) and 0x8002029C (conditional subtract).
 - Parser write 0x8001F4D8 is child+0x14. 0x8008695C is rooted in the separate state+0x240 descriptor. Do not reopen 0x800205A8–0x8002077C.
 - **Next:** continue searching for a later positive write through the exact Resource120 child pointer; matching +0x12 displacement is insufficient. No positive producer confirmed.
-
 
 ## 2026-12-14 handoff — generic row initializer audited, Resource120 caller not proven
 
@@ -10760,14 +10121,12 @@ The two separate event-slot ranges themselves are disjoint ([0,70) and [70,140))
 
 Check the screenshot's actual source block and encoded glyph count/line breaks; then trace the screen-facing display/ordering consumer to verify that reused packets are what the renderer presents. Analysis only; no binary or user art/font assets modified.
 
-
 ## 2026-12-14 renderer checkpoint — likely screenshot block 2; do not assume 70 glyphs from visible length
 
 - Screenshot's upper speaker label plus two dialogue rows closely matches Resource120 block index 2: original CP932 `帝国兵２\r\n「この村に想機は\r\n　この２機しか無いようです。`, resource offsets `0x1A2..0x1DE`, prefix `00 00 01`. Mark the screenshot-to-record link **Inferred**, not runtime-confirmed.
 - The parser's ordinary packet count excludes ASCII space (pen +10 only), LF (Y line-step only), and CR (ignored). CP932 fullwidth space `0x8140` follows the two-byte character path.
 - Therefore visible character count cannot prove this screenshot reached 70. Continue by recovering the exact encoded Russian translation/marker bytes or a runtime glyph counter; do not state a definite 70-glyph overwrite for this screenshot yet.
 - Keep the static 70-entry ring-reuse mechanism in the docs as confirmed, with its visual applicability to this block still Inferred/Open. Analysis only; no binary or user art changes.
-
 
 ## 2026-12-14 screen-facing primitive identified — Event120 records contain SPRT packets
 
@@ -10785,14 +10144,12 @@ Withdraw the earlier packet-coordinate offsets +0x08/+0x0A. Correct offsets are 
 
 Find where these SPRT packets are inserted into the GPU ordering table and submitted; establish actual per-slot X/Y offsets and whether the screenshot's name and lower message are assigned to the separate Event120 slots. No runtime trace or game-data modification.
 
-
 ## 2026-12-14 checkpoint — 0x80020814 false producer excluded with exact Resource120 pointer
 
 - Resource-1 `0x800774AC` passes `a2=CTX=G+0x142C` to `0x80020814` at `0x80077544/0x80077548`.
 - `0x80020814` forms the exact child-row pointer as `*(CTX+0x38)+a1*0x40` and stores through it only at `child+0x14` (`0x80020848`). There is no child+0x12 store.
 - Child+0x14 is the CLUT input copied into SPRT packet-record+0x12 by `0x8001E880`; do not confuse that packet offset with the child-row Y displacement at +0x12.
 - Positive writer to Resource120 child+0x12 and SPRT ordering-table/GPU submission consumer remain Open. No game/user assets changed.
-
 
 ## 2026-12-14 renderer checkpoint — Resource120 sprites and row clipping packets enter the GPU OT
 
@@ -10809,7 +10166,6 @@ Once one string exceeds 70 ordinary glyphs, it reuses earlier SPRT record slots.
 
 Do not yet claim the exact screenshot triggers the 70-glyph boundary. Next inspect writers/initializers of the two selected child rows' +0x18/+0x1C clipping rectangles and obtain the exact Russian encoded block count. Runtime frame proof remains unavailable. No executable or user assets changed.
 
-
 ## 2026-12-14 checkpoint — Resource120 child DR_AREA defaults and page offset
 
 - `0x8001942C` sets `CTX+0x12=0x140` and `CTX+0x14=0xF0`.
@@ -10817,7 +10173,6 @@ Do not yet claim the exact screenshot triggers the 70-glyph boundary. Next inspe
 - `0x80031E60` constructs GP0 E3/E4 draw-area commands with inclusive lower-right `(x+w-1,y+h-1)`; `0x8001E880` inserts this packet into the same OT as the child SPRT records.
 - For buffer index 0, `0x8001E880` adds `0xF0` to the area Y origin before building E3/E4. This is a 240-pixel page offset of the clipping area.
 - **Open:** prove whether child+0x12 (added to each SPRT Y) follows the same buffer-page shift; do not assume the clip offset and sprite offset are synchronized. Runtime row offsets are not known.
-
 
 ## 2026-12-14 checkpoint — Resource120 text packet path reaches GPU DMA2; per-child clip area confirmed
 
@@ -10835,7 +10190,6 @@ Do not yet claim the exact screenshot triggers the 70-glyph boundary. Next inspe
 - Separate Event120 slot allocations are disjoint `[0,70)` and `[70,140)`. The 70-entry ring wrap can replace earlier glyphs within one long event object, but this alone cannot prove that a distinct top-name slot is overwritten. Screenshot-to-block/slot mapping remains inferred.
 - Next trace all proven writers of child+0x18/+0x1C and recover the draw-area rectangle values for the visible upper and lower text rows; compare their screen bounds and OT order. In parallel, resolve the selector-dependent packet offset before making exact SPRT claims. Analysis only; no binary or user assets changed.
 
-
 ## 2026-12-14 checkpoint — Resource120 packet list reaches a runtime renderer interface
 
 - `0x80019CE8` calls `0x8001E880(OT+8, G+0x142C)` to update the Resource120 SPRT/DR_AREA packets, then calls `0x80035250(renderer)` after the updater (`0x80019D24–0x80019D48`).
@@ -10843,7 +10197,6 @@ Do not yet claim the exact screenshot triggers the 70-glyph boundary. Next inspe
 - `0x80031690` optionally dispatches the global callback at `0x8006C270` with `(0x8001EBDC, renderer+0x10)` when status byte `0x8006C276>=2`; then loads object pointer `*(0x8006C26C)` and calls its method at object+8 with `(object+0x18, renderer+0x10, 0, 0)`.
 - This confirms the transition from Resource120 packet preparation to the renderer backend interface. The actual method pointer is runtime data; no base-EXE direct store/xref was found for the global object slot. Keep `DrawOTag` / DMA submission semantics Open until that method target is resolved.
 - **Next:** identify the runtime initializer/registration for global `0x8006C26C` and its vtable method +8; in parallel, continue the exact writer audit for child+0x12 page Y-offset. No game/user assets changed.
-
 
 ## 2026-12-14 checkpoint — corrected Event120 vertical scroll step
 
@@ -10853,7 +10206,6 @@ Do not yet claim the exact screenshot triggers the 70-glyph boundary. Next inspe
 - **Confirmed meaning at minimum:** child+0x12 is a per-child screen-Y displacement; this path animates it upward by 2 pixels per update and pauses text parsing during the countdown.
 - **Inferred visual relevance:** all active glyph SPRTs for that child inherit this Y shift. The speaker/name can move upward as the dialogue advances; a separate window/background overlay may cover the shifted upper glyphs. That overlay/OT order is next to prove.
 - **Retraction:** remove any prior wording that says the 0x2029C subtraction source is child+0x0E. The source is event-object+0x0E.
-
 
 ## 2026-12-14 checkpoint — Event120 scroll animation explains the gradual name disappearance
 
@@ -10872,7 +10224,6 @@ The static scroll mechanism is **Confirmed**. The visual explanation is **Inferr
 
 Find the message-panel/background sprite, visible panel bounds, and OT order relative to this scrolling text. No executable or user assets changed.
 
-
 ## 2026-12-14 renderer checkpoint — two SPRT copies, per-buffer selector and screenshot count
 
 ### Confirmed
@@ -10890,7 +10241,6 @@ Manual visible glyph count in the screenshot is approximately 60 (name=6, first 
 
 Trace only proven writes to the actual Resource120 row (CTX+0x38, selected index×0x40) at +0x12. Establish how that Y displacement tracks selector 0x8007019C and the per-page DR_AREA Y origin (+0xF0 for selector 0). Do not reopen 0x800205A8–0x8002077C or previously excluded false candidates. Analysis only; no binary/user assets changed.
 
-
 ## 2026-12-14 checkpoint — Resource120 packet OT is connected to static GPU DMA2 backend
 
 - **MIPS address correction:** references using `lui 0x8006` + signed `-0x3D94/-0x3D90/-0x3D8A` resolve to globals `0x8005C26C/0x8005C270/0x8005C276`, not `0x8006C26C/270/276`.
@@ -10898,7 +10248,6 @@ Trace only proven writes to the actual Resource120 row (CTX+0x38, selected index
 - `0x80031690` invokes method `0x80032F10(callback=0x80032E74, data=renderer+0x10, 0, 0)`. The method maintains a 64-entry queue (`0x8005C39C/0x8005C3A0`, 0x60-byte descriptor stride) and services it through `0x800331C0`.
 - Callback `0x80032E74` configures GP1 at `0x1F801814` with `0x40000002`, DMA2 MADR at `0x1F8010A0` with the OT/list pointer, BCR at `0x1F8010A4` with zero, and CHCR at `0x1F8010A8` with `0x100`.
 - This resolves the static Resource120→OT→backend→DMA2 path. Do not claim a runtime emulator capture; the static instruction chain is sufficient to identify the queue and register programming.
-
 
 ## 2026-12-14 primary cause of speaker-name disappearance — whole text row scroll
 
@@ -10918,7 +10267,6 @@ The 70-packet ring wrap is independent. The supplied screenshot is approximately
 
 Find the dialogue-panel/background SPRT and determine its visible top/bottom bounds and OT order relative to the scrolling child. Confirm whether the shifted name leaves the panel or is covered by later-drawn panel geometry. No binary or user art/font changed.
 
-
 ## 2026-12-14 checkpoint — 320 px wrap / 16 px line pitch prove the fourth-line scroll
 
 - Resource120 initializer callsites pass `a1=0`, `a2=0`. Initializer stores `CTX+0x24=0` (left margin) at `0x80019478`, `CTX+0x26=0x140` (320-pixel right boundary) at `0x800194A8`, and `CTX+0x28=0x10` (16-pixel line pitch) at `0x800194B0`.
@@ -10926,7 +10274,6 @@ Find the dialogue-panel/background SPRT and determine its visible top/bottom bou
 - A long line wrapping across 320 px advances Y by the same 16 px using the `0x8001FE3C` guard. Once the resulting pen+offset crosses threshold, the existing scroll countdown reduces child+0x12 by 2 px eight times (16 px per cycle), and every active SPRT uses that Y offset.
 - **Primary inferred symptom explanation:** the fourth line or a long lower-line wrap triggers scroll. The whole name+dialogue layer moves upward; name baseline goes 19→3→-13 over two scroll cycles and becomes clipped at the top, while new/lower text stays around the threshold. There is no need for a character-by-character erase routine.
 - Evidence is static; no emulator frame capture and no exact Russian ID120 translated bytes available. Exact screenshot slot/line count remains unverified. Continue with OT bucket ordering / identify background rectangle `0x800763E0` only if it can prove an overlay; otherwise keep it separate from the confirmed scroll geometry.
-
 
 ## 2026-12-14 checkpoint — event prefix image asset found; reveal transition excluded
 
@@ -10937,7 +10284,6 @@ Find the dialogue-panel/background SPRT and determine its visible top/bottom bou
 
 ### Next
 Find the actual SPRT using the just-uploaded UV/CLUT and compare its screen position / OT insertion with the Event120 scroll layer. Its semantic role remains Open. Keep excluded 0x800205A8–0x8002077C closed; no binary or user assets changed.
-
 
 ## 2026-12-14 checkpoint — exact displacement sequence for disappearing name
 
@@ -10957,7 +10303,6 @@ Find the actual SPRT using the just-uploaded UV/CLUT and compare its screen posi
 ### Next
 Find the matching SPRT for this actor-prefix image, but keep the message-panel search separate. The primary symptom mechanism remains the confirmed whole-child Event120 scroll: child+0x12 changes by -2px for eight steps and is applied to all active glyph sprites. No binary or user art/font assets modified.
 
-
 ## 2026-12-14 current Event120 patch direction — atomic line removal, not glyph-width changes
 
 - Confirmed OT order: `0x8001E880` inserts each glyph SPRT at `0x8001EA44`, then inserts that child's DR_AREA at `0x8001EAF0`. Helper `0x80033DA0` places each new packet at the OT head, so the child's E3/E4 clip is encountered before its glyph packets.
@@ -10965,33 +10310,6 @@ Find the matching SPRT for this actor-prefix image, but keep the message-panel s
 - Do not change glyph dimensions, font BMP, metrics CSV, or advance. The 70-packet wrap is not the primary explanation for the screenshot's gradual movement.
 - Before implementation, prove that the selected SPRT copy's screen-Y page coordinate matches the DR_AREA +0xF0 page shift and identify a slot-local write site; do not modify the common child allocator globally.
 - Current verified `main` base: `0581feb8ea5872ae0f7d3a4e3b68bfb5ea84d231`. This checkpoint changes documentation only; game/overlay/assets remain untouched.
-
-
-## 2026-12-14 follow-up — atomic scroll parameter locations confirmed, eviction clip still open
-
-- Original EPICA Resource-1 setup uses `0x80092828: addiu s2,zero,2` and `0x80092838: addiu s5,zero,8`; those registers populate both Event120 slots' scroll step and countdown.
-- Proposed values for one whole-line movement are 16 and 1. Original EPICA offsets: `0x4C270` (word `0x24120002`) and `0x4C280` (word `0x24150008`); replacement words would be `0x24120010` and `0x24150001`.
-- This preserves the existing row shift: slot 0 baselines `19,35,51,67 → 3,19,35,51`; slot 1 `180,196,212,228 → 164,180,196,212`.
-- Do not call this complete yet: the current DR_AREA starts at Y=0, so the outgoing row is still inside the full-frame clip. Prove a slot-local top edge at Y=19 / Y=180 or another actual mask before producing the patch. The `0x800205A8–0x8002077C` range remains excluded. No binary/assets changed.
-
-
-## 2026-12-14 next implementation step — Event120 atomic row compaction
-
-- Preserve the original line queue/compaction: row 2 takes row 1's position; row 3 takes row 2's. Do not redesign line placement or add a new clipping rule for this patch.
-- The control values are in raw EPICA Resource-1, not the PS-X EXE. Use `tools/epica/patch_event120_atomic_scroll.py` on the already-built Russian EPICA container.
-- Target changes: Resource-1+`0x26A70`: `0x24120002` → `0x24120010`; Resource-1+`0x26A80`: `0x24150008` → `0x24150001`. The patcher locates resource ID 1 via the directory and writes a separate output file.
-- Four unit tests pass; original EPICA validation found exactly two changed byte positions. Next required check is an in-game/emulator capture of a long dialogue crossing the scroll threshold. Do not alter glyph widths, BMP, CSV or 16px line pitch.
-
-
-## 2026-12-14 — Build BAT organization and Event120 integration handoff
-
-- Existing `tools/windows/*.bat` files have been relocated by reusing their current Git blobs: EPICA-specific entrypoints under `tools/epica`, Japanese text entrypoints under `tools/japanese`. `tools/windows/README_RU.md` was retained as `docs/legacy/README_WINDOWS_WORKFLOW_RU.md`.
-- The `tools/windows` directory is gone. BAT working directories still resolve from `tools/<family>` to repository root.
-- Event120 is integrated into the normal EPICA packer: pass `--event120-atomic-scroll` to `tools/epica/epica_tool.py pack`; verify using `verify-event120-scroll`. The main build BAT and verification BAT now invoke these.
-- Standalone `patch_event120_atomic_scroll.py` was removed; tests now exercise the integrated functions in `epica_tool.py`.
-- Important limitation: current `main` did not contain the reference ZIP's two root BATs or `workflow_two_bat.py`. No archive files were imported, so the exact root-level two-BAT reference structure remains unfinished.
-- No Python test suite result or in-game/emulator result is confirmed yet.
-
 
 ## 2026-12-16 handoff — exact Resource120 70-packet overflow found
 
@@ -11005,7 +10323,6 @@ Find the matching SPRT for this actor-prefix image, but keep the message-panel s
 - No game binary, EXE, seed, font art or metrics was changed. No emulator capture is claimed.
 - **Next action:** inspect all consumers of the 288-record draw pool and the two Event120 allocation callsites; then add a controlled 96-record patch + regression test if no other descriptor sharing constraint is found. Runtime capture remains required for visual confirmation.
 
-
 ## 2026-12-18 handoff — Event120 conditional in-loop glyph flush found
 
 - User-designated reference remains Library ZIP `EsVb_RU_FULL_BUILD_KIT_ID120_SEED_IMPORT_FIXED.zip`; do not use Git main as the build-kit source. The ZIP's normal pack path has no atomic-scroll patch.
@@ -11015,7 +10332,6 @@ Find the matching SPRT for this actor-prefix image, but keep the message-panel s
 - **Open:** whether any of the six records are in state 1 with nonzero entry count during the opening combat message. Do not assert queue overflow or guaranteed drain before tracing the producers/initializers of actor fields `+0x2B8`, `+0x0A`, `+0x0C`, `+0x2CA` and their scene values.
 - Full technical details: `docs/RESOURCE120_GLYPH_PIPELINE_REVIEW_2026-12-18.md`. This supersedes the earlier statement that the Event120 repeat loop has no same-context flush path; it still has no direct EBDC call, but it does have the confirmed indirect wrapper route via `0x80076AFC`.
 - No game binary, overlay, resource, seed, translation, font, BMP or metrics were changed. No patch produced.
-
 
 ## 2026-12-18 handoff — actor text records traced to base-EXE constructors
 
@@ -11027,7 +10343,6 @@ Find the matching SPRT for this actor-prefix image, but keep the message-panel s
 - This confirms an in-loop same-context actor text/flush route but does not yet prove it is responsible for the user's visible-row overwrite.
 - No game files/assets were modified; no patch produced.
 
-
 ## 2026-12-18 handoff — constructor gate write-site audit bounded result
 
 - Added bounded write-site result to `docs/RESOURCE120_GLYPH_PIPELINE_REVIEW_2026-12-18.md`.
@@ -11037,7 +10352,6 @@ Find the matching SPRT for this actor-prefix image, but keep the message-panel s
 - **Open:** indirect/pointer-based, DMA/controller, callback, or other dynamically loaded writes are not excluded. The producer for the high bits gating actor constructors remains unresolved. Do not claim actor state for the opening message yet.
 - No game files/assets modified; no patch produced.
 
-
 ## 2026-12-18 handoff — Resource120 opcode-2 flush ordered after text indices 1–4
 
 - Verified raw original Resource120 scenario 0 and original Resource-1 dispatch table. Scenario 0 offsets `0x48,0x4C,0x50,0x54` are four contiguous `0x0A` text commands selecting indices 1,2,3,4; offset `0x58` is opcode `0x02`.
@@ -11046,7 +10360,6 @@ Find the matching SPRT for this actor-prefix image, but keep the message-panel s
 - Full details: `docs/RESOURCE120_GLYPH_PIPELINE_REVIEW_2026-12-18.md`. The conditional actor-updater flush route remains open and separate.
 - No game files/assets modified; no patch produced.
 
-
 ## 2026-12-18 handoff — all-resource global flag direct-store scan bounded
 
 - Expanded the direct-immediate MIPS scan from EXE + Resource0–3 to all 702 extracted resources from the original EPICA.
@@ -11054,7 +10367,6 @@ Find the matching SPRT for this actor-prefix image, but keep the message-panel s
 - Resource3 `0x80071A84/0x80071A98` remains a temporary mask/restore of `0x80063AA8` around `0x80070DBC`, not a persistent setter.
 - Other instruction-shaped hits in Resource28 and raw resources 505/539/543 lack proven base-register provenance and are not executable/code references; they remain data coincidences, not setters.
 - **Open:** bulk copies/indirect/computed writes, input state, callbacks, and any unclassified executable resource are not excluded. Next inspect startup helper/copy paths at `0x80012C00`, then the scenario interpreter's generic state-write commands. No patch.
-
 
 ## 2026-12-18 handoff — Event120 per-iteration render path corrected
 
@@ -11065,7 +10377,6 @@ Find the matching SPRT for this actor-prefix image, but keep the message-panel s
 - `0x80012D80 → 0x80012E94` also runs per iteration and dispatches a separate four-slot callback list; its registrations still need classification.
 - Technical correction/details: `docs/RESOURCE120_GLYPH_PIPELINE_REVIEW_2026-12-18.md`. No patch.
 
-
 ## 2026-12-18 handoff — dirty-glyph list is flushed on every Event120 render pass
 
 - **Confirmed new chain:** `0x8001E880` registers callback `0x8001EBDC` at `0x8001EB2C) via `0x80012F94`; its delay slot passes flags `a2=0`, and its saved `a1` is the current Event120 CTX `G+0x142C`.
@@ -11075,7 +10386,6 @@ Find the matching SPRT for this actor-prefix image, but keep the message-panel s
 - Therefore return focus to the independent 70-SPRT child ring and exact cursor state across consecutive Resource120 text-index commands; do not patch until complete lifecycle and error-checking is finished.
 - Full details/retraction: `docs/RESOURCE120_GLYPH_PIPELINE_REVIEW_2026-12-18.md`. No game files/assets modified.
 
-
 ## 2026-12-18 handoff — scenario 0 text-record indexing and glyph counts
 
 - Raw Resource120 scenario0 bytes at offsets 0x48, 0x4C, 0x50, 0x54 are 0A 00 01 00, 0A 01 02 00, 0A 00 03 00, 0A 00 04 00; offset 0x58 is opcode 2.
@@ -11083,7 +10393,6 @@ Find the matching SPRT for this actor-prefix image, but keep the message-panel s
 - Reference ZIP seed translation glyph counts: record1 41, record2 82, record3 54, record4 100; total 277 across four commands. User's later four-line record2 variant is 81, distinct from ZIP seed 82.
 - **Open:** which of state records 1–4 map to the two 70-packet child ranges, and whether event+0x12 cursor resets per record or persists/reuses a child ring. Resolver callsite proves each text record stores its own pointer and references a child ID; it does not prove child ownership/cursor policy.
 - The previously excluded helper range 0x800205A8–0x8002077C remains closed. No game files/assets modified; no patch.
-
 
 ## 2026-12-18 handoff — correction: block index 2 is script3 / event-state record5
 
@@ -11094,7 +10403,6 @@ Find the matching SPRT for this actor-prefix image, but keep the message-panel s
 - **Open:** record5 child index (+8), packet cursor (+0x12), and reset policy; helper 0x800205A8 remains excluded. Do not map the tested block to initial child slots0/1 without evidence.
 - No game files/assets modified; no patch.
 
-
 ## 2026-12-18 handoff — event-state index 5 flows from script command to parser
 
 - For Resource120 script3 command at 0xAB (0A 02 05 00), opcode-0x0A handler 0x80092F98 stores byte+2 into interpreter state+0x06 via common continuation 0x80093CA4–0x80093CAC.
@@ -11103,7 +10411,6 @@ Find the matching SPRT for this actor-prefix image, but keep the message-panel s
 - Auxiliary upload helper 0x800775CC receives event index5; it routes any nonzero index to image VRAM X=0x39C / CLUT X=0x3A0, while index0 uses X=0x388 / CLUT X=0x380. This proves two-way auxiliary-image target selection, not shared SPRT child-ring ownership.
 - **Open:** record5+8 child-row assignment and record5+0x12 cursor initialization/persistence still depend on excluded helper 0x800205A8. Do not assume ring sharing from zero/nonzero image routing.
 - Technical details: docs/RESOURCE120_GLYPH_PIPELINE_REVIEW_2026-12-18.md. No patch.
-
 
 ## 2026-12-18 handoff — exact packet cursor rule; record5 capacity not yet proven
 
@@ -11115,7 +10422,6 @@ Find the matching SPRT for this actor-prefix image, but keep the message-panel s
 - **Correction:** do not assume record5 uses capacity70; do not apply 81/82-over-70 arithmetic to the actual test until record5's child ID and child+6 are proven.
 - No patch or game asset modification.
 
-
 ## 2026-12-18 handoff — shared packet-range alias discovered in Event120 setup
 
 - **New confirmed finding:** base EXE 0x800193C0 allocates two auxiliary child rows in CTX=G+0x142C with capacities 4 and 8; child IDs stored at G+0x146C and G+0x146E. Allocator 0x8001FE88 assigns packet base from CTX+0x16 and increments that cursor by capacity, so their fresh-context ranges are [0,4) and [4,12).
@@ -11125,7 +10431,6 @@ Find the matching SPRT for this actor-prefix image, but keep the message-panel s
 - Candidate: the 4+8 auxiliary rows could rewrite the same first 12 SPRT records as the Event120 first row, matching the previously observed missing prefix length. Mark as Inferred only; no patch.
 - Full technical details: docs/RESOURCE120_GLYPH_PIPELINE_REVIEW_2026-12-18.md. No game assets changed.
 
-
 ## 2026-12-18 handoff — auxiliary row0 keeps four active packets during Event120
 
 - Static string at Resource-1 VA 0x8007C134 is bytes 46 1A A3 A6 44 1A A3 A6 22 00. Parser 0x8001F1CC skips ASCII/control bytes but turns each A3/A6 into one glyph; count=4. Event120 setup 0x80081904 parses it into child G+0x146C, whose capacity from 0x193C0 is4; generic wrapper stores active count4.
@@ -11133,7 +10438,6 @@ Find the matching SPRT for this actor-prefix image, but keep the message-panel s
 - Renderer 0x8001E880 traverses active rows descending by outer slot; in the fresh allocation sequence, the auxiliary row G+0x146C is processed after Event120 first row and rewrites XY in packet records0–3.
 - **Inferred:** if event record5 maps to the Event120 first child row base0, its first four message glyph packets are relocated to the auxiliary row coordinates during the same refresh. This is a candidate for prefix loss, but does not explain 11/12 glyphs alone.
 - **Open:** record5+8 child-row ID remains unresolved outside excluded helper range. No patch.
-
 
 ## 2026-12-18 handoff — duplicate OT packet insertion raises a cycle consistency check
 
@@ -11152,7 +10456,6 @@ Find the matching SPRT for this actor-prefix image, but keep the message-panel s
 - **Retract:** prior record5, “auxiliary first four overwrite Event120 first four”, “12-record alias”, and conditional OT-cycle explanations based on duplicate auxiliary packet addresses. The four aux glyphs remain at records250–253, outside Event120's first row.
 - **Open:** excluded helper 0x800205A8 may rebind record0+8 and/or initialize record0+12 after each block selection; do not open its implementation. If record0 remains on the 70-capacity row and cursor resets to base, the 81-glyph four-line test wraps 11 glyphs; both conditions still require evidence.
 - Full address-level correction: docs/RESOURCE120_GLYPH_PIPELINE_REVIEW_2026-12-18.md. No patch or game-file changes.
-
 
 ## 2026-12-18 handoff — independent confirmation of packet-index visited guard
 
@@ -11211,7 +10514,6 @@ Find the matching SPRT for this actor-prefix image, but keep the message-panel s
 - In the 81-glyph four-line test, 70-ring overwrite touches current-message ordinals0–10 (speaker prefix), not ordinals19–40 (next dialogue row). Thus ring arithmetic alone does not explain erasure in the first still-visible dialogue row after speaker clipping. Keep that symptom Open; do not declare ring the complete root cause.
 - Full details: docs/RESOURCE120_GLYPH_PIPELINE_REVIEW_2026-12-18.md. No patch.
 
-
 ## 2026-12-18 handoff — original CP932 parser confirms 81 glyph calls
 
 - Re-ran exact Library-ZIP encoder in a temporary directory and then checked the original EXE parser `0x8001F1CC`.
@@ -11219,7 +10521,6 @@ Find the matching SPRT for this actor-prefix image, but keep the message-panel s
 - Original MIPS routes: CP932 pair path calls `0x8001EDF4` at `0x8001F294); ASCII digit lookup calls it at `0x8001F300); literal ASCII space `0x20` uses pen advance at `0x8001F368–0x8001F380); LF updates X/Y at `0x8001F34C–0x8001F364); CR is non-glyph control. User's patched stream has no literal 0x20 bytes.
 - Four lines contain 19/22/14/26 glyph packets. If selected row capacity70, wrap replaces packet ordinals0–10 (speaker prefix), not visible dialogue-row ordinals19–40. The user's visible-dialogue-row loss remains Open and is not explained by ring arithmetic alone.
 - Full details in `docs/RESOURCE120_GLYPH_PIPELINE_REVIEW_2026-12-18.md`. No patch or game file changes.
-
 
 ## 2026-12-18 handoff — critical signed-ADDIU descriptor address correction
 
@@ -11300,7 +10601,6 @@ Find the matching SPRT for this actor-prefix image, but keep the message-panel s
 - This is a bounded exclusion only; an external alias writer is not globally excluded. User's visible-row loss remains Open.
 - Details in docs/RESOURCE120_GLYPH_PIPELINE_REVIEW_2026-12-18.md. No patch.
 
-
 ## 2026-12-19 handoff — block2 child preserved; auxiliary rows inactive
 
 - Current verified main before this checkpoint: 41534bb84fb264946ee4804b227c4ef493aa8d83.
@@ -11313,7 +10613,6 @@ Find the matching SPRT for this actor-prefix image, but keep the message-panel s
 - Auxiliary packet ranges remain [250,254) and [254,262), disjoint from Event120 [0,140); neither auxiliary row submits active glyph packets in this event.
 - The 81-glyph four-line text can wrap the 70-record event row and reuse indices0–10, but this does not explain the start of the first dialogue line. Visible-row erasure remains Open.
 - No game files/assets were modified; this is a documentation-only checkpoint. Continue with scroll threshold, DR_AREA/clip and child screen-XY transition. No patch.
-
 
 ## 2026-12-19 handoff — 82-glyph seed matches exact 12-character prefix overwrite
 
@@ -11328,7 +10627,6 @@ Find the matching SPRT for this actor-prefix image, but keep the message-panel s
 - No game code, EXE, Resource1/120, translation, font, texture, atlas, or kit was changed.
 - Next: use the exact translation variant actually loaded in the reported run (archived three-line 82 vs custom four-line 81) as the discriminant; if another variant is used, recount its glyph tokens/line origins before attributing the result. No patch.
 
-
 ## 2026-12-19 handoff — proportional Russian rows make the ring overwrite the second visible row
 
 - User clarification: the actual test used three explicit line breaks = four screen rows; do not use the archived 3-line seed or the earlier short 81-token four-line example as the actual test string.
@@ -11339,7 +10637,6 @@ Find the matching SPRT for this actor-prefix image, but keep the message-panel s
 - Example only: row lengths19/40/40/40 => glyph90 (row3 glyph31) overwrites row2 glyph1; glyph99 has erased row2 first10; row4 erases the rest around its 30th glyph.
 - **Conclusion:** ring overflow now explains the user's described second-row prefix loss under the reported three-break/full-width Russian condition. Prior 81-token sample was not representative. Exact per-line counts remain estimated because the actual tested string is not in the reference Library ZIP.
 - No EXE, EPICA, overlay, Resource120, translation, font, atlas, or tools modified. Documentation only; no patch.
-
 
 ## 2026-12-19 handoff — original scroll gate and atomic Resource-1 variant independently verified
 
@@ -11356,7 +10653,6 @@ Find the matching SPRT for this actor-prefix image, but keep the message-panel s
 - No game code, EXE, EPICA, Resource120, translation, font, atlas, texture, or build-kit file changed. Documentation only.
 - **Next:** reconstruct the Event120 repeat order around text tick 0x80093CE4, renderer refresh 0x8001E880, one-shot atlas flush, and backend submit, then determine whether packet rewrites become visible in the same iteration or only after the next SPRT refresh. Continue read-only; no patch.
 
-
 ## 2026-12-19 handoff — SPRT refresh precedes the Event120 text tick
 
 - Verified main before this handoff update: f6215edf172d8d1f61d2a72a8afeeb0080454cf6. The original-scroll/atomic-resource distinction and the new render-before-parse note are present in main.
@@ -11368,7 +10664,6 @@ Find the matching SPRT for this actor-prefix image, but keep the message-panel s
 - **Still open:** exact four-row text/per-row glyph counts, precise runtime EPICA identity, and whether the user's run selected the normal or multi-pass text branch.
 - No game files/assets/code changed; docs only.
 - **Next:** finish tracing whether the 0x80076AFC actor updater, after the text tick, can append additional fragments or flush glyph-upload ranges in the same loop; then bound the actual per-iteration producer count and explain how many packet replacements can become visible on the next refresh.
-
 
 ## 2026-12-19 handoff — actor text packet ranges are separate from Event120 dialogue row
 
@@ -11384,7 +10679,6 @@ Find the matching SPRT for this actor-prefix image, but keep the message-panel s
 - No game files/assets/code changed; docs only.
 - **Next:** inspect text tick state/fast-mode selector and exact per-call parse count in 0x80093CE4, then compute how the four-row user's line-token distribution maps to ring slots across the renderer cadence. Keep the actual test string unknown and preserve the estimated 39–43 glyphs/row bound.
 
-
 ## 2026-12-19 handoff — exact Resource120 state-3 parser cadence mapped
 
 - Technical checkpoint e1225d0da421470e9b4c3a6366522829998023fe records the re-disassembly; Research Status checkpoint a0d1282e80ab0d49b47dde774abab5587cf08a63 is also committed.
@@ -11397,7 +10691,6 @@ Find the matching SPRT for this actor-prefix image, but keep the message-panel s
 - No game files/assets/code changed; docs only.
 - **Next:** continue tracing the global word 0x80063AA8 writer/initialization and map whether bit0x40 can be active during the user's test; do not infer a key or text-speed meaning from the mask alone.
 
-
 ## Correction — startup initializes the state-3 multi-pass flag word to zero
 
 - Technical correction commit: 39de51802c0bd9fc5f8770329f78c9c98ab26292. Research-status correction: 39f5d58eb651f8ab7d9e2d2ac0890e7d59be36ed.
@@ -11407,7 +10700,6 @@ Find the matching SPRT for this actor-prefix image, but keep the message-panel s
 - Helpers 0x80016DFC/0x80016E1C use a mask table, but their callers and source pointer are not yet linked to 0x80063AA8.
 - No game files/assets/code changed; docs only.
 - **Next:** trace callers of 0x80016DFC and 0x80016E1C, especially the address passed in a0 and numeric argument passed in a1; also inspect the structured table at0x80053590 and the descriptor/source object that reaches those helpers. Determine whether it is generic flag handling or an input-state path before claiming any relationship to 0x80063AA8.
-
 
 ## Correction — the state-3 four-pass path is triggered by holding Cross/X
 
@@ -11420,7 +10712,6 @@ Find the matching SPRT for this actor-prefix image, but keep the message-panel s
 - This identifies the user's control input behind the faster text cadence, without assuming the exact test run held it. The user has not yet stated which button condition was used in the screenshot run.
 - No game files/assets/code changed; docs only.
 - **Next:** quantify parser fragment sizes per pass and how many glyph packets are written when Cross is held. Inspect the 0x800201D4 normalizer stopping rules (single custom marker pair per call) and the fast-loop return contract, then calculate replacement rate per renderer refresh for Cross released vs held. Continue read-only.
-
 
 ## 2026-12-19 handoff — per-pass glyph count and Cross fast-mode cadence closed
 
@@ -11435,7 +10726,6 @@ Find the matching SPRT for this actor-prefix image, but keep the message-panel s
 - No game files/assets/code changed; docs only.
 - **Next:** quantify line-length uncertainty using the actual 88 metrics and a few representative Russian word distributions, then keep the ring overwrite calculation parametric until the tested text is available. If no exact source text is present, do not claim exact lost-letter count. Continue read-only.
 
-
 ## 2026-12-19 handoff — Russian row-width estimate refined from every saved seed
 
 - Technical checkpoint 8c93f87a9c4ca4c33fde927a53b8eac55b738b45 records the actual corpus metrics; Research Status checkpoint 911f0862209b4a58950090affc35dc217fa31684 records the summary.
@@ -11449,7 +10739,6 @@ Find the matching SPRT for this actor-prefix image, but keep the message-panel s
 - No game files/assets/code changed; docs only.
 - **Next:** verify the complete docs checkpoint at main, then inspect the scroll/clip and child text pen fields to check whether a clip-boundary transition independently contributes to the same visible-row symptom. Do not mix this with the already-confirmed ring reuse mechanism or assert clip helper internals beyond disassembled stores.
 
-
 ## 2026-12-19 handoff — LF pen step and stationary clip do not explain selective row2 prefix loss
 
 - Technical checkpoint 48e1a3fe5bfece6507cda8998d51ce7e33a9f048 records the parser/renderer proof; Research Status checkpoint edc03392d117c5e02b641fb49fde36ad7e20df23 records the result.
@@ -11460,7 +10749,6 @@ Find the matching SPRT for this actor-prefix image, but keep the message-panel s
 - Combined row timeline: Y=19/35/51/67; with L2/L3=40–42 the first row2 slot is reused at row3 glyph29–31, 10–14 leading row2 slots are replaced by end row3, row4 begins atY67, scrolls row2 toY19, and replaces the remainder by about row4 glyph28–30.
 - No game files/assets/code changed; docs only.
 - **Next:** inspect active child row ordering and OT insertion order for the selected dialogue row, ensuring no per-child mask/copy/active-count interaction can suppress or duplicate slot updates. Respect the 0x8002077C helper boundary; no patch.
-
 
 ## 2026-12-19 handoff — active-child map and OT prepend semantics checked
 
@@ -11473,7 +10761,6 @@ Find the matching SPRT for this actor-prefix image, but keep the message-panel s
 - No game files/assets/code changed; docs only.
 - **Next:** inspect event record cursor and parser fragment progression around all four explicit rows, to determine whether CR/LF boundaries create any hidden reset or skip that changes the predicted global glyph ordinal. Use original byte sequence/encoder behavior only where actual input exists; retain ring arithmetic as a parameterized formula otherwise.
 
-
 ## 2026-12-19 handoff — CR/LF packet-cursor continuity confirmed; row2 loss timeline refined
 
 - Technical checkpoint 4d54151cb59636dc2c5508ae96268bb66f36b671 records the original parser/cursor instructions and ordinal matrix; Research Status checkpoint 5d8f7d5654840a416a75e8c0bbe699309b89ad9e records the conclusion.
@@ -11485,7 +10772,6 @@ Find the matching SPRT for this actor-prefix image, but keep the message-panel s
 - The exact four-row text remains absent from Library seed files; L1=19 is conditional on the speaker text matching the archived index2 line.
 - No game files/assets/code changed; docs only.
 - **Next:** review all known corrections for any stale contradictory conclusions in HANDOFF/RESEARCH_STATUS/technical note; verify latest main. Keep historical retractions explicit rather than rewriting the research trail. Then close only what evidence supports; no binary patch.
-
 
 ## Current handoff — Resource120 row2 loss diagnosis and evidence boundary (2026-12-19)
 
@@ -11529,7 +10815,6 @@ No game code, executable, overlay, EPICA, Resource120, translation, font, textur
 - No game files/assets/code changed; docs only.
 - **Next:** verify all three docs contain this latest conclusion and main points to the handoff commit; then provide the result. No more reverse work is justified without exact runtime text/capture or a new evidence source.
 
-
 ## 2026-12-19 handoff — saved screenshots are not the user's four-row test
 
 - Technical screenshot checkpoint 99b44f09d001cf591b78af4e3d553b3bb4ac2b8e and Research Status checkpoint 975876c095f3e9097a786b2d1e3ba5431868485c record the visual inventory.
@@ -11539,7 +10824,6 @@ No game code, executable, overlay, EPICA, Resource120, translation, font, textur
 - Therefore exact L1/L2/L3/L4 counts are still unavailable; do not infer them from the old three-row image. Keep the 40–42 full-row estimate as corpus-based only and use the exact parametric ring formulas.
 - No game files/assets/code changed; docs only.
 - **Current stopping condition:** static path is now closed from parser cursor → draw record → atlas tile → next renderer refresh. More exact numerical progress requires the actual four-row text or a runtime screenshot/capture of that specific test. Without that input there is no further responsible static fact to add; retain the consolidated diagnosis and do not patch anything.
-
 
 ## 2026-12-19 — Native port project bootstrap created
 
@@ -11562,7 +10846,6 @@ No game code, executable, overlay, EPICA, Resource120, translation, font, textur
 - Updated tools/port/generate_seeds.py to validate the paired SYSTEM.CNF BOOT/STACK and record both EXE and boot stack values in its generated seed-file header. Added 4 tests for EXE s_addr/s_size, CNF parsing, first-duplicate-key precedence, and reference CNF validation; all 7 seed-generator tests pass.
 - Next: trace the BIOS Exec register setup / initial CPU state in the pinned framework and compare the startup SP with 0x801FFF00; then continue into the EPICA overlay loader and runtime capture.
 
-
 ## 2026-12-19 — BootEntry stack override and InitHeap call proved
 
 - Independently decoded original EXE bytes at 0x80042D24. BIOS enters with SYSTEM.CNF STACK=0x801FFF00, but BootEntry immediately computes and installs $sp=0x801FFFF8 from RAM-size constant 0x00200000 minus 8, OR KSEG0.
@@ -11572,7 +10855,6 @@ No game code, executable, overlay, EPICA, Resource120, translation, font, textur
 - After InitHeap and RA restore, BootEntry calls 0x80012B14. That routine has a 32-byte frame and 18 ordered direct call targets recorded in docs/BOOT_SP_TRACE_2026-12-19.md. No speculative function names are assigned to those targets yet.
 - **Inferred:** excluding the top 0x8000 bytes from the heap is consistent with a reserved stack/system area; validate its consumers before asserting the purpose.
 - Next: reverse 0x80012B14 and its callees, then trace the first EPICA load and overlay-window boundary.
-
 
 ## 2026-12-19 — Boot callback queues and stack-pattern fill decoded
 
@@ -11584,7 +10866,6 @@ No game code, executable, overlay, EPICA, Resource120, translation, font, textur
 - 0x800422C4, reached through the method table, resets I_MASK, acknowledges I_STAT and writes 0x33333333 to DPCR; it also populates method-table slot +0x14 with a callback pump pointer. The method table's higher-level subsystem name remains Open.
 - Next: find all registrations/consumers for both callback queues and all later readers of SNEO, then follow the first EPICA resource load.
 
-
 ## 2026-12-19 — Queue B linked to deferred glyph upload
 
 - Corrected 0x80012E94's label: it is a generic four-record queue dispatcher whose table base is supplied in A0. Queue A=0x800639E0 and Queue B=0x80063A10.
@@ -11592,7 +10873,6 @@ No game code, executable, overlay, EPICA, Resource120, translation, font, textur
 - Confirmed 0x80012D80 calls the generic dispatcher with A0=0x80063A10 on its gated path. It has 17 direct JAL call sites in the main EXE; multiple call sites immediately follow 0x8001E880 (RefreshTextChildSprites), including 0x80019D3C, 0x8002A22C, 0x8002A9E0, 0x8002B540, 0x8002B5CC, 0x8002D588, 0x8002DBD8, 0x8002DCC0, 0x8002E24C, 0x8002EB2C and 0x8002EC30.
 - Confirmed two persistent Queue-A registrations from 0x80014404 and 0x800144C0: callback 0x80013F88, argument zero, A2=1 -> state 3. The callback's semantic role remains Open.
 - Next: reverse Queue-A callback 0x80013F88 and the Queue-B pump gate/state at 0x80063ABC, then trace how the glyph callback argument is produced by the 0x8001EB2C caller.
-
 
 ## 2026-12-19 — Glyph upload run-list producer decoded
 
@@ -11603,7 +10883,6 @@ No game code, executable, overlay, EPICA, Resource120, translation, font, textur
 - Confirmed 0x8001EDF4 produces an 84-byte glyph tile and a 44-byte child record; source and child cursors advance by 84 and 44 bytes respectively.
 - Confirmed the upload callback uses 3 VRAM words (=12 pixels) width and 14 rows per glyph, exactly 84 bytes at 4 bpp. Runs are split at the 18-slot atlas-row boundary before calling LoadImage (0x80031348).
 - Next: trace which custom text controls create distinct run pairs, and reverse callback 0x80013F88 plus the Queue-B gate at 0x80063ABC.
-
 
 ## 2026-12-19 — Correction: dispatcher/pump addresses rechecked against raw instructions
 
@@ -11616,7 +10895,6 @@ No game code, executable, overlay, EPICA, Resource120, translation, font, textur
 - Queue registration facts remain intact: 0x8001EB2C registers UploadGlyphAtlasRanges (0x8001EBDC) into Queue B with a descriptor argument and state 1. The dispatcher caller/path remains **Open**; a static scan found no direct JAL, jump, branch or in-image materialized address to 0x80012EC0.
 - Next: trace the indirect method-table at 0x80062E84/0x80062EA4 and IRQ/backend call paths, then find the actual caller of 0x80012EC0 before claiming the glyph callback is drained.
 
-
 ## 2026-12-19 — Restored correct callback dispatcher and queue pumps after raw-base recheck
 
 - **Correction to 6abae46:** that commit's disassembly conclusions were wrong because the local instruction reader had used a shadowed RAM base and read shifted file offsets. Repeated the decode with EXE load base explicitly reset to 0x80010000.
@@ -11628,7 +10906,6 @@ No game code, executable, overlay, EPICA, Resource120, translation, font, textur
 - Confirmed the second-level eight-slot registry: 0x800428C0 clears 0x80062EC4 and returns setter 0x80042984; 0x800422C4 installs that setter in object method slot +0x14; 0x800421C0 registers callback 0x80013AE4 at slot 4; 0x80042918 walks eight registry entries. The top-level IRQ/event invoking 0x80061E20[0] remains open.
 - Next: trace the BIOS/IRQ source that invokes top-level callback table 0x80061E20, then reverse persistent Queue-A state switch 0x80013F88. Continue with the first EPICA load once callback timing/ownership is documented.
 
-
 ## 2026-12-19 — BIOS priority-1 interrupt chain recovered
 
 - Confirmed raw C-vector thunks: 0x8002FF70 = C0:02 SysEnqIntRP; 0x8002FF80 = C0:03 SysDeqIntRP; 0x80042120 = C0:0A ChangeClearRCnt.
@@ -11638,7 +10915,6 @@ No game code, executable, overlay, EPICA, Resource120, translation, font, textur
 - The eight-slot object callback registrar at 0x8004256C calls C0:0A ChangeClearRCnt for specific callback indices: index0→timer3 (plus B0:5B ChangeClearPAD), index4→timer0, index5→timer1, index6→timer2. This ties the eight-slot callback table to PAD/root-counter interrupt-clear policy.
 - **Open:** the BIOS priority-chain order/contract for handler pointers 0x8003FE64/0x8003FECC, exact interrupt source invoking them, and re-install/re-enable timing after Queue B teardown.
 - Next: trace the exact BIOS handler-pair contract and locate all reinsertion paths for node 0x80066730; then map interrupt sources to the 0x80061E20 callback-table indices.
-
 
 ## 2026-12-19 — Corrected BIOS node order and separated VBlank callback fanout from Queue A/B
 
@@ -11650,7 +10926,6 @@ No game code, executable, overlay, EPICA, Resource120, translation, font, textur
 - **Open:** the base EXE has no separate direct reader of top-level table 0x80061E20 after its setter, so the exact BIOS/interrupt/overlay caller that invokes slot0 and fanout 0x80042918 remains unproven. Registration and VBlank association are confirmed; do not state the final ISR call chain yet.
 - Next: trace external/BIOS callback invocation for 0x80061E20[0], inspect the two priority-chain handler bodies (0x8003FECC first, 0x8003FE64 conditional second), and map the dynamic users of root-counter slots 4–6.
 
-
 ## 2026-12-19 — Fixed-base EPICA code overlays made reproducible
 
 - Verified EPICA.BIN directory: 768 little-endian {offset,size} slots, 702 nonzero payloads, one zero-size terminal entry (ID702 at 0x02BFC000), 65 empty slots. All nonzero payload ranges are in-bounds and non-overlapping.
@@ -11659,7 +10934,6 @@ No game code, executable, overlay, EPICA, Resource120, translation, font, textur
 - Aligned-word JAL census (candidate inventory, not reachability proof): Resource0 1,613 JAL / 312 unique targets / 404 intra-image / 1,189 boot-EXE / 20 other; Resource1 1,993 / 319 / 715 / 1,258 / 20; Resource2 757 / 183 / 94 / 483 / 180; Resource3 1,254 / 247 / 399 / 849 / 6.
 - Confirmed seven direct overlay calls to main-EXE selector 0x800212D0: five in Resource1 (+0x03EAC, +0x18248, +0x18304, +0x19BDC, +0x19D28) and two in Resource3 (+0x09BE4, +0x0F1AC). Resource3 +0x09BE4 passes A0=lh(0x94(sp)), A1=0 after an alternate setup/wait path; the other six pass A1=1. Exact per-site instruction context is recorded in docs/EPICA_OVERLAY_INPUTS_2026-12-19.md.
 - Next: reconstruct each overlay's callable entry roots from loader descriptors and same-image JAL evidence, then feed only identity-scoped roots into PSXRecomp overlay compilation. Keep same-base variants separate; unresolved code remains eligible for runtime capture/interpreter fallback.
-
 
 ## 2026-12-19 — EPICA resource-index loader and per-image Recompiler inputs recovered
 
@@ -11672,7 +10946,6 @@ No game code, executable, overlay, EPICA, Resource120, translation, font, textur
 - Real-input local run validated 21 wrapper calls and wrote 17 seeds (ID0=6, ID1=2, ID2=2, ID3=7). All 11 port-tool tests pass.
 - Open: run PSXRecomp --overlay code generation for each wrapper after framework build, then integrate the image-specific outputs with resource-ID-aware runtime dispatch. Actual compiler generation is not yet run; this container cannot clone/build the pinned framework. Keep runtime overlay cache/interpreter fallback enabled.
 
-
 ## 2026-12-19 — Dynamic-looking overlay loader call proven to be Resource 0
 
 - Disassembled caller 0x800275A4 around wrapper JAL 0x800275F4. At 0x800275BC it executes addu s6,zero,zero, and at 0x800275C8 it copies s6 into a0; the loader call therefore passes index 0, not an inherited dynamic argument.
@@ -11680,7 +10953,6 @@ No game code, executable, overlay, EPICA, Resource120, translation, font, textur
 - Reclassified 0x800275F4 as explicit ID0, added both A0-provenance instructions to the analyzer's reference signature, and added the four post-load overlay calls to the root provenance list.
 - All 21 direct loader-wrapper callsites now have statically proven IDs: ID0=9, ID1=2, ID2=3, ID3=7. No direct wrapper site remains unassigned. The unique seed total remains 17: ID0=6, ID1=2 (one candidate), ID2=2, ID3=7.
 - Added a test that asserts the 0x800275F4 resource ID is 0 and its post-load roots retain the loader-call provenance. Local port-tool suite: 11 tests pass; the real Japanese EXE/EPICA run also passes.
-
 
 ## 2026-12-19 — EPICA overlays connected to PSXRecomp static variant compilation
 
@@ -11692,7 +10964,6 @@ No game code, executable, overlay, EPICA, Resource120, translation, font, textur
 - Updated root CMakeLists.txt to link generated/overlays/overlays_static.c through PSXRecomp's GAME_OVERLAY_STATIC_C hook; added the exact manual static compile command and input-generation workflow to docs/EPICA_OVERLAY_LOAD_ROOTS_2026-12-19.md.
 - Not run: actual static code generation and final executable link. This environment still has no initialized/built pinned PSXRecomp submodule or psxrecomp-game binary. game.toml retains overlay cache/interpreter fallback until the static compile and runtime are verified.
 
-
 ## 2026-12-19 — Static overlay compiler contract verified; build still blocked
 
 - Inspected the project adapter, root CMake hook, pinned PSXRecomp compiler source and runtime dispatch implementation.
@@ -11703,7 +10974,6 @@ No game code, executable, overlay, EPICA, Resource120, translation, font, textur
 - **Not claimed:** no static C was generated from these four captures, no final `.exe` was linked, and no in-game dispatch has been verified. Keep `runtime.overlay_cache = true` and interpreter fallback enabled.
 - Next executable step: on a network-enabled build host, initialize submodules recursively and verify the checked-out PSXRecomp SHA is exactly `b55dd44151ba76cc5c2d8ba8ee32cec34e527300`; build `psxrecomp-game`; generate the four captures; run the documented `--static` command; run a four-variant same-PC CRC-selection harness against the actual generated dispatcher; then configure/build the root CMake target and verify the resulting executable.
 
-
 ## 2026-12-19 — Fixed analyzer/adapter manifest size-field mismatch
 
 - Reproduced the exact integration failure with the tracked analyzer manifest schema: `analyze_epica_overlay_loads.py` writes `stored_payload_size`; the capture adapter previously accepted only `size` and stopped with `resource 0: manifest size mismatch`.
@@ -11712,7 +10982,6 @@ No game code, executable, overlay, EPICA, Resource120, translation, font, textur
 - Executed the tracked analyzer and patched tracked adapter locally against the original extracted EPICA inputs. Analyzer validated all 21 loader-wrapper calls and wrote 17 roots. Adapter produced four v3 captures with root counts `[6, 2, 2, 7]`; `--exclude-candidates` produced `[6, 1, 2, 7]`. All four capture payloads round-trip byte-exactly to the four extracted files; runtime-observation fields remain absent.
 - Local adapter regression tests: 7/7 PASS.
 - Native `compile_overlays.py --static` and final executable link remain blocked by the unavailable pinned PSXRecomp checkout/build in this environment.
-
 
 ## 2026-12-19 — Four EPICA overlays and main EXE generated; runtime link remains open
 
@@ -11727,7 +10996,6 @@ No game code, executable, overlay, EPICA, Resource120, translation, font, textur
 - Remaining: no root runtime configure/link, no executable, and no actual game boot. Current local compiler artifact includes runtime headers but not the full runtime source tree; SDL3/OpenGL/Vulkan development files are also absent. The Library archive contains loose extracted game files, not a full CUE/BIN disc image.
 - Next: complete runtime source/dependency setup and obtain a supported full disc CUE/BIN; root CMake configure/build; validate runtime's real page-watch/CRC selection across all four image variants in a live boot.
 
-
 ## 2026-12-19 — Static overlay live-RAM validation source checkpoint
 
 - Resumed from verified `main` `3c9b7046c1bdf7e77b7d6eb1861324d35634fd07`; read the handoff, research status and overlay-load-root document before continuing.
@@ -11739,7 +11007,6 @@ No game code, executable, overlay, EPICA, Resource120, translation, font, textur
 - Additional raw-byte cross-check: Python `zlib.crc32` over Resource 2 payload offset `0xAFC` / length `0x144` equals `0x659EB669`; Resource 1 offset `0xBA8` / length `0x88` equals `0xCD4E8C61`. Both agree with the generated function-range table at shared PC `0x8006C9D0`.
 - The source-verification checkpoint above is on `main` at verified commit `92f1a37e8b264f3ac0f13b28ef70cf913b3db37d`.
 
-
 ## 2026-12-19 — Live-RAM CRC gate and same-PC switch harness
 
 - Verified prior `main` head `f22c97a9659fd50c2ac16a9262f25cf07a8b8760` before editing.
@@ -11747,7 +11014,6 @@ No game code, executable, overlay, EPICA, Resource120, translation, font, textur
 - Verified at guest PC `0x8006C9D0`: Resource 2 selected while resident, then Resource 1 after image replacement + watched-page generation bump, then Resource 2 again after the second replacement + bump. The matcher also rejects an unknown CRC, invalid retail 2 MiB range and count >4096. Reproduced under GCC -O2 and GCC ASan/UBSan. Exact counts and source references are in `docs/EPICA_OVERLAY_LOAD_ROOTS_2026-12-19.md`.
 - Evidence level: source contract **confirmed**; generated same-PC dispatcher **tested with function stubs**; direct-transcription CRC/pagegen harness **passed**. Still **not** a full runtime link, actual emulator RAM-write/DMA execution test, native body execution test or boot.
 - **Next action:** trace real pinned runtime RAM-write entrypoints including bulk DMA destinations, and prove how they reach the watched-page notification. Then resume full runtime integration prerequisites. `game.toml` must retain `runtime.overlay_cache = true`.
-
 
 ## 2026-12-19 — DMA page-generation invalidation checkpoint
 
@@ -11757,14 +11023,12 @@ No game code, executable, overlay, EPICA, Resource120, translation, font, textur
 - Evidence saved in `docs/EPICA_OVERLAY_LOAD_ROOTS_2026-12-19.md`. This closes the identified DMA word-write route only.
 - **Next:** audit each raw RAM writer listed in pinned `runtime/tests/test_raw_ram_writers.py` and determine whether it invalidates static overlay page generations (or is restricted to non-overlay ranges / boot time). Especially check full-state/render-pass restores, overlay shadow copies, text translation patching and cosim injection. Do not equate the kernel-bless notification with overlay page-generation invalidation.
 
-
 ## 2026-12-19 — Savestate RAM restore invalidation confirmed
 
 - The pinned `boot_state.c` RAM section is copied by `memcpy` and followed by `overlay_watch_invalidate_after_ram_restore()` at the final state-restore boundary.
 - The invalidator increments every overlay page generation and calls `overlay_loader_resync_validation_after_restore`; that routine clears the AOT static-match cache and its victim array as well as invalidating dynamic candidates.
 - This closes the whole-savestate RAM restore case. `psx_kernel_bless_note_range` alone is not equivalent: it maintains kernel-bless state only.
 - **Next:** classify the remaining listed raw RAM writers individually; focus on the CoSim byte injection and the render-pass / overlay shadow rollback copies.
-
 
 ## 2026-12-19 — Rematch cache lifecycle defect confirmed
 
@@ -11824,7 +11088,6 @@ No game code, executable, overlay, EPICA, Resource120, translation, font, textur
 - CoSim requires the same public observer explicitly before XOR because `psx_write_byte` would take the active-pass bypass. Boot reset must clear the static matcher cache separately.
 - **Next:** create a reproducible worktree patch against the pinned external source, update the existing tests (`static_match_cache_test`, `test_render_pass_guards.py`, CoSim raw-write policy) and run them before moving the submodule. Keep current runtime fallback.
 
-
 ## 2026-12-19 — Pinned runtime overlay-validation patch checkpoint
 
 - Resumed from verified `main` `cf674c79aaed53aac5c3a689eecc61786eb2d759`; read current handoff/status and overlay-load-root report.
@@ -11834,7 +11097,6 @@ No game code, executable, overlay, EPICA, Resource120, translation, font, textur
 - Verified patch application to a fresh extraction of the same pin with `git apply --check`, then `git apply`; `git diff --check` passed.
 - **Limit:** local source export and focused tests only. Not a full PSXRecomp repository build, root runtime CMake link, executable boot or in-game run. Patch has not been merged upstream or applied to EsVb's submodule. Pin remains unchanged; interpreter fallback stays enabled.
 - **Next action:** acquire/use a complete checkout of the exact pinned PSXRecomp revision plus its declared dependencies and run the complete root runtime CMake configure/build/link for the patched source. If that passes, publish the patch in a dedicated external branch and update the EsVb submodule pin as a separate reviewable step.
-
 
 ## 2026-12-19 — Complete pinned runtime validation checkpoint
 
@@ -11846,7 +11108,6 @@ No game code, executable, overlay, EPICA, Resource120, translation, font, textur
 - Temporary carrier/workflow lives only on `temp-overlay-validation-ci-20261219`; no workflow/patch carrier was added to EsVb `main`. EsVb submodule still pins `b55dd441...`; no upstream code was changed. Runtime fallback remains enabled.
 - **Next action:** open a dedicated change against PSXRecomp at the exact pin using the verified patch, if upstream write permission is available. Do not update EsVb's submodule pointer on this step. After an upstream reviewable commit exists, update pin separately and compile/link the EsVb-generated game code, then boot from a full CUE/BIN.
 
-
 ## 2026-12-19 — Patch archived; upstream publication blocked by repository permission
 
 - Re-verified main before archival at `9af5cf59f2bb18675b63865990b3584c37592d87`.
@@ -11855,7 +11116,6 @@ No game code, executable, overlay, EPICA, Resource120, translation, font, textur
 - The connected GitHub account has pull permission but `push=false` on upstream `RetroPortingToolKit/psxrecomp`. No upstream branch or PR was created. To proceed with publication, a writable fork/remote must be connected or permission must be granted.
 - EsVb submodule pin remains unchanged; no game-generated code, original assets or runtime executable are in the archive. Interpreter fallback remains enabled.
 - Apply/verify commands are recorded in `docs/EPICA_OVERLAY_LOAD_ROOTS_2026-12-19.md`.
-
 
 ## 2026-12-19 — Native-port priority and next executable milestone
 
@@ -11903,7 +11163,6 @@ No game code, executable, overlay, EPICA, Resource120, translation, font, textur
 - Do not tell the user the Windows GUI or controller is physically tested; the current Linux build host has no Wine/Windows desktop or controller. The PE format and import table are verified only.
 - Public `main` contains docs only; no EXE, generated C or proprietary game files. PSXRecomp remains pinned at `b55dd44151ba76cc5c2d8ba8ee32cec34e527300`.
 
-
 ## 2026-12-19 — Windows controller assignment fix
 
 - The user's `input.ini` button mapping was not itself wrong. The runtime's Release default Player 1 source was `keyboard`; gamepad mapping only operates after Player 1 is assigned to an SDL GameController.
@@ -11912,7 +11171,6 @@ No game code, executable, overlay, EPICA, Resource120, translation, font, textur
 - Deliver the small Windows overlay ZIP `EsVb-Windows-controller-fix.zip` to replace `START_ESVB.bat` and `game.toml`, and add `START_ESVB.ps1`. Its run-only `--set controller.p1_device="gamepad"` also overrides old `settings.toml` keyboard assignment on every run. Do not overwrite the user's `input.ini`.
 - Next verification: user starts only with updated `START_ESVB.bat`. If still no input, check Windows `joy.cpl` and capture exact make/model + USB/Bluetooth/Steam Input path; determine SDL GameController recognition before changing mappings. No physical Windows controller test has been performed from this host.
 - Evidence: `docs/CONTROLLER_INPUT_DIAGNOSIS_2026-12-19.md`.
-
 
 ## Vader 4 Pro / SDL input path — confirmed source checkpoint (2026-12-19)
 
@@ -11933,7 +11191,6 @@ No game code, executable, overlay, EPICA, Resource120, translation, font, textur
 
 Build a standalone Windows x64 diagnostic executable against the exact SDL 3.4.10 source archive and identical SDL hints. It must report SDL runtime version, every joystick's name/path/VID/PID/GUID/type, `SDL_IsGamepad`, raw joystick open/counts, gamepad open result, and live button/axis events. Use that result to choose the runtime fix; do not alter the user's `input.ini`, `game.toml`, or keyboard bindings as an experiment.
 
-
 ## Vader 4 Pro XInput controller checkpoint — 2026-12-19
 
 Inspected the pinned PSXRecomp runtime and SDL 3.4.10 source. The user's game.toml P1 assignment is valid; input.ini device=0 is unused as a selector. Runtime open_player() ignores non-GameController SDL devices and previously returned silently for zero candidates/open failure.
@@ -11946,8 +11203,6 @@ A standalone SDL 3.4.10 probe is in tools/controller-probe; it supports both Fly
 
 Previous checkpoint SHA: 164325e0e4c45f50552172b2a7e74419f4f5f38b. Current checkpoint must be advanced after Windows CI verification. Do not claim hardware playability until probe and rebuilt EsVb.exe are run with the actual receiver. Next executable action: verify the current Windows x64 workflow, download its artifact, and preserve run/commit IDs.
 
-
-
 ## Vader 4 Pro controller — latest build handoff (2026-12-19)
 
 Windows probe run 50526883001 passed end-to-end for source commit c7dd72b50e484780deef3fae14a731c5b8107d81. It applied the PSXRecomp source patch twice, configured pinned SDL 3.4.10, built the Windows x64 probe, verified PE32+ x86-64 and uploaded artifact 17324874436. Artifact includes the executable, two A/B launchers and Russian README. SHA-256: 2b2ccae119b418eb972eba7a6230ccb13f0bb8fe7e1fabcc53e631fe716b606e.
@@ -11956,14 +11211,11 @@ The probe keeps joystick/gamepad handles open while collecting SDL events, shows
 
 Current repo head after the newline cleanup is ac74eeb87eca6d67fedca1ead05d40392d33e44b. The only remaining decisive unknown is how this physical receiver enumerates and reports input under these two SDL paths. Do not mark the hardware fixed before logs prove an opened device plus live button/axis events. Next action after logs arrive: choose the correct backend/mapping path from the results and rebuild the final Windows game target.
 
-
-
 ## SDL3 enumeration hypothesis checked — 2026-12-19
 
 Inspected pinned PSXRecomp runtime/include/psx_sdl.h. The SDL2-style index calls in main.cpp are adapted for SDL3: psx_sdl_joystick_id_for_index enumerates SDL_GetJoysticks and yields the instance ID; psx_sdl_is_game_controller and psx_sdl_game_controller_open call SDL_IsGamepad / SDL_OpenGamepad with that ID. The suspected index/instance-ID off-by-one failure is disproved for this pinned revision.
 
 The CMake controller patch now also logs every gamepad candidate's index, instance ID, VID/PID and GUID. It already logs rejected SDL devices, no candidates, failed open and P1's resolved source/open/live-instance state. The remaining unknown is actual receiver enumeration and input-event delivery, to be determined from the A/B probe logs. Current routing preference (Flydigi HIDAPI off for XInput path) remains provisional until those logs are inspected.
-
 
 ## Final Vader 4 Pro probe handoff — 2026-12-19
 
@@ -11975,7 +11227,6 @@ The runtime patch logs rejected SDL joystick devices, every GameController candi
 
 No physical receiver input has been observed in this environment. Hardware fix remains Open until both logs are returned. The full EsVb Windows game executable is not built by this diagnostic pipeline; only the probe has been compiled and PE-verified.
 
-
 ## Physical Vader 4 Pro probe results — 2026-12-19
 
 - **Confirmed from both uploaded logs:** SDL compile/runtime are 3.4.10. SDL enumerates two devices in both runs, both classified as GameController and both open successfully. Both are exposed as generic `Xbox 360 Controller` XInput devices; no separate native Flydigi HIDAPI device appears.
@@ -11985,7 +11236,6 @@ No physical receiver input has been observed in this environment. Hardware fix r
 - **Game-specific constraint from the user:** EsVb supports the original digital PS1 pad only. The previous `game.toml` omitted the pad mode, leaving PSXRecomp's default analog mode in effect. PSXRecomp's game config accepts `default_mode = "digital"` and `lock_mode = true`; this pins every player slot to the supported digital pad type even if stale settings request analog.
 - **Config correction committed:** `game.toml` now sets `default_mode = "digital"`, `lock_mode = true`, and P1's preferred device to active endpoint GUID `03007ba65e0400008e02000004017801`. If that exact GUID is absent on another host, PSXRecomp's existing fallback still opens the first available controller.
 - **Remaining runtime verification:** launch the rebuilt EsVb executable and confirm its startup diagnostics show P1 opened with GUID `03007ba65e0400008e02000004017801` / live instance corresponding to `XInput#2`; then test movement and buttons in the game. Do not mark the game input fixed until that test succeeds.
-
 
 ## EsVb bundled mods / runtime integration and local build — 2026-12-19
 
@@ -11998,7 +11248,6 @@ Local Linux validation build succeeded: `build/EsVb`, ELF64 x86-64, 86,374,064 b
 Caveats: local source snapshot lacked both new/nested UI and rewind submodule contents, so this build was configured with UI/rewind OFF for validation. A no-launcher start reads game.toml and then refuses at `no_disc`, since no sector-accurate CUE/BIN is present. The plugin audit therefore shows `psx.rewind` as the one missing manifest (12 bundled vs 13 registered); a temporary Rewind manifest brought the count to 13/13 and passed, then was removed. Re-run the audit only after the full recursive, Rewind-enabled build. This local build is Linux, not Windows, and no GUI/gameplay test has been done.
 
 Detailed evidence and exact limits: `docs/MOD_SYSTEM_BUILD_2026-12-19.md`.
-
 
 ## Full-feature Windows x64 build confirmed — 2026-12-20
 
@@ -12013,7 +11262,6 @@ Detailed evidence and exact limits: `docs/MOD_SYSTEM_BUILD_2026-12-19.md`.
 - The previous Windows milestone from 2026-12-19 disabled UI and Rewind; it is superseded by the full-feature 2026-12-20 record. The previous Linux-only validation limitation applies only to that earlier local invocation.
 - **Next action:** on a Windows desktop, extract the recorded ZIP, start via `START_ESVB.bat` with a full disc image, verify visible launcher/Mods page and capture the runtime P1 diagnostics while testing the controller. Do not rebuild from scratch merely because the current host lacks a Windows shell; use the documented cross-build path if a rebuild is actually needed.
 
-
 ## 2026-12-20 — Resource120 packet-ring ownership requalified
 
 - Corrected the earlier `RESOURCE120_PACKET_RING_OVERFLOW` claim: Resource120 script 3 command `0A 02 05 00` at `+0xAB` selects text block index 2 but event-state record 5. The parser later takes its child-row index from event-record `+0x08` and packet cursor from `+0x12`; those two values are not yet proven.
@@ -12022,7 +11270,6 @@ Detailed evidence and exact limits: `docs/MOD_SYSTEM_BUILD_2026-12-19.md`.
 - No 70-capacity patch was made. The exact overwrite diagnosis remains conditional until event record 5 child ID, starting cursor, and effective child capacity are established. The prior excluded helper range `0x800205A8–0x8002077C` remains closed; continue from caller-side evidence.
 - Detailed correction: `docs/RESOURCE120_CHILD_RING_OWNERSHIP_RECHECK_2026-12-20.md`, appended correction in `docs/RESOURCE120_PACKET_RING_OVERFLOW_2026-12-16.md`.
 
-
 ## 2026-12-20 — Resource120 record-5 cursor reset paths traced
 
 - Correct event record: script 3 command 0A 02 05 00 selects text block index 2 / event-state record 5. Record 5 base is G+0x1524; cursor field +0x12 is G+0x1536; child index field +0x08 is G+0x152C.
@@ -12030,7 +11277,6 @@ Detailed evidence and exact limits: `docs/MOD_SYSTEM_BUILD_2026-12-19.md`.
 - Confirmed reset path: Resource-1 0x80094D28 also loads G. A0=0 clears G+0x1536 at 0x80094DA4; A0=1 clears it at 0x80094FD0. Caller 0x800937BC supplies a signed script-state byte.
 - Still Open: after resolver 0x800942F8 writes record-5 text pointer, it calls 0x800205A8; the effective cursor after that call and the child-row index G+0x152C remain unknown. The user-excluded range 0x800205A8–0x8002077C was not inspected. No ring capacity patch.
 - Detail added to RESOURCE120_CHILD_RING_OWNERSHIP_RECHECK_2026-12-20.md, RESOURCE120_PACKET_RING_OVERFLOW_2026-12-16.md, and RESOURCE120_GLYPH_PIPELINE_REVIEW_2026-12-18.md.
-
 
 ## 2026-12-20 — Overlay-validation integration branch passed its complete CI gate
 
@@ -12043,7 +11289,6 @@ Detailed evidence and exact limits: `docs/MOD_SYSTEM_BUILD_2026-12-19.md`.
 - Actions log artifact: 17332750570.
 - **Not covered:** EsVb root configure/build with private generated game C, full-feature Windows game executable after patch integration, or gameplay/boot. Keep PR draft until a full EsVb target validation can be performed.
 
-
 ## 2026-12-20 — Recovered original source artifact and regenerated port inputs
 
 - Re-downloaded Actions artifact esvb-native-port-source (run 50512781207, artifact 17319557052); ZIP SHA-256 matched the existing handoff value 9b78f3164c411fde37960f43681c4483c9134c0fe19f93245e268448ed127f05.
@@ -12054,7 +11299,6 @@ Detailed evidence and exact limits: `docs/MOD_SYSTEM_BUILD_2026-12-19.md`.
 - Recompiler Release configure succeeded. Recompiler build was still running at checkpoint time; no generated game C or EsVb root link claimed yet.
 - Detailed evidence: docs/GENERATED_GAME_CODE_REBUILD_2026-12-20.md.
 
-
 ## 2026-12-20 — Recompiler and complete game-C generation reproduced
 
 - Built exact-pin PSXRecomp recompiler targets `psxrecomp-game`, `psxrecomp-bios`, and `psxrecomp-toml` successfully; codegen hash `68ad6057`.
@@ -12063,7 +11307,6 @@ Detailed evidence and exact limits: `docs/MOD_SYSTEM_BUILD_2026-12-19.md`.
 - Both main EXE generation and overlay pipeline exited 0. No generated game C or original proprietary inputs are committed.
 - **Next:** use the exact pinned runtime (with the independently tested overlay-cache correction) to compile/link the generated main shards and all four static overlays into a fresh EsVb root target. The build-input source snapshot lacks the recomp-ui checkout and the present local build is not yet a full Windows/UI/Rewind package.
 - Detailed command/output evidence: `docs/GENERATED_GAME_CODE_REBUILD_2026-12-20.md`.
-
 
 ## 2026-12-20 — Resource120 cursor path: conditional nonzero stores found
 
@@ -12077,7 +11320,6 @@ Detailed evidence and exact limits: `docs/MOD_SYSTEM_BUILD_2026-12-19.md`.
 - Re-extracted Resource120 from the original EPICA archive; SHA-256 e9e2b0105e6580b24b5a543668489c0b814ba86c484cff42880757642dfcaae0. For the actual case, event record0 receives the first child range [0,70); record1 gets [70,140). The previously documented narrow lifecycle analysis confirms the resolver preserves record0's child ID and resets packet cursor to the first-use -1 sentinel, after which parser initializes from child base0.
 - An 81-glyph four-row message reuses 11 packet indices; the archived 82-glyph three-row fixture is separate and cannot supply the exact count of the user's four-row text. The broader 0x800205A8–0x8002077C evidence boundary remains closed.
 
-
 ## 2026-12-20 — Overlay-validation integration refreshed against current main
 
 - **Confirmed baseline:** current main at synchronization was `266676724990d27a5ec5de38c8e71fe2815c143e`. The archived production patch and evidence document were already present, but the automatic CMake hook, applicator, focused tests and overlay-validation workflow were not on main.
@@ -12088,7 +11330,6 @@ Detailed evidence and exact limits: `docs/MOD_SYSTEM_BUILD_2026-12-19.md`.
 - **Still Open:** EsVb's private generated-C root target has not yet been rebuilt with the automatic hook; the full-feature Windows game executable has not been rebuilt after this integration; no Windows desktop launch, disc boot or gameplay test is claimed. Keep PR #2 draft until root-target validation is complete.
 - PSXRecomp stays pinned at `b55dd44151ba76cc5c2d8ba8ee32cec34e527300`. No submodule gitlink, original game binary, EPICA resource, generated game C or overlay payload was changed.
 
-
 ## 2026-12-20 — Overlay-validation integration passes on synchronized PR head
 
 - **PASS on current synchronized PR head:** Actions run [50553574805](https://github.com/metastigma-translations/EsVb/actions/runs/50553574805), source commit `66d193f807288755d4ed4f5e9dad62fd91ca5600`, completed successfully.
@@ -12097,14 +11338,12 @@ Detailed evidence and exact limits: `docs/MOD_SYSTEM_BUILD_2026-12-19.md`.
 - Logs artifact: `17336372210`; pinned libwebp source artifact: `17336401649`.
 - This run validates the synchronized integration on the current PR head. It does **not** constitute the EsVb generated-game-C root build, a Windows executable rebuild, or a gameplay/boot test. PR #2 remains draft pending the full product target validation.
 
-
 ## 2026-12-20 — Root-build prerequisite audit after overlay CI pass
 
 - Recovered source-export artifact 17319557052; ZIP SHA-256 `9b78f3164c411fde37960f43681c4483c9134c0fe19f93245e268448ed127f05` matches the earlier recorded artifact. Its PSXRecomp source snapshot includes 3,946 files and the five previously recorded critical source blobs match the exact pinned revision.
 - Recovered LLVM-MinGW artifact 17310055600; ZIP SHA-256 `1f552e0854992fb50b8e9402d1b4fd96cfc264808ae828bac9ab4d6cdcd215f9` matches the Windows build record. Toolchain metadata identifies Nightly 2026-12-19, LLVM commit `3a4d2c195d1cb0c2c0096103ac5f68f42cdc1b3f`, and mingw-w64 commit `d3ebccee8801867aaeb0fe8c0e813945392718e1`; the x86-64 Windows compiler wrappers are present.
 - **Local root-build blocker:** the source artifact is a file export, not a recursive Git checkout. It has no root `.gitmodules`, no PSXRecomp `.git` metadata, no `recomp-ui` checkout, and its nested `psxrecomp/lib/retcomm-rbengine` directory is empty. The integrated patch applicator intentionally requires a real Git checkout at the exact pin; the full-feature build also requires the exact UI and Rewind submodules.
 - Do not bypass these prerequisites by disabling UI/Rewind or weakening the revision guard. The exact recursive checkout, patch application, six runtime tests and standalone runtime link are already proven by run 50553574805; the missing gate is the full EsVb root build with private generated C.
-
 
 ## 2026-12-20 — Full EsVb Windows x64 root target linked with overlay-cache correction
 
@@ -12131,7 +11370,6 @@ Detailed evidence and exact limits: `docs/MOD_SYSTEM_BUILD_2026-12-19.md`.
 - **Open runtime gates:** physical Windows launch, physical controller verification, full-disc boot, gameplay, and actual overlay transitions/reset/savestate tests. No Wine or sector-accurate CUE/BIN/CHD was available in the build environment. Vulkan SDK was absent; the package uses OpenGL and the Vulkan renderer is a software stub.
 - **Separate warning:** `psx_debug_menu_host_json()` reads `g_players[1].kind` at `psxrecomp/runtime/src/main.cpp:19445` despite `PSX_MAX_PLAYERS=1`; this unrelated OOB warning is not part of the overlay correction and remains a separate follow-up.
 
-
 ## 2026-12-20 — Resource120 block-2 handoff restored from existing research record
 
 - Re-read the complete Resource120 sections of `docs/RESOURCE120_GLYPH_PIPELINE_REVIEW_2026-12-18.md` before further code investigation. This existing record supersedes the mistaken record-5 note that was briefly added and then removed in this session.
@@ -12142,34 +11380,17 @@ Detailed evidence and exact limits: `docs/MOD_SYSTEM_BUILD_2026-12-19.md`.
 - Do **not** repeat the command/event mapping, child ownership, or parser-wrap disassembly. Next task from the docs: design a safe visible-row glyph retention/scroll solution while accounting for the 160-entry glyph-tile source allocation, the second 70-entry Event120 row and shared descriptor users, plus the 288 draw-record pool. No code/capacity patch has been made.
 - Corrected summary: `docs/RESOURCE120_BLOCK2_SELECTION_CORRECTION_2026-12-20.md`.
 
-## 2026-12-20 — Event120 visible-row glyph retention fix implemented and CI-verified
+## 2026-12-20 — Resource120 ring-overwrite cause confirmed; obsolete build wiring removed
 
-- Reused the existing Resource120 research before implementation; no additional work was spent re-proving the command map, ring wrap, renderer slot mapping, or the excluded helper. Target remains Scenario-0 text-block index 2 / event record 0.
-- The previous 70-slot first Event120 ring caused newly emitted glyphs to reuse both earlier draw-record XY entries and atlas tiles. Atomic scroll cadence alone did not alter this ring.
-- Implemented: first Event120 child capacity immediate in Resource-1 at relative offset 0x26A30 now changes from 0x24040046 (70) to 0x240400A0 (160). The second child remains 70. Guarded allocator calls remain at 0x26A5C and 0x26AE4; second capacity remains unchanged at 0x26AD0.
-- New packet ranges: record 0 [0,160), record 1 [160,230), combined 230/288 draw-record slots. This remains disjoint from auxiliary ranges [250,254) and [254,262) and known actor allocations beginning at 262. The existing transient 160×84-byte glyph staging store is separate from the persistent 288-slot draw-record/atlas pool.
-- Measured workload for the tested layout is about19 glyph tokens for the speaker prefix plus three Russian rows of about40–42 tokens each: roughly139–145 packet slots, leaving15–21 within the160-slot first ring. Under that estimate, the full four-row message completes without wrapping over its opening glyphs; row4's existing threshold scroll moves the oldest line offscreen. The exact later test string is not archived, so longer custom lines can still exceed160.
-- Integrated into the existing two-BAT flow only: 02_BUILD_PATCH_REPACK.bat still calls workflow_two_bat.py build; the pack command now includes --event120-atomic-scroll --event120-dialogue-ring-160. No third BAT added, and no font BMP/metrics/seed/Resource120 text bytes were modified.
-- Packer guards exact Resource-1 allocator calls and the unchanged second 70-slot allocation, is idempotent, and refuses unknown instruction bytes. verify-event120-dialogue-ring is run after pack and after the full 702-resource round-trip; merge_ru_font.py verify-packed allows only the two explicitly enabled Event120 changes.
-- Local tests: EPICA tests 36/36; font tests 18/18; focused ring tests 5/5; packed-resource model tests 4/4; Python syntax checks passed. Original-container unpack → pack → verify → selftest passed; all 73 known outer-LZSS profiles passed; post-pack round-trip comparison passed 702/702 resources.
-- GitHub Actions run 50559534181: package and Windows smoke jobs both PASS; package steps for font tests, EPICA/texture tests, Japanese/nested-LZSS tests and kit assembly all PASS. Japanese resource LZSS workflow also PASS. Proportional font workflow run 50559333325 PASS.
-- Latest build-kit artifact ID 17338297038, 76 files, ZIP CRC PASS, SHA-256 6d7379d8b1facd98fa486705f857a1fea8c36405362119c606626b7cb6741d7d. Contains exactly the two expected root BAT files.
-- Runtime boundary: no physical Windows gameplay/boot test was possible here. This confirms the resource patcher, packed container structure and build pipeline; the final visual confirmation still requires rebuilding with the updated 02_BUILD_PATCH_REPACK.bat and testing the same long four-row battle text in-game.
-- Authoritative details: docs/RESOURCE120_VISIBLE_WINDOW_RING_FIX_2026-12-20.md. This entry supersedes the earlier handoff statement that no packet-capacity patch was made.
-
-
-## 2026-12-20 — Resource120 ring-overwrite cause confirmed; re-uploaded tools/PR checked
-
-- Rechecked current `main` at `17529f368e1ebd3a40af53e1c95c895872e1c515` before analysis. The old “160-slot fix integrated” note does not describe the current tool tree.
+- Pre-cleanup `main` baseline audited: `6eb3b55ff9c4b5efef74750655b3a74c30fcd6ca`.
 - **Confirmed glyph-loss mechanism:** Scenario-0 Resource120 command at +0x4C (`0A 01 02 00`) selects text block 2 / event record 0. `event+0x12` is a glyph packet cursor over the original [0,70) child range. LF/CR does not reset it. On wrap, the same packet index selects both `CTX+0x34+44*index` and the atlas upload destination. `0x8001EDF4` replaces its pen coordinates/bitmap; `0x8001EBDC` uploads the new bitmap; `0x8001E880` draws the replacement at the new position. No explicit “erase first row” call is required.
-- The Event120 row-4 scroll changes child Y translation by -16px at Y=67 > threshold66; it does not reset/reassign packet indices. A size-160 ring only delays re-use; it is not the requested three-row retention/scroll.
-- The separate 43-entry atlas-upload list is not the observed cause: the consolidated trace records an Event120 one-shot flush before backend submission. Preserve its no-capacity-check fact as a separate potential risk.
-- Current-tree mismatch: `workflow_two_bat.py` passes Event120 patch/verify flags to `tools/epica/epica_tool.py`, but current `epica_tool.py` lacks them; the only current tree path containing Event120 is the atomic-scroll test, which imports an absent module. Do not claim the current build path is verified.
-- PR #1 (“Add extractor…”) is open but changes only `docs/EPICA_RAW_DIALOGUE_PREFIX_ANALYSIS.md`; no extractor or tests are added. Existing `jp_text_tool.py` already validates, dumps and inserts event BE16 banks for IDs120–175.
-- Technical record: `docs/RESOURCE120_RING_OVERWRITE_AND_TOOL_AUDIT_2026-12-20.md`.
-- **Next action:** design packet-slot retention/recycling on the visible three-row window; do not make another buffer-size or animation-speed patch. No code, game binary, resource, translation, font, or user asset was changed in this checkpoint.
-
-
+- The Event120 row-4 scroll changes child Y translation by -16px at Y=67 > threshold66; it does not reset/reassign packet indices. A larger ring only delays re-use; it is not the requested three-row retention/scroll.
+- The separate 43-entry atlas-upload list is not the observed cause: the consolidated trace records an Event120 one-shot flush before backend submission. Its missing capacity check remains a separate potential risk.
+- **Build cleanup:** `workflow_two_bat.py` now uses only supported `epica_tool.py pack` arguments and the ordinary `merge_ru_font.py verify-packed` command. It no longer calls either obsolete Event120 flag or either `verify-event120-*` command, and it no longer emits invented Event120 PASS/capacity fields in `BUILD_REPORT_RU.json`.
+- Removed the orphan `tools/epica/tests/test_event120_atomic_scroll.py` (it imported a nonexistent patcher) and deleted `docs/RESOURCE120_VISIBLE_WINDOW_RING_FIX_2026-12-20.md`, which incorrectly presented a capacity increase as a completed retention fix.
+- Removed the old atomic-scroll integration and 160-slot success entries from this handoff/status history. The independent Resource120 cursor and glyph-writer findings remain preserved.
+- The ordinary two-BAT build does not change Event120 packet capacity or scroll cadence. This is a tooling/documentation cleanup, **not** a gameplay fix; no in-game result is claimed.
+- **Next technical action:** design and prove visible-row packet retention/recycling so the two rows still on screen keep their draw-record and atlas ownership while only the row leaving the visible window is released.
 ## 2026-12-20 — Correction: PR #1 includes a read-only raw dialogue extractor
 
 - Re-read the complete PR #1 changed-file list. It adds `tools/epica/raw_dialogue_tool.py`, its tests, a resource-catalog update, and the raw-prefix research document. The previous checkpoint incorrectly called it documentation-only and said no extractor/tests were added.
