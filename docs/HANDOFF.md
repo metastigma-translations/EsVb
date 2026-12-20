@@ -11426,3 +11426,11 @@ Detailed evidence and exact limits: `docs/MOD_SYSTEM_BUILD_2026-12-19.md`.
 - The previous handoff-only checkpoint was `7734a002a80d1855a5e83dc1b5c93e98505cae87`; its technical document commit was `ee252bae2d555f9d2d37d1d980834d65de97859b`.
 - **Current state:** documentation synchronized across trace, status, and handoff. No code, executable, EPICA resource, translation payload, BMP, or metrics changed. No runtime/gameplay fix is claimed.
 - **Resume here:** trace `0x80087504` and `0x800875E0` backwards to the Resource0 state/context and selected string-set; then recover the initialization of `0x8006AB28`. Capture the actual imported record-38 bytes before drawing any buffer-size conclusion.
+
+## 2026-12-20 — Resource482 lookup table corrected; false candidate closed
+
+- Updated the canonical technical trace in commit `885c9ff9751ab74d1ffbf7a6cb54ee8316b20057` and `docs/RESEARCH_STATUS.md` in commit `51fb878cb516b5e172a48533285cc21c941f5d3a`.
+- **Correction:** helper `0x800210C8` indexes static EXE data at VA `0x8005AB28` (file offset `0x4B328`), not `0x8006AB28`. The first 32 LE16 entries select resource IDs 422–477; the helper writes the selected base ID and its next two IDs to `0x80066678/+2/+4`.
+- Resource0 `0x800882F8` passes context `EB65` as the lookup index through `0x80082630`. That mapping table contains no Resource482 entry; the candidate route is disproved.
+- The complete user-provided raw hex (including `82 EA`) matches Resource482 record38 once at decoded payload offset `0x979`. The earlier no-hit was due to an incomplete local search literal and is retracted.
+- **Resume:** examine the five writes to pointer `0x8008FC8C` at `0x80081234`, `0x800840D8`, `0x80086A1C`, `0x8008943C`, and `0x8008D4D0`; trace their `0x800300F0` results; identify the runtime base and the `s7+0xF764+2*EB66` offset-table entry used by `0x80082F30`. Then continue to allocator/renderer ownership. No gameplay fix is claimed.
