@@ -11501,3 +11501,12 @@ A direct indexed byte check confirms command start `0x22D` / absolute decoded pa
 - Patch plan: all six Resource0 capacity immediates 54→64 plus the third constructor's backing draw-record count 109→128 (`0x8008C910: 0x6C→0x7F`). This is necessary because that path reserves two adjacent rings; 64+64 must fit a 128-entry backing pool. The other constructors already allocate 217 entries.
 - **Not yet patched/tested.** Next: implement guarded patcher + unit tests, wire it into standard unpack/build/repack, verify 702-resource round trip and package output. Do not revive the unrelated Event120 flags.
 
+## 2026-12-20 — Resource0 dialogue-ring fix implemented; resume at CI and full build validation
+
+- Root cause is confirmed: exact current encoder output is 58 glyph packets; the Resource0 EA80 child ring wraps at 54 and packets55–58 replace speaker glyph slots0–3.
+- Patcher `tools/epica/resource0_text_ring.py` and 11 regression tests are now in main. It changes six 54→64 capacities and the third constructor backing record count 109→128. Patch is guarded, atomic, verified, and idempotent.
+- `workflow_two_bat.py` invokes patch before container pack and verifies after 702-resource unpack/re-decode. The build report now exposes the separate Resource0 ring and draw-pool sizes.
+- Local tests: 11/11 PASS. Original decoded Resource0 patched in a temporary copy; only seven expected instruction bytes changed; resulting SHA `890e598936b7f50fa56798db57e03aba59c8b5da861994953abd4090b488cf8e`; verify PASS.
+- CI initially failed before tests because the workflow referenced a missing Japanese tool ZIP. The workflow was corrected to use tracked source; latest CI run for that correction must be checked before declaring CI PASS.
+- **Next executable task:** inspect the replacement CI run; fix any new test/workflow regression. Then validate full Windows two-BAT pack/unpack where the complete user work tree is available. The final user-side gate remains testing exact Resource482 record38 followed by another dialogue message in-game. No gameplay success is claimed yet.
+- Details: `docs/RESOURCE482_RECORD38_TEXT_ALLOCATION_TRACE_2026-12-20.md`; `docs/RESEARCH_STATUS.md`.
