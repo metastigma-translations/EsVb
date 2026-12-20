@@ -266,28 +266,41 @@ The command bytes previously reported at absolute expanded Resource482 offset `0
 
   `Resource482 command @ expanded +0x259 (command-relative +0x22D) → 0x800870F8 → descriptor[0]=context+0xF764+0x69D → 0x80081B38 → 0x800201D4 → 0x8001F1CC / glyph draw path`.
 
-### Confirmed LF token-consumption behavior; translation-specific mismatch is conditional on custom byte encoding
+### Correction: LF is one byte; the three-byte operand belongs to '#'
 
-The parser in `0x800201D4` has a special LF branch:
+The previous interpretation of the branch at `0x80020388–0x800203C8` as LF handling was incorrect. Re-reading the branch delay slots and comparison values establishes:
 
-- At `0x80020300`, it initially advances the source pointer by one byte.
-- If the byte is `0x0A`, code at `0x80020388–0x800203C8` copies **two additional bytes** immediately following LF into the temporary token buffer and advances the descriptor's source pointer past all three bytes (LF plus those two bytes).
-- The temporary token is passed to `0x8001F1CC`. That helper sees the first byte `0x0A` and performs the newline operation: it resets the horizontal pen to the configured start X and advances the vertical pen by the configured line step. It does not render the two trailing bytes as glyphs.
-- In the Japanese source, the byte pairs immediately after the two LFs are `81 75` and `81 40` respectively. Those are two-byte CP932 tokens, matching the parser's LF-plus-two-byte operand shape.
-- In the Russian text supplied for the test, the first LF is followed by ASCII quote `22`, then the first custom Cyrillic token; the second LF is followed by ASCII space `20`, then the first custom Cyrillic token of the next line. **If** the current Cyrillic mapping encodes each letter as a two-byte token (as the current custom CP932 workflow assumes), the parser consumes the ASCII quote/space plus the first byte of the next Cyrillic token. The remaining trail byte is then parsed separately. This predicts a damaged/missing first glyph after each LF and a byte-stream misalignment.
-- The exact imported translation byte stream is not yet available in this trace, so the Cyrillic-specific consequence remains conditional until those bytes are captured. The Japanese LF operand behavior itself is confirmed by disassembly.
+- The parser at `0x80020370` compares the current byte against **`0x0A`**. When equal, it jumps directly to `0x800203CC`, with the one-byte-token flag set in the delay slot. It does not read any following source bytes.
+- The helper `0x8001F1CC` recognizes `0x0A` at `0x8001F34C`, resets horizontal pen to the configured X origin and advances vertical pen by the configured line step.
+- The path at `0x80020380` compares against **`0x23` ('#')**. Only this special marker falls through to `0x80020388–0x800203C8`, where the parser copies three following bytes as the marker's operands and advances over them.
+- Therefore the Russian ASCII quote `22` and space `20` immediately after LF are parsed normally; they are not swallowed by newline handling. The prior assertion that the first Cyrillic byte after LF is consumed is **withdrawn**.
+- Original Japanese bytes `81 75` and `81 40` after the LFs are ordinary following tokens, not operands of LF.
 
 ### What this proves and what remains open
 
 - **Confirmed:** command `0x01` in Resource482 selects text record 38 and writes its direct pointer to the actor text descriptor.
 - **Confirmed:** the active descriptor is consumed by `0x800201D4`, not by `0x80082F30`.
-- **Confirmed:** LF parsing consumes two following bytes as part of the three-byte token; the newline helper only applies the line movement.
-- **Likely translation defect (conditional):** one-byte ASCII punctuation/space immediately after LF is incompatible with the renderer's two-byte LF operand shape when followed by a two-byte Cyrillic token.
-- **Still Open:** this explains corrupted first glyphs after line breaks, but does not yet prove why the already-rendered speaker prefix «Кам» is overwritten by the end of the second line. Trace the owner-managed packet/draw-pool allocation and any wrap/reuse threshold separately. Do not conflate this with Event120's independent 70/160 child ring.
+- **Confirmed:** LF is a one-byte control token; the separate three-byte operand path belongs to '#'.
+- **Retracted:** there is no evidence for a translation defect caused by ASCII punctuation/space after LF. The supplied translation's line breaks do not, by themselves, trigger the parser's three-byte special-marker branch.
+- **Still Open:** why the already-rendered speaker prefix «Кам» is overwritten by the end of line two. Continue with owner-managed draw records, glyph scratch/atlas uploads and any packet index reuse. Do not conflate this with Event120's independent 70/160 child ring.
 
 ## Corrected next steps
 
-1. Capture the user's actual inserted record38 bytes and verify the bytes at each LF. Compare against original `0A 81 75` and `0A 81 40`.
-2. Determine the exact two-byte token/control operand expected after LF for translated content; do not insert an arbitrary Japanese punctuation glyph or alter the font BMP.
-3. Trace the owner pointer at descriptor `+4`, its `+0x30/+0x34/+0x38` pool manager/array fields, the manager cursor at `+0x14`, and the owner capacity/count at `+0x06`.
-4. Reproduce the «Кам» disappearance while monitoring descriptor slot, pool cursor, packet address and atlas/draw destination. Only then identify a bounded code patch.
+1. Trace owner pointer at descriptor `+4`, its `+0x30/+0x34/+0x38/+0x3C` manager/draw/child/scratch fields, and the manager cursor at `+0x14`.
+2. Establish the exact capacities initialized for the Resource482 actor text owner, and determine whether any glyph write exceeds them or reuses a still-visible draw/atlas slot.
+3. Reproduce the «Кам» disappearance while monitoring descriptor slot, manager cursor, draw-record address and atlas destination. Only then identify a bounded code patch.
+
+## Resource482 actor text owner: initialized capacities and flush behavior
+
+Static initialization of the actor text owner is now mapped:
+
+- Resource0 `0x800807D8` calls `0x80081EBC` with A0 = `context+0xE9C0`, A1/A2/A3 = `0x40/0xB0/0`, and stack arguments `8, 4, 0xD8`.
+- `0x80081EBC` writes `owner+0x04 = arg4+1 = 9`, `owner+0x06 = arg5+1 = 5`, and `owner+0x08 = arg6+1 = 217`. These are three distinct owner configuration values; do not treat them as one glyph limit.
+- `0x8001E5F0` consumes those fields independently:
+  - `owner+0x06` is the count of **64-byte child state slots**; it loops five times and initializes each slot's first byte to `0xFF` (free sentinel).
+  - `owner+0x08` is the count of **44-byte draw records**; it loops 217 times and initializes each record in the array at `owner+0x34`.
+  - `owner+0x30` is the draw manager; `owner+0x38` is the child-slot array; `owner+0x3C` is the glyph scratch/upload buffer.
+- Resource0 `0x80080700` then creates actor descriptors at `context+0xEA80) and `+0xEA98`, both referencing the owner at `context+0xE9C0`. It calls `0x8001FE88` with A0 = `0x36` (54) to obtain child-slot indices. The 54 value is copied to child-slot `+0x06` and is a horizontal bound used by `0x800201D4), not the number of draw records.
+- In `0x800201D4`, each parsed token calls `0x8001F1CC`; successful glyph creation advances the manager's draw cursor at `+0x14) and records per-token metrics. The manager counter is not the Event120 packet cursor.
+- At the end of the descriptor update, `0x800201D4` calls `0x8001EBDC` when `owner+0x22 == 1`. The flush reads the queued count from manager `+0x14), divides the work into slices bounded by 18 cells per row, issues upload calls through `0x80031348`, then clears manager `+0x14) and resets its scratch pointer at `+0x08) to `owner+0x3C`.
+- **Capacity implication:** the owner's initialized draw-record array has 217 entries, while the Russian text was previously estimated at 51 tokens only conditionally. A one-message overflow of that 217-entry array is therefore not supported by the current count estimate. The 18-cell value is a batch/row boundary handled by a loop, not a hard maximum of 18 glyphs. This does not exclude an index-reuse/overlap bug elsewhere in draw/atlas ownership, especially across updates or descriptors.
