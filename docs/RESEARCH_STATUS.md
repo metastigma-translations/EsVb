@@ -7608,3 +7608,14 @@ Build a standalone Windows x64 diagnostic executable against the exact SDL 3.4.1
 - Original game inputs and generated C stayed private/local and were not committed.
 - **Open runtime gates:** physical Windows launch, physical controller verification, full-disc boot, gameplay, and actual overlay transitions/reset/savestate tests. No Wine or sector-accurate CUE/BIN/CHD was available in the build environment. Vulkan SDK was absent; the package uses OpenGL and the Vulkan renderer is a software stub.
 - **Separate warning:** `psx_debug_menu_host_json()` reads `g_players[1].kind` at `psxrecomp/runtime/src/main.cpp:19445` despite `PSX_MAX_PLAYERS=1`; this unrelated OOB warning is not part of the overlay correction and remains a separate follow-up.
+
+
+## 2026-12-20 — Resource120 block-2 ring state restored after documentation re-read
+
+- Read the existing Resource120 research sections before resuming code search. A mistaken note briefly appended in this session that mapped the target to event record5 was withdrawn; it conflicted with the existing opcode-pointer analysis.
+- Correct mapping: interpreter `0x80092E5C` consumes opcode and advances the script pointer before handler dispatch. Handler `0x80092F98` reads actor selector / text-block index / event index from the three argument bytes. Scenario-0 `+0x4C` command `0A 01 02 00` selects text index2 / event record0. Script-3 `+0xAB` command `0A 02 05 00` selects text index5 / event record0.
+- Confirmed target: event record0, child packet range `[0,70)`, base0. The previously documented targeted `0x800205A8` lifecycle analysis preserves record0's child row and initializes the cursor to the child's base through the -1 sentinel. `0x800201D4` increments by produced glyph count and wraps at the child capacity. CR/LF does not reset or advance the packet cursor.
+- The original vertical scroll begins when row4's pen Y=67 crosses event threshold66; it moves the child layer -16px but does not alter packet ring state. Atomic scroll only changes animation cadence, so unchanged glyph erasure in the user's test is expected.
+- Confirmed mechanism: packet-slot reuse overwrites both the 44-byte draw record and matching atlas tile. This explains progressive loss of the upper visible row while scrolling. Exact tested four-row string counts remain an input limitation; do not borrow the separate 82-token three-row or 81-token short four-row fixture as exact runtime input.
+- **Next:** work from the already-proven 70-slot ring and model a safe visible-row retention strategy. Respect the 160-entry glyph-tile source allocation, second Event120 70-entry range, other shared-context descriptors and 288 draw-record pool. No game code or capacity patch changed.
+- Corrected record: `docs/RESOURCE120_BLOCK2_SELECTION_CORRECTION_2026-12-20.md`.
