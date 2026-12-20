@@ -362,3 +362,13 @@ New tool: `tools/epica/resource0_text_ring.py`.
 ### Runtime test requirement
 
 This patch is designed to keep the 58 packets for record38 within the 64-slot EA80 ring, while preserving the adjacent second ring and the third path's draw-array bounds. It is not yet a claim of in-game success. On the user's build, test the exact 0482 record38 translation through both dialogue lines and confirm the speaker prefix remains visible after the period at the end of line two. Also run a following dialogue message to catch cross-message slot reuse.
+
+## Final CI and packaged-kit verification (2026-12-20)
+
+- Corrected EPICA CI run **50592132428** passed on both Ubuntu/Python 3.11 and Windows/Python 3.11. Each platform ran the EPICA test discovery suite (**57 tests**, including all 11 Resource0 text-ring tests), plus Japanese dialogue dump tests (3), CP932 Cyrillic tests (3), and nested-text insertion pipeline tests (9); all succeeded.
+- The two previously failing texture-state tests were corrected to match the checked-in importer contract: preview.png and indices.png are display-only; image_data.bin, clut_data.bin and decoded_data.bin are the importable raw sources. The test fixtures now contain the raw CLUT/hash metadata required by the production validator. No texture importer behavior was changed.
+- Build-kit packaging workflow run **50592263581** passed. Its verification checks the exact two root BATs, requires tools/epica/resource0_text_ring.py and docs/RESOURCE0_DIALOGUE_RING_64_BUILD_2026-12-20.md, and confirms that workflow_two_bat.py contains both Resource0 patch and verify stages.
+- Uploaded artifact: `EsVb_RU_FULL_BUILD_KIT_160.zip`, 62 files, SHA-256 `a06ab4194b113e3843c4331d7322ad8fcef1b643a811f7638f35cd6d2dbbc834`. Direct ZIP inspection confirmed exactly two root BAT files; the Resource0 patcher, build note and updated workflow are included; no test folders, Python bytecode, original EPICA.BIN, original PS-X EXE, translated output binaries, or other original game binary inputs are included.
+- Workflow run page: https://github.com/metastigma-translations/EsVb/actions/runs/50592263581 . The artifact retention period is 30 days from upload.
+- **Still not claimed:** a full 702-resource two-BAT build against the user's private/local work directory, or in-game verification of the exact 0482 record38 dialogue and following message. The package is ready to run with the user's local input files, but gameplay success remains a required test.
+
