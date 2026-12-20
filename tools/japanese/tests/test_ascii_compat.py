@@ -76,6 +76,34 @@ def cmd_insert_event_be16_range(args: argparse.Namespace) -> int:
         ast.parse(patched)
         self.assertEqual(patch_noop_insertions(patched), patched)
 
+    def test_noop_patcher_upgrades_already_patched_event_text_validator(self):
+        from patch_noop_insertions import (
+            EVENT_TEXT_COMPAT_MARKER, NOOP_MARKER, patch_noop_insertions,
+        )
+
+        # A previous build kit already carried the no-op marker but still
+        # rejected edits to editable Event "text" values. The patcher must
+        # upgrade that installed block, not treat the marker as current.
+        old_patched = """
+# EPICA no-op text insertion: never re-encode a bank without changed translation records.
+def validate_unchanged_text_dump(dump, original, kind, encoding):
+    if kind == "event":
+        record_fields = ("index", "prefix_hex", "text", "raw_text_hex")
+    return {}
+
+def changed_translation_count(dump, kind):
+    return 0
+
+def insert_range(workdir, dumpdir, output_workdir, ids, kind, encoding):
+    print("resource bytes preserved, rebuild skipped")
+"""
+        self.assertIn(NOOP_MARKER, old_patched)
+        upgraded = patch_noop_insertions(old_patched)
+        self.assertIn(EVENT_TEXT_COMPAT_MARKER, upgraded)
+        self.assertIn("migrated the edited legacy", upgraded)
+        self.assertNotIn('("index", "prefix_hex", "text", "raw_text_hex")', upgraded)
+        self.assertEqual(patch_noop_insertions(upgraded), upgraded)
+
     def test_patcher_updates_all_three_text_builders(self):
         source = '''VERSION = "0.4.0"
 
