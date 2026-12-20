@@ -1,53 +1,52 @@
-# Resource120 block-2 event selection correction — 2026-12-20
+# Resource120 block-2 selection correction — 2026-12-20
 
-## Confirmed source record
+## Retraction of the incorrect record-5 conclusion
 
-The archived user build kit `EsVb_RU_FULL_BUILD_KIT_ID120_SEED_IMPORT_FIXED.zip` was retrieved from the Library and its SHA-256 verified as:
+The previous version of this note incorrectly said that text-table index 2 selected event-state record 5. That was a byte-position error: the opcode interpreter advances the script pointer past opcode `0x0A` before dispatching handler `0x80092F98`. At handler entry, the pointer addresses argument byte 0, not the opcode byte. The incorrect record-5 conclusion is retracted.
 
-`1532c1a045ed5a1dd121cb8e4a50338e49800738415956be050e36664c205e87`
+## Correct opcode argument mapping
 
-Its `seed/0120.json` record with `index: 2` is the exact battle message under investigation:
+The interpreter `0x80092E5C` reads the opcode, advances the command pointer at `0x80092EA4`, and dispatches. Handler `0x80092F98` reads the three arguments:
 
-- pointer-table relative offset: `188` (`0xBC`);
-- original resource offset: `418` (`0x1A2`);
-- Japanese source: `帝国兵２\r\n「この村に想機は\r\n　この２機しか無いようです。`;
-- Russian translation: `Имперский солдат 2:\r\nПохоже, в этой деревне из Нейро-мехов\r\nесть только эти две машины`;
-- `raw_text_hex` length: 56 bytes (26 two-byte source characters plus two CRLF pairs); the translated Russian seed contains 82 visible characters excluding CRLF and its packet count is 82 as recorded by the existing encoder analysis.
+- argument 0: actor selector;
+- argument 1: Resource120 text-block index;
+- argument 2: signed event-state-record index.
 
-## Correct command-to-record mapping
+It passes argument 1 as resolver `a1` and argument 2 as resolver `a2` to `0x800942F8`.
 
-The command at Resource120 offset `0x00AB` is:
+The exact commands are:
 
-`0A 02 05 00`
+| Resource120 location | Raw bytes | Actor selector | Text-block index | Event-state record |
+|---:|---|---:|---:|---:|
+| Scenario 0, `+0x4C` | `0A 01 02 00` | 1 | **2** | **0** |
+| Script 3, `+0xAB` | `0A 02 05 00` | 2 | 5 | 0 |
 
-Opcode handler `0x80092F98` passes command byte `+1` as the text-table index and sign-extends byte `+2` as the event-state index. It then stores byte `+2` in interpreter state `+0x06`; per-frame updater `0x80093CE4` later uses that same index to select the event record passed to `0x800201D4`.
+The user kit's `seed/0120.json` entry `index: 2` resolves through the text-block pointer table to relative offset `0x00BC`, resource offset `0x01A2`. It is selected by the Scenario-0 command at `+0x4C`, and therefore uses **event-state record 0**, not record 5. The `+0xAB` command selects text block 5.
 
-Therefore this exact message is **text-table index 2 / event-state record 5**, with event record base `G+0x14AC+24*5 = G+0x1524`. Its child-row field is record `+0x08` (`G+0x152C`); packet cursor is record `+0x12` (`G+0x1536`).
+## Established packet-ring ownership
 
-The separate command at offset `0x004C`, `0A 01 02 00`, selects text-table index 1 / event-state record 2. It is not the index-2 message. The earlier late-2026-12-20 notes that reclassified the target as event record 0 by treating the command's byte positions as a single index are incorrect and are superseded by this correction.
+Event record 0 is based at `G+0x14AC`. Event120 setup `0x800927B8` resets `CTX+0x16` to zero, allocates a 70-packet child row at `0x80092814`, and stores the returned child-row ID into record0 `+0x08` at `0x80092820`. Its packet-record range is `[0,70)`; the second Event120 child row occupies `[70,140)`.
 
-## What is and is not established about capacity 70
+The 2026-12-19 targeted lifecycle disassembly established that the resolver's call to `0x800205A8` for record 0 preserves record0's child-row ID, clears that child's active count and Y displacement, restores its saved geometry, and places `-1` in record0 `+0x12`. On first use, parser `0x800201D4` initializes that cursor from child `+0x02`, i.e. packet base 0.
 
-Event120 setup `0x800927B8` creates two initialized event objects and calls child allocator `0x8001FE88` twice with `A0=70` at `0x80092814` and `0x8009289C`. Those calls create packet-slot ranges `[0,70)` and `[70,140)` for the setup's event records 0 and 1.
+The full body of `0x800205A8–0x8002077C` remains outside the wider analysis scope; only the previously documented targeted helper evidence is retained. No need to re-open the closed range to establish the target mapping or 70-packet ownership.
 
-They do **not** by themselves establish which child-row index event record 5 uses at parse time. The parser reads record 5 `+0x08`, and the selected child's `+0x06` is the effective ring capacity. The current evidence still does not prove that record 5 points at either 70-entry child descriptor, or what cursor/base is active at the first parse. Do not change either allocation immediate until that caller-side ownership is proven.
+## Why glyphs are still erased after the atomic-scroll change
 
-The parser's wrap behavior is nevertheless confirmed: `0x800201D4` advances the event packet cursor by the glyph count returned from `0x8001F1CC`; LF/CR controls do not reset that cursor; when the cursor reaches selected-child base plus capacity, it wraps to the child base. A reused packet index is reused for both its draw record and atlas tile, so a later glyph replaces the previous glyph's position and image.
+Parser `0x800201D4` advances event record0 `+0x12` by the glyph count returned from CP932 parser `0x8001F1CC`. When the cursor reaches child base plus capacity, it wraps to the base. CR/LF does not reset or advance this cursor: LF resets pen X and advances pen Y by 16 pixels; CR/LF are not glyph packets.
 
-Consequently, **if** event record 5 is using a 70-entry child range from base zero for this exact 82-glyph seed, packets 70–81 reuse slots 0–11 and replace the first twelve speaker-label glyphs. The conditional must remain explicit until record 5's child ID, initial cursor and actual child capacity are confirmed.
+With a 70-packet range, glyph 71 reuses the slot used by glyph 1, glyph 72 reuses slot 1, and so on. The renderer uses the same slot for the 44-byte draw record and atlas tile. Reuse therefore replaces both the old glyph's position and its bitmap; the next renderer refresh shows the new glyph in place of the old one.
 
-## Why the previous scroll change did not fix the visible loss
+The scroll threshold is 66. Explicit line origins are Y=19, 35, 51, and 67. The fourth row crosses the threshold and causes a 16-pixel layer shift. The shift does not change ring base, capacity, or cursor. The atomic-scroll patch changes only the animation cadence (eight 2-pixel steps to one 16-pixel step); it cannot prevent packet-slot reuse. The user's repeat test showing the same erasure is consistent with the patch's actual scope.
 
-The integrated Event120 atomic-scroll patch changes only the animation loop parameters:
+## Inputs that must not be conflated
 
-- Resource-1 VA `0x80092828`: step `2 -> 16`;
-- Resource-1 VA `0x80092838`: iteration count `8 -> 1`.
+- The archived three-row seed for text block 2 contains 82 glyph tokens (19 + 37 + 26); it wraps the 70-slot ring by 12 records. It is not the user's later manually wrapped four-row test.
+- The separate short four-row example recorded in the earlier notes contains 81 tokens (19 + 22 + 14 + 26); its conditional ring arithmetic replaces 11 records.
+- The user's full-width Russian lines were reported to average roughly 5–6 px advance (maximum 9–10 px); existing corpus analysis estimates around 40–42 tokens in a full row. Exact text/per-row token counts for the later four-row runtime test are not present in the archived kit, so retain formulas and do not substitute the 82- or 81-token fixtures as an exact runtime capture.
 
-This collapses the existing eight 2-pixel scroll steps into one 16-pixel step. It does not change the child ring capacity, event record 5's child ID, packet cursor, or the cursor-wrap condition. It therefore cannot prevent a glyph packet from reusing an earlier atlas/draw slot. The user's repeat test showing the same glyph erasure is consistent with the actual scope of that patch.
+For four screen rows, the line-4 scroll moves the previous row 2 into the top visible position. But the 70-slot packet ring can already have reused that row's leading slots while row 3 is being emitted; row 4 continues the same reuse. This is the documented cause of progressive glyph loss in the upper visible line, not a missing or slow vertical-scroll animation.
 
-## Evidence boundary / next action
+## Correct next task
 
-- **Confirmed:** exact seed record and translation; command `0A 02 05 00` selects event record 5; parser uses event-record `+0x08` and `+0x12`; glyph packets wrap at selected child capacity; scroll timing patch is unrelated to that wrap.
-- **Open:** event record 5 child-row identity, parse-time cursor/base, and effective capacity.
-- **Not changed:** no executable, generated C, EPICA payload, Resource120 data, translation, font, or user texture.
-- Keep the existing scope boundary `0x800205A8–0x8002077C` closed. Continue only with caller-side stores, allocation ownership and runtime state evidence outside that range. No 70-capacity patch is justified yet.
+The target event and ring ownership are already established: event record 0, child range `[0,70)`, base 0. Do not spend another pass re-proving the command mapping or the closed helper range. Continue from the confirmed ring behavior and design a safe way to preserve the glyphs required by the visible rows while scrolling. Before changing allocation sizes, account for the 160-entry glyph-tile source storage, the second 70-entry Event120 row, the shared descriptor users, and the renderer's 288 draw-record pool. No capacity or game-code patch was made in this documentation correction.
