@@ -26,7 +26,7 @@ class Event120PackedPatchVerificationTests(unittest.TestCase):
     def test_ring_patch_model_changes_only_first_row_capacity(self) -> None:
         source = make_resource()
         patched = MERGE.expected_resource_after_event120_patch(
-            1, source, event120_dialogue_ring_128=True
+            1, source, event120_dialogue_ring_160=True
         )
         self.assertEqual(patched[0x26A30:0x26A34], bytes.fromhex("a0000424"))
         self.assertEqual(patched[0x26AD0:0x26AD4], bytes.fromhex("46000424"))
@@ -37,7 +37,7 @@ class Event120PackedPatchVerificationTests(unittest.TestCase):
     def test_atomic_scroll_and_ring_patch_model_compose(self) -> None:
         source = make_resource()
         patched = MERGE.expected_resource_after_event120_patch(
-            1, source, event120_atomic_scroll=True, event120_dialogue_ring_128=True
+            1, source, event120_atomic_scroll=True, event120_dialogue_ring_160=True
         )
         self.assertEqual(patched[0x26A30:0x26A34], bytes.fromhex("a0000424"))
         self.assertEqual(patched[0x26A70:0x26A74], bytes.fromhex("10001224"))
@@ -49,14 +49,14 @@ class Event120PackedPatchVerificationTests(unittest.TestCase):
         source[0x26AD0:0x26AD4] = bytes.fromhex("a0000424")
         with self.assertRaisesRegex(ValueError, "second capacity guard mismatch"):
             MERGE.expected_resource_after_event120_patch(
-                1, bytes(source), event120_dialogue_ring_128=True
+                1, bytes(source), event120_dialogue_ring_160=True
             )
 
     def test_other_resources_are_not_modified(self) -> None:
         source = make_resource()
         self.assertEqual(
             MERGE.expected_resource_after_event120_patch(
-                5, source, event120_atomic_scroll=True, event120_dialogue_ring_128=True
+                5, source, event120_atomic_scroll=True, event120_dialogue_ring_160=True
             ),
             source,
         )
