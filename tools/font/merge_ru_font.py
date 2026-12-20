@@ -36,7 +36,7 @@ def expected_resource_after_event120_patch(
     resource_id: int,
     data: bytes,
     event120_atomic_scroll: bool = False,
-    event120_dialogue_ring_128: bool = False,
+    event120_dialogue_ring_160: bool = False,
 ) -> bytes:
     """Model the explicitly enabled Event120 Resource-1 instruction changes."""
     if resource_id != 1:
@@ -53,7 +53,7 @@ def expected_resource_after_event120_patch(
                     f"{current.hex()} (expected {old.hex()} or {new.hex()})"
                 )
 
-    if event120_dialogue_ring_128:
+    if event120_dialogue_ring_160:
         if len(patched) < EVENT120_DIALOGUE_RING_SECOND_CALL_OFFSET + 4:
             raise ValueError("Resource-1 is too short for the Event120 dialogue-ring patch")
         for offset, expected, label in (
@@ -221,7 +221,7 @@ def verify_packed(
     checkdir: Path,
     container_path: Path,
     event120_atomic_scroll: bool = False,
-    event120_dialogue_ring_128: bool = False,
+    event120_dialogue_ring_160: bool = False,
 ) -> dict:
     work_manifest = read_json(workdir / "manifest.json")
     check_manifest = read_json(checkdir / "manifest.json")
@@ -249,9 +249,9 @@ def verify_packed(
         if not expected_path.is_file() or not actual_path.is_file():
             raise FileNotFoundError(f"resource {rid}: packed/unpacked resource is missing")
         expected_bytes = expected_path.read_bytes()
-        if event120_atomic_scroll or event120_dialogue_ring_128:
+        if event120_atomic_scroll or event120_dialogue_ring_160:
             expected_bytes = expected_resource_after_event120_patch(
-                rid, expected_bytes, event120_atomic_scroll, event120_dialogue_ring_128
+                rid, expected_bytes, event120_atomic_scroll, event120_dialogue_ring_160
             )
         if expected_bytes != actual_path.read_bytes():
             raise ValueError(f"resource {rid}: packed/unpacked bytes differ")
@@ -278,7 +278,7 @@ def verify_packed(
         "verified_id5_sha256": sha(id5_path.read_bytes()),
         "container_sha256": sha(container_path.read_bytes()),
         "event120_atomic_scroll_verified": event120_atomic_scroll,
-        "event120_dialogue_ring_128_verified": event120_dialogue_ring_128,
+        "event120_dialogue_ring_160_verified": event120_dialogue_ring_160,
     }
     print(
         f"PASS: {result['verified_resources']}/{result['resource_count']} resources "
@@ -312,12 +312,12 @@ def build_parser() -> argparse.ArgumentParser:
         help="allow only the two verified Event120 scroll instruction changes in decoded Resource-1",
     )
     verify.add_argument(
-        "--event120-dialogue-ring-128", action="store_true",
+        "--event120-dialogue-ring-160", action="store_true",
         help="allow only the verified first Event120 ring capacity change from 70 to 160",
     )
     verify.set_defaults(func=lambda a: verify_packed(
         Path(a.workdir), Path(a.checkdir), Path(a.container),
-        a.event120_atomic_scroll, a.event120_dialogue_ring_128
+        a.event120_atomic_scroll, a.event120_dialogue_ring_160
     ))
     return parser
 
