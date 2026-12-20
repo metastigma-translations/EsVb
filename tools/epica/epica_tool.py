@@ -843,7 +843,7 @@ def cmd_pack(args: argparse.Namespace) -> int:
         if args.event120_atomic_scroll:
             packed_data, report = patch_event120_atomic_scroll_bytes(packed_data)
             print(f"Event120 atomic scroll applied at {report['step_offset']:#x} and {report['count_offset']:#x}")
-        if args.event120_dialogue_ring_128:
+        if args.event120_dialogue_ring_160:
             packed_data, report = patch_event120_dialogue_ring_bytes(packed_data)
             print(
                 "Event120 record-0 dialogue ring set to 128; "
@@ -887,7 +887,7 @@ def cmd_pack(args: argparse.Namespace) -> int:
     if args.event120_atomic_scroll:
         packed_data, report = patch_event120_atomic_scroll_bytes(packed_data)
         print(f"Event120 atomic scroll applied at {report['step_offset']:#x} and {report['count_offset']:#x}")
-    if args.event120_dialogue_ring_128:
+    if args.event120_dialogue_ring_160:
         packed_data, report = patch_event120_dialogue_ring_bytes(packed_data)
         print(
             "Event120 record-0 dialogue ring set to 128; "
@@ -897,7 +897,7 @@ def cmd_pack(args: argparse.Namespace) -> int:
     check = EpicaContainer(output)
     if args.event120_atomic_scroll:
         verify_event120_atomic_scroll_bytes(check.data)
-    if args.event120_dialogue_ring_128:
+    if args.event120_dialogue_ring_160:
         verify_event120_dialogue_ring_bytes(check.data)
     print(f"Repacked {len(payloads)} resources to: {output}")
     print(f"Changed resources: {', '.join(map(str, changed_ids)) if changed_ids else '(none)'}")
@@ -988,7 +988,7 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument("--force", action="store_true", help="overwrite output file")
     p.add_argument("--event120-atomic-scroll", action="store_true",
                    help="apply one 16px Event120 row shift per update")
-    p.add_argument("--event120-dialogue-ring-128", action="store_true",
+    p.add_argument("--event120-dialogue-ring-160", action="store_true",
                    help="extend only Event120 record-0 packet ring from 70 to 160 slots")
     p.set_defaults(func=cmd_pack)
 
