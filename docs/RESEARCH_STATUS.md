@@ -7161,3 +7161,12 @@ Build a standalone Windows x64 diagnostic executable against the exact SDL 3.4.1
 - **Still Open:** which of `0x80087504` / `0x800875E0` supplies the record38 string-set; what runtime object base is held in `0x8008FC8C`; which entry in its `s7 + 0xF764 + 2*EB66` offset table selects the text data; and where the destination glyph buffer is owned.
 - **Next:** inspect the five Resource0 stores to `0x8008FC8C` at `0x80081234`, `0x800840D8`, `0x80086A1C`, `0x8008943C`, `0x8008D4D0`; trace their `0x800300F0` return values; then resolve the selected `0xF764/0xF765` table entry and capture actual imported bytes. No implementation patch or game binary change.
 - Technical trace correction committed as `885c9ff9751ab74d1ffbf7a6cb54ee8316b20057`.
+
+## 2026-12-20 — Resource0 loader table confirms Resource482 at selector index 1
+
+- **Confirmed:** Resource0 VA `0x8008EF64` (overlay offset `0x231AC`) is an LE16 resource-ID table. Index 0 selects ID 481; **index 1 selects ID 482**; index 2 selects ID 483.
+- **Confirmed:** companion mode-byte table at Resource0 VA `0x8008F064` (overlay offset `0x232AC`) has byte 1 = `01`. Resource0 loader `0x8008173C` reads this mode byte and selects `0x800148FC` for nonzero (internal LZSS) or `0x8001479C` for zero (raw).
+- **Confirmed loader edge:** `0x8008173C` loads table entry 482 for selector index 1 and routes it through `0x800148FC`. `0x800811E0` passes its incoming A0 selector into `0x8008173C`; therefore calling `0x800811E0` with A0=1 loads Resource482 through the compressed resource loader.
+- **Open:** which of the five callers of `0x800811E0` supplies selector 1; whether `0x80081854` copies the loaded Resource482 text data into the exact context offset table used by `0x80082F30`; and how record38 becomes the string pointer later counted/allocated.
+- **Next:** inspect call argument setup at `0x800276B4`, `0x80027748`, `0x800278BC`, `0x80027A74`, and `0x8002FB24`; isolate the invocation with A0=1; then trace `0x80081854` copy ranges into the `s7+0xF764` string-set table and follow the selected record38 pointer.
+- Detailed trace added in `docs/RESOURCE482_RECORD38_TEXT_ALLOCATION_TRACE_2026-12-20.md`, commit `5412125e373f592475ba49229789c90916bd7022`. No code patch or game binary change.
