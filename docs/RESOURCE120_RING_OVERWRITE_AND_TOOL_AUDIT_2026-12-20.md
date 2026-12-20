@@ -59,8 +59,8 @@ The pre-cleanup `main` tree at `6eb3b55ff9c4b5efef74750655b3a74c30fcd6ca` had a 
 
 - `epica_tool.py pack` supported only its ordinary `--base` / `--force` options; it did not implement either Event120 flag or the `verify-event120-*` commands.
 - `merge_ru_font.py verify-packed` accepted only `--workdir`, `--checkdir` and `--container`.
-- `workflow_two_bat.py` nevertheless passed `--event120-atomic-scroll` and `--event120-dialogue-ring-160`, called the nonexistent verifiers, and wrote unsupported PASS/capacity claims into the build report.
-- `test_event120_atomic_scroll.py` imported a patcher module absent from the tree. The standalone document `RESOURCE120_VISIBLE_WINDOW_RING_FIX_2026-12-20.md` incorrectly presented a 160-slot capacity change as completed retention behavior.
+- `workflow_two_bat.py` nevertheless passed the obsolete atomic-scroll option and the obsolete 160-slot option, called the nonexistent verifiers, and wrote unsupported PASS/capacity claims into the build report.
+- the orphan atomic-scroll test imported a patcher module absent from the tree. The standalone document `RESOURCE120_VISIBLE_WINDOW_RING_FIX_2026-12-20.md` incorrectly presented a 160-slot capacity change as completed retention behavior.
 
 The cleanup removes those calls, report fields, orphan test and false-fix document. The build workflow now performs the supported plain EPICA pack, `selftest`, full unpack and `merge_ru_font.py verify-packed` comparison. No packet-capacity or scroll-cadence patch is part of the ordinary build.
 
