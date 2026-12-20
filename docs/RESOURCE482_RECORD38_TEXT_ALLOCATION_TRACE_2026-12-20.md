@@ -1,0 +1,140 @@
+# Resource482 record 38: text-count and allocation trace (2026-12-20)
+
+## Scope and symptom
+
+This checkpoint investigates the reported disappearance of the Russian speaker label **«Кам»** while the following dialogue line is being displayed. The source record under examination is Resource482, nested text-bank record 38:
+
+```text
+Japanese:
+カモーシュ
+「逆に私がいた方が
+　また村が襲われる。
+
+Russian translation supplied for the test:
+Камош:
+"Наоборот, если я останусь,
+ на деревню снова нападут.
+```
+
+The reported symptom is that the prefix «Кам» is rendered and then disappears by/before completion of the second line. This is a user-observed runtime result, not a result reproduced by the static analysis in this checkpoint.
+
+**Scope boundary:** this is a Resource482 text/buffer investigation. It is not the previously investigated Resource120/Event120 three-row glyph-ring case. No Resource120 capacity, scroll, or atomic-scroll patch is evidence for this record.
+
+## Evidence inputs
+
+The following files were used in the local analysis environment; the original game inputs and extracted resource payloads remain local and are not added to Git:
+
+| Input | Size | SHA-256 |
+|---|---:|---|
+| Original main resource container `EPICA.BIN` | 46,120,960 | `cc3ad5580d3705cf428abd9058a35ffab08f8f61a61d2399e48874c789b5236e` |
+| Original executable `SLPS_014.65` | 346,112 | `c36a188db515e05cbd86a70b61e787276edfdbcc234e5783dffb7795ba24782a` |
+| Extracted Resource0 payload `0000.bin` | 147,336 | `d75fcaa72eba7ebed44565663aa4dc2a41d7d35ea65f911b080a81330a3a0424` |
+| Extracted Resource482 payload `0482.bin` | 268,352 | `6de3dd3482fda8a59bc645ff795ba1a9fcdf1a576d996d99fef3163a638ee3da` |
+| Nested dump `0482.json` | 18,317 | `699481344d536053878d7539dff0cebf96b63a8f114077eee018f6a33351c723` |
+
+The nested-dump metadata identifies the format as `nested-le32-le16-text-bank`, with 9 outer segments, 16-bit little-endian inner pointers, 46 pointer entries, a 92-byte pointer table, and CP932 text. The 268,352-byte source payload hash matches the extracted Resource482 file.
+
+## Confirmed: record identity and bytes
+
+- Record index: **38** (zero-based).
+- Record-relative offset: **1693 / 0x69D**.
+- Original end: **1745**.
+- Text payload length: **50 bytes**; the record suffix is **`00 00`**.
+- The exact Japanese byte sequence from this record occurs once in the extracted Resource482 payload, at absolute file offset **`0x979`**, and was not found in the other extracted external resource payloads examined.
+- The nested dump reports this same record as Resource482 record 38; it is not an Event120 record.
+
+## Confirmed: executable helper 0x8002084C counts display tokens
+
+Main-executable routine **`0x8002084C`** is a byte/token counter used by the text path. Its relevant logic, reconstructed from the MIPS instructions, is:
+
+1. Start a count at zero and scan until the terminating zero byte.
+2. For a byte in the tested two-byte lead ranges (the routine checks `(byte & 0xE0) == 0x80` or `0xE0`), consume the next byte and count the pair as one token.
+3. The CP932 ideographic-space pair `81 40` is an explicit exception and is not counted.
+4. For other single-byte values, count only the printable range `0x28..0x7E`.
+5. Consequently, LF (`0A`), ASCII space (`20`), a double quote (`22`), and the ideographic-space pair do not increase the count.
+
+Applying this helper's rules to the original Japanese text gives **23 counted tokens**. This is the helper's count, not the byte length and not a measurement of rendered pixel width.
+
+For the Russian test string, if every Cyrillic glyph is encoded by the project's custom two-byte token family and the ASCII punctuation/whitespace remains in the same form assumed by the simulation, the helper's count is:
+
+| Line | Counted tokens |
+|---|---:|
+| `Камош:` | 6 |
+| `"Наоборот, если я останусь,` | 23 |
+| ` на деревню снова нападут.` | 22 |
+| **Total** | **51** |
+
+The 51-token value is conditional on the actual importer's encoded bytes matching that token convention. The exact final encoded payload emitted for this specific translation still needs to be captured from the user's build before treating 51 as an end-to-end runtime measurement.
+
+## Confirmed: Resource0 contains a count → allocate → parse path
+
+Resource0 is mapped at runtime with overlay base **`0x8006BDB8`**. Within that overlay, function **`0x80082F30`** contains a per-string path with this order:
+
+1. It resolves a string-set pointer using the global pointer at main-RAM address `0x8008FC8C` and the associated `+0xF764/+0xF765` offset arrays.
+2. For each selected string pointer, it calls main-executable helper **`0x8002084C`**.
+3. It stores the returned count in the relevant global field (the traced store is at the Resource0 routine's `+0xEAF6` field).
+4. It passes that count to main-executable allocator **`0x8001FE88`**.
+5. It then passes the same string pointer to main-executable parser/renderer **`0x80020028`**.
+
+Thus, on this particular path, **the allocation count is computed from the current contents of the same pointer later passed to the parser**. If the Russian bytes are already present at that pointer when `0x8002084C` runs, this path should size the allocation from the Russian token count (conditionally 51), not from the original Japanese count (23).
+
+Direct Resource0 call sites found for `0x80082F30` are **`0x80087504`** and **`0x800875E0`**. The static trace has not yet connected either call site to Resource482 record 38.
+
+This is a critical constraint: the discovered counter/allocator sequence is real, but it does **not** by itself prove the root cause of the disappearing label. A Japanese-sized allocation followed by Russian rendering would require a late text substitution, a different pointer at allocation time, a different renderer path, or another buffer/slot limit. None of those alternatives is yet confirmed.
+
+## Other Resource0 candidate path: three-resource group loader
+
+A separate path was traced but not resolved to Resource482:
+
+- Resource0 caller **`0x800882F8`** takes values from context fields `EB65` and `EB66` and calls Resource0 function **`0x80082630`**.
+- `0x80082630` passes the selected key to main-executable helper **`0x800210C8`**.
+- `0x800210C8` indexes a table at **`0x8006AB28`** and populates a three-resource group (base ID, base ID + 1, base ID + 2) in the global resource-ID area beginning at `0x80066678`.
+- `0x80082630` then invokes resource-load helpers including **`0x800148FC`** for the group base and **`0x8001479C`** for base + 2.
+
+The table at `0x8006AB28` is populated dynamically; its runtime entry-to-resource mapping has not been recovered. Therefore this path is only a candidate, not proof that Resource482 record 38 is selected here.
+
+## What this says about the earlier Event120 patch
+
+The Event120 first-child range of 70 entries (and the experimental 160-entry change) belongs to the separately traced Resource120/Event120 path. No code/data link has been established from Resource482 record 38 to that ring.
+
+Even as a simple capacity comparison, the conditional 51-token Russian string is below 70. Therefore a claim that this exact record fails solely because “the Event120 70-entry ring is too small” is unsupported. A different smaller child allocation or shared-buffer limit remains possible, but it must be located in the actual Resource482 runtime path.
+
+Do not reintroduce the removed `--event120-atomic-scroll` or `--event120-dialogue-ring-160` flags; they are unrelated to this trace and were explicitly rejected as non-working attempts.
+
+## Evidence ledger
+
+### Confirmed
+
+- Resource482 record 38 identity, pointer-table metadata, relative offset, text length, suffix, and unique match at Resource482 payload offset `0x979`.
+- Main-EXE helper `0x8002084C` token-count rules and 23-token count for the original Japanese record.
+- Resource0 `0x80082F30` performs count → allocate → parse in that order, using the same string pointer for the counter and parser.
+- Direct Resource0 call sites of `0x80082F30`: `0x80087504` and `0x800875E0`.
+- Separate Resource0 route `0x800882F8 → 0x80082630 → 0x800210C8`, including the dynamically indexed three-resource group lookup.
+
+### Inferred / conditional
+
+- The Russian test string would count as 51 tokens **if** its encoded bytes use one two-byte custom token per Cyrillic glyph and retain the assumed ASCII punctuation/whitespace.
+- Reuse of a small packet/draw buffer could explain a prefix disappearing during later line rendering, but no such buffer has been tied to this record yet.
+
+### Open
+
+- Which Resource0/other overlay caller actually selects Resource482 record 38 at runtime.
+- Whether the text pointer already contains the Russian translation when the allocator counts it.
+- Whether the actual translation encoder emits exactly the token sequence assumed by the 51-token simulation.
+- The exact size/units and ownership of the buffer used by the renderer for this record.
+- Whether the disappearing prefix is overwritten by a later glyph, reset by another state transition, or hidden by a separate rendering/layer operation.
+
+## Next executable investigation
+
+1. Trace both `0x80087504` and `0x800875E0` callers backward to the state/context and resolved resource/string-set index; determine whether either can select Resource482 record 38.
+2. Trace the runtime initialization/population of lookup table `0x8006AB28`; map the relevant key to its three resource IDs and check whether 482 participates.
+3. Capture the actual imported/encoded bytes for record 38 and run the exact `0x8002084C` rules on those bytes.
+4. At the confirmed runtime caller, compare the pointer contents and allocation count at `0x8002084C`/`0x8001FE88` with the pointer consumed by `0x80020028`; only then decide whether a count/allocation patch is justified.
+5. Reproduce the exact disappearance while monitoring the owning buffer/packet index and draw/atlas writes. Do not change font BMPs, glyph metrics, Resource120 capacity, or scroll cadence during this investigation.
+
+## Change and test record
+
+- This checkpoint is static disassembly/data analysis only.
+- **No source files, resource payloads, executable bytes, font BMP, or runtime patch were changed.**
+- No game binaries or extracted proprietary payloads are added to this repository.
+- No build or in-game reproduction is claimed.
