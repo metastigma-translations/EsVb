@@ -161,3 +161,16 @@ The user-supplied `raw_text_hex` for record 38 is complete, including the `82 EA
 2. Trace the five observed stores to `0x8008FC8C` (Resource0 PCs `0x80081234`, `0x800840D8`, `0x80086A1C`, `0x8008943C`, `0x8008D4D0`) through their `0x800300F0` call results and determine which initialization applies to the target scenario.
 3. Recover the selected offset table read by `0x80082F30` at `s7 + 0xF764 + 2*EB66`, then trace the resulting string-set pointer to Resource482 record 38 or disprove that connection.
 4. Capture the user's actual imported bytes at the input to `0x8002084C`; compare the pointer/count/allocation/parse values and the actual destination buffer before considering any code patch.
+
+## Resource482 runtime resource selection identified (2026-12-20)
+
+The Resource0 overlay contains a second lookup pair which is distinct from the 422–477 three-resource selector corrected above. This second pair selects the individual compressed/raw resource loaded into the Resource0 working context:
+
+- Resource0 is mapped at `0x8006BDB8`. Its payload offset `0x231AC` maps to runtime VA **`0x8008EF64`**. The first LE16 entries there are `0x01E1` (481), `0x01E2` (482), `0x01E3` (483), `0x01E4` (484), etc. Therefore selector **index 1** resolves resource ID **482**.
+- The adjacent mode-byte table at Resource0 offset `0x232AC`, runtime VA **`0x8008F064`**, has byte 0 = `01` and byte 1 = `01`. The loader uses the byte at `0x8008F064 + index` to choose between raw loader `0x8001479C` (zero) and compressed loader `0x800148FC` (nonzero).
+- Resource0 routine **`0x8008173C`** receives the selector in A0/S2, obtains the resource ID from `0x8008EF64 + 2*index`, checks `0x8008F064 + index`, and loads it through the corresponding raw/compressed loader into a temporary resource buffer. For index 1, the values are ID 482 and mode byte 1, so it calls **`0x800148FC`**.
+- Resource0 initializer **`0x800811E0`** passes its incoming A0 (saved as S5) to `0x8008173C`. Thus an invocation of `0x800811E0(1, ...)` is a confirmed route that loads Resource482 through the internal compressed loader.
+- The loader then calls `0x80081854` to process/copy the loaded resource into the context buffers. The exact segment-to-context mapping and the caller that supplies selector 1 are not yet established.
+
+This establishes that Resource482 participates in the Resource0 loading subsystem. It does **not yet** prove that this particular initialization path supplies record 38 to `0x80082F30`, nor does it identify the glyph-buffer owner that loses «Кам».
+
