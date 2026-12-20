@@ -185,3 +185,17 @@ The 70-packet ring is relevant to the user's scenario-0 block 2. LF/CR controls 
 The record-5 cursor reset/conditional-write findings added on 2026-12-20 remain valid observations about the separate script path, but they are **not evidence** about the scenario-0 block-2 ring.
 
 No binary, generated C, translation, font, or resource bytes were modified.
+
+## 2026-12-20 implementation update — first Event120 child ring is now 160
+
+The earlier statements that the two ranges remain [0,70) and [70,140) describe the original unpatched resource only. The build patch now changes the first allocation count while preserving the second:
+
+- Resource-1 relative +0x26A30: first addiu a0,zero,70 → addiu a0,zero,160.
+- First allocator call +0x26A5C remains the expected jal 0x8001FE88.
+- Second child capacity +0x26AD0 remains70; second allocator call +0x26AE4 remains unchanged.
+- Patched runtime allocation ranges: record0 [0,160), record1 [160,230). Total230 remains below the 288-entry draw-record/atlas metadata allocation; auxiliary rows [250,254) / [254,262) remain outside this interval.
+- The existing 160-entry glyph image staging array is transient upload source memory, not a simultaneous limit on live draw-record slots. Upload happens on the renderer's established flush path.
+- The packer guards both allocator calls and second-row capacity, verifies exact output bytes, and is idempotent. Local focused tests5/5; full EPICA36/36 and font18/18; CI package + Windows smoke green in run 50559534181.
+- User's final in-game check remains open; no gameplay claim.
+
+See docs/RESOURCE120_VISIBLE_WINDOW_RING_FIX_2026-12-20.md.
