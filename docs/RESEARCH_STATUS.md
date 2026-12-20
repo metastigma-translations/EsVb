@@ -7191,7 +7191,7 @@ Build a standalone Windows x64 diagnostic executable against the exact SDL 3.4.1
 
 ## 2026-12-20 — Resource482 command selects record 38 at runtime
 
-- **Confirmed command bytes:** command starts at segment-relative offset `0x228` (absolute decoded Resource482 offset `0x254`) and contains `01 01 00 26 00`. Its five-byte handler advances the next-command cursor to `0x22D` (absolute `0x259`); the earlier status entry mistook this post-command cursor for the opcode address.
+- **Confirmed command bytes:** command starts at segment-relative offset `0x22D` (absolute decoded Resource482 offset `0x259`) and contains `01 01 00 26 00`. The five-byte handler advances the next-command cursor to `0x232` (absolute `0x25E`).
 - **Confirmed dispatch:** opcode `0x01` maps to Resource0 handler `0x800870F8`. Its operands are EB65=1, EB66=0, EB67=38, EB68=0; the command cursor advances by five.
 - **Confirmed pointer resolution:** handler `0x800870F8` resolves LE16 table entry 38 from `context+0xF764`; it obtains offset `0x069D` and forms the raw CP932 pointer `context+0xF764+0x069D`. The two-byte prefix is `83 4A`, matching the source speaker label.
 - **Confirmed runtime storage:** the handler initializes the two child descriptors through EXE `0x800205A8` and stores the resolved text pointer in a 24-byte per-context record at `context+0xEA80+24*n), field +0.
@@ -7214,3 +7214,9 @@ Build a standalone Windows x64 diagnostic executable against the exact SDL 3.4.1
 - Handler `0x800870F8` consumes five bytes, so cursor after command is `0x22D), absolute decoded offset `0x259`. Previous text mislabeled the resulting cursor as the command start.
 - This is an address-label correction only: opcode1, selector1, zero flags, text index38, handler, and resolved pointer `context+0xF764+0x69D` remain confirmed.
 - Technical correction commit: `d53cc1258949483730adbacf400412bfaf233815`.
+
+## 2026-12-20 — Retraction of erroneous command-offset correction
+
+- Direct indexed byte inspection confirms `01 01 00 26 00` begins at command-segment offset `0x22D), absolute decoded Resource482 offset `0x259`. The previous proposed `0x228 / 0x254` address was a manual hexdump alignment error and is withdrawn.
+- Handler `0x800870F8` consumes five bytes; next-command cursor is `0x232 / 0x25E`.
+- Index38 and pointer resolution `context+0xF764+0x069D` remain unchanged. Technical retraction: `4896c72aef6b23769477ac445858e0a533ce5a11`.
