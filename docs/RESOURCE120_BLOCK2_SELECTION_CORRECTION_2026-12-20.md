@@ -12,7 +12,7 @@ Its `seed/0120.json` record with `index: 2` is the exact battle message under in
 - original resource offset: `418` (`0x1A2`);
 - Japanese source: `帝国兵２\r\n「この村に想機は\r\n　この２機しか無いようです。`;
 - Russian translation: `Имперский солдат 2:\r\nПохоже, в этой деревне из Нейро-мехов\r\nесть только эти две машины`;
-- `raw_text_hex` length: 60 bytes (30 two-byte glyphs plus control bytes); the translated seed's packet count is 82 as recorded by the existing encoder analysis.
+- `raw_text_hex` length: 56 bytes (26 two-byte source characters plus two CRLF pairs); the translated Russian seed contains 82 visible characters excluding CRLF and its packet count is 82 as recorded by the existing encoder analysis.
 
 ## Correct command-to-record mapping
 
