@@ -138,3 +138,11 @@ Do not reintroduce the removed `--event120-atomic-scroll` or `--event120-dialogu
 - **No source files, resource payloads, executable bytes, font BMP, or runtime patch were changed.**
 - No game binaries or extracted proprietary payloads are added to this repository.
 - No build or in-game reproduction is claimed.
+
+## Correction: earlier 58-token estimate withdrawn (2026-12-20)
+
+An earlier conversational summary stated that the Russian rendering occupied 58 glyph packets. That value is not supported by the documented instruction-level counter and has not been reproduced from the actual imported byte stream; **withdraw 58 as an established measurement**.
+
+The only current static estimate for the Russian string is **51 tokens, conditional** on the importer emitting one two-byte custom token per Cyrillic glyph and retaining the assumed ASCII punctuation/whitespace bytes. The Japanese source count of 23 is the confirmed result of applying helper `0x8002084C` to the source record. Neither 51 nor any other Russian count is an end-to-end runtime measurement until the exact bytes emitted by the user's current build are captured and passed through the helper's exact rules.
+
+This correction does not change the main allocation conclusion: `0x80082F30` counts and allocates from the current contents of the same pointer later passed to `0x80020028`; the caller-to-Resource482-record38 connection and actual runtime buffer owner remain Open.
