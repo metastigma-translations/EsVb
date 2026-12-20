@@ -52,7 +52,7 @@ class Event120DialogueRingPatchTests(unittest.TestCase):
         self.assertEqual(report["second_range"], [160, 230])
         self.assertEqual(report["combined_capacity"], 230)
         self.assertEqual(report["draw_record_pool_capacity"], 288)
-        self.assertEqual(EPICA.verify_event120_dialogue_ring_bytes(patched)["first_capacity"], 128)
+        self.assertEqual(EPICA.verify_event120_dialogue_ring_bytes(patched)["first_capacity"], 160)
 
     def test_patch_is_idempotent(self) -> None:
         patched, _ = EPICA.patch_event120_dialogue_ring_bytes(bytes(make_container()))
