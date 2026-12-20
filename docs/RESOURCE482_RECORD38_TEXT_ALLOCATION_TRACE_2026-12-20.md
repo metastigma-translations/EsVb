@@ -204,11 +204,13 @@ This does not rule out a different Resource0/overlay routine reading the same LE
 
 ## Script command directly selects Resource482 record 38
 
-The active Resource482 command segment is copied to `context+0xEB64`. At command-stream offset **`0x22D`** (relative to the segment, i.e. absolute decoded Resource482 offset `0x259`), the exact five command bytes are:
+The active Resource482 command segment is copied to `context+0xEB64`. The command begins at segment-relative offset **`0x228`**, corresponding to absolute decoded Resource482 offset **`0x254`**. Its exact five bytes are:
 
 ```text
 01 01 00 26 00
 ```
+
+The handler advances the script cursor by five bytes, so the resulting next-command cursor is `0x22D` (absolute decoded offset `0x259`). The earlier wording incorrectly labelled this post-command cursor as the command's starting offset.
 
 The command-dispatch table at Resource0 `0x8006CB50` maps opcode `0x01` to handler `0x800870F8`. Its behavior is established from the instructions:
 
@@ -235,3 +237,6 @@ Static call-chain inspection established a concrete capacity for the `EA80` desc
 - The Resource0 shared state/render tail `0x8007DA00) calls `0x800201D4` for `EA80` descriptors in the active `6AE0` slot and for `EAB0` descriptors in `6AE2`, with the alternate text path selected by `6B56). Handler `0x800870F8` sets `6B56` from its EB65 selector and stores the record pointer in an EA80 descriptor. This is the strongest currently identified path connecting the command's descriptor to the render loop, although the exact live value of the EAE0/EAE2 descriptor indices in the user's test still needs runtime/context-state confirmation.
 - **Important limit on the conclusion:** the static Russian estimate is 51 tokens only under the documented custom-encoding assumptions. Since 51 is below 54, the capacity number alone does **not** explain disappearance of «Кам». The actual imported bytes, any extra slot consumption, the current descriptor cursor/start, and possible parallel descriptor writes must still be measured. No 54→larger patch is justified yet.
 
+## Command-offset correction (2026-12-20)
+
+The record38 command start/cursor coordinates are explicitly corrected above: command start is segment offset `0x228) / decoded payload offset `0x254); after its five-byte length, the interpreter cursor is `0x22D) / decoded payload offset `0x259). The previous entry used the post-command cursor as though it were the opcode address. The command bytes, operands, handler identity, and resolved entry-38 pointer remain unchanged.
