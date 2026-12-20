@@ -143,3 +143,14 @@ The user-relevant Resource120 command is scenario 0 at resource offset 0x4C: byt
 For scenario 0, setup assigns event record 0 the first 70-packet child range [0,70), and record 1 the second range [70,140). The relevant resolver selects event record 0. The already-documented narrow lifecycle analysis of 0x800205A8 confirms it preserves the selected child ID and sets the packet cursor to the -1 first-use sentinel; the parser initializes from child+0x02, so record 0 begins at packet base 0. The 2026-12-20 record-5 cursor-store trace is valid only for the separate script, not for this case.
 
 CR/LF does not reset the packet cursor. Consequently an 81-glyph four-row message reuses 11 slots, while the archived 82-glyph three-row fixture reuses 12. Do not attribute the user's exact symptom to the archived fixture's exact count; the user's actual four-row text is still not in the archived kit.
+
+
+## 2026-12-20 correction — target text index 2 selects event record 5
+
+The later “actual block-2 event is record 0” scope correction above is incorrect. It confuses the text-table index with the event-state index and is superseded here.
+
+Verified Library kit archive: `EsVb_RU_FULL_BUILD_KIT_ID120_SEED_IMPORT_FIXED.zip`, SHA-256 `1532c1a045ed5a1dd121cb8e4a50338e49800738415956be050e36664c205e87`. Its `seed/0120.json` record `index: 2` is the target message. Resource120 command `+0xAB = 0A 02 05 00` selects text index 2 and event-state record 5. Handler `0x80092F98` stores the event index; updater `0x80093CE4` calls the parser with record 5. The separate `+0x4C = 0A 01 02 00` selects text index 1 / event record 2.
+
+The target record is `G+0x1524`; parser child-row field is `+0x08`, packet cursor is `+0x12`. The two 70-entry allocations at `0x80092814` and `0x8009289C` initialize records 0 and 1 only. They do not prove record 5's selected child or capacity. Therefore the exact 82-glyph/70-slot prefix-overwrite explanation remains conditional, not a confirmed event-5 runtime fact.
+
+The user reports the repeat test still shows the same erasure. This is consistent with the previously integrated atomic-scroll-only patch, which changes scroll step/count and leaves ring cursor/capacity untouched. No ring capacity patch was made. Keep `0x800205A8–0x8002077C` closed; continue caller-side evidence outside it. See `docs/RESOURCE120_BLOCK2_SELECTION_CORRECTION_2026-12-20.md`.
