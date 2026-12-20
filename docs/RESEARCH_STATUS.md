@@ -7631,3 +7631,14 @@ Build a standalone Windows x64 diagnostic executable against the exact SDL 3.4.1
 - PASS: Actions package run 50559534181 (Windows smoke + package both green; all test and kit assembly steps green), Japanese resource LZSS run green, proportional font test run 50559333325 green. Latest kit artifact 17338297038, 76 files, two root BATs, ZIP SHA-256 6d7379d8b1facd98fa486705f857a1fea8c36405362119c606626b7cb6741d7d.
 - Not yet confirmed: visual gameplay result on the user's actual Windows setup. The packer/container and CI evidence do not replace the final in-game check. No game executable logic, font artwork, translation seed, or Resource120 text payload changed.
 - Details: docs/RESOURCE120_VISIBLE_WINDOW_RING_FIX_2026-12-20.md. This supersedes the prior status entry saying the 70-slot capacity remained unpatched.
+
+
+## 2026-12-20 — Resource120 glyph overwrite cause and current tools re-audited
+
+- Current `main` baseline: `17529f368e1ebd3a40af53e1c95c895872e1c515` (re-upload commit). The first Russian dialogue row is progressively replaced because the Event120 packet cursor (`event+0x12`) wraps at the selected child capacity (originally 70) independently of the vertical scroll.
+- Confirmed writer chain: `0x800201D4` selects `CTX+0x34+44*cursor` and atlas upload start; `0x8001EDF4` writes new glyph pen coordinates and stages its bitmap; `0x8001EBDC` uploads into the atlas cell for the same index; `0x8001E880` renders the replacement at the new coordinates. There is no separate clear-first-line instruction.
+- The row-4 `-16px` child-layer shift does not reset/recycle the packet cursor. Atomic scroll affects cadence only; a 160-slot range only moves the eventual wrap threshold.
+- The 43-entry dirty-atlas-range queue is separate and is not the observed row-loss mechanism in the consolidated Event120 trace; its one-shot flush path is recorded in the glyph-pipeline review.
+- Current source audit found stale build integration: `workflow_two_bat.py` still invokes Event120 patch/verify CLI options, while current `epica_tool.py` has no such options and no corresponding patch module exists in the current tree. The atomic-scroll test imports a missing module.
+- PR #1 is open but its changed-file list contains only `docs/EPICA_RAW_DIALOGUE_PREFIX_ANALYSIS.md`; it adds no extractor. Existing `jp_text_tool.py` already has ID120–175 validate/dump/insert commands.
+- Full evidence and next action: `docs/RESOURCE120_RING_OVERWRITE_AND_TOOL_AUDIT_2026-12-20.md`. This supersedes the older handoff claim that the 160-slot patch is currently integrated; no gameplay or code fix is claimed.

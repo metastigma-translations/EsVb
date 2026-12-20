@@ -1,0 +1,81 @@
+# Resource120 ring overwrite and current tooling audit — 2026-12-20
+
+## Baseline and scope
+
+Rechecked the repository after the tools re-upload. Baseline: `main` HEAD `17529f368e1ebd3a40af53e1c95c895872e1c515` (commit message: `Add files via upload`). This is a source/documentation audit only. No executable, EPICA resource, font, translation, or tool code was changed.
+
+The exact glyph-write chain is already reconstructed in [RESOURCE120_GLYPH_PIPELINE_REVIEW_2026-12-18.md](RESOURCE120_GLYPH_PIPELINE_REVIEW_2026-12-18.md), especially its consolidated state and the instruction-level record/atlas mapping at lines 2388–2497. This note records the current conclusion and corrects the implementation/tooling status against the re-uploaded `main`.
+
+## Confirmed cause of progressive glyph loss
+
+The relevant command in the original Resource120 is at resource offset `0x4C`:
+
+- Bytes: `0A 01 02 00`.
+- Text pointer-table index: 2.
+- Event-state record: 0.
+- The parser uses event record `G+0x14AC` and its first Event120 child packet range, originally `[0,70)`.
+
+The two counters are different fields and must not be conflated:
+
+- `event+0x12` is the glyph packet cursor.
+- `child+0x12` is the child text layer's screen-Y translation.
+
+On the normal parser path, `0x800201D4` advances the event packet cursor by the glyph count returned from `0x8001F1CC`. CR/LF changes the pen/row position but does not reset this packet cursor. At the selected child's range end, the cursor wraps to the child base. In the original resource, that means it returns to packet slot 0 after 70 glyph packets.
+
+The overwrite is not a separate “clear first line” operation. One packet index owns both:
+
+1. a 44-byte draw record at `CTX+0x34 + 44*packetIndex`;
+2. the corresponding glyph image tile in the atlas.
+
+Instruction-level chain:
+
+- `0x80020444–0x8002047C`: `0x800201D4` uses `event+0x12` to select the draw-record pointer and the start index of the pending atlas upload.
+- `0x8001EDF4`: reads the new glyph bitmap, stages 84 bytes, and writes the current pen X/Y into the selected draw record.
+- `0x8001EBDC`: maps the same start index to atlas VRAM and uploads the new glyph bitmap into that slot's tile.
+- `0x8001E880`: the renderer reads that draw record and emits the sprite using the overwritten coordinates and matching atlas cell.
+
+Therefore, when the packet cursor wraps, later glyphs replace earlier glyphs in-place: both the earlier glyph's bitmap and its old position are overwritten. The next renderer refresh draws the replacement glyph at its new position. No per-glyph fade/clear is involved.
+
+For the previously measured layout estimate (speaker prefix about 19 glyphs; first Russian row about 40–42; second Russian row about 40–42), the first Russian row begins losing slots during the second Russian row, at approximately its glyph 29–31. About 10–14 slots from that first Russian row are already reused by the end of the second Russian row; the next row continues replacing the remainder. These are corpus-based estimates only: the exact four-row text from the user's latest test is not present in the archived kit.
+
+## Why the existing scroll does not prevent this
+
+The four explicit row origins are Y=19/35/51/67. Row 4 crosses the Event120 vertical threshold 66 and causes a `-16px` translation of the child text layer. That movement is separate from the event packet cursor: the scroll changes the child's Y translation, not `event+0x12`, and does not release or remap packet slots.
+
+So the existing routine moves the text layer; it does not implement a three-row record-retention algorithm that removes the oldest row, compacts the remaining two rows, and reuses only the freed third row. The `atomic-scroll` edit changes the cadence of the vertical movement (small repeated steps versus one larger step); it does not change packet ownership. Increasing a child ring from 70 to 160 only postpones the same overwrite until slot 160. Neither change is the requested scrolling/retention fix.
+
+## Separate 43-entry atlas-upload list — not the observed cause
+
+The allocator/glyph-upload manager has a 43-entry dirty-range list. The append path in `0x800201D4` does not test that list's capacity before appending. However, the consolidated Resource120 trace identifies an Event120 same-context one-shot flush path before backend submission and explicitly retracts this queue as the cause of the observed progressive row loss.
+
+Keep these as separate mechanisms:
+
+- possible dirty-list overrun on an unflushed call sequence: a distinct risk, not the confirmed explanation for the visible row loss;
+- 70-entry child packet-ring reuse: the confirmed mechanism that replaces the old glyph's position and atlas image in the tested Event120 path.
+
+## Current `main` tooling audit
+
+The current files do not match the previous “160-slot fix is integrated” handoff claim:
+
+- `tools/epica/epica_tool.py` at blob `ee5f7f752fa18e9e6101ee3c1297618e1ff283d7` contains no `event120` pack flags or `verify-event120-*` commands.
+- The current recursive tree contains no Event120 patch module; the only path matching `event120` is `tools/epica/tests/test_event120_atomic_scroll.py`.
+- That test imports `patch_event120_atomic_scroll`, but the imported module is absent from the current tree.
+- In contrast, `workflow_two_bat.py` at blob `5a7501496d3fdd45932221b24cc18bc364c34a51` still calls `epica_tool.py pack` with `--event120-atomic-scroll` and `--event120-dialogue-ring-160`, then calls the two `verify-event120-*` commands (lines 455–470), and its report still claims a 160-entry first row. Static source inspection therefore shows a stale workflow/tool mismatch; no successful build using this current combination is established.
+
+Do not use the historical “160-slot visible-window ring fix” note as evidence that the current `main` can apply that patch. Even in the older pipeline it was only a capacity increase, not a row-shift/retention implementation.
+
+## The open text-extraction PR
+
+PR [#1 — “Add extractor for raw dialogue resources 120–175”](https://github.com/metastigma-translations/EsVb/pull/1) is still open. Its current changed-file list contains exactly one file: `docs/EPICA_RAW_DIALOGUE_PREFIX_ANALYSIS.md` (382 added lines). It does not add a Python extractor or tests.
+
+The current `tools/japanese/jp_text_tool.py` already exposes the validated ID120–175 event-bank commands:
+
+- `validate-event-be16`;
+- `dump-event-be16-range`;
+- `insert-event-be16-range`.
+
+The dump implementation calls `parse_event_be16_bank` and emits one JSON file per resource. Thus PR #1 is presently a documentation-only research checkpoint with a misleading “extractor” title/description, not a missing tool required for ordinary text dump/import.
+
+## Next technical action
+
+Do not change the font, translation, or line speed. For a real fix, the next analysis must design and prove visible-row packet retention/recycling: when the oldest row leaves the visible window, its packet records and atlas cells must become reusable without reassigning slots that still back the two retained rows. Preserve the existing renderer/atlas ownership invariants and test the exact Event120 command path. Do not substitute another ring-size increase for that mechanism.

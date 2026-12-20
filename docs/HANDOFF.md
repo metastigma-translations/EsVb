@@ -12156,3 +12156,15 @@ Detailed evidence and exact limits: `docs/MOD_SYSTEM_BUILD_2026-12-19.md`.
 - Latest build-kit artifact ID 17338297038, 76 files, ZIP CRC PASS, SHA-256 6d7379d8b1facd98fa486705f857a1fea8c36405362119c606626b7cb6741d7d. Contains exactly the two expected root BAT files.
 - Runtime boundary: no physical Windows gameplay/boot test was possible here. This confirms the resource patcher, packed container structure and build pipeline; the final visual confirmation still requires rebuilding with the updated 02_BUILD_PATCH_REPACK.bat and testing the same long four-row battle text in-game.
 - Authoritative details: docs/RESOURCE120_VISIBLE_WINDOW_RING_FIX_2026-12-20.md. This entry supersedes the earlier handoff statement that no packet-capacity patch was made.
+
+
+## 2026-12-20 — Resource120 ring-overwrite cause confirmed; re-uploaded tools/PR checked
+
+- Rechecked current `main` at `17529f368e1ebd3a40af53e1c95c895872e1c515` before analysis. The old “160-slot fix integrated” note does not describe the current tool tree.
+- **Confirmed glyph-loss mechanism:** Scenario-0 Resource120 command at +0x4C (`0A 01 02 00`) selects text block 2 / event record 0. `event+0x12` is a glyph packet cursor over the original [0,70) child range. LF/CR does not reset it. On wrap, the same packet index selects both `CTX+0x34+44*index` and the atlas upload destination. `0x8001EDF4` replaces its pen coordinates/bitmap; `0x8001EBDC` uploads the new bitmap; `0x8001E880` draws the replacement at the new position. No explicit “erase first row” call is required.
+- The Event120 row-4 scroll changes child Y translation by -16px at Y=67 > threshold66; it does not reset/reassign packet indices. A size-160 ring only delays re-use; it is not the requested three-row retention/scroll.
+- The separate 43-entry atlas-upload list is not the observed cause: the consolidated trace records an Event120 one-shot flush before backend submission. Preserve its no-capacity-check fact as a separate potential risk.
+- Current-tree mismatch: `workflow_two_bat.py` passes Event120 patch/verify flags to `tools/epica/epica_tool.py`, but current `epica_tool.py` lacks them; the only current tree path containing Event120 is the atomic-scroll test, which imports an absent module. Do not claim the current build path is verified.
+- PR #1 (“Add extractor…”) is open but changes only `docs/EPICA_RAW_DIALOGUE_PREFIX_ANALYSIS.md`; no extractor or tests are added. Existing `jp_text_tool.py` already validates, dumps and inserts event BE16 banks for IDs120–175.
+- Technical record: `docs/RESOURCE120_RING_OVERWRITE_AND_TOOL_AUDIT_2026-12-20.md`.
+- **Next action:** design packet-slot retention/recycling on the visible three-row window; do not make another buffer-size or animation-speed patch. No code, game binary, resource, translation, font, or user asset was changed in this checkpoint.
