@@ -50,3 +50,17 @@ For four screen rows, the line-4 scroll moves the previous row 2 into the top vi
 ## Correct next task
 
 The target event and ring ownership are already established: event record 0, child range `[0,70)`, base 0. Do not spend another pass re-proving the command mapping or the closed helper range. Continue from the confirmed ring behavior and design a safe way to preserve the glyphs required by the visible rows while scrolling. Before changing allocation sizes, account for the 160-entry glyph-tile source storage, the second 70-entry Event120 row, the shared descriptor users, and the renderer's 288 draw-record pool. No capacity or game-code patch was made in this documentation correction.
+
+## 2026-12-20 final implementation — visible-window ring extended to 160
+
+The earlier “Correct next task” above is superseded: a guarded resource patch is now implemented and integrated into the two-BAT build workflow.
+
+- The first Event120 allocator immediate at Resource-1 +0x26A30 changes from70 (0x24040046) to160 (0x240400A0).
+- The first allocator JAL at +0x26A5C and second allocator JAL at +0x26AE4 are validated. The second row's capacity instruction at +0x26AD0 is explicitly required to stay70.
+- The selected dialogue ring is now [0,160); the second Event120 row shifts to [160,230). Combined use is230 of the existing288 draw-record/atlas metadata slots. Auxiliary ranges [250,254) and [254,262) remain disjoint.
+- A 160-slot ring retains three ordinary full-width Russian rows (corpus estimate40–42 glyph tokens per row) until the fourth-row scroll moves the oldest row offscreen. The next ring reuse therefore occurs after that old top row is no longer visible. This does not support arbitrary/unbounded line lengths.
+- The existing atomic-scroll change remains separate and unchanged. It affects scroll timing, while this capacity change preserves the glyphs required by the visible rows.
+- Local regression: ring patch5/5; packed-verifier4/4; complete EPICA36/36 and font18/18. Original-container smoke: 73 known LZSS profiles, all PASS; 702/702 post-pack resource round-trip PASS.
+- Actions run 50559534181 all jobs green; latest 2-BAT artifact 17338297038, 76 files, ZIP CRC PASS, SHA-256 6d7379d8b1facd98fa486705f857a1fea8c36405362119c606626b7cb6741d7d.
+- Gameplay still requires user-side rebuild/test of the same four-row text. No physical Windows runtime result is claimed.
+- Full implementation/limits: docs/RESOURCE120_VISIBLE_WINDOW_RING_FIX_2026-12-20.md.
