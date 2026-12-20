@@ -103,7 +103,7 @@ class BuildTextureReplacementTests(unittest.TestCase):
             try:
                 WORKFLOW.ROOT = root
                 WORKFLOW.TEXTURES = texture_root
-                has_tim, has_graphics, tim_ids, graphics_ids, changes = WORKFLOW.texture_edit_state(TX, workdir)
+                has_tim, has_graphics, tim_ids, graphics_ids, changes = WORKFLOW.texture_edit_state(workdir)
                 self.assertTrue(has_tim)
                 self.assertFalse(has_graphics)
                 self.assertEqual(tim_ids, [7])
@@ -114,7 +114,7 @@ class BuildTextureReplacementTests(unittest.TestCase):
                 TX.render_tim_preview(data, tim, preview)
                 indices.write_bytes(b"not-an-edit-source")
                 (tim_folder / "image_data.bin").write_bytes(b"not-an-edit-source")
-                result = WORKFLOW.texture_edit_state(TX, workdir)
+                result = WORKFLOW.texture_edit_state(workdir)
                 self.assertFalse(result[0])
                 self.assertFalse(result[1])
                 self.assertEqual(result[2], [])
@@ -171,7 +171,7 @@ class BuildTextureReplacementTests(unittest.TestCase):
             try:
                 WORKFLOW.ROOT = root
                 WORKFLOW.TEXTURES = texture_root
-                result = WORKFLOW.texture_edit_state(TX, workdir)
+                result = WORKFLOW.texture_edit_state(workdir)
                 self.assertFalse(result[0])
                 self.assertTrue(result[1])
                 self.assertEqual(result[3], [176])
@@ -180,7 +180,7 @@ class BuildTextureReplacementTests(unittest.TestCase):
                 TX.render_root_tile_preview(original, clut, preview)
                 Image.new("L", (24, 24), 15).save(indices)
                 (folder / "decoded_data.bin").write_bytes(bytes([0xAA]) * 0x120)
-                unchanged = WORKFLOW.texture_edit_state(TX, workdir)
+                unchanged = WORKFLOW.texture_edit_state(workdir)
                 self.assertFalse(unchanged[0])
                 self.assertFalse(unchanged[1])
             finally:
