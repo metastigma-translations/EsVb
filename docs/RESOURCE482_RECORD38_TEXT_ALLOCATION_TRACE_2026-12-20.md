@@ -174,3 +174,11 @@ The Resource0 overlay contains a second lookup pair which is distinct from the 4
 
 This establishes that Resource482 participates in the Resource0 loading subsystem. It does **not yet** prove that this particular initialization path supplies record 38 to `0x80082F30`, nor does it identify the glyph-buffer owner that loses «Кам».
 
+## Selector-1 caller found in the main-EXE scenario table (2026-12-20)
+
+- Main EXE VA **`0x8005BB84`** maps to file offset **`0x4C384`**. The caller computes row address as `table_base + 7 * *(s0+8)`, then reads the relevant byte column.
+- The first 56 rows form a 7-byte-per-row table. For row 0, the bytes are `00 FF FF 00 00 FF 01`; thus column 6 is selector **1**.
+- At main-EXE **`0x80027A74`**, the code loads column 6 into A0 and calls Resource0 **`0x800811E0`** when the value is not `0xFF`. For row 0, A0 is 1, which selects Resource482 via the `0x8008EF64` ID table and compressed loader `0x800148FC` established above.
+- This is a concrete static caller-to-selector chain: `row0/column6 = 1 → 0x80027A74 → 0x800811E0(1) → 0x8008173C → Resource ID 482 → 0x800148FC`. It proves the executable has a defined initialization path that loads Resource482; it does not yet prove that the user's live session is in row 0 or that this path feeds the particular draw operation which loses «Кам».
+- The neighboring columns are also used by other calls to `0x800811E0` at `0x800276B4`, `0x80027748`, and `0x800278BC`; those paths select different columns/rows. The row/column selectors should not be conflated.
+
