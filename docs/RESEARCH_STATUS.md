@@ -7313,3 +7313,14 @@ Build a standalone Windows x64 diagnostic executable against the exact SDL 3.4.1
 - Correct backing counts: path1 217→257 (argument 0x800807D0: 216→256); path2 217→257 (0x800861D8: 216→256); path3 109→129 (0x8008C910: 108→128). Six ring capacities remain 54→64.
 - Local tests 14/14 PASS. Original EPICA Resource0 patch/verify, 702-resource repack/unpack and 192-resource inner-LZSS scan PASS. Resource1 and Resource482 unchanged.
 - Gameplay test of the corrected package remains OPEN.
+
+
+## 2026-12-20 — Corrected Resource0 pool patch: CI, package and EPICA round-trip PASS
+
+- Commit `394962382a484f6e87df75213db1faef99619d15` verified on main.
+- Corrected package CI run `50639017161`: PASS. Artifact `EsVb_RU_FULL_BUILD_KIT_64_POOLFIX.zip`, ID `17371486402`, size 261,144 bytes, SHA-256 `df97eed6fd64b4f53ff0e453a350a05c0cf4f233a0c155afbae531e04592bf05`.
+- Archive: 60 files; only two root BATs; no Event120 file or workflow reference; Resource0-only patch and verification retained.
+- Japanese/EPICA test run `50639017168`: Ubuntu and Windows PASS (Python 3.11).
+- Exact downloaded package patcher verified on fresh original EPICA input. All 702 outer resources repacked/unpacked; 73 external and 192 internal LZSS resources decoded; Resource0 changed at 11 intended offsets only; Resource1 and Resource482 stayed byte-identical; Resource1 +0x26A30 remains 70.
+- Rebuilt EPICA SHA-256 `8907a850cca8b48d36711d3adddeddbc2e5888b87260edb55a9755c9251333cb`.
+- **Gameplay gate remains OPEN:** user must test the corrected translated build, specifically first dialogue, Resource482 record 38, and following message.

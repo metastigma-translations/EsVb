@@ -11558,6 +11558,18 @@ A direct indexed byte check confirms command start `0x22D` / absolute decoded pa
 - **Confirmed arithmetic:** 4×54=216 original reserved records fit the 217-record pool (one slack record). 4×64=256 do not; the previous build was short by 39 records in each first-two constructor.
 - **Allocation chain:** Resource0 0x80081EBC stores caller argument+1 at owner+8; main EXE 0x8001E548 allocates 44×owner+8 bytes; 0x8001E644 initializes owner+8 records; 0x8001FE88 advances the parent reservation cursor by each ring capacity.
 - **Corrected pool sizing:** path1/2 argument 216→256 at 0x800807D0 / 0x800861D8, stored count 217→257. Path3 argument 108→128 at 0x8008C910, stored count 109→129. Six ring sites remain 54→64.
-- **Corrected patcher:** guards all six ring sites, all three pool-count sites and their owning calls. Thirteen focused tests cover exact byte footprint, idempotence, call guards and partial-state rejection.
+- **Corrected patcher:** guards all six ring sites, all three pool-count sites and their owning calls. Fourteen focused tests cover exact byte footprint, idempotence, call guards and partial-state rejection.
 - **Local validation:** original EPICA unpacked 702 resources; 192 inner-LZSS resources identified. Corrected Resource0 patch/verify PASS; EPICA repack/self-test PASS; output unpack recovered 702 resources. Resource1 and Resource482 remained byte-identical.
 - **Boundary:** this confirms an unsafe memory layout in the prior patch and provides a pool-consistent replacement. It does not prove that the corrected translated game will boot; user-side in-game test remains required.
+
+
+## 2026-12-20 — Resource0 pool-overrun correction packaged and verified
+
+- Corrected implementation commit: `394962382a484f6e87df75213db1faef99619d15`; verified on `main`.
+- Packaging CI run `50639017161`: **PASS**. Artifact ID `17371486402`, `EsVb_RU_FULL_BUILD_KIT_64_POOLFIX.zip`, 261,144 bytes, SHA-256 `df97eed6fd64b4f53ff0e453a350a05c0cf4f233a0c155afbae531e04592bf05`.
+- Archive inspection: ZIP integrity PASS, 60 files, exactly the two supported root BAT entry points; no Event120 patcher/docs/files and zero Event120 references in packaged `workflow_two_bat.py`. The Resource0 patcher and both patch/verify workflow stages are present; build report includes per-constructor pool sizes.
+- CI tests run `50639017168`: **PASS** on Ubuntu and Windows, Python 3.11. EPICA/LZSS tests, Japanese dialogue dumper, Cyrillic test and nested insertion pipeline all passed on both platforms.
+- Exact downloaded package patcher was run against a fresh original unpack: six ring sites patched to 64; backing pools verified at 257/257/129; patch and verify PASS.
+- Exact packaged patcher was then used for a complete original EPICA round-trip: pack/self-test PASS; output unpack recovered 702 resources; 73 external LZSS resources and 192 internal LZSS resources were decoded. Resource0 differed from original in exactly 11 intended bytes. Resource1 and Resource482 were byte-identical to their fully decoded original payloads. Resource1 instruction at +0x26A30 remains 0x24040046 (70).
+- The rebuilt container SHA-256 is `8907a850cca8b48d36711d3adddeddbc2e5888b87260edb55a9755c9251333cb`, size 46,120,960 bytes.
+- **Still open:** full translation/font merge and in-game test on the user's actual working directory. Static EPICA round-trip and CI do not prove the game no longer hangs. Use only `EsVb_RU_FULL_BUILD_KIT_64_POOLFIX.zip` for the next test.
