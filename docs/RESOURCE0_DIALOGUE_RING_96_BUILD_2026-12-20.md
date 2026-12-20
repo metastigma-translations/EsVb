@@ -64,3 +64,8 @@ Static EPICA pack/self-test/unpack can prove container integrity and Resource0-o
 - All 702 raw decoded resource payloads compared; only Resource0 changed (11 byte positions from stock 54 to 96). Resource1 and Resource482 remained byte-identical. External LZSS 73/73 and internal LZSS 192/192 decoded.
 - Repacked original-based EPICA SHA-256 `d70664331e42c96bfc3e0ce441c75644e4a8b9c59335e619f8486118e328cb25`; Resource0 payload SHA-256 `443a719ab299097cc7cd9c83d890e840b390e59c70ae5892cb6e6cbd3e30de0c`.
 - These are static/package checks only. The 96-slot runtime graphics/rendering acceptance gate is still OPEN, with only five packets beyond the longest measured story entry.
+
+
+## Important runtime correction — separate glyph staging pool
+
+The 96-slot draw-record pool arithmetic does not address the separate 84-byte glyph-staging buffer. The user reports 96 graphics are still broken. See `docs/RESOURCE0_GLYPH_SCRATCH_OVERFLOW_2026-12-20.md`: first-owner staging counts are only 9/9/5, while the saved Russian story seed has lines up to 42 glyphs. The 96-slot package is not runtime-accepted and no further ring-only build should be issued.

@@ -11638,3 +11638,15 @@ A direct indexed byte check confirms command start `0x22D` / absolute decoded pa
 - Byte-level comparison of all 702 decoded resource payloads found **only Resource0 changed**. Resource0 changed in 11 byte positions for retail 54→96; Resource1 and Resource482 are byte-identical to their source payloads. Patched Resource0 SHA-256: `443a719ab299097cc7cd9c83d890e840b390e59c70ae5892cb6e6cbd3e30de0c`.
 - Repacked original-based EPICA: 46,120,960 bytes; SHA-256 `d70664331e42c96bfc3e0ce441c75644e4a8b9c59335e619f8486118e328cb25`.
 - **Runtime gate remains OPEN.** This is an original-EPICA Resource0 capacity test container, not the user's complete Russian translated game and not proof that graphics/rendering are fixed. The 96-slot target has only five packets of margin above the longest inspected 91-packet seed. User must test story dialogue, general rendering and graphics before this variant is accepted.
+
+
+## 2026-12-20 — Resource0 scratch-buffer calculation error found after 96-slot graphics regression
+
+- **Confirmed user runtime report:** the 96-slot package also leaves graphics/rendering broken. The 96-slot output is not accepted.
+- **Confirmed omitted capacity:** owner allocation `0x8001E548` creates an independent glyph staging buffer of `84 * owner+4` bytes at owner+0x3C, separate from the 44-byte draw-record array `44 * owner+8` at owner+0x34 and the 64-byte child-state array `64 * owner+6` at owner+0x38.
+- Resource0 first-owner constructor inputs resolve to owner+4 = 9 for Paths 1/2 and 5 for Path 3. Their staging capacities are only 756 and 420 bytes, respectively.
+- **Confirmed write path:** the Resource0 renderer splits input at LF and passes the current line to `0x8001F1CC`; each glyph branch calls `0x8001EDF4`. That routine writes one 84-byte tile at manager+8 and advances manager+8 by 84; the glyph loop has no comparison against the staging allocation count before continuing to the line terminator. The upload routine `0x8001EBDC` is a separate consumer/reset step.
+- Re-encoded saved Russian seed snapshot with current `encode_game_text`: Resource482 max line 42 glyphs (64/110 lines >9); Resource483 max line 42 (24/31 >9); Resource481 max32; Resource647 max33. A 42-glyph line needs 3,528 bytes, not 756 bytes.
+- Therefore the earlier 44-byte ring/backing arithmetic was correct but incomplete. It did not account for the separate 84-byte glyph-staging pool; 96/128 ring sizing does not repair that buffer overflow.
+- Do not produce another ring-size-only kit. Next step is a separate guarded Resource0-only correction of the first-owner staging input values, with ring and backing sizes treated as independent parameters.
+- Evidence and exact addresses/counts: `docs/RESOURCE0_GLYPH_SCRATCH_OVERFLOW_2026-12-20.md`.

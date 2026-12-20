@@ -1,0 +1,58 @@
+# Resource0 glyph-staging buffer capacity audit — 2026-12-20
+
+## Confirmed second capacity, separate from the draw-record ring
+
+The previous 64/96/128 analysis resized the 44-byte draw-record array, but missed the separate 84-byte-per-glyph staging buffer allocated by the same owner.
+
+Main-EXE allocator `0x8001E548` allocates these independent arrays from the owner fields:
+
+- `owner+0x30`: 0xC4-byte manager.
+- `owner+0x3C`: **84 × owner+0x04 bytes**, one decoded 4-bpp glyph tile per slot.
+- `owner+0x34`: **44 × owner+0x08 bytes**, one draw/SPRT record per ring packet.
+- `owner+0x38`: **64 × owner+0x06 bytes**, one child-state record per child.
+
+The 44-byte formula for `owner+0x08` was correct. It is not the complete graphics/rendering capacity calculation because the 84-byte staging buffer has its own independent count.
+
+## Actual Resource0 constructor inputs
+
+The three Resource0 first-owner constructors pass the following first-owner fields through `0x80081EBC`, which stores each stack argument plus one:
+
+| Resource0 constructor | caller value for owner+4 | actual owner+4 | staging buffer | ring pool count at original 54 |
+|---|---:|---:|---:|---:|
+| Path 1, `0x800807D8` | `s1=8` | **9 glyphs** | **756 bytes** | 217 draw records |
+| Path 2, `0x800861E0` | `s1=8` | **9 glyphs** | **756 bytes** | 217 draw records |
+| Path 3, `0x8008C914` | `4` | **5 glyphs** | **420 bytes** | 109 draw records |
+
+For completeness, other owner objects initialized nearby use different staging counts (Path 1/2 secondary objects: 161 and 55; Path 3 secondary object: 49). They are not the first owner passed to the EA80/EA98 ring allocator and have not been folded into the table above.
+
+## Confirmed write path and why the omitted size matters
+
+- `0x800201D4` builds a temporary text chunk and stops at LF; the current line is sent to `0x8001F1CC`.
+- `0x8001F1CC` loops over that line. Its glyph branches call `0x8001EDF4` once for each rendered glyph.
+- `0x8001EDF4` reads the current staging pointer from `manager+0x08`, writes one 84-byte glyph tile, advances the pointer by 84, and stores the advanced pointer back to `manager+0x08`.
+- There is no capacity comparison against the staging allocation in `0x8001EDF4` or in the glyph loop in `0x8001F1CC`. The latter continues until the line chunk's NUL terminator.
+- The upload routine `0x8001EBDC` consumes the queued run list and resets `manager+0x08` to `owner+0x3C`. It is a separate consumer/reset step; the parser does not cap the number of glyphs it writes to `owner+0x04`.
+- Therefore the original 9-/5-glyph staging allocations are not sufficient for translated lines longer than those counts unless another caller splits the text earlier. The direct Resource0 renderer path segments at LF, not at a 9-glyph boundary.
+
+## Measured Russian line sizes in the saved seed snapshot
+
+The snapshot `EsVb_RU_FULL_BUILD_KIT_ID120_SEED_IMPORT_FIXED.zip` was re-read and its translations were encoded with the current `jp_text_tool.py::encode_game_text`. Each encoded non-control character contributes one glyph packet; LF starts the next renderer chunk.
+
+| Bank | Non-empty translated lines | Longest line | Lines longer than 9 glyphs |
+|---|---:|---:|---:|
+| Resource481 | 41 | 32 | 23 |
+| Resource482 | 110 | **42** | 64 |
+| Resource483 | 31 | **42** | 24 |
+| Resource647 | 18 | 33 | 10 |
+
+This is a concrete mismatch: the Resource482/483 story banks contain lines of up to 42 glyph packets, while their first-owner staging buffer is only 9 glyphs (756 bytes) in the two corresponding Resource0 setup paths. A 42-glyph line writes 3,528 bytes before the buffer is reset; that exceeds 756 bytes by 2,772 bytes. Path 3's 5-glyph buffer is 420 bytes, so it is also below the same line maximum.
+
+**Confirmed arithmetic:** the source staging buffer must be at least 42 glyph tiles (3,528 bytes) to hold the longest line in this saved snapshot. A 48-slot staging buffer would be 4,032 bytes and provide six slots of margin. This is a separate dimension from the 44-byte draw-record ring and its backing pools.
+
+## Status of the previous ring calculations
+
+- The draw-record arithmetic remains internally consistent: four rings × C plus one spare record gives owner+8 = 4C+1 for Paths 1/2; two rings × C plus one gives 2C+1 for Path 3.
+- That calculation alone was insufficient to establish runtime safety. The omitted 84-byte staging-buffer count is a separate, smaller capacity and is a concrete explanation for graphics/rendering corruption with longer Russian lines.
+- The 96-slot package is **not runtime-accepted**. The user reports graphics still broken. Do not issue another ring-size-only variant.
+- The 128- and 96-slot variants are rejected as tested runtime outputs. Do not infer that merely reducing 128 to 96 resolves the defect.
+- Next engineering step: implement a guarded Resource0-only change for the first-owner staging counts, keep the 44-byte ring/pool values separate, verify all call-site inputs and scratch pointers statically, then build a fresh package and wait for an in-game result. Do not modify font BMP, TIM/P0/P1/P2 resources, text data, Resource1/Event120, or the executable in this staging-buffer patch.
