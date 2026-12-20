@@ -20,7 +20,7 @@ def validate_unchanged_text_dump(dump: dict[str, Any], original: bytes,
         dump_fields = ("format", "header_marker", "table_base", "pointer_width", "pointer_endian",
                        "pointer_count", "table_size", "encoding", "source_size", "source_sha256", "stats")
         record_fields = ("index", "relative_offset", "original_offset", "original_end", "raw_hex",
-                         "status", "lock_reason", "prefix_hex", "text", "raw_text_hex", "suffix_hex")
+                         "status", "lock_reason", "prefix_hex", "raw_text_hex", "suffix_hex")
         expected_prefix = original[:parsed["table_base"]].hex()
         if dump.get("header_prefix_hex") != expected_prefix:
             raise ValueError("event dump immutable field header_prefix_hex was edited")
@@ -45,6 +45,30 @@ def validate_unchanged_text_dump(dump: dict[str, Any], original: bytes,
         for field in record_fields:
             if record.get(field) != source_record.get(field):
                 raise ValueError(f"record {index}: immutable field {field} was edited")
+        if kind == "event" and source_record.get("status") == "editable":
+            # The original CP932 bytes (raw_hex/raw_text_hex) are the identity.
+            # Older user-edited dumps sometimes replace the decoded display
+            # field "text" instead of adding "translation". Accept that legacy
+            # form only after every original byte/offset/header field above has
+            # matched the source, then move the edit into the canonical field.
+            edited_text = str(record.get("text", source_record.get("text", "")))
+            original_text = str(source_record.get("text", ""))
+            if edited_text != original_text:
+                explicit_translation = record.get("translation")
+                if explicit_translation is None:
+                    record["translation"] = edited_text
+                    record["text"] = source_record["text"]
+                    print(
+                        f"NOTICE: event record {index}: preserved the edited legacy "
+                        "text value as translation; original CP932 bytes remain verified."
+                    )
+                elif str(explicit_translation) == edited_text:
+                    record["text"] = source_record["text"]
+                else:
+                    raise ValueError(
+                        f"record {index}: both text and translation contain different edits; "
+                        "restore text from a fresh dump and keep the Russian value in translation"
+                    )
     return parsed
 
 
