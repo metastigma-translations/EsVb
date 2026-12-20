@@ -11406,3 +11406,15 @@ Detailed evidence and exact limits: `docs/MOD_SYSTEM_BUILD_2026-12-19.md`.
 - The two-BAT build applies the patch to decoded Resource 1 before the standard EPICA pack, then verifies it after unpack. All 702 resource payloads continue through the existing byte-for-byte round-trip verifier.
 - Original scroll cadence remains eight 2-pixel steps. No old atomic-scroll or placeholder flags/commands are reintroduced.
 - The patch is bounded to packet capacity, not a row-retention/recycling fix. No gameplay success is claimed until the user's exact dialogue is tested in-game.
+
+## 2026-12-20 — Resource482 record 38: text-count/allocation trace checkpoint
+
+- Added `docs/RESOURCE482_RECORD38_TEXT_ALLOCATION_TRACE_2026-12-20.md` in commit `ee252bae2d555f9d2d37d1d980834d65de97859b`.
+- **Confirmed:** Resource482 record38 is at record-relative +0x69D, original end +1745, 50 bytes plus `00 00`; exact Japanese bytes occur once at Resource482 payload offset `0x979`. Resource482 payload SHA-256 `6de3dd3482fda8a59bc645ff795ba1a9fcdf1a576d996d99fef3163a638ee3da`.
+- **Confirmed:** main EXE `0x8002084C` counts CP932/custom two-byte token pairs according to the documented byte rules; original Japanese record counts 23. Conditional simulation of the Russian text counts 51 only if the actual importer emits one two-byte token per Cyrillic glyph and the assumed ASCII bytes.
+- **Confirmed:** Resource0 overlay base `0x8006BDB8`, function `0x80082F30` calls `0x8002084C`, passes the returned count to `0x8001FE88`, then sends the same string pointer to `0x80020028`. Direct callers found: `0x80087504` and `0x800875E0`.
+- **Critical limitation:** this count→allocate→parse path sizes from the pointer's current bytes. If translated bytes are already there before the count, it should count the translated text; therefore this does not yet explain the lost «Кам». No connection from either caller to Resource482 record38 has been proved.
+- **Candidate only:** `0x800882F8 → 0x80082630 → 0x800210C8` resolves a three-resource group through dynamically populated table `0x8006AB28`; mapping to Resource482 remains open.
+- Resource120/Event120 ring changes are a separate code path; no evidence ties this record to the Event120 70/160-slot child ring. Do not revive the removed Event120 flags.
+- **No code/resource/game binary/BMP changes and no gameplay reproduction.** Proprietary inputs remain local and uncommitted.
+- **Next:** trace both 82F30 callers back to their state/context and selected resource/string-set; recover runtime initialization of `0x8006AB28`; capture the actual imported bytes; then compare allocator count and parser pointer contents at runtime.
