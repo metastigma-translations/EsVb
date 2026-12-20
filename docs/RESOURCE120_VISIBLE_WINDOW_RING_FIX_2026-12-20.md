@@ -29,7 +29,7 @@ The resulting Event120 ranges are:
 
 This stays disjoint from the previously documented auxiliary ranges `[250,254)` and `[254,262)`; the known actor-text allocations start at index 262. The source-glyph staging allocation (`160 * 84` bytes) is a separate transient upload buffer, not the live draw-record/atlas slot pool. The glyph upload path drains staged glyph bitmaps through the renderer between text-parser ticks; increasing a child's live ring length does not reserve 160 glyph bitmaps in that transient staging buffer at once.
 
-Capacity 160 holds approximately three 53-glyph rows before the first slot is reused. The existing proportional-font corpus estimate is 40–42 tokens per full Russian row, so the three visible rows fit with margin. When row 4 triggers the vertical shift, the old first visible row has moved offscreen before subsequent row-4 glyphs can begin wrapping into its slots. This is the intended visible-window retention behavior. If a custom line exceeds the measured width/token estimate, the limit still applies; this patch does not create an unbounded text buffer.
+Measured layout estimate: the speaker prefix is about 19 glyph tokens, followed by three full Russian rows at about 40–42 tokens each. That is approximately 139–145 packet slots in total, leaving 15–21 slots within the 160-entry first ring. Under those measured line lengths, the four-row message completes without wrapping over its opening glyphs; row 4 also triggers the existing vertical shift that moves the oldest line offscreen. The user's exact later four-row test string is not archived, so this remains a bounded estimate, not an exact runtime token count. Longer custom lines can still exceed160; this is not an unbounded text buffer.
 
 ## Build integration
 
@@ -62,8 +62,8 @@ The two separate verifiers are run after packing and again after the full 702-re
 - Complete EPICA test suite: 36/36 passed after the prescribed texture-tool build step.
 - Complete font test suite: 18/18 passed.
 - Python syntax compilation passed for `epica_tool.py`, `workflow_two_bat.py`, `merge_ru_font.py` and both new test files.
-- GitHub Actions: Japanese inner-resource LZSS workflow passed; Proportional Russian font patcher workflow passed (run `50559333325`); complete build-kit package workflow passed (run `50559333285`, both Windows smoke and package jobs successful).
-- Build-kit artifact: `EsVb_RU_FULL_BUILD_KIT`, artifact ID `17338476284`, 76 files, exactly the two required root BAT files, ZIP CRC verified. SHA-256: `4395ad9d4c147ddc71575cbdd5f4dc701b8cfad7c802b97ee5817ff7b38a9ab8`.
+- GitHub Actions: Japanese inner-resource LZSS workflow passed; Proportional Russian font patcher workflow passed (run `50559333325`); final complete build-kit package workflow passed (run `50559534181`, both Windows smoke and package jobs successful).
+- Build-kit artifact: `EsVb_RU_FULL_BUILD_KIT`, artifact ID `17338297038`, 76 files, exactly the two required root BAT files, ZIP CRC verified. SHA-256: `6d7379d8b1facd98fa486705f857a1fea8c36405362119c606626b7cb6741d7d`.
 
 ## Runtime boundary
 
