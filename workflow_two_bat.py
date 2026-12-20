@@ -455,6 +455,9 @@ def build() -> None:
         print("\n=== Apply verified Event120 first-ring capacity change ===", flush=True)
         run("tools/epica/event120_first_ring.py", "patch", "--workdir", final_work)
 
+        print("\n=== Apply Resource0 dialogue glyph-ring overflow fix ===", flush=True)
+        run("tools/epica/resource0_text_ring.py", "patch", "--workdir", final_work)
+
         print("\n=== Pack translated EPICA container ===", flush=True)
         run(EPICA_TOOL, "pack", final_work, "-o", output_bin, "--base", EPICA)
         run(EPICA_TOOL, "selftest", output_bin)
@@ -464,6 +467,7 @@ def build() -> None:
         run("tools/epica/unpack_resource_lzss.py", "--workdir", check_dir,
             "--epica-tool", EPICA_TOOL)
         run("tools/epica/event120_first_ring.py", "verify", "--workdir", check_dir)
+        run("tools/epica/resource0_text_ring.py", "verify", "--workdir", check_dir)
         run("tools/font/merge_ru_font.py", "verify-packed", "--workdir", final_work,
             "--checkdir", check_dir, "--container", output_bin)
         run("tools/japanese/jp_text_tool.py", "validate-be16", "--workdir", check_dir,
@@ -516,6 +520,22 @@ def build() -> None:
                 "second_ring_offset": "0x26AD0",
                 "scroll_cadence": "unchanged: 8 steps x 2 px",
             },
+            "resource0_text_ring": {
+                "status": "PASS",
+                "resource_id": 0,
+                "original_capacity_per_ring": 54,
+                "built_capacity_per_ring": 64,
+                "ring_count_per_context": 2,
+                "ring_capacity_instruction_sites": [
+                    "0x8008085C", "0x8008091C", "0x80086264",
+                    "0x80086324", "0x8008C960", "0x8008CA38"
+                ],
+                "third_path_backing_draw_records": {
+                    "original": 109,
+                    "built": 128,
+                    "record_bytes": 44
+                },
+            },
         }
         (BUILD / "BUILD_REPORT_RU.json").write_text(
             json.dumps(report, ensure_ascii=False, indent=2) + "\n", encoding="utf-8"
@@ -524,7 +544,7 @@ def build() -> None:
             f"{report['output_epica_sha256']}  EPICA_TRANSLATED.BIN\n"
             f"{report['output_exe_sha256']}  SLPS_014.65_RU\n", encoding="ascii"
         )
-    print("\n[OK] Build complete. Event120 first ring is 160 slots; second ring and original 8 x 2 px scroll are unchanged. 702-resource round-trip passed.", flush=True)
+    print("\n[OK] Build complete. Event120 first ring=160; Resource0 dialogue rings=64 with matching 128-record backing pool; 702-resource round-trip passed.", flush=True)
 
 
 def main() -> int:
