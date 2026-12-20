@@ -81,7 +81,7 @@ class Resource0TextRingTests(unittest.TestCase):
             self.assertEqual(state["ring_capacity"], 96)
             self.assertEqual(state["ring_instances_per_constructor"], [4, 4, 2])
             self.assertEqual(state["backing_draw_records"], [385, 385, 193])
-            self.assertEqual(state["glyph_staging_capacity_by_path"], (48, 48, 48))
+            self.assertEqual(state["glyph_staging_glyphs_by_path"], [48, 48, 48])
             self.assertEqual(state["glyph_staging_bytes_by_path"], [4032, 4032, 4032])
             for offset, word in zip(patcher.GLYPH_STAGING_WORD_OFFSETS, patcher.NEW_GLYPH_STAGING_WORDS):
                 self.assertEqual(struct.unpack_from("<I", after, offset)[0], word)
