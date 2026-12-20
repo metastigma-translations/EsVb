@@ -552,7 +552,7 @@ EVENT120_DIALOGUE_RING_FIRST_CALL_OFFSET = 0x26A5C
 EVENT120_DIALOGUE_RING_SECOND_CAP_OFFSET = 0x26AD0
 EVENT120_DIALOGUE_RING_SECOND_CALL_OFFSET = 0x26AE4
 EVENT120_DIALOGUE_RING_CAP_OLD = struct.pack("<I", 0x24040046)  # addiu a0,zero,70
-EVENT120_DIALOGUE_RING_CAP_NEW = struct.pack("<I", 0x24040080)  # addiu a0,zero,128
+EVENT120_DIALOGUE_RING_CAP_NEW = struct.pack("<I", 0x240400A0)  # addiu a0,zero,160
 EVENT120_DIALOGUE_RING_SECOND_CAP = struct.pack("<I", 0x24040046)
 EVENT120_DIALOGUE_RING_ALLOCATOR_CALL = struct.pack("<I", 0x0C007FA2)  # jal 0x8001FE88
 
@@ -622,12 +622,12 @@ def patch_event120_dialogue_ring_bytes(data: bytes) -> Tuple[bytes, dict]:
         "resource_file_offset": resource_offset,
         "resource_size": resource_size,
         "first_capacity_offset": first_cap,
-        "first_capacity": 128,
-        "first_range": [0, 128],
+        "first_capacity": 160,
+        "first_range": [0, 160],
         "second_capacity_offset": second_cap,
         "second_capacity": 70,
-        "second_range": [128, 198],
-        "combined_capacity": 198,
+        "second_range": [160, 230],
+        "combined_capacity": 230,
         "draw_record_pool_capacity": 288,
         "changed_offsets": changed,
     }
@@ -649,12 +649,12 @@ def verify_event120_dialogue_ring_bytes(data: bytes) -> dict:
         raise ValueError("Event120 second allocator callsite changed")
     return {
         "first_capacity_offset": first_cap,
-        "first_capacity": 128,
-        "first_range": [0, 128],
+        "first_capacity": 160,
+        "first_range": [0, 160],
         "second_capacity_offset": second_cap,
         "second_capacity": 70,
-        "second_range": [128, 198],
-        "combined_capacity": 198,
+        "second_range": [160, 230],
+        "combined_capacity": 230,
         "draw_record_pool_capacity": 288,
     }
 
@@ -662,7 +662,7 @@ def verify_event120_dialogue_ring_bytes(data: bytes) -> dict:
 def cmd_verify_event120_dialogue_ring(args: argparse.Namespace) -> int:
     container = EpicaContainer(Path(args.container))
     result = verify_event120_dialogue_ring_bytes(container.data)
-    print("PASS: Event120 dialogue ring is 128 slots; second row remains 70.")
+    print("PASS: Event120 dialogue ring is 160 slots; second row remains 70.")
     print(f"Record-0 packet range: [{result['first_range'][0]}, {result['first_range'][1]})")
     print(f"Second packet range: [{result['second_range'][0]}, {result['second_range'][1]})")
     print(
@@ -989,7 +989,7 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument("--event120-atomic-scroll", action="store_true",
                    help="apply one 16px Event120 row shift per update")
     p.add_argument("--event120-dialogue-ring-128", action="store_true",
-                   help="extend only Event120 record-0 packet ring from 70 to 128 slots")
+                   help="extend only Event120 record-0 packet ring from 70 to 160 slots")
     p.set_defaults(func=cmd_pack)
 
     p = sub.add_parser("verify-event120-scroll", help="verify the Event120 atomic scroll patch")
