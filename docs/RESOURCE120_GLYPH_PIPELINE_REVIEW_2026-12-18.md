@@ -2540,3 +2540,20 @@ Re-extracted original Resource120 from the original EPICA archive. Resource SHA-
 The user-relevant Event120 setup therefore uses record0 at G+0x14AC and its first child range [0,70), not record5. Earlier 2026-12-20 trace of record5 cursor writes is a valid but unrelated scenario and should not be used as evidence for the reported missing prefix.
 
 Prior allowed, narrowly scoped analysis already confirmed the block-2 resolver's 0x800205A8 lifecycle call preserves record0's child ID and sets event+0x12 to the -1 first-use sentinel; parser then initializes its cursor from child+0x02 (base0). Keep the broader helper implementation range outside this evidence boundary closed.
+
+## 2026-12-20 final code checkpoint — 160-slot visible-window ring
+
+This is the current implementation state and supersedes the prior analysis-only 70-slot conclusions above.
+
+- Target remains Scenario0 command Resource120 +0x4C = 0A 01 02 00, text-block2 / event record0. The previously documented child ID and packet cursor lifecycle evidence remains valid; no additional reverse pass or entry into 0x800205A8–0x8002077C was required.
+- The first Event120 allocator count at Resource-1 +0x26A30 is now patched from70 (0x24040046) to160 (0x240400A0). First allocator call +0x26A5C and second call +0x26AE4 are exact guards; second child capacity at +0x26AD0 remains70.
+- Effective child packet ranges are record0 [0,160) and record1 [160,230), total230 of288 persistent draw-record/atlas metadata slots. Existing auxiliary ranges [250,254) and [254,262) and actor ranges from262 are disjoint.
+- The descriptor's160×84-byte glyph image staging area is transient source memory drained by the established upload path; it is not the 288-slot live draw-record/atlas pool. The capacity extension therefore uses two independent bounds: staging data is short-lived, and persistent indices remain below288.
+- With measured Russian full-row counts around40–42, all three simultaneously visible dialogue rows fit within160. The row4 threshold scroll shifts row1 offscreen before new glyphs can cycle into its slots. This is the intended upper-visible-line retention fix, bounded to the measured layout.
+- Integrated into the existing two root BATs via workflow_two_bat.py; no new BAT. epica_tool.py pack adds --event120-dialogue-ring-160 and validates both allocator calls, the unmodified second70, the changed first160, and idempotence. The packed verifier models only these explicit Resource-1 words plus the separate atomic-scroll words.
+- Tests: focused patch5/5, packed model4/4, EPICA36/36, font18/18, py_compile passed. Original EPICA container smoke: both Event120 verifiers PASS, selftest all73 known outer LZSS profiles PASS, re-unpack byte comparison702/702 PASS.
+- Actions: package run 50559534181 passed Windows-smoke and package jobs; Japanese resource-LZSS workflow PASS; proportional-font test run 50559333325 PASS.
+- Latest complete build-kit artifact ID 17338297038, 76 files, exactly the two root BAT files, ZIP CRC PASS, SHA-256 6d7379d8b1facd98fa486705f857a1fea8c36405362119c606626b7cb6741d7d.
+- Still Open: run the updated package in the user's Windows game and verify the long four-row battle message visually. The build/container tests do not establish physical gameplay behaviour. No glyph BMP, metric CSV, translated seed, Resource120 text payload, main EXE or other game resource was changed by this patch.
+
+See docs/RESOURCE120_VISIBLE_WINDOW_RING_FIX_2026-12-20.md.
