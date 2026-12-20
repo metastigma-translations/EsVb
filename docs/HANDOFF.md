@@ -11441,3 +11441,10 @@ Detailed evidence and exact limits: `docs/MOD_SYSTEM_BUILD_2026-12-19.md`.
 - Resource0 selector table at `0x8008EF64` maps index 1 to resource ID 482. Mode byte at `0x8008F065` is 1, selecting the compressed loader `0x800148FC`.
 - Resource0 function `0x8008173C` performs this lookup/load; initializer `0x800811E0` forwards its incoming A0 selector to it. An invocation with A0=1 therefore loads Resource482 into its working path.
 - **Next:** determine which caller of `0x800811E0` supplies A0=1 among `0x800276B4`, `0x80027748`, `0x800278BC`, `0x80027A74`, and `0x8002FB24`; then trace `0x80081854` copies into `s7+0xF764` and identify the record38 string pointer.
+
+## 2026-12-20 — Row-0 scenario entry selects Resource482
+
+- Technical trace update: `622d4d5a93735cdd90787409020e19a66bed22d8`; research-status update: `304c4dd30583fdeaecfed64bb2789c2fa06d51eb`.
+- Main-EXE scenario table `0x8005BB84` is addressed as 7-byte rows. Row 0 bytes `00 FF FF 00 00 FF 01` place selector 1 in column 6.
+- Call site `0x80027A74` passes that column-6 value to `0x800811E0`; selector 1 resolves to Resource482 and its compressed loader. This proves an executable path to initialize Resource482 from the static scenario table.
+- Next: map `0x80081854` segment copies against Resource482's nested text bank and determine which routine resolves record38 for display. Keep actual user-scene selection as Open until its row/state is independently confirmed.
