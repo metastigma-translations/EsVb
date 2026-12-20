@@ -11461,3 +11461,10 @@ Detailed evidence and exact limits: `docs/MOD_SYSTEM_BUILD_2026-12-19.md`.
 - Technical trace commit: `5ff8d71ca4d0e1029a6fa3ddff0020f346d4bfe2`; research-status commit: `6a1a0b08c5bc2b8b04b98863ff33a0ef1dcf0360`.
 - Resource482 command-stream offset `0x22D) contains `01 01 00 26 00`. Opcode1 handler `0x800870F8` resolves text index38 through the `F764) LE16 pointer table and stores `context+F764+0x69D` in the per-context record.
 - **This is now a confirmed active script reference to the exact text record reported by the user.** Next: follow the stored pointer/per-context record to its frame/update consumer and glyph-buffer owner. No implementation change yet.
+
+## 2026-12-20 — 54-slot EA80/EA98 child pools confirmed
+
+- Technical trace commit: `2b6f069343de7302c6eee39eccfc6636baaa33d3`; status commit: `805e5e607d20588b0008d6f44768586c119fca9d`.
+- `0x80080880) allocates EA80 with `A0=54); `0x80080930) allocates EA98 with `A0=54). EXE allocator `0x8001FE88) stores this in child slot `+6), and renderer `0x800201D4) uses that field as the child packet limit.
+- This is a distinct 54-slot Resource0 context ring. The earlier Event120 70/160 change does not affect it.
+- Do **not** patch to a larger number yet: conditional Russian count 51 remains under 54, so capacity is not established as the cause. Next investigate live EAE0/EAE2 descriptor indices, command flow after record38 selection, and whether any concurrent writer reuses the same child slot.
