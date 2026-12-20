@@ -1,5 +1,7 @@
 # Resource0 story-dialogue ring expansion — 128 packets (2026-12-20)
 
+> **Superseded by the 96-packet build.** The user later tested the 128-slot package and reported broken rendering and graphics. The failure mechanism has not been isolated; this document remains only as the historical record of the 128-slot experiment.
+
 ## Why 64 still truncated longer story dialogue
 
 The previous, pool-corrected Resource0 patch raised each ring from 54 to 64 packets. The user confirmed that short story-dialogue records now display correctly, while longer story records still lose a smaller suffix/prefix. This is consistent with the ring wrapping again after packet 64.

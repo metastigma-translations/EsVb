@@ -14,7 +14,7 @@ import resource0_text_ring as patcher
 
 
 class Resource0TextRingTests(unittest.TestCase):
-    def make_workdir(self, root: Path) -> tuple[Path, Path]:
+    def make_workdir(self, root: Path, ring_capacity: int = 54) -> tuple[Path, Path]:
         workdir = root / "work"
         workdir.mkdir()
         resource = workdir / "resources" / "0000.bin"
@@ -26,9 +26,18 @@ class Resource0TextRingTests(unittest.TestCase):
             *patcher.LOOP_GUARDS,
         )
         data = bytearray(max(offsets) + 0x104)
+        layouts = {
+            54: (patcher.OLD_RING_WORD, patcher.OLD_BACKING_WORDS),
+            64: (patcher.RING_64_WORD, patcher.BACKING_64_WORDS),
+            96: (patcher.NEW_RING_WORD, patcher.NEW_BACKING_WORDS),
+            128: (patcher.RING_128_WORD, patcher.BACKING_128_WORDS),
+        }
+        if ring_capacity not in layouts:
+            raise ValueError(f"Unknown test ring capacity: {ring_capacity}")
+        ring_word, backing_words = layouts[ring_capacity]
         for offset in patcher.RING_CAPACITY_OFFSETS:
-            struct.pack_into("<I", data, offset, patcher.OLD_RING_WORD)
-        for offset, word in zip(patcher.BACKING_CAPACITY_OFFSETS, patcher.OLD_BACKING_WORDS):
+            struct.pack_into("<I", data, offset, ring_word)
+        for offset, word in zip(patcher.BACKING_CAPACITY_OFFSETS, backing_words):
             struct.pack_into("<I", data, offset, word)
         for guards in (patcher.CALL_GUARDS, patcher.LOOP_GUARDS):
             for offset, word in guards.items():
@@ -61,13 +70,31 @@ class Resource0TextRingTests(unittest.TestCase):
             self.assertEqual(len(changed), 12)
             self.assertTrue(result["changed"])
             state = patcher.verify_workdir(workdir)
-            self.assertEqual(state["ring_capacity"], 128)
+            self.assertEqual(state["ring_capacity"], 96)
             self.assertEqual(state["ring_instances_per_constructor"], [4, 4, 2])
-            self.assertEqual(state["backing_draw_records"], [513, 513, 257])
+            self.assertEqual(state["backing_draw_records"], [385, 385, 193])
             for offset in patcher.RING_CAPACITY_OFFSETS:
-                self.assertEqual(struct.unpack_from("<I", after, offset)[0], 0x24040080)
+                self.assertEqual(struct.unpack_from("<I", after, offset)[0], patcher.NEW_RING_WORD)
             for offset, word in zip(patcher.BACKING_CAPACITY_OFFSETS, patcher.NEW_BACKING_WORDS):
                 self.assertEqual(struct.unpack_from("<I", after, offset)[0], word)
+
+    def test_patch_reduces_previous_128_layout_to_96(self):
+        with tempfile.TemporaryDirectory() as temp:
+            workdir, _ = self.make_workdir(Path(temp), ring_capacity=128)
+            result = patcher.patch_workdir(workdir)
+            self.assertTrue(result["changed"])
+            state = patcher.verify_workdir(workdir)
+            self.assertEqual(state["ring_capacity"], 96)
+            self.assertEqual(state["backing_draw_records"], [385, 385, 193])
+
+    def test_patch_updates_previous_64_layout_to_96(self):
+        with tempfile.TemporaryDirectory() as temp:
+            workdir, _ = self.make_workdir(Path(temp), ring_capacity=64)
+            result = patcher.patch_workdir(workdir)
+            self.assertTrue(result["changed"])
+            state = patcher.verify_workdir(workdir)
+            self.assertEqual(state["ring_capacity"], 96)
+            self.assertEqual(state["backing_draw_records"], [385, 385, 193])
 
     def test_patch_is_idempotent(self):
         with tempfile.TemporaryDirectory() as temp:

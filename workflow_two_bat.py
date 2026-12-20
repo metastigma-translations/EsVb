@@ -509,7 +509,7 @@ def build() -> None:
                 "status": "PASS",
                 "resource_id": 0,
                 "original_capacity_per_ring": 54,
-                "built_capacity_per_ring": 128,
+                "built_capacity_per_ring": 96,
                 "ring_instances_per_constructor": {
                     "path_1": 4,
                     "path_2": 4,
@@ -520,9 +520,9 @@ def build() -> None:
                     "0x80086324", "0x8008C960", "0x8008CA38"
                 ],
                 "backing_draw_records_by_path": {
-                    "path_1": {"original": 217, "built": 513},
-                    "path_2": {"original": 217, "built": 513},
-                    "path_3": {"original": 109, "built": 257},
+                    "path_1": {"original": 217, "built": 385},
+                    "path_2": {"original": 217, "built": 385},
+                    "path_3": {"original": 109, "built": 193},
                     "record_bytes": 44
                 },
                 "backing_capacity_instruction_sites": [
@@ -541,7 +541,7 @@ def build() -> None:
             f"{report['output_epica_sha256']}  EPICA_TRANSLATED.BIN\n"
             f"{report['output_exe_sha256']}  SLPS_014.65_RU\n", encoding="ascii"
         )
-    print("\n[OK] Build complete. Resource0 story rings=128; backing pools=513/513/257; no Resource1 capacity patch applied; 702-resource round-trip passed.", flush=True)
+    print("\n[OK] Build complete. Resource0 story rings=96; backing pools=385/385/193; no Resource1 capacity patch applied; 702-resource round-trip passed.", flush=True)
 
 
 def main() -> int:

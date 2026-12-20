@@ -1,10 +1,10 @@
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
-"""Guarded Resource0 text-ring and backing-pool expansion to 128 packets.
+"""Guarded Resource0 story-dialogue ring and backing-pool expansion to 96 packets.
 
 The first two constructors allocate four rings each (EA80 + EA98 across two
 loop iterations); the third constructor allocates two EA80 rings. All parent
-44-byte draw-record backing arrays are enlarged to cover every ring.
+44-byte draw-record backing arrays are sized to cover every ring.
 """
 from __future__ import annotations
 
@@ -35,13 +35,23 @@ BACKING_CAPACITY_OFFSETS = (
     0x1A420,  # VA 0x800861D8, path 2 argument 512 -> count 513
     0x20B58,  # VA 0x8008C910, path 3 argument 256 -> count 257
 )
-OLD_BACKING_WORDS = (0x240200D8, 0x240200D8, 0x2402006C)
-NEW_BACKING_WORDS = (0x24020200, 0x24020200, 0x24020100)
-OLD_BACKING_COUNTS = (217, 217, 109)
-NEW_BACKING_COUNTS = (513, 513, 257)
-
+# Exact known layouts: retail 54, earlier 64, current target 96, rejected 128.
 OLD_RING_WORD = 0x24040036
-NEW_RING_WORD = 0x24040080
+OLD_BACKING_WORDS = (0x240200D8, 0x240200D8, 0x2402006C)
+OLD_BACKING_COUNTS = (217, 217, 109)
+
+RING_64_WORD = 0x24040040
+BACKING_64_WORDS = (0x24020100, 0x24020100, 0x24020080)
+BACKING_64_COUNTS = (257, 257, 129)
+
+RING_128_WORD = 0x24040080
+BACKING_128_WORDS = (0x24020200, 0x24020200, 0x24020100)
+BACKING_128_COUNTS = (513, 513, 257)
+
+NEW_RING_CAPACITY = 96
+NEW_RING_WORD = 0x24040060
+NEW_BACKING_WORDS = (0x24020180, 0x24020180, 0x240200C0)
+NEW_BACKING_COUNTS = (385, 385, 193)
 
 CALL_GUARDS = {
     0x14A20: 0x0C0207AF,  # VA 0x800807D8 -> 0x80081EBC, path 1 parent
@@ -115,22 +125,36 @@ def inspect_resource0(data: bytes, *, require_patched: bool) -> dict[str, Any]:
 
     ring_words = tuple(_read_word(data, offset) for offset in RING_CAPACITY_OFFSETS)
     backing_words = tuple(_read_word(data, offset) for offset in BACKING_CAPACITY_OFFSETS)
-    old_state = all(word == OLD_RING_WORD for word in ring_words) and backing_words == OLD_BACKING_WORDS
-    new_state = all(word == NEW_RING_WORD for word in ring_words) and backing_words == NEW_BACKING_WORDS
-
-    if require_patched and not new_state:
-        raise ValueError("Resource0 patch absent/inconsistent: expected six 128-slot rings and pools 513/513/257")
-    if not require_patched and not (old_state or new_state):
+    known_states = (
+        (54, OLD_RING_WORD, OLD_BACKING_WORDS, OLD_BACKING_COUNTS),
+        (64, RING_64_WORD, BACKING_64_WORDS, BACKING_64_COUNTS),
+        (NEW_RING_CAPACITY, NEW_RING_WORD, NEW_BACKING_WORDS, NEW_BACKING_COUNTS),
+        (128, RING_128_WORD, BACKING_128_WORDS, BACKING_128_COUNTS),
+    )
+    matches = [
+        (capacity, counts)
+        for capacity, ring_word, pool_words, counts in known_states
+        if ring_words == tuple(ring_word for _ in RING_CAPACITY_OFFSETS)
+        and backing_words == pool_words
+    ]
+    if len(matches) != 1:
         raise ValueError(
             "Resource0 ring/backing sites mixed or unknown; refusing partial state. "
-            f"Ring words={[hex(x) for x in ring_words]}, backing={[hex(x) for x in backing_words]}"
+            f"Ring words={[hex(x) for x in ring_words]}, backing words={[hex(x) for x in backing_words]}"
+        )
+
+    capacity, backing_counts = matches[0]
+    is_target = capacity == NEW_RING_CAPACITY
+    if require_patched and not is_target:
+        raise ValueError(
+            "Resource0 patch absent/inconsistent: expected six 96-slot rings and pools 385/385/193"
         )
     return {
-        "patched": new_state,
+        "patched": is_target,
         "ring_words": ring_words,
         "backing_words": backing_words,
-        "ring_capacity": 128 if new_state else 54,
-        "backing_counts": NEW_BACKING_COUNTS if new_state else OLD_BACKING_COUNTS,
+        "ring_capacity": capacity,
+        "backing_counts": backing_counts,
     }
 
 
@@ -171,7 +195,7 @@ def patch_workdir(workdir: Path) -> dict[str, Any]:
         "status": "PASS",
         "changed": changed,
         "resource_id": RESOURCE_ID,
-        "ring_capacity": 128,
+        "ring_capacity": NEW_RING_CAPACITY,
         "ring_instances_per_constructor": [4, 4, 2],
         "ring_sites": [f"{offset:#x}" for offset in RING_CAPACITY_OFFSETS],
         "backing_capacity_sites": [f"{offset:#x}" for offset in BACKING_CAPACITY_OFFSETS],

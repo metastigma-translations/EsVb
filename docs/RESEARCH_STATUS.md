@@ -7352,3 +7352,15 @@ Build a standalone Windows x64 diagnostic executable against the exact SDL 3.4.1
 - Exact downloaded package patcher verified on original EPICA. Six rings = 128; pools = 513/513/257; exact 12-byte-offset footprint; Resource1 and Resource482 unchanged.
 - Complete EPICA pack/self-test/unpack: 702 resources, 73 external LZSS, 192 internal LZSS. Rebuilt container SHA-256 `b365423a872afd0551eec53a9460b4adaa43fbe7b7726ccea8a408dc7713f243`.
 - Gameplay test of long 0482/0483 story entries remains OPEN. This package is a build kit, not a prebuilt translated game.
+
+
+## 2026-12-20 — Runtime regression report on 128-slot Resource0 build; 96-slot target
+
+- **Confirmed user report:** testing the 128-slot package broke rendering and graphics. The 128-slot package is rejected for runtime use; the earlier static allocation and EPICA round-trip checks do not override this gameplay result.
+- **Open root cause:** the report does not yet isolate whether corruption comes from larger parent draw-record arrays, heap layout/ownership, renderer assumptions, or an interaction with graphics work. No one mechanism is claimed as confirmed.
+- Target reduced to 96 packets per ring: six ring immediates 0x24040060; parent draw-record pools 385/385/193; each record 44 bytes; total backing allocation 42,372 bytes.
+- 96 reduces allocation by 14,080 bytes relative to 128 and adds 14,080 bytes relative to 64. The longest inspected story seed is 91 packets, leaving only five packets of margin.
+- Patcher transition rules: accept exact stock 54, previous 64, rejected 128, or target 96 layouts; normalize to 96; reject mixed/unknown layouts. Verify requires 96.
+- Scope remains Resource0-only. No Resource1/Event120, EXE, TIM, graphics payload, font BMP, or translation change is part of this adjustment.
+- Static package/EPICA checks are necessary but not sufficient. Runtime acceptance remains OPEN pending the user's test of dialogue rendering, general renderer stability, and graphics integrity on the 96-slot build.
+- Details: docs/RESOURCE0_DIALOGUE_RING_96_BUILD_2026-12-20.md; 128-slot note marked superseded.

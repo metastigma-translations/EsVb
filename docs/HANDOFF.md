@@ -11605,3 +11605,15 @@ A direct indexed byte check confirms command start `0x22D` / absolute decoded pa
 - Resource0 patched payload SHA-256: `67b865c8f9df107b77e62cd5fc8d89306a5fed2090a8a5b8e8da5b5a92c95f47`. Rebuilt EPICA SHA-256: `b365423a872afd0551eec53a9460b4adaa43fbe7b7726ccea8a408dc7713f243` (46,120,960 bytes).
 - Story seed analysis that motivated 128: bank 0482 max 91 packets (8 records >64), 0483 max 90 (4 >64); 12/61 combined story records exceed 64. 128 leaves at least 37 packets above the current measured maximum. Allocator masks capacity to 8 bits, so 256 is not valid.
 - **Gameplay gate remains OPEN:** the 128-slot package has not yet been tested in-game. Next test should use long story dialogue in 0482 and 0483, check that the full line renders, and then check the next dialogue message. Battlefield/Event120 behavior is not modified.
+
+
+## 2026-12-20 — User-reported rendering/graphics regression in 128-slot build; target reduced to 96
+
+- **Confirmed user runtime report:** the 128-slot build broke rendering and graphics. Treat the 128-slot package as rejected; do not keep asking the user to test it or present its static EPICA round-trip as proof of gameplay safety.
+- **Cause remains Open:** no root-cause attribution to a specific pool, ring, heap consumer, renderer branch, or graphics upload path has been demonstrated. Do not claim that the 28,160-byte delta alone caused the corruption.
+- New target: 96 packets per Resource0 story ring. Six capacity words become 0x24040060. The matching parent backing pools are 385/385/193 records (44 bytes each), totaling 42,372 bytes.
+- Relative allocation: 96 is 14,080 bytes below the rejected 128 layout and 14,080 bytes above the earlier 64 layout. The longest inspected seed record is 91 packets, so the headroom is only five packets; this is a deliberate compromise, not a proven solution.
+- The patcher accepts only fully consistent known input states (original 54, previous 64, rejected 128, or target 96), then normalizes to 96. Mixed/unknown states remain rejected. Verify accepts only the 96 target.
+- Keep scope restricted to Resource0. Do not touch Resource1/Event120, EXE instructions, TIM/graphics payloads, font BMP, or translation records while making this capacity adjustment.
+- Runtime gate remains OPEN: after package/static validation, the 96-slot kit must be tested for story dialogue completeness, renderer stability, and graphics integrity. If corruption remains, investigate heap ownership/allocation and graphics upload interactions before increasing capacity again.
+- Engineering note: docs/RESOURCE0_DIALOGUE_RING_96_BUILD_2026-12-20.md; the 128-slot note is retained only as superseded history.
