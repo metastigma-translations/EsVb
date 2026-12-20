@@ -11510,3 +11510,11 @@ A direct indexed byte check confirms command start `0x22D` / absolute decoded pa
 - CI initially failed before tests because the workflow referenced a missing Japanese tool ZIP. The workflow was corrected to use tracked source; latest CI run for that correction must be checked before declaring CI PASS.
 - **Next executable task:** inspect the replacement CI run; fix any new test/workflow regression. Then validate full Windows two-BAT pack/unpack where the complete user work tree is available. The final user-side gate remains testing exact Resource482 record38 followed by another dialogue message in-game. No gameplay success is claimed yet.
 - Details: `docs/RESOURCE482_RECORD38_TEXT_ALLOCATION_TRACE_2026-12-20.md`; `docs/RESEARCH_STATUS.md`.
+
+## 2026-12-20 — Resource0 fix CI and build-kit packaging verified
+
+- Resource0 code patch, workflow integration, 11 tests, and user-facing build note are in main.
+- Japanese/EPICA CI run `50592132428`: **PASS** on Ubuntu and Windows (Python 3.11). EPICA discovery passed 57 tests on each OS, including all 11 Resource0 tests; Japanese dump (3), Cyrillic (3), and nested insertion (9) suites also passed.
+- Packaging run `50592263581`: **PASS**. Artifact `EsVb_RU_FULL_BUILD_KIT_160.zip` contains 62 files, only the two supported root BAT entry points, the new patcher and 64-slot note; no tests, pyc, original game binaries, or translated output binaries. SHA-256: `a06ab4194b113e3843c4331d7322ad8fcef1b643a811f7638f35cd6d2dbbc834`.
+- **Resume/remaining:** user-side full two-BAT build against the private local workdir, verify 702-resource round-trip, then in-game test exact Resource482 record38 followed by another dialogue. Do not claim gameplay success until this is done.
+- Package workflow: https://github.com/metastigma-translations/EsVb/actions/runs/50592263581 .
