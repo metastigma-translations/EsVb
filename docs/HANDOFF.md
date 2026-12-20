@@ -11455,3 +11455,9 @@ Detailed evidence and exact limits: `docs/MOD_SYSTEM_BUILD_2026-12-19.md`.
 - `0x80081854` copies Resource482 command bytes to context `+0xEB64` and its nested 46-entry LE16 text segment to `+0xF764`. Entry38 points to `+0x69D) and starts `83 4A...` (the Japanese speaker label).
 - Generic grouped parser `0x80082F30` expects a count byte before a group of strings; with A0=38 it would read `0x83) as count and skip the first CP932 byte. It is not yet proven to render record38. Do not patch its allocation on this basis.
 - Resource482 command stream begins with state/opcode `0x4F) (sound-bank selector, 2-byte command) then `0x46 07 64) (three-resource selector, 3-byte command). Next investigation: decode later script handlers and find the separate consumer of the LE16 string table.
+
+## 2026-12-20 — Record38 script reference confirmed
+
+- Technical trace commit: `5ff8d71ca4d0e1029a6fa3ddff0020f346d4bfe2`; research-status commit: `6a1a0b08c5bc2b8b04b98863ff33a0ef1dcf0360`.
+- Resource482 command-stream offset `0x22D) contains `01 01 00 26 00`. Opcode1 handler `0x800870F8` resolves text index38 through the `F764) LE16 pointer table and stores `context+F764+0x69D` in the per-context record.
+- **This is now a confirmed active script reference to the exact text record reported by the user.** Next: follow the stored pointer/per-context record to its frame/update consumer and glyph-buffer owner. No implementation change yet.
