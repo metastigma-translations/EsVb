@@ -7191,7 +7191,7 @@ Build a standalone Windows x64 diagnostic executable against the exact SDL 3.4.1
 
 ## 2026-12-20 — Resource482 command selects record 38 at runtime
 
-- **Confirmed command bytes:** active command segment offset `0x22D` (absolute decoded resource offset `0x259`) contains `01 01 00 26 00`.
+- **Confirmed command bytes:** command starts at segment-relative offset `0x228` (absolute decoded Resource482 offset `0x254`) and contains `01 01 00 26 00`. Its five-byte handler advances the next-command cursor to `0x22D` (absolute `0x259`); the earlier status entry mistook this post-command cursor for the opcode address.
 - **Confirmed dispatch:** opcode `0x01` maps to Resource0 handler `0x800870F8`. Its operands are EB65=1, EB66=0, EB67=38, EB68=0; the command cursor advances by five.
 - **Confirmed pointer resolution:** handler `0x800870F8` resolves LE16 table entry 38 from `context+0xF764`; it obtains offset `0x069D` and forms the raw CP932 pointer `context+0xF764+0x069D`. The two-byte prefix is `83 4A`, matching the source speaker label.
 - **Confirmed runtime storage:** the handler initializes the two child descriptors through EXE `0x800205A8` and stores the resolved text pointer in a 24-byte per-context record at `context+0xEA80+24*n), field +0.
@@ -7207,3 +7207,10 @@ Build a standalone Windows x64 diagnostic executable against the exact SDL 3.4.1
 - Resource0 tail `0x8007DA00) calls `0x800201D4` for EA80/EAB0 descriptors; `0x800870F8` stores the record38 raw pointer into the EA80 descriptor selected by its selector/mapping logic. This makes the EA80 path relevant, but exact live EAE0/EAE2 indices remain Open.
 - **Do not call 54 the root cause yet:** conditional Russian count 51 is below 54. Actual importer bytes, initial cursor values, additional glyph work, parallel descriptor writes, and runtime state selection still need proof. No capacity patch was made.
 - Detailed trace: `docs/RESOURCE482_RECORD38_TEXT_ALLOCATION_TRACE_2026-12-20.md`, commit `2b6f069343de7302c6eee39eccfc6636baaa33d3`.
+
+## 2026-12-20 — Resource482 record38 command-coordinate correction
+
+- Correct command start: segment offset `0x228`, absolute decoded payload offset `0x254`, bytes `01 01 00 26 00`.
+- Handler `0x800870F8` consumes five bytes, so cursor after command is `0x22D), absolute decoded offset `0x259`. Previous text mislabeled the resulting cursor as the command start.
+- This is an address-label correction only: opcode1, selector1, zero flags, text index38, handler, and resolved pointer `context+0xF764+0x69D` remain confirmed.
+- Technical correction commit: `d53cc1258949483730adbacf400412bfaf233815`.
