@@ -1,4 +1,4 @@
-name: Package Russian build kit 160 (no tests)
+name: Package Russian build kit (Event120 160 + Resource0 64; no tests)
 
 on:
   push:
@@ -12,6 +12,7 @@ on:
       - "tools/japanese/**"
       - "docs/RUSSIAN_FONT_SUPPORT.md"
       - "docs/EVENT120_FIRST_RING_160_BUILD_2026-12-20.md"
+      - "docs/RESOURCE0_DIALOGUE_RING_64_BUILD_2026-12-20.md"
       - ".github/workflows/package-russian-font-kit.yml"
   workflow_dispatch:
 
@@ -46,6 +47,7 @@ jobs:
           cp -R tools/japanese "$ROOT/tools/"
           cp docs/RUSSIAN_FONT_SUPPORT.md "$ROOT/docs/"
           cp docs/EVENT120_FIRST_RING_160_BUILD_2026-12-20.md "$ROOT/docs/"
+          cp docs/RESOURCE0_DIALOGUE_RING_64_BUILD_2026-12-20.md "$ROOT/docs/"
           cp tools/font/START_HERE_RU.txt "$ROOT/START_HERE_RU.txt"
 
           # Unit tests and bytecode are not part of the end-user kit.
@@ -87,11 +89,13 @@ jobs:
               "tools/epica/epica_texture_tool.py",
               "tools/epica/epica_texture_tool.pyz",
               "tools/epica/event120_first_ring.py",
+              "tools/epica/resource0_text_ring.py",
               "tools/japanese/jp_text_tool.py",
               "tools/font/apply_ru_font.py",
               "tools/font/RU_88_GLYPHS_EDITED.bmp",
               "tools/font/RU_CP932_88_metrics.csv",
               "docs/EVENT120_FIRST_RING_160_BUILD_2026-12-20.md",
+              "docs/RESOURCE0_DIALOGUE_RING_64_BUILD_2026-12-20.md",
           ]
           missing = [name for name in required if not (root / name).is_file()]
           if missing:
@@ -99,6 +103,8 @@ jobs:
           workflow = (root / "workflow_two_bat.py").read_text(encoding="utf-8")
           if 'event120_first_ring.py", "patch"' not in workflow or 'event120_first_ring.py", "verify"' not in workflow:
               raise SystemExit("The 160-slot patch/verify stages are not wired into the build workflow")
+          if 'resource0_text_ring.py", "patch"' not in workflow or 'resource0_text_ring.py", "verify"' not in workflow:
+              raise SystemExit("The Resource0 64-slot patch/verify stages are not wired into the build workflow")
           for stale in ("--event120-atomic-scroll", "--event120-dialogue-ring-160", "verify-event120-scroll"):
               if stale in workflow:
                   raise SystemExit(f"Obsolete Event120 placeholder found: {stale}")
@@ -120,7 +126,7 @@ jobs:
           print(f"Package files: {sum(p.is_file() for p in root.rglob('*'))}")
           print(f"BMP SHA-256 from Git checkout: {digest}")
           print(f"Metrics rows: {len(rows)}")
-          print("Two BAT entry points; first Event120 ring=160; second=70; original scroll unchanged.")
+          print("Two BAT entry points; Event120 first ring=160; Resource0 dialogue rings=64; third backing pool=128; original scroll unchanged.")
           print("No game binaries and no test directories.")
           PY
 
