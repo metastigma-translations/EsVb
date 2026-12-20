@@ -544,6 +544,133 @@ EVENT120_SCROLL_STEP_NEW = struct.pack("<I", 0x24120010)
 EVENT120_SCROLL_COUNT_OLD = struct.pack("<I", 0x24150008)
 EVENT120_SCROLL_COUNT_NEW = struct.pack("<I", 0x24150001)
 
+# Extend only Event120 event-state record 0's glyph packet ring. The second
+# 70-slot row is intentionally unchanged. These are Resource-1-relative
+# instruction offsets, guarded by the two allocator callsites below.
+EVENT120_DIALOGUE_RING_FIRST_CAP_OFFSET = 0x26A30
+EVENT120_DIALOGUE_RING_FIRST_CALL_OFFSET = 0x26A5C
+EVENT120_DIALOGUE_RING_SECOND_CAP_OFFSET = 0x26AD0
+EVENT120_DIALOGUE_RING_SECOND_CALL_OFFSET = 0x26AE4
+EVENT120_DIALOGUE_RING_CAP_OLD = struct.pack("<I", 0x24040046)  # addiu a0,zero,70
+EVENT120_DIALOGUE_RING_CAP_NEW = struct.pack("<I", 0x24040080)  # addiu a0,zero,128
+EVENT120_DIALOGUE_RING_SECOND_CAP = struct.pack("<I", 0x24040046)
+EVENT120_DIALOGUE_RING_ALLOCATOR_CALL = struct.pack("<I", 0x0C007FA2)  # jal 0x8001FE88
+
+
+def _event120_dialogue_ring_locations(data: bytes) -> Tuple[int, int, int, int, int, int]:
+    if len(data) < DIR_SIZE:
+        raise ValueError("EPICA directory is truncated")
+    offset, size = struct.unpack_from("<II", data, EVENT120_SCROLL_RESOURCE_ID * 8)
+    required = max(
+        EVENT120_DIALOGUE_RING_FIRST_CAP_OFFSET,
+        EVENT120_DIALOGUE_RING_FIRST_CALL_OFFSET,
+        EVENT120_DIALOGUE_RING_SECOND_CAP_OFFSET,
+        EVENT120_DIALOGUE_RING_SECOND_CALL_OFFSET,
+    ) + 4
+    if offset < DIR_SIZE or size < required or offset + size > len(data):
+        raise ValueError("Resource-1 range is invalid for Event120 dialogue-ring patch")
+    return (
+        offset,
+        size,
+        offset + EVENT120_DIALOGUE_RING_FIRST_CAP_OFFSET,
+        offset + EVENT120_DIALOGUE_RING_FIRST_CALL_OFFSET,
+        offset + EVENT120_DIALOGUE_RING_SECOND_CAP_OFFSET,
+        offset + EVENT120_DIALOGUE_RING_SECOND_CALL_OFFSET,
+    )
+
+
+def patch_event120_dialogue_ring_bytes(data: bytes) -> Tuple[bytes, dict]:
+    resource_offset, resource_size, first_cap, first_call, second_cap, second_call = (
+        _event120_dialogue_ring_locations(data)
+    )
+    out = bytearray(data)
+
+    # Refuse to patch if the original Event120 allocator sequence has moved or
+    # if the independently allocated second row no longer has capacity 70.
+    if bytes(out[first_call:first_call + 4]) != EVENT120_DIALOGUE_RING_ALLOCATOR_CALL:
+        raise ValueError(
+            "Event120 first child allocator callsite mismatch at "
+            f"{first_call:#x}: {bytes(out[first_call:first_call + 4]).hex()}"
+        )
+    if bytes(out[second_cap:second_cap + 4]) != EVENT120_DIALOGUE_RING_SECOND_CAP:
+        raise ValueError(
+            "Event120 second child capacity mismatch at "
+            f"{second_cap:#x}: {bytes(out[second_cap:second_cap + 4]).hex()}"
+        )
+    if bytes(out[second_call:second_call + 4]) != EVENT120_DIALOGUE_RING_ALLOCATOR_CALL:
+        raise ValueError(
+            "Event120 second child allocator callsite mismatch at "
+            f"{second_call:#x}: {bytes(out[second_call:second_call + 4]).hex()}"
+        )
+
+    current = bytes(out[first_cap:first_cap + 4])
+    changed = []
+    if current == EVENT120_DIALOGUE_RING_CAP_OLD:
+        out[first_cap:first_cap + 4] = EVENT120_DIALOGUE_RING_CAP_NEW
+        changed.append(first_cap)
+    elif current != EVENT120_DIALOGUE_RING_CAP_NEW:
+        raise ValueError(
+            "Event120 first child capacity mismatch at "
+            f"{first_cap:#x}: {current.hex()} "
+            f"(expected {EVENT120_DIALOGUE_RING_CAP_OLD.hex()} or "
+            f"{EVENT120_DIALOGUE_RING_CAP_NEW.hex()})"
+        )
+
+    result = bytes(out)
+    verify_event120_dialogue_ring_bytes(result)
+    return result, {
+        "resource_file_offset": resource_offset,
+        "resource_size": resource_size,
+        "first_capacity_offset": first_cap,
+        "first_capacity": 128,
+        "first_range": [0, 128],
+        "second_capacity_offset": second_cap,
+        "second_capacity": 70,
+        "second_range": [128, 198],
+        "combined_capacity": 198,
+        "draw_record_pool_capacity": 288,
+        "changed_offsets": changed,
+    }
+
+
+def verify_event120_dialogue_ring_bytes(data: bytes) -> dict:
+    _, _, first_cap, first_call, second_cap, second_call = (
+        _event120_dialogue_ring_locations(data)
+    )
+    first = bytes(data[first_cap:first_cap + 4])
+    second = bytes(data[second_cap:second_cap + 4])
+    if first != EVENT120_DIALOGUE_RING_CAP_NEW:
+        raise ValueError(f"Event120 first dialogue ring is not 128: {first.hex()}")
+    if second != EVENT120_DIALOGUE_RING_SECOND_CAP:
+        raise ValueError(f"Event120 second child row must remain 70: {second.hex()}")
+    if bytes(data[first_call:first_call + 4]) != EVENT120_DIALOGUE_RING_ALLOCATOR_CALL:
+        raise ValueError("Event120 first allocator callsite changed")
+    if bytes(data[second_call:second_call + 4]) != EVENT120_DIALOGUE_RING_ALLOCATOR_CALL:
+        raise ValueError("Event120 second allocator callsite changed")
+    return {
+        "first_capacity_offset": first_cap,
+        "first_capacity": 128,
+        "first_range": [0, 128],
+        "second_capacity_offset": second_cap,
+        "second_capacity": 70,
+        "second_range": [128, 198],
+        "combined_capacity": 198,
+        "draw_record_pool_capacity": 288,
+    }
+
+
+def cmd_verify_event120_dialogue_ring(args: argparse.Namespace) -> int:
+    container = EpicaContainer(Path(args.container))
+    result = verify_event120_dialogue_ring_bytes(container.data)
+    print("PASS: Event120 dialogue ring is 128 slots; second row remains 70.")
+    print(f"Record-0 packet range: [{result['first_range'][0]}, {result['first_range'][1]})")
+    print(f"Second packet range: [{result['second_range'][0]}, {result['second_range'][1]})")
+    print(
+        f"Combined Event120 slots: {result['combined_capacity']} / "
+        f"{result['draw_record_pool_capacity']} draw records."
+    )
+    return 0
+
 
 def _event120_scroll_locations(data: bytes) -> Tuple[int, int, int]:
     if len(data) < DIR_SIZE:
@@ -716,6 +843,12 @@ def cmd_pack(args: argparse.Namespace) -> int:
         if args.event120_atomic_scroll:
             packed_data, report = patch_event120_atomic_scroll_bytes(packed_data)
             print(f"Event120 atomic scroll applied at {report['step_offset']:#x} and {report['count_offset']:#x}")
+        if args.event120_dialogue_ring_128:
+            packed_data, report = patch_event120_dialogue_ring_bytes(packed_data)
+            print(
+                "Event120 record-0 dialogue ring set to 128; "
+                f"second row remains 70 at Resource-1+{report['second_capacity_offset'] - report['resource_file_offset']:#x}"
+            )
         atomic_write(output, packed_data)
         print(f"No resource changes detected; output written to {output}")
         print(f"SHA-256: {sha256(packed_data)}")
@@ -754,10 +887,18 @@ def cmd_pack(args: argparse.Namespace) -> int:
     if args.event120_atomic_scroll:
         packed_data, report = patch_event120_atomic_scroll_bytes(packed_data)
         print(f"Event120 atomic scroll applied at {report['step_offset']:#x} and {report['count_offset']:#x}")
+    if args.event120_dialogue_ring_128:
+        packed_data, report = patch_event120_dialogue_ring_bytes(packed_data)
+        print(
+            "Event120 record-0 dialogue ring set to 128; "
+            f"second row remains 70 at Resource-1+{report['second_capacity_offset'] - report['resource_file_offset']:#x}"
+        )
     atomic_write(output, packed_data)
     check = EpicaContainer(output)
     if args.event120_atomic_scroll:
         verify_event120_atomic_scroll_bytes(check.data)
+    if args.event120_dialogue_ring_128:
+        verify_event120_dialogue_ring_bytes(check.data)
     print(f"Repacked {len(payloads)} resources to: {output}")
     print(f"Changed resources: {', '.join(map(str, changed_ids)) if changed_ids else '(none)'}")
     print(f"Final size: {len(out):,} bytes ({len(out):#x})")
@@ -847,11 +988,18 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument("--force", action="store_true", help="overwrite output file")
     p.add_argument("--event120-atomic-scroll", action="store_true",
                    help="apply one 16px Event120 row shift per update")
+    p.add_argument("--event120-dialogue-ring-128", action="store_true",
+                   help="extend only Event120 record-0 packet ring from 70 to 128 slots")
     p.set_defaults(func=cmd_pack)
 
     p = sub.add_parser("verify-event120-scroll", help="verify the Event120 atomic scroll patch")
     p.add_argument("container")
     p.set_defaults(func=cmd_verify_event120_scroll)
+
+    p = sub.add_parser("verify-event120-dialogue-ring",
+                       help="verify the 128-slot first Event120 dialogue ring")
+    p.add_argument("container")
+    p.set_defaults(func=cmd_verify_event120_dialogue_ring)
 
     p = sub.add_parser("set-codec", help="decode an additional resource and mark it as LZSS in manifest")
     p.add_argument("workdir")
