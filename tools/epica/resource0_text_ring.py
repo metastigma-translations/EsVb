@@ -172,14 +172,18 @@ def patch_workdir(workdir: Path) -> dict[str, Any]:
             struct.pack_into("<I", patched, offset, word)
 
         changed_bytes = [i for i, (before, after) in enumerate(zip(original, patched)) if before != after]
-        expected_bytes = sorted((
-            *RING_CAPACITY_OFFSETS,
-            BACKING_CAPACITY_OFFSETS[0], BACKING_CAPACITY_OFFSETS[0] + 1,
-            BACKING_CAPACITY_OFFSETS[1], BACKING_CAPACITY_OFFSETS[1] + 1,
-            BACKING_CAPACITY_OFFSETS[2], BACKING_CAPACITY_OFFSETS[2] + 1,
-        ))
+        target_word_offsets = (*RING_CAPACITY_OFFSETS, *BACKING_CAPACITY_OFFSETS)
+        expected_bytes = sorted(
+            offset + byte_index
+            for offset in target_word_offsets
+            for byte_index in range(4)
+            if original[offset + byte_index] != patched[offset + byte_index]
+        )
         if changed_bytes != expected_bytes:
-            raise RuntimeError(f"Unexpected Resource0 patch footprint: {changed_bytes}; expected {expected_bytes}")
+            raise RuntimeError(
+                "Unexpected Resource0 patch footprint outside the nine guarded instruction words: "
+                f"{changed_bytes}; expected {expected_bytes}"
+            )
 
         temporary = path.with_name(path.name + ".resource0_text_ring.tmp")
         try:

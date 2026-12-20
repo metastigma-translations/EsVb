@@ -11617,3 +11617,11 @@ A direct indexed byte check confirms command start `0x22D` / absolute decoded pa
 - Keep scope restricted to Resource0. Do not touch Resource1/Event120, EXE instructions, TIM/graphics payloads, font BMP, or translation records while making this capacity adjustment.
 - Runtime gate remains OPEN: after package/static validation, the 96-slot kit must be tested for story dialogue completeness, renderer stability, and graphics integrity. If corruption remains, investigate heap ownership/allocation and graphics upload interactions before increasing capacity again.
 - Engineering note: docs/RESOURCE0_DIALOGUE_RING_96_BUILD_2026-12-20.md; the 128-slot note is retained only as superseded history.
+
+
+## 2026-12-20 — 96-slot patcher footprint check corrected per input layout
+
+- First CI run for commit `22897a0d8f4ba8bddec2a9396be532c950394c0a`: package workflow PASS; Japanese/EPICA test workflow failed in the Resource0 unit test's expected-byte list, on Windows and Ubuntu.
+- **Confirmed test-harness mistake:** the patcher correctly rewrote the nine guarded instruction words, but the test/validator assumed a fixed 12 changed bytes. The actual number depends on the source immediate: original 54→96 changes 11 bytes; 64→96 changes 9; 128→96 changes 12.
+- Fix: compute the expected changed-byte set by comparing before/after bytes only within the six ring and three backing instruction words, then compare it with the complete Resource0 diff. Any change outside those nine words remains rejected. Tests assert 11/9/12 bytes for the three source layouts.
+- This correction changes only the patcher's byte-footprint validator and tests; target instructions/pool counts remain 96 and 385/385/193. Re-run both platforms before calling the kit verified.

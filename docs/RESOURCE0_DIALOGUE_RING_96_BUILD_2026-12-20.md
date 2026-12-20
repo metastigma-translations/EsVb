@@ -41,7 +41,7 @@ The three parent-pool arguments are set to:
 
 The matching instruction words are 0x24020180, 0x24020180, and 0x240200C0. Parent initialization stores owner+8 = caller argument + 1; the allocator creates one 44-byte record per count.
 
-The patcher still checks all eight parent/child allocator call sites and all three loop back-edges. It changes exactly 12 byte positions in decoded Resource0: one immediate byte at each of six ring sites and two immediate bytes at each of three pool sites.
+The patcher still checks all eight parent/child allocator call sites and all three loop back-edges. It writes only the six ring words and three pool words. The byte-level footprint depends on the input layout because some immediate bytes already match: retail 54→96 changes 11 bytes, 64→96 changes 9 bytes, and 128→96 changes 12 bytes. The exact changed-byte set is checked against the source payload, and no bytes outside the nine guarded instruction words may change.
 
 ## Safe transition behavior and isolation
 

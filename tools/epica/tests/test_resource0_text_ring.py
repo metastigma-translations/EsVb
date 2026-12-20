@@ -60,14 +60,15 @@ class Resource0TextRingTests(unittest.TestCase):
             result = patcher.patch_workdir(workdir)
             after = resource.read_bytes()
             changed = [i for i, (a, b) in enumerate(zip(before, after)) if a != b]
-            expected = sorted([
-                *patcher.RING_CAPACITY_OFFSETS,
-                patcher.BACKING_CAPACITY_OFFSETS[0], patcher.BACKING_CAPACITY_OFFSETS[0] + 1,
-                patcher.BACKING_CAPACITY_OFFSETS[1], patcher.BACKING_CAPACITY_OFFSETS[1] + 1,
-                patcher.BACKING_CAPACITY_OFFSETS[2], patcher.BACKING_CAPACITY_OFFSETS[2] + 1,
-            ])
+            allowed_words = (*patcher.RING_CAPACITY_OFFSETS, *patcher.BACKING_CAPACITY_OFFSETS)
+            expected = sorted(
+                offset + byte_index
+                for offset in allowed_words
+                for byte_index in range(4)
+                if before[offset + byte_index] != after[offset + byte_index]
+            )
             self.assertEqual(changed, expected)
-            self.assertEqual(len(changed), 12)
+            self.assertEqual(len(changed), 11)
             self.assertTrue(result["changed"])
             state = patcher.verify_workdir(workdir)
             self.assertEqual(state["ring_capacity"], 96)
@@ -80,18 +81,24 @@ class Resource0TextRingTests(unittest.TestCase):
 
     def test_patch_reduces_previous_128_layout_to_96(self):
         with tempfile.TemporaryDirectory() as temp:
-            workdir, _ = self.make_workdir(Path(temp), ring_capacity=128)
+            workdir, resource = self.make_workdir(Path(temp), ring_capacity=128)
+            before = resource.read_bytes()
             result = patcher.patch_workdir(workdir)
             self.assertTrue(result["changed"])
+            after = resource.read_bytes()
+            self.assertEqual(sum(a != b for a, b in zip(before, after)), 12)
             state = patcher.verify_workdir(workdir)
             self.assertEqual(state["ring_capacity"], 96)
             self.assertEqual(state["backing_draw_records"], [385, 385, 193])
 
     def test_patch_updates_previous_64_layout_to_96(self):
         with tempfile.TemporaryDirectory() as temp:
-            workdir, _ = self.make_workdir(Path(temp), ring_capacity=64)
+            workdir, resource = self.make_workdir(Path(temp), ring_capacity=64)
+            before = resource.read_bytes()
             result = patcher.patch_workdir(workdir)
             self.assertTrue(result["changed"])
+            after = resource.read_bytes()
+            self.assertEqual(sum(a != b for a, b in zip(before, after)), 9)
             state = patcher.verify_workdir(workdir)
             self.assertEqual(state["ring_capacity"], 96)
             self.assertEqual(state["backing_draw_records"], [385, 385, 193])
