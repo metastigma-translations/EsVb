@@ -46,11 +46,11 @@ class Event120DialogueRingPatchTests(unittest.TestCase):
             if old != new
         ]
         self.assertEqual(changed_bytes, [first])
-        self.assertEqual(patched[first:first + 4], bytes.fromhex("80000424"))
+        self.assertEqual(patched[first:first + 4], bytes.fromhex("a0000424"))
         self.assertEqual(patched[second:second + 4], bytes.fromhex("46000424"))
-        self.assertEqual(report["first_range"], [0, 128])
-        self.assertEqual(report["second_range"], [128, 198])
-        self.assertEqual(report["combined_capacity"], 198)
+        self.assertEqual(report["first_range"], [0, 160])
+        self.assertEqual(report["second_range"], [160, 230])
+        self.assertEqual(report["combined_capacity"], 230)
         self.assertEqual(report["draw_record_pool_capacity"], 288)
         self.assertEqual(EPICA.verify_event120_dialogue_ring_bytes(patched)["first_capacity"], 128)
 
