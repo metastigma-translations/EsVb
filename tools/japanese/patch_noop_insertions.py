@@ -6,6 +6,7 @@ from __future__ import annotations
 import re
 
 NOOP_MARKER = "# EPICA no-op text insertion: never re-encode a bank without changed translation records."
+EVENT_TEXT_COMPAT_MARKER = "# EPICA Event text compatibility: preserve original bytes and migrate legacy text edits."
 
 NOOP_HELPERS = r'''# EPICA no-op text insertion: never re-encode a bank without changed translation records.
 def validate_unchanged_text_dump(dump: dict[str, Any], original: bytes,
@@ -46,6 +47,7 @@ def validate_unchanged_text_dump(dump: dict[str, Any], original: bytes,
             if record.get(field) != source_record.get(field):
                 raise ValueError(f"record {index}: immutable field {field} was edited")
         if kind == "event" and source_record.get("status") == "editable":
+            EVENT_TEXT_COMPAT_MARKER
             # The original CP932 bytes (raw_hex/raw_text_hex) are the identity.
             # Older user-edited dumps sometimes replace the decoded display
             # field "text" instead of adding "translation". Accept that legacy
@@ -157,12 +159,23 @@ NOOP_INSERT_RANGE = r'''def insert_range(workdir: Path, dumpdir: Path, output_wo
 '''
 
 def patch_noop_insertions(source: str) -> str:
-    """Patch no-op resource skipping idempotently; fail on unknown source layouts."""
+    """Patch no-op resource skipping idempotently; upgrade older installed guards."""
     if NOOP_MARKER in source:
         if source.count(NOOP_MARKER) != 1 or source.count("def changed_translation_count(") != 1:
             raise ValueError("no-op insertion patch marker is duplicated or incomplete")
         if source.count("resource bytes preserved, rebuild skipped") != 1:
             raise ValueError("no-op insertion patch body is incomplete")
+        if EVENT_TEXT_COMPAT_MARKER not in source:
+            # Previously shipped kits already contained the no-op patch marker.
+            # Replace only its validator/helper block, preserving the existing
+            # range inserter and its byte-preserving no-op behaviour.
+            pattern = re.escape(NOOP_MARKER) + r".*?(?=\ndef insert_range\()"
+            source, count = re.subn(pattern, lambda _match: NOOP_HELPERS.rstrip(), source,
+                                    count=1, flags=re.S)
+            if count != 1:
+                raise ValueError("cannot upgrade the installed event-text validator")
+        if source.count(EVENT_TEXT_COMPAT_MARKER) != 1:
+            raise ValueError("event-text compatibility marker is missing or duplicated")
         return source
 
     be16_pattern = r"def cmd_insert_be16_range\(args: argparse\.Namespace\) -> int:\n.*?(?=\ndef cmd_verify_be16\()"
