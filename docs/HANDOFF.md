@@ -11484,3 +11484,11 @@ A direct indexed byte check confirms command start `0x22D` / absolute decoded pa
 - Opcode `01` handler `0x800870F8` resolves record38 from `+0xF764) and stores its direct pointer into the active actor descriptor. Scheduler `0x80081B38` calls renderer `0x800201D4`, which consumes descriptor `+0` and hands glyph tokens to `0x8001F1CC`.
 - Renderer parses LF by consuming the LF plus two following bytes. Original source uses two-byte tokens `81 75` and `81 40` after LFs. The supplied Russian translation has one-byte quote/space after the LFs; if Cyrillic glyphs are two-byte mapped, the first byte of each line's first Cyrillic character is swallowed. Actual import bytes still required.
 - This is a confirmed parser-format defect risk, but not yet proof of the separate «Кам» prefix overwrite. Resume with actual imported bytes and pool ownership/reuse trace; no gameplay patch applied.
+
+## 2026-12-20 — LF theory retracted; Resource482 owner capacities documented
+
+- Trace commit: `807d4feb9b3bae5324c5bc6deea4b4a1df96bcc8`; research-status commit: `30ddd176cff038f3b4ffc729318dd184f0b0b4bd`.
+- **Correction:** LF is a one-byte parser control. The three following operand bytes are read only for special marker `#`; the previous LF-swallowing explanation was false and has been removed from the canonical analysis.
+- Actor text owner `context+0xE9C0` initializes five 64-byte child slots and 217 44-byte draw records. Its manager is `+0x30`, draw array `+0x34`, child slots `+0x38`, scratch/upload buffer `+0x3C`.
+- The per-descriptor renderer cursor is manager `+0x14`. The end-of-update flush splits the queued glyphs into at most 18 cells per upload slice and resets the cursor; 18 is not a total buffer size.
+- 51-token estimate remains conditional and below 217. No one-message 217-record overflow has been demonstrated. Resume by tracing cursor/draw/atlas reuse across visible line and descriptor updates; no game patch made.
