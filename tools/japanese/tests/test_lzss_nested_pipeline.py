@@ -199,6 +199,86 @@ class InnerLzssNestedPipelineTests(unittest.TestCase):
         nested = make_nested_lzss_decoded()
         run_case(481, nested, "nested")
 
+    def test_event_legacy_text_edit_is_promoted_after_original_bytes_are_verified(self):
+        # Older B_EVENT_BE16 edits replaced the display "text" value directly.
+        # The original bytes and structural fields remain untouched, so this is
+        # safely promoted to the canonical "translation" field by insert_range.
+        prefix = b"\\x01\\x01\\x01"
+        raw_records = [
+            prefix + "Говорящий".encode("cp932") + b"\\x00",
+            prefix + "Первая строка".encode("cp932") + b"\\x00",
+            prefix + "原文".encode("cp932") + b"\\x00",
+        ]
+        table_size = len(raw_records) * 2
+        pointers = []
+        cursor = table_size
+        for raw in raw_records:
+            pointers.append(cursor)
+            cursor += len(raw)
+        header = struct.pack(">HH", 4, 4)
+        table = struct.pack(">" + "H" * len(pointers), *pointers)
+        original = header + table + b"".join(raw_records)
+
+        work = self.root / "event_work"
+        dump_dir = self.root / "event_dumps"
+        output = self.root / "event_output"
+        (work / "resources").mkdir(parents=True)
+        dump_dir.mkdir()
+        (work / "resources/0120.bin").write_bytes(original)
+
+        dump = pipeline.jp.parse_event_be16_bank(original)
+        dump["resource_id"] = 120
+        dump["source_file"] = "0120.bin"
+        dump["header_prefix_hex"] = original[:dump["table_base"]].hex()
+        translation = "Русский текст!"
+        dump["records"][2]["text"] = translation
+        dump_path = dump_dir / "0120.json"
+        dump_path.write_text(json.dumps(dump, ensure_ascii=False), encoding="utf-8")
+
+        pipeline.jp.insert_range(work, dump_dir, output, [120], "event", "cp932")
+
+        rebuilt = (output / "resources/0120.bin").read_bytes()
+        parsed = pipeline.jp.parse_event_be16_bank(rebuilt)
+        self.assertEqual(parsed["records"][0]["text"], "Говорящий")
+        self.assertEqual(parsed["records"][1]["text"], "Первая строка")
+        self.assertEqual(parsed["records"][2]["text"], translation)
+        self.assertEqual((work / "resources/0120.bin").read_bytes(), original)
+
+    def test_event_legacy_text_edit_does_not_bypass_raw_byte_identity(self):
+        prefix = b"\\x01\\x01\\x01"
+        raw_records = [
+            prefix + "Говорящий".encode("cp932") + b"\\x00",
+            prefix + "Первая строка".encode("cp932") + b"\\x00",
+            prefix + "原文".encode("cp932") + b"\\x00",
+        ]
+        table_size = len(raw_records) * 2
+        pointers = []
+        cursor = table_size
+        for raw in raw_records:
+            pointers.append(cursor)
+            cursor += len(raw)
+        original = (
+            struct.pack(">HH", 4, 4)
+            + struct.pack(">" + "H" * len(pointers), *pointers)
+            + b"".join(raw_records)
+        )
+        work = self.root / "event_guard_work"
+        dump_dir = self.root / "event_guard_dumps"
+        output = self.root / "event_guard_output"
+        (work / "resources").mkdir(parents=True)
+        dump_dir.mkdir()
+        (work / "resources/0120.bin").write_bytes(original)
+        dump = pipeline.jp.parse_event_be16_bank(original)
+        dump["resource_id"] = 120
+        dump["header_prefix_hex"] = original[:dump["table_base"]].hex()
+        dump["records"][2]["text"] = "Русский текст!"
+        dump["records"][2]["raw_text_hex"] = "deadbeef"
+        (dump_dir / "0120.json").write_text(json.dumps(dump, ensure_ascii=False), encoding="utf-8")
+
+        with self.assertRaisesRegex(ValueError, "immutable field raw_text_hex"):
+            pipeline.jp.insert_range(work, dump_dir, output, [120], "event", "cp932")
+        self.assertFalse(output.exists())
+
     def test_only_translation_field_may_be_changed(self):
         dumps = self.root / "dumps"
         pipeline.dump_resources(self.work, dumps)
