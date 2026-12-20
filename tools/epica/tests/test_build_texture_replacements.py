@@ -54,7 +54,7 @@ class BuildTextureReplacementTests(unittest.TestCase):
             self.assertEqual(manifest["resources"][0]["resource_file"], "resources/0007.bin")
             self.assertEqual(manifest["changed_tim_texture_count"], 1)
 
-    def test_texture_edit_state_detects_tim_preview_only(self):
+    def test_texture_edit_state_ignores_tim_preview_but_detects_raw_data_edits(self):
         import hashlib
         from PIL import Image
         with tempfile.TemporaryDirectory() as temp:
@@ -87,10 +87,12 @@ class BuildTextureReplacementTests(unittest.TestCase):
             indices = tim_folder / "indices.png"
             TX.render_tim_preview(data, tim, preview)
             (tim_folder / "image_data.bin").write_bytes(raw)
+            (tim_folder / "clut_data.bin").write_bytes(clut_data)
             (tim_folder / "metadata.json").write_text(json.dumps({
                 "resource_sha256": resource_hash,
                 "offset": 0,
                 "image_data_sha256": hashlib.sha256(raw).hexdigest(),
+                "clut_data_sha256": hashlib.sha256(clut_data).hexdigest(),
             }), encoding="utf-8")
             with Image.open(preview) as im:
                 edited = im.convert("RGBA")
@@ -104,24 +106,26 @@ class BuildTextureReplacementTests(unittest.TestCase):
                 WORKFLOW.ROOT = root
                 WORKFLOW.TEXTURES = texture_root
                 has_tim, has_graphics, tim_ids, graphics_ids, changes = WORKFLOW.texture_edit_state(workdir)
-                self.assertTrue(has_tim)
+                # A visual preview edit is not an import source.
+                self.assertFalse(has_tim)
                 self.assertFalse(has_graphics)
-                self.assertEqual(tim_ids, [7])
+                self.assertEqual(tim_ids, [])
                 self.assertEqual(graphics_ids, [])
-                self.assertEqual(changes[7]["changed_tim_textures"][0]["changed_parts"], ["preview.png"])
+                self.assertEqual(changes, {})
 
-                # Restore the actual preview but alter the internal index/raw files.
+                # Restore the preview, alter indices (ignored) and the raw payload (imported).
                 TX.render_tim_preview(data, tim, preview)
                 indices.write_bytes(b"not-an-edit-source")
                 (tim_folder / "image_data.bin").write_bytes(b"not-an-edit-source")
                 result = WORKFLOW.texture_edit_state(workdir)
-                self.assertFalse(result[0])
+                self.assertTrue(result[0])
                 self.assertFalse(result[1])
-                self.assertEqual(result[2], [])
+                self.assertEqual(result[2], [7])
+                self.assertEqual(result[4][7]["changed_tim_textures"][0]["changed_parts"], ["image_data.bin"])
             finally:
                 WORKFLOW.ROOT, WORKFLOW.TEXTURES = previous_root, previous_textures
 
-    def test_texture_edit_state_detects_p2_preview_only(self):
+    def test_texture_edit_state_ignores_p2_preview_but_detects_raw_data_edits(self):
         import hashlib
         import struct
         from PIL import Image
@@ -148,6 +152,7 @@ class BuildTextureReplacementTests(unittest.TestCase):
                 "graphic_id": "ID176_P2_00", "resource_id": 176,
                 "resource_sha256": resource_hash, "graphic_type": "p2_tile", "index": 0,
                 "resource_offset": tile["resource_offset"], "folder": "ID176_P2_00",
+                "decoded_data_sha256": hashlib.sha256(original).hexdigest(),
             }
             (workdir / "catalog" / "graphics_catalog.json").write_text(json.dumps({"graphics": [graphic]}), encoding="utf-8")
             texture_root = root / "TEXTURES"
@@ -172,17 +177,21 @@ class BuildTextureReplacementTests(unittest.TestCase):
                 WORKFLOW.ROOT = root
                 WORKFLOW.TEXTURES = texture_root
                 result = WORKFLOW.texture_edit_state(workdir)
+                # A visual preview edit is ignored by the build importer.
                 self.assertFalse(result[0])
-                self.assertTrue(result[1])
-                self.assertEqual(result[3], [176])
-                self.assertEqual(result[4][176]["changed_graphics_blocks"][0]["changed_parts"], ["preview.png"])
+                self.assertFalse(result[1])
+                self.assertEqual(result[3], [])
+                self.assertEqual(result[4], {})
 
+                # Restore preview; indices remain display-only, but decoded_data.bin is importable.
                 TX.render_root_tile_preview(original, clut, preview)
                 Image.new("L", (24, 24), 15).save(indices)
                 (folder / "decoded_data.bin").write_bytes(bytes([0xAA]) * 0x120)
-                unchanged = WORKFLOW.texture_edit_state(workdir)
-                self.assertFalse(unchanged[0])
-                self.assertFalse(unchanged[1])
+                changed = WORKFLOW.texture_edit_state(workdir)
+                self.assertFalse(changed[0])
+                self.assertTrue(changed[1])
+                self.assertEqual(changed[3], [176])
+                self.assertEqual(changed[4][176]["changed_graphics_blocks"][0]["changed_parts"], ["decoded_data.bin"])
             finally:
                 WORKFLOW.ROOT, WORKFLOW.TEXTURES = previous_root, previous_textures
 
