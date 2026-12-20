@@ -328,3 +328,37 @@ The earlier 51-token count was incorrect because it treated spaces as if they we
 - **Pool-bound safety for a 64-slot correction:** the two 54-slot ranges are allocated sequentially by `0x8001FE88` from the parent's draw-record backing array, which is `44 * desc+8` bytes (`0x8001E548`). Changing each ring to 64 reserves 128 packet records. The first two initialization paths already allocate 217 draw records, so 128 fits. The third path currently allocates 109; its `0x80081EBC` caller argument at `0x8008C910` is 0x6C and becomes parent `desc+8=109`. It must be raised to 0x7F (parent capacity 128) together with the two 54→64 immediates at `0x8008C960` and `0x8008CA38`. This yields exactly two disjoint ranges [0,64) and [64,128) in the 128-entry backing array. Parent child-descriptor metadata remains five records; only two are allocated. Do not patch only the ring immediate without the 109→128 backing allocation adjustment.
 - This is the first evidence-backed fix candidate. It is not yet applied to the user's game build and has not been in-game tested. The next step is a guarded, idempotent Resource0 decoded-overlay patcher with exact instruction and allocation-size preconditions, unit tests, standard EPICA repack/round-trip verification, and then the user's gameplay test.
 
+## Guarded Resource0 text-ring patch implemented (2026-12-20)
+
+### Patch contract
+
+New tool: `tools/epica/resource0_text_ring.py`.
+
+- Resource ID 0, decoded payload base VA `0x8006BDB8).
+- Six immediate sites are changed from `addiu a0,zero,54` (`0x24040036`) to `addiu a0,zero,64` (`0x24040040`), at Resource0-relative offsets:
+  `0x14AA4, 0x14B64, 0x1A4AC, 0x1A56C, 0x20BA8, 0x20C80`.
+- Third constructor's draw-record backing count is changed from `addiu v0,zero,108` (`0x2402006C), allocator capacity 109) to `addiu v0,zero,127` (`0x2402007F), allocator capacity 128) at relative offset `0x20B58`.
+- Six call-site guards validate the exact JAL instructions to allocator `0x8001FE88` and parent initializer `0x80081EBC`. The patcher refuses unknown or mixed states and verifies the whole seven-word state before writing.
+- Only seven byte positions change (the low immediate byte of each of the seven words). The file is replaced atomically. Repeated patch invocation is idempotent.
+- `verify` independently checks all six 64-slot sites, the 128-entry backing count and all six call guards.
+
+### Build integration
+
+- `workflow_two_bat.py` applies the Resource0 patch to the final decoded work tree immediately after the separate Event120 patch and before the normal EPICA pack.
+- After packing and unpacking the final EPICA, the workflow runs `resource0_text_ring.py verify` on the re-decoded Resource0, alongside the 702-resource round-trip, font, and text-bank verifiers.
+- `BUILD_REPORT_RU.json` records Resource0's original/built capacities, six VA sites and third backing-array growth; the completion message distinguishes Event120's 160 from Resource0's 64.
+- CI path filters now include the new patcher and test. The Japanese LZSS workflow's former attempt to extract `jp_text_tool.py` from the absent `tools/Japanese_Text_Tools_0.4.0.zip` was replaced with a presence check for the tracked `tools/japanese/jp_text_tool.py` (and its tracked no-op patch dependency is in the trigger filter).
+
+### Verification performed locally
+
+- Original extracted Resource0 `0000.bin`: 147,336 bytes, SHA-256 `d75fcaa72eba7ebed44565663aa4dc2a41d7d35ea65f911b080a81330a3a0424`.
+- The new patcher was run against a temporary copy of this exact original payload with a 702-entry manifest. It changed exactly:
+  `0x14AA4, 0x14B64, 0x1A4AC, 0x1A56C, 0x20B58, 0x20BA8, 0x20C80`.
+- Patched Resource0 SHA-256: `890e598936b7f50fa56798db57e03aba59c8b5da861994953abd4090b488cf8e`. Independent `verify` returned PASS; a second patch call returned `changed=false`.
+- The 11-test `test_resource0_text_ring.py` suite passed locally, including exact patch footprint, idempotency, mixed/partial-state rejection, insufficient backing-pool rejection, wrong-call guards, short payload and unsafe-manifest tests.
+- Encoder/counter reproduction: current `jp_text_tool.py` mapping produced 119 bytes with SHA-256 `2bfa667fc35b48b430dc4239002649a9857d2b4108d1f0f842f83566731012c1`; exact token count remains 58.
+- **Not yet performed:** complete two-BAT build against the full user work directory, outer EPICA pack/unpack verification of all 702 resources, and in-game reproduction of record38. CI run 50591756654 initially failed before reaching unit tests because of the missing archived inserter; this workflow defect was corrected in the subsequent commit. A fresh CI run for the corrected workflow is required before marking CI PASS.
+
+### Runtime test requirement
+
+This patch is designed to keep the 58 packets for record38 within the 64-slot EA80 ring, while preserving the adjacent second ring and the third path's draw-array bounds. It is not yet a claim of in-game success. On the user's build, test the exact 0482 record38 translation through both dialogue lines and confirm the speaker prefix remains visible after the period at the end of line two. Also run a following dialogue message to catch cross-message slot reuse.
