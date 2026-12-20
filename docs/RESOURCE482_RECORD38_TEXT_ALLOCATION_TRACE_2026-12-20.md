@@ -204,13 +204,13 @@ This does not rule out a different Resource0/overlay routine reading the same LE
 
 ## Script command directly selects Resource482 record 38
 
-The active Resource482 command segment is copied to `context+0xEB64`. The command begins at segment-relative offset **`0x228`**, corresponding to absolute decoded Resource482 offset **`0x254`**. Its exact five bytes are:
+The active Resource482 command segment is copied to `context+0xEB64`. The command begins at segment-relative offset **`0x22D`**, corresponding to absolute decoded Resource482 offset **`0x259`**. The exact five bytes at this indexed slice are:
 
 ```text
 01 01 00 26 00
 ```
 
-The handler advances the script cursor by five bytes, so the resulting next-command cursor is `0x22D` (absolute decoded offset `0x259`). The earlier wording incorrectly labelled this post-command cursor as the command's starting offset.
+The handler consumes five bytes and advances the next-command cursor to segment offset `0x232` (absolute decoded offset `0x25E`).
 
 The command-dispatch table at Resource0 `0x8006CB50` maps opcode `0x01` to handler `0x800870F8`. Its behavior is established from the instructions:
 
