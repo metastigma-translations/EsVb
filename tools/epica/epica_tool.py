@@ -640,7 +640,7 @@ def verify_event120_dialogue_ring_bytes(data: bytes) -> dict:
     first = bytes(data[first_cap:first_cap + 4])
     second = bytes(data[second_cap:second_cap + 4])
     if first != EVENT120_DIALOGUE_RING_CAP_NEW:
-        raise ValueError(f"Event120 first dialogue ring is not 128: {first.hex()}")
+        raise ValueError(f"Event120 first dialogue ring is not 160: {first.hex()}")
     if second != EVENT120_DIALOGUE_RING_SECOND_CAP:
         raise ValueError(f"Event120 second child row must remain 70: {second.hex()}")
     if bytes(data[first_call:first_call + 4]) != EVENT120_DIALOGUE_RING_ALLOCATOR_CALL:
@@ -846,7 +846,7 @@ def cmd_pack(args: argparse.Namespace) -> int:
         if args.event120_dialogue_ring_160:
             packed_data, report = patch_event120_dialogue_ring_bytes(packed_data)
             print(
-                "Event120 record-0 dialogue ring set to 128; "
+                "Event120 record-0 dialogue ring set to 160; "
                 f"second row remains 70 at Resource-1+{report['second_capacity_offset'] - report['resource_file_offset']:#x}"
             )
         atomic_write(output, packed_data)
@@ -890,7 +890,7 @@ def cmd_pack(args: argparse.Namespace) -> int:
     if args.event120_dialogue_ring_160:
         packed_data, report = patch_event120_dialogue_ring_bytes(packed_data)
         print(
-            "Event120 record-0 dialogue ring set to 128; "
+            "Event120 record-0 dialogue ring set to 160; "
             f"second row remains 70 at Resource-1+{report['second_capacity_offset'] - report['resource_file_offset']:#x}"
         )
     atomic_write(output, packed_data)
@@ -997,7 +997,7 @@ def build_parser() -> argparse.ArgumentParser:
     p.set_defaults(func=cmd_verify_event120_scroll)
 
     p = sub.add_parser("verify-event120-dialogue-ring",
-                       help="verify the 128-slot first Event120 dialogue ring")
+                       help="verify the 160-slot first Event120 dialogue ring")
     p.add_argument("container")
     p.set_defaults(func=cmd_verify_event120_dialogue_ring)
 
