@@ -452,10 +452,11 @@ def build() -> None:
             "--original-workdir", "EPICA_work", "--translated-workdir", final_work,
             "--font-workdir", font_work, "--patched-exe", output_exe)
 
-        print("\n=== Pack and apply the Event120 upper-line cleanup patch ===", flush=True)
+        print("\n=== Pack and apply the Event120 scroll and dialogue-ring fixes ===", flush=True)
         run(EPICA_TOOL, "pack", final_work, "-o", output_bin,
-            "--base", EPICA, "--event120-atomic-scroll")
+            "--base", EPICA, "--event120-atomic-scroll", "--event120-dialogue-ring-128")
         run(EPICA_TOOL, "verify-event120-scroll", output_bin)
+        run(EPICA_TOOL, "verify-event120-dialogue-ring", output_bin)
         run(EPICA_TOOL, "selftest", output_bin)
 
         print("\n=== Re-unpack and verify all 702 resources ===", flush=True)
@@ -463,8 +464,10 @@ def build() -> None:
         run("tools/epica/unpack_resource_lzss.py", "--workdir", check_dir,
             "--epica-tool", EPICA_TOOL)
         run("tools/font/merge_ru_font.py", "verify-packed", "--workdir", final_work,
-            "--checkdir", check_dir, "--container", output_bin, "--event120-atomic-scroll")
+            "--checkdir", check_dir, "--container", output_bin,
+            "--event120-atomic-scroll", "--event120-dialogue-ring-128")
         run(EPICA_TOOL, "verify-event120-scroll", output_bin)
+        run(EPICA_TOOL, "verify-event120-dialogue-ring", output_bin)
         run("tools/japanese/jp_text_tool.py", "validate-be16", "--workdir", check_dir,
             "--start", "357", "--end", "408")
         run("tools/japanese/jp_text_tool.py", "validate-event-be16", "--workdir", check_dir,
@@ -510,6 +513,20 @@ def build() -> None:
                 "count_resource_offset": "0x26A80",
                 "count_instruction": "0x24150001",
             },
+            "event120_dialogue_ring": {
+                "status": "PASS",
+                "event_state_record": 0,
+                "first_row_capacity": 128,
+                "first_row_packet_range": [0, 128],
+                "second_row_capacity": 70,
+                "second_row_packet_range": [128, 198],
+                "combined_packet_slots": 198,
+                "draw_record_pool_capacity": 288,
+                "first_capacity_resource1_offset": "0x26A30",
+                "first_capacity_instruction": "0x24040080",
+                "second_capacity_resource1_offset": "0x26AD0",
+                "second_capacity_instruction": "0x24040046",
+            },
         }
         (BUILD / "BUILD_REPORT_RU.json").write_text(
             json.dumps(report, ensure_ascii=False, indent=2) + "\n", encoding="utf-8"
@@ -518,7 +535,7 @@ def build() -> None:
             f"{report['output_epica_sha256']}  EPICA_TRANSLATED.BIN\n"
             f"{report['output_exe_sha256']}  SLPS_014.65_RU\n", encoding="ascii"
         )
-    print("\n[OK] Build complete. Event120 patch verified; 702-resource round-trip passed.", flush=True)
+    print("\n[OK] Build complete. Event120 scroll and 128-slot dialogue ring verified; 702-resource round-trip passed.", flush=True)
 
 
 def main() -> int:
