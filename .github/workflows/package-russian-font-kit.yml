@@ -1,4 +1,4 @@
-name: Package Russian build kit (Resource0 96 + matching pools; no Event120; no tests)
+name: Package Russian build kit (Resource0 96 rings + 48 glyph staging; no Event120; no tests)
 
 on:
   push:
@@ -12,6 +12,7 @@ on:
       - "tools/japanese/**"
       - "docs/RUSSIAN_FONT_SUPPORT.md"
       - "docs/RESOURCE0_DIALOGUE_RING_96_BUILD_2026-12-20.md"
+      - "docs/RESOURCE0_GLYPH_SCRATCH_OVERFLOW_2026-12-20.md"
       - ".github/workflows/package-russian-font-kit.yml"
   workflow_dispatch:
 
@@ -35,7 +36,7 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          ROOT="dist/EsVb_RU_FULL_BUILD_KIT_96_POOLFIX"
+          ROOT="dist/EsVb_RU_FULL_BUILD_KIT_96_RING_48_GLYPH"
           mkdir -p "$ROOT/tools" "$ROOT/docs"
           cp 01_UNPACK_AND_DUMP.bat "$ROOT/"
           cp 02_BUILD_PATCH_REPACK.bat "$ROOT/"
@@ -46,6 +47,7 @@ jobs:
           cp -R tools/japanese "$ROOT/tools/"
           cp docs/RUSSIAN_FONT_SUPPORT.md "$ROOT/docs/"
           cp docs/RESOURCE0_DIALOGUE_RING_96_BUILD_2026-12-20.md "$ROOT/docs/"
+          cp docs/RESOURCE0_GLYPH_SCRATCH_OVERFLOW_2026-12-20.md "$ROOT/docs/"
           cp tools/font/START_HERE_RU.txt "$ROOT/START_HERE_RU.txt"
 
           # Unit tests and bytecode are not part of the end-user kit.
@@ -57,7 +59,7 @@ jobs:
           # Keep only the two supported root BAT entry points and normalize CRLF.
           python - <<'PY'
           from pathlib import Path
-          root = Path("dist/EsVb_RU_FULL_BUILD_KIT_96_POOLFIX")
+          root = Path("dist/EsVb_RU_FULL_BUILD_KIT_96_RING_48_GLYPH")
           for path in sorted(root.rglob("*.bat")):
               raw = path.read_bytes()
               normalized = raw.replace(b"\\r\\n", b"\\n").replace(b"\\r", b"\\n")
@@ -68,11 +70,11 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          ROOT="dist/EsVb_RU_FULL_BUILD_KIT_96_POOLFIX"
+          ROOT="dist/EsVb_RU_FULL_BUILD_KIT_96_RING_48_GLYPH"
           python - <<'PY'
           from pathlib import Path
           import csv, hashlib, struct
-          root = Path("dist/EsVb_RU_FULL_BUILD_KIT_96_POOLFIX")
+          root = Path("dist/EsVb_RU_FULL_BUILD_KIT_96_RING_48_GLYPH")
           expected = ["01_UNPACK_AND_DUMP.bat", "02_BUILD_PATCH_REPACK.bat"]
           if sorted(p.name for p in root.glob("*.bat")) != expected:
               raise SystemExit("Build kit must contain exactly the two root BAT files")
@@ -108,6 +110,8 @@ jobs:
           patcher = (root / "tools/epica/resource0_text_ring.py").read_text(encoding="utf-8")
           if "NEW_BACKING_COUNTS = (385, 385, 193)" not in patcher:
               raise SystemExit("The three Resource0 96-slot backing pools are not present")
+          if "NEW_GLYPH_STAGING_CAPACITY = 48" not in patcher:
+              raise SystemExit("The Resource0 48-glyph staging-buffer capacity is missing")
           if '"backing_draw_records_by_path"' not in workflow:
               raise SystemExit("The build report does not record all three Resource0 backing pools")
           font = root / "tools/font"
@@ -135,7 +139,7 @@ jobs:
       - name: Upload build kit
         uses: actions/upload-artifact@v4
         with:
-          name: EsVb_RU_FULL_BUILD_KIT_96_POOLFIX
-          path: dist/EsVb_RU_FULL_BUILD_KIT_96_POOLFIX/
+          name: EsVb_RU_FULL_BUILD_KIT_96_RING_48_GLYPH
+          path: dist/EsVb_RU_FULL_BUILD_KIT_96_RING_48_GLYPH/
           if-no-files-found: error
           retention-days: 30

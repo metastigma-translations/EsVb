@@ -11650,3 +11650,13 @@ A direct indexed byte check confirms command start `0x22D` / absolute decoded pa
 - Therefore the earlier 44-byte ring/backing arithmetic was correct but incomplete. It did not account for the separate 84-byte glyph-staging pool; 96/128 ring sizing does not repair that buffer overflow.
 - Do not produce another ring-size-only kit. Next step is a separate guarded Resource0-only correction of the first-owner staging input values, with ring and backing sizes treated as independent parameters.
 - Evidence and exact addresses/counts: `docs/RESOURCE0_GLYPH_SCRATCH_OVERFLOW_2026-12-20.md`.
+
+
+## 2026-12-20 — Resource0 independent glyph staging pool increased to 48 (candidate build)
+
+- The earlier 44-byte draw-record pool formula was correct but incomplete. `0x8001E548` allocates a separate glyph staging source buffer at owner+0x3C of `84 * owner+0x04` bytes. First Resource0 owners previously requested 9/9/5 tiles, while saved Russian seed lines reach 42 glyph packets.
+- Candidate fix: first-owner staging capacities become 48/48/48 (4,032 bytes each) while draw rings remain 96 and 44-byte pools remain 385/385/193. Total added staging allocation is 10,164 bytes. Keep these counts separate.
+- Exact seven first-owner instruction changes are recorded in `docs/RESOURCE0_GLYPH_SCRATCH_OVERFLOW_2026-12-20.md`; path1/path2 restore s1=8 immediately after the first parent initialization so secondary owners are unchanged. Path3 changes only its first-owner argument.
+- The patcher now requires either all-stock or all-target staging words and rejects mixed states. Tests cover exact word changes, mixed-state rejection and ring transitions.
+- The 48 capacity is a per-staging-buffer candidate derived from the longest measured 42-glyph line. Whether several child updates aggregate before upload/reset remains an Open runtime question.
+- Next: CI, exact package inspection, patch a fresh original EPICA unpack, pack/self-test/unpack and compare all 702 resources. Then test graphics and long lines in-game. No further ring-only build is acceptable.

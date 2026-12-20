@@ -531,7 +531,17 @@ def build() -> None:
                 "loop_guard_instruction_sites": [
                     "0x800809B4", "0x800863BC", "0x8008CA34"
                 ],
-                "max_tested_story_translation_packets": 91
+                "max_tested_story_translation_packets": 91,
+                "glyph_staging_glyphs_by_path": {
+                    "path_1": {"original": 9, "built": 48, "bytes": 4032},
+                    "path_2": {"original": 9, "built": 48, "bytes": 4032},
+                    "path_3": {"original": 5, "built": 48, "bytes": 4032}
+                },
+                "glyph_staging_instruction_sites": [
+                    "0x80080774", "0x800807E0", "0x800807E4",
+                    "0x80086184", "0x800861E8", "0x800861EC", "0x8008C8F8"
+                ],
+                "glyph_staging_max_tested_line_packets": 42
             },
         }
         (BUILD / "BUILD_REPORT_RU.json").write_text(
@@ -541,7 +551,7 @@ def build() -> None:
             f"{report['output_epica_sha256']}  EPICA_TRANSLATED.BIN\n"
             f"{report['output_exe_sha256']}  SLPS_014.65_RU\n", encoding="ascii"
         )
-    print("\n[OK] Build complete. Resource0 story rings=96; backing pools=385/385/193; no Resource1 capacity patch applied; 702-resource round-trip passed.", flush=True)
+    print("\n[OK] Build complete. Resource0 story rings=96; draw pools=385/385/193; glyph staging=48/48/48; no Resource1 capacity patch applied; 702-resource round-trip passed.", flush=True)
 
 
 def main() -> int:

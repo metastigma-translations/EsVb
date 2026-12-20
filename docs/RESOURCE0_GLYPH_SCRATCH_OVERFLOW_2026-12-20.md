@@ -56,3 +56,31 @@ This is a concrete mismatch: the Resource482/483 story banks contain lines of up
 - The 96-slot package is **not runtime-accepted**. The user reports graphics still broken. Do not issue another ring-size-only variant.
 - The 128- and 96-slot variants are rejected as tested runtime outputs. Do not infer that merely reducing 128 to 96 resolves the defect.
 - Next engineering step: implement a guarded Resource0-only change for the first-owner staging counts, keep the 44-byte ring/pool values separate, verify all call-site inputs and scratch pointers statically, then build a fresh package and wait for an in-game result. Do not modify font BMP, TIM/P0/P1/P2 resources, text data, Resource1/Event120, or the executable in this staging-buffer patch.
+
+
+## Guarded Resource0 first-owner staging-buffer patch prepared
+
+The patcher raises the independent first-owner glyph staging capacity from 9/9/5 to 48/48/48 tiles (84 bytes each) while retaining the separate 96-slot ring and 385/385/193 draw-record pools.
+
+Exact Resource0 decoded payload instruction changes:
+| VA | Old word | New word | Purpose |
+|---|---:|---:|---|
+| `0x80080774` | `0x24110008` | `0x2411002F` | Pass caller value 47; owner+4 becomes 48 in init helper |
+| `0x800807E0` | `0x3404EA00` | `0x24110008` | Restore s1=8 before the secondary owner init |
+| `0x800807E4` | `0x02E42021` | `0x26E4EA00` | Equivalent pointer calculation via addiu a0,s7,-0x1600 |
+| `0x80086184` | `0x24110008` | `0x2411002F` | Pass caller value 47 for path 2 |
+| `0x800861E8` | `0x3404EA00` | `0x24110008` | Restore s1=8 before secondary owner init |
+| `0x800861EC` | `0x02C42021` | `0x26C4EA00` | Equivalent pointer calculation via addiu a0,s6,-0x1600 |
+| `0x8008C8F8` | `0x24020004` | `0x2402002F` | Path 3 caller value 47; owner+4 becomes 48 |
+
+The add-one in `0x80081EBC` is why the caller immediate is 47 rather than 48. Paths 1/2 explicitly restore s1 before the next parent-owner initialization; the secondary owners therefore retain their original capacities. Path 3 changes only its first-owner owner+4 argument.
+
+Built first-owner staging allocations:
+- Path 1: 48 × 84 = 4,032 bytes (increase +3,276).
+- Path 2: 48 × 84 = 4,032 bytes (increase +3,276).
+- Path 3: 48 × 84 = 4,032 bytes (increase +3,612).
+- Total additional staging allocation: **10,164 bytes**.
+
+The draw-record pools remain a separate calculation: 385/385/193 records × 44 bytes. The two capacity families are reported separately in BUILD_REPORT_RU.json. The combined patch changes only these seven first-owner constructor instructions and the nine ring/draw-pool instructions in Resource0; it does not modify the EXE, Resource1/Event120, TIM/P0/P1/P2 resources, font BMP, or translation text.
+
+The 48-tile target is six tiles above the maximum 42-glyph line measured in the saved translated seed snapshot. It proves capacity for that per-line size only. It does not by itself prove the aggregate number of glyphs queued before `0x8001EBDC` resets manager+8; callback/flush timing and multi-child aggregation remain runtime validation items. The build remains a test candidate, not an accepted runtime result.

@@ -1,10 +1,10 @@
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
-"""Guarded Resource0 story-dialogue ring and backing-pool expansion to 96 packets.
+"""Guarded Resource0 story rings, draw pools, and glyph staging buffers.
 
-The first two constructors allocate four rings each (EA80 + EA98 across two
-loop iterations); the third constructor allocates two EA80 rings. All parent
-44-byte draw-record backing arrays are sized to cover every ring.
+The first two constructors allocate four rings each; the third allocates two.
+The patch keeps the 44-byte ring draw-record pool separate from the independent
+84-byte-per-glyph staging buffer and grows both capacities explicitly.
 """
 from __future__ import annotations
 
@@ -52,6 +52,31 @@ NEW_RING_CAPACITY = 96
 NEW_RING_WORD = 0x24040060
 NEW_BACKING_WORDS = (0x24020180, 0x24020180, 0x240200C0)
 NEW_BACKING_COUNTS = (385, 385, 193)
+
+# Separate first-owner glyph-source buffers: 84 bytes per staging tile.
+# Path 1/2 restore s1 after supplying the larger value so secondary owners
+# retain their original s1=8 argument; path 3 uses a direct stack constant.
+GLYPH_STAGING_WORD_OFFSETS = (
+    0x149BC,  # VA 0x80080774, path 1 initial s1=8 -> 47 (owner+4 becomes 48)
+    0x14A28,  # VA 0x800807E0, restore s1=8 after first parent initialization
+    0x14A2C,  # VA 0x800807E4, form owner pointer with one ADDIU
+    0x1A3CC,  # VA 0x80086184, path 2 initial s1=8 -> 47
+    0x1A430,  # VA 0x800861E8, restore s1=8 after first parent initialization
+    0x1A434,  # VA 0x800861EC, form owner pointer with one ADDIU
+    0x20B40,  # VA 0x8008C8F8, path 3 first-owner argument 4 -> 47
+)
+OLD_GLYPH_STAGING_WORDS = (
+    0x24110008, 0x3404EA00, 0x02E42021,
+    0x24110008, 0x3404EA00, 0x02C42021,
+    0x24020004,
+)
+NEW_GLYPH_STAGING_WORDS = (
+    0x2411002F, 0x24110008, 0x26E4EA00,
+    0x2411002F, 0x24110008, 0x26C4EA00,
+    0x2402002F,
+)
+NEW_GLYPH_STAGING_CAPACITY = 48
+NEW_GLYPH_STAGING_BYTES = NEW_GLYPH_STAGING_CAPACITY * 84
 
 CALL_GUARDS = {
     0x14A20: 0x0C0207AF,  # VA 0x800807D8 -> 0x80081EBC, path 1 parent
@@ -107,6 +132,7 @@ def inspect_resource0(data: bytes, *, require_patched: bool) -> dict[str, Any]:
     all_offsets = (
         *RING_CAPACITY_OFFSETS,
         *BACKING_CAPACITY_OFFSETS,
+        *GLYPH_STAGING_WORD_OFFSETS,
         *CALL_GUARDS,
         *LOOP_GUARDS,
     )
@@ -125,6 +151,13 @@ def inspect_resource0(data: bytes, *, require_patched: bool) -> dict[str, Any]:
 
     ring_words = tuple(_read_word(data, offset) for offset in RING_CAPACITY_OFFSETS)
     backing_words = tuple(_read_word(data, offset) for offset in BACKING_CAPACITY_OFFSETS)
+    glyph_staging_words = tuple(_read_word(data, offset) for offset in GLYPH_STAGING_WORD_OFFSETS)
+    if glyph_staging_words not in (OLD_GLYPH_STAGING_WORDS, NEW_GLYPH_STAGING_WORDS):
+        raise ValueError(
+            "Resource0 glyph-staging instructions are mixed or unknown; refusing partial state: "
+            f"{[hex(x) for x in glyph_staging_words]}"
+        )
+    glyph_staging_patched = glyph_staging_words == NEW_GLYPH_STAGING_WORDS
     known_states = (
         (54, OLD_RING_WORD, OLD_BACKING_WORDS, OLD_BACKING_COUNTS),
         (64, RING_64_WORD, BACKING_64_WORDS, BACKING_64_COUNTS),
@@ -144,13 +177,19 @@ def inspect_resource0(data: bytes, *, require_patched: bool) -> dict[str, Any]:
         )
 
     capacity, backing_counts = matches[0]
-    is_target = capacity == NEW_RING_CAPACITY
-    if require_patched and not is_target:
+    is_target = capacity == NEW_RING_CAPACITY and glyph_staging_patched
+    if require_patched and capacity != NEW_RING_CAPACITY:
         raise ValueError(
-            "Resource0 patch absent/inconsistent: expected six 96-slot rings and pools 385/385/193"
+            "Resource0 draw-ring patch absent/inconsistent: expected six 96-slot rings and pools 385/385/193"
+        )
+    if require_patched and not glyph_staging_patched:
+        raise ValueError(
+            "Resource0 glyph-staging patch absent: expected first-owner capacities 48/48/48"
         )
     return {
         "patched": is_target,
+        "glyph_staging_patched": glyph_staging_patched,
+        "glyph_staging_capacity_by_path": (48, 48, 48) if glyph_staging_patched else (9, 9, 5),
         "ring_words": ring_words,
         "backing_words": backing_words,
         "ring_capacity": capacity,
@@ -170,9 +209,15 @@ def patch_workdir(workdir: Path) -> dict[str, Any]:
             struct.pack_into("<I", patched, offset, NEW_RING_WORD)
         for offset, word in zip(BACKING_CAPACITY_OFFSETS, NEW_BACKING_WORDS):
             struct.pack_into("<I", patched, offset, word)
+        for offset, word in zip(GLYPH_STAGING_WORD_OFFSETS, NEW_GLYPH_STAGING_WORDS):
+            struct.pack_into("<I", patched, offset, word)
 
         changed_bytes = [i for i, (before, after) in enumerate(zip(original, patched)) if before != after]
-        target_word_offsets = (*RING_CAPACITY_OFFSETS, *BACKING_CAPACITY_OFFSETS)
+        target_word_offsets = (
+            *RING_CAPACITY_OFFSETS,
+            *BACKING_CAPACITY_OFFSETS,
+            *GLYPH_STAGING_WORD_OFFSETS,
+        )
         expected_bytes = sorted(
             offset + byte_index
             for offset in target_word_offsets
@@ -208,6 +253,9 @@ def patch_workdir(workdir: Path) -> dict[str, Any]:
         "new_backing_draw_records": list(NEW_BACKING_COUNTS),
         "backing_record_bytes": 44,
         "backing_allocation_bytes": [count * 44 for count in NEW_BACKING_COUNTS],
+        "glyph_staging_glyphs_by_path": [NEW_GLYPH_STAGING_CAPACITY] * 3,
+        "glyph_staging_bytes_by_path": [NEW_GLYPH_STAGING_BYTES] * 3,
+        "glyph_staging_instruction_sites": [f"{offset:#x}" for offset in GLYPH_STAGING_WORD_OFFSETS],
     }
 
 
@@ -225,6 +273,9 @@ def verify_workdir(workdir: Path) -> dict[str, Any]:
         "loop_guard_sites": [f"{offset:#x}" for offset in LOOP_GUARDS],
         "backing_record_bytes": 44,
         "backing_allocation_bytes": [count * 44 for count in state["backing_counts"]],
+        "glyph_staging_glyphs_by_path": list(state["glyph_staging_capacity_by_path"]),
+        "glyph_staging_bytes_by_path": [count * 84 for count in state["glyph_staging_capacity_by_path"]],
+        "glyph_staging_instruction_sites": [f"{offset:#x}" for offset in GLYPH_STAGING_WORD_OFFSETS],
     }
 
 

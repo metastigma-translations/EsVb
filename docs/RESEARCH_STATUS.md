@@ -7397,3 +7397,13 @@ Build a standalone Windows x64 diagnostic executable against the exact SDL 3.4.1
 - Therefore the earlier 44-byte ring/backing arithmetic was correct but incomplete. It did not account for the separate 84-byte glyph-staging pool; 96/128 ring sizing does not repair that buffer overflow.
 - Do not produce another ring-size-only kit. Next step is a separate guarded Resource0-only correction of the first-owner staging input values, with ring and backing sizes treated as independent parameters.
 - Evidence and exact addresses/counts: `docs/RESOURCE0_GLYPH_SCRATCH_OVERFLOW_2026-12-20.md`.
+
+
+## 2026-12-20 — Resource0 glyph staging count re-audited; 48-tile candidate wired
+
+- Confirmed allocation chain: `0x8001E548` allocates the independent glyph staging source array as `84 * owner+0x04`, draw records as `44 * owner+0x08`, and 64-byte child state rows as `64 * owner+0x06`.
+- First-owner capacities in three Resource0 constructors are 9, 9 and 5. Per-glyph decoder `0x8001EDF4` writes 84 bytes at the current manager+8 pointer and advances it by84; the parser loop has no compare with the owner+4 allocation limit before finishing its current text chunk.
+- Saved translation snapshot line audit, using current `encode_game_text`: Resource482 110 lines/max42/64 lines >9; Resource483 31 lines/max42/24 lines >9; Resource481 max32; Resource647 max33. This is separate from the 44-byte ring pool.
+- Candidate target: first-owner staging counts 48/48/48 = 4,032 bytes each, with +10,164 bytes total relative to 9/9/5. Six ring sites remain 96 and draw record pools remain 385/385/193.
+- Path1/path2 patch sequences restore s1=8 after their first parent initialization before secondary owner setup; Path3 changes only the first-owner argument. No secondary owner capacity, EXE, Resource1/Event120, graphics asset, font BMP, or translation bytes are changed.
+- Aggregate staging usage before callback reset remains an Open runtime question; 48 only covers the saved maximum single line of42 plus six tiles of margin. No claim of final graphics fix yet.
