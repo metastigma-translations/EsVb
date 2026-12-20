@@ -11518,3 +11518,11 @@ A direct indexed byte check confirms command start `0x22D` / absolute decoded pa
 - Packaging run `50592263581`: **PASS**. Artifact `EsVb_RU_FULL_BUILD_KIT_160.zip` contains 62 files, only the two supported root BAT entry points, the new patcher and 64-slot note; no tests, pyc, original game binaries, or translated output binaries. SHA-256: `a06ab4194b113e3843c4331d7322ad8fcef1b643a811f7638f35cd6d2dbbc834`.
 - **Resume/remaining:** user-side full two-BAT build against the private local workdir, verify 702-resource round-trip, then in-game test exact Resource482 record38 followed by another dialogue. Do not claim gameplay success until this is done.
 - Package workflow: https://github.com/metastigma-translations/EsVb/actions/runs/50592263581 .
+
+## 2026-12-20 — Current Resource0 build-kit artifact fetched and independently checked
+
+- Artifact `17351214770` from successful package run `50592263581` was retrieved and inspected locally.
+- Exact ZIP SHA-256: `a06ab4194b113e3843c4331d7322ad8fcef1b643a811f7638f35cd6d2dbbc834`; size 265,228 bytes; ZIP integrity PASS; 62 entries.
+- Confirmed the two root BATs only, plus the guarded Resource0 text-ring patcher and updated build workflow. No original EPICA/EXE or translated output binary is inside.
+- Matching `RESEARCH_STATUS.md` update: `f8957e1f4371c0e84786dee59498ed627dff59bd`.
+- **Current remaining work:** user-side full two-BAT build against their private working tree, verify the 702-resource round trip, then test the exact Resource482 record38 dialogue and immediately following message in game. Do not mark the runtime gate PASS before that test.
