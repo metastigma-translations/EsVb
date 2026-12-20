@@ -454,7 +454,7 @@ def build() -> None:
 
         print("\n=== Pack and apply the Event120 scroll and dialogue-ring fixes ===", flush=True)
         run(EPICA_TOOL, "pack", final_work, "-o", output_bin,
-            "--base", EPICA, "--event120-atomic-scroll", "--event120-dialogue-ring-128")
+            "--base", EPICA, "--event120-atomic-scroll", "--event120-dialogue-ring-160")
         run(EPICA_TOOL, "verify-event120-scroll", output_bin)
         run(EPICA_TOOL, "verify-event120-dialogue-ring", output_bin)
         run(EPICA_TOOL, "selftest", output_bin)
@@ -465,7 +465,7 @@ def build() -> None:
             "--epica-tool", EPICA_TOOL)
         run("tools/font/merge_ru_font.py", "verify-packed", "--workdir", final_work,
             "--checkdir", check_dir, "--container", output_bin,
-            "--event120-atomic-scroll", "--event120-dialogue-ring-128")
+            "--event120-atomic-scroll", "--event120-dialogue-ring-160")
         run(EPICA_TOOL, "verify-event120-scroll", output_bin)
         run(EPICA_TOOL, "verify-event120-dialogue-ring", output_bin)
         run("tools/japanese/jp_text_tool.py", "validate-be16", "--workdir", check_dir,
