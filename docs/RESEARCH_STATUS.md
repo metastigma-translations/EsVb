@@ -7334,3 +7334,11 @@ Build a standalone Windows x64 diagnostic executable against the exact SDL 3.4.1
 - Patcher guards all six ring immediates, three parent backing immediates, eight allocator/parent calls and three loop back-edges. Exactly 12 changed byte positions. Local focused tests 14/14 PASS.
 - Original EPICA: patch/repack/self-test/unpack PASS; 702 resources, 73 external LZSS, 192 internal LZSS. Resource1 and Resource482 unchanged. Patch-only output SHA b365423a872afd0551eec53a9460b4adaa43fbe7b7726ccea8a408dc7713f243.
 - In-game test of longest Resource482/483 story records remains OPEN; 64-slot package is superseded.
+
+
+## 2026-12-20 — 128-slot CI integration correction
+
+- First CI attempt identified two workflow/test harness issues, not Resource0 patch-word mismatches:
+  - package validator correctly requires zero Event120 references in workflow_two_bat.py, but the build completion banner itself mentioned the removed subsystem; the banner now says only that no Resource1 capacity patch is applied.
+  - test_resource0_text_ring.py initially added its own test directory to sys.path, so the top-level resource0_text_ring module was not found on GitHub Actions. The path now points to tools/epica, matching the test package layout.
+- Re-run both Windows/Linux tests and the Resource0-only build-kit package validator before issuing the 128-slot artifact.

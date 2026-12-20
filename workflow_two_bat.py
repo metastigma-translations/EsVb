@@ -541,7 +541,7 @@ def build() -> None:
             f"{report['output_epica_sha256']}  EPICA_TRANSLATED.BIN\n"
             f"{report['output_exe_sha256']}  SLPS_014.65_RU\n", encoding="ascii"
         )
-    print("\n[OK] Build complete. Resource0 story rings=128; backing pools=513/513/257; no Resource1/Event120 capacity patch applied; 702-resource round-trip passed.", flush=True)
+    print("\n[OK] Build complete. Resource0 story rings=128; backing pools=513/513/257; no Resource1 capacity patch applied; 702-resource round-trip passed.", flush=True)
 
 
 def main() -> int:

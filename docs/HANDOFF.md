@@ -11584,3 +11584,11 @@ A direct indexed byte check confirms command start `0x22D` / absolute decoded pa
 - **Guarded patch:** six capacity instructions, three parent backing counts, eight call guards and three loop-backedge guards. Exact 12-byte Resource0 footprint; 14 tests pass.
 - **Original input validation:** patched original EPICA, repacked, self-tested and unpacked again; 702/702 resources, 73 external and 192 internal LZSS. Resource1 and Resource482 byte-identical; only Resource0 changed. Patch-only EPICA SHA b365423a872afd0551eec53a9460b4adaa43fbe7b7726ccea8a408dc7713f243.
 - **Not yet proven:** the user's full translated/font merged build and in-game result. 128 slots is supported by static allocator bounds and the current seed maximum (37 spare packets), but gameplay must still be tested. The 64-slot kit is superseded.
+
+
+## 2026-12-20 — 128-slot CI integration correction
+
+- First CI attempt identified two workflow/test harness issues, not Resource0 patch-word mismatches:
+  - package validator correctly requires zero Event120 references in workflow_two_bat.py, but the build completion banner itself mentioned the removed subsystem; the banner now says only that no Resource1 capacity patch is applied.
+  - test_resource0_text_ring.py initially added its own test directory to sys.path, so the top-level resource0_text_ring module was not found on GitHub Actions. The path now points to tools/epica, matching the test package layout.
+- Re-run both Windows/Linux tests and the Resource0-only build-kit package validator before issuing the 128-slot artifact.
