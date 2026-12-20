@@ -7263,3 +7263,12 @@ Build a standalone Windows x64 diagnostic executable against the exact SDL 3.4.1
 - **CI caveat:** initial workflow run `50591756654` failed at the earlier extraction step because `tools/Japanese_Text_Tools_0.4.0.zip` is absent from the repository. Neither runner reached tests. The workflow now uses the checked-in Python source; wait for its replacement run before recording CI PASS.
 - **Not yet validated:** full 702-resource pack/unpack through the end-user build pipeline and actual gameplay/emulator output. No claim of in-game fix yet.
 - Implementation commits: workflow `e47e1bc4e4066195c064bc6e4882b87d1361b219`; patcher `fedf501eda6e3f2f72b49fa9a6a7f0d43457fd4f`; tests `8d0c06428439b3fd675ed7eaf2feb470f6519f1d`; CI test filter `e66a6185aecf30e1155f98b8225d15e3ec2ae6b5`; missing-archive CI correction `e2bfd268f4ffa7f6eec5421b242eef5467952b19`.
+
+## 2026-12-20 — Resource0 64-slot fix: CI and packaged build kit PASS
+
+- Corrected Japanese/EPICA CI run `50592132428`: **PASS** on Ubuntu and Windows, Python 3.11. Each runner passed EPICA discovery 57/57 (including Resource0's 11 regression tests), dialogue-dumper 3/3, CP932 Cyrillic 3/3, and nested pipeline 9/9.
+- Updated tests now align with the raw-block-only texture import contract: preview.png and indices.png are visual-only; raw image/CLUT/decoded data are the inputs. The prior failures were stale test API/fixture expectations, not production importer regressions.
+- Build-kit workflow run `50592263581`: **PASS**. Package validator now requires the Resource0 patcher and user-facing 64-slot note, and verifies both Resource0 patch and verify stages in the two-BAT workflow.
+- Packaged artifact `EsVb_RU_FULL_BUILD_KIT_160.zip`, 62 files, SHA-256 `a06ab4194b113e3843c4331d7322ad8fcef1b643a811f7638f35cd6d2dbbc834`. ZIP inspection confirmed exactly two root BAT files, inclusion of Resource0 patcher/docs/workflow, and exclusion of tests, pyc, original game binaries and translated binary outputs.
+- **Remaining runtime gates:** run the 02 build BAT against the user's full local working directory and confirm the 702-resource round trip; then launch the game and test record38 plus the following message. No in-game pass is claimed yet.
+- Detailed trace `docs/RESOURCE482_RECORD38_TEXT_ALLOCATION_TRACE_2026-12-20.md`, CI+package result entries and kit usage note are saved in main.
