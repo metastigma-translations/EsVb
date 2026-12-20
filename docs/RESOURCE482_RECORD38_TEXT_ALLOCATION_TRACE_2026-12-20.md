@@ -372,3 +372,17 @@ This patch is designed to keep the 58 packets for record38 within the 64-slot EA
 - Workflow run page: https://github.com/metastigma-translations/EsVb/actions/runs/50592263581 . The artifact retention period is 30 days from upload.
 - **Still not claimed:** a full 702-resource two-BAT build against the user's private/local work directory, or in-game verification of the exact 0482 record38 dialogue and following message. The package is ready to run with the user's local input files, but gameplay success remains a required test.
 
+
+
+## Correction — the previous 64-slot patch underallocated two Resource0 backing pools (2026-12-20)
+
+The earlier statement that the first two paths' 217-record pools were large enough was wrong. It counted only one EA80/EA98 pair per constructor and missed each constructor's second loop iteration.
+
+Direct disassembly establishes:
+- Path 1 loop 0x800809B0–0x800809B4 executes twice. Each trip allocates EA80 at 0x80080880 and EA98 at 0x80080930: four rings total.
+- Path 2 loop 0x800863B8–0x800863BC executes twice. Each trip allocates EA80 at 0x80086288 and EA98 at 0x80086338: four rings total.
+- Four 64-slot rings reserve 256 records. The previous patch left the parent pool at 217, so the final 39 reservations point beyond the allocated array.
+- 0x80081EBC stores caller_arg+1 in owner+8. Main-EXE 0x8001E548 allocates 44×owner+8 bytes; 0x8001E644 initializes that many records; 0x8001FE88 advances the shared parent cursor by each ring capacity.
+- Correct arguments are 216→256 at 0x800807D0 and 0x800861D8, and 108→128 at 0x8008C910. Stored owner+8 counts become 257/257/129.
+
+The previous 64-slot patch is withdrawn as unsafe. The corrected patch now expands all six ring capacities and all three parent backing pools together. In-game verification is still outstanding.

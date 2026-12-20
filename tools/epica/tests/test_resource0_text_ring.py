@@ -11,17 +11,7 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
-from resource0_text_ring import (
-    BACKING_COUNT_OFFSET,
-    CALL_GUARDS,
-    NEW_BACKING_WORD,
-    NEW_RING_WORD,
-    OLD_BACKING_WORD,
-    OLD_RING_WORD,
-    RING_CAPACITY_OFFSETS,
-    patch_workdir,
-    verify_workdir,
-)
+import resource0_text_ring as patcher
 
 
 class Resource0TextRingTests(unittest.TestCase):
@@ -30,14 +20,19 @@ class Resource0TextRingTests(unittest.TestCase):
         workdir.mkdir()
         resource = workdir / "resources" / "0000.bin"
         resource.parent.mkdir()
-        size = max((*[x + 4 for x in RING_CAPACITY_OFFSETS], BACKING_COUNT_OFFSET + 4,
-                    *[x + 4 for x in CALL_GUARDS]))
+        offsets = (
+            *patcher.RING_CAPACITY_OFFSETS,
+            *patcher.BACKING_CAPACITY_OFFSETS,
+            *patcher.CALL_GUARDS,
+        )
+        size = max(offset + 4 for offset in offsets)
         data = bytearray(size + 0x100)
-        for offset in RING_CAPACITY_OFFSETS:
-            struct.pack_into("<I", data, offset, OLD_RING_WORD)
-        struct.pack_into("<I", data, BACKING_COUNT_OFFSET, OLD_BACKING_WORD)
-        for offset, value in CALL_GUARDS.items():
-            struct.pack_into("<I", data, offset, value)
+        for offset in patcher.RING_CAPACITY_OFFSETS:
+            struct.pack_into("<I", data, offset, patcher.OLD_RING_WORD)
+        for offset, word in zip(patcher.BACKING_CAPACITY_OFFSETS, patcher.OLD_BACKING_WORDS):
+            struct.pack_into("<I", data, offset, word)
+        for offset, word in patcher.CALL_GUARDS.items():
+            struct.pack_into("<I", data, offset, word)
         resource.write_bytes(data)
         entries = [
             {"id": rid, "file": "resources/0000.bin" if rid == 0 else f"resources/{rid:04d}.bin"}
@@ -49,95 +44,115 @@ class Resource0TextRingTests(unittest.TestCase):
         )
         return workdir, resource
 
-    def test_patch_changes_only_the_seven_expected_instruction_bytes(self):
+    def test_patch_updates_all_rings_and_three_backing_pools(self):
         with tempfile.TemporaryDirectory() as temp:
             workdir, resource = self.make_workdir(Path(temp))
             before = resource.read_bytes()
-            result = patch_workdir(workdir)
+            result = patcher.patch_workdir(workdir)
             after = resource.read_bytes()
             changed = [i for i, (a, b) in enumerate(zip(before, after)) if a != b]
-            self.assertEqual(changed, sorted((*RING_CAPACITY_OFFSETS, BACKING_COUNT_OFFSET)))
-            for offset in RING_CAPACITY_OFFSETS:
-                self.assertEqual(struct.unpack_from("<I", after, offset)[0], NEW_RING_WORD)
-            self.assertEqual(struct.unpack_from("<I", after, BACKING_COUNT_OFFSET)[0], NEW_BACKING_WORD)
+            expected = sorted([
+                *patcher.RING_CAPACITY_OFFSETS,
+                patcher.BACKING_CAPACITY_OFFSETS[0], patcher.BACKING_CAPACITY_OFFSETS[0] + 1,
+                patcher.BACKING_CAPACITY_OFFSETS[1], patcher.BACKING_CAPACITY_OFFSETS[1] + 1,
+                patcher.BACKING_CAPACITY_OFFSETS[2],
+            ])
+            self.assertEqual(changed, expected)
             self.assertTrue(result["changed"])
-            self.assertEqual(verify_workdir(workdir)["ring_capacity"], 64)
-            self.assertEqual(verify_workdir(workdir)["backing_draw_records"], 128)
+            state = patcher.verify_workdir(workdir)
+            self.assertEqual(state["ring_capacity"], 64)
+            self.assertEqual(state["ring_instances_per_constructor"], [4, 4, 2])
+            self.assertEqual(state["backing_draw_records"], [257, 257, 129])
+            for offset in patcher.RING_CAPACITY_OFFSETS:
+                self.assertEqual(struct.unpack_from("<I", after, offset)[0], patcher.NEW_RING_WORD)
+            for offset, word in zip(patcher.BACKING_CAPACITY_OFFSETS, patcher.NEW_BACKING_WORDS):
+                self.assertEqual(struct.unpack_from("<I", after, offset)[0], word)
 
     def test_patch_is_idempotent(self):
         with tempfile.TemporaryDirectory() as temp:
             workdir, _ = self.make_workdir(Path(temp))
-            self.assertTrue(patch_workdir(workdir)["changed"])
-            self.assertFalse(patch_workdir(workdir)["changed"])
+            self.assertTrue(patcher.patch_workdir(workdir)["changed"])
+            self.assertFalse(patcher.patch_workdir(workdir)["changed"])
 
-    def test_rejects_mixed_ring_capacities(self):
+    def test_rejects_wrong_child_allocator_calls(self):
+        for guard in (0x14AC8, 0x14B78, 0x1A4D0, 0x1A580, 0x20BC8):
+            with self.subTest(guard=hex(guard)), tempfile.TemporaryDirectory() as temp:
+                workdir, resource = self.make_workdir(Path(temp))
+                data = bytearray(resource.read_bytes())
+                struct.pack_into("<I", data, guard, 0)
+                resource.write_bytes(data)
+                with self.assertRaises(ValueError):
+                    patcher.patch_workdir(workdir)
+
+    def test_rejects_wrong_parent_initializer_calls(self):
+        for guard in (0x14A20, 0x1A428, 0x20B5C):
+            with self.subTest(guard=hex(guard)), tempfile.TemporaryDirectory() as temp:
+                workdir, resource = self.make_workdir(Path(temp))
+                data = bytearray(resource.read_bytes())
+                struct.pack_into("<I", data, guard, 0)
+                resource.write_bytes(data)
+                with self.assertRaises(ValueError):
+                    patcher.patch_workdir(workdir)
+
+    def test_rejects_partial_ring_state(self):
         with tempfile.TemporaryDirectory() as temp:
             workdir, resource = self.make_workdir(Path(temp))
             data = bytearray(resource.read_bytes())
-            struct.pack_into("<I", data, RING_CAPACITY_OFFSETS[2], NEW_RING_WORD)
+            struct.pack_into("<I", data, patcher.RING_CAPACITY_OFFSETS[0], patcher.NEW_RING_WORD)
             resource.write_bytes(data)
             with self.assertRaises(ValueError):
-                patch_workdir(workdir)
+                patcher.patch_workdir(workdir)
 
-    def test_rejects_new_rings_with_old_backing_pool(self):
+    def test_rejects_partial_backing_state(self):
         with tempfile.TemporaryDirectory() as temp:
             workdir, resource = self.make_workdir(Path(temp))
             data = bytearray(resource.read_bytes())
-            for offset in RING_CAPACITY_OFFSETS:
-                struct.pack_into("<I", data, offset, NEW_RING_WORD)
+            struct.pack_into("<I", data, patcher.BACKING_CAPACITY_OFFSETS[0], patcher.NEW_BACKING_WORDS[0])
             resource.write_bytes(data)
             with self.assertRaises(ValueError):
-                patch_workdir(workdir)
+                patcher.patch_workdir(workdir)
 
-    def test_rejects_wrong_allocator_call_guard(self):
+    def test_rejects_new_rings_with_old_backing_pools(self):
         with tempfile.TemporaryDirectory() as temp:
             workdir, resource = self.make_workdir(Path(temp))
             data = bytearray(resource.read_bytes())
-            guard = next(iter(CALL_GUARDS))
-            struct.pack_into("<I", data, guard, 0)
+            for offset in patcher.RING_CAPACITY_OFFSETS:
+                struct.pack_into("<I", data, offset, patcher.NEW_RING_WORD)
             resource.write_bytes(data)
             with self.assertRaises(ValueError):
-                patch_workdir(workdir)
+                patcher.verify_workdir(workdir)
 
-    def test_rejects_wrong_parent_initializer_call(self):
-        with tempfile.TemporaryDirectory() as temp:
-            workdir, resource = self.make_workdir(Path(temp))
-            data = bytearray(resource.read_bytes())
-            struct.pack_into("<I", data, 0x20B5C, 0)
-            resource.write_bytes(data)
-            with self.assertRaises(ValueError):
-                patch_workdir(workdir)
+    def test_rejects_unknown_backing_words_at_all_three_sites(self):
+        for offset in patcher.BACKING_CAPACITY_OFFSETS:
+            with self.subTest(offset=hex(offset)), tempfile.TemporaryDirectory() as temp:
+                workdir, resource = self.make_workdir(Path(temp))
+                data = bytearray(resource.read_bytes())
+                struct.pack_into("<I", data, offset, 0xDEADBEEF)
+                resource.write_bytes(data)
+                with self.assertRaises(ValueError):
+                    patcher.patch_workdir(workdir)
 
     def test_verify_rejects_unpatched_tree(self):
         with tempfile.TemporaryDirectory() as temp:
             workdir, _ = self.make_workdir(Path(temp))
             with self.assertRaises(ValueError):
-                verify_workdir(workdir)
+                patcher.verify_workdir(workdir)
 
     def test_rejects_wrong_ring_instruction(self):
         with tempfile.TemporaryDirectory() as temp:
             workdir, resource = self.make_workdir(Path(temp))
             data = bytearray(resource.read_bytes())
-            struct.pack_into("<I", data, RING_CAPACITY_OFFSETS[-1], 0xDEADBEEF)
+            struct.pack_into("<I", data, patcher.RING_CAPACITY_OFFSETS[-1], 0xDEADBEEF)
             resource.write_bytes(data)
             with self.assertRaises(ValueError):
-                patch_workdir(workdir)
+                patcher.patch_workdir(workdir)
 
     def test_rejects_short_resource(self):
         with tempfile.TemporaryDirectory() as temp:
             workdir, resource = self.make_workdir(Path(temp))
             resource.write_bytes(b"short")
             with self.assertRaises(ValueError):
-                patch_workdir(workdir)
-
-    def test_rejects_bad_manifest_count(self):
-        with tempfile.TemporaryDirectory() as temp:
-            workdir, _ = self.make_workdir(Path(temp))
-            manifest = json.loads((workdir / "manifest.json").read_text(encoding="utf-8"))
-            manifest["entries"].pop()
-            (workdir / "manifest.json").write_text(json.dumps(manifest), encoding="utf-8")
-            with self.assertRaises(ValueError):
-                patch_workdir(workdir)
+                patcher.patch_workdir(workdir)
 
     def test_rejects_unsafe_resource_path(self):
         with tempfile.TemporaryDirectory() as temp:
@@ -146,7 +161,23 @@ class Resource0TextRingTests(unittest.TestCase):
             manifest["entries"][0]["file"] = "../outside.bin"
             (workdir / "manifest.json").write_text(json.dumps(manifest), encoding="utf-8")
             with self.assertRaises(ValueError):
-                patch_workdir(workdir)
+                patcher.patch_workdir(workdir)
+
+    def test_rejects_bad_manifest_count(self):
+        with tempfile.TemporaryDirectory() as temp:
+            workdir, _ = self.make_workdir(Path(temp))
+            manifest = json.loads((workdir / "manifest.json").read_text(encoding="utf-8"))
+            manifest["entries"].pop()
+            (workdir / "manifest.json").write_text(json.dumps(manifest), encoding="utf-8")
+            with self.assertRaises(ValueError):
+                patcher.patch_workdir(workdir)
+
+    def test_rejects_missing_manifest(self):
+        with tempfile.TemporaryDirectory() as temp:
+            workdir = Path(temp) / "work"
+            workdir.mkdir()
+            with self.assertRaises(FileNotFoundError):
+                patcher.patch_workdir(workdir)
 
 
 if __name__ == "__main__":

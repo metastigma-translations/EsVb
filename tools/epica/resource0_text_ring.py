@@ -1,11 +1,10 @@
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
-"""Guarded Resource0 text glyph-ring expansion for an unpacked EPICA tree.
+"""Guarded Resource0 text-ring and backing-pool expansion.
 
-The three Resource0 EA80/EA98 descriptor constructors reserve two adjacent
-54-packet rings. This patch raises both rings in all three constructors to 64
-and grows the third constructor's 44-byte draw-record backing array from 109
-to 128 entries. No EXE, text, font, or Resource120 data is modified.
+The first two constructors allocate four rings each (EA80 + EA98 on two loop
+iterations); the third constructor allocates two EA80 rings. Every parent
+backing array is increased with its child-ring reservations.
 """
 from __future__ import annotations
 
@@ -19,33 +18,41 @@ from typing import Any
 
 RESOURCE_ID = 0
 RESOURCE_COUNT = 702
-RESOURCE0_BASE_VA = 0x8006BDB8
 
-# Resource0 VAs converted to offsets relative to the Resource0 image.
 RING_CAPACITY_OFFSETS = (
-    0x14AA4,  # VA 0x8008085C, EA80 ring (initializer path 1)
-    0x14B64,  # VA 0x8008091C, EA98 ring (initializer path 1)
-    0x1A4AC,  # VA 0x80086264, EA80 ring (initializer path 2)
-    0x1A56C,  # VA 0x80086324, EA98 ring (initializer path 2)
-    0x20BA8,  # VA 0x8008C960, first EA80 ring (initializer path 3)
-    0x20C80,  # VA 0x8008CA38, second EA80 ring (loop delay slot)
+    0x14AA4,  # VA 0x8008085C, EA80, path 1, iteration 1
+    0x14B64,  # VA 0x8008091C, EA98, path 1, iteration 1
+    0x1A4AC,  # VA 0x80086264, EA80, path 2, iteration 1
+    0x1A56C,  # VA 0x80086324, EA98, path 2, iteration 1
+    0x20BA8,  # VA 0x8008C960, EA80, path 3, iteration 1
+    0x20C80,  # VA 0x8008CA38, EA80, path 3, iteration 2 (branch delay slot)
 )
-BACKING_COUNT_OFFSET = 0x20B58  # VA 0x8008C910: argument 108 -> desc+8 = 109
 
-OLD_RING_WORD = 0x24040036       # addiu a0,zero,54
-NEW_RING_WORD = 0x24040040       # addiu a0,zero,64
-OLD_BACKING_WORD = 0x2402006C    # addiu v0,zero,108; allocator stores +1 = 109
-NEW_BACKING_WORD = 0x2402007F    # addiu v0,zero,127; allocator stores +1 = 128
+# owner+8 = caller argument + 1 in Resource0 helper 0x80081EBC.
+# Paths 1/2: 4 rings * 54 + 1 = 217; 4 * 64 + 1 = 257.
+# Path 3:    2 rings * 54 + 1 = 109; 2 * 64 + 1 = 129.
+BACKING_CAPACITY_OFFSETS = (
+    0x14A18,  # VA 0x800807D0: argument 216 -> parent count 257
+    0x1A420,  # VA 0x800861D8: argument 216 -> parent count 257
+    0x20B58,  # VA 0x8008C910: argument 108 -> parent count 129
+)
+OLD_BACKING_WORDS = (0x240200D8, 0x240200D8, 0x2402006C)
+NEW_BACKING_WORDS = (0x24020100, 0x24020100, 0x24020080)
+OLD_BACKING_COUNTS = (217, 217, 109)
+NEW_BACKING_COUNTS = (257, 257, 129)
 
-# JAL guards: all ring-capacity sites must still belong to the known
-# 0x8001FE88 allocator call paths; third parent capacity is passed to 0x80081EBC.
+OLD_RING_WORD = 0x24040036
+NEW_RING_WORD = 0x24040040
+
 CALL_GUARDS = {
+    0x14A20: 0x0C0207AF,  # VA 0x800807D8 -> 0x80081EBC, path 1 parent
     0x14AC8: 0x0C007FA2,  # VA 0x80080880 -> 0x8001FE88
     0x14B78: 0x0C007FA2,  # VA 0x80080930 -> 0x8001FE88
+    0x1A428: 0x0C0207AF,  # VA 0x800861E0 -> 0x80081EBC, path 2 parent
     0x1A4D0: 0x0C007FA2,  # VA 0x80086288 -> 0x8001FE88
     0x1A580: 0x0C007FA2,  # VA 0x80086338 -> 0x8001FE88
-    0x20BC8: 0x0C007FA2,  # VA 0x8008C980 -> 0x8001FE88
-    0x20B5C: 0x0C0207AF,  # VA 0x8008C914 -> 0x80081EBC
+    0x20B5C: 0x0C0207AF,  # VA 0x8008C914 -> 0x80081EBC, path 3 parent
+    0x20BC8: 0x0C007FA2,  # VA 0x8008C980 -> 0x8001FE88, called twice by loop
 }
 
 
@@ -67,7 +74,6 @@ def _resource0_path(workdir: Path) -> Path:
     if not str(relative) or relative.is_absolute() or ".." in relative.parts:
         raise ValueError(f"Unsafe Resource {RESOURCE_ID} path in manifest: {relative}")
     path = workdir / relative
-    # Prevent an existing symlink under the workdir from redirecting writes.
     root = workdir.resolve()
     resolved = path.resolve()
     if resolved != root and root not in resolved.parents:
@@ -84,8 +90,8 @@ def _read_word(data: bytes, offset: int) -> int:
 
 
 def inspect_resource0(data: bytes, *, require_patched: bool) -> dict[str, Any]:
-    required_end = max((*[x + 4 for x in RING_CAPACITY_OFFSETS], BACKING_COUNT_OFFSET + 4,
-                        *[x + 4 for x in CALL_GUARDS]))
+    offsets = (*RING_CAPACITY_OFFSETS, *BACKING_CAPACITY_OFFSETS, *CALL_GUARDS)
+    required_end = max(offset + 4 for offset in offsets)
     if len(data) < required_end:
         raise ValueError(f"Resource 0 is too short ({len(data):#x}); need {required_end:#x}")
 
@@ -97,29 +103,28 @@ def inspect_resource0(data: bytes, *, require_patched: bool) -> dict[str, Any]:
                 f"{actual:#010x}; expected {expected:#010x}"
             )
 
-    ring_words = [_read_word(data, offset) for offset in RING_CAPACITY_OFFSETS]
-    backing_word = _read_word(data, BACKING_COUNT_OFFSET)
-    old_state = all(word == OLD_RING_WORD for word in ring_words) and backing_word == OLD_BACKING_WORD
-    new_state = all(word == NEW_RING_WORD for word in ring_words) and backing_word == NEW_BACKING_WORD
-    if require_patched:
-        if not new_state:
-            raise ValueError("Resource 0 text-ring patch is absent or inconsistent; expected six 64-slot sites and 128 backing entries")
-    elif not (old_state or new_state):
-        raise ValueError(
-            "Resource 0 text-ring sites are mixed or unknown; refusing a partial/ambiguous patch. "
-            f"Ring words={[hex(x) for x in ring_words]}, backing={backing_word:#010x}"
-        )
+    ring_words = tuple(_read_word(data, offset) for offset in RING_CAPACITY_OFFSETS)
+    backing_words = tuple(_read_word(data, offset) for offset in BACKING_CAPACITY_OFFSETS)
+    old_state = all(word == OLD_RING_WORD for word in ring_words) and backing_words == OLD_BACKING_WORDS
+    new_state = all(word == NEW_RING_WORD for word in ring_words) and backing_words == NEW_BACKING_WORDS
 
+    if require_patched and not new_state:
+        raise ValueError("Resource0 patch absent/inconsistent: expected six 64-slot rings and pools 257/257/129")
+    if not require_patched and not (old_state or new_state):
+        raise ValueError(
+            "Resource0 ring/backing sites mixed or unknown; refusing partial state. "
+            f"Ring words={[hex(x) for x in ring_words]}, backing={[hex(x) for x in backing_words]}"
+        )
     return {
         "patched": new_state,
         "ring_words": ring_words,
-        "backing_word": backing_word,
+        "backing_words": backing_words,
         "ring_capacity": 64 if new_state else 54,
-        "backing_draw_records": 128 if new_state else 109,
+        "backing_counts": NEW_BACKING_COUNTS if new_state else OLD_BACKING_COUNTS,
     }
 
 
-def patch_workdir(workdir: Path) -> dict[str, int | str | bool]:
+def patch_workdir(workdir: Path) -> dict[str, Any]:
     path = _resource0_path(workdir)
     original = path.read_bytes()
     state = inspect_resource0(original, require_patched=False)
@@ -129,11 +134,19 @@ def patch_workdir(workdir: Path) -> dict[str, int | str | bool]:
         patched = bytearray(original)
         for offset in RING_CAPACITY_OFFSETS:
             struct.pack_into("<I", patched, offset, NEW_RING_WORD)
-        struct.pack_into("<I", patched, BACKING_COUNT_OFFSET, NEW_BACKING_WORD)
+        for offset, word in zip(BACKING_CAPACITY_OFFSETS, NEW_BACKING_WORDS):
+            struct.pack_into("<I", patched, offset, word)
+
         changed_bytes = [i for i, (before, after) in enumerate(zip(original, patched)) if before != after]
-        expected_bytes = sorted((*RING_CAPACITY_OFFSETS, BACKING_COUNT_OFFSET))
+        expected_bytes = sorted((
+            *RING_CAPACITY_OFFSETS,
+            BACKING_CAPACITY_OFFSETS[0], BACKING_CAPACITY_OFFSETS[0] + 1,
+            BACKING_CAPACITY_OFFSETS[1], BACKING_CAPACITY_OFFSETS[1] + 1,
+            BACKING_CAPACITY_OFFSETS[2],
+        ))
         if changed_bytes != expected_bytes:
-            raise RuntimeError(f"Unexpected Resource 0 patch footprint: {changed_bytes}; expected {expected_bytes}")
+            raise RuntimeError(f"Unexpected Resource0 patch footprint: {changed_bytes}; expected {expected_bytes}")
+
         temporary = path.with_name(path.name + ".resource0_text_ring.tmp")
         try:
             temporary.write_bytes(patched)
@@ -143,18 +156,19 @@ def patch_workdir(workdir: Path) -> dict[str, int | str | bool]:
                 temporary.unlink()
         inspect_resource0(path.read_bytes(), require_patched=True)
         changed = True
+
     return {
         "status": "PASS",
         "changed": changed,
         "resource_id": RESOURCE_ID,
         "ring_capacity": 64,
-        "ring_count_per_context": 2,
+        "ring_instances_per_constructor": [4, 4, 2],
         "ring_sites": [f"{offset:#x}" for offset in RING_CAPACITY_OFFSETS],
-        "backing_count_offset": f"{BACKING_COUNT_OFFSET:#x}",
-        "old_backing_draw_records": 109,
-        "new_backing_draw_records": 128,
+        "backing_capacity_sites": [f"{offset:#x}" for offset in BACKING_CAPACITY_OFFSETS],
+        "old_backing_draw_records": list(OLD_BACKING_COUNTS),
+        "new_backing_draw_records": list(NEW_BACKING_COUNTS),
         "backing_record_bytes": 44,
-        "backing_allocation_bytes": 128 * 44,
+        "backing_allocation_bytes": [count * 44 for count in NEW_BACKING_COUNTS],
     }
 
 
@@ -165,12 +179,12 @@ def verify_workdir(workdir: Path) -> dict[str, Any]:
         "status": "PASS",
         "resource_id": RESOURCE_ID,
         "ring_capacity": state["ring_capacity"],
-        "ring_count_per_context": 2,
-        "backing_draw_records": state["backing_draw_records"],
+        "ring_instances_per_constructor": [4, 4, 2],
+        "backing_draw_records": list(state["backing_counts"]),
         "ring_sites": [f"{offset:#x}" for offset in RING_CAPACITY_OFFSETS],
-        "backing_count_offset": f"{BACKING_COUNT_OFFSET:#x}",
+        "backing_capacity_sites": [f"{offset:#x}" for offset in BACKING_CAPACITY_OFFSETS],
         "backing_record_bytes": 44,
-        "backing_allocation_bytes": state["backing_draw_records"] * 44,
+        "backing_allocation_bytes": [count * 44 for count in state["backing_counts"]],
     }
 
 

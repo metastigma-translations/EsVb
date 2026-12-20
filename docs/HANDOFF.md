@@ -11549,3 +11549,15 @@ A direct indexed byte check confirms command start `0x22D` / absolute decoded pa
 - Applied new Resource0-only patch to a fresh original unpack: patch **PASS**, verify **PASS**; Resource0 output SHA-256 `890e598936b7f50fa56798db57e03aba59c8b5da861994953abd4090b488cf8e`.
 - Isolation fact: Resource1 `+0x26A30` remains original instruction `0x24040046` (70); the removed 160-slot experiment is absent. Resource482 remains byte-identical to the original extracted payload in this patch-only check.
 - **Not yet done:** full translation/font merge + complete two-BAT output build on the user's actual working directory; 702-resource post-pack round trip of that translated output; in-game first-dialogue test. CI package validation and patch-only original-resource validation are not gameplay validation.
+
+
+## 2026-12-20 — Root cause found for repeated first-dialogue hang: Resource0 backing pools underallocated
+
+- **User report:** the Resource0-only build (Event120 removed) still hangs at the same first dialogue. Removing Event120 alone did not isolate the remaining fault.
+- **Confirmed disassembly error in previous patch:** each of the first two Resource0 constructors loops twice; each iteration creates both EA80 and EA98 rings. Each constructor therefore reserves four ring ranges, not two. The previous patch expanded all four to 64 but left the parent draw-record pool at 217.
+- **Confirmed arithmetic:** 4×54=216 original reserved records fit the 217-record pool (one slack record). 4×64=256 do not; the previous build was short by 39 records in each first-two constructor.
+- **Allocation chain:** Resource0 0x80081EBC stores caller argument+1 at owner+8; main EXE 0x8001E548 allocates 44×owner+8 bytes; 0x8001E644 initializes owner+8 records; 0x8001FE88 advances the parent reservation cursor by each ring capacity.
+- **Corrected pool sizing:** path1/2 argument 216→256 at 0x800807D0 / 0x800861D8, stored count 217→257. Path3 argument 108→128 at 0x8008C910, stored count 109→129. Six ring sites remain 54→64.
+- **Corrected patcher:** guards all six ring sites, all three pool-count sites and their owning calls. Thirteen focused tests cover exact byte footprint, idempotence, call guards and partial-state rejection.
+- **Local validation:** original EPICA unpacked 702 resources; 192 inner-LZSS resources identified. Corrected Resource0 patch/verify PASS; EPICA repack/self-test PASS; output unpack recovered 702 resources. Resource1 and Resource482 remained byte-identical.
+- **Boundary:** this confirms an unsafe memory layout in the prior patch and provides a pool-consistent replacement. It does not prove that the corrected translated game will boot; user-side in-game test remains required.

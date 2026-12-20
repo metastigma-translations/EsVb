@@ -7303,3 +7303,13 @@ Build a standalone Windows x64 diagnostic executable against the exact SDL 3.4.1
 - Applied new Resource0-only patch to a fresh original unpack: patch **PASS**, verify **PASS**; Resource0 output SHA-256 `890e598936b7f50fa56798db57e03aba59c8b5da861994953abd4090b488cf8e`.
 - Isolation fact: Resource1 `+0x26A30` remains original instruction `0x24040046` (70); the removed 160-slot experiment is absent. Resource482 remains byte-identical to the original extracted payload in this patch-only check.
 - **Not yet done:** full translation/font merge + complete two-BAT output build on the user's actual working directory; 702-resource post-pack round trip of that translated output; in-game first-dialogue test. CI package validation and patch-only original-resource validation are not gameplay validation.
+
+
+## 2026-12-20 — Correct Resource0 ring/backing-pool mismatch identified and repaired
+
+- Previous patch error: first two constructor loops were counted once instead of twice. Each iteration creates both EA80 and EA98, so each path uses four rings.
+- At 64 slots each path reserves 256 records, but previous backing capacity was 217: a 39-record overrun.
+- owner+8 is the record count: 0x80081EBC stores arg+1; 0x8001E548 allocates 44×count bytes; 0x8001E644 initializes count records; 0x8001FE88 increments the shared reservation cursor.
+- Correct backing counts: path1 217→257 (argument 0x800807D0: 216→256); path2 217→257 (0x800861D8: 216→256); path3 109→129 (0x8008C910: 108→128). Six ring capacities remain 54→64.
+- Local tests 14/14 PASS. Original EPICA Resource0 patch/verify, 702-resource repack/unpack and 192-resource inner-LZSS scan PASS. Resource1 and Resource482 unchanged.
+- Gameplay test of the corrected package remains OPEN.

@@ -1,65 +1,69 @@
-# Resource0 dialogue glyph-ring fix — 64 slots (2026-12-20)
+# Resource0 dialogue glyph-ring and backing-pool fix (2026-12-20)
 
-## Symptom and confirmed cause
+## Why the first Resource0 patch froze the game
 
-The Russian translation of Resource482 nested text-bank record 38 made the speaker label Камош: disappear by the end of the second dialogue line.
+The previous 64-slot patch changed six child-ring capacities from 54 to 64, but only enlarged the third constructor's backing pool. It incorrectly treated each of the first two constructor paths as allocating two rings total.
 
-The current game-text encoder maps an ordinary space to the custom byte pair 84 9F. The renderer treats this pair as one drawable glyph packet. Re-encoding the exact test text with the checked-in tools/japanese/jp_text_tool.py mappings produces 119 bytes and 58 glyph packets:
+Disassembly shows that both of the first two paths execute a two-iteration loop. Each iteration allocates two rings: EA80 and EA98. Therefore each path owns four rings, not two.
 
-| Part | Glyph packets |
-|---|---:|
-| Камош: | 6 |
-| First dialogue line | 26 |
-| Second dialogue line | 26 |
-| **Total** | **58** |
+- Before: four rings × 54 = 216 draw records; backing pool count = 217.
+- Faulty patch: four rings × 64 = 256 records; backing pool remained 217.
+- Result: the final 39 reserved records are outside the initialized/allocated backing array. The ring allocator advances the parent's shared reservation cursor without checking the parent's array count. This is a concrete memory-overrun path and explains the reported first-dialogue hang.
 
-The Resource0 EA80/EA98 descriptor rings were initialized with 54 slots. The parser wraps its glyph cursor at the ring end. Packets 55–58 therefore reuse slots 0–3 and replace the first four speaker glyphs (Камо) with the last four second-line glyphs (дут.). This is a packet-ring overwrite, not a font bitmap or text-speed problem.
+This is why removing the separate Resource1/Event120 patch did not resolve the freeze: the Resource0 patch itself still contained this backing-pool mismatch.
 
-## What the build patch changes
+## Instruction-level proof
 
-The guarded patcher is tools/epica/resource0_text_ring.py. It modifies decoded EPICA Resource 0 only:
+Resource0 helper 0x80081EBC stores owner+8 = caller argument + 1. Main-EXE initializer 0x8001E548 allocates 44 × owner+8 bytes for the draw-record array at owner+0x34; 0x8001E644 initializes owner+8 records. Ring allocator 0x8001FE88 advances the parent's shared reservation cursor by every child-ring capacity without clamping to owner+8.
 
-- Six addiu a0,zero,54 capacity instructions become addiu a0,zero,64.
-- In the third constructor, the 44-byte draw-record backing array grows from 109 to 128 entries so the two adjacent 64-slot ranges both fit.
-- Six exact MIPS call-site guards must match before a patch is allowed.
-- Partial/unknown patch states are rejected. The patch writes atomically, is idempotent, and has a separate verify mode.
+### Path 1 — four rings
 
-The six capacity sites correspond to Resource0 runtime addresses 0x8008085C, 0x8008091C, 0x80086264, 0x80086324, 0x8008C960, and 0x8008CA38. The backing-array count instruction is at 0x8008C910.
+- Parent initializer call 0x800807D8; seventh-argument immediate 0x800807D0, original 216 → parent count 217.
+- Two-iteration loop 0x800809B0–0x800809B4 branches back to 0x80080850.
+- Each iteration allocates EA80 at 0x80080880 and EA98 at 0x80080930.
+- Total four rings.
 
-This build changes Resource0 ID0 only. No special capacity patch is applied to Resource1 (the Resource120/Event120 data path), so its original instructions and scroll cadence are left unchanged.
+### Path 2 — four rings
 
-## How to build
+- Parent initializer call 0x800861E0; seventh-argument immediate 0x800861D8, original 216 → parent count 217.
+- Two-iteration loop 0x800863B8–0x800863BC branches back to 0x80086258.
+- Each iteration allocates EA80 at 0x80086288 and EA98 at 0x80086338.
+- Total four rings.
 
-Use the two root BAT files as usual:
+### Path 3 — two rings
 
-1. Run 01_UNPACK_AND_DUMP.bat for the standard unpack and editable dumps.
-2. Edit the existing translation and texture files as usual.
-3. Run 02_BUILD_PATCH_REPACK.bat.
+- Parent initializer call 0x8008C914; seventh-argument immediate 0x8008C910, original 108 → parent count 109.
+- EA80 allocation at 0x8008C980 occurs in a two-iteration loop; second A0=54 is loaded in the branch delay slot at 0x8008CA38.
+- Total two rings.
 
-The second BAT invokes workflow_two_bat.py build. That workflow automatically applies the Resource0 ring patch after translated text/font merge and before EPICA packing. It then unpacks the finished EPICA, re-decodes inner resources, and verifies that all six Resource0 capacities are 64 and the third backing pool is 128 entries. No separate patch command is required.
+## Corrected, pool-safe 64-slot patch
 
-The build report records only the Resource0 dialogue-ring patch; there is no Resource1/Event120 capacity-patch entry.
+| Constructor | Rings | Old reservation | Old pool | New reservation | New pool |
+|---|---:|---:|---:|---:|---:|
+| Path 1 | 4 | 216 | 217 | 256 | **257** |
+| Path 2 | 4 | 216 | 217 | 256 | **257** |
+| Path 3 | 2 | 108 | 109 | 128 | **129** |
+
+The six ring-capacity sites remain 54 → 64:
+
+- 0x8008085C, 0x8008091C
+- 0x80086264, 0x80086324
+- 0x8008C960, 0x8008CA38
+
+The three backing-count arguments change:
+
+| VA | Old argument | New argument | Stored owner+8 count |
+|---|---:|---:|---:|
+| 0x800807D0 | 216 | 256 | 217 → **257** |
+| 0x800861D8 | 216 | 256 | 217 → **257** |
+| 0x8008C910 | 108 | 128 | 109 → **129** |
+
+The three parent-initializer call guards (0x800807D8, 0x800861E0, 0x8008C914) and all five distinct child-ring allocator call guards are checked. Storage sizes are 11,308, 11,308 and 5,676 bytes respectively (44 bytes per record). No Resource1/Event120 instruction is modified.
 
 ## Validation boundary
 
-The patcher and its 11 regression tests pass. It was also applied to a temporary copy of the exact original decoded Resource0 payload; only the seven intended immediate bytes changed, the independent verifier passed, and a second patch invocation reported no change.
-
-The complete user build still needs to pass its standard 702-resource EPICA round-trip on the user's actual working directory. Then test the exact Resource482 record 38 translation in-game: the Камош: label must remain visible after the final period on line two, and the next dialogue message must render normally. A successful static patch or CI test is not a claim that gameplay has already been tested.
-
-
-## Build isolation update — 2026-12-20
-
-The previous build kit also changed Resource1 instruction `+0x26A30` from the 70-slot immediate (`0x24040046`) to 160 (`0x240400A0`). That separate experiment had no successful in-game validation. The user reported that the combined build hung at the first dialogue file, then explicitly requested that the Resource1/Event120 experiment be removed.
-
-The current build therefore does **not** call an Event120 patcher, does not verify a modified Resource1 capacity, and does not include that patcher or its standalone experiment note. The Resource0 64-slot patch remains a separate change. Removing the Resource1 experiment is a controlled isolation step; it does not, by itself, prove that the Resource1 patch was the cause of the reported hang.
-
-Runtime validation is still required: verify the two-BAT build on the user's working directory, then test the first dialogue file, Resource482 record 38, and the next dialogue message.
-
-
-## Replacement package and original-input validation — 2026-12-20
-
-- Event120/Resource1 capacity experiment was removed from the two-BAT workflow and package. Resource1 receives no special capacity modification; the original instruction at Resource1 `+0x26A30` remains `0x24040046` (70).
-- Packaging CI run `50635387961` completed successfully. Artifact `EsVb_RU_FULL_BUILD_KIT_64_NO_EVENT120` (ID `17369422801`) is 261,509 bytes, 60 files, SHA-256 `d24a1cc015def1ba318e150ef63a5151c280d0006d1f94d3b2b440a308f97dac`. ZIP integrity PASS.
-- Archive audit: exactly two root BAT entry points; no Event120 patcher, test, experiment note, or `event120` reference in packaged `workflow_two_bat.py`. Resource0 patch/verify remains wired.
-- Original EPICA validation: source SHA matches the recorded original. Outer EPICA self-test PASS; unpacked 702 resources; inner-LZSS decoder found 192 resources. Resource0 patch and independent verify both PASS. Resource1 `+0x26A30` is unchanged at `0x24040046`. Resource482 payload SHA remains the original `6de3dd3482fda8a59bc645ff795ba1a9fcdf1a576d996d99fef3163a638ee3da`.
-- These checks validate packaging and the isolated Resource0 patch on original input. They do not validate the user's merged translated build or in-game behavior.
+- Fourteen focused patcher tests pass, including the exact changed-byte footprint, all parent/child call guards, mixed-state rejection, idempotence, and rejection of the old underallocated backing state.
+- Applied to fresh original EPICA unpack: Resource0 patch and verify PASS.
+- Repacked original 702-resource container: EPICA self-test PASS; output unpack recovered 702 resources; 192 inner-LZSS resources were decoded.
+- Resource1 and Resource482 remained byte-identical in the patch-only comparison.
+- This is static allocation and package validation. The translated user build and in-game behavior still require testing.

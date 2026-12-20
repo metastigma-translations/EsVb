@@ -1,4 +1,4 @@
-name: Package Russian build kit (Resource0 64 only; no tests)
+name: Package Russian build kit (Resource0 64 + matching pools; no Event120; no tests)
 
 on:
   push:
@@ -35,7 +35,7 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          ROOT="dist/EsVb_RU_FULL_BUILD_KIT_64_NO_EVENT120"
+          ROOT="dist/EsVb_RU_FULL_BUILD_KIT_64_POOLFIX"
           mkdir -p "$ROOT/tools" "$ROOT/docs"
           cp 01_UNPACK_AND_DUMP.bat "$ROOT/"
           cp 02_BUILD_PATCH_REPACK.bat "$ROOT/"
@@ -57,7 +57,7 @@ jobs:
           # Keep only the two supported root BAT entry points and normalize CRLF.
           python - <<'PY'
           from pathlib import Path
-          root = Path("dist/EsVb_RU_FULL_BUILD_KIT_64_NO_EVENT120")
+          root = Path("dist/EsVb_RU_FULL_BUILD_KIT_64_POOLFIX")
           for path in sorted(root.rglob("*.bat")):
               raw = path.read_bytes()
               normalized = raw.replace(b"\\r\\n", b"\\n").replace(b"\\r", b"\\n")
@@ -68,11 +68,11 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          ROOT="dist/EsVb_RU_FULL_BUILD_KIT_64_NO_EVENT120"
+          ROOT="dist/EsVb_RU_FULL_BUILD_KIT_64_POOLFIX"
           python - <<'PY'
           from pathlib import Path
           import csv, hashlib, struct
-          root = Path("dist/EsVb_RU_FULL_BUILD_KIT_64_NO_EVENT120")
+          root = Path("dist/EsVb_RU_FULL_BUILD_KIT_64_POOLFIX")
           expected = ["01_UNPACK_AND_DUMP.bat", "02_BUILD_PATCH_REPACK.bat"]
           if sorted(p.name for p in root.glob("*.bat")) != expected:
               raise SystemExit("Build kit must contain exactly the two root BAT files")
@@ -105,6 +105,11 @@ jobs:
               raise SystemExit("The removed Event120 experiment note must not be included in the build kit")
           if 'resource0_text_ring.py", "patch"' not in workflow or 'resource0_text_ring.py", "verify"' not in workflow:
               raise SystemExit("The Resource0 64-slot patch/verify stages are not wired into the build workflow")
+          patcher = (root / "tools/epica/resource0_text_ring.py").read_text(encoding="utf-8")
+          if "NEW_BACKING_COUNTS = (257, 257, 129)" not in patcher:
+              raise SystemExit("The three corrected Resource0 backing pools are not present")
+          if '"backing_draw_records_by_path"' not in workflow:
+              raise SystemExit("The build report does not record all three Resource0 backing pools")
           font = root / "tools/font"
           rows = list(csv.DictReader((font / "RU_CP932_88_metrics.csv").open(encoding="utf-8-sig", newline="")))
           if len(rows) != 88:
@@ -123,14 +128,14 @@ jobs:
           print(f"Package files: {sum(p.is_file() for p in root.rglob('*'))}")
           print(f"BMP SHA-256 from Git checkout: {digest}")
           print(f"Metrics rows: {len(rows)}")
-          print("Two BAT entry points; Resource0 dialogue rings=64; third backing pool=128; no Resource1/Event120 capacity patch is applied.")
+          print("Two BAT entry points; Resource0 rings=64; backing pools=257/257/129; no Resource1/Event120 capacity patch is applied.")
           print("No game binaries and no test directories.")
           PY
 
       - name: Upload build kit
         uses: actions/upload-artifact@v4
         with:
-          name: EsVb_RU_FULL_BUILD_KIT_64_NO_EVENT120
-          path: dist/EsVb_RU_FULL_BUILD_KIT_64_NO_EVENT120/
+          name: EsVb_RU_FULL_BUILD_KIT_64_POOLFIX
+          path: dist/EsVb_RU_FULL_BUILD_KIT_64_POOLFIX/
           if-no-files-found: error
           retention-days: 30

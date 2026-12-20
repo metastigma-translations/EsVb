@@ -510,16 +510,24 @@ def build() -> None:
                 "resource_id": 0,
                 "original_capacity_per_ring": 54,
                 "built_capacity_per_ring": 64,
-                "ring_count_per_context": 2,
+                "ring_instances_per_constructor": {
+                    "path_1": 4,
+                    "path_2": 4,
+                    "path_3": 2
+                },
                 "ring_capacity_instruction_sites": [
                     "0x8008085C", "0x8008091C", "0x80086264",
                     "0x80086324", "0x8008C960", "0x8008CA38"
                 ],
-                "third_path_backing_draw_records": {
-                    "original": 109,
-                    "built": 128,
+                "backing_draw_records_by_path": {
+                    "path_1": {"original": 217, "built": 257},
+                    "path_2": {"original": 217, "built": 257},
+                    "path_3": {"original": 109, "built": 129},
                     "record_bytes": 44
                 },
+                "backing_capacity_instruction_sites": [
+                    "0x800807D0", "0x800861D8", "0x8008C910"
+                ]
             },
         }
         (BUILD / "BUILD_REPORT_RU.json").write_text(
@@ -529,7 +537,7 @@ def build() -> None:
             f"{report['output_epica_sha256']}  EPICA_TRANSLATED.BIN\n"
             f"{report['output_exe_sha256']}  SLPS_014.65_RU\n", encoding="ascii"
         )
-    print("\n[OK] Build complete. Resource0 dialogue rings=64 with matching 128-record backing pool; no Resource1 capacity patch applied; 702-resource round-trip passed.", flush=True)
+    print("\n[OK] Build complete. Resource0 rings=64; backing pools=257/257/129; no Resource1 capacity patch applied; 702-resource round-trip passed.", flush=True)
 
 
 def main() -> int:
