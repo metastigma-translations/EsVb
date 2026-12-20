@@ -7188,3 +7188,13 @@ Build a standalone Windows x64 diagnostic executable against the exact SDL 3.4.1
 - **Command dispatcher:** Resource482's command segment starts `4F 00 46 07 64 13...`. Opcode `0x4F` dispatches to `0x800885A0` (sound-bank mode call) and advances two bytes. Opcode `0x46` dispatches to `0x800882BC` (three-resource group selection via EB65) and advances three bytes. This is not yet a full script decode or proof of the text-show command.
 - **Next:** locate the consumer of the 46-entry LE16 text table that treats its targets as ordinary CP932 strings rather than count-prefixed groups. Trace subsequent script handlers from the actual Resource482 command segment, and determine whether any command resolves entry 38; only then trace the owning glyph/draw buffer. No runtime patch.
 - Detailed technical record: `docs/RESOURCE482_RECORD38_TEXT_ALLOCATION_TRACE_2026-12-20.md`, commit `6e4f39029ef143bc17ca47fe4be38fabe974f4a3`.
+
+## 2026-12-20 — Resource482 command selects record 38 at runtime
+
+- **Confirmed command bytes:** active command segment offset `0x22D` (absolute decoded resource offset `0x259`) contains `01 01 00 26 00`.
+- **Confirmed dispatch:** opcode `0x01` maps to Resource0 handler `0x800870F8`. Its operands are EB65=1, EB66=0, EB67=38, EB68=0; the command cursor advances by five.
+- **Confirmed pointer resolution:** handler `0x800870F8` resolves LE16 table entry 38 from `context+0xF764`; it obtains offset `0x069D` and forms the raw CP932 pointer `context+0xF764+0x069D`. The two-byte prefix is `83 4A`, matching the source speaker label.
+- **Confirmed runtime storage:** the handler initializes the two child descriptors through EXE `0x800205A8` and stores the resolved text pointer in a 24-byte per-context record at `context+0xEA80+24*n), field +0.
+- **Open:** the consumer of that stored pointer, actual pointer/count/renderer call values, buffer owner/capacity, and why the visible «Кам» prefix is overwritten/hidden.
+- **Next:** xref the per-context record and child descriptors to the frame/update consumer; then determine where text is parsed into glyph packets and the effective capacity. No fix is applied.
+- Detailed trace: `docs/RESOURCE482_RECORD38_TEXT_ALLOCATION_TRACE_2026-12-20.md`, commit `5ff8d71ca4d0e1029a6fa3ddff0020f346d4bfe2`.
