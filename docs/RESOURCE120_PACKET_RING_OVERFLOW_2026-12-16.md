@@ -150,7 +150,7 @@ The prior “No 70-capacity patch was made” research notes describe the earlie
 
 - First Event120 allocation immediate at Resource-1 +0x26A30 changes70→160; exact first/second allocator JAL guards are checked; second capacity at +0x26AD0 stays70.
 - Resulting packet ranges are [0,160) and [160,230), total230 of288 persistent draw-record/atlas slots. This remains disjoint from auxiliary [250,254) and [254,262) rows and actor allocations from262.
-- 160 accommodates three measured full Russian dialogue rows at around40–42 glyph tokens per row. The row4 vertical movement occurs after the old first row is no longer in the visible panel, so the subsequent circular reuse no longer erases the visible upper row under the measured layout.
+- Measured workload for this layout is about19 glyph tokens for the speaker prefix plus three Russian rows of about40–42 tokens each: roughly139–145 packet slots, leaving15–21 within the160-slot ring. Under that estimate the four-row message completes without wrapping over its opening glyphs; the row4 vertical movement also moves the oldest line offscreen. Exact later test text is not archived.
 - Atomic scroll is still only a cadence optimization; the new capacity is the part that prevents premature visible-row replacement.
 - Local validation: 5/5 focused ring tests, 4/4 packed model tests, EPICA36/36, font18/18, 73/73 known LZSS profiles and 702/702 resource round-trip. GitHub Actions run 50559534181 passed package and Windows-smoke jobs.
 - Latest kit artifact 17338297038, 76 files, SHA-256 6d7379d8b1facd98fa486705f857a1fea8c36405362119c606626b7cb6741d7d.
