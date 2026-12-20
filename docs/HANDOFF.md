@@ -11625,3 +11625,16 @@ A direct indexed byte check confirms command start `0x22D` / absolute decoded pa
 - **Confirmed test-harness mistake:** the patcher correctly rewrote the nine guarded instruction words, but the test/validator assumed a fixed 12 changed bytes. The actual number depends on the source immediate: original 54→96 changes 11 bytes; 64→96 changes 9; 128→96 changes 12.
 - Fix: compute the expected changed-byte set by comparing before/after bytes only within the six ring and three backing instruction words, then compare it with the complete Resource0 diff. Any change outside those nine words remains rejected. Tests assert 11/9/12 bytes for the three source layouts.
 - This correction changes only the patcher's byte-footprint validator and tests; target instructions/pool counts remain 96 and 385/385/193. Re-run both platforms before calling the kit verified.
+
+
+## 2026-12-20 — Resource0 96-slot package, CI and original-EPICA round-trip verified
+
+- Corrected 96-slot CI commit: `e74ba549939d00f9f4ca99a6d4b9908875942c00`.
+- Japanese/EPICA workflow run `50647976018`: **PASS** on Ubuntu and Windows, Python 3.11. The LZSS decoder, Japanese dialogue dumper, 66-letter Cyrillic CP932 check, and nested text insertion pipeline all passed.
+- Build-kit package workflow run `50647976014`: **PASS**. Artifact ID `17374717071`, `EsVb_RU_FULL_BUILD_KIT_96_POOLFIX.zip`, 261,912 bytes, SHA-256 `71e61d768fec700982e95a42205c3c67bc0e6afee6ef897ccdff54d537108a31`.
+- Artifact inspection: ZIP integrity PASS; 60 files; exactly the two supported root BAT entry points; no nested BAT, test directories, or Event120 artifacts. Packaged patcher has target ring 96 and pools 385/385/193.
+- The exact patcher extracted from that artifact was applied to a fresh copy of the original EPICA unpack. Patch and verify both PASS. The original source work directory was not modified.
+- The patched original EPICA container was repacked, self-tested, and unpacked. All 702 resources returned; 73 external LZSS resources and 192 internal LZSS resources decoded successfully.
+- Byte-level comparison of all 702 decoded resource payloads found **only Resource0 changed**. Resource0 changed in 11 byte positions for retail 54→96; Resource1 and Resource482 are byte-identical to their source payloads. Patched Resource0 SHA-256: `443a719ab299097cc7cd9c83d890e840b390e59c70ae5892cb6e6cbd3e30de0c`.
+- Repacked original-based EPICA: 46,120,960 bytes; SHA-256 `d70664331e42c96bfc3e0ce441c75644e4a8b9c59335e619f8486118e328cb25`.
+- **Runtime gate remains OPEN.** This is an original-EPICA Resource0 capacity test container, not the user's complete Russian translated game and not proof that graphics/rendering are fixed. The 96-slot target has only five packets of margin above the longest inspected 91-packet seed. User must test story dialogue, general rendering and graphics before this variant is accepted.

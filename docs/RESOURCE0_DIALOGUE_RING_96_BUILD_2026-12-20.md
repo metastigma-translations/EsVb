@@ -54,3 +54,13 @@ No Resource1/Event120 instruction, EXE instruction, TIM, graphics payload, font 
 The package must retain exactly two root BAT entry points. The patcher unit tests must cover original-to-96, 64-to-96, 128-to-96, idempotency, exact 12-byte footprint, guard checks, and rejection of mixed states.
 
 Static EPICA pack/self-test/unpack can prove container integrity and Resource0-only patch scope. It cannot prove that graphics and story dialogue render correctly at runtime. The runtime gate remains open until the user tests the 96-slot build in-game.
+
+
+## Static validation and build package (2026-12-20)
+
+- CI package run: `50647976014` PASS; Japanese/EPICA tests run: `50647976018` PASS on Ubuntu and Windows (Python 3.11).
+- Artifact ID `17374717071`; ZIP size 261,912 bytes; SHA-256 `71e61d768fec700982e95a42205c3c67bc0e6afee6ef897ccdff54d537108a31`. Package has exactly two root BATs, no nested BAT, test directory, or Event120 artifacts.
+- Applied the exact package patcher to a fresh copy of the retail EPICA unpack. Six rings verified at 96; backing pools verified at 385/385/193. Repacked/self-tested/unpacked successfully.
+- All 702 raw decoded resource payloads compared; only Resource0 changed (11 byte positions from stock 54 to 96). Resource1 and Resource482 remained byte-identical. External LZSS 73/73 and internal LZSS 192/192 decoded.
+- Repacked original-based EPICA SHA-256 `d70664331e42c96bfc3e0ce441c75644e4a8b9c59335e619f8486118e328cb25`; Resource0 payload SHA-256 `443a719ab299097cc7cd9c83d890e840b390e59c70ae5892cb6e6cbd3e30de0c`.
+- These are static/package checks only. The 96-slot runtime graphics/rendering acceptance gate is still OPEN, with only five packets beyond the longest measured story entry.
