@@ -12168,3 +12168,11 @@ Detailed evidence and exact limits: `docs/MOD_SYSTEM_BUILD_2026-12-19.md`.
 - PR #1 (“Add extractor…”) is open but changes only `docs/EPICA_RAW_DIALOGUE_PREFIX_ANALYSIS.md`; no extractor or tests are added. Existing `jp_text_tool.py` already validates, dumps and inserts event BE16 banks for IDs120–175.
 - Technical record: `docs/RESOURCE120_RING_OVERWRITE_AND_TOOL_AUDIT_2026-12-20.md`.
 - **Next action:** design packet-slot retention/recycling on the visible three-row window; do not make another buffer-size or animation-speed patch. No code, game binary, resource, translation, font, or user asset was changed in this checkpoint.
+
+
+## 2026-12-20 — Correction: PR #1 includes a read-only raw dialogue extractor
+
+- Re-read the complete PR #1 changed-file list. It adds `tools/epica/raw_dialogue_tool.py`, its tests, a resource-catalog update, and the raw-prefix research document. The previous checkpoint incorrectly called it documentation-only and said no extractor/tests were added.
+- The existing `tools/japanese/jp_text_tool.py` already supports editable ID120–175 BE16 event dump/import. PR #1 adds a distinct read-only raw export retaining unique physical record raw_hex plus alias mappings for duplicate pointers. Existing editor dump represents adjacent duplicate-pointer intervals as empty blocks and does not preserve alias edges.
+- Accurate decision: no need for PR #1 to translate/edit/import ordinary dialogue; useful complementary tool for raw forensic preservation. PR remains open; its code is not yet in main.
+- Corrected report: `docs/RESOURCE120_RING_OVERWRITE_AND_TOOL_AUDIT_2026-12-20.md`.

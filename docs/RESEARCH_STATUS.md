@@ -7642,3 +7642,11 @@ Build a standalone Windows x64 diagnostic executable against the exact SDL 3.4.1
 - Current source audit found stale build integration: `workflow_two_bat.py` still invokes Event120 patch/verify CLI options, while current `epica_tool.py` has no such options and no corresponding patch module exists in the current tree. The atomic-scroll test imports a missing module.
 - PR #1 is open but its changed-file list contains only `docs/EPICA_RAW_DIALOGUE_PREFIX_ANALYSIS.md`; it adds no extractor. Existing `jp_text_tool.py` already has ID120–175 validate/dump/insert commands.
 - Full evidence and next action: `docs/RESOURCE120_RING_OVERWRITE_AND_TOOL_AUDIT_2026-12-20.md`. This supersedes the older handoff claim that the 160-slot patch is currently integrated; no gameplay or code fix is claimed.
+
+
+## 2026-12-20 correction — PR #1 raw extractor purpose verified
+
+- Corrected prior audit after retrieving the complete PR file list: PR #1 adds `tools/epica/raw_dialogue_tool.py` (read-only extractor), its tests, a catalog update, and the raw-prefix research document. It is not docs-only.
+- The current `jp_text_tool.py` already performs editable dump/import for the same ID120–175 BE16 event banks. It does not preserve repeated pointer entries as alias relationships; duplicate adjacent pointers become empty per-index intervals. The PR extractor instead deduplicates physical targets but preserves every table index mapping and exact raw_hex/prefix data.
+- Therefore PR #1 is redundant for ordinary translation workflow but complementary for forensic/raw-byte and duplicate-pointer inspection. It remains open and is not included in current main.
+- Corrected detail in `docs/RESOURCE120_RING_OVERWRITE_AND_TOOL_AUDIT_2026-12-20.md`; this entry supersedes the previous inaccurate PR description.

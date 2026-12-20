@@ -64,18 +64,38 @@ The current files do not match the previous “160-slot fix is integrated” han
 
 Do not use the historical “160-slot visible-window ring fix” note as evidence that the current `main` can apply that patch. Even in the older pipeline it was only a capacity increase, not a row-shift/retention implementation.
 
-## The open text-extraction PR
+## The open text-extraction PR and existing editor tool
 
-PR [#1 — “Add extractor for raw dialogue resources 120–175”](https://github.com/metastigma-translations/EsVb/pull/1) is still open. Its current changed-file list contains exactly one file: `docs/EPICA_RAW_DIALOGUE_PREFIX_ANALYSIS.md` (382 added lines). It does not add a Python extractor or tests.
+PR [#1 — “Add extractor for raw dialogue resources 120–175”](https://github.com/metastigma-translations/EsVb/pull/1) is still open and is based on `main` parent `272e1255000ae1c4522423274cf7a1a8a8f5987e`. Its complete changed-file list has four entries:
 
-The current `tools/japanese/jp_text_tool.py` already exposes the validated ID120–175 event-bank commands:
+- added `tools/epica/raw_dialogue_tool.py` (294 lines);
+- added `tools/epica/tests/test_raw_dialogue_tool.py` (94 lines);
+- added `docs/EPICA_RAW_DIALOGUE_PREFIX_ANALYSIS.md` (382 lines);
+- updated `docs/EPICA_RESOURCE_CATALOG.md`.
+
+The new `raw_dialogue_tool.py` is a read-only extractor for the type-4 resources 120–175. It preserves exact record `raw_hex`, three-byte prefix, CP932 text preview, terminal marker, source offsets and pointer-table mapping. It deduplicates physical target offsets while retaining every table index as an alias to the same record; it does not implement translation insertion/repacking.
+
+The existing `tools/japanese/jp_text_tool.py` already exposes the editable workflow for the same ID120–175 family:
 
 - `validate-event-be16`;
 - `dump-event-be16-range`;
 - `insert-event-be16-range`.
 
-The dump implementation calls `parse_event_be16_bank` and emits one JSON file per resource. Thus PR #1 is presently a documentation-only research checkpoint with a misleading “extractor” title/description, not a missing tool required for ordinary text dump/import.
+Its `parse_event_be16_bank` also reads the same BE16 pointer table and three-byte prefix, producing per-table-index editable JSON records consumed by the insertion builder. However, when two adjacent table entries point to the same target, this parser represents the second zero-length interval as an empty block; it does not retain the alias relationship the raw extractor records. Its builder then serializes per-index records rather than preserving physical pointer aliases as aliases.
+
+Conclusion: the PR extractor is **not required for ordinary Russian text dump/edit/import** because the current `jp_text_tool.py` already provides that workflow. It is a complementary forensic/export tool for exact raw bytes and duplicate-pointer relationships, useful for auditing but not a replacement for the editor pipeline. The PR is not documentation-only; the previous checkpoint statement saying it added no extractor/tests was incorrect.
+
+The extractor is absent from current `main` because PR #1 remains open. This current-main absence must not be confused with the PR branch's actual contents.
 
 ## Next technical action
 
 Do not change the font, translation, or line speed. For a real fix, the next analysis must design and prove visible-row packet retention/recycling: when the oldest row leaves the visible window, its packet records and atlas cells must become reusable without reassigning slots that still back the two retained rows. Preserve the existing renderer/atlas ownership invariants and test the exact Event120 command path. Do not substitute another ring-size increase for that mechanism.
+
+
+## 2026-12-20 correction — PR #1 contains a real raw extractor
+
+A complete re-read of `GET /pulls/1/files` corrected the prior checkpoint: PR #1 changes four files, not only the analysis document. It adds `tools/epica/raw_dialogue_tool.py` and `tools/epica/tests/test_raw_dialogue_tool.py`, updates `docs/EPICA_RESOURCE_CATALOG.md`, and adds `docs/EPICA_RAW_DIALOGUE_PREFIX_ANALYSIS.md`.
+
+The raw extractor is read-only. It preserves unique physical record targets and all pointer-table indices that alias them, exact raw bytes, prefix bytes, and decoded CP932 preview. The already-merged `tools/japanese/jp_text_tool.py` remains the editing path for those same ID120–175 resources: `dump-event-be16-range` / `insert-event-be16-range`. Its per-index representation treats a repeated adjacent pointer as an empty interval rather than recording an alias edge.
+
+Correct conclusion: the new PR is unnecessary for ordinary translation import/export, but it adds a distinct forensic raw/alias-preservation export. It is complementary rather than a full duplicate. PR #1 is still open and its source is not part of current `main`. This correction supersedes the earlier inaccurate statement that the PR adds no extractor or tests.
