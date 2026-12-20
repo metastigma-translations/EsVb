@@ -240,3 +240,54 @@ Static call-chain inspection established a concrete capacity for the `EA80` desc
 ## Command-offset correction (2026-12-20)
 
 The record38 command start/cursor coordinates are explicitly corrected above: command start is segment offset `0x228) / decoded payload offset `0x254); after its five-byte length, the interpreter cursor is `0x22D) / decoded payload offset `0x259). The previous entry used the post-command cursor as though it were the opcode address. The command bytes, operands, handler identity, and resolved entry-38 pointer remain unchanged.
+
+## Direct record-38 command → descriptor → renderer (2026-12-20)
+
+### Command offset correction
+
+The command bytes previously reported at absolute expanded Resource482 offset `0x259` are correct, but the prior wording called that a command-segment-relative offset. That was incorrect. The command segment starts at expanded Resource482 offset `0x2C`, so:
+
+- Absolute expanded-resource offset: **`0x259`**.
+- Command-segment-relative offset: **`0x259 - 0x2C = 0x22D`**.
+- Bytes: `01 01 00 26 00 00`.
+
+### Confirmed command dispatch and record pointer
+
+- Resource0 handler **`0x800870F8`** handles opcode `0x01`. It reads `EB65` (actor), `EB66` (mode), `EB67` (text-record index), `EB68` (buffer/slot selector) and `EB69` (additional parameter) from the current command cursor.
+- In this command: actor `1`, mode `0`, record index `0x26 = 38`, slot selector `0`, additional parameter `0`.
+- Handler reads the LE16 pointer for index 38 from the context text table at `+0xF764`, obtains `0x069D`, adds the segment base and stores the resulting **direct CP932 string pointer** into the descriptor's first word at context offset `+0xEA80 + 24*(actor + EAE0[actor])`. For actor 1 and the command's selected slot state, the descriptor selected by the update path is the same `EA80 + 24*(actor + slot)` layout.
+- This is not the count-prefixed grouped-string format used by `0x80082F30`. The command supplies an ordinary NUL-terminated pointer to record38.
+
+### Confirmed descriptor consumer
+
+- Main-EXE function **`0x800201D4`** receives the descriptor pointer in A0. It loads the string pointer from descriptor `+0`, owner/context from `+4`, and the 64-byte child-state slot index from `+8`.
+- Resource0 scheduler **`0x80081B38`** selects the active descriptor from actor index plus the context's `EAE0[actor]` slot value, forms `context + 0xEA80 + 24*descriptor_index`, and calls **`0x800201D4`**. This links the command-populated descriptor to the real rendering/update function.
+- `0x800201D4` parses the descriptor's live CP932/custom token stream. For each visible token it calls `0x8001F1CC`; that helper handles glyph decode/metrics and special control tokens. The renderer writes resulting glyph/draw state into the owner-managed pools. Thus the proven path for this record is:
+
+  `Resource482 command @ expanded +0x259 (command-relative +0x22D) → 0x800870F8 → descriptor[0]=context+0xF764+0x69D → 0x80081B38 → 0x800201D4 → 0x8001F1CC / glyph draw path`.
+
+### Confirmed LF token-consumption behavior; translation-specific mismatch is conditional on custom byte encoding
+
+The parser in `0x800201D4` has a special LF branch:
+
+- At `0x80020300`, it initially advances the source pointer by one byte.
+- If the byte is `0x0A`, code at `0x80020388–0x800203C8` copies **two additional bytes** immediately following LF into the temporary token buffer and advances the descriptor's source pointer past all three bytes (LF plus those two bytes).
+- The temporary token is passed to `0x8001F1CC`. That helper sees the first byte `0x0A` and performs the newline operation: it resets the horizontal pen to the configured start X and advances the vertical pen by the configured line step. It does not render the two trailing bytes as glyphs.
+- In the Japanese source, the byte pairs immediately after the two LFs are `81 75` and `81 40` respectively. Those are two-byte CP932 tokens, matching the parser's LF-plus-two-byte operand shape.
+- In the Russian text supplied for the test, the first LF is followed by ASCII quote `22`, then the first custom Cyrillic token; the second LF is followed by ASCII space `20`, then the first custom Cyrillic token of the next line. **If** the current Cyrillic mapping encodes each letter as a two-byte token (as the current custom CP932 workflow assumes), the parser consumes the ASCII quote/space plus the first byte of the next Cyrillic token. The remaining trail byte is then parsed separately. This predicts a damaged/missing first glyph after each LF and a byte-stream misalignment.
+- The exact imported translation byte stream is not yet available in this trace, so the Cyrillic-specific consequence remains conditional until those bytes are captured. The Japanese LF operand behavior itself is confirmed by disassembly.
+
+### What this proves and what remains open
+
+- **Confirmed:** command `0x01` in Resource482 selects text record 38 and writes its direct pointer to the actor text descriptor.
+- **Confirmed:** the active descriptor is consumed by `0x800201D4`, not by `0x80082F30`.
+- **Confirmed:** LF parsing consumes two following bytes as part of the three-byte token; the newline helper only applies the line movement.
+- **Likely translation defect (conditional):** one-byte ASCII punctuation/space immediately after LF is incompatible with the renderer's two-byte LF operand shape when followed by a two-byte Cyrillic token.
+- **Still Open:** this explains corrupted first glyphs after line breaks, but does not yet prove why the already-rendered speaker prefix «Кам» is overwritten by the end of the second line. Trace the owner-managed packet/draw-pool allocation and any wrap/reuse threshold separately. Do not conflate this with Event120's independent 70/160 child ring.
+
+## Corrected next steps
+
+1. Capture the user's actual inserted record38 bytes and verify the bytes at each LF. Compare against original `0A 81 75` and `0A 81 40`.
+2. Determine the exact two-byte token/control operand expected after LF for translated content; do not insert an arbitrary Japanese punctuation glyph or alter the font BMP.
+3. Trace the owner pointer at descriptor `+4`, its `+0x30/+0x34/+0x38` pool manager/array fields, the manager cursor at `+0x14`, and the owner capacity/count at `+0x06`.
+4. Reproduce the «Кам» disappearance while monitoring descriptor slot, pool cursor, packet address and atlas/draw destination. Only then identify a bounded code patch.
