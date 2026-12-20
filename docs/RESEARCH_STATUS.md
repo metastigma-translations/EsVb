@@ -7280,3 +7280,13 @@ Build a standalone Windows x64 diagnostic executable against the exact SDL 3.4.1
 - Exactly two root BAT entry points are present: `01_UNPACK_AND_DUMP.bat` and `02_BUILD_PATCH_REPACK.bat`.
 - The archive contains `tools/epica/resource0_text_ring.py`, `workflow_two_bat.py`, and `docs/RESOURCE0_DIALOGUE_RING_64_BUILD_2026-12-20.md`. It does not contain original `EPICA.BIN`, original `SLPS_014.65`, or a translated output binary.
 - This is a build kit, not a prebuilt translated game. The remaining gates are the user's complete local two-BAT build (including 702/702 resource verification) and in-game validation of Resource482 record38 followed by the next dialogue message.
+
+
+## 2026-12-20 — Remove unvalidated Resource1/Event120 capacity experiment after runtime hang
+
+- **User runtime report:** the combined `EsVb_RU_FULL_BUILD_KIT_160.zip` build hung at the first dialogue file. This is a reported in-game observation; it has not been independently reproduced in this environment.
+- **Confirmed source behavior:** the old workflow modified decoded Resource1 at relative offset `0x26A30`, changing instruction `0x24040046` (70) to `0x240400A0` (160), then required that changed value during post-pack verification. The old kit also shipped `event120_first_ring.py` and its experiment document.
+- **Decision/action:** remove that Resource1/Event120 patch stage, its verification stage, build-report entry, patcher, test, experiment document, and all package-workflow requirements. The new two-BAT workflow applies only the separate Resource0 64-slot dialogue-ring patch. Resource1 receives no dedicated capacity instruction patch; its original 70/70 state is not rewritten.
+- **Evidence boundary:** this removal is an isolation step requested by the user. It does not yet prove that the Resource1 patch caused the hang. The Resource0 patch remains in the kit and still requires runtime validation.
+- **Package identity:** the replacement artifact is named `EsVb_RU_FULL_BUILD_KIT_64_NO_EVENT120.zip`; the previous `..._160.zip` is superseded and must not be reused for testing.
+- **Next:** verify the updated GitHub package workflow, run its CI/package checks, retrieve and inspect the new ZIP, then validate the user's standard two-BAT build and first-dialogue runtime behavior.

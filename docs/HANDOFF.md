@@ -11526,3 +11526,13 @@ A direct indexed byte check confirms command start `0x22D` / absolute decoded pa
 - Confirmed the two root BATs only, plus the guarded Resource0 text-ring patcher and updated build workflow. No original EPICA/EXE or translated output binary is inside.
 - Matching `RESEARCH_STATUS.md` update: `f8957e1f4371c0e84786dee59498ed627dff59bd`.
 - **Current remaining work:** user-side full two-BAT build against their private working tree, verify the 702-resource round trip, then test the exact Resource482 record38 dialogue and immediately following message in game. Do not mark the runtime gate PASS before that test.
+
+
+## 2026-12-20 — Remove unvalidated Resource1/Event120 capacity experiment after runtime hang
+
+- **User runtime report:** the combined `EsVb_RU_FULL_BUILD_KIT_160.zip` build hung at the first dialogue file. This is a reported in-game observation; it has not been independently reproduced in this environment.
+- **Confirmed source behavior:** the old workflow modified decoded Resource1 at relative offset `0x26A30`, changing instruction `0x24040046` (70) to `0x240400A0` (160), then required that changed value during post-pack verification. The old kit also shipped `event120_first_ring.py` and its experiment document.
+- **Decision/action:** remove that Resource1/Event120 patch stage, its verification stage, build-report entry, patcher, test, experiment document, and all package-workflow requirements. The new two-BAT workflow applies only the separate Resource0 64-slot dialogue-ring patch. Resource1 receives no dedicated capacity instruction patch; its original 70/70 state is not rewritten.
+- **Evidence boundary:** this removal is an isolation step requested by the user. It does not yet prove that the Resource1 patch caused the hang. The Resource0 patch remains in the kit and still requires runtime validation.
+- **Package identity:** the replacement artifact is named `EsVb_RU_FULL_BUILD_KIT_64_NO_EVENT120.zip`; the previous `..._160.zip` is superseded and must not be reused for testing.
+- **Next:** verify the updated GitHub package workflow, run its CI/package checks, retrieve and inspect the new ZIP, then validate the user's standard two-BAT build and first-dialogue runtime behavior.

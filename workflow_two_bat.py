@@ -452,9 +452,6 @@ def build() -> None:
             "--original-workdir", "EPICA_work", "--translated-workdir", final_work,
             "--font-workdir", font_work, "--patched-exe", output_exe)
 
-        print("\n=== Apply verified Event120 first-ring capacity change ===", flush=True)
-        run("tools/epica/event120_first_ring.py", "patch", "--workdir", final_work)
-
         print("\n=== Apply Resource0 dialogue glyph-ring overflow fix ===", flush=True)
         run("tools/epica/resource0_text_ring.py", "patch", "--workdir", final_work)
 
@@ -466,7 +463,6 @@ def build() -> None:
         run(EPICA_TOOL, "unpack", output_bin, "-o", check_dir)
         run("tools/epica/unpack_resource_lzss.py", "--workdir", check_dir,
             "--epica-tool", EPICA_TOOL)
-        run("tools/epica/event120_first_ring.py", "verify", "--workdir", check_dir)
         run("tools/epica/resource0_text_ring.py", "verify", "--workdir", check_dir)
         run("tools/font/merge_ru_font.py", "verify-packed", "--workdir", final_work,
             "--checkdir", check_dir, "--container", output_bin)
@@ -509,17 +505,6 @@ def build() -> None:
                 "changed_records": insert_report.get("changed_record_count", 0),
                 "changed_resources": insert_report.get("changed_resource_count", 0),
             },
-            "event120_first_ring": {
-                "status": "PASS",
-                "resource_id": 1,
-                "resource_offset": "0x26A30",
-                "original_capacity": 70,
-                "built_capacity": 160,
-                "instruction": "0x240400A0",
-                "second_ring_capacity": 70,
-                "second_ring_offset": "0x26AD0",
-                "scroll_cadence": "unchanged: 8 steps x 2 px",
-            },
             "resource0_text_ring": {
                 "status": "PASS",
                 "resource_id": 0,
@@ -544,7 +529,7 @@ def build() -> None:
             f"{report['output_epica_sha256']}  EPICA_TRANSLATED.BIN\n"
             f"{report['output_exe_sha256']}  SLPS_014.65_RU\n", encoding="ascii"
         )
-    print("\n[OK] Build complete. Event120 first ring=160; Resource0 dialogue rings=64 with matching 128-record backing pool; 702-resource round-trip passed.", flush=True)
+    print("\n[OK] Build complete. Resource0 dialogue rings=64 with matching 128-record backing pool; no Resource1 capacity patch applied; 702-resource round-trip passed.", flush=True)
 
 
 def main() -> int:

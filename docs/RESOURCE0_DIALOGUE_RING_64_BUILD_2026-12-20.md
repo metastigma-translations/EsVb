@@ -13,7 +13,7 @@ The current game-text encoder maps an ordinary space to the custom byte pair 84 
 | Second dialogue line | 26 |
 | **Total** | **58** |
 
-The Resource0 EA80/EA98 descriptor rings were initialized with 54 slots. The parser wraps its glyph cursor at the ring end. Packets 55–58 therefore reuse slots 0–3 and replace the first four speaker glyphs (Камо) with the last four second-line glyphs (дут.). This is a packet-ring overwrite, not a font bitmap, text-speed, or Event120 animation problem.
+The Resource0 EA80/EA98 descriptor rings were initialized with 54 slots. The parser wraps its glyph cursor at the ring end. Packets 55–58 therefore reuse slots 0–3 and replace the first four speaker glyphs (Камо) with the last four second-line glyphs (дут.). This is a packet-ring overwrite, not a font bitmap or text-speed problem.
 
 ## What the build patch changes
 
@@ -26,7 +26,7 @@ The guarded patcher is tools/epica/resource0_text_ring.py. It modifies decoded E
 
 The six capacity sites correspond to Resource0 runtime addresses 0x8008085C, 0x8008091C, 0x80086264, 0x80086324, 0x8008C960, and 0x8008CA38. The backing-array count instruction is at 0x8008C910.
 
-This is independent of the Resource120/Event120 change. The existing Event120 first-ring setting remains 160 with its separate second ring at 70; this new Resource0 dialogue fix uses 64 slots and does not change scroll cadence.
+This build changes Resource0 ID0 only. No special capacity patch is applied to Resource1 (the Resource120/Event120 data path), so its original instructions and scroll cadence are left unchanged.
 
 ## How to build
 
@@ -38,10 +38,19 @@ Use the two root BAT files as usual:
 
 The second BAT invokes workflow_two_bat.py build. That workflow automatically applies the Resource0 ring patch after translated text/font merge and before EPICA packing. It then unpacks the finished EPICA, re-decodes inner resources, and verifies that all six Resource0 capacities are 64 and the third backing pool is 128 entries. No separate patch command is required.
 
-The build report records resource0_text_ring separately from event120_first_ring.
+The build report records only the Resource0 dialogue-ring patch; there is no Resource1/Event120 capacity-patch entry.
 
 ## Validation boundary
 
 The patcher and its 11 regression tests pass. It was also applied to a temporary copy of the exact original decoded Resource0 payload; only the seven intended immediate bytes changed, the independent verifier passed, and a second patch invocation reported no change.
 
 The complete user build still needs to pass its standard 702-resource EPICA round-trip on the user's actual working directory. Then test the exact Resource482 record 38 translation in-game: the Камош: label must remain visible after the final period on line two, and the next dialogue message must render normally. A successful static patch or CI test is not a claim that gameplay has already been tested.
+
+
+## Build isolation update — 2026-12-20
+
+The previous build kit also changed Resource1 instruction `+0x26A30` from the 70-slot immediate (`0x24040046`) to 160 (`0x240400A0`). That separate experiment had no successful in-game validation. The user reported that the combined build hung at the first dialogue file, then explicitly requested that the Resource1/Event120 experiment be removed.
+
+The current build therefore does **not** call an Event120 patcher, does not verify a modified Resource1 capacity, and does not include that patcher or its standalone experiment note. The Resource0 64-slot patch remains a separate change. Removing the Resource1 experiment is a controlled isolation step; it does not, by itself, prove that the Resource1 patch was the cause of the reported hang.
+
+Runtime validation is still required: verify the two-BAT build on the user's working directory, then test the first dialogue file, Resource482 record 38, and the next dialogue message.
