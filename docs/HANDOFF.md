@@ -11468,3 +11468,7 @@ Detailed evidence and exact limits: `docs/MOD_SYSTEM_BUILD_2026-12-19.md`.
 - `0x80080880) allocates EA80 with `A0=54); `0x80080930) allocates EA98 with `A0=54). EXE allocator `0x8001FE88) stores this in child slot `+6), and renderer `0x800201D4) uses that field as the child packet limit.
 - This is a distinct 54-slot Resource0 context ring. The earlier Event120 70/160 change does not affect it.
 - Do **not** patch to a larger number yet: conditional Russian count 51 remains under 54, so capacity is not established as the cause. Next investigate live EAE0/EAE2 descriptor indices, command flow after record38 selection, and whether any concurrent writer reuses the same child slot.
+
+## 2026-12-20 — Resource482 command start offset corrected
+
+The record38 command begins at segment-relative `0x228` / absolute decoded payload offset `0x254`. `0x22D` / `0x259` is the cursor after the five-byte command. The exact bytes and record38 selection are unchanged. Trace correction: `d53cc1258949483730adbacf400412bfaf233815`; status correction: `a7ce27b84e05137e47ed377501cbfa65cad7660c`.
