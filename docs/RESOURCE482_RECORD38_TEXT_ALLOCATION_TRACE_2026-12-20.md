@@ -202,3 +202,25 @@ This does not rule out a different Resource0/overlay routine reading the same LE
 - The next opcode `0x46` (decimal 70) maps to handler `0x800882BC`. It reads operands `EB65=0x07`, `EB66=0x64`, calls `0x80082630`, then advances the cursor by three. This handler is the separate 422–477 resource-group selection path; its A0 selector is EB65 and its A1 value is EB66.
 - These command-handler facts establish the initial script dispatch sequence, but do not yet identify the command which requests text record 38. The later cursor progression and exact text-table consumer remain Open.
 
+## Script command directly selects Resource482 record 38
+
+The active Resource482 command segment is copied to `context+0xEB64`. At command-stream offset **`0x22D`** (relative to the segment, i.e. absolute decoded Resource482 offset `0x259`), the exact five command bytes are:
+
+```text
+01 01 00 26 00
+```
+
+The command-dispatch table at Resource0 `0x8006CB50` maps opcode `0x01` to handler `0x800870F8`. Its behavior is established from the instructions:
+
+- It reads command arguments from `context + script_cursor + EB65..EB68`.
+- `EB65=1`; `EB66=0`; `EB67=0x26` (decimal 38); `EB68=0`.
+- With EB66 zero, it calls EXE helper `0x800205A8` twice to reset/initialize the two child-row descriptors associated with EB65.
+- It resolves the LE16 text pointer at `context+0xF764+(2*EB67)`, combines the two bytes as a little-endian offset, and adds that offset to `context+0xF764`.
+- For EB67=38, the lookup yields offset `0x069D`, so the resulting pointer is **`context+0xF764+0x069D`**, beginning with `83 4A 83 82...` (the exact CP932 bytes of `カモーシュ`).
+- It stores this resolved pointer into a per-context 24-byte record at a computed `context+0xEA80+24*n` address, field `+0x00` (the store is `sw v0,0x6A80(a0)` after the handler has formed the containing record base). The selected string therefore becomes part of the command's runtime object state.
+- The command handler advances the script cursor by five bytes.
+
+**Confirmed link:** Resource482 script offset `0x22D` → opcode `0x01` → handler `0x800870F8` → LE16 entry 38 → pointer `context+0xF764+0x69D` → Japanese speaker-label bytes.
+
+This proves the scenario actively selects the user's record38. It does not yet prove which frame/update function consumes the stored pointer or the exact limit causing the Russian prefix to disappear.
+
