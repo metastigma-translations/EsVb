@@ -516,14 +516,14 @@ def build() -> None:
             "event120_dialogue_ring": {
                 "status": "PASS",
                 "event_state_record": 0,
-                "first_row_capacity": 128,
-                "first_row_packet_range": [0, 128],
+                "first_row_capacity": 160,
+                "first_row_packet_range": [0, 160],
                 "second_row_capacity": 70,
-                "second_row_packet_range": [128, 198],
-                "combined_packet_slots": 198,
+                "second_row_packet_range": [160, 230],
+                "combined_packet_slots": 230,
                 "draw_record_pool_capacity": 288,
                 "first_capacity_resource1_offset": "0x26A30",
-                "first_capacity_instruction": "0x24040080",
+                "first_capacity_instruction": "0x240400A0",
                 "second_capacity_resource1_offset": "0x26AD0",
                 "second_capacity_instruction": "0x24040046",
             },
@@ -535,7 +535,7 @@ def build() -> None:
             f"{report['output_epica_sha256']}  EPICA_TRANSLATED.BIN\n"
             f"{report['output_exe_sha256']}  SLPS_014.65_RU\n", encoding="ascii"
         )
-    print("\n[OK] Build complete. Event120 scroll and 128-slot dialogue ring verified; 702-resource round-trip passed.", flush=True)
+    print("\n[OK] Build complete. Event120 scroll and 160-slot dialogue ring verified; 702-resource round-trip passed.", flush=True)
 
 
 def main() -> int:
