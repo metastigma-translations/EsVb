@@ -54,3 +54,12 @@ The previous build kit also changed Resource1 instruction `+0x26A30` from the 70
 The current build therefore does **not** call an Event120 patcher, does not verify a modified Resource1 capacity, and does not include that patcher or its standalone experiment note. The Resource0 64-slot patch remains a separate change. Removing the Resource1 experiment is a controlled isolation step; it does not, by itself, prove that the Resource1 patch was the cause of the reported hang.
 
 Runtime validation is still required: verify the two-BAT build on the user's working directory, then test the first dialogue file, Resource482 record 38, and the next dialogue message.
+
+
+## Replacement package and original-input validation — 2026-12-20
+
+- Event120/Resource1 capacity experiment was removed from the two-BAT workflow and package. Resource1 receives no special capacity modification; the original instruction at Resource1 `+0x26A30` remains `0x24040046` (70).
+- Packaging CI run `50635387961` completed successfully. Artifact `EsVb_RU_FULL_BUILD_KIT_64_NO_EVENT120` (ID `17369422801`) is 261,509 bytes, 60 files, SHA-256 `d24a1cc015def1ba318e150ef63a5151c280d0006d1f94d3b2b440a308f97dac`. ZIP integrity PASS.
+- Archive audit: exactly two root BAT entry points; no Event120 patcher, test, experiment note, or `event120` reference in packaged `workflow_two_bat.py`. Resource0 patch/verify remains wired.
+- Original EPICA validation: source SHA matches the recorded original. Outer EPICA self-test PASS; unpacked 702 resources; inner-LZSS decoder found 192 resources. Resource0 patch and independent verify both PASS. Resource1 `+0x26A30` is unchanged at `0x24040046`. Resource482 payload SHA remains the original `6de3dd3482fda8a59bc645ff795ba1a9fcdf1a576d996d99fef3163a638ee3da`.
+- These checks validate packaging and the isolated Resource0 patch on original input. They do not validate the user's merged translated build or in-game behavior.

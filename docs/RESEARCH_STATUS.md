@@ -7290,3 +7290,16 @@ Build a standalone Windows x64 diagnostic executable against the exact SDL 3.4.1
 - **Evidence boundary:** this removal is an isolation step requested by the user. It does not yet prove that the Resource1 patch caused the hang. The Resource0 patch remains in the kit and still requires runtime validation.
 - **Package identity:** the replacement artifact is named `EsVb_RU_FULL_BUILD_KIT_64_NO_EVENT120.zip`; the previous `..._160.zip` is superseded and must not be reused for testing.
 - **Next:** verify the updated GitHub package workflow, run its CI/package checks, retrieve and inspect the new ZIP, then validate the user's standard two-BAT build and first-dialogue runtime behavior.
+
+
+## 2026-12-20 — Resource1/Event120 removed; replacement build kit independently validated
+
+- Removal commit: `83dc211e9a679903f6958d160eab6a34d1be59b5`; verified as `main` before this validation checkpoint.
+- Packaging workflow run `50635387961`: **success**. The package job completed all steps, including the Resource0-only package validator and artifact upload.
+- Replacement artifact: `EsVb_RU_FULL_BUILD_KIT_64_NO_EVENT120`, artifact ID `17369422801`; ZIP size **261,509 bytes**; SHA-256 `d24a1cc015def1ba318e150ef63a5151c280d0006d1f94d3b2b440a308f97dac`; ZIP integrity test PASS; **60 files**.
+- Archive audit: exactly the two supported root BAT entry points; no Event120 patcher, test or standalone Event120 experiment note; no `event120` filename; zero `event120` references in packaged `workflow_two_bat.py`; both Resource0 patch and verify calls retained. No original or translated game binaries are included.
+- Local source-input check used the original `EPICA.BIN` SHA-256 `cc3ad5580d3705cf428abd9058a35ffab08f8f61a61d2399e48874c789b5236e` and original executable SHA-256 `c36a188db515e05cbd86a70b61e787276edfdbcc234e5783dffb7795ba24782a`.
+- Original EPICA self-test: **PASS**, 73 known outer-LZSS resources. Unpack: **702/702** resources. Inner-LZSS decoder: **192** resources.
+- Applied new Resource0-only patch to a fresh original unpack: patch **PASS**, verify **PASS**; Resource0 output SHA-256 `890e598936b7f50fa56798db57e03aba59c8b5da861994953abd4090b488cf8e`.
+- Isolation fact: Resource1 `+0x26A30` remains original instruction `0x24040046` (70); the removed 160-slot experiment is absent. Resource482 remains byte-identical to the original extracted payload in this patch-only check.
+- **Not yet done:** full translation/font merge + complete two-BAT output build on the user's actual working directory; 702-resource post-pack round trip of that translated output; in-game first-dialogue test. CI package validation and patch-only original-resource validation are not gameplay validation.
