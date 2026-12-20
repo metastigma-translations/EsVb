@@ -7272,3 +7272,11 @@ Build a standalone Windows x64 diagnostic executable against the exact SDL 3.4.1
 - Packaged artifact `EsVb_RU_FULL_BUILD_KIT_160.zip`, 62 files, SHA-256 `a06ab4194b113e3843c4331d7322ad8fcef1b643a811f7638f35cd6d2dbbc834`. ZIP inspection confirmed exactly two root BAT files, inclusion of Resource0 patcher/docs/workflow, and exclusion of tests, pyc, original game binaries and translated binary outputs.
 - **Remaining runtime gates:** run the 02 build BAT against the user's full local working directory and confirm the 702-resource round trip; then launch the game and test record38 plus the following message. No in-game pass is claimed yet.
 - Detailed trace `docs/RESOURCE482_RECORD38_TEXT_ALLOCATION_TRACE_2026-12-20.md`, CI+package result entries and kit usage note are saved in main.
+
+## 2026-12-20 — Resource0 build-kit artifact independently retrieved and verified
+
+- Retrieved GitHub Actions artifact `17351214770` (`EsVb_RU_FULL_BUILD_KIT_160.zip`) from successful packaging run `50592263581`.
+- Independent local verification: file size `265,228` bytes; SHA-256 `a06ab4194b113e3843c4331d7322ad8fcef1b643a811f7638f35cd6d2dbbc834`; ZIP CRC/testzip **PASS**; 62 entries.
+- Exactly two root BAT entry points are present: `01_UNPACK_AND_DUMP.bat` and `02_BUILD_PATCH_REPACK.bat`.
+- The archive contains `tools/epica/resource0_text_ring.py`, `workflow_two_bat.py`, and `docs/RESOURCE0_DIALOGUE_RING_64_BUILD_2026-12-20.md`. It does not contain original `EPICA.BIN`, original `SLPS_014.65`, or a translated output binary.
+- This is a build kit, not a prebuilt translated game. The remaining gates are the user's complete local two-BAT build (including 702/702 resource verification) and in-game validation of Resource482 record38 followed by the next dialogue message.
