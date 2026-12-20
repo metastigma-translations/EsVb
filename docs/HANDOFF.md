@@ -11448,3 +11448,10 @@ Detailed evidence and exact limits: `docs/MOD_SYSTEM_BUILD_2026-12-19.md`.
 - Main-EXE scenario table `0x8005BB84` is addressed as 7-byte rows. Row 0 bytes `00 FF FF 00 00 FF 01` place selector 1 in column 6.
 - Call site `0x80027A74` passes that column-6 value to `0x800811E0`; selector 1 resolves to Resource482 and its compressed loader. This proves an executable path to initialize Resource482 from the static scenario table.
 - Next: map `0x80081854` segment copies against Resource482's nested text bank and determine which routine resolves record38 for display. Keep actual user-scene selection as Open until its row/state is independently confirmed.
+
+## 2026-12-20 — Resource482 nested text table separated from grouped-string parser
+
+- Technical trace update: `6e4f39029ef143bc17ca47fe4be38fabe974f4a3`; research-status update: `02d7b52e60ab3137891648fadc97fad2eeb08ec1`.
+- `0x80081854` copies Resource482 command bytes to context `+0xEB64` and its nested 46-entry LE16 text segment to `+0xF764`. Entry38 points to `+0x69D) and starts `83 4A...` (the Japanese speaker label).
+- Generic grouped parser `0x80082F30` expects a count byte before a group of strings; with A0=38 it would read `0x83) as count and skip the first CP932 byte. It is not yet proven to render record38. Do not patch its allocation on this basis.
+- Resource482 command stream begins with state/opcode `0x4F) (sound-bank selector, 2-byte command) then `0x46 07 64) (three-resource selector, 3-byte command). Next investigation: decode later script handlers and find the separate consumer of the LE16 string table.
