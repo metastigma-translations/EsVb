@@ -11476,3 +11476,11 @@ The record38 command begins at segment-relative `0x228` / absolute decoded paylo
 ## 2026-12-20 — Command-offset correction retracted
 
 A direct indexed byte check confirms command start `0x22D` / absolute decoded payload offset `0x259`; the five-byte handler advances to `0x232` / `0x25E`. The previous `0x228` correction was itself wrong and is withdrawn. Technical retraction commit: `4896c72aef6b23769477ac445858e0a533ce5a11`; status update: `c09f73977db8bcf18a00aee33d2989f9d2e49d18`.
+
+## 2026-12-20 — Resource482 record38 now tied to real renderer; LF mismatch isolated
+
+- Technical trace commit: `5bbd4df00e96ebb222fe818b226848fdc1e91132`; research-status commit: `1ed91b241d832aaabdad87cff623fd8029ed2578`.
+- Command absolute expanded offset `0x259`; command-segment-relative offset corrected to `0x22D`.
+- Opcode `01` handler `0x800870F8` resolves record38 from `+0xF764) and stores its direct pointer into the active actor descriptor. Scheduler `0x80081B38` calls renderer `0x800201D4`, which consumes descriptor `+0` and hands glyph tokens to `0x8001F1CC`.
+- Renderer parses LF by consuming the LF plus two following bytes. Original source uses two-byte tokens `81 75` and `81 40` after LFs. The supplied Russian translation has one-byte quote/space after the LFs; if Cyrillic glyphs are two-byte mapped, the first byte of each line's first Cyrillic character is swallowed. Actual import bytes still required.
+- This is a confirmed parser-format defect risk, but not yet proof of the separate «Кам» prefix overwrite. Resume with actual imported bytes and pool ownership/reuse trace; no gameplay patch applied.
