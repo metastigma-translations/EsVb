@@ -143,3 +143,17 @@ The user-relevant Resource120 command is scenario 0 at resource offset 0x4C: byt
 For scenario 0, setup assigns event record 0 the first 70-packet child range [0,70), and record 1 the second range [70,140). The relevant resolver selects event record 0. The already-documented narrow lifecycle analysis of 0x800205A8 confirms it preserves the selected child ID and sets the packet cursor to the -1 first-use sentinel; the parser initializes from child+0x02, so record 0 begins at packet base 0. The 2026-12-20 record-5 cursor-store trace is valid only for the separate script, not for this case.
 
 CR/LF does not reset the packet cursor. Consequently an 81-glyph four-row message reuses 11 slots, while the archived 82-glyph three-row fixture reuses 12. Do not attribute the user's exact symptom to the archived fixture's exact count; the user's actual four-row text is still not in the archived kit.
+
+## 2026-12-20 implementation — first visible dialogue ring extended to 160
+
+The prior “No 70-capacity patch was made” research notes describe the earlier analysis-only state. The fix is now applied in the EPICA packer and existing two-BAT build:
+
+- First Event120 allocation immediate at Resource-1 +0x26A30 changes70→160; exact first/second allocator JAL guards are checked; second capacity at +0x26AD0 stays70.
+- Resulting packet ranges are [0,160) and [160,230), total230 of288 persistent draw-record/atlas slots. This remains disjoint from auxiliary [250,254) and [254,262) rows and actor allocations from262.
+- 160 accommodates three measured full Russian dialogue rows at around40–42 glyph tokens per row. The row4 vertical movement occurs after the old first row is no longer in the visible panel, so the subsequent circular reuse no longer erases the visible upper row under the measured layout.
+- Atomic scroll is still only a cadence optimization; the new capacity is the part that prevents premature visible-row replacement.
+- Local validation: 5/5 focused ring tests, 4/4 packed model tests, EPICA36/36, font18/18, 73/73 known LZSS profiles and 702/702 resource round-trip. GitHub Actions run 50559534181 passed package and Windows-smoke jobs.
+- Latest kit artifact 17338297038, 76 files, SHA-256 6d7379d8b1facd98fa486705f857a1fea8c36405362119c606626b7cb6741d7d.
+- Final gameplay confirmation remains open; the change is statically and build-pipeline verified, not physically exercised in the game yet.
+
+See docs/RESOURCE120_VISIBLE_WINDOW_RING_FIX_2026-12-20.md.
