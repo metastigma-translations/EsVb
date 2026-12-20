@@ -12130,3 +12130,14 @@ Detailed evidence and exact limits: `docs/MOD_SYSTEM_BUILD_2026-12-19.md`.
 - Original game inputs and generated C stayed private/local and were not committed.
 - **Open runtime gates:** physical Windows launch, physical controller verification, full-disc boot, gameplay, and actual overlay transitions/reset/savestate tests. No Wine or sector-accurate CUE/BIN/CHD was available in the build environment. Vulkan SDK was absent; the package uses OpenGL and the Vulkan renderer is a software stub.
 - **Separate warning:** `psx_debug_menu_host_json()` reads `g_players[1].kind` at `psxrecomp/runtime/src/main.cpp:19445` despite `PSX_MAX_PLAYERS=1`; this unrelated OOB warning is not part of the overlay correction and remains a separate follow-up.
+
+
+## 2026-12-20 — Resource120 block-2 handoff restored from existing research record
+
+- Re-read the complete Resource120 sections of `docs/RESOURCE120_GLYPH_PIPELINE_REVIEW_2026-12-18.md` before further code investigation. This existing record supersedes the mistaken record-5 note that was briefly added and then removed in this session.
+- The interpreter advances the script pointer past opcode `0x0A` before handler `0x80092F98`. Handler arguments are actor selector, text-block index, event-state index. Thus Scenario-0 `+0x4C = 0A 01 02 00` selects **text block 2 / event record 0**. Script-3 `+0xAB = 0A 02 05 00` selects text block 5 / event record 0.
+- Event record 0 is `G+0x14AC`; setup allocates its child packet range `[0,70)` at `0x80092814`. The targeted lifecycle analysis establishes that the record-0 resolver preserves this child ID and resets packet cursor via the `-1` first-use sentinel. Parser `0x800201D4` wraps its glyph cursor at capacity70. CR/LF does not reset this cursor.
+- Four-row scroll origins are Y=19/35/51/67; row4 crosses threshold66 and moves the child layer by -16px. This is independent of packet ring reuse. The atomic-scroll resource patch changes cadence only (8×2 px to 1×16 px), not slot capacity/cursor; therefore it cannot fix progressive glyph replacement.
+- Renderer source confirms one packet index owns both its draw-record XY and atlas tile. Reusing the 70-slot index replaces the old glyph's position and image. Existing analysis already identifies this as the cause of the upper-visible-row glyph loss when the longer Russian rows exceed the 70-slot window.
+- Do **not** repeat the command/event mapping, child ownership, or parser-wrap disassembly. Next task from the docs: design a safe visible-row glyph retention/scroll solution while accounting for the 160-entry glyph-tile source allocation, the second 70-entry Event120 row and shared descriptor users, plus the 288 draw-record pool. No code/capacity patch has been made.
+- Corrected summary: `docs/RESOURCE120_BLOCK2_SELECTION_CORRECTION_2026-12-20.md`.
