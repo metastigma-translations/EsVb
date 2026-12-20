@@ -11434,3 +11434,10 @@ Detailed evidence and exact limits: `docs/MOD_SYSTEM_BUILD_2026-12-19.md`.
 - Resource0 `0x800882F8` passes context `EB65` as the lookup index through `0x80082630`. That mapping table contains no Resource482 entry; the candidate route is disproved.
 - The complete user-provided raw hex (including `82 EA`) matches Resource482 record38 once at decoded payload offset `0x979`. The earlier no-hit was due to an incomplete local search literal and is retracted.
 - **Resume:** examine the five writes to pointer `0x8008FC8C` at `0x80081234`, `0x800840D8`, `0x80086A1C`, `0x8008943C`, and `0x8008D4D0`; trace their `0x800300F0` results; identify the runtime base and the `s7+0xF764+2*EB66` offset-table entry used by `0x80082F30`. Then continue to allocator/renderer ownership. No gameplay fix is claimed.
+
+## 2026-12-20 — Resource482 loader selector index 1 identified
+
+- Technical trace update: `5412125e373f592475ba49229789c90916bd7022`; research-status update: `c6f7dc6b627c9caf5c6e5013228e86e719c6c15c`.
+- Resource0 selector table at `0x8008EF64` maps index 1 to resource ID 482. Mode byte at `0x8008F065` is 1, selecting the compressed loader `0x800148FC`.
+- Resource0 function `0x8008173C` performs this lookup/load; initializer `0x800811E0` forwards its incoming A0 selector to it. An invocation with A0=1 therefore loads Resource482 into its working path.
+- **Next:** determine which caller of `0x800811E0` supplies A0=1 among `0x800276B4`, `0x80027748`, `0x800278BC`, `0x80027A74`, and `0x8002FB24`; then trace `0x80081854` copies into `s7+0xF764` and identify the record38 string pointer.
