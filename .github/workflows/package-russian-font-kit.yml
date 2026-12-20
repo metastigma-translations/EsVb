@@ -24,9 +24,9 @@ jobs:
         with:
           python-version: "3.11"
 
-      - name: Validate and extract Japanese text tool source
+      - name: Validate checked-in Japanese text tool source
         run: |
-          python tools/japanese/extract_jp_text_tool.py --archive tools/Japanese_Text_Tools_0.4.0.zip --output tools/japanese/jp_text_tool.py
+          test -f tools/japanese/jp_text_tool.py
           python tools/japanese/patch_ascii_compat.py
 
       - name: Verify the two root BAT entry points

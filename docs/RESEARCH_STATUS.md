@@ -7129,3 +7129,11 @@ Build a standalone Windows x64 diagnostic executable against the exact SDL 3.4.1
 - The current `jp_text_tool.py` already performs editable dump/import for the same ID120–175 BE16 event banks. It does not preserve repeated pointer entries as alias relationships; duplicate adjacent pointers become empty per-index intervals. The PR extractor instead deduplicates physical targets but preserves every table index mapping and exact raw_hex/prefix data.
 - Therefore PR #1 is redundant for ordinary translation workflow but complementary for forensic/raw-byte and duplicate-pointer inspection. It remains open and is not included in current main.
 - Corrected detail in `docs/RESOURCE120_RING_OVERWRITE_AND_TOOL_AUDIT_2026-12-20.md`; this entry supersedes the previous inaccurate PR description.
+
+
+## 2026-12-20 — Git-based Event120 160-slot capacity build candidate
+
+- Confirmed source map: Resource-1 +0x26A30 is the first child allocator immediate: 0x24040046 (70) to 0x240400A0 (160).
+- Confirmed guards: allocator calls remain 0x0C007FA2 at +0x26A5C and +0x26AE4; second child capacity +0x26AD0 stays 0x24040046 (70).
+- Implemented a standalone guarded patcher with tests and wired it into the two-BAT build. It patches decoded Resource 1, packs normally, and verifies the 160/70 state after the 702-resource unpack.
+- Scroll cadence, EXE, text payloads, BMP and metrics are not altered by the capacity patch. This does not implement visible-row recycling; runtime effect remains an in-game test requirement.

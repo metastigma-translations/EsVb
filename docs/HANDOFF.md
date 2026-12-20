@@ -11396,3 +11396,13 @@ Detailed evidence and exact limits: `docs/MOD_SYSTEM_BUILD_2026-12-19.md`.
 - The existing `tools/japanese/jp_text_tool.py` already supports editable ID120–175 BE16 event dump/import. PR #1 adds a distinct read-only raw export retaining unique physical record raw_hex plus alias mappings for duplicate pointers. Existing editor dump represents adjacent duplicate-pointer intervals as empty blocks and does not preserve alias edges.
 - Accurate decision: no need for PR #1 to translate/edit/import ordinary dialogue; useful complementary tool for raw forensic preservation. PR remains open; its code is not yet in main.
 - Corrected report: `docs/RESOURCE120_RING_OVERWRITE_AND_TOOL_AUDIT_2026-12-20.md`.
+
+
+## 2026-12-20 — Event120 first child capacity 160 rebuilt from Git
+
+- Source baseline: Git main at the pre-change commit 80ef852a1eac7c4cf71276a43c6773e08e2caead; no prior Library build-kit source was used.
+- Implemented tools/epica/event120_first_ring.py: it changes only Resource 1 +0x26A30, instruction 0x24040046 (70) to 0x240400A0 (160).
+- Strict guards retain both allocator call instructions 0x0C007FA2 at +0x26A5C and +0x26AE4; the second child capacity at +0x26AD0 remains 70.
+- The two-BAT build applies the patch to decoded Resource 1 before the standard EPICA pack, then verifies it after unpack. All 702 resource payloads continue through the existing byte-for-byte round-trip verifier.
+- Original scroll cadence remains eight 2-pixel steps. No old atomic-scroll or placeholder flags/commands are reintroduced.
+- The patch is bounded to packet capacity, not a row-retention/recycling fix. No gameplay success is claimed until the user's exact dialogue is tested in-game.

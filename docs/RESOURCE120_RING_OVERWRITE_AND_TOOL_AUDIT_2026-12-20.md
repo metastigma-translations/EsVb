@@ -101,3 +101,10 @@ A complete re-read of `GET /pulls/1/files` corrected the prior checkpoint: PR #1
 The raw extractor is read-only. It preserves unique physical record targets and all pointer-table indices that alias them, exact raw bytes, prefix bytes, and decoded CP932 preview. The already-merged `tools/japanese/jp_text_tool.py` remains the editing path for those same ID120–175 resources: `dump-event-be16-range` / `insert-event-be16-range`. Its per-index representation treats a repeated adjacent pointer as an empty interval rather than recording an alias edge.
 
 Correct conclusion: the new PR is unnecessary for ordinary translation import/export, but it adds a distinct forensic raw/alias-preservation export. It is complementary rather than a full duplicate. PR #1 is still open and its source is not part of current `main`. This correction supersedes the earlier inaccurate statement that the PR adds no extractor or tests.
+
+
+## 2026-12-20 — New Git-based 160-slot build experiment
+
+The prior unsupported Event120 flags remain removed. A new, separate guarded implementation now changes only Resource-1 +0x26A30 from 0x24040046 (70) to 0x240400A0 (160). It validates the two allocator call instructions at +0x26A5C and +0x26AE4, and requires the second child capacity at +0x26AD0 to remain 70.
+
+The new two-BAT workflow applies the patch to unpacked Resource 1, runs the normal pack command, then verifies 160/70 after re-unpack. Scroll cadence remains the original eight 2px steps. This is a bounded capacity experiment; it does not claim that a real visible-row recycling algorithm or an in-game fix exists.
