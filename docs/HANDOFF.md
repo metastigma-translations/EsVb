@@ -11418,3 +11418,11 @@ Detailed evidence and exact limits: `docs/MOD_SYSTEM_BUILD_2026-12-19.md`.
 - Resource120/Event120 ring changes are a separate code path; no evidence ties this record to the Event120 70/160-slot child ring. Do not revive the removed Event120 flags.
 - **No code/resource/game binary/BMP changes and no gameplay reproduction.** Proprietary inputs remain local and uncommitted.
 - **Next:** trace both 82F30 callers back to their state/context and selected resource/string-set; recover runtime initialization of `0x8006AB28`; capture the actual imported bytes; then compare allocator count and parser pointer contents at runtime.
+
+## 2026-12-20 — Resource482 record 38 checkpoint synchronized
+
+- Completed the previously missing status-file update: `docs/RESEARCH_STATUS.md` now carries the Resource482 record-38 evidence, explicit evidence limits, count correction, no-code-change boundary, and next executable steps. Status update commit: `fd7cc458352f06a4c93bb6d5d7ae7c60b74d524e`.
+- Updated canonical trace: `docs/RESOURCE482_RECORD38_TEXT_ALLOCATION_TRACE_2026-12-20.md`; technical correction commit: `1aa8a532dcdc0c88a628ea5aa92ec7f41a352167`. The earlier 58-token conversational estimate is withdrawn; 51 remains conditional until actual imported bytes are captured.
+- The previous handoff-only checkpoint was `7734a002a80d1855a5e83dc1b5c93e98505cae87`; its technical document commit was `ee252bae2d555f9d2d37d1d980834d65de97859b`.
+- **Current state:** documentation synchronized across trace, status, and handoff. No code, executable, EPICA resource, translation payload, BMP, or metrics changed. No runtime/gameplay fix is claimed.
+- **Resume here:** trace `0x80087504` and `0x800875E0` backwards to the Resource0 state/context and selected string-set; then recover the initialization of `0x8006AB28`. Capture the actual imported record-38 bytes before drawing any buffer-size conclusion.
