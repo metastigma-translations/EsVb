@@ -182,3 +182,23 @@ This establishes that Resource482 participates in the Resource0 loading subsyste
 - This is a concrete static caller-to-selector chain: `row0/column6 = 1 → 0x80027A74 → 0x800811E0(1) → 0x8008173C → Resource ID 482 → 0x800148FC`. It proves the executable has a defined initialization path that loads Resource482; it does not yet prove that the user's live session is in row 0 or that this path feeds the particular draw operation which loses «Кам».
 - The neighboring columns are also used by other calls to `0x800811E0` at `0x800276B4`, `0x80027748`, and `0x800278BC`; those paths select different columns/rows. The row/column selectors should not be conflated.
 
+## Resource482 segment layout and exclusion of a direct 0x80082F30 record-38 path
+
+The actual Resource482 segment copies were reconciled with the decoded payload:
+
+- `0x80081854` obtains the active context pointer from `0x8008FC8C`.
+- It copies the pre-segment header area `source+0x2C .. source+0x2DB` (length `0x2B0`) to `context+0xEB64`. This is the command/state segment used by the Resource0 state dispatcher.
+- It copies `source+0x2DC .. source+0xABF` (length `0x7E4`) to `context+0xF764`. This is the nested text segment whose first LE16 pointer is `0x005C`, so it contains 46 two-byte LE16 pointers.
+- Pointer entry 38 is `0x069D`; relative to the copied segment it resolves to `context+0xF764+0x069D`. The first bytes there are `83 4A 83 82...`, exactly the CP932 opening of the user's `カモーシュ` speaker label.
+- Resource0 `0x80082F30` independently reads the LE16 pointer at `context+0xF764+2*A0`, but then treats the first byte at the target as a **count of subsequent NUL-terminated strings** (`lbu 0(s6)`, then starts the first text pointer at `s6+1`). If A0=38 while this Resource482 segment is active, it would read `0x83` as count 131 and begin at byte `0x4A`, in the middle of the first CP932 character.
+- Therefore the direct hypothesis “Resource482 record38 is passed as A0=38 to this exact `0x80082F30` grouped-string parser while the Resource482 `+0xF764` segment is active” is structurally inconsistent with the original bytes. **Do not label 0x80082F30 as the confirmed record38 renderer.** Its callers `0x80087504` and `0x800875E0` remain proven callers of a grouped-string parser, but their association with record38 is Open.
+
+This does not rule out a different Resource0/overlay routine reading the same LE16 table and passing a normal CP932 NUL-terminated string to `0x80020028` or another renderer. It narrows the next search: identify the consumer of the nested LE16 pointer table that does not consume a leading group-count byte.
+
+## Resource482 command-segment entry state
+
+- The copied command segment begins with bytes `4F 00 46 07 64 13...`. The command interpreter's dispatcher reads its current opcode from `context+0xEB64+script_cursor`.
+- The first opcode `0x4F` (decimal 79) maps through the 100-entry handler table at Resource0 VA `0x8006CB50` to handler `0x800885A0`. That handler reads the next operand byte at `EB65`, calls `0x80020C50` (dynamic sound-bank mode selector), and advances the script cursor by two.
+- The next opcode `0x46` (decimal 70) maps to handler `0x800882BC`. It reads operands `EB65=0x07`, `EB66=0x64`, calls `0x80082630`, then advances the cursor by three. This handler is the separate 422–477 resource-group selection path; its A0 selector is EB65 and its A1 value is EB66.
+- These command-handler facts establish the initial script dispatch sequence, but do not yet identify the command which requests text record 38. The later cursor progression and exact text-table consumer remain Open.
+
