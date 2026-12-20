@@ -11472,3 +11472,7 @@ Detailed evidence and exact limits: `docs/MOD_SYSTEM_BUILD_2026-12-19.md`.
 ## 2026-12-20 — Resource482 command start offset corrected
 
 The record38 command begins at segment-relative `0x228` / absolute decoded payload offset `0x254`. `0x22D` / `0x259` is the cursor after the five-byte command. The exact bytes and record38 selection are unchanged. Trace correction: `d53cc1258949483730adbacf400412bfaf233815`; status correction: `a7ce27b84e05137e47ed377501cbfa65cad7660c`.
+
+## 2026-12-20 — Command-offset correction retracted
+
+A direct indexed byte check confirms command start `0x22D` / absolute decoded payload offset `0x259`; the five-byte handler advances to `0x232` / `0x25E`. The previous `0x228` correction was itself wrong and is withdrawn. Technical retraction commit: `4896c72aef6b23769477ac445858e0a533ce5a11`; status update: `c09f73977db8bcf18a00aee33d2989f9d2e49d18`.
