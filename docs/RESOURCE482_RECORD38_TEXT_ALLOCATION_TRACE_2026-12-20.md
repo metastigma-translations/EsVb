@@ -82,16 +82,20 @@ Direct Resource0 call sites found for `0x80082F30` are **`0x80087504`** and **`0
 
 This is a critical constraint: the discovered counter/allocator sequence is real, but it does **not** by itself prove the root cause of the disappearing label. A Japanese-sized allocation followed by Russian rendering would require a late text substitution, a different pointer at allocation time, a different renderer path, or another buffer/slot limit. None of those alternatives is yet confirmed.
 
-## Other Resource0 candidate path: three-resource group loader
+## Resource0 three-resource group path: corrected table address; Resource482 candidate disproved
 
-A separate path was traced but not resolved to Resource482:
+The earlier address `0x8006AB28` was an instruction-decoding error and is withdrawn. Recomputing the effective address from the actual MIPS immediates gives a static EXE table at **`0x8005AB28`**:
 
-- Resource0 caller **`0x800882F8`** takes values from context fields `EB65` and `EB66` and calls Resource0 function **`0x80082630`**.
-- `0x80082630` passes the selected key to main-executable helper **`0x800210C8`**.
-- `0x800210C8` indexes a table at **`0x8006AB28`** and populates a three-resource group (base ID, base ID + 1, base ID + 2) in the global resource-ID area beginning at `0x80066678`.
-- `0x80082630` then invokes resource-load helpers including **`0x800148FC`** for the group base and **`0x8001479C`** for base + 2.
+- Main-EXE helper `0x800210C8` executes `lui v0,0x8006` at `0x800210CC`, followed by `addiu v0,v0,-21720` at `0x800210D0`. The signed immediate is `-0x54D8`; the effective address is therefore `0x80060000 - 0x54D8 = 0x8005AB28`, not `0x8006AB28`.
+- The PS-X EXE loads at `0x80010000`; the corresponding file offset is `0x800 + (0x8005AB28 - 0x80010000) = 0x4B328`. The bytes at that offset are present in the original executable, so this is static initialized data, not a dynamically populated BSS table.
+- The 32 consecutive LE16 entries at `0x8005AB28` are:
+  `422, 424, 426, 428, 422, 422, 422, 430, 432, 434, 436, 438, 440, 442, 444, 446, 448, 450, 452, 454, 456, 458, 460, 462, 464, 466, 468, 470, 472, 474, 476, 477`.
+  The first 31 entries select even resource IDs in the 422–476 range (with the three repeated 422 entries); the final entry is 477. The following halfword is zero and the subsequent bytes no longer follow this resource-ID sequence.
+- `0x800210C8` sign-extends its A0 index, multiplies it by two, reads one LE16 value from this table, then stores that resource ID and the consecutive IDs +1 and +2 at `0x80066678`, `0x8006667A`, and `0x8006667C`.
+- Resource0 caller `0x800882F8` loads context byte `EB65` into A0 and `EB66` into A1 before calling `0x80082630`. The callee saves A0 as S2 and passes S2 to `0x800210C8`; its prologue replaces A1 with a different value before the call. Thus **EB65**, not EB66, is the lookup index on this path.
+- The only direct Resource0 caller of `0x80082630` found is `0x800882F8`. This path therefore selects from the static 422–477 group table; it has no entry for Resource482 and is **not** the loader path for record 38. The prior candidate connection to Resource482 is falsified.
 
-The table at `0x8006AB28` is populated dynamically; its runtime entry-to-resource mapping has not been recovered. Therefore this path is only a candidate, not proof that Resource482 record 38 is selected here.
+This correction does not establish which path actually supplies record 38. It only closes the specific `0x882F8 → 0x82630 → 0x210C8` candidate and corrects the table address.
 
 ## What this says about the earlier Event120 patch
 
@@ -146,3 +150,14 @@ An earlier conversational summary stated that the Russian rendering occupied 58 
 The only current static estimate for the Russian string is **51 tokens, conditional** on the importer emitting one two-byte custom token per Cyrillic glyph and retaining the assumed ASCII punctuation/whitespace bytes. The Japanese source count of 23 is the confirmed result of applying helper `0x8002084C` to the source record. Neither 51 nor any other Russian count is an end-to-end runtime measurement until the exact bytes emitted by the user's current build are captured and passed through the helper's exact rules.
 
 This correction does not change the main allocation conclusion: `0x80082F30` counts and allocates from the current contents of the same pointer later passed to `0x80020028`; the caller-to-Resource482-record38 connection and actual runtime buffer owner remain Open.
+
+## Raw-byte search correction (2026-12-20)
+
+The user-supplied `raw_text_hex` for record 38 is complete, including the `82 EA` pair near the end. The first local exact-search attempt accidentally omitted that pair while copying the search literal and returned no hit; that empty result was a malformed-query artifact and is withdrawn. Rechecking the complete source byte sequence confirms the single match at decoded Resource482 payload offset `0x979`, consistent with record-relative offset `0x69D`, text length 50 bytes, and suffix `00 00`.
+
+## Corrected next investigation
+
+1. Trace `0x80087504` and `0x800875E0` backward to the producer of their A0 selector (context `EB66`), the selected string-set index, and the actual runtime pointer held in `0x8008FC8C`.
+2. Trace the five observed stores to `0x8008FC8C` (Resource0 PCs `0x80081234`, `0x800840D8`, `0x80086A1C`, `0x8008943C`, `0x8008D4D0`) through their `0x800300F0` call results and determine which initialization applies to the target scenario.
+3. Recover the selected offset table read by `0x80082F30` at `s7 + 0xF764 + 2*EB66`, then trace the resulting string-set pointer to Resource482 record 38 or disprove that connection.
+4. Capture the user's actual imported bytes at the input to `0x8002084C`; compare the pointer/count/allocation/parse values and the actual destination buffer before considering any code patch.
