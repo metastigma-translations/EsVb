@@ -22,21 +22,59 @@ EVENT120_OLD_INSTRUCTIONS = (
     (EVENT120_STEP_OFFSET, bytes.fromhex("02001224"), bytes.fromhex("10001224")),
     (EVENT120_COUNT_OFFSET, bytes.fromhex("08001524"), bytes.fromhex("01001524")),
 )
+EVENT120_DIALOGUE_RING_FIRST_CAP_OFFSET = 0x26A30
+EVENT120_DIALOGUE_RING_FIRST_CALL_OFFSET = 0x26A5C
+EVENT120_DIALOGUE_RING_SECOND_CAP_OFFSET = 0x26AD0
+EVENT120_DIALOGUE_RING_SECOND_CALL_OFFSET = 0x26AE4
+EVENT120_DIALOGUE_RING_CAP_OLD = bytes.fromhex("46000424")
+EVENT120_DIALOGUE_RING_CAP_NEW = bytes.fromhex("80000424")
+EVENT120_DIALOGUE_RING_SECOND_CAP = bytes.fromhex("46000424")
+EVENT120_DIALOGUE_RING_ALLOCATOR_CALL = bytes.fromhex("a27f000c")
 
 
-def expected_resource_after_event120_patch(resource_id: int, data: bytes) -> bytes:
-    """Model only the two verified Resource-1 instruction changes in the packed output."""
+def expected_resource_after_event120_patch(
+    resource_id: int,
+    data: bytes,
+    event120_atomic_scroll: bool = False,
+    event120_dialogue_ring_128: bool = False,
+) -> bytes:
+    """Model the explicitly enabled Event120 Resource-1 instruction changes."""
     if resource_id != 1:
         return data
     patched = bytearray(data)
-    for offset, old, new in EVENT120_OLD_INSTRUCTIONS:
-        current = bytes(patched[offset:offset + 4])
-        if current == old:
-            patched[offset:offset + 4] = new
-        elif current != new:
+    if event120_atomic_scroll:
+        for offset, old, new in EVENT120_OLD_INSTRUCTIONS:
+            current = bytes(patched[offset:offset + 4])
+            if current == old:
+                patched[offset:offset + 4] = new
+            elif current != new:
+                raise ValueError(
+                    f"Resource-1 Event120 instruction mismatch at {offset:#x}: "
+                    f"{current.hex()} (expected {old.hex()} or {new.hex()})"
+                )
+
+    if event120_dialogue_ring_128:
+        if len(patched) < EVENT120_DIALOGUE_RING_SECOND_CALL_OFFSET + 4:
+            raise ValueError("Resource-1 is too short for the Event120 dialogue-ring patch")
+        for offset, expected, label in (
+            (EVENT120_DIALOGUE_RING_FIRST_CALL_OFFSET, EVENT120_DIALOGUE_RING_ALLOCATOR_CALL, "first"),
+            (EVENT120_DIALOGUE_RING_SECOND_CALL_OFFSET, EVENT120_DIALOGUE_RING_ALLOCATOR_CALL, "second"),
+            (EVENT120_DIALOGUE_RING_SECOND_CAP_OFFSET, EVENT120_DIALOGUE_RING_SECOND_CAP, "second capacity"),
+        ):
+            actual = bytes(patched[offset:offset + 4])
+            if actual != expected:
+                raise ValueError(
+                    f"Resource-1 Event120 {label} guard mismatch at {offset:#x}: {actual.hex()}"
+                )
+        current = bytes(patched[EVENT120_DIALOGUE_RING_FIRST_CAP_OFFSET:
+                                EVENT120_DIALOGUE_RING_FIRST_CAP_OFFSET + 4])
+        if current == EVENT120_DIALOGUE_RING_CAP_OLD:
+            patched[EVENT120_DIALOGUE_RING_FIRST_CAP_OFFSET:
+                    EVENT120_DIALOGUE_RING_FIRST_CAP_OFFSET + 4] = EVENT120_DIALOGUE_RING_CAP_NEW
+        elif current != EVENT120_DIALOGUE_RING_CAP_NEW:
             raise ValueError(
-                f"Resource-1 Event120 instruction mismatch at {offset:#x}: "
-                f"{current.hex()} (expected {old.hex()} or {new.hex()})"
+                "Resource-1 Event120 first dialogue-ring capacity mismatch: "
+                f"{current.hex()}"
             )
     return bytes(patched)
 
@@ -179,7 +217,11 @@ def merge_font_overlay(
 
 
 def verify_packed(
-    workdir: Path, checkdir: Path, container_path: Path, event120_atomic_scroll: bool = False
+    workdir: Path,
+    checkdir: Path,
+    container_path: Path,
+    event120_atomic_scroll: bool = False,
+    event120_dialogue_ring_128: bool = False,
 ) -> dict:
     work_manifest = read_json(workdir / "manifest.json")
     check_manifest = read_json(checkdir / "manifest.json")
@@ -207,8 +249,10 @@ def verify_packed(
         if not expected_path.is_file() or not actual_path.is_file():
             raise FileNotFoundError(f"resource {rid}: packed/unpacked resource is missing")
         expected_bytes = expected_path.read_bytes()
-        if event120_atomic_scroll:
-            expected_bytes = expected_resource_after_event120_patch(rid, expected_bytes)
+        if event120_atomic_scroll or event120_dialogue_ring_128:
+            expected_bytes = expected_resource_after_event120_patch(
+                rid, expected_bytes, event120_atomic_scroll, event120_dialogue_ring_128
+            )
         if expected_bytes != actual_path.read_bytes():
             raise ValueError(f"resource {rid}: packed/unpacked bytes differ")
         expected_tail = expected.get("tail_file")
@@ -234,6 +278,7 @@ def verify_packed(
         "verified_id5_sha256": sha(id5_path.read_bytes()),
         "container_sha256": sha(container_path.read_bytes()),
         "event120_atomic_scroll_verified": event120_atomic_scroll,
+        "event120_dialogue_ring_128_verified": event120_dialogue_ring_128,
     }
     print(
         f"PASS: {result['verified_resources']}/{result['resource_count']} resources "
@@ -264,10 +309,15 @@ def build_parser() -> argparse.ArgumentParser:
     verify.add_argument("--container", required=True)
     verify.add_argument(
         "--event120-atomic-scroll", action="store_true",
-        help="allow only the two verified Event120 instruction changes in decoded Resource-1",
+        help="allow only the two verified Event120 scroll instruction changes in decoded Resource-1",
+    )
+    verify.add_argument(
+        "--event120-dialogue-ring-128", action="store_true",
+        help="allow only the verified first Event120 ring capacity change from 70 to 128",
     )
     verify.set_defaults(func=lambda a: verify_packed(
-        Path(a.workdir), Path(a.checkdir), Path(a.container), a.event120_atomic_scroll
+        Path(a.workdir), Path(a.checkdir), Path(a.container),
+        a.event120_atomic_scroll, a.event120_dialogue_ring_128
     ))
     return parser
 
