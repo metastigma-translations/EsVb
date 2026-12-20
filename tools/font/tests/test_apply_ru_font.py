@@ -108,7 +108,7 @@ class ProportionalRussianFontTests(unittest.TestCase):
         self.assertEqual(
             (int(by_char[" "]["lookup_index"]), int(by_char[" "]["target_glyph_id"]),
              int(by_char[" "]["advance_px"])),
-            (658, 0, 2),
+            (658, 437, 2),
         )
         self.assertEqual(
             (int(by_char["-"]["lookup_index"]), int(by_char["-"]["target_glyph_id"]),
@@ -124,19 +124,25 @@ class ProportionalRussianFontTests(unittest.TestCase):
     def test_custom_marker_patch_writes_lookup_ids_and_advances(self):
         font = bytearray(0xEF40)
         struct.pack_into("<6I", font, 0, *patcher.NEW_ID5_HEADER)
-        # GID 437 is a Japanese bitmap. A space alias must not reference or alter it.
+        # GID 437 is reserved as the blank ASCII-space alias. The marked U+3000
+        # BMP cell is intentionally empty, and the patch copies that blank bitmap
+        # into GID 437 instead of redirecting lookup 658 to artwork at GID 0.
         gid437_start = 0x3818 + 437 * 26
         gid437_record = bytes(range(26))
         font[gid437_start:gid437_start + 26] = gid437_record
-        patched, remapped = patcher.patch_marker_slots(bytes(font), self.marker_rows)
-        self.assertEqual(remapped, 21)  # 22 aliases, but the blank space entry needs no GID remap.
+        pixels = make_pixels([], ink=False)
+        patched, remapped = patcher.patch_marker_slots(
+            bytes(font), self.marker_rows, pixels, self.punctuation_rows
+        )
+        self.assertEqual(remapped, 22)
         for row in self.marker_rows:
             index = int(row["lookup_index"])
             self.assertEqual(struct.unpack_from("<H", patched, 0x18 + 2 * index)[0],
                              int(row["target_glyph_id"]))
             self.assertEqual(patched[patcher.NEW_METRICS_START + index], int(row["advance_px"]))
-        self.assertEqual(struct.unpack_from("<H", patched, 0x18 + 2 * 658)[0], 0)
-        self.assertEqual(patched[gid437_start:gid437_start + 26], gid437_record)
+        self.assertEqual(struct.unpack_from("<H", patched, 0x18 + 2 * 658)[0], 437)
+        self.assertNotEqual(gid437_record, bytes(26))
+        self.assertEqual(patched[gid437_start:gid437_start + 26], bytes(26))
 
     def test_isolated_dash_bitmap_repair_changes_only_gid14(self):
         font = bytearray(0xEF40)
@@ -238,7 +244,7 @@ class ProportionalRussianFontTests(unittest.TestCase):
 
         self.assertEqual((glyph_count, metric_count, lookup_count), (21, 22, 1))
 
-    def test_exe_patch_changes_only_the_two_immediate_bytes(self):
+    def test_exe_patch_changes_only_the_three_guarded_instruction_ranges(self):
         exe_size = value("EXE_SIZE", "EXPECTED_EXE_SIZE")
         patch_offset = patcher.EXE_PATCH_OFFSET
         upper_offset = (
@@ -257,6 +263,18 @@ class ProportionalRussianFontTests(unittest.TestCase):
         original[patch_offset:patch_offset + 4] = old_ins
         original[upper_offset:upper_offset + 4] = upper_ins
         original[patcher.EXE_ASCII_HYPHEN_OFFSET:patcher.EXE_ASCII_HYPHEN_OFFSET + 2] = patcher.EXE_ASCII_HYPHEN_OLD
+        original[
+            patcher.EXE_BATTLE_TEXT_ADVANCE_BIAS_LOAD_OFFSET:
+            patcher.EXE_BATTLE_TEXT_ADVANCE_BIAS_LOAD_OFFSET + 4
+        ] = patcher.EXE_BATTLE_TEXT_ADVANCE_BIAS_LOAD_EXPECTED
+        original[
+            patcher.EXE_BATTLE_TEXT_SHADOW_STORE_OFFSET:
+            patcher.EXE_BATTLE_TEXT_SHADOW_STORE_OFFSET + 4
+        ] = patcher.EXE_BATTLE_TEXT_SHADOW_STORE_EXPECTED
+        original[
+            patcher.EXE_BATTLE_TEXT_ADVANCE_BIAS_OFFSET:
+            patcher.EXE_BATTLE_TEXT_ADVANCE_BIAS_OFFSET + 4
+        ] = patcher.EXE_BATTLE_TEXT_ADVANCE_BIAS_OLD
         sha_name = "EXE_SHA" if hasattr(patcher, "EXE_SHA") else "EXPECTED_EXE_SHA"
         with mock.patch.object(patcher, sha_name, sha(original)):
             patched = patcher.patch_exe(bytes(original))
@@ -265,7 +283,14 @@ class ProportionalRussianFontTests(unittest.TestCase):
             patched[patcher.EXE_ASCII_HYPHEN_OFFSET:patcher.EXE_ASCII_HYPHEN_OFFSET + 2],
             bytes.fromhex("84 B2"),
         )
-        self.assertEqual(sum(a != b for a, b in zip(original, patched)), 4)
+        self.assertEqual(
+            patched[
+                patcher.EXE_BATTLE_TEXT_ADVANCE_BIAS_OFFSET:
+                patcher.EXE_BATTLE_TEXT_ADVANCE_BIAS_OFFSET + 4
+            ],
+            patcher.EXE_BATTLE_TEXT_ADVANCE_BIAS_NEW,
+        )
+        self.assertEqual(sum(a != b for a, b in zip(original, patched)), 5)
 
     def test_workdir_validation_detects_mixed_or_modified_resources(self):
         with tempfile.TemporaryDirectory() as tmp:
