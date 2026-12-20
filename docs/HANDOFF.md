@@ -11573,3 +11573,14 @@ A direct indexed byte check confirms command start `0x22D` / absolute decoded pa
 - Exact packaged patcher was then used for a complete original EPICA round-trip: pack/self-test PASS; output unpack recovered 702 resources; 73 external LZSS resources and 192 internal LZSS resources were decoded. Resource0 differed from original in exactly 11 intended bytes. Resource1 and Resource482 were byte-identical to their fully decoded original payloads. Resource1 instruction at +0x26A30 remains 0x24040046 (70).
 - The rebuilt container SHA-256 is `8907a850cca8b48d36711d3adddeddbc2e5888b87260edb55a9755c9251333cb`, size 46,120,960 bytes.
 - **Still open:** full translation/font merge and in-game test on the user's actual working directory. Static EPICA round-trip and CI do not prove the game no longer hangs. Use only `EsVb_RU_FULL_BUILD_KIT_64_POOLFIX.zip` for the next test.
+
+
+## 2026-12-20 — Long story strings require 128 packets; 64 is superseded
+
+- **User runtime report:** after the 64-slot Resource0/pool correction, shorter story-dialogue records work, but longer story records still lose a smaller portion. User explicitly distinguishes this from battlefield messages.
+- **Confirmed Russian seed measurements:** current encoder output for Resource482: 46 records, max 91 packets, 8 records >64. Resource483: 15 records, max 90, 4 records >64. Resource481 max 57; Resource647 (battle sample) max 42. Thus 12/61 sampled Resource482/483 story lines exceed 64.
+- **Confirmed capacity ceiling:** allocator 0x8001FE88 masks the capacity to 8 bits at 0x8001FF10. 128 is preserved; 256 would wrap to zero. Renderer uses halfword cursor/capacity fields.
+- **128-slot backing:** first two constructors allocate 4 rings each, pool counts 513/513; third allocates 2 rings, pool count 257. Corresponding caller immediates are 512/512/256. Total additional pool storage is 28,160 bytes versus 64 slots.
+- **Guarded patch:** six capacity instructions, three parent backing counts, eight call guards and three loop-backedge guards. Exact 12-byte Resource0 footprint; 14 tests pass.
+- **Original input validation:** patched original EPICA, repacked, self-tested and unpacked again; 702/702 resources, 73 external and 192 internal LZSS. Resource1 and Resource482 byte-identical; only Resource0 changed. Patch-only EPICA SHA b365423a872afd0551eec53a9460b4adaa43fbe7b7726ccea8a408dc7713f243.
+- **Not yet proven:** the user's full translated/font merged build and in-game result. 128 slots is supported by static allocator bounds and the current seed maximum (37 spare packets), but gameplay must still be tested. The 64-slot kit is superseded.

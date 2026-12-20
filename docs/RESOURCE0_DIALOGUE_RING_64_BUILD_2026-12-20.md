@@ -67,3 +67,8 @@ The three parent-initializer call guards (0x800807D8, 0x800861E0, 0x8008C914) an
 - Repacked original 702-resource container: EPICA self-test PASS; output unpack recovered 702 resources; 192 inner-LZSS resources were decoded.
 - Resource1 and Resource482 remained byte-identical in the patch-only comparison.
 - This is static allocation and package validation. The translated user build and in-game behavior still require testing.
+
+
+## Superseded by the 128-packet story-dialogue patch
+
+The 64-slot version remains as a historical checkpoint only. The user confirmed that it fixes shorter story lines but still truncates longer ones. Russian seed analysis found story records of 90–91 packets, so the active build kit now uses 128-packet Resource0 rings and backing pools 513/513/257. See docs/RESOURCE0_DIALOGUE_RING_128_BUILD_2026-12-20.md. Do not use the former 64-slot package for further testing.

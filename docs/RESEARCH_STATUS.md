@@ -7324,3 +7324,13 @@ Build a standalone Windows x64 diagnostic executable against the exact SDL 3.4.1
 - Exact downloaded package patcher verified on fresh original EPICA input. All 702 outer resources repacked/unpacked; 73 external and 192 internal LZSS resources decoded; Resource0 changed at 11 intended offsets only; Resource1 and Resource482 stayed byte-identical; Resource1 +0x26A30 remains 70.
 - Rebuilt EPICA SHA-256 `8907a850cca8b48d36711d3adddeddbc2e5888b87260edb55a9755c9251333cb`.
 - **Gameplay gate remains OPEN:** user must test the corrected translated build, specifically first dialogue, Resource482 record 38, and following message.
+
+
+## 2026-12-20 — Resource0 story dialogue expanded to 128 packets
+
+- Available Russian seed snapshot: Resource482 46 records/max 91 packets/8 above 64; Resource483 15 records/max 90/4 above 64; Resource481 max57; Resource647 max42. Current story banks 0482+0483 have 12/61 records above 64.
+- Allocator 0x8001FE88 masks ring capacity to 8 bits at 0x8001FF10; 128 is valid, 256 is not. Renderer capacity/cursor fields are halfwords.
+- Backing pools now 513/513/257 records for 4/4/2 ring instances. Parent caller args 512/512/256. Added memory is 28,160 bytes total compared with 64-slot pools.
+- Patcher guards all six ring immediates, three parent backing immediates, eight allocator/parent calls and three loop back-edges. Exactly 12 changed byte positions. Local focused tests 14/14 PASS.
+- Original EPICA: patch/repack/self-test/unpack PASS; 702 resources, 73 external LZSS, 192 internal LZSS. Resource1 and Resource482 unchanged. Patch-only output SHA b365423a872afd0551eec53a9460b4adaa43fbe7b7726ccea8a408dc7713f243.
+- In-game test of longest Resource482/483 story records remains OPEN; 64-slot package is superseded.

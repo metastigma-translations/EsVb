@@ -9,8 +9,7 @@ import tempfile
 import unittest
 from pathlib import Path
 
-sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
-
+sys.path.insert(0, str(Path(__file__).resolve().parent))
 import resource0_text_ring as patcher
 
 
@@ -24,15 +23,16 @@ class Resource0TextRingTests(unittest.TestCase):
             *patcher.RING_CAPACITY_OFFSETS,
             *patcher.BACKING_CAPACITY_OFFSETS,
             *patcher.CALL_GUARDS,
+            *patcher.LOOP_GUARDS,
         )
-        size = max(offset + 4 for offset in offsets)
-        data = bytearray(size + 0x100)
+        data = bytearray(max(offsets) + 0x104)
         for offset in patcher.RING_CAPACITY_OFFSETS:
             struct.pack_into("<I", data, offset, patcher.OLD_RING_WORD)
         for offset, word in zip(patcher.BACKING_CAPACITY_OFFSETS, patcher.OLD_BACKING_WORDS):
             struct.pack_into("<I", data, offset, word)
-        for offset, word in patcher.CALL_GUARDS.items():
-            struct.pack_into("<I", data, offset, word)
+        for guards in (patcher.CALL_GUARDS, patcher.LOOP_GUARDS):
+            for offset, word in guards.items():
+                struct.pack_into("<I", data, offset, word)
         resource.write_bytes(data)
         entries = [
             {"id": rid, "file": "resources/0000.bin" if rid == 0 else f"resources/{rid:04d}.bin"}
@@ -55,16 +55,17 @@ class Resource0TextRingTests(unittest.TestCase):
                 *patcher.RING_CAPACITY_OFFSETS,
                 patcher.BACKING_CAPACITY_OFFSETS[0], patcher.BACKING_CAPACITY_OFFSETS[0] + 1,
                 patcher.BACKING_CAPACITY_OFFSETS[1], patcher.BACKING_CAPACITY_OFFSETS[1] + 1,
-                patcher.BACKING_CAPACITY_OFFSETS[2],
+                patcher.BACKING_CAPACITY_OFFSETS[2], patcher.BACKING_CAPACITY_OFFSETS[2] + 1,
             ])
             self.assertEqual(changed, expected)
+            self.assertEqual(len(changed), 12)
             self.assertTrue(result["changed"])
             state = patcher.verify_workdir(workdir)
-            self.assertEqual(state["ring_capacity"], 64)
+            self.assertEqual(state["ring_capacity"], 128)
             self.assertEqual(state["ring_instances_per_constructor"], [4, 4, 2])
-            self.assertEqual(state["backing_draw_records"], [257, 257, 129])
+            self.assertEqual(state["backing_draw_records"], [513, 513, 257])
             for offset in patcher.RING_CAPACITY_OFFSETS:
-                self.assertEqual(struct.unpack_from("<I", after, offset)[0], patcher.NEW_RING_WORD)
+                self.assertEqual(struct.unpack_from("<I", after, offset)[0], 0x24040080)
             for offset, word in zip(patcher.BACKING_CAPACITY_OFFSETS, patcher.NEW_BACKING_WORDS):
                 self.assertEqual(struct.unpack_from("<I", after, offset)[0], word)
 
@@ -74,8 +75,8 @@ class Resource0TextRingTests(unittest.TestCase):
             self.assertTrue(patcher.patch_workdir(workdir)["changed"])
             self.assertFalse(patcher.patch_workdir(workdir)["changed"])
 
-    def test_rejects_wrong_child_allocator_calls(self):
-        for guard in (0x14AC8, 0x14B78, 0x1A4D0, 0x1A580, 0x20BC8):
+    def test_rejects_wrong_parent_and_child_allocator_calls(self):
+        for guard in patcher.CALL_GUARDS:
             with self.subTest(guard=hex(guard)), tempfile.TemporaryDirectory() as temp:
                 workdir, resource = self.make_workdir(Path(temp))
                 data = bytearray(resource.read_bytes())
@@ -84,8 +85,8 @@ class Resource0TextRingTests(unittest.TestCase):
                 with self.assertRaises(ValueError):
                     patcher.patch_workdir(workdir)
 
-    def test_rejects_wrong_parent_initializer_calls(self):
-        for guard in (0x14A20, 0x1A428, 0x20B5C):
+    def test_rejects_wrong_loop_branches(self):
+        for guard in patcher.LOOP_GUARDS:
             with self.subTest(guard=hex(guard)), tempfile.TemporaryDirectory() as temp:
                 workdir, resource = self.make_workdir(Path(temp))
                 data = bytearray(resource.read_bytes())
@@ -132,12 +133,6 @@ class Resource0TextRingTests(unittest.TestCase):
                 with self.assertRaises(ValueError):
                     patcher.patch_workdir(workdir)
 
-    def test_verify_rejects_unpatched_tree(self):
-        with tempfile.TemporaryDirectory() as temp:
-            workdir, _ = self.make_workdir(Path(temp))
-            with self.assertRaises(ValueError):
-                patcher.verify_workdir(workdir)
-
     def test_rejects_wrong_ring_instruction(self):
         with tempfile.TemporaryDirectory() as temp:
             workdir, resource = self.make_workdir(Path(temp))
@@ -146,6 +141,12 @@ class Resource0TextRingTests(unittest.TestCase):
             resource.write_bytes(data)
             with self.assertRaises(ValueError):
                 patcher.patch_workdir(workdir)
+
+    def test_verify_rejects_unpatched_tree(self):
+        with tempfile.TemporaryDirectory() as temp:
+            workdir, _ = self.make_workdir(Path(temp))
+            with self.assertRaises(ValueError):
+                patcher.verify_workdir(workdir)
 
     def test_rejects_short_resource(self):
         with tempfile.TemporaryDirectory() as temp:

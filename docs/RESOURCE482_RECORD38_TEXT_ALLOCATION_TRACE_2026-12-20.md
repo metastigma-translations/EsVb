@@ -386,3 +386,23 @@ Direct disassembly establishes:
 - Correct arguments are 216→256 at 0x800807D0 and 0x800861D8, and 108→128 at 0x8008C910. Stored owner+8 counts become 257/257/129.
 
 The previous 64-slot patch is withdrawn as unsafe. The corrected patch now expands all six ring capacities and all three parent backing pools together. In-game verification is still outstanding.
+
+
+## Story-dialogue length audit and 128-packet Resource0 capacity (2026-12-20)
+
+A Russian translation seed snapshot was measured using the current checked-in tools/japanese/jp_text_tool.py encoder. The exact encoder output was tokenized as CP932/custom game packets, so each two-byte Cyrillic/punctuation token and each two-byte custom space counts as one renderer packet.
+
+- Resource481: 21 records, maximum 57 packets; none above 64.
+- Resource482: 46 records, maximum 91 packets; 8 records above 64.
+- Resource483: 15 records, maximum 90 packets; 4 records above 64.
+- Resource647: 9 records, maximum 42 packets; none above 64.
+- 12 of 61 story records in Resource482/483 exceed the previous 64-packet capacity. The current longest known record is 91 packets.
+
+Allocator boundary:
+- 0x8001FE88 applies andi a0,0x00FF at EXE 0x8001FF10. Thus 128 is preserved, while 256 would become zero.
+- It stores the capacity in child descriptor +6; the active renderer reads that field as a halfword and compares it with its halfword cursor.
+- Parent owner+8 holds the backing record count; draw records are 44 bytes. New counts are 513/513/257 for 4/4/2 ring instances.
+
+The three backing pools therefore grow by 28,160 bytes total compared with the pool-safe 64-slot patch. The EXE initializes a 0x148000-byte general heap arena; the added allocation is about 2.1% of that arena. This is not a runtime measurement of free heap.
+
+The 128-slot patch modifies only Resource0. Original-EPICA patch/repack/unpack checks: 702 outer resources, 73 external LZSS resources and 192 internal LZSS resources all verified; Resource1 and Resource482 remained byte-identical. The exact downloaded 128-slot patcher is separately guarded by all 8 parent/child call sites and 3 loop back-edges.
