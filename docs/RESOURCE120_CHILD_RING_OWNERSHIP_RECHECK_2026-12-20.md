@@ -185,14 +185,3 @@ The 70-packet ring is relevant to the user's scenario-0 block 2. LF/CR controls 
 The record-5 cursor reset/conditional-write findings added on 2026-12-20 remain valid observations about the separate script path, but they are **not evidence** about the scenario-0 block-2 ring.
 
 No binary, generated C, translation, font, or resource bytes were modified.
-
-
-## 2026-12-20 correction — exact user-kit block 2 is event record 5
-
-The late section above titled “the user's block-2 case is scenario 0 / event record 0” is incorrect and is superseded by this correction. The mistake conflated text-table index with event-state record index.
-
-The verified kit archive SHA-256 is `1532c1a045ed5a1dd121cb8e4a50338e49800738415956be050e36664c205e87`. Its `seed/0120.json` record `index: 2` contains the target “Имперский солдат 2” message. Resource120 command at `+0xAB` is `0A 02 05 00`; handler `0x80092F98` interprets byte +1 as text index 2 and byte +2 as event index 5. The per-frame updater passes event record 5 to `0x800201D4`. By contrast, `+0x4C` command `0A 01 02 00` selects text index 1 / event record 2.
-
-Thus target event state is record 5 at `G+0x1524`, with child index `+0x08=G+0x152C` and packet cursor `+0x12=G+0x1536`. The two 70-entry allocations in `0x800927B8` belong to setup records 0 and 1; do not infer record 5's child ID or capacity from them.
-
-**Still Open:** record 5 selected child ID, parse-time cursor/base, and effective capacity. The 82-glyph seed wraps a 70-entry ring by 12 slots only if that selected record actually uses the 70-entry range from base zero. No capacity patch. Keep the existing `0x800205A8–0x8002077C` boundary closed. See `docs/RESOURCE120_BLOCK2_SELECTION_CORRECTION_2026-12-20.md`.
