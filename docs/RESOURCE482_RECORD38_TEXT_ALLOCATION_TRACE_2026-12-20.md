@@ -224,3 +224,14 @@ The command-dispatch table at Resource0 `0x8006CB50` maps opcode `0x01` to handl
 
 This proves the scenario actively selects the user's record38. It does not yet prove which frame/update function consumes the stored pointer or the exact limit causing the Russian prefix to disappear.
 
+## The actual Resource0 text-descriptor pool has a 54-glyph child ring
+
+Static call-chain inspection established a concrete capacity for the `EA80` descriptor family:
+
+- Resource0 initializer `0x80081EBC` initializes its parent allocator object, including a zero initial child-pool cursor at parent `+0x16`, a pointer to the 64-byte child-slot array at `+0x38`, and the child-allocation state pointer at `+0x30`.
+- Resource0 initialization code at `0x8008085C..0x80080884` forms the `EA80` descriptor and calls main-EXE allocator `0x8001FE88` with **A0=54** and A1=the parent allocator object. The next `EA98` descriptor allocation at `0x8008091C..0x80080934` also passes A0=54, obtaining a distinct child-slot range.
+- In `0x8001FE88`, A0 is stored in the allocated 64-byte child-slot record at **slot + 6**. The parent pool cursor at `+0x16) is advanced by A0; the new slot's start is the previous cursor (slot +2). Thus the first EA80 child range is a 54-slot range starting at the pool's current base, and EA98 gets the next distinct 54-slot range.
+- Main-EXE parser `0x800201D4` addresses the selected 64-byte slot using descriptor `+8) as child-slot index, initializes its glyph cursor from slot `+2), and uses slot `+6) in its cursor bounds/wrap checks. This is the actual per-descriptor child glyph-packet capacity; it is not the Resource120 Event120 first-ring value 70/160.
+- The Resource0 shared state/render tail `0x8007DA00) calls `0x800201D4` for `EA80` descriptors in the active `6AE0` slot and for `EAB0` descriptors in `6AE2`, with the alternate text path selected by `6B56). Handler `0x800870F8` sets `6B56` from its EB65 selector and stores the record pointer in an EA80 descriptor. This is the strongest currently identified path connecting the command's descriptor to the render loop, although the exact live value of the EAE0/EAE2 descriptor indices in the user's test still needs runtime/context-state confirmation.
+- **Important limit on the conclusion:** the static Russian estimate is 51 tokens only under the documented custom-encoding assumptions. Since 51 is below 54, the capacity number alone does **not** explain disappearance of «Кам». The actual imported bytes, any extra slot consumption, the current descriptor cursor/start, and possible parallel descriptor writes must still be measured. No 54→larger patch is justified yet.
+
