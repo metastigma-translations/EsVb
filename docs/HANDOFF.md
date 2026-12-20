@@ -11660,3 +11660,14 @@ A direct indexed byte check confirms command start `0x22D` / absolute decoded pa
 - The patcher now requires either all-stock or all-target staging words and rejects mixed states. Tests cover exact word changes, mixed-state rejection and ring transitions.
 - The 48 capacity is a per-staging-buffer candidate derived from the longest measured 42-glyph line. Whether several child updates aggregate before upload/reset remains an Open runtime question.
 - Next: CI, exact package inspection, patch a fresh original EPICA unpack, pack/self-test/unpack and compare all 702 resources. Then test graphics and long lines in-game. No further ring-only build is acceptable.
+
+
+## 2026-12-20 — Corrected Resource0 text-staging requirement and path3 two-descriptor trace
+
+- Directly emulating the token classes in `0x8001F1CC` against the exact saved seed ZIP gives a maximum of **87 glyph packets per record**, not 88. LF and the opening quote after LF are not glyphs; custom space `84 9F` is one glyph.
+- Resource482 and Resource483 each have a maximum 87-glyph record; max single line is41. Resource481 max54; Resource647 max40.
+- Resource0 loops at `0x80084A54` / `0x8008A334` process up to 4/8/12 sequential chunks from the same descriptor, not 4/8/12 separate messages. Do not multiply 87 by the loop count.
+- 48 scratch tiles remain insufficient (39 glyph shortage); 96 would leave nine tiles for one independent stream.
+- Path3 updater `0x8007DA6C` parses both `EAB0+24*index` and `EA80+24*index` in the same loop iteration, checking completion only after both. The `EA80/EA98` rings are explicitly attached to owner E9C0; EAB0 owner pointer is not yet resolved. Parent EA40 exists with owner+4=49, +6=4, +8=49, but proximity is not proof EAB0 uses it.
+- **Open blocker:** determine EAB0+4 owner pointer / whether EAB0 and EA80 share a glyph staging manager and whether their writes aggregate before EBDC reset. Do not choose final capacities or ship another candidate before this is proved.
+- Evidence: `docs/RESOURCE0_GLYPH_SCRATCH_OVERFLOW_2026-12-20.md` corrected with direct token-count table and path3 dual-descriptor update trace.

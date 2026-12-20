@@ -84,3 +84,43 @@ Built first-owner staging allocations:
 The draw-record pools remain a separate calculation: 385/385/193 records × 44 bytes. The two capacity families are reported separately in BUILD_REPORT_RU.json. The combined patch changes only these seven first-owner constructor instructions and the nine ring/draw-pool instructions in Resource0; it does not modify the EXE, Resource1/Event120, TIM/P0/P1/P2 resources, font BMP, or translation text.
 
 The 48-tile target is six tiles above the maximum 42-glyph line measured in the saved translated seed snapshot. It proves capacity for that per-line size only. It does not by itself prove the aggregate number of glyphs queued before `0x8001EBDC` resets manager+8; callback/flush timing and multi-child aggregation remain runtime validation items. The build remains a test candidate, not an accepted runtime result.
+
+
+## Correction from direct renderer-byte emulation: 87 glyph packets, not 88
+
+The previous estimate of 88 glyph packets counted one non-glyph byte. Re-counting the exact saved translated records with the same byte classes as main-EXE `0x8001F1CC` gives:
+
+- Two-byte CP932/custom marker token: one glyph packet, except the engine's special `81 40` space path (not present in the measured Russian encoded text).
+- Single-byte printable range `0x28..0x7E`: one glyph packet.
+- LF `0x0A`: line-control path, no glyph decoder call.
+- Quote `0x22` immediately following LF: ignored by this renderer branch, no glyph decoder call.
+- The custom Russian space pair `84 9F` is one glyph packet.
+
+The inspected saved seed ZIP and extracted JSON files contain identical translations. Recounted maxima:
+| Bank | Records | Max glyph packets per record | Max glyphs in a single line | Max non-empty lines in a record |
+|---|---:|---:|---:|---:|
+| Resource481 | 21 | 54 | 31 | 3 |
+| Resource482 | 46 | **87** | **41** | 5 |
+| Resource483 | 15 | **87** | **41** | 3 |
+| Resource647 | 9 | 40 | 32 | 3 |
+
+Resource482 record 16 has 87 actual glyph packets and three LF controls. The 88 estimate is withdrawn. The older 91 estimate incorrectly included LF bytes and the quote after one LF. This does not change the key conclusion: 48 staging tiles cannot hold the full record; 96 tiles can hold 87 with nine tiles of margin.
+
+## Exact meaning of the 4/8/12 update loop
+
+The Resource0 update loops at `0x80084A54` and `0x8008A334` call `0x800201D4` repeatedly on the same descriptor while its text pointer advances. Their iteration limit is 4, 8, or 12 according to the current state. The loop is not multiplying the required staging capacity by 4/8/12; it is allowing up to that many successive text chunks/lines from the same record during the update. Since the longest measured record has at most five non-empty lines and 87 glyph packets total, the per-stream staging bound is 87 for that saved snapshot, provided the callback flush/reset occurs between separate update frames as traced.
+
+## Path 3 contains two parser descriptors before the completion check
+
+The path3 update loop at `0x8007DA6C` calls `0x800201D4` first on descriptor base `context+0xEAB0+24*index` (call at `0x8007DAB8`), then on `context+0xEA80+24*index` (call at `0x8007DB78`). It checks the second parser's return value after both calls. Thus two text-descriptor parses can happen in one loop iteration before the completion flag is changed.
+
+The constructor has two parent-owner objects: `context+0xE9C0` with owner+4=5, owner+6=3, owner+8=109; and `context+0xEA40` with owner+4=49, owner+6=4, owner+8=49. The ring descriptors explicitly initialized by the two `0x8001FE88` calls at `0x8008C980` and the loop back-edge are based at `context+0xEA80` and `context+0xEA98`, both attached to the first owner `E9C0`. The update also processes the separate `EAB0` descriptor.
+
+**Still Open:** the `EAB0` descriptor's live owner pointer at `EAB0+4` has not yet been tied conclusively to either `E9C0`, `EA40`, or another owner setup path. It must not be assumed that the second parent `EA40` owns that descriptor merely because its address is nearby. If both path3 descriptors point at one parent manager, their staging writes can accumulate before reset; if they point at separate managers, each needs its own 87-tile capacity. This is the remaining blocker before choosing a final scratch-pool count or producing another package.
+
+## Current conclusion
+
+- The 44-byte draw-record pool formula `[385,385,193]` for the six 96-slot ring sites is arithmetically correct for the three traced ring-parent constructors.
+- The earlier 48-tile staging candidate is **insufficient** for the measured 87-glyph story record and is not a runtime fix.
+- A 96-tile staging array is the minimum tested-snapshot capacity for one independent parser stream (9 glyphs margin); path3 owner/sharing topology is still Open.
+- Do not issue a further build until the EAB0 descriptor owner and callback aggregation are resolved. Neither static package success nor the Resource0-only EPICA round-trip certifies runtime graphics.

@@ -7407,3 +7407,12 @@ Build a standalone Windows x64 diagnostic executable against the exact SDL 3.4.1
 - Candidate target: first-owner staging counts 48/48/48 = 4,032 bytes each, with +10,164 bytes total relative to 9/9/5. Six ring sites remain 96 and draw record pools remain 385/385/193.
 - Path1/path2 patch sequences restore s1=8 after their first parent initialization before secondary owner setup; Path3 changes only the first-owner argument. No secondary owner capacity, EXE, Resource1/Event120, graphics asset, font BMP, or translation bytes are changed.
 - Aggregate staging usage before callback reset remains an Open runtime question; 48 only covers the saved maximum single line of42 plus six tiles of margin. No claim of final graphics fix yet.
+
+
+## 2026-12-20 — Corrected text staging count and unresolved path3 scratch ownership
+
+- The 48-glyph candidate is insufficient. Directly reproducing the accepted byte classes of `0x8001F1CC` on the exact saved seed ZIP yields max87 glyph packets in Resource482 and Resource483; max single line41. LF and opening quote following LF are controls/ignored, not glyph uploads. The previous 88 estimate is withdrawn.
+- 4/8/12 in the Resource0 update loops are sequential chunks/lines of one descriptor, not a multiplier for independent messages; do not allocate 87×12 on that basis.
+- A 96-glyph staging buffer can hold one complete 87-glyph record with nine slots of margin.
+- Path3 update `0x8007DA6C` calls 201D4 on EAB0 first and EA80 second before testing the second call result. EA80/EA98 rings belong to owner E9C0; EAB0+4 still needs exact owner pointer tracing. Path3 also initializes a parent at EA40 with owner+4=49 / +6=4 / +8=49, but the association to EAB0 is not yet proven.
+- Final scratch size and whether path3 requires one shared 174-tile staging array or two independent 87-tile arrays remain OPEN. No further build package should be delivered before the owner/callback topology is resolved.
