@@ -2540,16 +2540,3 @@ Re-extracted original Resource120 from the original EPICA archive. Resource SHA-
 The user-relevant Event120 setup therefore uses record0 at G+0x14AC and its first child range [0,70), not record5. Earlier 2026-12-20 trace of record5 cursor writes is a valid but unrelated scenario and should not be used as evidence for the reported missing prefix.
 
 Prior allowed, narrowly scoped analysis already confirmed the block-2 resolver's 0x800205A8 lifecycle call preserves record0's child ID and sets event+0x12 to the -1 first-use sentinel; parser then initializes its cursor from child+0x02 (base0). Keep the broader helper implementation range outside this evidence boundary closed.
-
-
-## 2026-12-20 final selection correction — user-kit block 2 maps to event record 5
-
-This correction supersedes the later paragraph above that says the user's block-2 command at `+0x4C` selects text block 2 / event record 0. The command bytes are positional fields, not one combined index.
-
-The exact archived build kit was retrieved from the Library and hash-verified: `EsVb_RU_FULL_BUILD_KIT_ID120_SEED_IMPORT_FIXED.zip`, SHA-256 `1532c1a045ed5a1dd121cb8e4a50338e49800738415956be050e36664c205e87`. `seed/0120.json` record `index: 2` contains `Имперский солдат 2:\r\nПохоже, в этой деревне из Нейро-мехов\r\nесть только эти две машины`.
-
-The actual selector is Resource120 `+0xAB`, bytes `0A 02 05 00`. Handler `0x80092F98` passes byte +1 (2) as text-table index and byte +2 (5) as event-state index; updater `0x80093CE4` later passes event record 5 to parser `0x800201D4`. The `+0x4C` bytes `0A 01 02 00` select text index 1 / event record 2, not the target message.
-
-Record 5 base is `G+0x1524`; its child index/cursor fields are `G+0x152C` and `G+0x1536`. Event120's pair of 70-entry allocations at `0x80092814` / `0x8009289C` initializes records 0/1 only. Event record 5's selected child/capacity/base remain unresolved. Keep the `0x800205A8–0x8002077C` analysis boundary closed.
-
-The atomic-scroll patch affects only animation cadence (2 px × 8 to 16 px × 1), not packet wrap. The reported repeat test still showing top-row glyph erasure is not a successful fix. No ring-capacity or game-data patch has been applied. See `docs/RESOURCE120_BLOCK2_SELECTION_CORRECTION_2026-12-20.md` for the compact authoritative correction.
