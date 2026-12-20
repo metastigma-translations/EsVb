@@ -11492,3 +11492,12 @@ A direct indexed byte check confirms command start `0x22D` / absolute decoded pa
 - Actor text owner `context+0xE9C0` initializes five 64-byte child slots and 217 44-byte draw records. Its manager is `+0x30`, draw array `+0x34`, child slots `+0x38`, scratch/upload buffer `+0x3C`.
 - The per-descriptor renderer cursor is manager `+0x14`. The end-of-update flush splits the queued glyphs into at most 18 cells per upload slice and resets the cursor; 18 is not a total buffer size.
 - 51-token estimate remains conditional and below 217. No one-message 217-record overflow has been demonstrated. Resume by tracing cursor/draw/atlas reuse across visible line and descriptor updates; no game patch made.
+
+## 2026-12-20 — Resource482 record38 root cause confirmed; safe patch planned
+
+- Technical trace commit: `703a863d4e0f06ed3758ea5238f486d08ffd8a86`; status commit: `550da11eec3b82c6ab56b7cd0eacf1cc005ac218`.
+- The current game encoder emits ordinary spaces as `84 9F` custom two-byte glyphs. The exact test translation is 119 encoded bytes and 58 glyph packets, not 51. The previous 58 withdrawal was based on mistakenly treating these marker pairs as non-rendering spaces and is now superseded.
+- EA80's ring capacity is 54. The 58th packet reuses slots0–3; the final four tokens `дут.` overwrite the initial speaker prefix `Камо`. This directly matches the user's symptom.
+- Patch plan: all six Resource0 capacity immediates 54→64 plus the third constructor's backing draw-record count 109→128 (`0x8008C910: 0x6C→0x7F`). This is necessary because that path reserves two adjacent rings; 64+64 must fit a 128-entry backing pool. The other constructors already allocate 217 entries.
+- **Not yet patched/tested.** Next: implement guarded patcher + unit tests, wire it into standard unpack/build/repack, verify 702-resource round trip and package output. Do not revive the unrelated Event120 flags.
+
