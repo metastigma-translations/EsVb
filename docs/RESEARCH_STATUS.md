@@ -7475,3 +7475,12 @@ Build a standalone Windows x64 diagnostic executable against the exact SDL 3.4.1
 - Exact packaged patcher was run against a fresh original Japanese EPICA unpack. Patch+verify PASS. Repacked EPICA SHA-256 `b723cfe8f5dbac4d703c2f738c6bb936855ed136be88bc68d331d9b8200442d7`; all 73 known LZSS resource self-tests PASS; re-unpack recovered 702 resources.
 - Full payload comparison: only Resource0 differs from clean retail; same 147,336-byte size, exactly 11 changed bytes at the six ring sites and three backing-count sites. Resource1, Resource482 and the other 700 resources are byte-identical.
 - Runtime remains Open: no in-game test of the actual translated build yet. 72 is a test candidate only; accepted main remains 64_POOLFIX. Do not merge without user's runtime confirmation.
+
+
+## Final test artifact (2026-12-21)
+
+- Final package workflow run: `50828901795` (**PASS**); final artifact ID: `17449354415`.
+- Downloaded final archive: `EsVb_RU_FULL_BUILD_KIT_72_TEST.zip`, 262,739 bytes, SHA-256 `2d567dab5cd39cc5119e206f987dec8adc46950b9133251a722eef44c24045bb`.
+- Final archive audit: ZIP integrity PASS; 60 files; only `01_UNPACK_AND_DUMP.bat` and `02_BUILD_PATCH_REPACK.bat` at archive root; no nested BAT, no game binaries, no Event120 files/references. Final included patcher has `NEW_RING_WORD = 0x24040048` and `NEW_BACKING_COUNTS = (289, 289, 145)`.
+- Final Japanese/EPICA test workflow run `50828911841`: Windows Python 3.11 PASS; Ubuntu Python 3.11 PASS.
+- Validation-only draft PR #3 was closed without merging. Test branch remains available; `main` remains the accepted 64_POOLFIX baseline.
