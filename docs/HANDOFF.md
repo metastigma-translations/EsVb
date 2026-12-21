@@ -11738,3 +11738,14 @@ A direct indexed byte check confirms command start `0x22D` / absolute decoded pa
 - Final archive audit: ZIP integrity PASS; 60 files; only `01_UNPACK_AND_DUMP.bat` and `02_BUILD_PATCH_REPACK.bat` at archive root; no nested BAT, no game binaries, no Event120 files/references. Final included patcher has `NEW_RING_WORD = 0x24040048` and `NEW_BACKING_COUNTS = (289, 289, 145)`.
 - Final Japanese/EPICA test workflow run `50828911841`: Windows Python 3.11 PASS; Ubuntu Python 3.11 PASS.
 - Validation-only draft PR #3 was closed without merging. Test branch remains available; `main` remains the accepted 64_POOLFIX baseline.
+
+
+## 2026-12-21 — Handoff: user selects Resource0 72 after delayed graphics failure at 80
+
+- Continue from branch `test/resource0-72-poolfix`. It is based directly on accepted 64 baseline `0435e4d405da5ae61e887e1eae366ef68666226a`.
+- User reported the 80-slot test corrupts graphics at a particular point and corruption remains in the next scene. 80 is rejected; its successful CI and static EPICA round-trip do not override the runtime result.
+- User decision is to stop at 72. Earlier, the user tested the 72 variant and reported no obvious graphics corruption, though the visual difference from 64 was difficult to distinguish. This is limited runtime evidence, not proof across all scenes.
+- Selected 72 values: six ring instructions `0x24040048`; backing instructions `0x24020120 / 0x24020120 / 0x24020090`; resulting draw record pools `289/289/145`; aggregate `31,812` bytes (+3,520 vs 64).
+- Existing CI artifact: `17449354415`, `EsVb_RU_FULL_BUILD_KIT_72_TEST.zip`, SHA-256 `2d567dab5cd39cc5119e206f987dec8adc46950b9133251a722eef44c24045bb`. Re-downloaded and audited: 60 files, exactly the two expected root BATs, no game binaries; patcher constants verified at 72 and 289/289/145.
+- Do not increase above 72 on this Resource0 layout. Test the same scene where 80 failed and continue into the following scene on 72.
+- Keep `main` unchanged at 64 unless the user explicitly directs promotion. PR #3 remains closed; PR #5 for 80 is to be closed without merging.
