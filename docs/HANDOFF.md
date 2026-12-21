@@ -11719,3 +11719,13 @@ A direct indexed byte check confirms command start `0x22D` / absolute decoded pa
 - Patcher, tests, build report and dedicated package workflow are updated on the test branch. Patcher accepts coherent retail 54 or known-good 64 inputs and writes 72; verification accepts only 72. Exact test coverage includes both 54→72 and 64→72 transitions, mixed-state guards, exact changed-byte footprint and idempotence.
 - Next actions: run the Japanese/EPICA test workflow on Windows and Ubuntu; verify test package assembly and exact two-BAT layout; apply the packaged patcher to a fresh retail EPICA unpack, repack/self-test/unpack and compare all 702 resource payloads. Runtime acceptance must then be decided by the user's translated-game test of dialogue completeness, normal rendering and graphics integrity.
 - Scope lock: no Resource1/Event120, staging/scratch, EXE, TIM, P0/P1/P2, atlas assets, font BMP/metrics or translated text changes. Never merge this candidate into main without explicit runtime acceptance.
+
+
+## 2026-12-21 — Resource0 72 test package and binary validation checkpoint
+
+- Test branch: `test/resource0-72-poolfix`; base accepted main SHA `0435e4d405da5ae61e887e1eae366ef68666226a`. The `main` branch remains unchanged at 64_POOLFIX.
+- Target configuration: ring word `0x24040048` at six Resource0 sites; backing words `0x24020120 / 0x24020120 / 0x24020090`; resulting draw-record counts `289/289/145`.
+- CI PASS: Japanese/EPICA workflow `50828036031` on Windows and Ubuntu, Python 3.11; package workflow `50828016068` PASS. Artifact `17448979703`, `EsVb_RU_FULL_BUILD_KIT_72_TEST.zip`, 261,722 bytes, SHA-256 `8be1d09547cd3b6d2e7227f6396ae55747edaed4ef7832c8162c8e3de34088c1`.
+- The exact downloaded kit was applied to fresh original EPICA.BIN unpack. Patch and verify PASS, 73 known-LZSS self-tests PASS, repack and re-unpack PASS, all 702 resources recovered. Clean-retail comparison found exactly one changed payload: Resource0, exactly 11 bytes at `0x14A18, 0x14A19, 0x14AA4, 0x14B64, 0x1A420, 0x1A421, 0x1A4AC, 0x1A56C, 0x20B58, 0x20BA8, 0x20C80`. Resource1 and Resource482 unchanged.
+- Test kit ZIP check: 60 files, exactly two root BATs, no nested BAT, no game binaries and no Event120 references.
+- **Next gate: user runtime test of the actual Russian translated build** for dialogue length, renderer stability, and graphics integrity. Static/package round-trip is not game-runtime acceptance. Keep 72 separate; do not merge to main or alter the accepted 64 baseline without explicit user approval.
