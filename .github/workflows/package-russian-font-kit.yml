@@ -13,6 +13,13 @@ on:
       - "docs/RUSSIAN_FONT_SUPPORT.md"
       - "docs/RESOURCE0_DIALOGUE_RING_72_TEST_2026-12-21.md"
       - ".github/workflows/package-russian-font-kit.yml"
+  pull_request:
+    paths:
+      - "workflow_two_bat.py"
+      - "tools/epica/resource0_text_ring.py"
+      - "tools/epica/tests/test_resource0_text_ring.py"
+      - "docs/RESOURCE0_DIALOGUE_RING_72_TEST_2026-12-21.md"
+      - ".github/workflows/package-russian-font-kit.yml"
   workflow_dispatch:
 
 permissions:
