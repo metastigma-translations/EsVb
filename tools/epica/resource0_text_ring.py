@@ -32,9 +32,9 @@ RING_CAPACITY_OFFSETS = (
 # Paths 1/2: 4 rings * 54 + 1 = 217; 4 * 64 + 1 = 257; 4 * 96 + 1 = 385.
 # Path 3:    2 rings * 54 + 1 = 109; 2 * 64 + 1 = 129; 2 * 96 + 1 = 193.
 BACKING_CAPACITY_OFFSETS = (
-    0x14A18,  # VA 0x800807D0: argument 216 -> parent count 257
-    0x1A420,  # VA 0x800861D8: argument 216 -> parent count 257
-    0x20B58,  # VA 0x8008C910: argument 108 -> parent count 129
+    0x14A18,  # VA 0x800807D0: argument 384 -> parent count 385
+    0x1A420,  # VA 0x800861D8: argument 384 -> parent count 385
+    0x20B58,  # VA 0x8008C910: argument 192 -> parent count 193
 )
 RETAIL_BACKING_WORDS = (0x240200D8, 0x240200D8, 0x2402006C)
 POOL64_BACKING_WORDS = (0x24020100, 0x24020100, 0x24020080)
