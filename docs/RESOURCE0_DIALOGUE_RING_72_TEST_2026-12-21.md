@@ -72,3 +72,26 @@ No ring, atlas, font, or texture edits are to be copied into the accepted baseli
 5. The user must test the actual translated game for dialogue completeness, graphics integrity, and general renderer stability. CI, patcher tests, and EPICA round-trip are not runtime acceptance.
 
 **Current status at creation:** arithmetic and instruction encodings are derived from the accepted 64 patcher and documented Resource0 constructor topology. All runtime effects remain **Open** until tested in-game.
+
+
+## Validation results (2026-12-21)
+
+### CI and package
+
+- Japanese/EPICA test workflow run `50828036031`: **PASS** on `windows-latest / Python 3.11` and `ubuntu-latest / Python 3.11`. This workflow discovers and runs the EPICA test suite, including `test_resource0_text_ring.py`; both jobs completed successfully.
+- Package workflow run `50828016068`: **PASS**. Artifact ID `17448979703`, name `EsVb_RU_FULL_BUILD_KIT_72_TEST`, ZIP size 261,722 bytes, SHA-256 `8be1d09547cd3b6d2e7227f6396ae55747edaed4ef7832c8162c8e3de34088c1`.
+- The downloaded ZIP passes `zipfile.testzip()`: 60 files, exactly the two root BAT files (`01_UNPACK_AND_DUMP.bat`, `02_BUILD_PATCH_REPACK.bat`), no nested BAT, no game binaries and no Event120 references. Packaged patcher has target `0x24040048` and pools `289/289/145`. Build report records path pools `289/289/145`.
+
+### Original EPICA patch / repack round trip
+
+- Used the exact packaged `epica_tool.py` and `resource0_text_ring.py` against a fresh unpack of Library source `Epica Stella (Japan).zip` (original EPICA.BIN, 46,120,960 bytes).
+- Original unpack: 702 resources; 73 external LZSS resources decoded. Patcher and verify both report PASS; six ring sites read back as 72 and parent draw-record pools as `289/289/145` (12,716 / 12,716 / 6,380 bytes).
+- Repacked EPICA: 46,120,960 bytes; SHA-256 `b723cfe8f5dbac4d703c2f738c6bb936855ed136be88bc68d331d9b8200442d7`. The output reported changed resource ID `0` (Resource0).
+- The exact packaged tool's EPICA self-test passed all 73 known LZSS resources. Re-unpack recovered all 702 resources.
+- Clean-retail vs repacked-patched comparison: exactly one resource differs — Resource0, same size 147,336 bytes. Exactly 11 bytes changed at offsets `0x14A18`, `0x14A19`, `0x14AA4`, `0x14B64`, `0x1A420`, `0x1A421`, `0x1A4AC`, `0x1A56C`, `0x20B58`, `0x20BA8`, `0x20C80`. Resource1 and Resource482 are byte-identical. All other 700 resources are byte-identical.
+
+### Runtime acceptance remains open
+
+- This proves the 72 patch survives the EPICA pack/unpack pipeline and is isolated to Resource0 in the original Japanese container.
+- It does **not** prove that the translated game runs correctly or that graphics remain intact. The user must test the actual translated build for longer dialogue, normal renderer stability, and graphics integrity.
+- Keep this candidate on `test/resource0-72-poolfix`. Do not merge to `main`; the user-confirmed `64_POOLFIX` remains the accepted baseline until explicit runtime acceptance.
