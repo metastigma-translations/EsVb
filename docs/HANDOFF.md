@@ -11729,3 +11729,12 @@ A direct indexed byte check confirms command start `0x22D` / absolute decoded pa
 - The exact downloaded kit was applied to fresh original EPICA.BIN unpack. Patch and verify PASS, 73 known-LZSS self-tests PASS, repack and re-unpack PASS, all 702 resources recovered. Clean-retail comparison found exactly one changed payload: Resource0, exactly 11 bytes at `0x14A18, 0x14A19, 0x14AA4, 0x14B64, 0x1A420, 0x1A421, 0x1A4AC, 0x1A56C, 0x20B58, 0x20BA8, 0x20C80`. Resource1 and Resource482 unchanged.
 - Test kit ZIP check: 60 files, exactly two root BATs, no nested BAT, no game binaries and no Event120 references.
 - **Next gate: user runtime test of the actual Russian translated build** for dialogue length, renderer stability, and graphics integrity. Static/package round-trip is not game-runtime acceptance. Keep 72 separate; do not merge to main or alter the accepted 64 baseline without explicit user approval.
+
+
+## Final test artifact (2026-12-21)
+
+- Final package workflow run: `50828901795` (**PASS**); final artifact ID: `17449354415`.
+- Downloaded final archive: `EsVb_RU_FULL_BUILD_KIT_72_TEST.zip`, 262,739 bytes, SHA-256 `2d567dab5cd39cc5119e206f987dec8adc46950b9133251a722eef44c24045bb`.
+- Final archive audit: ZIP integrity PASS; 60 files; only `01_UNPACK_AND_DUMP.bat` and `02_BUILD_PATCH_REPACK.bat` at archive root; no nested BAT, no game binaries, no Event120 files/references. Final included patcher has `NEW_RING_WORD = 0x24040048` and `NEW_BACKING_COUNTS = (289, 289, 145)`.
+- Final Japanese/EPICA test workflow run `50828911841`: Windows Python 3.11 PASS; Ubuntu Python 3.11 PASS.
+- Validation-only draft PR #3 was closed without merging. Test branch remains available; `main` remains the accepted 64_POOLFIX baseline.
