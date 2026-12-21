@@ -1,5 +1,7 @@
 # Resource0 story-dialogue ring expansion — 96 packets (2026-12-20)
 
+> **REJECTED (2026-12-21):** the 4-ring atlas layout needs384 slots, while the uploader has at most378 physical slots from base X=960. The last six are out of range. See `docs/RESOURCE0_VRAM_ATLAS_SLOT_LIMIT_2026-12-21.md`; use the 94-slot geometry candidate, not this historical96 build.
+
 ## Runtime feedback that supersedes the 128-slot experiment
 
 The user tested the 128-slot build and reported that rendering broke and graphics were corrupted. This is a confirmed gameplay regression report. The specific cause has not been isolated, so the 128-slot result is rejected as a usable build regardless of its previous static allocation checks.

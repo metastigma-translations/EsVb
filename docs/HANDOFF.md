@@ -11671,3 +11671,15 @@ A direct indexed byte check confirms command start `0x22D` / absolute decoded pa
 - Path3 updater `0x8007DA6C` parses both `EAB0+24*index` and `EA80+24*index` in the same loop iteration, checking completion only after both. The `EA80/EA98` rings are explicitly attached to owner E9C0; EAB0 owner pointer is not yet resolved. Parent EA40 exists with owner+4=49, +6=4, +8=49, but proximity is not proof EAB0 uses it.
 - **Open blocker:** determine EAB0+4 owner pointer / whether EAB0 and EA80 share a glyph staging manager and whether their writes aggregate before EBDC reset. Do not choose final capacities or ship another candidate before this is proved.
 - Evidence: `docs/RESOURCE0_GLYPH_SCRATCH_OVERFLOW_2026-12-20.md` corrected with direct token-count table and path3 dual-descriptor update trace.
+
+
+## 2026-12-21 — Resource0 atlas VRAM boundary recalculated; 94-slot candidate replaces 96
+
+- Confirmed source geometry: owner initializer `0x80081EBC` sets atlas base X=960 VRAM words and Y=256 pixels. Allocator `0x8001FE88` assigns sequential child slot ranges from owner+0x16. Uploader `0x8001EBDC` maps each slot into18 rows per column; each column is3 VRAM words wide, each glyph row14 pixels.
+- PS1 VRAM width is1024 words. From X=960 only64 words remain; `floor(64/3)=21` columns, `21×18=378` physically addressable slots per owner.
+- First two Resource0 constructors each allocate four rings. C=96 needs384 slots: slots378–383 start at X=1023 with width3 and overrun the VRAM edge. C=128 needs512 slots; 134 exceed the limit. These capacities are rejected regardless of their correct44-byte RAM-pool arithmetic.
+- Uniform per-ring maximum under the four-ring owner is `floor(378/4)=94`. C94 uses376 slots (two spare). Path3's two rings use188.
+- Correct draw-record pools for C94: 377/377/189 records at44 bytes each; allocations16,588/16,588/8,316; total41,492 bytes. Ring immediate `0x2404005E`; backing caller args376/376/188.
+- Scratch-48 experiment retracted: `0x80081EBC` sets `owner+0x22=1`; `0x800201D4` calls `0x8001EBDC` after each glyph-producing parse chunk; uploader resets manager+8 to owner+0x3C. The84-byte source buffer is not required to hold an entire text line. Restore original9/9/5 owner+4 counts; the seven-instruction 48/48/48 edit is removed.
+- The corrected patcher accepts only fully matching known layouts (54,64,96,94,128), allows old96/128 to be downgraded to94, and checks that the target stays within the378-slot atlas bound.
+- Technical record: `docs/RESOURCE0_VRAM_ATLAS_SLOT_LIMIT_2026-12-21.md`. This is a geometry-bounded candidate; runtime graphics acceptance remains OPEN until tested in the game. Do not claim a gameplay fix from CI or EPICA round-trip alone.
