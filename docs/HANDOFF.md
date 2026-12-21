@@ -11749,3 +11749,12 @@ A direct indexed byte check confirms command start `0x22D` / absolute decoded pa
 - Existing CI artifact: `17449354415`, `EsVb_RU_FULL_BUILD_KIT_72_TEST.zip`, SHA-256 `2d567dab5cd39cc5119e206f987dec8adc46950b9133251a722eef44c24045bb`. Re-downloaded and audited: 60 files, exactly the two expected root BATs, no game binaries; patcher constants verified at 72 and 289/289/145.
 - Do not increase above 72 on this Resource0 layout. Test the same scene where 80 failed and continue into the following scene on 72.
 - Keep `main` unchanged at 64 unless the user explicitly directs promotion. PR #3 remains closed; PR #5 for 80 is to be closed without merging.
+
+
+## Final handoff update — Resource0 72 selected after 80 graphics regression (2026-12-21)
+
+- Current selected target: **72 slots**, branch `test/resource0-72-poolfix`, from the accepted 64 baseline. The 80 build is rejected because the user reports delayed graphics corruption which persists into the following scene. PR #5 is now closed without merge.
+- Exact 72 settings remain six ring words `0x24040048`, parent words `0x24020120 / 0x24020120 / 0x24020090`, and pools `289/289/145`. Do not increase above 72 on the current Resource0 design.
+- Final repackaged artifact: run `50851669282` PASS; artifact `17459112787`; SHA-256 `f0705f572b2c04bfc2a077be24c88494310cf9398db9010b039ddc6246ca80e2`. Archive: 60 files, two root BATs only, no game binaries; included technical note records the 80 regression and decision to stop at72.
+- The user previously tested 72 without a visible graphics break, but noted the difference from 64 was subtle. Test 72 through the scene where 80 failed and into the following scene; do not claim exhaustive graphics safety until that delayed-failure path is exercised.
+- `main` remains unchanged on user-confirmed 64 commit `0435e4d405da5ae61e887e1eae366ef68666226a`. Do not promote 72 to main unless explicitly instructed.
