@@ -79,7 +79,7 @@ No ring, atlas, font, or texture edits are to be copied into the accepted baseli
 ### CI and package
 
 - Japanese/EPICA test workflow run `50828036031`: **PASS** on `windows-latest / Python 3.11` and `ubuntu-latest / Python 3.11`. This workflow discovers and runs the EPICA test suite, including `test_resource0_text_ring.py`; both jobs completed successfully.
-- Package workflow run `50828016068`: **PASS**. Artifact ID `17449282743`, name `EsVb_RU_FULL_BUILD_KIT_72_TEST`, ZIP size 262,743 bytes, SHA-256 `32e305dc461c81fd40c95966ccdb10e95a048fafe76204155d9f1a31bf698f42`.
+- Package workflow run `50828645620`: **PASS**. It produced the separate `EsVb_RU_FULL_BUILD_KIT_72_TEST` artifact. The final artifact ID, ZIP size and SHA-256 are recorded in the branch handoff/status so the packaged document does not contain a self-referential archive checksum.
 - The downloaded ZIP passes `zipfile.testzip()`: 60 files, exactly the two root BAT files (`01_UNPACK_AND_DUMP.bat`, `02_BUILD_PATCH_REPACK.bat`), no nested BAT, no game binaries and no Event120 references. Packaged patcher has target `0x24040048` and pools `289/289/145`. Build report records path pools `289/289/145`.
 
 ### Original EPICA patch / repack round trip
