@@ -43,3 +43,15 @@ The patcher accepts only complete stock54 (pools 217/217/109), accepted64 (257/2
 Focused tests cover stock54→80, accepted64→80, idempotence, wrong pool/ring mixtures, unsupported96 state, call guards, and manifest path/count validation.
 
 **Runtime gate: OPEN.** In-game test must check story lines around and above 64 packets, next-message progression, graphics, and general rendering in the same scenes. Inspected Russian seed maxima include records above 80 packets, so this capacity may still truncate the longest lines. Do not describe 80 as a complete dialogue fix or graphics-safe until the user confirms it in-game.
+
+
+## Final package and original-EPICA validation (2026-12-21)
+
+- CI Japanese/EPICA test workflow run `50845106074`: **PASS** on Ubuntu and Windows, Python 3.11. The Resource0 unit tests ran as part of the EPICA test discovery; the existing LZSS, Japanese dialogue dump, 66-letter CP932 and nested insertion checks also passed.
+- CI packaging workflow run `50845105832`: **PASS**. Artifact ID `17456642203`, name `EsVb_RU_FULL_BUILD_KIT_80_TEST`, size 261,217 bytes, SHA-256 `b2284d083998ae63ccde5333030976bfa042993fb1131be48f5cc099d96cf391`.
+- Downloaded package audit: ZIP integrity PASS; 60 files; exactly `01_UNPACK_AND_DUMP.bat` and `02_BUILD_PATCH_REPACK.bat` at archive root; no nested BAT, no EPICA/EXE binaries, and the 80-slot note and patcher are included. Packaged patcher has target word `0x24040050` and pools `321/321/161`.
+- The exact patcher extracted from that CI artifact was run against a fresh original Japanese EPICA unpack. Patch+verify PASS for six 80-slot rings and pools 321/321/161. Original container selftest passed (73 known LZSS presets); pack/selftest/unpack recovered all 702 resources, including 73 external and 192 internal LZSS decodes.
+- A fresh clean retail unpack compared against the repacked/unpacked result: exactly one payload differs, Resource0 (`resources/0000.bin`, 147,336 bytes). Resource1, all graphics/TIM resources and all remaining payloads are byte-identical to clean retail. Patched Resource0 SHA-256: `c85ccb9d591f1b5ae64a71fab6449c44ecb13f0dd55fc478fa6cafb8af612bc8`.
+- Repacked EPICA: 46,120,960 bytes; SHA-256 `a3ef363f8a60abe0259d6b7b1a1aa48d3e40ce2e146c016b2b8c9c670d9c4c05`.
+- Exact transition check: original retail was unpacked and patched with the exact accepted 64 kit patcher, then with the exact 80 patcher from the CI artifact. The resulting EPICA is byte-identical to direct retail54→80 output (same SHA-256 above).
+- **Runtime gate remains OPEN.** CI and byte comparison validate the Resource0-only patch and pack pipeline, not in-game rendering. Test graphics and story dialogue in-game before accepting this branch. Seed lines above 80 packets may still be truncated.

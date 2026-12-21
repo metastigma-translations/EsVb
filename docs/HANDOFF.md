@@ -11722,3 +11722,13 @@ A direct indexed byte check confirms command start `0x22D` / absolute decoded pa
 - **Runtime gate OPEN:** atlas geometry supports80, but the larger backing arrays still need actual in-game confirmation. Story records above80 packets may still truncate. Do not merge this experiment into main or describe it as accepted until the user verifies graphics and dialogue.
 - Engineering note: docs/RESOURCE0_DIALOGUE_RING_80_TEST_FROM_64_2026-12-21.md.
 
+
+
+## 2026-12-21 — Resource0 80 test package and retail round-trip verified
+
+- CI test run `50845106074`: **PASS** on Ubuntu and Windows, Python 3.11. Resource0 tests and the existing EPICA/Japanese text pipeline checks passed.
+- CI package run `50845105832`: **PASS**; artifact `17456642203`, `EsVb_RU_FULL_BUILD_KIT_80_TEST.zip`, 261,217 bytes, SHA-256 `b2284d083998ae63ccde5333030976bfa042993fb1131be48f5cc099d96cf391`.
+- Exact CI package audit: ZIP test PASS, 60 files, exactly the two supported root BAT entry points, no nested BAT or game binaries. Exact packaged patcher verified on a fresh retail unpack and full 702-resource EPICA round-trip.
+- Decoded payload comparison against a separate clean retail unpack: **only Resource0 changed**; all 701 other resource payloads remained byte-identical, including graphics/TIM and Resource1. Patched Resource0 SHA-256 `c85ccb9d591f1b5ae64a71fab6449c44ecb13f0dd55fc478fa6cafb8af612bc8`.
+- Repacked EPICA SHA-256 `a3ef363f8a60abe0259d6b7b1a1aa48d3e40ce2e146c016b2b8c9c670d9c4c05`. The exact 64 patcher→80 patcher chain produces a byte-identical container to direct retail54→80.
+- These are static/round-trip results, not gameplay confirmation. Graphics and dialogue runtime acceptance remain OPEN. Branch `test/resource0-80-from-64`, draft PR #5; main remains at `0435e4d405da5ae61e887e1eae366ef68666226a`.
