@@ -7442,3 +7442,14 @@ Build a standalone Windows x64 diagnostic executable against the exact SDL 3.4.1
 - Resource0 SHA-256: retail d75fcaa72eba7ebed44565663aa4dc2a41d7d35ea65f911b080a81330a3a0424; patched e13dea80787659161f4ca0f61314d930c1a93fdab77fb6eec16bccf04961a983.
 - Resource1 and Resource482 are byte-identical across the two decoded trees. By construction this Resource0 patch does not touch TIM/P0/P1/P2 resources, the font BMP, metrics, EXE, or translation text.
 - This validates the artifact's Resource0-only container scope, not runtime rendering. The 94-slot target is still a geometry-bounded gameplay candidate and requires the user's in-game graphics/dialogue test.
+
+
+## 2026-12-21 — Restore user-confirmed Resource0 64_POOLFIX as the only normal build
+
+- **User runtime confirmation:** the user explicitly reports that `EsVb_RU_FULL_BUILD_KIT_64_POOLFIX.zip` works. This is now the controlling known-good reference for Resource0 story dialogue. Do not replace it with a new capacity/atlas design.
+- Exact archived Actions artifact: run `50639017161`, artifact `17371486402`, name `EsVb_RU_FULL_BUILD_KIT_64_POOLFIX`. ZIP size 261,144 bytes; SHA-256 `df97eed6fd64b4f53ff0e453a350a05c0cf4f233a0c155afbae531e04592bf05`.
+- Restored the exact four source files from commit `394962382a484f6e87df75213db1faef99619d15`: Resource0 patcher, its tests, `workflow_two_bat.py`, and the package workflow. Restore commit: `4005b11fff2003c252097e596a01c6ee4a019f2e`.
+- The restored patcher writes six 64-slot ring values and the matching 44-byte pools `257/257/129`; the normal two-BAT build does not alter Resource1/Event120.
+- The 96-, 94- and 128-slot variants are rejected for use. The 48/48/48 glyph-staging experiment is withdrawn. Do not continue atlas-layout or scratch-capacity experiments in the normal build path.
+- Keep this exact package/source combination as the baseline. Any future investigation must be separate, opt-in and must never overwrite this working kit.
+- Exact archive audit: ZIP integrity PASS; 60 files; only the two expected root BATs; no nested BAT. The packaged patcher contains `NEW_RING_WORD = 0x24040040` and `NEW_BACKING_COUNTS = (257, 257, 129)`.
