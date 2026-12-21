@@ -11708,3 +11708,14 @@ A direct indexed byte check confirms command start `0x22D` / absolute decoded pa
 - The 96-, 94- and 128-slot variants are rejected for use. The 48/48/48 glyph-staging experiment is withdrawn. Do not continue atlas-layout or scratch-capacity experiments in the normal build path.
 - Keep this exact package/source combination as the baseline. Any future investigation must be separate, opt-in and must never overwrite this working kit.
 - Exact archive audit: ZIP integrity PASS; 60 files; only the two expected root BATs; no nested BAT. The packaged patcher contains `NEW_RING_WORD = 0x24040040` and `NEW_BACKING_COUNTS = (257, 257, 129)`.
+
+
+## 2026-12-21 — 96-from-64 test candidate checkpoint
+
+- Branch `test/resource0-96-from-64` created directly from known-good `main` commit `0435e4d405da5ae61e887e1eae366ef68666226a`. Do not base this test on the 72 branch. Do not modify or merge into `main` without explicit runtime acceptance.
+- Target Resource0 ring word: `0x24040060` at the six established sites. Matching pool words: `0x24020180 / 0x24020180 / 0x240200C0`; parent counts `385/385/193`; bytes `16,940 / 16,940 / 8,492`, total `42,372`. The increase over 64_POOLFIX is `14,080` bytes.
+- Branch patcher recognizes only coherent stock54, accepted64, target96 layouts; transforms either 54 or 64 to 96; verify requires 96. Unit tests cover 54→96, 64→96, idempotency, exact byte set, call guards and partial-state rejection.
+- Important warning: current static atlas geometry supports 378 slots for the four-ring owner; 96×4=384 exceeds this by six. Previous 96 runtime build also had reported graphics corruption. This candidate follows the user's requested test, but is not a safe/accepted build. Do not silently relocate or modify the atlas in this task.
+- Next concrete actions: trigger CI via draft PR with base main; check Windows/Ubuntu unit tests; inspect separate package (two root BATs only); apply packaged patcher to a fresh retail EPICA unpack, repack/self-test/unpack and compare all 702 resources; only then hand over 96_TEST for in-game test with explicit graphics rollback warning.
+- Strict no-touch list: Resource1/Event120, EXE outside the documented Resource0 words, scratch/staging capacities, TIM/P0/P1/P2, atlas assets, font BMP/metrics and translation records.
+- Full scope/risk record: `docs/RESOURCE0_DIALOGUE_RING_96_TEST_FROM_64_2026-12-21.md`.
