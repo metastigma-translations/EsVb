@@ -7496,3 +7496,10 @@ Build a standalone Windows x64 diagnostic executable against the exact SDL 3.4.1
 - Existing validated artifact: `EsVb_RU_FULL_BUILD_KIT_72_TEST.zip`, artifact `17449354415`, SHA-256 `2d567dab5cd39cc5119e206f987dec8adc46950b9133251a722eef44c24045bb`. The archive was re-downloaded and independently checked: ZIP integrity PASS, 60 files, exactly the two expected root BATs, no game binaries; included patcher has target 72 and pools 289/289/145.
 - Runtime gate for delayed corruption: test the 72 build at the scene where 80 failed and continue into the following scene. Main remains the accepted 64 baseline until explicit promotion.
 - Engineering note: `docs/RESOURCE0_DIALOGUE_RING_72_TEST_2026-12-21.md`.
+
+
+## Final 72 package after user decision (2026-12-21)
+
+- Package workflow run `50851669282`: **PASS**; artifact `17459112787`, `EsVb_RU_FULL_BUILD_KIT_72_TEST.zip`, 263,385 bytes, SHA-256 `f0705f572b2c04bfc2a077be24c88494310cf9398db9010b039ddc6246ca80e2`.
+- Downloaded final archive audit: ZIP integrity PASS; 60 files; exactly the two expected root BAT entry points; no nested BAT and no game binaries. The packaged note records the user's selection of 72 after the delayed 80 graphics regression. The included patcher contains `NEW_RING_WORD = 0x24040048` and `NEW_BACKING_COUNTS = (289, 289, 145)`.
+- 80 PR #5 is closed without merge after the user's runtime report. 72 remains isolated on `test/resource0-72-poolfix`; `main` remains unchanged at 64 SHA `0435e4d405da5ae61e887e1eae366ef68666226a`.
