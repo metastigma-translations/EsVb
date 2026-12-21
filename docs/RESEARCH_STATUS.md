@@ -7465,3 +7465,15 @@ Build a standalone Windows x64 diagnostic executable against the exact SDL 3.4.1
 - Scope is Resource0 plus branch-local patcher/tests/build report/package metadata. No Resource1/Event120, EXE, scratch/staging, TIM, graphics assets, font, metrics or translation changes.
 - Next: CI on Windows/Ubuntu, separate 96_TEST package audit, fresh original EPICA patch/repack/unpack byte comparison. Runtime acceptance remains open and requires the user's test; rollback immediately to 64 on graphics corruption.
 - Engineering note: `docs/RESOURCE0_DIALOGUE_RING_96_TEST_FROM_64_2026-12-21.md`.
+
+
+## 2026-12-21 — Resource0 96_TEST from 64: CI, package and original EPICA checks PASS
+
+- CI for final PR head `dd8ee9c4beb52eec56acd932fb2c46f0acc26dd0`: Japanese/EPICA workflow run `50833501427` PASS on Windows and Ubuntu, Python 3.11; package workflow run `50833501433` PASS.
+- Final artifact ID `17449704941`, `EsVb_RU_FULL_BUILD_KIT_96_TEST.zip`, 261,787 bytes, SHA-256 `8b4dbf538b50f50d9bf9880c1d081678254059c080fccefe7d5c0f346a5d2fbe`. ZIP integrity PASS: 60 files, exactly the two root BATs, no nested BAT, no game binaries.
+- Final package patcher SHA-256 `93126db8d1349d10ef04f51aede87b38a5c1d72598ee4931b807e0c591ef141e`; its packed EPICA tool matches the locally validated tool byte-for-byte.
+- Exact package patcher applied to a fresh retail Japanese EPICA unpack: 702 resources; 73 external LZSS decoded; patch+verify PASS; pools `385/385/193` (16,940/16,940/8,492 bytes). Repack/selftest/re-unpack PASS; all 73 known LZSS self-tests pass; 702 resources recovered.
+- Clean-retail vs repacked output comparison: only Resource0 changed, exactly 11 bytes at offsets `0x14A18, 0x14A19, 0x14AA4, 0x14B64, 0x1A420, 0x1A421, 0x1A4AC, 0x1A56C, 0x20B58, 0x20BA8, 0x20C80`. Resource1 and Resource482 are byte-identical; the other 700 resources are unchanged. Repacked EPICA SHA-256 `d70664331e42c96bfc3e0ce441c75644e4a8b9c59335e619f8486118e328cb25`.
+- Explicit transition check: applied accepted 64 patcher first, then 96_TEST patcher. Both patch/verify stages PASS; final Resource0 SHA `443a719ab299097cc7cd9c83d890e840b390e59c70ae5892cb6e6cbd3e30de0c`, identical to direct retail54→96. The 64→96 repacked EPICA is byte-identical to the direct retail→96 output.
+- Validation PR #4 was closed without merging. Test branch `test/resource0-96-from-64` remains isolated; accepted `main` 64_POOLFIX remains unchanged.
+- Runtime gate remains OPEN and high-risk: four 96-slot rings reserve384 atlas slots against378 documented physical slots (six beyond the edge). Prior96 graphics corruption is on record. The current candidate is a user-requested test only, not a graphics-safe release. If graphics corruption appears, revert immediately to64.
