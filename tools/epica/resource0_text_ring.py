@@ -29,20 +29,23 @@ RING_CAPACITY_OFFSETS = (
 )
 
 # owner+8 = caller argument + 1 in Resource0 helper 0x80081EBC.
-# Paths 1/2: 4 rings * 54 + 1 = 217; 4 * 64 + 1 = 257.
-# Path 3:    2 rings * 54 + 1 = 109; 2 * 64 + 1 = 129.
+# Paths 1/2: 4 rings * 54 + 1 = 217; 4 * 64 + 1 = 257; 4 * 72 + 1 = 289.
+# Path 3:    2 rings * 54 + 1 = 109; 2 * 64 + 1 = 129; 2 * 72 + 1 = 145.
 BACKING_CAPACITY_OFFSETS = (
     0x14A18,  # VA 0x800807D0: argument 216 -> parent count 257
     0x1A420,  # VA 0x800861D8: argument 216 -> parent count 257
     0x20B58,  # VA 0x8008C910: argument 108 -> parent count 129
 )
-OLD_BACKING_WORDS = (0x240200D8, 0x240200D8, 0x2402006C)
-NEW_BACKING_WORDS = (0x24020100, 0x24020100, 0x24020080)
-OLD_BACKING_COUNTS = (217, 217, 109)
-NEW_BACKING_COUNTS = (257, 257, 129)
+RETAIL_BACKING_WORDS = (0x240200D8, 0x240200D8, 0x2402006C)
+POOL64_BACKING_WORDS = (0x24020100, 0x24020100, 0x24020080)
+NEW_BACKING_WORDS = (0x24020120, 0x24020120, 0x24020090)
+RETAIL_BACKING_COUNTS = (217, 217, 109)
+POOL64_BACKING_COUNTS = (257, 257, 129)
+NEW_BACKING_COUNTS = (289, 289, 145)
 
-OLD_RING_WORD = 0x24040036
-NEW_RING_WORD = 0x24040040
+RETAIL_RING_WORD = 0x24040036
+POOL64_RING_WORD = 0x24040040
+NEW_RING_WORD = 0x24040048
 
 CALL_GUARDS = {
     0x14A20: 0x0C0207AF,  # VA 0x800807D8 -> 0x80081EBC, path 1 parent
@@ -105,12 +108,13 @@ def inspect_resource0(data: bytes, *, require_patched: bool) -> dict[str, Any]:
 
     ring_words = tuple(_read_word(data, offset) for offset in RING_CAPACITY_OFFSETS)
     backing_words = tuple(_read_word(data, offset) for offset in BACKING_CAPACITY_OFFSETS)
-    old_state = all(word == OLD_RING_WORD for word in ring_words) and backing_words == OLD_BACKING_WORDS
+    retail_state = all(word == RETAIL_RING_WORD for word in ring_words) and backing_words == RETAIL_BACKING_WORDS
+    pool64_state = all(word == POOL64_RING_WORD for word in ring_words) and backing_words == POOL64_BACKING_WORDS
     new_state = all(word == NEW_RING_WORD for word in ring_words) and backing_words == NEW_BACKING_WORDS
 
     if require_patched and not new_state:
-        raise ValueError("Resource0 patch absent/inconsistent: expected six 64-slot rings and pools 257/257/129")
-    if not require_patched and not (old_state or new_state):
+        raise ValueError("Resource0 patch absent/inconsistent: expected six 72-slot rings and pools 289/289/145")
+    if not require_patched and not (retail_state or pool64_state or new_state):
         raise ValueError(
             "Resource0 ring/backing sites mixed or unknown; refusing partial state. "
             f"Ring words={[hex(x) for x in ring_words]}, backing={[hex(x) for x in backing_words]}"
@@ -119,8 +123,8 @@ def inspect_resource0(data: bytes, *, require_patched: bool) -> dict[str, Any]:
         "patched": new_state,
         "ring_words": ring_words,
         "backing_words": backing_words,
-        "ring_capacity": 64 if new_state else 54,
-        "backing_counts": NEW_BACKING_COUNTS if new_state else OLD_BACKING_COUNTS,
+        "ring_capacity": 72 if new_state else (64 if pool64_state else 54),
+        "backing_counts": NEW_BACKING_COUNTS if new_state else (POOL64_BACKING_COUNTS if pool64_state else RETAIL_BACKING_COUNTS),
     }
 
 
@@ -138,12 +142,13 @@ def patch_workdir(workdir: Path) -> dict[str, Any]:
             struct.pack_into("<I", patched, offset, word)
 
         changed_bytes = [i for i, (before, after) in enumerate(zip(original, patched)) if before != after]
-        expected_bytes = sorted((
-            *RING_CAPACITY_OFFSETS,
-            BACKING_CAPACITY_OFFSETS[0], BACKING_CAPACITY_OFFSETS[0] + 1,
-            BACKING_CAPACITY_OFFSETS[1], BACKING_CAPACITY_OFFSETS[1] + 1,
-            BACKING_CAPACITY_OFFSETS[2],
-        ))
+        allowed_word_offsets = (*RING_CAPACITY_OFFSETS, *BACKING_CAPACITY_OFFSETS)
+        expected_bytes = sorted(
+            offset + byte_index
+            for offset in allowed_word_offsets
+            for byte_index in range(4)
+            if original[offset + byte_index] != patched[offset + byte_index]
+        )
         if changed_bytes != expected_bytes:
             raise RuntimeError(f"Unexpected Resource0 patch footprint: {changed_bytes}; expected {expected_bytes}")
 
@@ -161,11 +166,11 @@ def patch_workdir(workdir: Path) -> dict[str, Any]:
         "status": "PASS",
         "changed": changed,
         "resource_id": RESOURCE_ID,
-        "ring_capacity": 64,
+        "ring_capacity": 72,
         "ring_instances_per_constructor": [4, 4, 2],
         "ring_sites": [f"{offset:#x}" for offset in RING_CAPACITY_OFFSETS],
         "backing_capacity_sites": [f"{offset:#x}" for offset in BACKING_CAPACITY_OFFSETS],
-        "old_backing_draw_records": list(OLD_BACKING_COUNTS),
+        "source_backing_draw_records": list(state["backing_counts"]),
         "new_backing_draw_records": list(NEW_BACKING_COUNTS),
         "backing_record_bytes": 44,
         "backing_allocation_bytes": [count * 44 for count in NEW_BACKING_COUNTS],
