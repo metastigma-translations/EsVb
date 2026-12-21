@@ -7465,3 +7465,13 @@ Build a standalone Windows x64 diagnostic executable against the exact SDL 3.4.1
 - Scope: Resource0 instructions and corresponding pool/report/test/package metadata only. No Resource1/Event120, scratch/staging counts, EXE, TIM, graphics, font BMP, metrics or translation edits.
 - **Open:** CI and package artifact have not yet been verified; in-game dialogue, general rendering and graphics integrity have not been tested. Do not treat 72 as accepted or copy it to main without runtime confirmation.
 - Engineering note: `docs/RESOURCE0_DIALOGUE_RING_72_TEST_2026-12-21.md`.
+
+
+## 2026-12-21 — Resource0 72 test package and original EPICA round-trip PASS
+
+- Isolated candidate on `test/resource0-72-poolfix`, based on accepted main 64_POOLFIX. Main was not modified.
+- CI: Japanese/EPICA workflow run `50828036031` PASS on Windows and Ubuntu, Python 3.11. The Resource0 patcher tests are included in EPICA test discovery. Package workflow run `50828016068` PASS.
+- Test kit artifact `17448979703`, `EsVb_RU_FULL_BUILD_KIT_72_TEST.zip`, 261,722 bytes, SHA-256 `8be1d09547cd3b6d2e7227f6396ae55747edaed4ef7832c8162c8e3de34088c1`; 60 files, exactly two root BAT files, no nested BAT or game binaries, no Event120 references.
+- Exact packaged patcher was run against a fresh original Japanese EPICA unpack. Patch+verify PASS. Repacked EPICA SHA-256 `b723cfe8f5dbac4d703c2f738c6bb936855ed136be88bc68d331d9b8200442d7`; all 73 known LZSS resource self-tests PASS; re-unpack recovered 702 resources.
+- Full payload comparison: only Resource0 differs from clean retail; same 147,336-byte size, exactly 11 changed bytes at the six ring sites and three backing-count sites. Resource1, Resource482 and the other 700 resources are byte-identical.
+- Runtime remains Open: no in-game test of the actual translated build yet. 72 is a test candidate only; accepted main remains 64_POOLFIX. Do not merge without user's runtime confirmation.
