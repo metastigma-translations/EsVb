@@ -11732,3 +11732,12 @@ A direct indexed byte check confirms command start `0x22D` / absolute decoded pa
 - Decoded payload comparison against a separate clean retail unpack: **only Resource0 changed**; all 701 other resource payloads remained byte-identical, including graphics/TIM and Resource1. Patched Resource0 SHA-256 `c85ccb9d591f1b5ae64a71fab6449c44ecb13f0dd55fc478fa6cafb8af612bc8`.
 - Repacked EPICA SHA-256 `a3ef363f8a60abe0259d6b7b1a1aa48d3e40ce2e146c016b2b8c9c670d9c4c05`. The exact 64 patcher→80 patcher chain produces a byte-identical container to direct retail54→80.
 - These are static/round-trip results, not gameplay confirmation. Graphics and dialogue runtime acceptance remain OPEN. Branch `test/resource0-80-from-64`, draft PR #5; main remains at `0435e4d405da5ae61e887e1eae366ef68666226a`.
+
+
+## 2026-12-21 — 80-slot candidate rejected after delayed graphics corruption
+
+- **Confirmed user runtime report:** the 80-slot build corrupts graphics at a particular point; the corruption remains in the next scene. This is a persistent delayed rendering/graphics regression, not a clean runtime result.
+- Reject the 80-slot package for use. Its successful CI, Resource0-only byte diff and EPICA round-trip do not override the game-runtime result.
+- User selected 72 as the stopping point. Use the existing `test/resource0-72-poolfix` branch, based directly on accepted 64 commit `0435e4d405da5ae61e887e1eae366ef68666226a`; settings `0x24040048` and pools `289/289/145`.
+- Do not increase above 72 under the current Resource0 design. Validate the selected 72 build across the failure scene and the following scene because the 80 regression is delayed and persistent.
+- PR #5 for 80 is closed without merge. `main` remains unchanged at `0435e4d405da5ae61e887e1eae366ef68666226a`.

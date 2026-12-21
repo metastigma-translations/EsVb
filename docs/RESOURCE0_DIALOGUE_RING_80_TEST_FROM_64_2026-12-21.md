@@ -1,3 +1,5 @@
+> **REJECTED AFTER IN-GAME TEST (2026-12-21).** The user reports delayed graphics corruption in the 80-slot build; it appears at a particular point and persists into the following scene. Do not use this package. The selected fallback is the previously tested 72-slot variant on branch `test/resource0-72-poolfix`.
+
 # Resource0 80-slot test derived from the accepted 64 layout (2026-12-21)
 
 ## Status and scope
@@ -55,3 +57,8 @@ Focused tests cover stock54→80, accepted64→80, idempotence, wrong pool/ring 
 - Repacked EPICA: 46,120,960 bytes; SHA-256 `a3ef363f8a60abe0259d6b7b1a1aa48d3e40ce2e146c016b2b8c9c670d9c4c05`.
 - Exact transition check: original retail was unpacked and patched with the exact accepted 64 kit patcher, then with the exact 80 patcher from the CI artifact. The resulting EPICA is byte-identical to direct retail54→80 output (same SHA-256 above).
 - **Runtime gate remains OPEN.** CI and byte comparison validate the Resource0-only patch and pack pipeline, not in-game rendering. Test graphics and story dialogue in-game before accepting this branch. Seed lines above 80 packets may still be truncated.
+
+
+## Runtime rejection update (2026-12-21)
+
+The user subsequently tested this 80-slot package and reports delayed graphics corruption at a particular point which persists into the next scene. This overrides the previous static package/round-trip PASS. **80 is rejected; do not test or use this as the selected build.** The user selected the existing 72-slot branch `test/resource0-72-poolfix` as the stopping point. See the 72 technical note for the selected settings.
