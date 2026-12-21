@@ -7453,3 +7453,15 @@ Build a standalone Windows x64 diagnostic executable against the exact SDL 3.4.1
 - The 96-, 94- and 128-slot variants are rejected for use. The 48/48/48 glyph-staging experiment is withdrawn. Do not continue atlas-layout or scratch-capacity experiments in the normal build path.
 - Keep this exact package/source combination as the baseline. Any future investigation must be separate, opt-in and must never overwrite this working kit.
 - Exact archive audit: ZIP integrity PASS; 60 files; only the two expected root BATs; no nested BAT. The packaged patcher contains `NEW_RING_WORD = 0x24040040` and `NEW_BACKING_COUNTS = (257, 257, 129)`.
+
+
+## 2026-12-21 — Separate Resource0 72-slot test candidate (based on accepted 64)
+
+- **Baseline preserved:** branch `main` remains at the user-confirmed `64_POOLFIX`. No changes were made to `main`; the experiment is isolated on `test/resource0-72-poolfix`, created from main HEAD `0435e4d405da5ae61e887e1eae366ef68666226a`.
+- **Target:** six Resource0 rings increase from 64 to 72. The first two constructor paths have four rings each; path 3 has two. Matching 44-byte draw-record backing counts are `289/289/145` (parent reservation + 1), with allocated bytes `12,716 / 12,716 / 6,380`, total `31,812` bytes.
+- **Delta from 64:** pools `257/257/129` → `289/289/145`; aggregate backing allocation rises from 28,292 to 31,812 bytes (+3,520 bytes).
+- **Static geometry:** four 72-slot rings occupy 288 slots per owner, below the previously documented 378-slot physical atlas boundary. This does not establish runtime graphics safety.
+- Patcher recognizes consistent retail 54, accepted 64, and target 72 layouts; it normalizes 54 or 64 to 72, rejects mixed/unknown layouts, and verify requires 72. Tests cover 54→72 and 64→72, exact changed-byte footprint and idempotence.
+- Scope: Resource0 instructions and corresponding pool/report/test/package metadata only. No Resource1/Event120, scratch/staging counts, EXE, TIM, graphics, font BMP, metrics or translation edits.
+- **Open:** CI and package artifact have not yet been verified; in-game dialogue, general rendering and graphics integrity have not been tested. Do not treat 72 as accepted or copy it to main without runtime confirmation.
+- Engineering note: `docs/RESOURCE0_DIALOGUE_RING_72_TEST_2026-12-21.md`.
