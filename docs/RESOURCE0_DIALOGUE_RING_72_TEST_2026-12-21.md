@@ -95,3 +95,13 @@ No ring, atlas, font, or texture edits are to be copied into the accepted baseli
 - This proves the 72 patch survives the EPICA pack/unpack pipeline and is isolated to Resource0 in the original Japanese container.
 - It does **not** prove that the translated game runs correctly or that graphics remain intact. The user must test the actual translated build for longer dialogue, normal renderer stability, and graphics integrity.
 - Keep this candidate on `test/resource0-72-poolfix`. Do not merge to `main`; the user-confirmed `64_POOLFIX` remains the accepted baseline until explicit runtime acceptance.
+
+
+## User decision after 80-slot delayed graphics regression (2026-12-21)
+
+- **Confirmed user runtime report on 80:** graphics become corrupted at a particular point; corruption remains visible after transition into the following scene. This is a delayed/persistent graphics regression, so the 80-slot candidate is rejected even though its static EPICA checks passed.
+- **User-selected target:** stop capacity expansion at **72 slots**, using this branch's exact 72 configuration derived from the accepted 64 baseline. The user had previously tested 72 and reported no visible graphics break at that point, although the visual difference from 64 was difficult to distinguish. Treat that as a positive but limited runtime observation, not proof for every scene.
+- 72 configuration stays: six ring words `0x24040048`; parent words `0x24020120 / 0x24020120 / 0x24020090`; resulting owner+8 counts `289/289/145`.
+- 72 requires 288 atlas slots per four-ring owner, leaving 90 below the documented 378-slot geometry. Its record arrays allocate 31,812 bytes total, +3,520 bytes over 64 and 3,520 bytes below 80.
+- Do not increase above 72 on the current Resource0 design. Keep this branch isolated from `main` unless the user separately directs promotion. Keep the 80 branch and its runtime regression documented as rejected history.
+- **Runtime status:** 72 is the selected working target based on the user's prior graphics observation and current instruction. Because 80's failure was delayed and persisted across a scene boundary, the next validation of 72 should include the same scene transition and subsequent scene, not only the moment of initial dialogue rendering.
