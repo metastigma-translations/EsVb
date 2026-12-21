@@ -1,3 +1,4 @@
+> **REJECTED — DO NOT USE.** The 96-slot experiment did not fix the user's glyph-loss problem and the user reports graphics corruption. The selected known-good baseline is `EsVb_RU_FULL_BUILD_KIT_64_POOLFIX.zip`.
 # Resource0 story-dialogue ring expansion — 96 packets (2026-12-20)
 
 > **REJECTED (2026-12-21):** the 4-ring atlas layout needs384 slots, while the uploader has at most378 physical slots from base X=960. The last six are out of range. See `docs/RESOURCE0_VRAM_ATLAS_SLOT_LIMIT_2026-12-21.md`; use the 94-slot geometry candidate, not this historical96 build.

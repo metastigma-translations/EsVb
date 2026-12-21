@@ -1,3 +1,4 @@
+> **RETRACTED — DO NOT APPLY.** The 48/48/48 scratch-buffer experiment was incorrect and is not part of the selected build. Restore and keep the original owner configuration; use the user-confirmed `64_POOLFIX`.
 > **RETRACTED PATCH HYPOTHESIS (2026-12-21).** The earlier 48/48/48 change was unnecessary. The renderer flushes the temporary glyph source after each bounded Resource0 parser chunk because `owner+0x22=1`; see `docs/RESOURCE0_VRAM_ATLAS_SLOT_LIMIT_2026-12-21.md`. Keep the original9/9/5 source-tile counts. The remaining text below is retained as historical analysis and includes estimates that have since been corrected.
 
 # Resource0 glyph-staging buffer capacity audit — 2026-12-20

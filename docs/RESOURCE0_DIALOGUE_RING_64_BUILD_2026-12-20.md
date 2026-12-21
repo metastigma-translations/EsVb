@@ -1,3 +1,4 @@
+> **USER-CONFIRMED WORKING BASELINE (2026-12-21).** The user explicitly confirms that `EsVb_RU_FULL_BUILD_KIT_64_POOLFIX.zip` works. Keep six 64-slot rings and matching pools `257/257/129` in the normal build. This is the selected Resource0 implementation.
 # Resource0 dialogue glyph-ring and backing-pool fix (2026-12-20)
 
 ## Why the first Resource0 patch froze the game

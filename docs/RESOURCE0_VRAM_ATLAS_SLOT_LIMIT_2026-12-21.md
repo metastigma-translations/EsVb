@@ -1,3 +1,4 @@
+> **HISTORICAL / NOT THE SELECTED FIX.** The 94-slot geometric calculation was another unneeded detour and is not part of the working build. The user-confirmed `64_POOLFIX` remains the only accepted Resource0 baseline. Do not apply 94 based on this document.
 # Resource0 text atlas VRAM slot limit — 2026-12-21
 
 ## Confirmed uploader coordinate formula
