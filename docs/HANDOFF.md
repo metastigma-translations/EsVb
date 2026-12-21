@@ -11719,3 +11719,14 @@ A direct indexed byte check confirms command start `0x22D` / absolute decoded pa
 - Next concrete actions: trigger CI via draft PR with base main; check Windows/Ubuntu unit tests; inspect separate package (two root BATs only); apply packaged patcher to a fresh retail EPICA unpack, repack/self-test/unpack and compare all 702 resources; only then hand over 96_TEST for in-game test with explicit graphics rollback warning.
 - Strict no-touch list: Resource1/Event120, EXE outside the documented Resource0 words, scratch/staging capacities, TIM/P0/P1/P2, atlas assets, font BMP/metrics and translation records.
 - Full scope/risk record: `docs/RESOURCE0_DIALOGUE_RING_96_TEST_FROM_64_2026-12-21.md`.
+
+
+## 2026-12-21 — Final Resource0 96_TEST validation checkpoint
+
+- Candidate lives on `test/resource0-96-from-64`, created directly from accepted `main` 64_POOLFIX. Do not merge. Draft validation PR #4 was closed without merging.
+- Final CI on PR head `dd8ee9c4beb52eec56acd932fb2c46f0acc26dd0`: Japanese/EPICA workflow `50833501427` PASS on Windows and Ubuntu, Python3.11; package workflow `50833501433` PASS.
+- Final test archive: artifact `17449704941`, `EsVb_RU_FULL_BUILD_KIT_96_TEST.zip`, 261,787 bytes, SHA-256 `8b4dbf538b50f50d9bf9880c1d081678254059c080fccefe7d5c0f346a5d2fbe`; ZIP integrity PASS,60 files, exactly two root BAT files, no nested BAT or game binaries.
+- Fresh original EPICA run with exact packaged code: patch+verify PASS, 96 rings and pools385/385/193; repack/self-test/re-unpack PASS; 702 resources recovered; 73 known LZSS tests PASS. Full resource payload comparison: only Resource0 changes, 11 expected bytes; Resource1/482 and other700 resources unchanged. EPICA SHA `d70664331e42c96bfc3e0ce441c75644e4a8b9c59335e619f8486118e328cb25`.
+- Direct baseline-chain check: ran accepted64 patcher first then 96 patcher. Both verify. Final Resource0 SHA `443a719ab299097cc7cd9c83d890e840b390e59c70ae5892cb6e6cbd3e30de0c`; chained EPICA is byte-identical to retail54→96 output.
+- **Do not omit the known risk on handoff:** four 96 rings reserve384 slots while only378 are physically addressable; six slots are outside the documented VRAM edge. Historical96 runtime graphics corruption was reported previously. This user-requested candidate remains experimental. User must test the actual translated game and revert to64 immediately if any graphics corruption appears.
+- Accepted main baseline remains 64; next action is only user runtime comparison of 96_TEST against 64, not further increase or atlas changes without separate analysis.
