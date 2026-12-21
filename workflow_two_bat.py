@@ -521,7 +521,7 @@ def build() -> None:
                 ],
                 "backing_draw_records_by_path": {
                     "path_1": {"original": 217, "built": 289},
-                    "path_2": {"original": 217, "built": 257},
+                    "path_2": {"original": 217, "built": 289},
                     "path_3": {"original": 109, "built": 145},
                     "record_bytes": 44
                 },
