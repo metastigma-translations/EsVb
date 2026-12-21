@@ -11683,3 +11683,17 @@ A direct indexed byte check confirms command start `0x22D` / absolute decoded pa
 - Scratch-48 experiment retracted: `0x80081EBC` sets `owner+0x22=1`; `0x800201D4` calls `0x8001EBDC` after each glyph-producing parse chunk; uploader resets manager+8 to owner+0x3C. The84-byte source buffer is not required to hold an entire text line. Restore original9/9/5 owner+4 counts; the seven-instruction 48/48/48 edit is removed.
 - The corrected patcher accepts only fully matching known layouts (54,64,96,94,128), allows old96/128 to be downgraded to94, and checks that the target stays within the378-slot atlas bound.
 - Technical record: `docs/RESOURCE0_VRAM_ATLAS_SLOT_LIMIT_2026-12-21.md`. This is a geometry-bounded candidate; runtime graphics acceptance remains OPEN until tested in the game. Do not claim a gameplay fix from CI or EPICA round-trip alone.
+
+
+
+## 2026-12-21 — Downloaded 94-slot package independently checked against retail EPICA
+
+- Exact artifact from package workflow run 50819503039: EsVb_RU_FULL_BUILD_KIT_94_VRAMFIT.zip, artifact ID 17445259142, 267,598 bytes, SHA-256 bef342ede87c522ddca5bfd20b3d6b459834ab58baba7294f40a831521e67b1d.
+- ZIP integrity PASS: 61 files, exactly the two expected root BAT entry points, no nested BAT, no test directories. Atlas-limit document and scratch-hypothesis retraction are included.
+- Applied the exact downloaded kit's patcher to a fresh retail EPICA unpack. Patch+verify PASS. Resource0 words read back as six 0x2404005E ring instructions and pool instructions 0x24020178 / 0x24020178 / 0x240200BC.
+- Packed the patched container, ran EPICA self-test, unpacked all 702 resources, and decoded the same 73 external LZSS and 192 internal LZSS resources.
+- Correct apples-to-apples payload comparison: created a second clean unpack of the original EPICA with the same package toolchain, then applied the identical outer/inner LZSS decode stages to both original and patched containers. All 702 resource filenames and payload sizes aligned.
+- Exactly one resource differs: Resource0 (0000.bin), unchanged size 147,336 bytes. The exact changed offsets are 0x14A18, 0x14A19, 0x14AA4, 0x14B64, 0x1A420, 0x1A421, 0x1A4AC, 0x1A56C, 0x20B58, 0x20BA8, 0x20C80 (11 bytes).
+- Resource0 SHA-256: retail d75fcaa72eba7ebed44565663aa4dc2a41d7d35ea65f911b080a81330a3a0424; patched e13dea80787659161f4ca0f61314d930c1a93fdab77fb6eec16bccf04961a983.
+- Resource1 and Resource482 are byte-identical across the two decoded trees. By construction this Resource0 patch does not touch TIM/P0/P1/P2 resources, the font BMP, metrics, EXE, or translation text.
+- This validates the artifact's Resource0-only container scope, not runtime rendering. The 94-slot target is still a geometry-bounded gameplay candidate and requires the user's in-game graphics/dialogue test.

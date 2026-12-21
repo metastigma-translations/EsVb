@@ -86,3 +86,14 @@ The94 calculation proves that every slot assigned by this uniform layout stays i
 - The48-tile scratch experiment is withdrawn.
 - 94 is the maximal uniform ring candidate by the hardware-edge calculation. It has only two atlas slots of spare capacity under the four-ring owner; no further uniform growth is possible without changing the uploader/page arrangement.
 - Do not claim a runtime fix until the complete Russian game is tested in the emulator/console.
+
+
+
+## Independent package / full-resource isolation verification (2026-12-21)
+
+- Artifact 17445259142, ZIP SHA-256 bef342ede87c522ddca5bfd20b3d6b459834ab58baba7294f40a831521e67b1d; archive has 61 files and exactly two root BATs.
+- Applied the exact packaged patcher to fresh retail EPICA unpack. Repacked/self-tested/unpacked and decoded outer 73 / inner 192 LZSS resources.
+- Compared original and patched after identical unpack+LZSS decode pipelines. Only Resource0 differs: 11 bytes at 14A18, 14A19, 14AA4, 14B64, 1A420, 1A421, 1A4AC, 1A56C, 20B58, 20BA8, 20C80; Resource0 retains original size 147,336 bytes.
+- Resource1 and Resource482 are byte-identical. No other resource changed.
+- Retail Resource0 SHA d75fcaa72eba7ebed44565663aa4dc2a41d7d35ea65f911b080a81330a3a0424; patched Resource0 SHA e13dea80787659161f4ca0f61314d930c1a93fdab77fb6eec16bccf04961a983.
+- Runtime acceptance remains OPEN: a clean resource diff cannot prove all graphics render correctly in-game.
