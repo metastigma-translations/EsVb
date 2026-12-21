@@ -58,6 +58,9 @@ NEW_RING_WORD = 0x2404005E
 NEW_BACKING_WORDS = (0x24020178, 0x24020178, 0x240200BC)
 NEW_BACKING_COUNTS = (377, 377, 189)
 
+if NEW_RING_CAPACITY * 4 > MAX_ATLAS_SLOTS_PER_OWNER:
+    raise RuntimeError("Resource0 target ring capacity exceeds its VRAM atlas page")
+
 CALL_GUARDS = {
     0x14A20: 0x0C0207AF,  # VA 0x800807D8 -> 0x80081EBC, path 1 parent
     0x14AC8: 0x0C007FA2,  # VA 0x80080880 -> 0x8001FE88
@@ -150,11 +153,6 @@ def inspect_resource0(data: bytes, *, require_patched: bool) -> dict[str, Any]:
         )
 
     capacity, backing_counts = matches[0]
-    if capacity * 4 > MAX_ATLAS_SLOTS_PER_OWNER:
-        raise ValueError(
-            f"Resource0 ring layout {capacity} exceeds the 378-slot VRAM atlas limit "
-            f"for the four-ring owner (requires {capacity * 4} slots)"
-        )
     is_target = capacity == NEW_RING_CAPACITY
     if require_patched and not is_target:
         raise ValueError(
