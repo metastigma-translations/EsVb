@@ -7484,3 +7484,15 @@ Build a standalone Windows x64 diagnostic executable against the exact SDL 3.4.1
 - Final archive audit: ZIP integrity PASS; 60 files; only `01_UNPACK_AND_DUMP.bat` and `02_BUILD_PATCH_REPACK.bat` at archive root; no nested BAT, no game binaries, no Event120 files/references. Final included patcher has `NEW_RING_WORD = 0x24040048` and `NEW_BACKING_COUNTS = (289, 289, 145)`.
 - Final Japanese/EPICA test workflow run `50828911841`: Windows Python 3.11 PASS; Ubuntu Python 3.11 PASS.
 - Validation-only draft PR #3 was closed without merging. Test branch remains available; `main` remains the accepted 64_POOLFIX baseline.
+
+
+## 2026-12-21 — User selects 72 after delayed graphics corruption at 80
+
+- **Confirmed user report:** the 80-slot build corrupts graphics at a particular point; the corruption persists into the next scene. Reject 80 for runtime use; do not treat successful CI or binary round-trip as a graphics guarantee.
+- **User decision:** stop at 72, using existing branch `test/resource0-72-poolfix` created from accepted 64 baseline `0435e4d405da5ae61e887e1eae366ef68666226a`. No changes to `main`.
+- Prior 72 runtime observation from the user: graphics were not visibly broken in the tested scene, although the difference from 64 was difficult to distinguish. 72 is the selected compromise, not a claim of exhaustive scene-transition validation.
+- Exact selected settings: six ring words `0x24040048`; backing words `0x24020120 / 0x24020120 / 0x24020090`; resulting pools `289/289/145`; aggregate backing allocation 31,812 bytes (+3,520 vs 64).
+- Four 72-slot rings reserve 288 of the 378 documented atlas slots, leaving 90. Do not increase above 72 using this Resource0 layout without new evidence.
+- Existing validated artifact: `EsVb_RU_FULL_BUILD_KIT_72_TEST.zip`, artifact `17449354415`, SHA-256 `2d567dab5cd39cc5119e206f987dec8adc46950b9133251a722eef44c24045bb`. The archive was re-downloaded and independently checked: ZIP integrity PASS, 60 files, exactly the two expected root BATs, no game binaries; included patcher has target 72 and pools 289/289/145.
+- Runtime gate for delayed corruption: test the 72 build at the scene where 80 failed and continue into the following scene. Main remains the accepted 64 baseline until explicit promotion.
+- Engineering note: `docs/RESOURCE0_DIALOGUE_RING_72_TEST_2026-12-21.md`.
