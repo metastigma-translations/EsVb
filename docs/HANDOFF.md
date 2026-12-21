@@ -11708,3 +11708,17 @@ A direct indexed byte check confirms command start `0x22D` / absolute decoded pa
 - The 96-, 94- and 128-slot variants are rejected for use. The 48/48/48 glyph-staging experiment is withdrawn. Do not continue atlas-layout or scratch-capacity experiments in the normal build path.
 - Keep this exact package/source combination as the baseline. Any future investigation must be separate, opt-in and must never overwrite this working kit.
 - Exact archive audit: ZIP integrity PASS; 60 files; only the two expected root BATs; no nested BAT. The packaged patcher contains `NEW_RING_WORD = 0x24040040` and `NEW_BACKING_COUNTS = (257, 257, 129)`.
+
+
+## 2026-12-21 — User reports graphics broken in 96-slot test; isolated 80-slot build from 64
+
+- **Confirmed user runtime report:** the 96-slot variant breaks graphics. The 96-slot output is rejected for runtime use; prior CI, pack/unpack, and byte-scope checks do not override this report.
+- **New user request:** produce an 80-slot Resource0 test based on exact accepted 64_POOLFIX commit 0435e4d405da5ae61e887e1eae366ef68666226a. Keep it isolated on branch test/resource0-80-from-64; do not change main.
+- **Confirmed arithmetic:** paths 1/2 each reserve four 80-slot rings and require 320 passed records / 321 owner+8 pool records; path 3 reserves two rings and requires 160 / 161. Pool allocations are 14,124 / 14,124 / 7,084 bytes, total 35,332 bytes (+7,040 vs 64).
+- **Confirmed VRAM geometry:** four rings ×80 = 320 slots, within the documented 378-slot physical atlas limit, leaving 58 slots. The 96-slot layout reserves 384 and exceeds that limit by six.
+- The new patcher accepts only complete stock54, accepted64, or target80 layouts; rejects mixed/unsupported states including96; guards all eight callsites; and only edits the six ring and three backing capacity words.
+- Focused tests pass locally for stock54→80, accepted64→80, idempotence, malformed states, call guards, and manifest safety.
+- Original EPICA test: fresh retail unpack→80 patch→verify passed; pack/selftest/unpack recovered all 702 resources; only Resource0 differed from clean retail. A separate exact 64→80 chain produced an EPICA container byte-identical to direct retail54→80 (SHA-256 a3ef363f8a60abe0259d6b7b1a1aa48d3e40ce2e146c016b2b8c9c670d9c4c05).
+- **Runtime gate OPEN:** atlas geometry supports80, but the larger backing arrays still need actual in-game confirmation. Story records above80 packets may still truncate. Do not merge this experiment into main or describe it as accepted until the user verifies graphics and dialogue.
+- Engineering note: docs/RESOURCE0_DIALOGUE_RING_80_TEST_FROM_64_2026-12-21.md.
+
