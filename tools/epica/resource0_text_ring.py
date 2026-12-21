@@ -1,10 +1,10 @@
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
-"""Guarded Resource0 story-dialogue ring and backing-pool expansion to 94 packets.
+"""Guarded Resource0 text-ring and backing-pool expansion.
 
-The first two constructors allocate four rings each (EA80 + EA98 across two
-loop iterations); the third constructor allocates two EA80 rings. All parent
-44-byte draw-record backing arrays are sized to cover every ring.
+The first two constructors allocate four rings each (EA80 + EA98 on two loop
+iterations); the third constructor allocates two EA80 rings. Every parent
+backing array is increased with its child-ring reservations.
 """
 from __future__ import annotations
 
@@ -20,46 +20,29 @@ RESOURCE_ID = 0
 RESOURCE_COUNT = 702
 
 RING_CAPACITY_OFFSETS = (
-    0x14AA4,  # VA 0x8008085C, EA80, path 1
-    0x14B64,  # VA 0x8008091C, EA98, path 1
-    0x1A4AC,  # VA 0x80086264, EA80, path 2
-    0x1A56C,  # VA 0x80086324, EA98, path 2
-    0x20BA8,  # VA 0x8008C960, EA80, path 3 iteration 1
-    0x20C80,  # VA 0x8008CA38, EA80, path 3 iteration 2 (branch delay slot)
+    0x14AA4,  # VA 0x8008085C, EA80, path 1, iteration 1
+    0x14B64,  # VA 0x8008091C, EA98, path 1, iteration 1
+    0x1A4AC,  # VA 0x80086264, EA80, path 2, iteration 1
+    0x1A56C,  # VA 0x80086324, EA98, path 2, iteration 1
+    0x20BA8,  # VA 0x8008C960, EA80, path 3, iteration 1
+    0x20C80,  # VA 0x8008CA38, EA80, path 3, iteration 2 (branch delay slot)
 )
 
-# Parent owner+8 is caller_arg+1. Paths 1/2 use four rings; path 3 uses two.
-# 4*128+1 = 513; 2*128+1 = 257.
+# owner+8 = caller argument + 1 in Resource0 helper 0x80081EBC.
+# Paths 1/2: 4 rings * 54 + 1 = 217; 4 * 64 + 1 = 257.
+# Path 3:    2 rings * 54 + 1 = 109; 2 * 64 + 1 = 129.
 BACKING_CAPACITY_OFFSETS = (
-    0x14A18,  # VA 0x800807D0, path 1 argument 512 -> count 513
-    0x1A420,  # VA 0x800861D8, path 2 argument 512 -> count 513
-    0x20B58,  # VA 0x8008C910, path 3 argument 256 -> count 257
+    0x14A18,  # VA 0x800807D0: argument 216 -> parent count 257
+    0x1A420,  # VA 0x800861D8: argument 216 -> parent count 257
+    0x20B58,  # VA 0x8008C910: argument 108 -> parent count 129
 )
-# Exact known layouts: retail 54, earlier 64, superseded 96/128, current target 94.
-OLD_RING_WORD = 0x24040036
 OLD_BACKING_WORDS = (0x240200D8, 0x240200D8, 0x2402006C)
+NEW_BACKING_WORDS = (0x24020100, 0x24020100, 0x24020080)
 OLD_BACKING_COUNTS = (217, 217, 109)
+NEW_BACKING_COUNTS = (257, 257, 129)
 
-RING_64_WORD = 0x24040040
-BACKING_64_WORDS = (0x24020100, 0x24020100, 0x24020080)
-BACKING_64_COUNTS = (257, 257, 129)
-
-RING_96_WORD = 0x24040060
-BACKING_96_WORDS = (0x24020180, 0x24020180, 0x240200C0)
-BACKING_96_COUNTS = (385, 385, 193)
-
-RING_128_WORD = 0x24040080
-BACKING_128_WORDS = (0x24020200, 0x24020200, 0x24020100)
-BACKING_128_COUNTS = (513, 513, 257)
-
-MAX_ATLAS_SLOTS_PER_OWNER = 378
-NEW_RING_CAPACITY = 94
-NEW_RING_WORD = 0x2404005E
-NEW_BACKING_WORDS = (0x24020178, 0x24020178, 0x240200BC)
-NEW_BACKING_COUNTS = (377, 377, 189)
-
-if NEW_RING_CAPACITY * 4 > MAX_ATLAS_SLOTS_PER_OWNER:
-    raise RuntimeError("Resource0 target ring capacity exceeds its VRAM atlas page")
+OLD_RING_WORD = 0x24040036
+NEW_RING_WORD = 0x24040040
 
 CALL_GUARDS = {
     0x14A20: 0x0C0207AF,  # VA 0x800807D8 -> 0x80081EBC, path 1 parent
@@ -69,12 +52,7 @@ CALL_GUARDS = {
     0x1A4D0: 0x0C007FA2,  # VA 0x80086288 -> 0x8001FE88
     0x1A580: 0x0C007FA2,  # VA 0x80086338 -> 0x8001FE88
     0x20B5C: 0x0C0207AF,  # VA 0x8008C914 -> 0x80081EBC, path 3 parent
-    0x20BC8: 0x0C007FA2,  # VA 0x8008C980 -> 0x8001FE88, called twice
-}
-LOOP_GUARDS = {
-    0x14BFC: 0x1440FFA6,  # VA 0x800809B4, path 1 two-iteration loop
-    0x1A604: 0x1440FFA6,  # VA 0x800863BC, path 2 two-iteration loop
-    0x20C7C: 0x1440FFCB,  # VA 0x8008CA34, path 3 two-iteration loop
+    0x20BC8: 0x0C007FA2,  # VA 0x8008C980 -> 0x8001FE88, called twice by loop
 }
 
 
@@ -112,58 +90,37 @@ def _read_word(data: bytes, offset: int) -> int:
 
 
 def inspect_resource0(data: bytes, *, require_patched: bool) -> dict[str, Any]:
-    all_offsets = (
-        *RING_CAPACITY_OFFSETS,
-        *BACKING_CAPACITY_OFFSETS,
-        *CALL_GUARDS,
-        *LOOP_GUARDS,
-    )
-    required_end = max(offset + 4 for offset in all_offsets)
+    offsets = (*RING_CAPACITY_OFFSETS, *BACKING_CAPACITY_OFFSETS, *CALL_GUARDS)
+    required_end = max(offset + 4 for offset in offsets)
     if len(data) < required_end:
         raise ValueError(f"Resource 0 is too short ({len(data):#x}); need {required_end:#x}")
 
-    for label, guards in (("call", CALL_GUARDS), ("loop", LOOP_GUARDS)):
-        for offset, expected in guards.items():
-            actual = _read_word(data, offset)
-            if actual != expected:
-                raise ValueError(
-                    f"Resource 0 {label} guard mismatch at +{offset:#x}: "
-                    f"{actual:#010x}; expected {expected:#010x}"
-                )
+    for offset, expected in CALL_GUARDS.items():
+        actual = _read_word(data, offset)
+        if actual != expected:
+            raise ValueError(
+                f"Resource 0 call guard mismatch at +{offset:#x}: "
+                f"{actual:#010x}; expected {expected:#010x}"
+            )
 
     ring_words = tuple(_read_word(data, offset) for offset in RING_CAPACITY_OFFSETS)
     backing_words = tuple(_read_word(data, offset) for offset in BACKING_CAPACITY_OFFSETS)
-    known_states = (
-        (54, OLD_RING_WORD, OLD_BACKING_WORDS, OLD_BACKING_COUNTS),
-        (64, RING_64_WORD, BACKING_64_WORDS, BACKING_64_COUNTS),
-        (96, RING_96_WORD, BACKING_96_WORDS, BACKING_96_COUNTS),
-        (NEW_RING_CAPACITY, NEW_RING_WORD, NEW_BACKING_WORDS, NEW_BACKING_COUNTS),
-        (128, RING_128_WORD, BACKING_128_WORDS, BACKING_128_COUNTS),
-    )
-    matches = [
-        (capacity, counts)
-        for capacity, ring_word, pool_words, counts in known_states
-        if ring_words == tuple(ring_word for _ in RING_CAPACITY_OFFSETS)
-        and backing_words == pool_words
-    ]
-    if len(matches) != 1:
+    old_state = all(word == OLD_RING_WORD for word in ring_words) and backing_words == OLD_BACKING_WORDS
+    new_state = all(word == NEW_RING_WORD for word in ring_words) and backing_words == NEW_BACKING_WORDS
+
+    if require_patched and not new_state:
+        raise ValueError("Resource0 patch absent/inconsistent: expected six 64-slot rings and pools 257/257/129")
+    if not require_patched and not (old_state or new_state):
         raise ValueError(
             "Resource0 ring/backing sites mixed or unknown; refusing partial state. "
-            f"Ring words={[hex(x) for x in ring_words]}, backing words={[hex(x) for x in backing_words]}"
-        )
-
-    capacity, backing_counts = matches[0]
-    is_target = capacity == NEW_RING_CAPACITY
-    if require_patched and not is_target:
-        raise ValueError(
-            "Resource0 patch absent/inconsistent: expected six 94-slot rings and pools 377/377/189"
+            f"Ring words={[hex(x) for x in ring_words]}, backing={[hex(x) for x in backing_words]}"
         )
     return {
-        "patched": is_target,
+        "patched": new_state,
         "ring_words": ring_words,
         "backing_words": backing_words,
-        "ring_capacity": capacity,
-        "backing_counts": backing_counts,
+        "ring_capacity": 64 if new_state else 54,
+        "backing_counts": NEW_BACKING_COUNTS if new_state else OLD_BACKING_COUNTS,
     }
 
 
@@ -181,18 +138,14 @@ def patch_workdir(workdir: Path) -> dict[str, Any]:
             struct.pack_into("<I", patched, offset, word)
 
         changed_bytes = [i for i, (before, after) in enumerate(zip(original, patched)) if before != after]
-        target_word_offsets = (*RING_CAPACITY_OFFSETS, *BACKING_CAPACITY_OFFSETS)
-        expected_bytes = sorted(
-            offset + byte_index
-            for offset in target_word_offsets
-            for byte_index in range(4)
-            if original[offset + byte_index] != patched[offset + byte_index]
-        )
+        expected_bytes = sorted((
+            *RING_CAPACITY_OFFSETS,
+            BACKING_CAPACITY_OFFSETS[0], BACKING_CAPACITY_OFFSETS[0] + 1,
+            BACKING_CAPACITY_OFFSETS[1], BACKING_CAPACITY_OFFSETS[1] + 1,
+            BACKING_CAPACITY_OFFSETS[2],
+        ))
         if changed_bytes != expected_bytes:
-            raise RuntimeError(
-                "Unexpected Resource0 patch footprint outside the nine guarded instruction words: "
-                f"{changed_bytes}; expected {expected_bytes}"
-            )
+            raise RuntimeError(f"Unexpected Resource0 patch footprint: {changed_bytes}; expected {expected_bytes}")
 
         temporary = path.with_name(path.name + ".resource0_text_ring.tmp")
         try:
@@ -208,17 +161,10 @@ def patch_workdir(workdir: Path) -> dict[str, Any]:
         "status": "PASS",
         "changed": changed,
         "resource_id": RESOURCE_ID,
-        "ring_capacity": NEW_RING_CAPACITY,
+        "ring_capacity": 64,
         "ring_instances_per_constructor": [4, 4, 2],
-        "atlas_slots_per_parent_owner": [376, 376, 188],
-        "atlas_physical_limit_slots": MAX_ATLAS_SLOTS_PER_OWNER,
-        "atlas_base_x_vram_words": 960,
-        "atlas_base_y_pixels": 256,
-        "atlas_slots_per_column": 18,
-        "atlas_column_width_vram_words": 3,
         "ring_sites": [f"{offset:#x}" for offset in RING_CAPACITY_OFFSETS],
         "backing_capacity_sites": [f"{offset:#x}" for offset in BACKING_CAPACITY_OFFSETS],
-        "loop_guard_sites": [f"{offset:#x}" for offset in LOOP_GUARDS],
         "old_backing_draw_records": list(OLD_BACKING_COUNTS),
         "new_backing_draw_records": list(NEW_BACKING_COUNTS),
         "backing_record_bytes": 44,
@@ -234,16 +180,9 @@ def verify_workdir(workdir: Path) -> dict[str, Any]:
         "resource_id": RESOURCE_ID,
         "ring_capacity": state["ring_capacity"],
         "ring_instances_per_constructor": [4, 4, 2],
-        "atlas_slots_per_parent_owner": [376, 376, 188],
-        "atlas_physical_limit_slots": MAX_ATLAS_SLOTS_PER_OWNER,
-        "atlas_base_x_vram_words": 960,
-        "atlas_base_y_pixels": 256,
-        "atlas_slots_per_column": 18,
-        "atlas_column_width_vram_words": 3,
         "backing_draw_records": list(state["backing_counts"]),
         "ring_sites": [f"{offset:#x}" for offset in RING_CAPACITY_OFFSETS],
         "backing_capacity_sites": [f"{offset:#x}" for offset in BACKING_CAPACITY_OFFSETS],
-        "loop_guard_sites": [f"{offset:#x}" for offset in LOOP_GUARDS],
         "backing_record_bytes": 44,
         "backing_allocation_bytes": [count * 44 for count in state["backing_counts"]],
     }

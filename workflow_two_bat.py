@@ -509,7 +509,7 @@ def build() -> None:
                 "status": "PASS",
                 "resource_id": 0,
                 "original_capacity_per_ring": 54,
-                "built_capacity_per_ring": 94,
+                "built_capacity_per_ring": 64,
                 "ring_instances_per_constructor": {
                     "path_1": 4,
                     "path_2": 4,
@@ -520,27 +520,14 @@ def build() -> None:
                     "0x80086324", "0x8008C960", "0x8008CA38"
                 ],
                 "backing_draw_records_by_path": {
-                    "path_1": {"original": 217, "built": 377},
-                    "path_2": {"original": 217, "built": 377},
-                    "path_3": {"original": 109, "built": 189},
+                    "path_1": {"original": 217, "built": 257},
+                    "path_2": {"original": 217, "built": 257},
+                    "path_3": {"original": 109, "built": 129},
                     "record_bytes": 44
-                },
-                "atlas_vram_geometry": {
-                    "base_x_words": 960,
-                    "base_y_pixels": 256,
-                    "vram_width_words": 1024,
-                    "column_width_words": 3,
-                    "slots_per_column": 18,
-                    "max_slots_per_owner": 378,
-                    "allocated_slots_by_path": {"path_1": 376, "path_2": 376, "path_3": 188}
                 },
                 "backing_capacity_instruction_sites": [
                     "0x800807D0", "0x800861D8", "0x8008C910"
-                ],
-                "loop_guard_instruction_sites": [
-                    "0x800809B4", "0x800863BC", "0x8008CA34"
-                ],
-                "max_tested_story_translation_packets": 87
+                ]
             },
         }
         (BUILD / "BUILD_REPORT_RU.json").write_text(
@@ -550,7 +537,7 @@ def build() -> None:
             f"{report['output_epica_sha256']}  EPICA_TRANSLATED.BIN\n"
             f"{report['output_exe_sha256']}  SLPS_014.65_RU\n", encoding="ascii"
         )
-    print("\n[OK] Build complete. Resource0 story rings=94; backing pools=377/377/189; atlas slots 376/376/188; no Resource1 capacity patch applied; 702-resource round-trip passed.", flush=True)
+    print("\n[OK] Build complete. Resource0 rings=64; backing pools=257/257/129; no Resource1 capacity patch applied; 702-resource round-trip passed.", flush=True)
 
 
 def main() -> int:
