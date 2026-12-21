@@ -7453,3 +7453,15 @@ Build a standalone Windows x64 diagnostic executable against the exact SDL 3.4.1
 - The 96-, 94- and 128-slot variants are rejected for use. The 48/48/48 glyph-staging experiment is withdrawn. Do not continue atlas-layout or scratch-capacity experiments in the normal build path.
 - Keep this exact package/source combination as the baseline. Any future investigation must be separate, opt-in and must never overwrite this working kit.
 - Exact archive audit: ZIP integrity PASS; 60 files; only the two expected root BATs; no nested BAT. The packaged patcher contains `NEW_RING_WORD = 0x24040040` and `NEW_BACKING_COUNTS = (257, 257, 129)`.
+
+
+## 2026-12-21 — Isolated Resource0 96_TEST created directly from accepted 64_POOLFIX
+
+- User requested a clearer 96-slot comparison after reporting that 72 did not visibly break graphics, but was difficult to distinguish from 64.
+- Created branch `test/resource0-96-from-64` directly from accepted `main` HEAD `0435e4d405da5ae61e887e1eae366ef68666226a`; this is not based on the 72 branch. `main` remains unchanged.
+- Target: six Resource0 rings at `0x24040060` (96); matching three backing-count instructions `0x24020180 / 0x24020180 / 0x240200C0`, yielding draw-record pools `385/385/193` (42,372 bytes total, +14,080 bytes over 64_POOLFIX).
+- Patcher accepts coherent retail 54, accepted 64, or target 96 states; patch converts 54/64 to 96; verify accepts only 96. Tests cover original 54→96, accepted 64→96, exact changed-byte footprint, idempotence, call guards and mixed-state rejection.
+- **Known risk retained:** existing uploader geometry places the 4-ring atlas limit at 378 slots. 4×96=384; the final six assigned slots are outside the previously documented VRAM edge. The earlier 96 candidate also has a user-reported graphics regression. The user's new request is implemented as an isolated test candidate only; no graphics safety claim is made.
+- Scope is Resource0 plus branch-local patcher/tests/build report/package metadata. No Resource1/Event120, EXE, scratch/staging, TIM, graphics assets, font, metrics or translation changes.
+- Next: CI on Windows/Ubuntu, separate 96_TEST package audit, fresh original EPICA patch/repack/unpack byte comparison. Runtime acceptance remains open and requires the user's test; rollback immediately to 64 on graphics corruption.
+- Engineering note: `docs/RESOURCE0_DIALOGUE_RING_96_TEST_FROM_64_2026-12-21.md`.
