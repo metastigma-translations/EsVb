@@ -11708,3 +11708,14 @@ A direct indexed byte check confirms command start `0x22D` / absolute decoded pa
 - The 96-, 94- and 128-slot variants are rejected for use. The 48/48/48 glyph-staging experiment is withdrawn. Do not continue atlas-layout or scratch-capacity experiments in the normal build path.
 - Keep this exact package/source combination as the baseline. Any future investigation must be separate, opt-in and must never overwrite this working kit.
 - Exact archive audit: ZIP integrity PASS; 60 files; only the two expected root BATs; no nested BAT. The packaged patcher contains `NEW_RING_WORD = 0x24040040` and `NEW_BACKING_COUNTS = (257, 257, 129)`.
+
+
+## 2026-12-21 — Resource0 72-slot experiment checkpoint
+
+- Resume on branch `test/resource0-72-poolfix`, based directly on accepted `main` SHA `0435e4d405da5ae61e887e1eae366ef68666226a`. The user-confirmed `64_POOLFIX` on main is unchanged and remains the only accepted baseline.
+- Test target: ring immediate `0x24040048` at the six existing Resource0 sites; matching backing words `0x24020120`, `0x24020120`, `0x24020090`; resulting pool counts `289/289/145`.
+- Arithmetic: paths 1/2 reserve four × 72 records, plus the helper's extra one in owner+8: 289 records each. Path 3 reserves two × 72 + 1 = 145. Allocations: 12,716 / 12,716 / 6,380 bytes; total 31,812 bytes. Relative to 64_POOLFIX this is +3,520 bytes.
+- All four rings on paths 1/2 occupy 288 slots per owner, below the documented 378 physical atlas slots. Static geometry only; runtime behaviour remains unproven.
+- Patcher, tests, build report and dedicated package workflow are updated on the test branch. Patcher accepts coherent retail 54 or known-good 64 inputs and writes 72; verification accepts only 72. Exact test coverage includes both 54→72 and 64→72 transitions, mixed-state guards, exact changed-byte footprint and idempotence.
+- Next actions: run the Japanese/EPICA test workflow on Windows and Ubuntu; verify test package assembly and exact two-BAT layout; apply the packaged patcher to a fresh retail EPICA unpack, repack/self-test/unpack and compare all 702 resource payloads. Runtime acceptance must then be decided by the user's translated-game test of dialogue completeness, normal rendering and graphics integrity.
+- Scope lock: no Resource1/Event120, staging/scratch, EXE, TIM, P0/P1/P2, atlas assets, font BMP/metrics or translated text changes. Never merge this candidate into main without explicit runtime acceptance.
