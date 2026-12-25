@@ -1776,7 +1776,7 @@ diff --git a/runtime/tests/test_cdrom_sector_fifo.c b/runtime/tests/test_cdrom_s
  static void snapshot_stream_identity(void) {
      setup();
      param_fifo[0]=0; param_fifo[1]=4; param_fifo[2]=0; param_count=3;
-@@ -376,18 +427,20 @@
+@@ -376,17 +427,19 @@
  int main(void) {
      resident_header_cursor_and_restore();
      resident_declines_atomically();
@@ -1796,7 +1796,6 @@ diff --git a/runtime/tests/test_cdrom_sector_fifo.c b/runtime/tests/test_cdrom_s
      puts("PASS: CD FIFO latching, pending IRQ, DMA continuation, and state compatibility");
      return 0;
  }
-     puts("PASS: CD FIFO latching, pending IRQ, DMA continuation, and state compatibility");
 diff --git a/runtime/include/psx_memory.h b/runtime/include/psx_memory.h
 --- a/runtime/include/psx_memory.h
 +++ b/runtime/include/psx_memory.h
