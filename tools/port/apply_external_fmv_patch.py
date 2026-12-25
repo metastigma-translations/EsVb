@@ -13,6 +13,8 @@ ALLOWED_PATHS = {
     "runtime/src/gpu_fmv_hd.c",
     "runtime/src/cdrom.c",
     "runtime/tests/test_gpu_fmv_hd.cpp",
+    "runtime/CMakeLists.txt",
+    "runtime/tests/test_ps1b109_xa_eof_model.c",
 }
 
 

@@ -387,3 +387,85 @@ diff --git a/runtime/tests/test_gpu_fmv_hd.cpp b/runtime/tests/test_gpu_fmv_hd.c
 -    if(!failures)std::cout<<"PASS FMV bounds, lifecycle and guest timeline\n";
      return failures?1:0;
  }
+
+diff --git a/runtime/CMakeLists.txt b/runtime/CMakeLists.txt
+--- a/runtime/CMakeLists.txt
++++ b/runtime/CMakeLists.txt
+@@ -137,2 +137,5 @@
+     set_tests_properties(gpu_fmv_hd_test PROPERTIES TIMEOUT 20)
++    add_executable(xa_external_audio_cadence_test tests/test_ps1b109_xa_eof_model.c)
++    target_include_directories(xa_external_audio_cadence_test PRIVATE include)
++    add_test(NAME xa_external_audio_cadence_test COMMAND xa_external_audio_cadence_test)
+     add_executable(postfx_publication_test tests/test_postfx_publication.cpp)
+
+diff --git a/runtime/tests/test_ps1b109_xa_eof_model.c b/runtime/tests/test_ps1b109_xa_eof_model.c
+--- a/runtime/tests/test_ps1b109_xa_eof_model.c
++++ b/runtime/tests/test_ps1b109_xa_eof_model.c
+@@ -11,13 +11,23 @@
+ uint32_t debug_guest_ra(void) { return 0; }
+ static int failures;
+ static uint8_t sector_file = 0x01, sector_channel = 0x13, sector_submode = 0xE4;
++static uint8_t sector_coding = 0x04;
++static int external_audio_enabled, external_audio_calls, pushed_audio_frames;
++int gpu_fmv_hd_decode_external_audio_sector(int lba, uint8_t file,
++    uint8_t channel, uint8_t coding, int16_t *pcm, uint32_t frames) {
++    if (!external_audio_enabled || lba != 54252 || file != 1 || channel != 1 ||
++        coding != 0x01 || frames != 4704) return 0;
++    ++external_audio_calls;
++    memset(pcm, 0, frames * 2u * sizeof(*pcm));
++    return 1;
++}
+ void psx_irq_raise(uint32_t a, uint32_t b) { (void)b; i_stat |= 1u << a; }
+ void event_ring_record(uint16_t a, uint8_t b) { (void)a; (void)b; }
+ void event_ring_record_aux(uint16_t a, uint8_t b, uint32_t c) { (void)a; (void)b; (void)c; }
+ void audio_trace_event(uint16_t a, uint32_t b, uint32_t c) { (void)a; (void)b; (void)c; }
+ uint32_t interrupts_get_cycles_since_vblank(void) { return 0; }
+ int dma_cdrom_transfer_active(void) { return 0; }
++void spu_cd_audio_push(const int16_t *a, int b) { (void)a; pushed_audio_frames += b; }
+-void spu_cd_audio_push(const int16_t *a, int b) { (void)a; (void)b; }
+ void spu_cd_audio_reset(void) {}
+ int psx_netplay_active(void) { return 0; }
+ int psx_netplay_cd_bisect_active(void) { return 0; }
+@@ -35,7 +45,7 @@
+     b[16] = b[20] = sector_file;
+     b[17] = b[21] = sector_channel;
+     b[18] = b[22] = sector_submode;
++    b[19] = b[23] = sector_coding;
+-    b[19] = b[23] = 0x04;
+     return 1;
+ }
+ int iso_read_subq(void *p, uint32_t lba, uint8_t *b, int n, int *v) {
+@@ -71,6 +81,25 @@
+     int n = 54252 + 150;
+     read_sector_at(n / 4500, n / 75 % 60, n % 75);
+ }
++static void external_audio_replacement_keeps_stream_active(void) {
++    external_audio_enabled = 1;
++    external_audio_calls = 0;
++    pushed_audio_frames = 0;
++    sector_file = 0x01;
++    sector_channel = 0x01;
++    sector_coding = 0x01;
++    sector_submode = 0x64; /* realtime + audio + Form 2; no EOF */
++    deliver("octoshock-2.2.2", 0x40, 0x01);
++    CHECK(external_audio_calls == 1, "matching XA sector is replaced through the MP4 AAC provider");
++    CHECK(pushed_audio_frames == 4704, "one XA sector supplies exactly 4704 stereo PCM frames");
++    CHECK(xa_stream_active == 1, "external AAC replacement leaves XA streaming active");
++    CHECK(xa_stream_file == 0x01 && xa_stream_channel == 0x01 &&
++          xa_stream_coding == 0x01, "external AAC replacement retains XA stream identity");
++    external_audio_enabled = 0;
++    sector_channel = 0x13;
++    sector_coding = 0x04;
++    sector_submode = 0xE4;
++}
+ int main(void) {
+     deliver("", 0xC8, 0x13);
+     CHECK(xa_data_end_pending == 1, "default: EOF sector on the filter raises data end");
+@@ -85,6 +114,7 @@
+     CHECK(xa_data_end_pending == 0, "octoshock: off-filter EOF sector raises nothing");
+     deliver("default", 0xC8, 0x11);
+     CHECK(xa_data_end_pending == 0, "default: off-filter EOF sector raises nothing");
++    external_audio_replacement_keeps_stream_active();
+     printf("failures=%d\n", failures);
+     return failures ? 1 : 0;
+ }
