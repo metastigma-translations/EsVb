@@ -170,7 +170,7 @@ diff --git a/runtime/src/gpu_fmv_hd.c b/runtime/src/gpu_fmv_hd.c
  }
  
  static void init_once(void) {
-@@ -273,14 +325,22 @@
+@@ -273,13 +325,21 @@
      s_cond = SDL_CreateCond();
      if (!s_mutex || !s_cond) { gpu_fmv_hd_shutdown(); s_init = 1; return; }
      for (int i = 0; i < FMV_RING; ++i) { s_ring[i].movie = -1; s_ring[i].frame = -1; }
