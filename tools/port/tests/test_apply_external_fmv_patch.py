@@ -48,6 +48,7 @@ class ExternalFmvPatchTests(unittest.TestCase):
             self.assertTrue(MODULE.ensure_xa_external_test_target(framework))
             first = cmake.read_text(encoding="utf-8")
             self.assertIn("add_executable(xa_external_audio_cadence_test", first)
+            self.assertIn("src/psx_sha256.c", first)
             self.assertFalse(MODULE.ensure_xa_external_test_target(framework))
             self.assertEqual(cmake.read_text(encoding="utf-8"), first)
             self.assertEqual(first.count("xa_external_audio_cadence_test"), 4)

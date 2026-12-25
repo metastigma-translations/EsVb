@@ -66,7 +66,7 @@ def ensure_xa_external_test_target(framework: Path) -> bool:
     content = cmake_file.read_text(encoding="utf-8")
     target = (
         "    add_executable(xa_external_audio_cadence_test "
-        "tests/test_ps1b109_xa_eof_model.c)\n"
+        "tests/test_ps1b109_xa_eof_model.c src/psx_sha256.c)\n"
         "    target_include_directories(xa_external_audio_cadence_test PRIVATE include)\n"
         "    add_test(NAME xa_external_audio_cadence_test "
         "COMMAND xa_external_audio_cadence_test)\n"
