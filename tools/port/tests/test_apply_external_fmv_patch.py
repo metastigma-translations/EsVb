@@ -35,6 +35,15 @@ class ExternalFmvPatchTests(unittest.TestCase):
         paths = MODULE.patch_paths(patch.read_text(encoding="utf-8"))
         self.assertEqual(paths, MODULE.ALLOWED_PATHS)
 
+    def test_external_xa_replacement_preserves_stream_cadence(self):
+        patch = (ROOT / "patches/upstream/psxrecomp-external-fmv.patch").read_text(encoding="utf-8")
+        self.assertIn("xa_stream_file = file;", patch)
+        self.assertIn("xa_stream_channel = channel;", patch)
+        self.assertIn("xa_stream_coding = coding;", patch)
+        self.assertIn("xa_stream_active = 1;", patch)
+        self.assertIn("xa_hist_l[0] = xa_hist_l[1] = 0;", patch)
+        self.assertNotIn("+            xa_stream_active = 0;", patch)
+
     def test_path_traversal_is_rejected(self):
         bad = (
             "diff --git a/../../CMakeLists.txt b/../../CMakeLists.txt\n"

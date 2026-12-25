@@ -273,7 +273,7 @@ diff --git a/runtime/src/cdrom.c b/runtime/src/cdrom.c
  #include <string.h>
  #include <stdlib.h>
  #ifndef _WIN32
-@@ -1557,8 +1558,31 @@
+@@ -1557,8 +1558,40 @@
          trace_cdrom('a', 0, ((uint32_t)file << 16) | ((uint32_t)channel << 8) | coding, 0);
          return 0;
      }
@@ -288,9 +288,18 @@ diff --git a/runtime/src/cdrom.c b/runtime/src/cdrom.c
 +            external_frames <= XA_MAX_44100_FRAMES &&
 +            gpu_fmv_hd_decode_external_audio_sector(
 +                lba, file, channel, coding, external_pcm, external_frames)) {
-+            /* Break the old XA predictor chain before any later native fallback. */
-+            xa_reset_decode();
-+            xa_stream_active = 0;
++            /* Preserve XA stream identity/cadence while discarding the predictor
++             * history that no longer matches the substituted AAC sector. */
++            if (!xa_stream_active || xa_stream_file != file ||
++                xa_stream_channel != channel || xa_stream_coding != coding) {
++                xa_reset_decode();
++                xa_stream_file = file;
++                xa_stream_channel = channel;
++                xa_stream_coding = coding;
++                xa_stream_active = 1;
++            }
++            xa_hist_l[0] = xa_hist_l[1] = 0;
++            xa_hist_r[0] = xa_hist_r[1] = 0;
 +            cd_apply_decode_volume(external_pcm, (int)external_frames);
 +            xa_zero_scan(external_pcm, (int)external_frames, lba, 1);
 +            spu_cd_audio_push(external_pcm, (int)external_frames);
