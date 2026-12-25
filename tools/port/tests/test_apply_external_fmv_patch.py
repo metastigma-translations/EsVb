@@ -154,13 +154,16 @@ class ExternalFmvPatchTests(unittest.TestCase):
         self.assertIn("FMVHD003", gpu)
         main = patch.split("diff --git a/runtime/src/main.cpp", 1)[1].split("diff --git ", 1)[0]
         self.assertIn("mdec_get_last_color_decode_source(&decoded_source)", main)
-        main = patch.split("diff --git a/runtime/src/main.cpp", 1)[1].split("diff --git ", 1)[0]
+        self.assertIn("decoded_source.stream_generation", main)
+        self.assertIn("capture_pipeline_idle", main)
+        self.assertIn("gpu_fmv_hd_capture_poll_stream_end(capture_decode_serial, capture_pipeline_idle)", main)
         self.assertIn("psx_frontend_on_savestate_loaded", main)
         self.assertIn("psx_frontend_on_rb_snap_loaded", main)
         self.assertEqual(main.count("gpu_fmv_hd_capture_abort();"), 2)
         cd = patch.split("diff --git a/runtime/src/cdrom.c", 1)[1].split("diff --git ", 1)[0]
         self.assertIn("gpu_fmv_hd_capture_note_eof", cd)
-        self.assertIn("gpu_fmv_hd_capture_stream_end(s_stream_generation)", cd)
+        self.assertIn("gpu_fmv_hd_capture_stream_end(s_stream_generation, s_setloc_lba)", cd)
+        self.assertEqual(cd.count("gpu_fmv_hd_capture_stream_end(s_stream_generation, s_setloc_lba)"), 3)
         capture_test = patch.split("diff --git a/runtime/tests/test_gpu_fmv_hd.cpp", 1)[1].split("diff --git ", 1)[0]
         self.assertIn("failed capture cannot resume", capture_test)
         self.assertIn("EOF received before the first native frame", capture_test)
@@ -173,7 +176,10 @@ class ExternalFmvPatchTests(unittest.TestCase):
         self.assertIn("non-increasing scanout LBA cannot create", capture_test)
         self.assertIn("same MDEC serial with changed scanout pixels aborts capture", capture_test)
         self.assertIn("unmapped pre-roll scanout is ignored", capture_test)
-        self.assertEqual(cd.count("gpu_fmv_hd_capture_stream_end(s_stream_generation)"), 3)
+        self.assertIn("early stream end waits until at least two native frames", capture_test)
+        self.assertIn("stream close waits for the final MDEC decode serial", capture_test)
+        self.assertIn("late scanout keeps the source generation and pre-SetLoc stream start LBA", capture_test)
+        self.assertIn("gpu_fmv_hd_capture_poll_stream_end", capture_test)
         fixture = patch.split("diff --git a/runtime/tests/test_ps1b109_xa_eof_model.c", 1)[1].split("diff --git ", 1)[0]
         self.assertIn("gpu_fmv_hd_capture_note_eof", fixture)
         self.assertIn("gpu_fmv_hd_capture_stream_end", fixture)
