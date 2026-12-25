@@ -294,3 +294,33 @@ Current code checkpoint: `c74eeed077d6ad5c1121efd438ff329f9820ce84`. Windows [51
 ### Recorder output format
 
 The recorder writes only the source-signature/LBA index, not video or audio media. Each completed capture is emitted in the selected capture directory as `FMVHD003_<SetLoc-start-LBA>_<16-hex-digit-stream-generation>.index.bin`. It deliberately refuses to overwrite an existing target; use a fresh capture directory for each run. To use a captured index as a replacement pack, place/copy it in that pack directory as `index.bin` next to the user's `movie.mp4` (the pack directory must also be listed by the existing FMV pack list). This step does not convert or modify the MP4.
+
+
+## 2026-12-25 — Deferred FMV stream close and final MDEC scanout (CI green)
+
+**Code checkpoint:** `9bf8ecca6f2ba8d736722d92f53ba4960d5b14b0` on `feature/external-fmv-mp4`, draft PR #6. `main` and the accepted Resource0 `64_POOLFIX` baseline remain untouched.
+
+### Stream identity and final-frame ordering
+
+- CD `SetLoc`, `Stop`, and `SeekL/SeekP` close the old capture using the old `s_setloc_lba` before the live SetLoc value / stream generation changes. The recorder retains that old stream-start LBA when the XA EOF/stream-end notifications arrive before the first proven scanout.
+- Guest-side scanout now takes the MDEC source generation from `MDECDecodeSourceRange` when valid; it does not compare the just-updated CD generation to the older decode. This preserves a final late scanout that still belongs to the stream being closed.
+- CD stream-end is a boundary request, not an immediate write. It is finalized only after the native scanout serial equals the last captured colour-decode serial, DMA0/DMA1/DMA3 are inactive, MDEC is no longer busy, and its output FIFO is drained. Both the pre-present and post-present poll use the same serial/state snapshot.
+- The DMA/MDEC drain probes are gated by a non-empty `PSX_FMV_HD_CAPTURE_DIR`; ordinary playback does not read debug state each frame. RAM provenance allocation is likewise enabled only before emulation initialisation when the environment variable is set.
+- A stream-end that arrives before the first tagged scanout retains the old SetLoc LBA and EOF until proven frames arrive. The writer still requires at least two indexed frames and never writes an incomplete or ambiguous table.
+- CD runtime reinitialisation, savestate load, and rollback abort an in-progress capture and clear pending EOF, preventing provenance from crossing a new CD or execution epoch.
+
+### Regression coverage
+
+- Added test cases for Stop before first native scanout, a final colour decode reaching scanout only after Stop, waiting for DMA/MDEC output drain, and a late old-generation scanout after SetLoc has already changed the live CD start LBA.
+- Overlapping MDEC source-sector ranges and non-increasing delivered-LBA tables are now driven all the way through deferred finalization before asserting that no index is emitted.
+- Patch-applicator checks cover old SetLoc identity at all three stream-end hooks, MDEC source generation, opt-in pipeline polling, CD reinitialisation abort, and final-frame/deferred-end regression cases.
+- Unified diff structural audit: 19 file sections / 82 hunks; no malformed headers, declared-count mismatches, or new-side offset mismatches. The main presenter hunk was checked against the exact pinned source, including the preserved `g_video_aa` argument.
+
+### CI on this exact checkpoint
+
+- Linux workflow [51840063289](https://github.com/metastigma-translations/EsVb/actions/runs/51840063289): **PASS** — patch-applicator checks, exact pinned submodule verification, both runtime patch applications, complete runtime configure, production-linked regression build/CTest, and standalone `psx-runtime` link.
+- Windows workflow [51840063354](https://github.com/metastigma-translations/EsVb/actions/runs/51840063354): **PASS** — exact external-FMV patch application and Media Foundation H.264/AAC compile/link under UCRT64.
+
+### Remaining verification / next code layer
+
+The recorder has still **not** been run against the real three game streams. Before claiming capture completeness, audit queued old-generation CD sector/FIFO bytes and CD-DMA3 data already staged in RAM when no DMA channel is currently active. Current deferred close checks active DMA0/1/3 and MDEC output drain; the next hardening step is to prove that no old-generation source payload remains buffered or staged before committing the index. Then capture all three streams, compare emitted frame-LBA tables with actual scanout, rebuild the full Windows EsVb product, and validate MP4/AAC A/V sync plus pause/skip/stop/save/rewind lifecycle. No full-gameplay pass is claimed.
