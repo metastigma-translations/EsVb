@@ -1,3 +1,17 @@
+# Active handoff — 2026-12-25: capture restore-epoch abort refinement
+
+Current branch `feature/external-fmv-mp4`, draft PR #6. Code checkpoint `c74eeed077d6ad5c1121efd438ff329f9820ce84`; `main` and the accepted Resource0 `64_POOLFIX` baseline remain untouched.
+
+- The opt-in FMVHD003 native-scanout recorder is implemented. Set `PSX_FMV_HD_CAPTURE_DIR` before launch to an existing writable directory to allocate the host-only RAM provenance sidecar; unset keeps capture disabled.
+- Frame-table keys are the scanout's `delivered_lba` (the existing lookup key); the MDEC consumed `first_lba..last_lba` interval remains strict provenance evidence. Overlap, missing/untagged source, mixed generation, non-monotonic scanout LBA, changed pixels for a repeated decode serial or missing XA EOF fail closed.
+- Both `psx_frontend_on_savestate_loaded()` and `psx_frontend_on_rb_snap_loaded()` now abort the writer immediately after incrementing `s_fmv_timeline_epoch`, so a pending EOF from the pre-restore timeline cannot close a new capture.
+- Last recorder checkpoint `2a3ef2bd289f40dd04a6331236b8110dde5077af`: Linux run `51836068739` PASS; Windows run `51836068888` PASS. Those jobs predate the current restore-abort refinement.
+- Current-head CI pending: Linux run `51836544353`, Windows run `51836544391`. Structural diff check: 19 sections / 82 hunks, no count or offset errors.
+
+**Next:** complete exact-head CI; then rebuild the full Windows EsVb product, capture all three real streams and validate FMVHD003 tables against the real scanout. Separately test in-game MP4/AAC content sync, pause/skip/stop and save/rewind. No real-disc capture or full gameplay pass is claimed yet. User supplies finished MP4; do not build a converter.
+
+---
+
 # Active handoff — 2026-12-25: native FMVHD003 recorder implementation
 
 Current code branch: `feature/external-fmv-mp4`; PR #6 (draft) against `main`. Latest reviewed runtime-patch commit: `2a3ef2bd289f40dd04a6331236b8110dde5077af`. Do not modify `main` or the accepted Resource0 `64_POOLFIX` baseline.
