@@ -1605,7 +1605,6 @@ diff --git a/runtime/src/cdrom.c b/runtime/src/cdrom.c
 +uint32_t cdrom_dma_read_with_source(int *lba, uint64_t *generation) {
 +    return cdrom_dma_read_internal(0, lba, generation);
 +}
-
 @@ -3865,3 +3972,19 @@
             (RB_.pos + 4 <= RB_.size);
  }
