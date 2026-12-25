@@ -61,6 +61,8 @@ struct MovieState {
     bool audio_ready = false;
     std::mutex video_mutex;
     IMFSourceReader *video_reader = nullptr;
+    bool video_pts_valid = false;
+    LONGLONG last_video_pts_100ns = 0;
 
     ~MovieState() {
         if (video_reader) {
@@ -337,13 +339,29 @@ int mf_decode_video_frame(const char *movie_dir, uint32_t frame,
         (static_cast<uint64_t>(frame) * 10000000ull * fps_den) / fps_num;
     if (target64 > static_cast<uint64_t>(std::numeric_limits<LONGLONG>::max()))
         return 0;
-    PROPVARIANT position;
-    PropVariantInit(&position);
-    position.vt = VT_I8;
-    position.hVal.QuadPart = static_cast<LONGLONG>(target64);
-    HRESULT hr = state->video_reader->SetCurrentPosition(GUID_NULL, position);
-    PropVariantClear(&position);
-    if (FAILED(hr)) return 0;
+
+    /* Decode the normal look-ahead ring sequentially. Seeking for every frame
+     * would make the Source Reader repeatedly decode the same H.264 GOP.
+     * Reposition only when the worker requests an older frame or a large jump. */
+    constexpr LONGLONG kMaxSequentialGap100ns = 2ll * 10000000ll;
+    const LONGLONG target_pts = static_cast<LONGLONG>(target64);
+    const bool need_seek = !state->video_pts_valid ||
+        target_pts <= state->last_video_pts_100ns ||
+        target_pts - state->last_video_pts_100ns > kMaxSequentialGap100ns;
+    HRESULT hr = S_OK;
+    if (need_seek) {
+        PROPVARIANT position;
+        PropVariantInit(&position);
+        position.vt = VT_I8;
+        position.hVal.QuadPart = target_pts;
+        hr = state->video_reader->SetCurrentPosition(GUID_NULL, position);
+        PropVariantClear(&position);
+        if (FAILED(hr)) {
+            state->video_pts_valid = false;
+            return 0;
+        }
+        state->video_pts_valid = false;
+    }
 
     IMFSample *selected = nullptr;
     for (uint32_t attempt = 0; attempt < 4096u; ++attempt) {
@@ -354,17 +372,20 @@ int mf_decode_video_frame(const char *movie_dir, uint32_t frame,
             &actual_stream, &flags, &sample_time, &sample);
         if (FAILED(hr)) {
             if (sample) sample->Release();
+            state->video_pts_valid = false;
             break;
         }
-        if (flags & MF_SOURCE_READERF_ENDOFSTREAM) {
-            if (sample) sample->Release();
-            break;
-        }
-        if (sample && sample_time >= static_cast<LONGLONG>(target64)) {
+        if (sample && sample_time >= target_pts) {
             selected = sample;
+            state->last_video_pts_100ns = sample_time;
+            state->video_pts_valid = true;
             break;
         }
         if (sample) sample->Release();
+        if (flags & MF_SOURCE_READERF_ENDOFSTREAM) {
+            state->video_pts_valid = false;
+            break;
+        }
     }
     if (!selected) return 0;
 
