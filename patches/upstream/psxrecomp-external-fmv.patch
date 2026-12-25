@@ -537,7 +537,7 @@ diff --git a/runtime/tests/test_gpu_fmv_hd.cpp b/runtime/tests/test_gpu_fmv_hd.c
      const auto root=fs::temp_directory_path()/fs::path("psx-fmv-safety-"+
          std::to_string(std::chrono::steady_clock::now().time_since_epoch().count()));
      fs::create_directories(root/"movie/frames");
-@@ -145,8 +169,198 @@
+@@ -145,8 +169,265 @@
      check(lookup() && output.rgba[0]==0,"CD seek generation restarts the same movie frame");
      gpu_fmv_hd_reset_tracking();
      check(lookup() && output.rgba[0]==0,"movie end/skip clears held frame identity");
@@ -588,6 +588,7 @@ diff --git a/runtime/tests/test_gpu_fmv_hd.cpp b/runtime/tests/test_gpu_fmv_hd.c
 +    capture_frame(12,116,122,123,0x55u);
 +    gpu_fmv_hd_capture_note_eof(0x55u,123);
 +    gpu_fmv_hd_capture_stream_end(0x55u,100);
++    gpu_fmv_hd_capture_poll_stream_end(12,1);
 +    const auto captured_index=capture_ok_dir/"FMVHD003_100_0000000000000055.index.bin";
 +    check(fs::exists(captured_index),"complete tagged CD stream writes FMVHD003 index");
 +    if(fs::exists(captured_index)){
@@ -623,6 +624,7 @@ diff --git a/runtime/tests/test_gpu_fmv_hd.cpp b/runtime/tests/test_gpu_fmv_hd.c
 +    capture_frame(30,100,106,107,0x77u);
 +    capture_frame(31,108,114,115,0x77u);
 +    gpu_fmv_hd_capture_stream_end(0x77u,100);
++    gpu_fmv_hd_capture_poll_stream_end(31,1);
 +    check(fs::exists(capture_early_dir/"FMVHD003_100_0000000000000077.index.bin"),
 +          "EOF received before the first native frame is retained for stream finalization");
 +
@@ -694,8 +696,72 @@ diff --git a/runtime/tests/test_gpu_fmv_hd.cpp b/runtime/tests/test_gpu_fmv_hd.c
 +    capture_frame(70,100,106,107,0x93u);
 +    capture_frame(71,108,114,115,0x93u);
 +    gpu_fmv_hd_capture_note_eof(0x93u,123);gpu_fmv_hd_capture_stream_end(0x93u,100);
++    gpu_fmv_hd_capture_poll_stream_end(71,1);
 +    check(fs::exists(capture_preroll_dir/"FMVHD003_100_0000000000000093.index.bin"),
 +          "unmapped pre-roll scanout is ignored until the first proven MDEC frame");
++
++    const auto capture_end_before_frame_dir=root/"capture-end-before-frame";
++    fs::create_directories(capture_end_before_frame_dir);
++#ifdef _WIN32
++    _putenv_s("PSX_FMV_HD_CAPTURE_DIR",capture_end_before_frame_dir.string().c_str());
++#else
++    setenv("PSX_FMV_HD_CAPTURE_DIR",capture_end_before_frame_dir.string().c_str(),1);
++#endif
++    gpu_fmv_hd_capture_note_eof(0x94u,823);
++    gpu_fmv_hd_capture_stream_end(0x94u,800); /* Stop can precede the first scanout. */
++    capture_frame(90,800,806,807,0x94u);
++    gpu_fmv_hd_capture_poll_stream_end(90,1);
++    check(fs::directory_iterator(capture_end_before_frame_dir)==fs::directory_iterator(),
++          "early stream end waits until at least two native frames are captured");
++    capture_frame(91,808,814,815,0x94u);
++    gpu_fmv_hd_capture_poll_stream_end(91,1);
++    check(fs::exists(capture_end_before_frame_dir/"FMVHD003_800_0000000000000094.index.bin"),
++          "pending EOF and Stop are retained before first proven scanout");
++
++    const auto capture_final_drain_dir=root/"capture-final-mdec-drain";
++    fs::create_directories(capture_final_drain_dir);
++#ifdef _WIN32
++    _putenv_s("PSX_FMV_HD_CAPTURE_DIR",capture_final_drain_dir.string().c_str());
++#else
++    setenv("PSX_FMV_HD_CAPTURE_DIR",capture_final_drain_dir.string().c_str(),1);
++#endif
++    capture_frame(100,900,906,907,0x95u);
++    capture_frame(101,908,914,915,0x95u);
++    gpu_fmv_hd_capture_note_eof(0x95u,923);
++    gpu_fmv_hd_capture_stream_end(0x95u,900);
++    gpu_fmv_hd_capture_poll_stream_end(102,1); /* Last colour decode is not scanned out yet. */
++    check(fs::directory_iterator(capture_final_drain_dir)==fs::directory_iterator(),
++          "stream close waits for the final MDEC decode serial to reach native scanout");
++    capture_frame(102,916,922,923,0x95u);
++    gpu_fmv_hd_capture_poll_stream_end(102,0);
++    check(fs::directory_iterator(capture_final_drain_dir)==fs::directory_iterator(),
++          "stream close waits while DMA/MDEC output remains active");
++    gpu_fmv_hd_capture_poll_stream_end(102,1);
++    check(fs::exists(capture_final_drain_dir/"FMVHD003_100_0000000000000095.index.bin"),
++          "final MDEC scanout is included before the drained stream index is written");
++
++    const auto capture_late_old_generation_dir=root/"capture-late-old-generation";
++    fs::create_directories(capture_late_old_generation_dir);
++#ifdef _WIN32
++    _putenv_s("PSX_FMV_HD_CAPTURE_DIR",capture_late_old_generation_dir.string().c_str());
++#else
++    setenv("PSX_FMV_HD_CAPTURE_DIR",capture_late_old_generation_dir.string().c_str(),1);
++#endif
++    gpu_fmv_hd_capture_note_eof(0x97u,2015);
++    gpu_fmv_hd_capture_stream_end(0x97u,2000); /* New SetLoc will replace the live CD start LBA. */
++    FmvHdCaptureSource old_frame0{};
++    old_frame0.epoch=9;old_frame0.stream_generation=0x97u;old_frame0.stream_lba=3000;
++    old_frame0.delivered_lba=2007;old_frame0.first_lba=2000;old_frame0.last_lba=2006;
++    old_frame0.decode_serial=120;old_frame0.consumed_halfwords=256;old_frame0.source_valid=1;
++    gpu_fmv_hd_capture_native_frame(native_pixels,64,64,&old_frame0);
++    FmvHdCaptureSource old_frame1=old_frame0;
++    old_frame1.delivered_lba=2015;old_frame1.first_lba=2008;old_frame1.last_lba=2014;
++    old_frame1.decode_serial=121;
++    gpu_fmv_hd_capture_native_frame(native_pixels,64,64,&old_frame1);
++    gpu_fmv_hd_capture_poll_stream_end(121,1);
++    check(fs::exists(capture_late_old_generation_dir/"FMVHD003_2000_0000000000000097.index.bin"),
++          "late scanout keeps the source generation and pre-SetLoc stream start LBA");
++
 +    const auto capture_generation_dir=root/"capture-generation-transition";
 +    fs::create_directories(capture_generation_dir);
 +#ifdef _WIN32
@@ -708,6 +774,7 @@ diff --git a/runtime/tests/test_gpu_fmv_hd.cpp b/runtime/tests/test_gpu_fmv_hd.c
 +    capture_frame(71,600,606,607,0xBBu);
 +    capture_frame(72,608,614,615,0xBBu);
 +    gpu_fmv_hd_capture_stream_end(0xBBu,600);
++    gpu_fmv_hd_capture_poll_stream_end(72,1);
 +    check(fs::exists(capture_generation_dir/"FMVHD003_100_00000000000000bb.index.bin"),
 +          "pending EOF for new generation survives an old-stream identity change");
 +
@@ -1142,7 +1209,7 @@ diff --git a/runtime/src/main.cpp b/runtime/src/main.cpp
      ++s_fmv_timeline_epoch;
 +    gpu_fmv_hd_capture_abort();
      const int media = gpu_display_is_depth24() || mdec_recently_active(8) ||
-@@ -11779,10 +11784,44 @@
+@@ -11779,11 +11784,43 @@
          gl_renderer_set_fmv_filter(g_video_fmv_filter);
          gl_renderer_note_present_depth24(depth24_frame ? 1 : 0);
 +        DMADebugState capture_dma = {};
@@ -1182,7 +1249,7 @@ diff --git a/runtime/src/main.cpp b/runtime/src/main.cpp
 +                                return capture_decode_serial;
 +                            }()));
 +        gpu_fmv_hd_capture_poll_stream_end(capture_decode_serial, capture_pipeline_idle);
-+-                            mdec_get_decode_count());
+-                            mdec_get_decode_count());
          netplay_note_present();
      } else {
      if ((!sdl_renderer || !sdl_texture) && ensure_sw_sdl_present() != 0)
