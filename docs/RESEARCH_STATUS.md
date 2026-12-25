@@ -7547,3 +7547,29 @@ The exact implementation details (RAM tag granularity, safe handling of CPU copi
 - Captured frame LBAs are strictly increasing and compatible with the FMVHD003 inclusive SetLoc range / per-frame interval lookup.
 - EOF/stop closes the exact stream range; pause/seek/rollback or missing provenance aborts or starts a new capture epoch explicitly.
 - No capture mode changes guest CD/MDEC timing or controller behaviour when disabled.
+
+
+## 2026-12-25 — XA replacement cadence fix and controller-level regression
+
+### XA state correction
+
+Commit `449e3ab354b598309c47654f24e7af75609537ad` corrected the AAC replacement branch in `cdrom.c`. A successful external AAC sector must not clear `xa_stream_active`: that state participates in the CD/XA stream cadence used during FMV. The replacement now preserves/sets the active stream identity (`file/channel/coding`) and clears only the ADPCM predictor history that cannot be continued across substituted AAC audio.
+
+The exact commit passed both CI workflows:
+- Linux run `51784980014`: patch safety/pinned revision, production-linked runtime tests, and standalone PSX runtime link all passed.
+- Windows run `51784980091`: external-FMV patch applied and Media Foundation provider compiled/linked under UCRT64.
+
+### Real controller regression fixture
+
+Commit `cb1336fff4d8fe2ec478623123b06c970c3d68f9` extended the pinned upstream fixture `runtime/tests/test_ps1b109_xa_eof_model.c` with a synthetic matching XA sector and a stub AAC provider. The test verifies:
+- only the matching `file=1/channel=1/coding=0x01` sector is taken by the external provider;
+- exactly 4704 stereo PCM frames reach `spu_cd_audio_push()`;
+- `xa_stream_active` remains set and the `file/channel/coding` identity is retained.
+
+The Windows run `51785520281` successfully applied this expanded patch and passed its provider compile/link. The first Linux attempt `51785520218` stopped before runtime configure/build because the new patch also touched `runtime/CMakeLists.txt`, which the earlier overlay-validation patch had already modified. This was a patch-order/ownership conflict, not a compiler or test failure.
+
+### Safe installer correction
+
+The follow-up installer change moves test registration out of the external-FMV unified diff. The FMV patch now changes only five reviewed upstream files. `apply_external_fmv_patch.py` inserts the CMake target idempotently after the unique existing `gpu_fmv_hd_test` timeout anchor; it refuses to edit when the anchor is absent/ambiguous or when a partial target definition already exists. Unit tests cover successful insertion, repeat application, and refusal on a missing anchor. The Linux workflow now has a closed CTest regex and one runtime link/artifact-upload pair.
+
+Current code head whose workflows are being checked: `851e6f7a2dc133a67fcfdc8c8c076b0fe6987b75`. Do not call this head green until both latest jobs finish. The automatic `FMVHD003` index recorder, full Windows EsVb product relink, and actual in-game MP4/AAC playback remain open.

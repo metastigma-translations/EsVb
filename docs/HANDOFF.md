@@ -11776,3 +11776,13 @@ The next implementation point is now narrowed to the transfer chain in pinned PS
 - DMA0 reads the tagged RAM source address and feeds MDEC. execute_decode() is the deterministic colour-decode completion point.
 
 Implement LBA + stream-generation propagation from FIFO word → RAM address provenance → MDEC input words → completed colour decode. Add colour-only decode ordinal and explicit EOF boundary. Preserve the non-capture fast path. Abort ambiguous frames; do not synthesize an approximate FMVHD003 map. Details and open edge cases are in docs/EXTERNAL_FMV_RUNTIME_INTEGRATION_2026-12-25.md.
+
+
+# Active handoff — 2026-12-25: XA cadence regression and patch installation
+
+- XA correction commit `449e3ab354b598309c47654f24e7af75609537ad`: external AAC substitution preserves `xa_stream_active` and stream identity; only stale ADPCM predictor histories are cleared. Linux and Windows CI passed for this commit.
+- Runtime fixture commit `cb1336fff4d8fe2ec478623123b06c970c3d68f9`: synthetic XA sector test checks provider selection, 4704 PCM frames, and active XA stream identity. Windows patch application/provider compile-link passed; Linux initially failed before configure because the FMV patch overlapped an already-modified CMakeLists.
+- Installer correction head: `851e6f7a2dc133a67fcfdc8c8c076b0fe6987b75`. External FMV patch no longer edits `runtime/CMakeLists.txt`; installer adds the test target idempotently after the unique `gpu_fmv_hd_test` anchor. It refuses missing/ambiguous anchors and malformed partial target blocks.
+- Latest Linux and Windows workflows for `851e6f7` are running; do not claim pass until complete.
+- Still open: exact sector-to-MDEC input provenance for reliable automatic FMVHD003 capture, Windows EsVb product relink, and real in-game A/V playback.
+- Never touch `main` or the accepted `64_POOLFIX` baseline.

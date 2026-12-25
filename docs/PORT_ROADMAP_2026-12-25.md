@@ -109,3 +109,10 @@ Next: follow CD BFRD/data FIFO → DMA3 → RAM → MDEC input DMA and establish
 ## 2026-12-25 — Exact source provenance for FMVHD003 capture
 
 The automatic index work is now traced through the actual transfer pipeline: CD sector slot/FIFO → CD-ROM DMA3 (word-by-word RAM writes) → MDEC DMA0 (RAM reads) → MDEC colour decode completion. Current code does not carry LBA metadata through these transfers; its CD DMA log stamps SetLoc, which is not exact provenance. A single DMA3 may cross FIFO refills. The implementation must therefore tag the originating LBA and stream generation per sector/word, preserve those tags at the destination RAM addresses, and accumulate them as DMA0 feeds MDEC. Add a colour-only decode serial and explicit XA EOF/stop boundary. Capture must reject untagged/mixed/out-of-order input and leave normal runtime timing untouched when disabled.
+
+
+## 2026-12-25 — External XA replacement and validation gate
+
+AAC substitution now retains the active XA stream and its file/channel/coding identity while clearing incompatible ADPCM predictor history. A synthetic controller-level fixture exercises the real `cdrom.c` path and asserts the replacement yields 4704 stereo PCM frames for a matching XA audio sector. Its test target is registered idempotently by the FMV patch installer after a unique existing runtime CMake anchor, avoiding an overlapping `runtime/CMakeLists.txt` hunk in the external patch. The Linux CTest regex and duplicate link/artifact steps were also corrected. Latest head for CI is `851e6f7a2dc133a67fcfdc8c8c076b0fe6987b75`; both jobs must finish before declaring it verified.
+
+This does not close automatic FMVHD003 recording, the full Windows EsVb relink, or in-game MP4/AAC verification.
