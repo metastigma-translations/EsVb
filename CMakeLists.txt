@@ -47,6 +47,8 @@ target_sources(psx-runtime PRIVATE
 target_include_directories(psx-runtime PRIVATE
     "${PSXRECOMP_ROOT}/runtime/include")
 target_compile_features(psx-runtime PRIVATE cxx_std_17)
+find_package(Threads REQUIRED)
+target_link_libraries(psx-runtime PRIVATE Threads::Threads)
 if(WIN32)
     target_link_libraries(psx-runtime PRIVATE mfplat mfreadwrite mfuuid ole32)
 endif()
