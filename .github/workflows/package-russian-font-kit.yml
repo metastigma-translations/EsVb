@@ -1,4 +1,4 @@
-name: Package Russian build kit (Resource0 72 TEST + matching pools; no Event120; no tests)
+name: Package Russian build kit (Resource0 + Resource120 battle both 72; no tests)
 
 on:
   push:
@@ -12,13 +12,17 @@ on:
       - "tools/japanese/**"
       - "docs/RUSSIAN_FONT_SUPPORT.md"
       - "docs/RESOURCE0_DIALOGUE_RING_72_TEST_2026-12-21.md"
+      - "docs/RESOURCE0_RESOURCE120_DUAL_72_TEST_2026-12-25.md"
       - ".github/workflows/package-russian-font-kit.yml"
   pull_request:
     paths:
       - "workflow_two_bat.py"
       - "tools/epica/resource0_text_ring.py"
       - "tools/epica/tests/test_resource0_text_ring.py"
+      - "tools/epica/resource120_battle_ring.py"
+      - "tools/epica/tests/test_resource120_battle_ring.py"
       - "docs/RESOURCE0_DIALOGUE_RING_72_TEST_2026-12-21.md"
+      - "docs/RESOURCE0_RESOURCE120_DUAL_72_TEST_2026-12-25.md"
       - ".github/workflows/package-russian-font-kit.yml"
   workflow_dispatch:
 
@@ -42,7 +46,7 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          ROOT="dist/EsVb_RU_FULL_BUILD_KIT_72_TEST"
+          ROOT="dist/EsVb_RU_FULL_BUILD_KIT_72_BOTH_TEST"
           mkdir -p "$ROOT/tools" "$ROOT/docs"
           cp 01_UNPACK_AND_DUMP.bat "$ROOT/"
           cp 02_BUILD_PATCH_REPACK.bat "$ROOT/"
@@ -53,6 +57,7 @@ jobs:
           cp -R tools/japanese "$ROOT/tools/"
           cp docs/RUSSIAN_FONT_SUPPORT.md "$ROOT/docs/"
           cp docs/RESOURCE0_DIALOGUE_RING_72_TEST_2026-12-21.md "$ROOT/docs/"
+          cp docs/RESOURCE0_RESOURCE120_DUAL_72_TEST_2026-12-25.md "$ROOT/docs/"
           cp tools/font/START_HERE_RU.txt "$ROOT/START_HERE_RU.txt"
 
           # Unit tests and bytecode are not part of the end-user kit.
@@ -71,7 +76,7 @@ jobs:
               path.write_bytes(normalized.replace(b"\\n", b"\\r\\n"))
           PY
 
-      - name: Verify package contents and Resource0-only wiring (no test suite)
+      - name: Verify package contents and dual-renderer 72 wiring (no test suite)
         shell: bash
         run: |
           set -euo pipefail
@@ -94,29 +99,37 @@ jobs:
               "tools/epica/epica_texture_tool.py",
               "tools/epica/epica_texture_tool.pyz",
               "tools/epica/resource0_text_ring.py",
+              "tools/epica/resource120_battle_ring.py",
               "tools/japanese/jp_text_tool.py",
               "tools/font/apply_ru_font.py",
               "tools/font/RU_88_GLYPHS_EDITED.bmp",
               "tools/font/RU_CP932_88_metrics.csv",
               "docs/RESOURCE0_DIALOGUE_RING_72_TEST_2026-12-21.md",
+              "docs/RESOURCE0_RESOURCE120_DUAL_72_TEST_2026-12-25.md",
           ]
           missing = [name for name in required if not (root / name).is_file()]
           if missing:
               raise SystemExit(f"Missing required kit files: {missing}")
           workflow = (root / "workflow_two_bat.py").read_text(encoding="utf-8")
-          if "event120" in workflow.lower():
-              raise SystemExit("An Event120 patch reference remains in the two-BAT build workflow")
+          if "--event120-atomic-scroll" in workflow or "--event120-dialogue-ring-160" in workflow:
+              raise SystemExit("An obsolete Event120 scroll/capacity experiment remains in the build workflow")
           if (root / "tools/epica/event120_first_ring.py").exists():
               raise SystemExit("The removed Event120 patcher must not be included in the build kit")
           if (root / "docs/EVENT120_FIRST_RING_160_BUILD_2026-12-20.md").exists():
               raise SystemExit("The removed Event120 experiment note must not be included in the build kit")
           if 'resource0_text_ring.py", "patch"' not in workflow or 'resource0_text_ring.py", "verify"' not in workflow:
-              raise SystemExit("The Resource0 72-slot patch/verify stages are not wired into the build workflow")
+              raise SystemExit("The Resource0 story 72 patch/verify stages are not wired into the build workflow")
+          if 'resource120_battle_ring.py", "patch"' not in workflow or 'resource120_battle_ring.py", "verify"' not in workflow:
+              raise SystemExit("The Resource120 battle 72 patch/verify stages are not wired into the build workflow")
           patcher = (root / "tools/epica/resource0_text_ring.py").read_text(encoding="utf-8")
           if "NEW_BACKING_COUNTS = (289, 289, 145)" not in patcher:
               raise SystemExit("The three corrected Resource0 backing pools are not present")
-          if '"backing_draw_records_by_path"' not in workflow:
-              raise SystemExit("The build report does not record all three Resource0 backing pools")
+          if '"backing_draw_records_by_path"' not in workflow or '"resource120_battle_text_ring"' not in workflow:
+              raise SystemExit("The build report does not record both renderer ring configurations")
+          battle_patcher = (root / "tools/epica/resource120_battle_ring.py").read_text(encoding="utf-8")
+          for required_value in ("TARGET_RING_WORD = 0x24040048", "SECOND_CAPACITY = 70", "GLYPH_SOURCE_CAPACITY = 160", "DRAW_RECORD_CAPACITY = 288"):
+              if required_value not in battle_patcher:
+                  raise SystemExit(f"Resource120 battle ring guard missing: {required_value}")
           font = root / "tools/font"
           rows = list(csv.DictReader((font / "RU_CP932_88_metrics.csv").open(encoding="utf-8-sig", newline="")))
           if len(rows) != 88:
@@ -135,14 +148,14 @@ jobs:
           print(f"Package files: {sum(p.is_file() for p in root.rglob('*'))}")
           print(f"BMP SHA-256 from Git checkout: {digest}")
           print(f"Metrics rows: {len(rows)}")
-          print("Two BAT entry points; Resource0 TEST rings=72; backing pools=289/289/145; no Resource1/Event120 capacity patch is applied.")
+          print("Two BAT entry points; Resource0 story rings=72/pools=289/289/145; Resource120 battle rings=72+70; no Event120 scroll-cadence patch.")
           print("No game binaries and no test directories.")
           PY
 
       - name: Upload build kit
         uses: actions/upload-artifact@v4
         with:
-          name: EsVb_RU_FULL_BUILD_KIT_72_TEST
-          path: dist/EsVb_RU_FULL_BUILD_KIT_72_TEST/
+          name: EsVb_RU_FULL_BUILD_KIT_72_BOTH_TEST
+          path: dist/EsVb_RU_FULL_BUILD_KIT_72_BOTH_TEST/
           if-no-files-found: error
           retention-days: 30
