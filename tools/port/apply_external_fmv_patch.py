@@ -256,7 +256,24 @@ def apply_patch(framework: Path, patch_file: Path) -> str:
         check=False,
     )
     if checked.returncode:
-        raise RuntimeError(checked.stderr.strip() or checked.stdout.strip())
+        details = [checked.stderr.strip() or checked.stdout.strip()]
+        cdrom_source = framework / "runtime" / "src" / "cdrom.c"
+        if cdrom_source.is_file():
+            source_bytes = cdrom_source.read_bytes()
+            source_lines = source_bytes.decode("utf-8", errors="replace").splitlines()
+            source_status = run_git(
+                framework, "status", "--porcelain=v1", "--", "runtime/src/cdrom.c"
+            ).stdout.strip() or "<clean>"
+            details.append(
+                "cdrom.c diagnostic: "
+                f"sha256={hashlib.sha256(source_bytes).hexdigest()} "
+                f"lines={len(source_lines)} status={source_status!r}"
+            )
+            details.extend(
+                f"{line_number}: {source_lines[line_number - 1]}"
+                for line_number in range(3848, min(len(source_lines), 3880) + 1)
+            )
+        raise RuntimeError("\\n".join(details))
     run_git(framework, "apply", str(patch_file))
     run_git(framework, "apply", "--reverse", "--check", str(patch_file))
     ensure_cosim_fmv_provenance_hook(framework)
