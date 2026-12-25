@@ -260,60 +260,6 @@ diff --git a/runtime/src/gpu_fmv_hd.c b/runtime/src/gpu_fmv_hd.c
          free(s_movies[i].frame_lbas);
      }
      memset(s_ring, 0, sizeof s_ring);
-diff --git a/runtime/src/cdrom.c b/runtime/src/cdrom.c
---- a/runtime/src/cdrom.c
-+++ b/runtime/src/cdrom.c
-@@ -23,8 +23,9 @@
- #include "interrupts.h"
- #include "psx_cycles.h"
- #include "psx_netplay.h"
- #include "savestate.h"
-+#include "gpu_fmv_hd.h"
- #include <stdio.h>
- #include <string.h>
- #include <stdlib.h>
- #ifndef _WIN32
-@@ -1557,8 +1558,40 @@
-         trace_cdrom('a', 0, ((uint32_t)file << 16) | ((uint32_t)channel << 8) | coding, 0);
-         return 0;
-     }
- 
-+    /* One confirmed stereo XA sector becomes exactly 4704 frames at 44.1 kHz.
-+     * Feed AAC through the same CD volume and SPU CD-input bus. */
-+    if (file == 1u && channel == 1u && coding == 0x01u) {
-+        int16_t external_pcm[XA_MAX_44100_FRAMES * 2];
-+        const uint32_t external_frames =
-+            (uint32_t)(((uint64_t)XA_NATIVE_FRAMES * 44100u) / 37800u);
-+        if (((uint64_t)XA_NATIVE_FRAMES * 44100u) % 37800u == 0u &&
-+            external_frames <= XA_MAX_44100_FRAMES &&
-+            gpu_fmv_hd_decode_external_audio_sector(
-+                lba, file, channel, coding, external_pcm, external_frames)) {
-+            /* Preserve XA stream identity/cadence while discarding the predictor
-+             * history that no longer matches the substituted AAC sector. */
-+            if (!xa_stream_active || xa_stream_file != file ||
-+                xa_stream_channel != channel || xa_stream_coding != coding) {
-+                xa_reset_decode();
-+                xa_stream_file = file;
-+                xa_stream_channel = channel;
-+                xa_stream_coding = coding;
-+                xa_stream_active = 1;
-+            }
-+            xa_hist_l[0] = xa_hist_l[1] = 0;
-+            xa_hist_r[0] = xa_hist_r[1] = 0;
-+            cd_apply_decode_volume(external_pcm, (int)external_frames);
-+            xa_zero_scan(external_pcm, (int)external_frames, lba, 1);
-+            spu_cd_audio_push(external_pcm, (int)external_frames);
-+            trace_cdrom('M', 0,
-+                ((uint32_t)file << 24) | ((uint32_t)channel << 16) |
-+                ((uint32_t)coding << 8) | (external_frames / 32u), 0);
-+            return 1;
-+        }
-+    }
-+
-     int stereo = (coding & 0x01u) != 0;
-     int rate_code = (coding >> 2) & 0x03;
-     int depth_code = (coding >> 4) & 0x03;
-     int sample_rate = (rate_code == 0) ? 37800 : ((rate_code == 1) ? 18900 : 0);
 diff --git a/runtime/tests/test_gpu_fmv_hd.cpp b/runtime/tests/test_gpu_fmv_hd.cpp
 --- a/runtime/tests/test_gpu_fmv_hd.cpp
 +++ b/runtime/tests/test_gpu_fmv_hd.cpp
@@ -556,3 +502,385 @@ diff --git a/runtime/tests/test_mdec_mono_packing.c b/runtime/tests/test_mdec_mo
      return 0;
  }
 
+
+diff --git a/runtime/src/cdrom.c b/runtime/src/cdrom.c
+--- a/runtime/src/cdrom.c
++++ b/runtime/src/cdrom.c
+@@ -23,8 +23,9 @@
+ #include "interrupts.h"
+ #include "psx_cycles.h"
+ #include "psx_netplay.h"
+ #include "savestate.h"
++#include "gpu_fmv_hd.h"
+ #include <stdio.h>
+ #include <string.h>
+ #include <stdlib.h>
+ #ifndef _WIN32
+@@ -187,8 +188,40 @@
+ static CdSectorBuf s_sector_ring[CDROM_NUM_SECTOR_BUFFERS];
+ static int s_ring_read;      /* slot announced by the current data-ready IRQ */
+ static int s_ring_write;     /* slot most recently filled */
+ static CdSectorBuf s_data_fifo; /* BFRD-latched bytes; IRQs cannot replace them */
++
++/* Host-only source provenance. Do not serialize these tags: after savestate
++ * restore they are invalidated, so FMV index capture must fail closed. */
++static int s_sector_ring_source_lba[CDROM_NUM_SECTOR_BUFFERS];
++static uint64_t s_sector_ring_source_generation[CDROM_NUM_SECTOR_BUFFERS];
++static int s_data_fifo_source_lba = -1;
++static uint64_t s_data_fifo_source_generation;
++static int s_source_sector_lba = -1;
++static uint64_t s_source_sector_generation;
++static int s_source_sector_size;
++static int s_source_fifo_lba = -1;
++static uint64_t s_source_fifo_generation;
++static int s_source_fifo_tag_end;
++
++static void cdrom_source_provenance_reset_buffers(void) {
++    for (int i = 0; i < CDROM_NUM_SECTOR_BUFFERS; ++i) {
++        s_sector_ring_source_lba[i] = -1;
++        s_sector_ring_source_generation[i] = 0;
++    }
++    s_data_fifo_source_lba = -1;
++    s_data_fifo_source_generation = 0;
++    s_source_sector_lba = -1;
++    s_source_sector_generation = 0;
++    s_source_sector_size = 0;
++}
++
++static void cdrom_source_provenance_reset_all(void) {
++    cdrom_source_provenance_reset_buffers();
++    s_source_fifo_lba = -1;
++    s_source_fifo_generation = 0;
++    s_source_fifo_tag_end = 0;
++}
+ static uint64_t s_ring_dropped;   /* unread slot overwritten: guest a ring behind */
+ 
+ 
+ #define RB_ (s_data_fifo)
+@@ -200,8 +233,10 @@
+     CdSectorBuf *sector = &s_sector_ring[s_ring_read];
+     if (!(request_reg & CDROM_REQUEST_BFRD) || rb_available() ||
+         sector->size <= 0 || (!requested && sector->pos >= sector->size)) return;
+     s_data_fifo = *sector;
++    s_data_fifo_source_lba = s_sector_ring_source_lba[s_ring_read];
++    s_data_fifo_source_generation = s_sector_ring_source_generation[s_ring_read];
+     s_data_fifo.pos = 0;
+     sector->pos = sector->size;
+ }
+ 
+@@ -1557,8 +1592,40 @@
+         trace_cdrom('a', 0, ((uint32_t)file << 16) | ((uint32_t)channel << 8) | coding, 0);
+         return 0;
+     }
+ 
++    /* One confirmed stereo XA sector becomes exactly 4704 frames at 44.1 kHz.
++     * Feed AAC through the same CD volume and SPU CD-input bus. */
++    if (file == 1u && channel == 1u && coding == 0x01u) {
++        int16_t external_pcm[XA_MAX_44100_FRAMES * 2];
++        const uint32_t external_frames =
++            (uint32_t)(((uint64_t)XA_NATIVE_FRAMES * 44100u) / 37800u);
++        if (((uint64_t)XA_NATIVE_FRAMES * 44100u) % 37800u == 0u &&
++            external_frames <= XA_MAX_44100_FRAMES &&
++            gpu_fmv_hd_decode_external_audio_sector(
++                lba, file, channel, coding, external_pcm, external_frames)) {
++            /* Preserve XA stream identity/cadence while discarding the predictor
++             * history that no longer matches the substituted AAC sector. */
++            if (!xa_stream_active || xa_stream_file != file ||
++                xa_stream_channel != channel || xa_stream_coding != coding) {
++                xa_reset_decode();
++                xa_stream_file = file;
++                xa_stream_channel = channel;
++                xa_stream_coding = coding;
++                xa_stream_active = 1;
++            }
++            xa_hist_l[0] = xa_hist_l[1] = 0;
++            xa_hist_r[0] = xa_hist_r[1] = 0;
++            cd_apply_decode_volume(external_pcm, (int)external_frames);
++            xa_zero_scan(external_pcm, (int)external_frames, lba, 1);
++            spu_cd_audio_push(external_pcm, (int)external_frames);
++            trace_cdrom('M', 0,
++                ((uint32_t)file << 24) | ((uint32_t)channel << 16) |
++                ((uint32_t)coding << 8) | (external_frames / 32u), 0);
++            return 1;
++        }
++    }
++
+     int stereo = (coding & 0x01u) != 0;
+     int rate_code = (coding >> 2) & 0x03;
+     int depth_code = (coding >> 4) & 0x03;
+     int sample_rate = (rate_code == 0) ? 37800 : ((rate_code == 1) ? 18900 : 0);
+@@ -1635,29 +1702,42 @@
+         int loaded = s_source_sector_unloaded;
+         if (loaded > 0) {
+             memcpy(s_source_fifo, s_source_sector, (size_t)loaded);
+             s_source_sector_unloaded = 0;
++            s_source_fifo_lba = s_source_sector_lba;
++            s_source_fifo_generation = s_source_sector_generation;
++            s_source_fifo_tag_end = loaded;
+             /* Diagnostics only: the ring slot this sector came from is taken. */
+             s_sector_ring[s_ring_write].pos = s_sector_ring[s_ring_write].size;
+         } else {
+             memcpy(s_source_fifo, s_source_sector, WHOLE_SECTOR_SIZE);
+             memset(s_source_fifo + WHOLE_SECTOR_SIZE, 0,
+                    SOURCE_FIFO_BYTES - WHOLE_SECTOR_SIZE);
+             loaded = SOURCE_FIFO_BYTES;
++            s_source_fifo_lba = s_source_sector_lba;
++            s_source_fifo_generation = s_source_sector_generation;
++            s_source_fifo_tag_end = s_source_sector_size;
+         }
+         s_source_fifo_rd = 0;
+         s_source_fifo_end = loaded;
+     } else if (val & 0x40u) {
+         for (int i = 0; i < 4 && source_fifo_has_data(); i++) s_source_fifo_rd++;
+     } else {
+         s_source_fifo_rd = 0;
+         s_source_fifo_end = 0;
++        s_source_fifo_lba = -1;
++        s_source_fifo_generation = 0;
++        s_source_fifo_tag_end = 0;
+     }
+ }
+ 
+-static void source_fifo_sector_delivered(const uint8_t *data, int size) {
++static void source_fifo_sector_delivered(const uint8_t *data, int size,
++                                         int lba, uint64_t generation) {
+     memcpy(s_source_sector, data, (size_t)size);
+     s_source_sector_unloaded = size;
++    s_source_sector_lba = lba;
++    s_source_sector_generation = generation;
++    s_source_sector_size = size;
+ }
+ 
+ static int read_sector_at_with_raw(int min, int sec, int sect,
+                                   const uint8_t* supplied_raw) {
+@@ -1732,12 +1812,15 @@
+             memcpy(wb->data, user_data, SECTOR_SIZE);
+             wb->size = SECTOR_SIZE;
+         }
+         wb->pos = 0;
++        s_sector_ring_source_lba[wi] = lba;
++        s_sector_ring_source_generation[wi] = s_stream_generation;
+         s_ring_write = wi;
+         history_bytes = wb->data;
+         history_size = wb->size;
+-        if (s_source_fifo_model) source_fifo_sector_delivered(wb->data, wb->size);
++        if (s_source_fifo_model)
++            source_fifo_sector_delivered(wb->data, wb->size, lba, s_stream_generation);
+     }
+ 
+     if (delivery.data_delivered) {
+         memcpy(last_sector_buffer, wb->data, (size_t)wb->size);
+@@ -1791,8 +1874,9 @@
+     for (int i = 0; i < CDROM_NUM_SECTOR_BUFFERS; i++) {
+         s_sector_ring[i].size = 0;
+         s_sector_ring[i].pos = 0;
+     }
++    cdrom_source_provenance_reset_buffers();
+     s_ring_read = 0;
+     s_ring_write = 0;
+     request_reg &= (uint8_t)~CDROM_REQUEST_BFRD;
+     s_source_sector_unloaded = 0;   /* the source data FIFO keeps its bytes */
+@@ -3284,8 +3368,9 @@
+     memset(s_source_sector, 0, sizeof(s_source_sector));
+     s_source_fifo_rd = 0;
+     s_source_fifo_end = 0;
+     s_source_sector_unloaded = 0;
++    cdrom_source_provenance_reset_all();
+     memset(last_sector_buffer, 0, sizeof(last_sector_buffer));
+ 
+     /* Rematch re-calls cdrom_init; boot must see 1x until game entry again. */
+     g_disc_speed_divisor = 1;
+@@ -3818,25 +3903,39 @@
+ void cdrom_tick(void) {
+     cdrom_advance(33868u);
+ }
+ 
+-static uint32_t cdrom_dma_read_internal(int padded) {
++static uint32_t cdrom_dma_read_internal(int padded, int *source_lba,
++                                             uint64_t *source_generation) {
+     uint32_t val = 0;
+     int got = 0;
++    if (source_lba) *source_lba = -1;
++    if (source_generation) *source_generation = 0;
+     if (s_source_fifo_model) {
+         /* Source data FIFO: up to four bytes, zeros past its end. */
+         (void)padded;
++        const int start = s_source_fifo_rd;
++        int bytes_read = 0;
+         for (int i = 0; i < 4; i++) {
+             if (!source_fifo_has_data()) break;
+             val |= (uint32_t)source_fifo_take() << (8 * i);
+             got = 1;
++            ++bytes_read;
+         }
++        /* A padded word crossing the real sector/payload end is ambiguous. */
++        if (got && start < s_source_fifo_tag_end &&
++            start + bytes_read <= s_source_fifo_tag_end) {
++            if (source_lba) *source_lba = s_source_fifo_lba;
++            if (source_generation) *source_generation = s_source_fifo_generation;
++        }
+     } else if ((request_reg & CDROM_REQUEST_BFRD) && rb_available() &&
+         (padded || RB_.pos + 4 <= RB_.size)) {
+         int count=RB_.size-RB_.pos; if(count>4)count=4;
+         memcpy(&val, RB_.data + RB_.pos, (size_t)count);
+         RB_.pos += count;
+         got = 1;
++        if (source_lba) *source_lba = s_data_fifo_source_lba;
++        if (source_generation) *source_generation = s_data_fifo_source_generation;
+     }
+     /* Per-word DMA data reads flood the CD trace ring (hundreds per sector) and
+      * evict the command/IRQ/seek/play history we actually need to read the
+      * streaming/audio flow (Rule 15). Gate them OFF by default; opt in with
+@@ -3851,10 +3950,13 @@
+     }
+     return val;
+ }
+ 
+-uint32_t cdrom_dma_read(void) {return cdrom_dma_read_internal(0);}
+-uint32_t cdrom_dma_read_padded(void) {return cdrom_dma_read_internal(1);}
++uint32_t cdrom_dma_read(void) {return cdrom_dma_read_internal(0, NULL, NULL);}
++uint32_t cdrom_dma_read_padded(void) {return cdrom_dma_read_internal(1, NULL, NULL);}
++uint32_t cdrom_dma_read_with_source(int *lba, uint64_t *generation) {
++    return cdrom_dma_read_internal(0, lba, generation);
++}
+ 
+ int cdrom_dma_ready(void) {
+     if (s_source_fifo_model) return source_fifo_has_data();
+     /* A decoder refill can arrive before the previous FIFO is fully drained.
+@@ -4065,8 +4167,12 @@
+         slot->size = SECTOR_SIZE;
+     }
+     slot->pos = slot->size;
+     s_data_fifo = *slot;
++    s_sector_ring_source_lba[s_ring_write] = (int)last;
++    s_sector_ring_source_generation[s_ring_write] = s_stream_generation;
++    s_data_fifo_source_lba = (int)last;
++    s_data_fifo_source_generation = s_stream_generation;
+     /* PsyQ consumes 12 header/subheader bytes before the 2048 user bytes in
+      * whole-sector mode. Retain the ECC tail and BFRD latch just as that
+      * transfer does; a later explicit BFRD can reload the retained sector. */
+     s_data_fifo.pos = (mode_reg & 0x20u) ? 12 + SECTOR_SIZE : SECTOR_SIZE;
+@@ -4488,9 +4594,14 @@
+         return 0;
+     /* Absolute host deadlines are not on the wire — rebuild from restored
+      * relative read_delay (psx_cycle_count is resynced by the load caller). */
+     cdrom_resync_deadlines_after_restore();
+-    if(extra) return source_snapshot_parse(p+base_len,extra,1);
++    if (extra && !source_snapshot_parse(p+base_len,extra,1))
++        return 0;
++    /* Source LBA tags are host-only and intentionally not part of the
++     * save-state ABI. Restored FIFO bytes stay readable but untrusted. */
++    cdrom_source_provenance_reset_all();
++    if (extra) return 1;
+     /* The snapshot wire predates the timed-lid helper. Reconstruct its short
+      * host-side deadline from the saved hardware status instead of changing
+      * the section size and invalidating existing save states. */
+     if (iso_handle && (stat_reg & (CDSTAT_ERROR | CDSTAT_SHELL)) ==
+
+diff --git a/runtime/include/cdrom.h b/runtime/include/cdrom.h
+--- a/runtime/include/cdrom.h
++++ b/runtime/include/cdrom.h
+@@ -245,8 +245,10 @@
+ void cdrom_tick(void);
+ 
+ /* DMA channel 3 interface */
+ uint32_t cdrom_dma_read(void);
++/* Optional exact source-sector provenance for CD DMA words. */
++uint32_t cdrom_dma_read_with_source(int *lba, uint64_t *stream_generation);
+ /* Optional source-profile byte drain; unavailable bytes are zero. */
+ uint32_t cdrom_dma_read_padded(void);
+ int cdrom_dma_ready(void);
+ uint32_t cdrom_dma_sector_word_count(void);
+
+diff --git a/runtime/tests/test_cdrom_sector_fifo.c b/runtime/tests/test_cdrom_sector_fifo.c
+--- a/runtime/tests/test_cdrom_sector_fifo.c
++++ b/runtime/tests/test_cdrom_sector_fifo.c
+@@ -164,19 +164,31 @@
+         CHECK(cdrom_dma_ready());
+         CHECK(cdrom_dma_read() == lba * 0x01010101u);
+     }
+ }
++static void drain_tagged(unsigned lba, int words, uint64_t generation) {
++    for (int n = 0; n < words; n++) {
++        int source_lba = -1;
++        uint64_t source_generation = 0;
++        CHECK(cdrom_dma_ready());
++        CHECK(cdrom_dma_read_with_source(&source_lba, &source_generation) ==
++              lba * 0x01010101u);
++        CHECK(source_lba == (int)lba);
++        CHECK(source_generation == generation);
++    }
++}
+ static void delayed_notification(void) {
+     setup(); sector(); sector(); /* 100 announced, 101 pending */
+     CHECK(pending_dataready && last_sector_lba == 101);
+     ack(); request();
+     psx_cycle_count += CDROM_PEND_PRESENT_DELAY;
+     cdrom_advance(0); /* 101 becomes visible between BFRD and DMA */
+     CHECK(irq_flag == CDIRQ_DATA_READY && !pending_dataready);
+-    drain(100, 512);
++    const uint64_t generation = cdrom_get_stream_generation();
++    drain_tagged(100, 512, generation);
+     CHECK(!cdrom_dma_ready());
+     ack(); request();
+-    drain(101, 512);
++    drain_tagged(101, 512, generation);
+     CHECK(s_int1_lost == 0);
+ }
+ static void dma_continuation(void) {
+     setup(); sector(); request(); drain(100, 512);
+@@ -189,12 +201,13 @@
+ }
+ static void dma_arrival_mid_drain(void) {
+     setup(); sector(); request();
+     test_dma_active = 1;
+-    drain(100, 17);
++    const uint64_t generation = cdrom_get_stream_generation();
++    drain_tagged(100, 17, generation);
+     sector(); /* Decoder advances while the old FIFO still has unread bytes. */
+-    drain(100, 495);
+-    drain(101, 512);
++    drain_tagged(100, 495, generation);
++    drain_tagged(101, 512, generation);
+     CHECK(!cdrom_dma_ready());
+     CHECK(!pending_dataready && s_int1_lost == 0);
+     test_dma_active = 0;
+ }
+@@ -352,8 +365,27 @@
+     exec_command(0x06);
+     CHECK(msf_to_lba(read_min,read_sec,read_sect)==150);
+     free(wire);
+ }
++static void snapshot_restore_invalidates_source_tags(void) {
++    setup(); sector(); request();
++    int lba = -1;
++    uint64_t generation = 0;
++    CHECK(cdrom_dma_ready());
++    CHECK(cdrom_dma_read_with_source(&lba, &generation) == 100u * 0x01010101u);
++    CHECK(lba == 100 && generation == cdrom_get_stream_generation());
++    const uint32_t size = cdrom_snapshot_bytes();
++    uint8_t *wire = malloc(size); CHECK(wire);
++    cdrom_snapshot_write(wire);
++    setup();
++    CHECK(cdrom_snapshot_read(wire, size));
++    CHECK(cdrom_dma_ready());
++    lba = 123; generation = 123;
++    CHECK(cdrom_dma_read_with_source(&lba, &generation) == 100u * 0x01010101u);
++    CHECK(lba == -1 && generation == 0);
++    free(wire);
++}
++
+ static void snapshot_stream_identity(void) {
+     setup();
+     param_fifo[0]=0; param_fifo[1]=4; param_fifo[2]=0; param_count=3;
+     exec_command(0x02); ack();
+@@ -384,8 +416,9 @@
+     dma_arrival_mid_drain();
+     request_rearms_retained_sector();
+     snapshot_between_request_and_dma();
+     snapshot_pending_deadline();
++    snapshot_restore_invalidates_source_tags();
+     snapshot_stream_identity();
+     disc_select_scope_tokens();
+     puts("PASS: CD FIFO latching, pending IRQ, DMA continuation, and state compatibility");
+     return 0;

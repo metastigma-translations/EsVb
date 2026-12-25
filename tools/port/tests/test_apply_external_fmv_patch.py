@@ -33,6 +33,8 @@ class ExternalFmvPatchTests(unittest.TestCase):
                 "runtime/src/main.cpp",
                 "runtime/include/mdec.h",
                 "runtime/src/mdec.c",
+                "runtime/include/cdrom.h",
+                "runtime/tests/test_cdrom_sector_fifo.c",
             },
         )
 
