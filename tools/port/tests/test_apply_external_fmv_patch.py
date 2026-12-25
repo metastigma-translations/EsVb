@@ -50,7 +50,7 @@ class ExternalFmvPatchTests(unittest.TestCase):
             self.assertIn("add_executable(xa_external_audio_cadence_test", first)
             self.assertFalse(MODULE.ensure_xa_external_test_target(framework))
             self.assertEqual(cmake.read_text(encoding="utf-8"), first)
-            self.assertEqual(first.count("xa_external_audio_cadence_test"), 3)
+            self.assertEqual(first.count("xa_external_audio_cadence_test"), 4)
 
     def test_cmake_target_insertion_refuses_missing_anchor(self):
         with tempfile.TemporaryDirectory() as temporary:
