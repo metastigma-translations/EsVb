@@ -461,7 +461,7 @@ diff --git a/runtime/tests/test_gpu_fmv_hd.cpp b/runtime/tests/test_gpu_fmv_hd.c
      const auto root=fs::temp_directory_path()/fs::path("psx-fmv-safety-"+
          std::to_string(std::chrono::steady_clock::now().time_since_epoch().count()));
      fs::create_directories(root/"movie/frames");
-@@ -145,8 +169,83 @@
+@@ -145,8 +169,109 @@
      check(lookup() && output.rgba[0]==0,"CD seek generation restarts the same movie frame");
      gpu_fmv_hd_reset_tracking();
      check(lookup() && output.rgba[0]==0,"movie end/skip clears held frame identity");
@@ -532,9 +532,35 @@ diff --git a/runtime/tests/test_gpu_fmv_hd.cpp b/runtime/tests/test_gpu_fmv_hd.c
 +    setenv("PSX_FMV_HD_CAPTURE_DIR",capture_bad_dir.string().c_str(),1);
 +#endif
 +    capture_frame(20,200,206,207,0x66u);capture_frame(21,199,210,210,0x66u);
-+    gpu_fmv_hd_capture_note_eof(0x66u,215);gpu_fmv_hd_capture_stream_end(0x66u);
++    capture_frame(22,220,226,227,0x66u); /* failed stream must not restart */
++    gpu_fmv_hd_capture_note_eof(0x66u,230);gpu_fmv_hd_capture_stream_end(0x66u);
 +    check(fs::directory_iterator(capture_bad_dir)==fs::directory_iterator(),
-+          "non-increasing frame LBA aborts without partial index");
++          "failed capture cannot resume after a later valid frame");
++
++    const auto capture_early_dir=root/"capture-eof-before-frame";fs::create_directories(capture_early_dir);
++#ifdef _WIN32
++    _putenv_s("PSX_FMV_HD_CAPTURE_DIR",capture_early_dir.string().c_str());
++#else
++    setenv("PSX_FMV_HD_CAPTURE_DIR",capture_early_dir.string().c_str(),1);
++#endif
++    gpu_fmv_hd_capture_note_eof(0x77u,123); /* XA EOF can precede the first MDEC scanout. */
++    capture_frame(30,100,106,107,0x77u);
++    capture_frame(31,108,114,115,0x77u);
++    gpu_fmv_hd_capture_stream_end(0x77u);
++    check(fs::exists(capture_early_dir/"FMVHD003_100_0000000000000077.index.bin"),
++          "EOF received before the first native frame is retained for stream finalization");
++
++    const auto capture_no_eof_dir=root/"capture-no-eof";fs::create_directories(capture_no_eof_dir);
++#ifdef _WIN32
++    _putenv_s("PSX_FMV_HD_CAPTURE_DIR",capture_no_eof_dir.string().c_str());
++#else
++    setenv("PSX_FMV_HD_CAPTURE_DIR",capture_no_eof_dir.string().c_str(),1);
++#endif
++    capture_frame(40,300,306,307,0x88u);
++    capture_frame(41,308,314,315,0x88u);
++    gpu_fmv_hd_capture_stream_end(0x88u);
++    check(fs::directory_iterator(capture_no_eof_dir)==fs::directory_iterator(),
++          "stream without XA EOF never writes an FMVHD003 index");
 +#ifdef _WIN32
 +    _putenv_s("PSX_FMV_HD_CAPTURE_DIR","");
 +#else
