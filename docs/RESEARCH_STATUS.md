@@ -7600,3 +7600,17 @@ Code head: `cda38bc588e9a3a44a8d1b993725bf72e5c4dc3d` on `feature/external-fmv-m
 The Linux and Windows CI results verify patch application, Linux runtime regression/link and Windows provider compile/link. They do **not** verify a complete Windows EsVb product executable, actual Media Foundation playback in the game window, real XA/AAC synchronisation, skip/pause/EOF transitions, or the automatic `FMVHD003 index.bin` recorder.
 
 Next: carry exact sector `LBA + stream_generation` from the CD sector-ring slot into BFRD FIFO, preserve provenance for each word written by CD DMA3 into guest RAM, then look it up as DMA0 feeds MDEC. Aggregate provenance for each completed colour decode and expose a real XA EOF/stop boundary. CPU writes, untagged bytes, RAM wrap, mixed generations, seeks/rewinds or out-of-order LBAs must invalidate/abort capture rather than produce an approximate index. Only then add opt-in `FMVHD003` writing and validate it against actual game streams.
+
+
+## 2026-12-25 — CD DMA source-sector provenance (CI pending)
+
+The next automatic-indexing stage is now implemented in the feature patch, pending its fresh Linux/Windows validation:
+
+- Kept `CdSectorBuf` and the save-state serialization layout unchanged. Source tags live in sidecar arrays for each ring slot and BFRD FIFO.
+- When a sector is delivered, the sidecar stores its exact input LBA and current stream generation. A FIFO latch copies the tag with its bytes; a later sector arrival cannot change the metadata of bytes already queued.
+- Source-FIFO mode carries the same identity and tracks the real payload end, so padded bytes beyond the payload are returned as untagged.
+- Added an opt-in `cdrom_dma_read_with_source()` API. Legacy `cdrom_dma_read()` and `cdrom_dma_read_padded()` remain available unchanged.
+- Provenance is deliberately not serialized. On snapshot restore, all tags are invalidated while the emulated FIFO data remains readable; capture must reject untagged restored input rather than guess its source.
+- Extended `cdrom_sector_fifo_test` to check sector identity across delayed notifications and mid-drain refill, and to verify that snapshot restore invalidates the tags. Added this existing target to the Linux workflow's build and CTest filter.
+
+This is **not yet an automatic FMV indexer**: the new API marks CD DMA words, but the next stage must carry those tags to DMA3 destination RAM, invalidate them on subsequent CPU/other writes, and have DMA0/MDEC consume and aggregate the surviving source intervals for each colour decode. Until that work and real-stream validation are complete, no `FMVHD003 index.bin` is emitted.

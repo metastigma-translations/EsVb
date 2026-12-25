@@ -11801,3 +11801,19 @@ Current feature branch head at the start of this documentation update: `cda38bc5
 Next: instrument CD sector FIFO provenance (`LBA + stream_generation`) → CD DMA3 guest RAM word tags → MDEC DMA0 consumption; collect the first/covered sectors for each colour decode and close on XA EOF/stop. Invalidate on non-CD writes/untracked input and abort uncertain/out-of-order/mixed-generation captures. Then add a guarded automatic `FMVHD003` writer.
 
 Still OPEN: complete Windows EsVb product relink, real MP4/AAC presentation in game, A/V sync and pause/skip/end lifecycle, real-disc index validation. Do not claim the MP4 player is playable in-game until these are tested. Do not touch `main` or accepted `64_POOLFIX`.
+
+
+# Active handoff — 2026-12-25: CD sector provenance sidecar (CI pending)
+
+Current implementation is committed on `feature/external-fmv-mp4`; this is still PR #6 draft, never merge to `main` yet.
+
+- `CdSectorBuf` layout/save-state wire is unchanged. Sidecar arrays attach exact LBA + stream-generation to sector-ring slots and the BFRD FIFO.
+- Source-FIFO mode carries the same tags and marks padded bytes beyond the real payload untagged.
+- New optional `cdrom_dma_read_with_source()` returns the tag for a consumed CD DMA word. Legacy read APIs remain unchanged.
+- Savestate restore resets all host-only provenance tags, not FIFO bytes: restored data is valid for gameplay but intentionally untrusted for FMV capture.
+- `cdrom_sector_fifo_test` now covers delayed notification, ring/FIFO refill while a previous FIFO is partially drained, and source-tag invalidation after snapshot restore. Workflow builds and selects the test.
+- Fresh CI is pending for this commit. Do not report the new layer as tested until Linux patch application, CTest and standalone runtime link have passed; Windows patch/provider compile-link must also pass.
+
+Next: propagate per-word tags through DMA3 writes to guest RAM, clear them on every later write path, look up tags when DMA0 reads the MDEC input, and aggregate exact LBA intervals/generation per colour MDEC decode. Unknown, mixed, non-CD, savestate-restored, or out-of-order input invalidates capture. Only after that add the guarded opt-in `FMVHD003` writer and test it against actual game streams.
+
+Existing verified checkpoint before this change: code `cda38bc588e9a3a44a8d1b993725bf72e5c4dc3d`, Linux `51787715305` PASS (CTest 9/9 + `psx-runtime` link), Windows `51787715366` PASS (MF provider compile/link). Those results do not validate the new sidecar change or in-game playback.

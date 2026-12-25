@@ -129,3 +129,10 @@ The FMV presenter now consumes a separate colour-only MDEC serial. The existing 
 **Next P0:** exact source provenance for automatic `FMVHD003` indexing. Add per-sector LBA and stream-generation metadata to the CD ring/FIFO, tag each CD DMA3 destination RAM word, look up those tags while DMA0 feeds MDEC, and attach input provenance to each completed colour decode. Include CPU/non-CD write invalidation, wraparound, source-profile handling, seeks/rewind and XA EOF/stop. Ambiguous or incomplete provenance must abort capture. Then implement the opt-in index writer and validate against real game streams.
 
 CI success does not equal product validation: full Windows EsVb executable relink, in-game MP4/AAC playback, real A/V sync, and pause/skip/end behavior remain open. Keep PR #6 draft; preserve `main` and the accepted `64_POOLFIX` baseline.
+
+
+## 2026-12-25 — Automatic index provenance: CD FIFO layer added (CI pending)
+
+Added host-only sidecar metadata to the CD ring and BFRD FIFO: exact source LBA and stream generation move with each sector buffer. Added an optional tagged CD DMA read API, including source-FIFO payload-end handling. Save-state ABI remains untouched; restore invalidates the tags. Regression coverage was added to `cdrom_sector_fifo_test` for delayed delivery, mid-drain refill, and conservative invalidation after restore. The workflow now builds/runs this existing test target.
+
+This is only the CD FIFO→DMA-word stage. Next propagate tags into DMA3 destination RAM, invalidate on every later CPU/other write, then aggregate exact tagged input consumed by DMA0 into each colour MDEC decode. No automatic `FMVHD003` writing until provenance is complete. Fresh CI for this change is pending.
