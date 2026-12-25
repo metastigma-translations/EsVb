@@ -188,7 +188,32 @@ def apply_patch(framework: Path, patch_file: Path) -> str:
             )
     # This is the decisive file-level check: even a verified overlay-owned
     # overlap is accepted only when every FMV hunk matches the post-overlay file.
-    run_git(framework, "apply", "--check", str(patch_file))
+    checked = subprocess.run(
+        ["git", "-C", str(framework), "apply", "--check", str(patch_file)],
+        stdout=subprocess.PIPE,
+        stderr=subprocess.PIPE,
+        text=True,
+        check=False,
+    )
+    if checked.returncode:
+        diagnostic = [checked.stderr.strip()]
+        cosim = framework / "runtime/src/cosim_state.c"
+        if cosim.is_file() and "runtime/src/cosim_state.c" in checked.stderr:
+            source_lines = cosim.read_text(encoding="utf-8", errors="replace").splitlines()
+            diagnostic.append("Post-overlay cosim_state.c around the FMV raw writer:")
+            diagnostic.extend(
+                f"{i + 1}: {source_lines[i]}"
+                for i in range(max(0, 148), min(len(source_lines), 180))
+            )
+            patch_lines = patch_text.splitlines()
+            marker = "diff --git a/runtime/src/cosim_state.c b/runtime/src/cosim_state.c"
+            start = next((i for i, line in enumerate(patch_lines) if line == marker), -1)
+            if start >= 0:
+                end = next((i for i in range(start + 1, len(patch_lines))
+                            if patch_lines[i].startswith("diff --git ")), len(patch_lines))
+                diagnostic.append("FMV cosim_state.c patch section:")
+                diagnostic.extend(patch_lines[start:end])
+        raise RuntimeError("\\n".join(diagnostic))
     run_git(framework, "apply", str(patch_file))
     run_git(framework, "apply", "--reverse", "--check", str(patch_file))
     ensure_xa_external_test_target(framework)
