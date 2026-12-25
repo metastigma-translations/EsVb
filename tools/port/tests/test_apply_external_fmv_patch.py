@@ -160,7 +160,8 @@ class ExternalFmvPatchTests(unittest.TestCase):
         section = section.split("diff --git ", 1)[0]
         self.assertIn("         ram[s_inj_ram_phys] ^= s_inj_ram_xor; cosim_note_ram_write((uint32_t)s_inj_ram_phys, 1);", section)
         self.assertIn("+        psx_fmv_provenance_invalidate_physical_range((uint32_t)s_inj_ram_phys, 1u);", section)
-        self.assertNotIn("psx_overlay_ram_write_notify", section)
+        self.assertIn("         psx_overlay_ram_write_notify((uint32_t)s_inj_ram_phys, 1u);", section)
+        self.assertIn("+        psx_fmv_provenance_invalidate_physical_range((uint32_t)s_inj_ram_phys, 1u);", section)
 
 
 if __name__ == "__main__":
