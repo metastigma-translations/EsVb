@@ -452,8 +452,11 @@ def build() -> None:
             "--original-workdir", "EPICA_work", "--translated-workdir", final_work,
             "--font-workdir", font_work, "--patched-exe", output_exe)
 
-        print("\n=== Apply Resource0 dialogue glyph-ring overflow fix ===", flush=True)
+        print("\n=== Apply Resource0 story-renderer 72-slot configuration ===", flush=True)
         run("tools/epica/resource0_text_ring.py", "patch", "--workdir", final_work)
+
+        print("\n=== Apply Resource120 battle-renderer 72-slot configuration ===", flush=True)
+        run("tools/epica/resource120_battle_ring.py", "patch", "--workdir", final_work)
 
         print("\n=== Pack translated EPICA container ===", flush=True)
         run(EPICA_TOOL, "pack", final_work, "-o", output_bin, "--base", EPICA)
@@ -464,6 +467,7 @@ def build() -> None:
         run("tools/epica/unpack_resource_lzss.py", "--workdir", check_dir,
             "--epica-tool", EPICA_TOOL)
         run("tools/epica/resource0_text_ring.py", "verify", "--workdir", check_dir)
+        run("tools/epica/resource120_battle_ring.py", "verify", "--workdir", check_dir)
         run("tools/font/merge_ru_font.py", "verify-packed", "--workdir", final_work,
             "--checkdir", check_dir, "--container", output_bin)
         run("tools/japanese/jp_text_tool.py", "validate-be16", "--workdir", check_dir,
@@ -529,6 +533,21 @@ def build() -> None:
                     "0x800807D0", "0x800861D8", "0x8008C910"
                 ]
             },
+            "resource120_battle_text_ring": {
+                "status": "PASS",
+                "message_resource_id": 120,
+                "patched_overlay_resource_id": 1,
+                "message_case": "scenario 0 / text block 2 / event record 0",
+                "first_ring_capacity": 72,
+                "second_ring_capacity": 70,
+                "first_ring_range": [0, 72],
+                "second_ring_range": [72, 142],
+                "total_reserved_slots": 142,
+                "glyph_source_capacity": 160,
+                "draw_record_capacity": 288,
+                "patched_resource1_offset": "0x26A30",
+                "second_capacity_guard_offset": "0x26AD0",
+            },
         }
         (BUILD / "BUILD_REPORT_RU.json").write_text(
             json.dumps(report, ensure_ascii=False, indent=2) + "\n", encoding="utf-8"
@@ -537,7 +556,7 @@ def build() -> None:
             f"{report['output_epica_sha256']}  EPICA_TRANSLATED.BIN\n"
             f"{report['output_exe_sha256']}  SLPS_014.65_RU\n", encoding="ascii"
         )
-    print("\n[OK] Build complete. Resource0 test rings=72; backing pools=289/289/145; no Resource1 capacity patch applied; 702-resource round-trip passed.", flush=True)
+    print("\n[OK] Build complete. Resource0 story rings=72 (pools 289/289/145); Resource120 battle rings=72/70 (142 total); 702-resource round-trip passed.", flush=True)
 
 
 def main() -> int:
