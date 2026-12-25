@@ -1210,7 +1210,7 @@ diff --git a/runtime/src/main.cpp b/runtime/src/main.cpp
      ++s_fmv_timeline_epoch;
 +    gpu_fmv_hd_capture_abort();
      const int media = gpu_display_is_depth24() || mdec_recently_active(8) ||
-@@ -11779,11 +11784,48 @@
+@@ -11779,12 +11784,48 @@
          gl_renderer_set_fmv_filter(g_video_fmv_filter);
          gl_renderer_note_present_depth24(depth24_frame ? 1 : 0);
 +        const char *capture_dir = std::getenv("PSX_FMV_HD_CAPTURE_DIR");
@@ -1229,7 +1229,7 @@ diff --git a/runtime/src/main.cpp b/runtime/src/main.cpp
 +                capture_mdec.output_pos >= capture_mdec.output_size;
 +            gpu_fmv_hd_capture_poll_stream_end(capture_decode_serial, capture_pipeline_idle);
 +        }
-+        gl_renderer_present(sdl_pixel_buf, src_w, src_h,
+         gl_renderer_present(sdl_pixel_buf, src_w, src_h,
                              pin_43 ? 1 : 0, 0 /* full width */,
                              psx_cycle_count, s_frame_count, s_fmv_timeline_epoch,
                              cdrom_get_stream_generation(), cdrom_get_stream_start_lba(),
