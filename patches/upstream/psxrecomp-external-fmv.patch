@@ -1607,7 +1607,8 @@ diff --git a/runtime/src/cdrom.c b/runtime/src/cdrom.c
 +}
  
  int cdrom_dma_ready(void) {
-     if (s_source_fifo_model) return source_fifo_has_data();@@ -3866,3 +3973,19 @@
+     if (s_source_fifo_model) return source_fifo_has_data();
+@@ -3866,3 +3973,19 @@
  }
  
 +int cdrom_fmv_capture_generation_pending(uint64_t generation) {
