@@ -76,6 +76,25 @@ class ExternalFmvPatchTests(unittest.TestCase):
             with self.assertRaises(RuntimeError):
                 MODULE.ensure_xa_external_test_target(framework)
 
+    def test_every_patch_hunk_has_context_for_default_git_apply(self):
+        patch = (ROOT / "patches/upstream/psxrecomp-external-fmv.patch").read_text(encoding="utf-8")
+        context_counts = []
+        current = None
+        for line in patch.splitlines():
+            if line.startswith("@@ "):
+                if current is not None:
+                    context_counts.append(current)
+                current = 0
+            elif current is not None and line.startswith(" "):
+                current += 1
+        if current is not None:
+            context_counts.append(current)
+        self.assertTrue(context_counts, "patch must contain hunks")
+        self.assertTrue(
+            all(count > 0 for count in context_counts),
+            f"zero-context hunks require --unidiff-zero and are not permitted: {context_counts}",
+        )
+
     def test_external_xa_replacement_preserves_stream_cadence(self):
         patch = (ROOT / "patches/upstream/psxrecomp-external-fmv.patch").read_text(encoding="utf-8")
         self.assertIn("xa_stream_file = file;", patch)
