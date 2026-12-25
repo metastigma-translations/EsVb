@@ -156,41 +156,48 @@ class ExternalFmvPatchTests(unittest.TestCase):
             MODULE.patch_paths("")
 
     def test_cosim_hook_insertion_handles_pristine_and_overlay_sources(self):
-        raw_write = (
+        same_line = (
             "        ram[s_inj_ram_phys] ^= s_inj_ram_xor; "
             "cosim_note_ram_write((uint32_t)s_inj_ram_phys, 1);\n"
+        )
+        split_lines = (
+            "        ram[s_inj_ram_phys] ^= s_inj_ram_xor;\n"
+            "        cosim_note_ram_write((uint32_t)s_inj_ram_phys, 1);\n"
         )
         hook = (
             "        psx_fmv_provenance_invalidate_physical_range("
             "(uint32_t)s_inj_ram_phys, 1u);\n"
         )
         for overlay_notify in (False, True):
-            with self.subTest(overlay_notify=overlay_notify):
-                with tempfile.TemporaryDirectory() as temporary:
-                    framework = Path(temporary)
-                    source_dir = framework / "runtime" / "src"
-                    source_dir.mkdir(parents=True)
-                    source = source_dir / "cosim_state.c"
-                    prefix = (
-                        "        psx_overlay_ram_write_notify((uint32_t)s_inj_ram_phys, 1u);\n"
-                        if overlay_notify else ""
-                    )
-                    source.write_text(
-                        "void fixture(void) {\n"
-                        "    if (s_inj_ram_phys >= 0) {\n"
-                        + prefix + raw_write
-                        + "        psx_kernel_bless_note_range((uint32_t)s_inj_ram_phys, 1u);\n"
-                        "    }\n"
-                        "}\n",
-                        encoding="utf-8",
-                    )
-                    self.assertTrue(MODULE.ensure_cosim_fmv_provenance_hook(framework))
-                    first = source.read_text(encoding="utf-8")
-                    self.assertIn(raw_write + hook, first)
-                    self.assertEqual(first.count(hook), 1)
-                    self.assertEqual(first.count("psx_overlay_ram_write_notify"), int(overlay_notify))
-                    self.assertFalse(MODULE.ensure_cosim_fmv_provenance_hook(framework))
-                    self.assertEqual(source.read_text(encoding="utf-8"), first)
+            for split_call in (False, True):
+                with self.subTest(overlay_notify=overlay_notify, split_call=split_call):
+                    with tempfile.TemporaryDirectory() as temporary:
+                        framework = Path(temporary)
+                        source_dir = framework / "runtime" / "src"
+                        source_dir.mkdir(parents=True)
+                        source = source_dir / "cosim_state.c"
+                        prefix = (
+                            "        psx_overlay_ram_write_notify((uint32_t)s_inj_ram_phys, 1u);\n"
+                            if overlay_notify else ""
+                        )
+                        writer = split_lines if split_call else same_line
+                        source.write_text(
+                            "void fixture(void) {\n"
+                            "    if (s_inj_ram_phys >= 0) {\n"
+                            + prefix + writer
+                            + "        psx_kernel_bless_note_range((uint32_t)s_inj_ram_phys, 1u);\n"
+                            "    }\n"
+                            "}\n",
+                            encoding="utf-8",
+                        )
+                        self.assertTrue(MODULE.ensure_cosim_fmv_provenance_hook(framework))
+                        first = source.read_text(encoding="utf-8")
+                        self.assertIn(writer + hook, first)
+                        self.assertEqual(first.count(hook), 1)
+                        self.assertEqual(first.count("psx_overlay_ram_write_notify"), int(overlay_notify))
+                        self.assertFalse(MODULE.ensure_cosim_fmv_provenance_hook(framework))
+                        self.assertEqual(source.read_text(encoding="utf-8"), first)
+
 
     def test_cosim_hook_refuses_missing_or_ambiguous_raw_writer(self):
         bodies = (

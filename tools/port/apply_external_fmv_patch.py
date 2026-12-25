@@ -6,6 +6,7 @@ import argparse
 import base64
 import gzip
 import hashlib
+import re
 import subprocess
 import sys
 from pathlib import Path
@@ -118,18 +119,21 @@ def ensure_cosim_fmv_provenance_hook(framework: Path) -> bool:
         raise RuntimeError("Pinned cosim_state.c is missing.")
 
     content = source.read_text(encoding="utf-8")
-    anchor = (
-        "        ram[s_inj_ram_phys] ^= s_inj_ram_xor; "
-        "cosim_note_ram_write((uint32_t)s_inj_ram_phys, 1);\n"
+    raw_writer = re.compile(
+        r"(?m)^(?P<indent>[ \t]*)ram\[s_inj_ram_phys\]\s*\^=\s*s_inj_ram_xor;"
+        r"[ \t]*(?:\r?\n[ \t]*)?"
+        r"cosim_note_ram_write\(\(uint32_t\)s_inj_ram_phys,\s*1\);[ \t]*\r?\n"
     )
+    matches = list(raw_writer.finditer(content))
     hook = (
         "        psx_fmv_provenance_invalidate_physical_range("
         "(uint32_t)s_inj_ram_phys, 1u);\n"
     )
-    if content.count(anchor) != 1:
+    if len(matches) != 1:
         raise RuntimeError(
             "Could not uniquely locate the pinned cosim raw RAM writer."
         )
+    anchor = matches[0].group(0)
 
     if hook in content:
         if content.count(hook) != 1 or content.count(anchor + hook) != 1:
