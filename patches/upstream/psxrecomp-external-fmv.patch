@@ -2297,3 +2297,39 @@ diff --git a/runtime/src/dma.c b/runtime/src/dma.c
                  record_cdrom_dma_word(word);
                  dirty_ram_mark_executable_range(addr, 4);
                  addr = DMA_RAM_ADDR((addr + addr_step));
+diff --git a/runtime/tests/test_cdrom_explicit_seek.c b/runtime/tests/test_cdrom_explicit_seek.c
+--- a/runtime/tests/test_cdrom_explicit_seek.c
++++ b/runtime/tests/test_cdrom_explicit_seek.c
+@@ -5,3 +5,5 @@
+ #include "../src/cdrom.c"
+ 
++uint64_t gpu_fmv_hd_capture_stream_generation(void) { return 0u; }
++
+ uint64_t psx_cycle_count, s_frame_count;
+diff --git a/runtime/tests/test_cdrom_getlocl.c b/runtime/tests/test_cdrom_getlocl.c
+--- a/runtime/tests/test_cdrom_getlocl.c
++++ b/runtime/tests/test_cdrom_getlocl.c
+@@ -4,3 +4,5 @@
+ #include "../src/cdrom.c"
+ 
++uint64_t gpu_fmv_hd_capture_stream_generation(void) { return 0u; }
++
+ uint64_t psx_cycle_count, s_frame_count;
+diff --git a/runtime/tests/test_cdrom_subq_position.c b/runtime/tests/test_cdrom_subq_position.c
+--- a/runtime/tests/test_cdrom_subq_position.c
++++ b/runtime/tests/test_cdrom_subq_position.c
+@@ -5,3 +5,5 @@
+ #include "../src/cdrom.c"
+ 
++uint64_t gpu_fmv_hd_capture_stream_generation(void) { return 0u; }
++
+ uint64_t psx_cycle_count, s_frame_count;
+diff --git a/runtime/tests/test_cdrom_getlocl_no_header.c b/runtime/tests/test_cdrom_getlocl_no_header.c
+--- a/runtime/tests/test_cdrom_getlocl_no_header.c
++++ b/runtime/tests/test_cdrom_getlocl_no_header.c
+@@ -4,3 +4,5 @@
+ #include "../src/cdrom.c"
+ 
++uint64_t gpu_fmv_hd_capture_stream_generation(void) { return 0u; }
++
+ uint64_t psx_cycle_count, s_frame_count;
