@@ -1,3 +1,16 @@
+# Active technical checkpoint — 2026-12-25
+
+## External cutscene runtime implementation
+
+The current confirmed integration map is documented in [EXTERNAL_FMV_RUNTIME_INTEGRATION_2026-12-25.md](EXTERNAL_FMV_RUNTIME_INTEGRATION_2026-12-25.md). The key interfaces are:
+
+- `gpu_fmv_hd_lookup()` in the pinned PSXRecomp presenter: replacement images keyed by MDEC source signature plus guest CD LBA/cycle timeline.
+- `PSXModPCMCallback` → `spu_set_pcm_overlay()`: guest-clocked 44.1-kHz stereo mix point after the PS1 SPU mix.
+- `cdrom.c::maybe_deliver_xa_audio(raw_data,lba,delivery)`: exact XA-sector decode point; future suppression must be limited to the matching replacement movie’s LBA/file/channel/coding.
+
+The user supplies finished MP4 assets; do not build a converter. Extend the in-window FMV path and preserve native event/skip/stop behaviour. Next: validate Windows Media Foundation headers/import libraries in the exact LLVM-MinGW build chain, then implement the MP4 frame/audio provider and tests on a feature branch. No runtime code is claimed implemented yet.
+
+---
 # Active checkpoint — 2026-12-25
 
 The user has already launched the Windows x64 port. Initial boot/launch is closed; the active work is further reverse engineering and implementation.

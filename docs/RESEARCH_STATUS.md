@@ -7463,3 +7463,13 @@ Build a standalone Windows x64 diagnostic executable against the exact SDL 3.4.1
 - Confirmed sidecar facts remain: three STR/MDEC A/V sequences in extent entries 3–5, 1380/1380/584 complete frames at 304×208, with interleaved XA audio-sector counts 1725/1725/730.
 - **Open:** MDEC register/DMA call chain, selectors/clip IDs, frame cadence, game-level start/stop/skip/completion semantics, and the pinned runtime's decoder/render/audio integration points.
 - **Next executable action:** search the complete PS-X EXE/generated code for MDEC register accesses and DMA channel setup; trace each caller to selection data. In parallel inspect pinned host render/audio APIs. Do not assume extent order is the movie ID.
+
+## 2026-12-25 — External cutscene runtime interface map confirmed
+
+- Detailed record: [EXTERNAL_FMV_RUNTIME_INTEGRATION_2026-12-25.md](EXTERNAL_FMV_RUNTIME_INTEGRATION_2026-12-25.md).
+- **Confirmed video route:** the pinned PSXRecomp FMV presenter consumes `FmvHdTimeline` with guest cycle/frame, execution epoch, CD SetLoc/delivered LBA, stream generation, and MDEC decode serial. `FMVHD003` maps inclusive stream LBA ranges and per-frame signatures/LBAs to the existing replacement-frame worker/RGBA ring.
+- **Confirmed audio route:** `PSXModPCMCallback` runs after SPU/shadow synthesis on the emulation thread for 44.1-kHz stereo S16 and is wired through `spu_set_pcm_overlay()`. Cursor state must be snapshot/rewind/rollback-safe.
+- **Confirmed XA gate:** `cdrom.c::maybe_deliver_xa_audio(raw_data,lba,delivery)` is called with sector identity before XA decode and `spu_cd_audio_push()`. This can be extended to suppress only matching movie sectors once an external replacement is active.
+- **Inferred implementation:** retain the existing FMVHD003/LBA/signature binding; add an in-process MP4 H.264 frame provider and AAC PCM provider. A separate playback window or external player is not the target.
+- **Open:** Media Foundation availability in the actual LLVM-MinGW toolchain, exact movie trigger/skip/stop callers, robust XA suppression activation, and audio cursor reconciliation after restoring a save/rewind timeline.
+- No original EXE/EPICA/XA, generated game C, or user MP4 assets were changed or added to Git.
