@@ -84,6 +84,34 @@ class ExternalFmvPatchTests(unittest.TestCase):
         self.assertIn("g_mdec_color_decode_count++", patch)
         self.assertIn("luma-only 4/8-bit decodes", patch)
 
+    def test_cdrom_fifo_regression_is_selected_and_link_fixture_has_provider_stub(self):
+        workflow = (ROOT / ".github/workflows/overlay-validation-patch.yml").read_text(encoding="utf-8")
+        fixture = (ROOT / "psxrecomp/runtime/tests/test_cdrom_sector_fifo.c").read_text(encoding="utf-8")
+        self.assertIn("cdrom_sector_fifo_test", workflow)
+        self.assertIn("cdrom_sector_fifo_test)
+        bad = (
+            "diff --git a/../../CMakeLists.txt b/../../CMakeLists.txt\n"
+            "--- a/../../CMakeLists.txt\n+++ b/../../CMakeLists.txt\n"
+        )
+        with self.assertRaises(RuntimeError):
+            MODULE.patch_paths(bad)
+
+    def test_rename_is_rejected(self):
+        bad = "diff --git a/runtime/src/a.c b/runtime/src/b.c\n"
+        with self.assertRaises(RuntimeError):
+            MODULE.patch_paths(bad)
+
+    def test_empty_patch_is_rejected(self):
+        with self.assertRaises(RuntimeError):
+            MODULE.patch_paths("")
+
+if __name__ == "__main__":
+    unittest.main()
+", workflow)
+        self.assertIn("gpu_fmv_hd_decode_external_audio_sector", fixture)
+        self.assertEqual(workflow.count("- name: Link the standalone PSX runtime"), 1)
+        self.assertEqual(workflow.count("- name: Upload CMake configuration and test logs"), 1)
+
     def test_path_traversal_is_rejected(self):
         bad = (
             "diff --git a/../../CMakeLists.txt b/../../CMakeLists.txt\n"

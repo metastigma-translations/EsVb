@@ -795,6 +795,19 @@ diff --git a/runtime/include/cdrom.h b/runtime/include/cdrom.h
 diff --git a/runtime/tests/test_cdrom_sector_fifo.c b/runtime/tests/test_cdrom_sector_fifo.c
 --- a/runtime/tests/test_cdrom_sector_fifo.c
 +++ b/runtime/tests/test_cdrom_sector_fifo.c
+@@ -2,4 +2,11 @@
+ #include "../src/cdrom.c"
+ 
++/* cdrom.c's optional FMV AAC provider is not part of this FIFO-only fixture. */
++int gpu_fmv_hd_decode_external_audio_sector(int lba, uint8_t file,
++    uint8_t channel, uint8_t coding, int16_t *pcm, uint32_t frames) {
++    (void)lba; (void)file; (void)channel; (void)coding; (void)pcm; (void)frames;
++    return 0;
++}
++
+ #define CHECK(x) do { if (!(x)) { fprintf(stderr, "FAIL line %d: %s\n", __LINE__, #x); exit(1); } } while (0)
+ uint32_t i_stat, g_debug_current_func_addr, g_debug_last_store_pc;
+
 @@ -164,19 +164,31 @@
          CHECK(cdrom_dma_ready());
          CHECK(cdrom_dma_read() == lba * 0x01010101u);
