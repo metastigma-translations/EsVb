@@ -42,8 +42,8 @@ class ExternalFmvPatchTests(unittest.TestCase):
             runtime = framework / "runtime"
             runtime.mkdir()
             cmake = runtime / "CMakeLists.txt"
-            anchor = "    set_tests_properties(gpu_fmv_hd_test PROPERTIES TIMEOUT 20)\\n"
-            cmake.write_text("if(BUILD_TESTING)\\n" + anchor + "endif()\\n", encoding="utf-8")
+            anchor = "    set_tests_properties(gpu_fmv_hd_test PROPERTIES TIMEOUT 20)\n"
+            cmake.write_text("if(BUILD_TESTING)\n" + anchor + "endif()\n", encoding="utf-8")
             self.assertTrue(MODULE.ensure_xa_external_test_target(framework))
             first = cmake.read_text(encoding="utf-8")
             self.assertIn("add_executable(xa_external_audio_cadence_test", first)
@@ -56,7 +56,7 @@ class ExternalFmvPatchTests(unittest.TestCase):
             framework = Path(temporary)
             runtime = framework / "runtime"
             runtime.mkdir()
-            (runtime / "CMakeLists.txt").write_text("project(test)\\n", encoding="utf-8")
+            (runtime / "CMakeLists.txt").write_text("project(test)\n", encoding="utf-8")
             with self.assertRaises(RuntimeError):
                 MODULE.ensure_xa_external_test_target(framework)
 

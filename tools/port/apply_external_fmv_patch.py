@@ -66,21 +66,21 @@ def ensure_xa_external_test_target(framework: Path) -> bool:
     content = cmake_file.read_text(encoding="utf-8")
     target = (
         "    add_executable(xa_external_audio_cadence_test "
-        "tests/test_ps1b109_xa_eof_model.c)\\n"
-        "    target_include_directories(xa_external_audio_cadence_test PRIVATE include)\\n"
+        "tests/test_ps1b109_xa_eof_model.c)\n"
+        "    target_include_directories(xa_external_audio_cadence_test PRIVATE include)\n"
         "    add_test(NAME xa_external_audio_cadence_test "
-        "COMMAND xa_external_audio_cadence_test)\\n"
+        "COMMAND xa_external_audio_cadence_test)\n"
     )
     if target in content:
         return False
     if "xa_external_audio_cadence_test" in content:
         raise RuntimeError("XA cadence test target exists but does not match the expected definition.")
-    anchor = "    set_tests_properties(gpu_fmv_hd_test PROPERTIES TIMEOUT 20)\\n"
+    anchor = "    set_tests_properties(gpu_fmv_hd_test PROPERTIES TIMEOUT 20)\n"
     if content.count(anchor) != 1:
         raise RuntimeError("Could not uniquely locate the gpu_fmv_hd_test CMake anchor.")
     updated = content.replace(anchor, anchor + target, 1)
     temporary = cmake_file.with_name(cmake_file.name + ".external-fmv.tmp")
-    temporary.write_text(updated, encoding="utf-8", newline="\\n")
+    temporary.write_text(updated, encoding="utf-8")
     temporary.replace(cmake_file)
     return True
 
