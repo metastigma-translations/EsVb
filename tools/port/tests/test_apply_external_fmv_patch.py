@@ -154,6 +154,10 @@ class ExternalFmvPatchTests(unittest.TestCase):
         self.assertIn("FMVHD003", gpu)
         main = patch.split("diff --git a/runtime/src/main.cpp", 1)[1].split("diff --git ", 1)[0]
         self.assertIn("mdec_get_last_color_decode_source(&decoded_source)", main)
+        main = patch.split("diff --git a/runtime/src/main.cpp", 1)[1].split("diff --git ", 1)[0]
+        self.assertIn("psx_frontend_on_savestate_loaded", main)
+        self.assertIn("psx_frontend_on_rb_snap_loaded", main)
+        self.assertEqual(main.count("gpu_fmv_hd_capture_abort();"), 2)
         cd = patch.split("diff --git a/runtime/src/cdrom.c", 1)[1].split("diff --git ", 1)[0]
         self.assertIn("gpu_fmv_hd_capture_note_eof", cd)
         self.assertIn("gpu_fmv_hd_capture_stream_end(s_stream_generation)", cd)
