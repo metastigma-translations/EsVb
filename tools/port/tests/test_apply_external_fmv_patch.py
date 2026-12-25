@@ -76,24 +76,50 @@ class ExternalFmvPatchTests(unittest.TestCase):
             with self.assertRaises(RuntimeError):
                 MODULE.ensure_xa_external_test_target(framework)
 
-    def test_every_patch_hunk_has_context_for_default_git_apply(self):
+    def test_patch_hunks_are_well_formed_for_default_git_apply(self):
         patch = (ROOT / "patches/upstream/psxrecomp-external-fmv.patch").read_text(encoding="utf-8")
-        context_counts = []
+        hunks = []
         current = None
+
+        def finish_hunk():
+            if current is not None:
+                hunks.append(current)
+
         for line in patch.splitlines():
+            if line.startswith("diff --git "):
+                finish_hunk()
+                current = None
+                continue
             if line.startswith("@@ "):
-                if current is not None:
-                    context_counts.append(current)
-                current = 0
-            elif current is not None and line.startswith(" "):
-                current += 1
-        if current is not None:
-            context_counts.append(current)
-        self.assertTrue(context_counts, "patch must contain hunks")
-        self.assertTrue(
-            all(count > 0 for count in context_counts),
-            f"zero-context hunks require --unidiff-zero and are not permitted: {context_counts}",
-        )
+                finish_hunk()
+                import re
+                match = re.match(r"^@@ -(\\d+)(?:,(\\d+))? \\+(\\d+)(?:,(\\d+))? @@", line)
+                self.assertIsNotNone(match, f"malformed hunk header: {line}")
+                current = {
+                    "header": line,
+                    "old_declared": int(match.group(2) or 1),
+                    "new_declared": int(match.group(4) or 1),
+                    "old_actual": 0,
+                    "new_actual": 0,
+                    "context": 0,
+                }
+                continue
+            if current is None:
+                continue
+            if line.startswith(" ") or line.startswith("-"):
+                current["old_actual"] += 1
+            if line.startswith(" ") or line.startswith("+"):
+                current["new_actual"] += 1
+            if line.startswith(" "):
+                current["context"] += 1
+
+        finish_hunk()
+        self.assertTrue(hunks, "patch must contain hunks")
+        for hunk in hunks:
+            with self.subTest(header=hunk["header"]):
+                self.assertGreater(hunk["context"], 0, "zero-context hunks are not allowed")
+                self.assertEqual(hunk["old_declared"], hunk["old_actual"], "old hunk line count mismatch")
+                self.assertEqual(hunk["new_declared"], hunk["new_actual"], "new hunk line count mismatch")
 
     def test_external_xa_replacement_preserves_stream_cadence(self):
         patch = (ROOT / "patches/upstream/psxrecomp-external-fmv.patch").read_text(encoding="utf-8")
