@@ -151,10 +151,14 @@ class ExternalFmvPatchTests(unittest.TestCase):
         self.assertIn("f->index_lba=source->delivered_lba", gpu)
         self.assertIn("image_hash==prev->image_hash", gpu)
         self.assertIn("gpu_fmv_hd_capture_note_eof", gpu)
+        self.assertIn("gpu_fmv_hd_capture_poll_stream_end", gpu)
+        self.assertIn("s_capture.end_requested=1", gpu)
         self.assertIn("FMVHD003", gpu)
         main = patch.split("diff --git a/runtime/src/main.cpp", 1)[1].split("diff --git ", 1)[0]
         self.assertIn("mdec_get_last_color_decode_source(&decoded_source)", main)
         self.assertIn("decoded_source.stream_generation", main)
+        self.assertIn("decoded_source.valid", main)
+        self.assertIn('std::getenv("PSX_FMV_HD_CAPTURE_DIR")', main)
         self.assertIn("capture_pipeline_idle", main)
         self.assertIn("gpu_fmv_hd_capture_poll_stream_end(capture_decode_serial, capture_pipeline_idle)", main)
         self.assertIn("psx_frontend_on_savestate_loaded", main)
@@ -178,6 +182,7 @@ class ExternalFmvPatchTests(unittest.TestCase):
         self.assertIn("unmapped pre-roll scanout is ignored", capture_test)
         self.assertIn("early stream end waits until at least two native frames", capture_test)
         self.assertIn("stream close waits for the final MDEC decode serial", capture_test)
+        self.assertIn("final MDEC scanout is included before the drained stream index is written", capture_test)
         self.assertIn("late scanout keeps the source generation and pre-SetLoc stream start LBA", capture_test)
         self.assertIn("gpu_fmv_hd_capture_poll_stream_end", capture_test)
         fixture = patch.split("diff --git a/runtime/tests/test_ps1b109_xa_eof_model.c", 1)[1].split("diff --git ", 1)[0]
