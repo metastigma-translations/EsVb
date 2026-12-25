@@ -7533,3 +7533,15 @@ Build a standalone Windows x64 diagnostic executable against the exact SDL 3.4.1
 - Repacked original EPICA SHA-256: `f6d41340001f90dd89c934a87743d8fbd4f8e6a197f1e5921fb9903e0bdc81b8`.
 - **Runtime gate OPEN:** no gameplay guarantee is inferred from CI/container checks. Test the battle message through the known overwrite case and continue into the following scene; also test the Resource0 story path through the scene-transition path where the 80-slot experiment produced delayed corruption.
 - Engineering note: `docs/RESOURCE0_RESOURCE120_DUAL_72_TEST_2026-12-25.md`.
+
+
+## Final combined 72 artifact and exact packaged-tool round-trip (2026-12-25)
+
+- Final package run: `51770311977` (**PASS**); artifact ID `17842906186`, `EsVb_RU_FULL_BUILD_KIT_72_BOTH_TEST.zip`, 269,909 bytes, SHA-256 `8d69782f46b136cc9d1cbdc690bd7f72bf03d67aa54e1e10fec38243b6765eae`.
+- Downloaded final archive audit: ZIP integrity PASS; 62 files; exactly `01_UNPACK_AND_DUMP.bat` and `02_BUILD_PATCH_REPACK.bat` in the root; no nested BAT, test files/folders, or game binaries. Both patchers and combined technical note are included.
+- The exact Resource0 and Resource120 patchers extracted from this final archive were applied to a fresh original decoded retail EPICA workdir; both independent verifiers passed. Exact packaged `epica_tool.py` and `unpack_resource_lzss.py` then packed/selftested/unpacked all702 resources. All 73 known outer-LZSS checks passed; all 192 inner-LZSS resources decoded/re-verified.
+- Final clean-retail decoded payload diff is exactly Resource0 (11 changed bytes) and Resource1 (1 changed byte at `+0x26A30`). Resource120 text payload and the other 700 decoded resources are byte-identical.
+- Final EPICA container from the exact packaged tools: 46,120,960 bytes; SHA-256 `f6d41340001f90dd89c934a87743d8fbd4f8e6a197f1e5921fb9903e0bdc81b8`.
+- CI Japanese/EPICA test run `51769881447`: **PASS** on Windows and Ubuntu, with 61 EPICA tests per platform including all 9 new Resource120 battle-ring tests.
+- This remains a test build, not a graphics-safety guarantee. Gameplay must verify both story and battle messages, particularly the previously affected battle string and next scene and the Resource0 story transition where 80 previously corrupted graphics.
+- `main` remains unchanged on user-confirmed 64 commit `0435e4d405da5ae61e887e1eae366ef68666226a`.
