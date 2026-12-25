@@ -550,7 +550,7 @@ diff --git a/runtime/tests/test_gpu_fmv_hd.cpp b/runtime/tests/test_gpu_fmv_hd.c
 diff --git a/runtime/tests/test_ps1b109_xa_eof_model.c b/runtime/tests/test_ps1b109_xa_eof_model.c
 --- a/runtime/tests/test_ps1b109_xa_eof_model.c
 +++ b/runtime/tests/test_ps1b109_xa_eof_model.c
-@@ -11,13 +11,23 @@
+@@ -11,13 +11,27 @@
  uint32_t debug_guest_ra(void) { return 0; }
  static int failures;
  static uint8_t sector_file = 0x01, sector_channel = 0x13, sector_submode = 0xE4;
@@ -564,6 +564,10 @@ diff --git a/runtime/tests/test_ps1b109_xa_eof_model.c b/runtime/tests/test_ps1b
 +    memset(pcm, 0, frames * 2u * sizeof(*pcm));
 +    return 1;
 +}
++void gpu_fmv_hd_capture_note_eof(uint64_t generation, int32_t end_lba) {
++    (void)generation; (void)end_lba;
++}
++void gpu_fmv_hd_capture_stream_end(uint64_t generation) { (void)generation; }
  void psx_irq_raise(uint32_t a, uint32_t b) { (void)b; i_stat |= 1u << a; }
  void event_ring_record(uint16_t a, uint8_t b) { (void)a; (void)b; }
  void event_ring_record_aux(uint16_t a, uint8_t b, uint32_t c) { (void)a; (void)b; (void)c; }

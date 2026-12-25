@@ -152,7 +152,11 @@ class ExternalFmvPatchTests(unittest.TestCase):
         main = patch.split("diff --git a/runtime/src/main.cpp", 1)[1].split("diff --git ", 1)[0]
         self.assertIn("mdec_get_last_color_decode_source(&decoded_source)", main)
         cd = patch.split("diff --git a/runtime/src/cdrom.c", 1)[1].split("diff --git ", 1)[0]
+        self.assertIn("gpu_fmv_hd_capture_note_eof", cd)
         self.assertIn("gpu_fmv_hd_capture_stream_end(s_stream_generation)", cd)
+        fixture = patch.split("diff --git a/runtime/tests/test_ps1b109_xa_eof_model.c", 1)[1].split("diff --git ", 1)[0]
+        self.assertIn("gpu_fmv_hd_capture_note_eof", fixture)
+        self.assertIn("gpu_fmv_hd_capture_stream_end", fixture)
 
     def test_overlay_owned_overlap_requires_exact_pinned_patch(self):
         self.assertEqual(
