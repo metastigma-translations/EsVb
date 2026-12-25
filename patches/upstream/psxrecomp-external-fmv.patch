@@ -59,7 +59,7 @@ diff --git a/runtime/src/gpu_fmv_hd.c b/runtime/src/gpu_fmv_hd.c
  } Movie;
  
  typedef struct Slot {
-@@ -78,7 +81,34 @@
+@@ -78,7 +81,35 @@
  static int s_shown_w = 0, s_shown_h = 0;
  static int s_shown_movie = -1, s_shown_frame = -1;
  static uint64_t s_shown_serial = 0;
@@ -73,8 +73,9 @@ diff --git a/runtime/src/gpu_fmv_hd.c b/runtime/src/gpu_fmv_hd.c
 +#define FMV_CAPTURE_SIG_BYTES (FMV_CAPTURE_SIG_W * FMV_CAPTURE_SIG_H)
 +typedef struct FmvHdCaptureFrame {
 +    uint8_t signature[FMV_CAPTURE_SIG_BYTES];
-+    int32_t first_lba, last_lba;
++    int32_t first_lba, last_lba, index_lba;
 +    uint32_t decode_serial;
++    uint64_t image_hash;
 +} FmvHdCaptureFrame;
 +static struct {
 +    int state; /* 0 idle, 1 recording, 2 failed, 3 waiting for first valid frame */
@@ -94,7 +95,7 @@ diff --git a/runtime/src/gpu_fmv_hd.c b/runtime/src/gpu_fmv_hd.c
  static void reset_tracking(void) {
      s_cur_movie = s_cur_src = s_shown_movie = s_shown_frame = -1;
      s_cur_since = 0;
-@@ -121,17 +151,29 @@
+@@ -121,17 +152,29 @@
          }
          job->state = 4;                    /* in progress */
          const int movie = job->movie, frame = job->frame;
@@ -128,7 +129,7 @@ diff --git a/runtime/src/gpu_fmv_hd.c b/runtime/src/gpu_fmv_hd.c
                  (uint64_t)w * h * 4 <= FMV_DECODE_MAX) {
                  const size_t need = (size_t)w * h * 4;
                  SDL_LockMutex(s_mutex);
-@@ -140,15 +182,36 @@
+@@ -140,15 +183,36 @@
                      reserved = need;
                  }
                  SDL_UnlockMutex(s_mutex);
@@ -171,7 +172,7 @@ diff --git a/runtime/src/gpu_fmv_hd.c b/runtime/src/gpu_fmv_hd.c
          }
          SDL_LockMutex(s_mutex);
          if (!s_stopping && job->movie == movie && job->frame == frame && job->state == 4) {
-@@ -219,6 +282,9 @@
+@@ -219,6 +283,9 @@
      memcpy(m->dir, dir, dir_len + 1);
      m->h = h;
      m->bound_stream = v3;
@@ -181,7 +182,7 @@ diff --git a/runtime/src/gpu_fmv_hd.c b/runtime/src/gpu_fmv_hd.c
      m->sigs = (uint8_t *)malloc((size_t)bytes);
      if (!m->sigs) { free(b); return; }
      memcpy(m->sigs, b + header_bytes, (size_t)bytes);
-@@ -229,6 +295,17 @@
+@@ -229,6 +296,17 @@
      }
      s_index_bytes += (size_t)(bytes + lba_bytes);
      free(b);
@@ -199,7 +200,7 @@ diff --git a/runtime/src/gpu_fmv_hd.c b/runtime/src/gpu_fmv_hd.c
      ++s_nmovies;
  }
  
-@@ -284,7 +361,77 @@
+@@ -284,7 +362,77 @@
      s_enabled = 1;
  }
  
@@ -277,7 +278,7 @@ diff --git a/runtime/src/gpu_fmv_hd.c b/runtime/src/gpu_fmv_hd.c
      s_enabled = 0;
      if (s_mutex) {
          SDL_LockMutex(s_mutex);
-@@ -299,6 +446,9 @@
+@@ -299,6 +447,9 @@
          if (s_ring[i].rgba) stbi_image_free(s_ring[i].rgba);
      }
      for (int i = 0; i < s_nmovies; ++i) {
@@ -287,7 +288,7 @@ diff --git a/runtime/src/gpu_fmv_hd.c b/runtime/src/gpu_fmv_hd.c
          free(s_movies[i].sigs);
          free(s_movies[i].frame_lbas);
      }
-@@ -336,6 +486,141 @@
+@@ -336,6 +487,168 @@
      }
  }
  
@@ -311,6 +312,12 @@ diff --git a/runtime/src/gpu_fmv_hd.c b/runtime/src/gpu_fmv_hd.c
 +    s_capture.count = s_capture.capacity = 0;
 +    s_capture.state = 2;
 +}
++static uint64_t capture_image_hash(const uint32_t *bgra,int src_w,int src_h) {
++    uint64_t hash=1469598103934665603ull;
++    const size_t count=(size_t)src_w*(size_t)src_h;
++    for(size_t i=0;i<count;i++){hash^=bgra[i];hash*=1099511628211ull;}
++    return hash;
++}
 +static int capture_append(const uint32_t *bgra, int src_w, int src_h,
 +                          const FmvHdCaptureSource *source) {
 +    if (s_capture.count >= FMV_CAPTURE_MAX_FRAMES) return 0;
@@ -326,8 +333,10 @@ diff --git a/runtime/src/gpu_fmv_hd.c b/runtime/src/gpu_fmv_hd.c
 +    FmvHdCaptureFrame *f = &s_capture.frames[s_capture.count];
 +    signature(bgra,src_w,0,0,src_w,src_h,FMV_CAPTURE_SIG_W,FMV_CAPTURE_SIG_H,f->signature);
 +    f->first_lba=source->first_lba; f->last_lba=source->last_lba;
++    f->index_lba=source->delivered_lba;
 +    f->decode_serial=source->decode_serial;
-+    s_capture.last_frame_lba=f->first_lba;
++    f->image_hash=capture_image_hash(bgra,src_w,src_h);
++    s_capture.last_frame_lba=f->index_lba;
 +    s_capture.last_consumed_lba=f->last_lba;
 +    s_capture.last_decode_serial=f->decode_serial;
 +    ++s_capture.count;
@@ -340,12 +349,14 @@ diff --git a/runtime/src/gpu_fmv_hd.c b/runtime/src/gpu_fmv_hd.c
 +    const uint64_t sig_bytes=(uint64_t)s_capture.count*FMV_CAPTURE_SIG_BYTES;
 +    const uint64_t lba_bytes=(uint64_t)s_capture.count*sizeof(int32_t);
 +    if(sig_bytes+lba_bytes>FMV_FILE_MAX-sizeof(FmvHdIndexHeader)) return 0;
-+    int32_t prev=-1, prev_end=-1;
++    int32_t prev_index=-1, prev_source_end=-1;
 +    for(size_t i=0;i<s_capture.count;i++){
 +        const FmvHdCaptureFrame *f=&s_capture.frames[i];
 +        if(f->first_lba<s_capture.stream_lba || f->last_lba<f->first_lba ||
-+           f->last_lba>end_lba || (i && (f->first_lba<=prev || f->last_lba<prev_end))) return 0;
-+        prev=f->first_lba; prev_end=f->last_lba;
++           f->last_lba>end_lba || f->index_lba<f->last_lba ||
++           f->index_lba>end_lba ||
++           (i && (f->index_lba<=prev_index || f->first_lba<=prev_source_end))) return 0;
++        prev_index=f->index_lba; prev_source_end=f->last_lba;
 +    }
 +    FmvHdIndexHeader h; memset(&h,0,sizeof(h)); memcpy(h.magic,"FMVHD003",8);
 +    h.frames=(uint32_t)s_capture.count; h.sig_w=FMV_CAPTURE_SIG_W; h.sig_h=FMV_CAPTURE_SIG_H;
@@ -362,7 +373,7 @@ diff --git a/runtime/src/gpu_fmv_hd.c b/runtime/src/gpu_fmv_hd.c
 +    FILE *f=fopen(tmp,"wb");if(!f)return 0;
 +    int ok=fwrite(&h,sizeof(h),1,f)==1;
 +    for(size_t i=0;ok&&i<s_capture.count;i++)ok=fwrite(s_capture.frames[i].signature,FMV_CAPTURE_SIG_BYTES,1,f)==1;
-+    for(size_t i=0;ok&&i<s_capture.count;i++)ok=fwrite(&s_capture.frames[i].first_lba,sizeof(int32_t),1,f)==1;
++    for(size_t i=0;ok&&i<s_capture.count;i++)ok=fwrite(&s_capture.frames[i].index_lba,sizeof(int32_t),1,f)==1;
 +    if(fflush(f)!=0)ok=0;if(fclose(f)!=0)ok=0;
 +    if(ok&&rename(tmp,target)!=0)ok=0;if(!ok)remove(tmp);
 +    return ok;
@@ -391,10 +402,20 @@ diff --git a/runtime/src/gpu_fmv_hd.c b/runtime/src/gpu_fmv_hd.c
 +       strlen(dir)>=sizeof(s_capture.directory)){
 +        if(s_capture.state==1||s_capture.state==3)capture_fail();return;
 +    }
++    if(!source->stream_generation||source->stream_lba<0||source->stream_lba>(1<<30)){
++        if(s_capture.state==1)capture_fail();
++        return;
++    }
 +    const int changed=s_capture.state&&(s_capture.epoch!=source->epoch||
 +       s_capture.stream_generation!=source->stream_generation||s_capture.stream_lba!=source->stream_lba||
 +       strcmp(s_capture.directory,dir)!=0);
-+    if(changed)capture_clear(); /* preserve an EOF already tagged for the incoming generation */
++    if(changed){
++        const int same_epoch=s_capture.epoch==source->epoch;
++        capture_clear();
++        if(!same_epoch && s_capture_pending_eof){
++            s_capture_pending_eof=0;s_capture_pending_generation=0;s_capture_pending_end_lba=-1;
++        }
++    }
 +    if(!s_capture.state){
 +        s_capture.state=3;s_capture.epoch=source->epoch;s_capture.stream_generation=source->stream_generation;
 +        s_capture.stream_lba=source->stream_lba;s_capture.width=src_w;s_capture.height=src_h;
@@ -406,21 +427,28 @@ diff --git a/runtime/src/gpu_fmv_hd.c b/runtime/src/gpu_fmv_hd.c
 +        }
 +    }
 +    if(s_capture.state==2)return;
-+    if(!source->source_valid||!source->stream_generation||source->stream_lba<0||
-+       source->stream_lba>(1<<30)||source->delivered_lba<0||
-+       source->first_lba<source->stream_lba||source->last_lba<source->first_lba||
-+       source->last_lba>source->delivered_lba||source->last_lba>(1<<30)||
-+       !source->decode_serial||!source->consumed_halfwords||
++    if(!source->source_valid){
++        if(s_capture.state==3)return;
++        capture_fail();return;
++    }
++    if(source->delivered_lba<0||source->first_lba<source->stream_lba||
++       source->last_lba<source->first_lba||source->last_lba>source->delivered_lba||
++       source->last_lba>(1<<30)||!source->decode_serial||!source->consumed_halfwords||
 +       src_w!=s_capture.width||src_h!=s_capture.height){capture_fail();return;}
++    uint8_t current_signature[FMV_CAPTURE_SIG_BYTES];
++    signature(bgra,src_w,0,0,src_w,src_h,FMV_CAPTURE_SIG_W,FMV_CAPTURE_SIG_H,current_signature);
++    const uint64_t image_hash=capture_image_hash(bgra,src_w,src_h);
 +    if(s_capture.count){
 +        const FmvHdCaptureFrame *prev=&s_capture.frames[s_capture.count-1u];
 +        if(source->decode_serial==s_capture.last_decode_serial){
-+            if(source->first_lba==prev->first_lba&&source->last_lba==prev->last_lba)return;
++            if(source->first_lba==prev->first_lba&&source->last_lba==prev->last_lba&&
++               image_hash==prev->image_hash&&
++               memcmp(current_signature,prev->signature,FMV_CAPTURE_SIG_BYTES)==0)return;
 +            capture_fail();return;
 +        }
 +        if(source->decode_serial!=s_capture.last_decode_serial+1u||
-+           source->first_lba<=s_capture.last_frame_lba||
-+           source->last_lba<s_capture.last_consumed_lba){capture_fail();return;}
++           source->first_lba<=s_capture.last_consumed_lba||
++           source->delivered_lba<=s_capture.last_frame_lba){capture_fail();return;}
 +    }
 +    if(s_capture.state==3)s_capture.state=1;
 +    if(!capture_append(bgra,src_w,src_h,source))capture_fail();
@@ -999,7 +1027,7 @@ diff --git a/runtime/src/main.cpp b/runtime/src/main.cpp
 +#include "gpu_fmv_hd.h"
 +#include "mdec.h"
  #include "turbo_loads_gate.h"
-@@ -11783,9 +11783,27 @@
+@@ -11783,9 +11785,27 @@
                              pin_43 ? 1 : 0, 0 /* full width */,
                              psx_cycle_count, s_frame_count, s_fmv_timeline_epoch,
                              cdrom_get_stream_generation(), cdrom_get_stream_start_lba(),
@@ -1285,13 +1313,13 @@ diff --git a/runtime/src/cdrom.c b/runtime/src/cdrom.c
          stop_read_stream();
          stop_cdda_playback();
          xa_reset_decode();
-@@ -2854,4 +2854,5 @@
+@@ -2854,4 +2941,5 @@
          int lat = seek_complete_delay_cycles();
          response_push(stat_reg);
          set_irq(CDIRQ_ACK);
 +        gpu_fmv_hd_capture_stream_end(s_stream_generation);
          ++s_stream_generation;
-@@ -3285,6 +3372,7 @@
+@@ -3285,6 +3373,7 @@
      s_source_fifo_rd = 0;
      s_source_fifo_end = 0;
      s_source_sector_unloaded = 0;
@@ -1299,7 +1327,7 @@ diff --git a/runtime/src/cdrom.c b/runtime/src/cdrom.c
      memset(last_sector_buffer, 0, sizeof(last_sector_buffer));
  
      /* Rematch re-calls cdrom_init; boot must see 1x until game entry again. */
-@@ -3819,17 +3907,29 @@
+@@ -3819,17 +3908,29 @@
      cdrom_advance(33868u);
  }
  
@@ -1330,7 +1358,7 @@ diff --git a/runtime/src/cdrom.c b/runtime/src/cdrom.c
      } else if ((request_reg & CDROM_REQUEST_BFRD) && rb_available() &&
          (padded || RB_.pos + 4 <= RB_.size)) {
          int count=RB_.size-RB_.pos; if(count>4)count=4;
-@@ -3836,6 +3936,8 @@
+@@ -3836,6 +3937,8 @@
          memcpy(&val, RB_.data + RB_.pos, (size_t)count);
          RB_.pos += count;
          got = 1;
@@ -1339,7 +1367,7 @@ diff --git a/runtime/src/cdrom.c b/runtime/src/cdrom.c
      }
      /* Per-word DMA data reads flood the CD trace ring (hundreds per sector) and
       * evict the command/IRQ/seek/play history we actually need to read the
-@@ -3852,8 +3954,11 @@
+@@ -3852,8 +3955,11 @@
      return val;
  }
  
@@ -1353,7 +1381,7 @@ diff --git a/runtime/src/cdrom.c b/runtime/src/cdrom.c
  
  int cdrom_dma_ready(void) {
      if (s_source_fifo_model) return source_fifo_has_data();
-@@ -4066,6 +4171,10 @@
+@@ -4066,6 +4172,10 @@
      }
      slot->pos = slot->size;
      s_data_fifo = *slot;
@@ -1364,7 +1392,7 @@ diff --git a/runtime/src/cdrom.c b/runtime/src/cdrom.c
      /* PsyQ consumes 12 header/subheader bytes before the 2048 user bytes in
       * whole-sector mode. Retain the ECC tail and BFRD latch just as that
       * transfer does; a later explicit BFRD can reload the retained sector. */
-@@ -4489,7 +4598,12 @@
+@@ -4489,7 +4599,12 @@
      /* Absolute host deadlines are not on the wire — rebuild from restored
       * relative read_delay (psx_cycle_count is resynced by the load caller). */
      cdrom_resync_deadlines_after_restore();
