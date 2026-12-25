@@ -615,8 +615,8 @@ diff --git a/runtime/tests/test_gpu_fmv_hd.cpp b/runtime/tests/test_gpu_fmv_hd.c
 +#else
 +    setenv("PSX_FMV_HD_CAPTURE_DIR",capture_lba_dir.string().c_str(),1);
 +#endif
-+    capture_frame(60,500,506,507,0x91u);
-+    capture_frame(61,508,514,507,0x91u);
++    capture_frame(60,500,506,520,0x91u);
++    capture_frame(61,508,514,520,0x91u);
 +    capture_frame(62,516,522,523,0x91u);
 +    gpu_fmv_hd_capture_note_eof(0x91u,530);gpu_fmv_hd_capture_stream_end(0x91u);
 +    check(fs::directory_iterator(capture_lba_dir)==fs::directory_iterator(),
@@ -661,7 +661,7 @@ diff --git a/runtime/tests/test_gpu_fmv_hd.cpp b/runtime/tests/test_gpu_fmv_hd.c
 +    setenv("PSX_FMV_HD_CAPTURE_DIR",capture_generation_dir.string().c_str(),1);
 +#endif
 +    capture_frame(70,500,506,507,0xAAu); /* old stream still owns a held native frame */
-+    gpu_fmv_hd_capture_note_eof(0xBBu,523); /* incoming stream ended before its first MDEC scanout */
++    gpu_fmv_hd_capture_note_eof(0xBBu,623); /* incoming stream ended before its first MDEC scanout */
 +    capture_frame(71,600,606,607,0xBBu);
 +    capture_frame(72,608,614,615,0xBBu);
 +    gpu_fmv_hd_capture_stream_end(0xBBu);
