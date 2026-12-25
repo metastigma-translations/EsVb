@@ -907,8 +907,8 @@ diff --git a/runtime/include/psx_memory.h b/runtime/include/psx_memory.h
 +void memory_control_get(uint32_t out[PSX_MEMORY_CONTROL_WORDS]);
 +
 +/* Host-only CD-sector provenance sidecar. It is opt-in and never enters the
-+ * guest RAM image or savestate wire format. DMA3 tags words after a successful
-+ * CD transfer; every later RAM writer invalidates the overlapping word tag. */
++ * guest RAM image or savestate wire format. The DMA3 bridge will tag each
++ * successful word; every later RAM writer invalidates the overlapping word tag. */
 +int  psx_fmv_provenance_capture_set_enabled(int enabled);
 +int  psx_fmv_provenance_capture_enabled(void);
 +void psx_fmv_provenance_clear(void);
@@ -1163,14 +1163,12 @@ diff --git a/runtime/src/text_xlate.cpp b/runtime/src/text_xlate.cpp
 diff --git a/runtime/src/cosim_state.c b/runtime/src/cosim_state.c
 --- a/runtime/src/cosim_state.c
 +++ b/runtime/src/cosim_state.c
-@@ -161,8 +161,9 @@
+@@ -160,7 +160,8 @@
      /* apply pending gate-4 injection to live state */
      if (s_inj_ram_phys >= 0 && (uint32_t)s_inj_ram_phys < RAM_SIZE) {
-         psx_overlay_ram_write_notify((uint32_t)s_inj_ram_phys, 1u);
          ram[s_inj_ram_phys] ^= s_inj_ram_xor; cosim_note_ram_write((uint32_t)s_inj_ram_phys, 1);
--        psx_kernel_bless_note_range((uint32_t)s_inj_ram_phys, 1u);   /* raw RAM write */
 +        psx_fmv_provenance_invalidate_physical_range((uint32_t)s_inj_ram_phys, 1u);
-+        psx_kernel_bless_note_range((uint32_t)s_inj_ram_phys, 1u);   /* raw RAM write */
+         psx_kernel_bless_note_range((uint32_t)s_inj_ram_phys, 1u);   /* raw RAM write */
          s_inj_ram_phys = -1;
      }
      if (s_inj_reg >= 0 && cpu) {

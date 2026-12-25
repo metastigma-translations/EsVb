@@ -44,8 +44,11 @@ jobs:
         shell: pwsh
         run: |
           python tools/port/apply_external_fmv_patch.py --framework psxrecomp
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           python tools/port/apply_external_fmv_patch.py --framework psxrecomp
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           git -C psxrecomp diff --check
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
       - name: Set up MSYS2 UCRT64
         uses: msys2/setup-msys2@v2
         with:

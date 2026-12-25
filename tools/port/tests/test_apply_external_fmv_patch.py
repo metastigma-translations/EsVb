@@ -154,6 +154,14 @@ class ExternalFmvPatchTests(unittest.TestCase):
         with self.assertRaises(RuntimeError):
             MODULE.patch_paths("")
 
+    def test_cosim_provenance_hunk_uses_the_clean_pinned_raw_writer(self):
+        patch = (ROOT / "patches/upstream/psxrecomp-external-fmv.patch").read_text(encoding="utf-8")
+        section = patch.split("diff --git a/runtime/src/cosim_state.c b/runtime/src/cosim_state.c", 1)[1]
+        section = section.split("diff --git ", 1)[0]
+        self.assertIn("         ram[s_inj_ram_phys] ^= s_inj_ram_xor; cosim_note_ram_write((uint32_t)s_inj_ram_phys, 1);", section)
+        self.assertIn("+        psx_fmv_provenance_invalidate_physical_range((uint32_t)s_inj_ram_phys, 1u);", section)
+        self.assertNotIn("psx_overlay_ram_write_notify", section)
+
 
 if __name__ == "__main__":
     unittest.main()
