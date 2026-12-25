@@ -1364,7 +1364,7 @@ diff --git a/runtime/src/cdrom.c b/runtime/src/cdrom.c
  #include <stdio.h>
  #include <string.h>
  #include <stdlib.h>
-@@ -188,6 +198,38 @@
+@@ -188,6 +189,38 @@
  static int s_ring_read;      /* slot announced by the current data-ready IRQ */
  static int s_ring_write;     /* slot most recently filled */
  static CdSectorBuf s_data_fifo; /* BFRD-latched bytes; IRQs cannot replace them */
@@ -1403,7 +1403,7 @@ diff --git a/runtime/src/cdrom.c b/runtime/src/cdrom.c
  static uint64_t s_ring_dropped;   /* unread slot overwritten: guest a ring behind */
  
  
-@@ -201,6 +243,8 @@
+@@ -201,6 +234,8 @@
      if (!(request_reg & CDROM_REQUEST_BFRD) || rb_available() ||
          sector->size <= 0 || (!requested && sector->pos >= sector->size)) return;
      s_data_fifo = *sector;
@@ -1412,7 +1412,7 @@ diff --git a/runtime/src/cdrom.c b/runtime/src/cdrom.c
      s_data_fifo.pos = 0;
      sector->pos = sector->size;
  }
-@@ -1558,6 +1602,38 @@
+@@ -1558,6 +1593,38 @@
          return 0;
      }
  
@@ -1451,7 +1451,7 @@ diff --git a/runtime/src/cdrom.c b/runtime/src/cdrom.c
      int stereo = (coding & 0x01u) != 0;
      int rate_code = (coding >> 2) & 0x03;
      int depth_code = (coding >> 4) & 0x03;
-@@ -1636,6 +1712,9 @@
+@@ -1636,6 +1703,9 @@
          if (loaded > 0) {
              memcpy(s_source_fifo, s_source_sector, (size_t)loaded);
              s_source_sector_unloaded = 0;
@@ -1461,7 +1461,7 @@ diff --git a/runtime/src/cdrom.c b/runtime/src/cdrom.c
              /* Diagnostics only: the ring slot this sector came from is taken. */
              s_sector_ring[s_ring_write].pos = s_sector_ring[s_ring_write].size;
          } else {
-@@ -1643,6 +1722,9 @@
+@@ -1643,6 +1713,9 @@
              memset(s_source_fifo + WHOLE_SECTOR_SIZE, 0,
                     SOURCE_FIFO_BYTES - WHOLE_SECTOR_SIZE);
              loaded = SOURCE_FIFO_BYTES;
@@ -1471,7 +1471,7 @@ diff --git a/runtime/src/cdrom.c b/runtime/src/cdrom.c
          }
          s_source_fifo_rd = 0;
          s_source_fifo_end = loaded;
-@@ -1651,12 +1733,19 @@
+@@ -1651,12 +1724,19 @@
      } else {
          s_source_fifo_rd = 0;
          s_source_fifo_end = 0;
@@ -1492,7 +1492,7 @@ diff --git a/runtime/src/cdrom.c b/runtime/src/cdrom.c
  }
  
  static int read_sector_at_with_raw(int min, int sec, int sect,
-@@ -1713,5 +1802,14 @@
+@@ -1713,5 +1793,14 @@
      CdSectorBuf *wb = NULL;
      if (delivery.data_delivered) {
          int wi = (s_ring_write + 1) % CDROM_NUM_SECTOR_BUFFERS;
