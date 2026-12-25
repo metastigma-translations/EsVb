@@ -459,3 +459,95 @@ diff --git a/runtime/tests/test_ps1b109_xa_eof_model.c b/runtime/tests/test_ps1b
      printf("failures=%d\n", failures);
      return failures ? 1 : 0;
  }
+
+diff --git a/runtime/src/mdec.c b/runtime/src/mdec.c
+--- a/runtime/src/mdec.c
++++ b/runtime/src/mdec.c
+@@ -657,9 +657,11 @@
+ /* Monotonic count of decode invocations — the frontend FMV detector samples
+  * this per display-frame to tell "MDEC is actively producing frames" (FMV)
+  * from idle. */
+ static volatile uint32_t g_mdec_decode_count = 0;
++static volatile uint32_t g_mdec_color_decode_count = 0;
+ uint32_t mdec_get_decode_count(void) { return g_mdec_decode_count; }
++uint32_t mdec_get_color_decode_count(void) { return g_mdec_color_decode_count; }
+ 
+ static void execute_decode(void) {
+     uint32_t pos = 0;
+     uint32_t end = mdec.input_count;
+@@ -684,8 +686,12 @@
+         trace_event(MDEC_EVT_DECODE_DONE, mdec.output_size);
+         return;
+     }
+ 
++    /* Only colour MDEC commands are video frames; luma-only 4/8-bit decodes
++     * are texture decompression and must not advance the FMV timeline serial. */
++    g_mdec_color_decode_count++;
++
+     while (pos < end) {
+         int16_t crblk[64];
+         int16_t cbblk[64];
+         int16_t yblk[4][64];
+
+diff --git a/runtime/include/mdec.h b/runtime/include/mdec.h
+--- a/runtime/include/mdec.h
++++ b/runtime/include/mdec.h
+@@ -76,11 +76,12 @@
+     uint32_t stop_reason;
+     uint32_t underruns;
+ } MDECDebugEvent;
+ 
++/* Monotonic decode-invocation counter (all MDEC decode commands). */
+-/* Monotonic decode-invocation counter — frontend FMV detector samples this
+- * per display-frame to detect active MDEC video (FMV) vs idle. */
+ uint32_t mdec_get_decode_count(void);
++/* Monotonic colour-only decode serial (15/24-bit video; excludes luma texture decode). */
++uint32_t mdec_get_color_decode_count(void);
+ 
+ void mdec_debug_get_state(MDECDebugState *out);
+ uint64_t mdec_debug_get_event_total(void);
+ uint32_t mdec_debug_copy_events(uint64_t seq_lo, uint64_t seq_hi,
+
+diff --git a/runtime/src/main.cpp b/runtime/src/main.cpp
+--- a/runtime/src/main.cpp
++++ b/runtime/src/main.cpp
+@@ -11783,9 +11783,9 @@
+                             pin_43 ? 1 : 0, 0 /* full width */,
+                             psx_cycle_count, s_frame_count, s_fmv_timeline_epoch,
+                             cdrom_get_stream_generation(), cdrom_get_stream_start_lba(),
+                             cdrom_get_delivered_lba(),
++                            mdec_get_color_decode_count());
+-                            mdec_get_decode_count());
+         netplay_note_present();
+     } else {
+     if ((!sdl_renderer || !sdl_texture) && ensure_sw_sdl_present() != 0)
+         return ep;
+
+diff --git a/runtime/tests/test_mdec_mono_packing.c b/runtime/tests/test_mdec_mono_packing.c
+--- a/runtime/tests/test_mdec_mono_packing.c
++++ b/runtime/tests/test_mdec_mono_packing.c
+@@ -22,8 +22,9 @@
+ }
+ 
+ int main(void) {
+     mdec_init();
++    const uint32_t color_serial_before = mdec_get_color_decode_count();
+     for (unsigned depth = 0; depth < 2; ++depth) {
+         for (unsigned sign = 0; sign < 2; ++sign) {
+             for (unsigned padding = 0; padding < 2; ++padding) {
+                 mono(depth, sign, 0, padding);
+@@ -72,10 +73,14 @@
+             CHECK(!mdec_dma_read_ready(), "32-byte DC sweep drain");
+         }
+     }
+     CHECK((levels & 0x8101u) == 0x8101u, "DC sweep covers low, mid and high output");
++    CHECK(mdec_get_color_decode_count() == color_serial_before,
++          "4/8-bit luma-only decodes do not advance the colour video serial");
+     /* Preserve the existing 24-bit output/BUSY boundary control. */
+     int control = mdec_busy_drain_control();
++    CHECK(mdec_get_color_decode_count() == color_serial_before + 1u,
++          "one 24-bit MDEC decode advances the colour video serial once");
+     if (failures || control) return 1;
+     puts("PASS: monochrome packing, padding, signed rounding and colour drain");
+     return 0;
+ }

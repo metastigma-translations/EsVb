@@ -104,13 +104,29 @@ jobs:
           cmake --build psxrecomp/build-overlay-validation --parallel 2 --target \
             static_match_cache_test psx_ram_runtime_map_test render_pass_plan_test \
             cosim_overlay_write_test isc_store_test pgxp_untracked_store_test gpu_fmv_hd_test \
-            xa_external_audio_cadence_test
+            xa_external_audio_cadence_test mdec_mono_packing_test
       - name: Run production-linked runtime regression targets
         shell: bash
         run: |
           set -euxo pipefail
           ctest --test-dir psxrecomp/build-overlay-validation --output-on-failure \
-            -R '^(static_match_cache_test|psx_ram_runtime_map_test|render_pass_plan_test|cosim_overlay_write_test|isc_store_test|pgxp_untracked_store_test|gpu_fmv_hd_test|xa_external_audio_cadence_test)$'
+            -R '^(static_match_cache_test|psx_ram_runtime_map_test|render_pass_plan_test|cosim_overlay_write_test|isc_store_test|pgxp_untracked_store_test|gpu_fmv_hd_test|xa_external_audio_cadence_test|mdec_mono_packing_test)
+      - name: Link the standalone PSX runtime
+        shell: bash
+        run: |
+          set -euxo pipefail
+          cmake --build psxrecomp/build-overlay-validation --parallel 2 --target psx-runtime
+      - name: Upload CMake configuration and test logs
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: esvb-overlay-validation-runtime-logs
+          path: |
+            psxrecomp/build-overlay-validation/CMakeCache.txt
+            psxrecomp/build-overlay-validation/Testing/Temporary/LastTest.log
+          if-no-files-found: warn
+          retention-days: 7
+
       - name: Link the standalone PSX runtime
         shell: bash
         run: |

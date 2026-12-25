@@ -14,6 +14,10 @@ ALLOWED_PATHS = {
     "runtime/src/cdrom.c",
     "runtime/tests/test_gpu_fmv_hd.cpp",
     "runtime/tests/test_ps1b109_xa_eof_model.c",
+    "runtime/tests/test_mdec_mono_packing.c",
+    "runtime/src/main.cpp",
+    "runtime/include/mdec.h",
+    "runtime/src/mdec.c",
 }
 
 

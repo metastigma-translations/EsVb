@@ -29,6 +29,10 @@ class ExternalFmvPatchTests(unittest.TestCase):
                 "runtime/src/cdrom.c",
                 "runtime/tests/test_gpu_fmv_hd.cpp",
                 "runtime/tests/test_ps1b109_xa_eof_model.c",
+                "runtime/tests/test_mdec_mono_packing.c",
+                "runtime/src/main.cpp",
+                "runtime/include/mdec.h",
+                "runtime/src/mdec.c",
             },
         )
 
@@ -70,6 +74,12 @@ class ExternalFmvPatchTests(unittest.TestCase):
         self.assertIn("xa_stream_active = 1;", patch)
         self.assertIn("xa_hist_l[0] = xa_hist_l[1] = 0;", patch)
         self.assertNotIn("+            xa_stream_active = 0;", patch)
+
+    def test_presenter_uses_colour_only_decode_serial(self):
+        patch = (ROOT / "patches/upstream/psxrecomp-external-fmv.patch").read_text(encoding="utf-8")
+        self.assertIn("mdec_get_color_decode_count", patch)
+        self.assertIn("g_mdec_color_decode_count++", patch)
+        self.assertIn("luma-only 4/8-bit decodes", patch)
 
     def test_path_traversal_is_rejected(self):
         bad = (
