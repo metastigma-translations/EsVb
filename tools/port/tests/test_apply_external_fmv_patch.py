@@ -146,7 +146,10 @@ class ExternalFmvPatchTests(unittest.TestCase):
         gpu = patch.split("diff --git a/runtime/src/gpu_fmv_hd.c", 1)[1].split("diff --git ", 1)[0]
         self.assertIn("PSX_FMV_HD_CAPTURE_DIR", gpu)
         self.assertIn("source->decode_serial!=s_capture.last_decode_serial+1u", gpu)
-        self.assertIn("source->first_lba<=s_capture.last_frame_lba", gpu)
+        self.assertIn("source->first_lba<=s_capture.last_consumed_lba", gpu)
+        self.assertIn("source->delivered_lba<=s_capture.last_frame_lba", gpu)
+        self.assertIn("f->index_lba=source->delivered_lba", gpu)
+        self.assertIn("image_hash==prev->image_hash", gpu)
         self.assertIn("gpu_fmv_hd_capture_note_eof", gpu)
         self.assertIn("FMVHD003", gpu)
         main = patch.split("diff --git a/runtime/src/main.cpp", 1)[1].split("diff --git ", 1)[0]
@@ -160,14 +163,29 @@ class ExternalFmvPatchTests(unittest.TestCase):
         self.assertIn("stream without XA EOF never writes", capture_test)
         self.assertIn("pending EOF for new generation survives an old-stream identity change", capture_test)
         self.assertIn("explicit capture abort drops pending EOF", capture_test)
-        self.assertIn("if(changed)capture_clear();", gpu)
-        self.assertIn("s_capture_pending_eof = 0;", gpu)
+        self.assertIn("if(changed){", gpu)
+        self.assertIn("s_capture_pending_eof=0;", gpu)
+        self.assertIn("overlapping source-sector ranges cannot create an ambiguous frame index", capture_test)
+        self.assertIn("non-increasing scanout LBA cannot create", capture_test)
+        self.assertIn("same MDEC serial with changed scanout pixels aborts capture", capture_test)
+        self.assertIn("unmapped pre-roll scanout is ignored", capture_test)
         self.assertEqual(cd.count("gpu_fmv_hd_capture_stream_end(s_stream_generation)"), 3)
         fixture = patch.split("diff --git a/runtime/tests/test_ps1b109_xa_eof_model.c", 1)[1].split("diff --git ", 1)[0]
         self.assertIn("gpu_fmv_hd_capture_note_eof", fixture)
         self.assertIn("gpu_fmv_hd_capture_stream_end", fixture)
         self.assertIn("delivered XA EOF invokes the FMV capture boundary callback once", fixture)
         self.assertIn("XA EOF callback carries the exact delivered sector LBA", fixture)
+
+    def test_capture_is_enabled_before_cd_dma_and_indexes_scanout_lba(self):
+        patch = (ROOT / "patches/upstream/psxrecomp-external-fmv.patch").read_text(encoding="utf-8")
+        memory = patch.split("diff --git a/runtime/src/memory.c", 1)[1].split("diff --git ", 1)[0]
+        self.assertIn('getenv("PSX_FMV_HD_CAPTURE_DIR")', memory)
+        self.assertIn("psx_fmv_provenance_capture_set_enabled(fmv_capture_dir && fmv_capture_dir[0])", memory)
+        self.assertIn("psx_fmv_provenance_clear();", memory)
+        gpu = patch.split("diff --git a/runtime/src/gpu_fmv_hd.c", 1)[1].split("diff --git ", 1)[0]
+        self.assertIn("fwrite(&s_capture.frames[i].index_lba", gpu)
+        self.assertIn("f->index_lba<f->last_lba", gpu)
+        self.assertIn("f->first_lba<=prev_source_end", gpu)
 
     def test_overlay_owned_overlap_requires_exact_pinned_patch(self):
         self.assertEqual(
