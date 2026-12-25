@@ -1163,7 +1163,7 @@ diff --git a/runtime/src/text_xlate.cpp b/runtime/src/text_xlate.cpp
 diff --git a/runtime/src/cosim_state.c b/runtime/src/cosim_state.c
 --- a/runtime/src/cosim_state.c
 +++ b/runtime/src/cosim_state.c
-@@ -159,9 +159,10 @@
+@@ -160,9 +160,10 @@
  
      /* apply pending gate-4 injection to live state */
      if (s_inj_ram_phys >= 0 && (uint32_t)s_inj_ram_phys < RAM_SIZE) {
