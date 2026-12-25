@@ -7653,3 +7653,17 @@ Code checkpoint: `a552219614632e95337a707f7704a98550299ddb`.
 ### Still open
 
 This closes source provenance through the completed colour MDEC decode; it does **not** yet create `FMVHD003 index.bin`. Next, connect the published `MDECDecodeSourceRange` to an explicit opt-in recorder, define safe frame/range boundaries and abort conditions, then validate emitted intervals against real game streams. Full EsVb product relink, in-game MP4/AAC playback, A/V sync, and pause/skip/end lifecycle remain separate validation gates. Do not infer source LBAs from wall-clock time or a later CD-ROM cursor.
+
+
+## 2026-12-25 — FMVHD003 native-scanout recorder implementation (CI pending)
+
+Code checkpoint: `2a3ef2bd289f40dd04a6331236b8110dde5077af` on `feature/external-fmv-mp4`, PR #6 draft. The implementation now includes the opt-in FMVHD003 writer consuming the published `MDECDecodeSourceRange` at guest-side depth24 scanout.
+
+- `memory_init()` enables the on-demand host RAM provenance sidecar only when `PSX_FMV_HD_CAPTURE_DIR` is set before process launch. Unset preserves the normal no-capture path.
+- The writer stores the scanout's current `delivered_lba` into the FMVHD003 per-frame LBA table, matching existing `gpu_fmv_hd_lookup()`; it separately validates the actual MDEC source interval `first_lba..last_lba`.
+- Fail-closed checks cover stream generation/epoch, colour decode serial order, consumed-halfword provenance, non-overlapping source intervals, strictly increasing scanout LBA, repeated serial pixel/signature identity, and matching XA EOF/stream-end. Pre-roll with no proven source is ignored only before the first captured frame.
+- The patch was structurally linted: 19 file sections, 80 hunks, no malformed hunk headers, no old/new count mismatches, and no new-side offset mismatches.
+- New tests cover overlap rejection, repeated-serial image mutation, non-monotonic delivered-LBA, pre-roll handling, delivered-LBA index contents and opt-in memory-sidecar activation.
+- Current-head CI is pending: Linux `51836068739`; Windows Media Foundation compile/link `51836068888`. Earlier green CI `51805876053` / `51805875971` covers the prior provenance code, not this recorder revision.
+
+Still open: successful CI on this exact code, full Windows EsVb product relink, index capture/replay against the three actual streams, real MP4/AAC playback and content-level A/V sync, and pause/skip/stop/save/rewind lifecycle. No real-disc capture or in-game playback success is claimed.
