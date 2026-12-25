@@ -2333,3 +2333,84 @@ diff --git a/runtime/tests/test_cdrom_getlocl_no_header.c b/runtime/tests/test_c
 +uint64_t gpu_fmv_hd_capture_stream_generation(void) { return 0u; }
 +
  uint64_t psx_cycle_count, s_frame_count;
+diff --git a/runtime/tests/test_ps1b109_seekp_head.c b/runtime/tests/test_ps1b109_seekp_head.c
+--- a/runtime/tests/test_ps1b109_seekp_head.c
++++ b/runtime/tests/test_ps1b109_seekp_head.c
+@@ -5,3 +5,5 @@
+ #include "../src/cdrom.c"
+ 
++uint64_t gpu_fmv_hd_capture_stream_generation(void) { return 0u; }
++
+ uint64_t psx_cycle_count, s_frame_count;
+diff --git a/runtime/tests/test_cdrom_boot_model.c b/runtime/tests/test_cdrom_boot_model.c
+--- a/runtime/tests/test_cdrom_boot_model.c
++++ b/runtime/tests/test_cdrom_boot_model.c
+@@ -5,3 +5,5 @@
+ #include "../src/cdrom.c"
+ 
++uint64_t gpu_fmv_hd_capture_stream_generation(void) { return 0u; }
++
+ uint64_t psx_cycle_count, s_frame_count;
+diff --git a/runtime/tests/test_cdrom_source_explicit_timing.c b/runtime/tests/test_cdrom_source_explicit_timing.c
+--- a/runtime/tests/test_cdrom_source_explicit_timing.c
++++ b/runtime/tests/test_cdrom_source_explicit_timing.c
+@@ -5,3 +5,5 @@
+ #include "../src/cdrom.c"
+ 
++uint64_t gpu_fmv_hd_capture_stream_generation(void) { return 0u; }
++
+ uint64_t psx_cycle_count, s_frame_count;
+diff --git a/runtime/tests/test_cdrom_implicit_seek.c b/runtime/tests/test_cdrom_implicit_seek.c
+--- a/runtime/tests/test_cdrom_implicit_seek.c
++++ b/runtime/tests/test_cdrom_implicit_seek.c
+@@ -5,3 +5,5 @@
+ #include "../src/cdrom.c"
+ 
++uint64_t gpu_fmv_hd_capture_stream_generation(void) { return 0u; }
++
+ uint64_t psx_cycle_count, s_frame_count;
+diff --git a/runtime/tests/test_cdrom_exception_hold.c b/runtime/tests/test_cdrom_exception_hold.c
+--- a/runtime/tests/test_cdrom_exception_hold.c
++++ b/runtime/tests/test_cdrom_exception_hold.c
+@@ -11,3 +11,5 @@
+ #include "../src/cdrom.c"
+ 
++uint64_t gpu_fmv_hd_capture_stream_generation(void) { return 0u; }
++
+ uint64_t psx_cycle_count, s_frame_count;
+diff --git a/runtime/tests/test_cdrom_busysts.c b/runtime/tests/test_cdrom_busysts.c
+--- a/runtime/tests/test_cdrom_busysts.c
++++ b/runtime/tests/test_cdrom_busysts.c
+@@ -10,7 +10,9 @@
+ #include "../src/cdrom.c"
+ #include <stdio.h>
+ #include <stdlib.h>
+ 
++uint64_t gpu_fmv_hd_capture_stream_generation(void) { return 0u; }
++
+ /* Device seams cdrom.c links against. Only iso_open and the IRQ line are
+  * reached (no disc is mounted); the rest abort if ever called. */
+ uint32_t i_stat, g_debug_current_func_addr, g_debug_last_store_pc;
+diff --git a/runtime/tests/test_cdrom_implicit_seek_origin.c b/runtime/tests/test_cdrom_implicit_seek_origin.c
+--- a/runtime/tests/test_cdrom_implicit_seek_origin.c
++++ b/runtime/tests/test_cdrom_implicit_seek_origin.c
+@@ -12,7 +12,9 @@
+ #include "../src/cdrom.c"
+ #include <stdio.h>
+ #include <stdlib.h>
+ 
++uint64_t gpu_fmv_hd_capture_stream_generation(void) { return 0u; }
++
+ /* Device seams cdrom.c links against. None is reached by these cases; each
+  * aborts if it ever is. */
+ uint32_t i_stat, g_debug_current_func_addr, g_debug_last_store_pc;
+diff --git a/runtime/tests/test_cdrom_c_fixture_replay.c b/runtime/tests/test_cdrom_c_fixture_replay.c
+--- a/runtime/tests/test_cdrom_c_fixture_replay.c
++++ b/runtime/tests/test_cdrom_c_fixture_replay.c
+@@ -26,4 +26,6 @@
+ #include "../src/cdrom.c"
+ #include <stdarg.h>
+ 
++uint64_t gpu_fmv_hd_capture_stream_generation(void) { return 0u; }
++
+ uint64_t psx_cycle_count, s_frame_count;
