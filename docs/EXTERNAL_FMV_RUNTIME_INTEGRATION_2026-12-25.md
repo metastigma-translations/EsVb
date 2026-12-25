@@ -278,3 +278,14 @@ This closes source provenance through the completed colour MDEC decode; it does 
 The prior green runs `51805876053` (Linux) and `51805875971` (Windows) validate the CD→RAM→MDEC provenance milestone before the automatic writer changes. They do **not** validate the current recorder revision. Latest current-head workflows at the time of this documentation checkpoint are being checked: Linux run `51836068739` and Windows run `51836068888`.
 
 Next: wait for those jobs to complete and fix patch/application/build/test failures on this feature branch. Then rebuild the complete Windows EsVb product, run the recorder against the three actual game streams, check emitted FMVHD003 tables against the actual scanout sequence, and separately validate MP4/AAC presentation, A/V sync, pause/skip/stop and save/rewind behaviour. No claim is made that the recorder has yet been validated against real game streams or that the full game has passed in-game playback.
+
+
+## 2026-12-25 — Capture abort on restored execution epoch
+
+A final lifecycle edge was found after the recorder's first CI-green checkpoint. XA EOF can be observed before the first proven scanout, leaving a pending EOF while the capture state is still idle. If a savestate/rollback then restores the same CD stream generation, generation comparison alone is not enough to distinguish the old EOF from the restored execution timeline.
+
+The pinned-runtime patch now calls `gpu_fmv_hd_capture_abort()` immediately after `s_fmv_timeline_epoch` increments in both `psx_frontend_on_savestate_loaded()` and `psx_frontend_on_rb_snap_loaded()`. This clears any in-progress frames and pending EOF without changing guest state or normal rendering. The patch-applicator regression asserts that both callbacks contain the abort. The full diff was re-linted after adding the two hunks: 19 file sections, 82 hunks, all declared counts and new-side offsets consistent.
+
+The immediately preceding recorder checkpoint `2a3ef2bd289f40dd04a6331236b8110dde5077af` passed Linux run [51836068739](https://github.com/metastigma-translations/EsVb/actions/runs/51836068739) (patch application, production-linked regression build/CTest, standalone runtime link) and Windows run [51836068888](https://github.com/metastigma-translations/EsVb/actions/runs/51836068888) (external patch application and Media Foundation provider compile/link). Those runs predate this epoch-abort refinement.
+
+Current code checkpoint: `c74eeed077d6ad5c1121efd438ff329f9820ce84`. New validation is pending: Linux [51836544353](https://github.com/metastigma-translations/EsVb/actions/runs/51836544353), Windows [51836544391](https://github.com/metastigma-translations/EsVb/actions/runs/51836544391). Do not carry the earlier PASS label forward until these exact-head workflows complete.
