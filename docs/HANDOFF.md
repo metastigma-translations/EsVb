@@ -11771,3 +11771,17 @@ A direct indexed byte check confirms command start `0x22D` / absolute decoded pa
 - Engineering note: `docs/RESOURCE0_RESOURCE120_DUAL_72_TEST_2026-12-25.md`.
 - Next: add the Resource120 patcher/test into Git, wire it into the existing two-BAT build after the Resource0 patch and before pack, verify both after re-unpack, update build report, package workflow, run Windows+Ubuntu EPICA tests and package CI, download/audit final artifact.
 - Runtime gate: both renderers need in-game testing. For Resource120, run the battle message through the known 70-slot overwrite case and the next scene; also test Resource0 story scenes for the delayed failure previously observed at capacity80.
+
+
+## Final handoff — combined Resource0 story + Resource120 battle 72 test kit (2026-12-25)
+
+- Current combined test branch: `test/resource0-resource120-72`. This was branched from the selected 72-slot Resource0 test and contains both renderer settings. Do not merge to main automatically; main remains on accepted 64 baseline.
+- **Story Resource0:** six 72-slot ring instructions, parent pools `289/289/145`.
+- **Battle Resource120:** patch lives in Resource1 overlay ID1, not in Resource120's text payload. Scenario0 command `0A 01 02 00` selects text block2 / event record0. First child allocator instruction at Resource1 `+0x26A30` is set 70→72 (`0x24040046`→`0x24040048`); second child at `+0x26AD0` remains70. Guarded allocator JALs at `+0x26A5C` and `+0x26AE4` must stay `0x0C007FA2`. Final ranges: first `[0,72)`, second `[72,142)`, total142 below both staging160 and draw-record288.
+- Both patchers are wired into the same `02_BUILD_PATCH_REPACK.bat` workflow. Order: after translation/font merge, apply Resource0 patch then Resource120 overlay patch, pack, re-unpack, verify both independently. Build report records both capacities separately.
+- Japanese/EPICA test workflow `51769881447`: **PASS** on Windows and Ubuntu, Python 3.11; 61 EPICA tests on each OS, including the 9 new Resource120 guard/idempotence/footprint tests.
+- Package workflow `51769963511`: **PASS**; artifact `17841609232`, `EsVb_RU_FULL_BUILD_KIT_72_BOTH_TEST.zip`, 269,388 bytes, SHA-256 `d1a01d47fd543f1910eedca9b0be9b5653dd07195ba9277a2b0dd53d55edb0f8`.
+- Archive audit: ZIP integrity PASS; 62 files; exactly two root BAT files, no other BATs, tests or game binaries; both patchers and combined technical note included.
+- The exact packaged patchers were applied to original Japanese EPICA, then repacked/selftested/unpacked; 702 resources recovered; 73 outer-LZSS checks and 192 inner-LZSS decodes passed. Only Resource0 (11 bytes) and Resource1 (1 byte) differ vs clean decoded retail. Resource120 text payload and other700 resources unchanged. EPICA SHA-256 `f6d41340001f90dd89c934a87743d8fbd4f8e6a197f1e5921fb9903e0bdc81b8`.
+- Runtime gate remains open. Test the battle text through the previously affected message and into the following scene, and test the story renderer across the delayed-failure transition. CI and container validation are not runtime rendering acceptance.
+- Technical note: `docs/RESOURCE0_RESOURCE120_DUAL_72_TEST_2026-12-25.md`.
