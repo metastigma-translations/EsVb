@@ -7518,3 +7518,18 @@ Build a standalone Windows x64 diagnostic executable against the exact SDL 3.4.1
 - Repacked EPICA SHA-256: `f6d41340001f90dd89c934a87743d8fbd4f8e6a197f1e5921fb9903e0bdc81b8`.
 - Engineering note: `docs/RESOURCE0_RESOURCE120_DUAL_72_TEST_2026-12-25.md`.
 - **Runtime gate OPEN:** CI and container validation are not gameplay acceptance. Test the battle text through the scene where the 70-ring overwrite occurred, then continue into the following scene; also test the Resource0 story path and scene transition.
+
+
+## 2026-12-25 — Final combined 72-slot Resource0 + Resource120 battle test kit
+
+- **User requirement:** both story Resource0 and battle Resource120 paths use 72 in this build. The combined build is isolated on `test/resource0-resource120-72`; main remains the accepted 64 baseline.
+- Resource0 story path: six rings at 72; backing pools `289/289/145`.
+- Resource120 battle path: first child ring 72, second stays70. Resource120's script command selects event record0; the allocator patch is in Resource1 overlay ID1 at `+0x26A30`, changing only `0x24040046`→`0x24040048`. First/second allocator JALs at `+0x26A5C` and `+0x26AE4` are guarded; second capacity at `+0x26AD0` remains70. Resulting child ranges are `[0,72)` and `[72,142)`, total142 below the 160-entry glyph-source and 288-record draw-pool limits. Resource120 text payload itself is unchanged.
+- Japanese/EPICA test workflow `51769881447`: **PASS** on Ubuntu and Windows, Python 3.11. EPICA test discovery ran 61 tests on each OS, including all 9 new `Resource120BattleRingTests`.
+- Package workflow `51769963511`: **PASS**. Artifact ID `17841609232`, `EsVb_RU_FULL_BUILD_KIT_72_BOTH_TEST.zip`, 269,388 bytes, SHA-256 `d1a01d47fd543f1910eedca9b0be9b5653dd07195ba9277a2b0dd53d55edb0f8`.
+- Downloaded archive audit: ZIP integrity PASS; 62 files; exactly the two expected root BATs, no nested BAT, no test directories, and no game binaries. Includes both patchers and combined technical note.
+- Exact patchers extracted from that artifact were applied to a fresh original Japanese EPICA unpack. Patch/verify for both rings passed; repack/selftest/re-unpack passed all 702 resources; 73 outer-LZSS checks PASS and all 192 inner-LZSS resources decoded/re-verified.
+- Decoded payload comparison against clean retail: only Resource0 (11 changed bytes) and Resource1 (1 changed byte) differ. Resource120 text payload and the other 700 decoded resources are byte-identical.
+- Repacked original EPICA SHA-256: `f6d41340001f90dd89c934a87743d8fbd4f8e6a197f1e5921fb9903e0bdc81b8`.
+- **Runtime gate OPEN:** no gameplay guarantee is inferred from CI/container checks. Test the battle message through the known overwrite case and continue into the following scene; also test the Resource0 story path through the scene-transition path where the 80-slot experiment produced delayed corruption.
+- Engineering note: `docs/RESOURCE0_RESOURCE120_DUAL_72_TEST_2026-12-25.md`.
