@@ -13,7 +13,6 @@ ALLOWED_PATHS = {
     "runtime/src/gpu_fmv_hd.c",
     "runtime/src/cdrom.c",
     "runtime/tests/test_gpu_fmv_hd.cpp",
-    "runtime/CMakeLists.txt",
     "runtime/tests/test_ps1b109_xa_eof_model.c",
 }
 
@@ -54,6 +53,38 @@ def patch_paths(patch_text: str) -> set[str]:
     return paths
 
 
+def ensure_xa_external_test_target(framework: Path) -> bool:
+    """Add the focused XA cadence test after the runtime's existing FMV test.
+
+    The overlay-validation patch also edits runtime/CMakeLists.txt, so this
+    target is inserted idempotently instead of making CMakeLists a second
+    git-apply target in the external-FMV patch.
+    """
+    cmake_file = framework / "runtime" / "CMakeLists.txt"
+    if not cmake_file.is_file():
+        raise RuntimeError("Pinned runtime CMakeLists.txt is missing.")
+    content = cmake_file.read_text(encoding="utf-8")
+    target = (
+        "    add_executable(xa_external_audio_cadence_test "
+        "tests/test_ps1b109_xa_eof_model.c)\\n"
+        "    target_include_directories(xa_external_audio_cadence_test PRIVATE include)\\n"
+        "    add_test(NAME xa_external_audio_cadence_test "
+        "COMMAND xa_external_audio_cadence_test)\\n"
+    )
+    if target in content:
+        return False
+    if "xa_external_audio_cadence_test" in content:
+        raise RuntimeError("XA cadence test target exists but does not match the expected definition.")
+    anchor = "    set_tests_properties(gpu_fmv_hd_test PROPERTIES TIMEOUT 20)\\n"
+    if content.count(anchor) != 1:
+        raise RuntimeError("Could not uniquely locate the gpu_fmv_hd_test CMake anchor.")
+    updated = content.replace(anchor, anchor + target, 1)
+    temporary = cmake_file.with_name(cmake_file.name + ".external-fmv.tmp")
+    temporary.write_text(updated, encoding="utf-8", newline="\\n")
+    temporary.replace(cmake_file)
+    return True
+
+
 def apply_patch(framework: Path, patch_file: Path) -> str:
     framework = framework.resolve()
     patch_file = patch_file.resolve()
@@ -69,6 +100,7 @@ def apply_patch(framework: Path, patch_file: Path) -> str:
 
     reverse = run_git(framework, "apply", "--reverse", "--check", str(patch_file), check=False)
     if reverse.returncode == 0:
+        ensure_xa_external_test_target(framework)
         run_git(framework, "diff", "--check")
         return "already applied"
 
@@ -80,6 +112,7 @@ def apply_patch(framework: Path, patch_file: Path) -> str:
     run_git(framework, "apply", "--check", str(patch_file))
     run_git(framework, "apply", str(patch_file))
     run_git(framework, "apply", "--reverse", "--check", str(patch_file))
+    ensure_xa_external_test_target(framework)
     run_git(framework, "diff", "--check")
     return "applied"
 

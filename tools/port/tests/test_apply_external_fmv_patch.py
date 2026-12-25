@@ -27,7 +27,6 @@ class ExternalFmvPatchTests(unittest.TestCase):
                 "runtime/src/gpu_fmv_hd.c",
                 "runtime/src/cdrom.c",
                 "runtime/tests/test_gpu_fmv_hd.cpp",
-                "runtime/CMakeLists.txt",
                 "runtime/tests/test_ps1b109_xa_eof_model.c",
             },
         )
@@ -36,6 +35,30 @@ class ExternalFmvPatchTests(unittest.TestCase):
         patch = ROOT / "patches/upstream/psxrecomp-external-fmv.patch"
         paths = MODULE.patch_paths(patch.read_text(encoding="utf-8"))
         self.assertEqual(paths, MODULE.ALLOWED_PATHS)
+
+    def test_cmake_target_insertion_is_idempotent(self):
+        with tempfile.TemporaryDirectory() as temporary:
+            framework = Path(temporary)
+            runtime = framework / "runtime"
+            runtime.mkdir()
+            cmake = runtime / "CMakeLists.txt"
+            anchor = "    set_tests_properties(gpu_fmv_hd_test PROPERTIES TIMEOUT 20)\\n"
+            cmake.write_text("if(BUILD_TESTING)\\n" + anchor + "endif()\\n", encoding="utf-8")
+            self.assertTrue(MODULE.ensure_xa_external_test_target(framework))
+            first = cmake.read_text(encoding="utf-8")
+            self.assertIn("add_executable(xa_external_audio_cadence_test", first)
+            self.assertFalse(MODULE.ensure_xa_external_test_target(framework))
+            self.assertEqual(cmake.read_text(encoding="utf-8"), first)
+            self.assertEqual(first.count("xa_external_audio_cadence_test"), 3)
+
+    def test_cmake_target_insertion_refuses_missing_anchor(self):
+        with tempfile.TemporaryDirectory() as temporary:
+            framework = Path(temporary)
+            runtime = framework / "runtime"
+            runtime.mkdir()
+            (runtime / "CMakeLists.txt").write_text("project(test)\\n", encoding="utf-8")
+            with self.assertRaises(RuntimeError):
+                MODULE.ensure_xa_external_test_target(framework)
 
     def test_external_xa_replacement_preserves_stream_cadence(self):
         patch = (ROOT / "patches/upstream/psxrecomp-external-fmv.patch").read_text(encoding="utf-8")
