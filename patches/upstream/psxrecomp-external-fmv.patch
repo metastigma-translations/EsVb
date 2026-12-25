@@ -807,7 +807,6 @@ diff --git a/runtime/tests/test_cdrom_sector_fifo.c b/runtime/tests/test_cdrom_s
 +
  #define CHECK(x) do { if (!(x)) { fprintf(stderr, "FAIL line %d: %s\n", __LINE__, #x); exit(1); } } while (0)
  uint32_t i_stat, g_debug_current_func_addr, g_debug_last_store_pc;
-
 @@ -164,19 +164,31 @@
          CHECK(cdrom_dma_ready());
          CHECK(cdrom_dma_read() == lba * 0x01010101u);
