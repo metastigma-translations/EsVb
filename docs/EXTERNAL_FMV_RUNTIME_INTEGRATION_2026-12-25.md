@@ -251,3 +251,30 @@ Code checkpoint: `a552219614632e95337a707f7704a98550299ddb`.
 ### Still open
 
 This closes source provenance through the completed colour MDEC decode; it does **not** yet create `FMVHD003 index.bin`. Next, connect the published `MDECDecodeSourceRange` to an explicit opt-in recorder, define safe frame/range boundaries and abort conditions, then validate emitted intervals against real game streams. Full EsVb product relink, in-game MP4/AAC playback, A/V sync, and pause/skip/end lifecycle remain separate validation gates. Do not infer source LBAs from wall-clock time or a later CD-ROM cursor.
+
+
+## 2026-12-25 — FMVHD003 native-scanout recorder implementation (CI pending)
+
+**Code checkpoint:** feature branch `feature/external-fmv-mp4`, latest reviewed code commit `2a3ef2bd289f40dd04a6331236b8110dde5077af` (the documentation commit that follows this checkpoint will not alter the runtime patch). The work remains in draft PR #6; do not merge to `main` or change the accepted Resource0 `64_POOLFIX` baseline.
+
+### Implemented in the pinned-runtime patch
+
+- The complete CD FIFO → DMA3 → RAM sidecar → DMA0 → MDEC consumed-halfword provenance path is connected to the native scanout recorder. Tags retain exact source LBA and 64-bit stream generation; ordinary/raw RAM writes and restore paths invalidate tags. MDEC publishes source bounds only for completed colour decodes.
+- Capture is opt-in. Before emulation memory is initialised, `memory_init()` checks `PSX_FMV_HD_CAPTURE_DIR`; a non-empty value enables the on-demand RAM provenance sidecar. Leave it unset for normal play. Set it before launching the process and point it at an existing writable directory. No converter, MP4 asset or original game data is added to Git.
+- The recorder is called on the guest-side native depth24 scanout path, where the actual BGRA frame, colour-decode serial, execution epoch, stream generation, SetLoc LBA and delivered LBA are simultaneously available.
+- **FMVHD003 frame table now stores the scanout's `delivered_lba`**, because the existing `gpu_fmv_hd_lookup()` selects a frame by the sector delivered at presentation time. The MDEC `first_lba..last_lba` interval remains separately recorded in host capture state and is used as provenance/ordering evidence; it is not substituted for the index's scanout key.
+- A capture writes only after a matching XA EOF and matching stream-end notification. Missing EOF, absent/untagged input, generation/epoch change, allocation failure, non-monotonic scanout LBA, overlapping source intervals, missing decode serials, changed pixels for a repeated serial, or out-of-order decode serials fail closed. An untagged pre-roll scanout before the first valid frame is ignored; the same condition after recording starts aborts the capture.
+- Repeated presentation of the same decode is accepted only when source interval, signature and full-image hash are identical. The FMVHD003 index is written atomically through a temporary file and never overwrites an existing target.
+
+### Regression coverage added
+
+- Index entries are checked against exact delivered scanout LBAs, not source-interval starts.
+- Capture tests cover overlapping source intervals, non-increasing scanout LBA, same decode serial with changed pixels, and an unmapped pre-roll scanout before the first proven frame.
+- Patch-applicator tests assert opt-in activation in `memory_init()`, delivered-LBA index mapping, and the fail-closed recorder conditions.
+- The unified diff currently contains 19 file sections and 80 hunks; a structural audit verified every hunk's declared old/new line count and new-side offset. The earlier corrupt EOF hunk headers were repaired in commit `a94d54775f7a78e5fdf855ef5d33d5fdb33d639c`.
+
+### Verification boundary / next action
+
+The prior green runs `51805876053` (Linux) and `51805875971` (Windows) validate the CD→RAM→MDEC provenance milestone before the automatic writer changes. They do **not** validate the current recorder revision. Latest current-head workflows at the time of this documentation checkpoint are being checked: Linux run `51836068739` and Windows run `51836068888`.
+
+Next: wait for those jobs to complete and fix patch/application/build/test failures on this feature branch. Then rebuild the complete Windows EsVb product, run the recorder against the three actual game streams, check emitted FMVHD003 tables against the actual scanout sequence, and separately validate MP4/AAC presentation, A/V sync, pause/skip/stop and save/rewind behaviour. No claim is made that the recorder has yet been validated against real game streams or that the full game has passed in-game playback.
