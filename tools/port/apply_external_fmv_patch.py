@@ -3,11 +3,16 @@
 from __future__ import annotations
 
 import argparse
+import base64
+import gzip
+import hashlib
 import subprocess
 import sys
 from pathlib import Path
 
 EXPECTED_FRAMEWORK_REVISION = "b55dd44151ba76cc5c2d8ba8ee32cec34e527300"
+OVERLAY_PATCH_ARCHIVE = Path("patches/upstream/psxrecomp-overlay-validation-fix.patch.gz.b64")
+EXPECTED_OVERLAY_PATCH_SHA256 = "1c359a849c7acb1b4de6767e1e2e70453a82a0973d021cce6dd590ad3bfda0a5"
 ALLOWED_PATHS = {
     "runtime/include/gpu_fmv_hd.h",
     "runtime/src/gpu_fmv_hd.c",
@@ -99,6 +104,55 @@ def ensure_xa_external_test_target(framework: Path) -> bool:
     return True
 
 
+
+
+def _overlay_patch_paths(patch: bytes) -> set[str]:
+    paths: set[str] = set()
+    for line in patch.decode("utf-8").splitlines():
+        if not line.startswith("diff --git "):
+            continue
+        parts = line.split()
+        if len(parts) != 4 or not parts[2].startswith("a/") or not parts[3].startswith("b/"):
+            raise RuntimeError(f"Malformed pinned overlay patch header: {line}")
+        old_path, new_path = parts[2][2:], parts[3][2:]
+        if old_path != new_path:
+            raise RuntimeError(f"Rename/delete in pinned overlay patch is not permitted: {line}")
+        paths.add(new_path)
+    return paths
+
+
+def _verified_overlay_overlap(framework: Path, overlap: set[str]) -> bool:
+    """Allow only files already modified by EsVb's exact pinned overlay patch.
+
+    A reverse --check proves that the complete pinned overlay patch is present
+    in the submodule. The external FMV patch is then separately --checked
+    against the current post-overlay files before any write is made.
+    """
+    if not overlap:
+        return True
+    archive = framework.parent / OVERLAY_PATCH_ARCHIVE
+    if not archive.is_file():
+        return False
+    try:
+        encoded = archive.read_bytes().strip()
+        patch = gzip.decompress(base64.b64decode(encoded, validate=True))
+    except Exception:
+        return False
+    if hashlib.sha256(patch).hexdigest() != EXPECTED_OVERLAY_PATCH_SHA256:
+        return False
+    overlay_paths = _overlay_patch_paths(patch)
+    if not overlap.issubset(overlay_paths):
+        return False
+    reverse = subprocess.run(
+        ["git", "-C", str(framework), "apply", "--reverse", "--check", "-"],
+        input=patch,
+        stdout=subprocess.PIPE,
+        stderr=subprocess.PIPE,
+        check=False,
+    )
+    return reverse.returncode == 0
+
+
 def apply_patch(framework: Path, patch_file: Path) -> str:
     framework = framework.resolve()
     patch_file = patch_file.resolve()
@@ -120,9 +174,16 @@ def apply_patch(framework: Path, patch_file: Path) -> str:
 
     dirty = run_git(framework, "status", "--porcelain=v1", "--", *sorted(paths)).stdout.strip()
     if dirty:
-        raise RuntimeError(
-            "Refusing to overwrite local changes in patch targets: " + dirty
-        )
+        dirty_paths = {
+            line[3:].strip() for line in dirty.splitlines() if len(line) >= 4
+        }
+        overlap = dirty_paths & paths
+        if dirty_paths != overlap or not _verified_overlay_overlap(framework, overlap):
+            raise RuntimeError(
+                "Refusing to overwrite local changes in patch targets: " + dirty
+            )
+    # This is the decisive file-level check: even a verified overlay-owned
+    # overlap is accepted only when every FMV hunk matches the post-overlay file.
     run_git(framework, "apply", "--check", str(patch_file))
     run_git(framework, "apply", str(patch_file))
     run_git(framework, "apply", "--reverse", "--check", str(patch_file))
