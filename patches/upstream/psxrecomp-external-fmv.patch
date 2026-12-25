@@ -1364,7 +1364,7 @@ diff --git a/runtime/src/cdrom.c b/runtime/src/cdrom.c
  #include <stdio.h>
  #include <string.h>
  #include <stdlib.h>
-@@ -188,6 +189,38 @@
+@@ -188,6 +198,38 @@
  static int s_ring_read;      /* slot announced by the current data-ready IRQ */
  static int s_ring_write;     /* slot most recently filled */
  static CdSectorBuf s_data_fifo; /* BFRD-latched bytes; IRQs cannot replace them */
@@ -1403,7 +1403,7 @@ diff --git a/runtime/src/cdrom.c b/runtime/src/cdrom.c
  static uint64_t s_ring_dropped;   /* unread slot overwritten: guest a ring behind */
  
  
-@@ -201,6 +234,8 @@
+@@ -201,6 +243,8 @@
      if (!(request_reg & CDROM_REQUEST_BFRD) || rb_available() ||
          sector->size <= 0 || (!requested && sector->pos >= sector->size)) return;
      s_data_fifo = *sector;
@@ -1412,7 +1412,7 @@ diff --git a/runtime/src/cdrom.c b/runtime/src/cdrom.c
      s_data_fifo.pos = 0;
      sector->pos = sector->size;
  }
-@@ -1558,6 +1593,38 @@
+@@ -1558,6 +1602,38 @@
          return 0;
      }
  
@@ -1451,7 +1451,7 @@ diff --git a/runtime/src/cdrom.c b/runtime/src/cdrom.c
      int stereo = (coding & 0x01u) != 0;
      int rate_code = (coding >> 2) & 0x03;
      int depth_code = (coding >> 4) & 0x03;
-@@ -1636,6 +1703,9 @@
+@@ -1636,6 +1712,9 @@
          if (loaded > 0) {
              memcpy(s_source_fifo, s_source_sector, (size_t)loaded);
              s_source_sector_unloaded = 0;
@@ -1461,7 +1461,7 @@ diff --git a/runtime/src/cdrom.c b/runtime/src/cdrom.c
              /* Diagnostics only: the ring slot this sector came from is taken. */
              s_sector_ring[s_ring_write].pos = s_sector_ring[s_ring_write].size;
          } else {
-@@ -1643,6 +1713,9 @@
+@@ -1643,6 +1722,9 @@
              memset(s_source_fifo + WHOLE_SECTOR_SIZE, 0,
                     SOURCE_FIFO_BYTES - WHOLE_SECTOR_SIZE);
              loaded = SOURCE_FIFO_BYTES;
@@ -1471,7 +1471,7 @@ diff --git a/runtime/src/cdrom.c b/runtime/src/cdrom.c
          }
          s_source_fifo_rd = 0;
          s_source_fifo_end = loaded;
-@@ -1651,12 +1724,19 @@
+@@ -1651,12 +1733,19 @@
      } else {
          s_source_fifo_rd = 0;
          s_source_fifo_end = 0;
@@ -1492,7 +1492,23 @@ diff --git a/runtime/src/cdrom.c b/runtime/src/cdrom.c
  }
  
  static int read_sector_at_with_raw(int min, int sec, int sect,
-@@ -1733,10 +1813,13 @@
+@@ -1713,5 +1802,14 @@
+     CdSectorBuf *wb = NULL;
+     if (delivery.data_delivered) {
+         int wi = (s_ring_write + 1) % CDROM_NUM_SECTOR_BUFFERS;
+         wb = &s_sector_ring[wi];
+-        if (wb->size > 0 && wb->pos < wb->size) s_ring_dropped++;
++        if (wb->size > 0 && wb->pos < wb->size) {
++            s_ring_dropped++;
++            const uint64_t dropped_generation =
++                s_sector_ring_source_generation[wi];
++            const uint64_t capture_generation =
++                gpu_fmv_hd_capture_stream_generation();
++            if (capture_generation != 0u &&
++                dropped_generation == capture_generation)
++                gpu_fmv_hd_capture_abort();
++        }
+@@ -1733,10 +1822,13 @@
              wb->size = SECTOR_SIZE;
          }
          wb->pos = 0;
@@ -1507,7 +1523,7 @@ diff --git a/runtime/src/cdrom.c b/runtime/src/cdrom.c
      }
  
      if (delivery.data_delivered) {
-@@ -1792,6 +1875,7 @@
+@@ -1792,6 +1884,7 @@
          s_sector_ring[i].size = 0;
          s_sector_ring[i].pos = 0;
      }
@@ -1515,7 +1531,7 @@ diff --git a/runtime/src/cdrom.c b/runtime/src/cdrom.c
      s_ring_read = 0;
      s_ring_write = 0;
      request_reg &= (uint8_t)~CDROM_REQUEST_BFRD;
-@@ -2197,6 +2281,7 @@
+@@ -2197,6 +2290,7 @@
                                             supplied_raw);
      advance_msf(&read_min, &read_sec, &read_sect);
      if (xa_data_end_pending) {
@@ -1523,7 +1539,7 @@ diff --git a/runtime/src/cdrom.c b/runtime/src/cdrom.c
          xa_data_end_pending = 0;
          response_clear();
          response_push(stat_reg);
-@@ -2544,6 +2629,7 @@
+@@ -2544,6 +2638,7 @@
              seek_sec = bcd_to_bin(param_fifo[1]);
              seek_sect = bcd_to_bin(param_fifo[2]);
 +            gpu_fmv_hd_capture_stream_end(s_stream_generation, s_setloc_lba);
@@ -1531,7 +1547,7 @@ diff --git a/runtime/src/cdrom.c b/runtime/src/cdrom.c
              ++s_stream_generation;
              setloc_pending = 1;
              setloc_seek_far = (abs(current_lba - s_setloc_lba) > 16) ? 1 : 0;
-@@ -2603,6 +2689,7 @@
+@@ -2603,6 +2698,7 @@
                  * change then waits for the Stop completion IRQ never sees it and
                  * hangs: Tsumu Light's CD library retries Stop forever (~90-frame
                  * timeout) and never advances past its first content load. */
@@ -1539,13 +1555,13 @@ diff --git a/runtime/src/cdrom.c b/runtime/src/cdrom.c
          stop_read_stream();
          stop_cdda_playback();
          xa_reset_decode();
-@@ -2854,4 +2941,5 @@
+@@ -2854,4 +2950,5 @@
          int lat = seek_complete_delay_cycles();
          response_push(stat_reg);
          set_irq(CDIRQ_ACK);
 +        gpu_fmv_hd_capture_stream_end(s_stream_generation, s_setloc_lba);
          ++s_stream_generation;
-@@ -3285,6 +3373,8 @@
+@@ -3285,6 +3382,8 @@
      s_source_fifo_rd = 0;
      s_source_fifo_end = 0;
      s_source_sector_unloaded = 0;
@@ -1554,7 +1570,7 @@ diff --git a/runtime/src/cdrom.c b/runtime/src/cdrom.c
      memset(last_sector_buffer, 0, sizeof(last_sector_buffer));
  
      /* Rematch re-calls cdrom_init; boot must see 1x until game entry again. */
-@@ -3819,17 +3909,29 @@
+@@ -3819,17 +3918,29 @@
      cdrom_advance(33868u);
  }
  
@@ -1585,7 +1601,7 @@ diff --git a/runtime/src/cdrom.c b/runtime/src/cdrom.c
      } else if ((request_reg & CDROM_REQUEST_BFRD) && rb_available() &&
          (padded || RB_.pos + 4 <= RB_.size)) {
          int count=RB_.size-RB_.pos; if(count>4)count=4;
-@@ -3836,6 +3938,8 @@
+@@ -3836,6 +3947,8 @@
          memcpy(&val, RB_.data + RB_.pos, (size_t)count);
          RB_.pos += count;
          got = 1;
@@ -1594,7 +1610,7 @@ diff --git a/runtime/src/cdrom.c b/runtime/src/cdrom.c
      }
      /* Per-word DMA data reads flood the CD trace ring (hundreds per sector) and
       * evict the command/IRQ/seek/play history we actually need to read the
-@@ -3852,8 +3956,11 @@
+@@ -3852,8 +3965,11 @@
      return val;
  }
  
@@ -1608,7 +1624,7 @@ diff --git a/runtime/src/cdrom.c b/runtime/src/cdrom.c
  
  int cdrom_dma_ready(void) {
      if (s_source_fifo_model) return source_fifo_has_data();
-@@ -3866,3 +3973,19 @@
+@@ -3866,3 +3982,19 @@
  }
  
 +int cdrom_fmv_capture_generation_pending(uint64_t generation) {
@@ -1628,7 +1644,7 @@ diff --git a/runtime/src/cdrom.c b/runtime/src/cdrom.c
 +    return 0;
 +}
  uint32_t cdrom_dma_sector_word_count(void) {
-@@ -4066,6 +4189,10 @@
+@@ -4066,6 +4198,10 @@
      }
      slot->pos = slot->size;
      s_data_fifo = *slot;
@@ -1639,7 +1655,7 @@ diff --git a/runtime/src/cdrom.c b/runtime/src/cdrom.c
      /* PsyQ consumes 12 header/subheader bytes before the 2048 user bytes in
       * whole-sector mode. Retain the ECC tail and BFRD latch just as that
       * transfer does; a later explicit BFRD can reload the retained sector. */
-@@ -4489,7 +4616,12 @@
+@@ -4489,7 +4625,12 @@
      /* Absolute host deadlines are not on the wire — rebuild from restored
       * relative read_delay (psx_cycle_count is resynced by the load caller). */
      cdrom_resync_deadlines_after_restore();
@@ -1673,7 +1689,7 @@ diff --git a/runtime/include/cdrom.h b/runtime/include/cdrom.h
 diff --git a/runtime/tests/test_cdrom_sector_fifo.c b/runtime/tests/test_cdrom_sector_fifo.c
 --- a/runtime/tests/test_cdrom_sector_fifo.c
 +++ b/runtime/tests/test_cdrom_sector_fifo.c
-@@ -1,6 +1,18 @@
+@@ -1,6 +1,26 @@
  /* Synthetic-sector integration tests for the actual CD controller. */
  #include "../src/cdrom.c"
  
@@ -1687,12 +1703,20 @@ diff --git a/runtime/tests/test_cdrom_sector_fifo.c b/runtime/tests/test_cdrom_s
 +void gpu_fmv_hd_capture_stream_end(uint64_t generation,int32_t stream_lba){
 +    (void)generation;(void)stream_lba;
 +}
-+void gpu_fmv_hd_capture_abort(void){}
++static uint64_t test_capture_generation;
++static int test_capture_abort_count;
++uint64_t gpu_fmv_hd_capture_stream_generation(void) {
++    return test_capture_generation;
++}
++void gpu_fmv_hd_capture_abort(void) {
++    ++test_capture_abort_count;
++    test_capture_generation = 0;
++}
 +
  #define CHECK(x) do { if (!(x)) { fprintf(stderr, "FAIL line %d: %s\n", __LINE__, #x); exit(1); } } while (0)
  uint32_t i_stat, g_debug_current_func_addr, g_debug_last_store_pc;
  uint64_t s_frame_count, psx_cycle_count;
-@@ -165,6 +177,24 @@
+@@ -165,6 +185,35 @@
          CHECK(cdrom_dma_read() == lba * 0x01010101u);
      }
  }
@@ -1714,10 +1738,21 @@ diff --git a/runtime/tests/test_cdrom_sector_fifo.c b/runtime/tests/test_cdrom_s
 +    drain_tagged(100, 512, generation);
 +    CHECK(!cdrom_fmv_capture_generation_pending(generation));
 +}
++static void unread_ring_slot_overwrite_aborts_capture(void) {
++    setup();
++    const uint64_t generation = cdrom_get_stream_generation();
++    test_capture_generation = generation;
++    test_capture_abort_count = 0;
++    const uint64_t dropped_before = s_ring_dropped;
++    for (int i = 0; i < CDROM_NUM_SECTOR_BUFFERS + 1; ++i) sector();
++    CHECK(s_ring_dropped > dropped_before);
++    CHECK(test_capture_abort_count == 1);
++    CHECK(test_capture_generation == 0);
++}
  static void delayed_notification(void) {
      setup(); sector(); sector(); /* 100 announced, 101 pending */
      CHECK(pending_dataready && last_sector_lba == 101);
-@@ -172,10 +202,13 @@
+@@ -172,10 +221,13 @@
      psx_cycle_count += CDROM_PEND_PRESENT_DELAY;
      cdrom_advance(0); /* 101 becomes visible between BFRD and DMA */
      CHECK(irq_flag == CDIRQ_DATA_READY && !pending_dataready);
@@ -1733,7 +1768,7 @@ diff --git a/runtime/tests/test_cdrom_sector_fifo.c b/runtime/tests/test_cdrom_s
      CHECK(s_int1_lost == 0);
  }
  static void dma_continuation(void) {
-@@ -190,10 +223,11 @@
+@@ -190,10 +242,11 @@
  static void dma_arrival_mid_drain(void) {
      setup(); sector(); request();
      test_dma_active = 1;
@@ -1748,7 +1783,7 @@ diff --git a/runtime/tests/test_cdrom_sector_fifo.c b/runtime/tests/test_cdrom_s
      CHECK(!cdrom_dma_ready());
      CHECK(!pending_dataready && s_int1_lost == 0);
      test_dma_active = 0;
-@@ -353,6 +387,25 @@
+@@ -353,6 +406,25 @@
      CHECK(msf_to_lba(read_min,read_sec,read_sect)==150);
      free(wire);
  }
@@ -1774,7 +1809,7 @@ diff --git a/runtime/tests/test_cdrom_sector_fifo.c b/runtime/tests/test_cdrom_s
  static void snapshot_stream_identity(void) {
      setup();
      param_fifo[0]=0; param_fifo[1]=4; param_fifo[2]=0; param_count=3;
-@@ -376,17 +429,19 @@
+@@ -376,17 +448,20 @@
  int main(void) {
      resident_header_cursor_and_restore();
      resident_declines_atomically();
@@ -1783,6 +1818,7 @@ diff --git a/runtime/tests/test_cdrom_sector_fifo.c b/runtime/tests/test_cdrom_s
      invalid_setloc_preserves_target();
      delayed_notification();
 +    pending_generation_clears_after_dma_drain();
++    unread_ring_slot_overwrite_aborts_capture();
      dma_continuation();
      dma_arrival_mid_drain();
      request_rearms_retained_sector();
