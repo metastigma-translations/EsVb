@@ -172,3 +172,8 @@ This closes source provenance through the completed colour MDEC decode; it does 
 
 
 **Current P0:** the opt-in `FMVHD003` native-scanout recorder is now implemented in the feature patch. It writes the scanout's `delivered_lba` into the existing frame table and rejects uncertain provenance, overlapping source ranges, non-monotonic scanouts, changed repeated frames, or a stream without a matching XA EOF. Current-head CI and real-stream validation remain pending. Next: finish CI, rebuild the complete Windows EsVb product, capture all three actual streams, then validate the emitted index tables and in-game MP4/AAC sync/lifecycle. See the latest recorder checkpoint in `EXTERNAL_FMV_RUNTIME_INTEGRATION_2026-12-25.md`.
+
+
+## 2026-12-25 — Recorder timeline-restore refinement
+
+The opt-in FMVHD003 writer is implemented in the feature patch. A follow-up lifecycle fix aborts capture and drops pending XA EOF whenever the frontend increments the movie execution epoch due to savestate load or rollback. This avoids reusing an EOF observed before the restore when the CD stream generation is unchanged. Current patch checkpoint `c74eeed077d6ad5c1121efd438ff329f9820ce84`; Linux/Windows validation is pending in runs `51836544353` / `51836544391`. The preceding recorder checkpoint passed runs `51836068739` / `51836068888`, but those do not validate the new restore hook. Next: finish exact-head CI, then full Windows product relink and real-stream index/gameplay validation.
