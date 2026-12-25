@@ -1209,21 +1209,25 @@ diff --git a/runtime/src/main.cpp b/runtime/src/main.cpp
      ++s_fmv_timeline_epoch;
 +    gpu_fmv_hd_capture_abort();
      const int media = gpu_display_is_depth24() || mdec_recently_active(8) ||
-@@ -11779,11 +11784,43 @@
+@@ -11779,11 +11784,48 @@
          gl_renderer_set_fmv_filter(g_video_fmv_filter);
          gl_renderer_note_present_depth24(depth24_frame ? 1 : 0);
-+        DMADebugState capture_dma = {};
-+        MDECDebugState capture_mdec = {};
-+        dma_debug_get_state(&capture_dma);
-+        mdec_debug_get_state(&capture_mdec);
++        const char *capture_dir = std::getenv("PSX_FMV_HD_CAPTURE_DIR");
 +        const uint32_t capture_decode_serial = mdec_get_color_decode_count();
-+        const int capture_pipeline_idle =
-+            !capture_dma.channels[0].active &&
-+            !capture_dma.channels[1].active &&
-+            !capture_dma.channels[3].active &&
-+            !capture_mdec.busy &&
-+            capture_mdec.output_pos >= capture_mdec.output_size;
-+        gpu_fmv_hd_capture_poll_stream_end(capture_decode_serial, capture_pipeline_idle);
++        int capture_pipeline_idle = 0;
++        if (capture_dir && capture_dir[0]) {
++            DMADebugState capture_dma = {};
++            MDECDebugState capture_mdec = {};
++            dma_debug_get_state(&capture_dma);
++            mdec_debug_get_state(&capture_mdec);
++            capture_pipeline_idle =
++                !capture_dma.channels[0].active &&
++                !capture_dma.channels[1].active &&
++                !capture_dma.channels[3].active &&
++                !capture_mdec.busy &&
++                capture_mdec.output_pos >= capture_mdec.output_size;
++            gpu_fmv_hd_capture_poll_stream_end(capture_decode_serial, capture_pipeline_idle);
++        }
 +        gl_renderer_present(sdl_pixel_buf, src_w, src_h,
                              pin_43 ? 1 : 0, 0 /* full width */,
                              psx_cycle_count, s_frame_count, s_fmv_timeline_epoch,
@@ -1248,7 +1252,8 @@ diff --git a/runtime/src/main.cpp b/runtime/src/main.cpp
 +                                }
 +                                return capture_decode_serial;
 +                            }()));
-+        gpu_fmv_hd_capture_poll_stream_end(capture_decode_serial, capture_pipeline_idle);
++        if (capture_dir && capture_dir[0])
++            gpu_fmv_hd_capture_poll_stream_end(capture_decode_serial, capture_pipeline_idle);
 -                            mdec_get_decode_count());
          netplay_note_present();
      } else {
