@@ -1160,20 +1160,6 @@ diff --git a/runtime/src/text_xlate.cpp b/runtime/src/text_xlate.cpp
  inline bool va_in_ram(uint32_t va) { uint32_t pa; return ram_fold(va, &pa); }
  // Bless a just-written patch region into the text-image guard (see the extern
 
-diff --git a/runtime/src/cosim_state.c b/runtime/src/cosim_state.c
---- a/runtime/src/cosim_state.c
-+++ b/runtime/src/cosim_state.c
-@@ -161,8 +161,9 @@
-     /* apply pending gate-4 injection to live state */
-     if (s_inj_ram_phys >= 0 && (uint32_t)s_inj_ram_phys < RAM_SIZE) {
-         psx_overlay_ram_write_notify((uint32_t)s_inj_ram_phys, 1u);
-         ram[s_inj_ram_phys] ^= s_inj_ram_xor; cosim_note_ram_write((uint32_t)s_inj_ram_phys, 1);
-+        psx_fmv_provenance_invalidate_physical_range((uint32_t)s_inj_ram_phys, 1u);
-         psx_kernel_bless_note_range((uint32_t)s_inj_ram_phys, 1u);   /* raw RAM write */
-         s_inj_ram_phys = -1;
-     }
-     if (s_inj_reg >= 0 && cpu) {
-
 diff --git a/runtime/tests/test_psx_ram_runtime_map.c b/runtime/tests/test_psx_ram_runtime_map.c
 --- a/runtime/tests/test_psx_ram_runtime_map.c
 +++ b/runtime/tests/test_psx_ram_runtime_map.c

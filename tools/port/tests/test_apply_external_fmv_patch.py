@@ -41,7 +41,6 @@ class ExternalFmvPatchTests(unittest.TestCase):
                 "runtime/src/render_pass.c",
                 "runtime/src/overlay_loader.c",
                 "runtime/src/text_xlate.cpp",
-                "runtime/src/cosim_state.c",
                 "runtime/tests/test_psx_ram_runtime_map.c",
             },
         )
@@ -113,11 +112,13 @@ class ExternalFmvPatchTests(unittest.TestCase):
             "psx_fmv_provenance_invalidate_physical_range(0u, s_ck.ram_bytes);",
             "psx_fmv_provenance_invalidate_physical_range(0u, SHADOW_RAM_SIZE);",
             "psx_fmv_provenance_invalidate_physical_range(pa, 1u);",
-            "psx_fmv_provenance_invalidate_physical_range((uint32_t)s_inj_ram_phys, 1u);",
         )
         for source_hook in required:
             with self.subTest(source_hook=source_hook):
                 self.assertIn(source_hook, patch)
+        script = SCRIPT.read_text(encoding="utf-8")
+        self.assertIn("ensure_cosim_fmv_provenance_hook(framework)", script)
+        self.assertNotIn("runtime/src/cosim_state.c", MODULE.patch_paths(patch))
         self.assertNotIn("runtime/tests/test_raw_ram_writers.py", patch)
 
     def test_overlay_owned_overlap_requires_exact_pinned_patch(self):
@@ -154,14 +155,60 @@ class ExternalFmvPatchTests(unittest.TestCase):
         with self.assertRaises(RuntimeError):
             MODULE.patch_paths("")
 
-    def test_cosim_provenance_hunk_uses_the_clean_pinned_raw_writer(self):
-        patch = (ROOT / "patches/upstream/psxrecomp-external-fmv.patch").read_text(encoding="utf-8")
-        section = patch.split("diff --git a/runtime/src/cosim_state.c b/runtime/src/cosim_state.c", 1)[1]
-        section = section.split("diff --git ", 1)[0]
-        self.assertIn("         ram[s_inj_ram_phys] ^= s_inj_ram_xor; cosim_note_ram_write((uint32_t)s_inj_ram_phys, 1);", section)
-        self.assertIn("+        psx_fmv_provenance_invalidate_physical_range((uint32_t)s_inj_ram_phys, 1u);", section)
-        self.assertIn("         psx_overlay_ram_write_notify((uint32_t)s_inj_ram_phys, 1u);", section)
-        self.assertIn("+        psx_fmv_provenance_invalidate_physical_range((uint32_t)s_inj_ram_phys, 1u);", section)
+    def test_cosim_hook_insertion_handles_pristine_and_overlay_sources(self):
+        raw_write = (
+            "        ram[s_inj_ram_phys] ^= s_inj_ram_xor; "
+            "cosim_note_ram_write((uint32_t)s_inj_ram_phys, 1);\n"
+        )
+        hook = (
+            "        psx_fmv_provenance_invalidate_physical_range("
+            "(uint32_t)s_inj_ram_phys, 1u);\n"
+        )
+        for overlay_notify in (False, True):
+            with self.subTest(overlay_notify=overlay_notify):
+                with tempfile.TemporaryDirectory() as temporary:
+                    framework = Path(temporary)
+                    source_dir = framework / "runtime" / "src"
+                    source_dir.mkdir(parents=True)
+                    source = source_dir / "cosim_state.c"
+                    prefix = (
+                        "        psx_overlay_ram_write_notify((uint32_t)s_inj_ram_phys, 1u);\n"
+                        if overlay_notify else ""
+                    )
+                    source.write_text(
+                        "void fixture(void) {\n"
+                        "    if (s_inj_ram_phys >= 0) {\n"
+                        + prefix + raw_write
+                        + "        psx_kernel_bless_note_range((uint32_t)s_inj_ram_phys, 1u);\n"
+                        "    }\n"
+                        "}\n",
+                        encoding="utf-8",
+                    )
+                    self.assertTrue(MODULE.ensure_cosim_fmv_provenance_hook(framework))
+                    first = source.read_text(encoding="utf-8")
+                    self.assertIn(raw_write + hook, first)
+                    self.assertEqual(first.count(hook), 1)
+                    self.assertEqual(first.count("psx_overlay_ram_write_notify"), int(overlay_notify))
+                    self.assertFalse(MODULE.ensure_cosim_fmv_provenance_hook(framework))
+                    self.assertEqual(source.read_text(encoding="utf-8"), first)
+
+    def test_cosim_hook_refuses_missing_or_ambiguous_raw_writer(self):
+        bodies = (
+            "void fixture(void) {}\n",
+            "void fixture(void) {\n"
+            "        ram[s_inj_ram_phys] ^= s_inj_ram_xor; cosim_note_ram_write((uint32_t)s_inj_ram_phys, 1);\n"
+            "        ram[s_inj_ram_phys] ^= s_inj_ram_xor; cosim_note_ram_write((uint32_t)s_inj_ram_phys, 1);\n"
+            "}\n",
+        )
+        for body in bodies:
+            with self.subTest(body=body):
+                with tempfile.TemporaryDirectory() as temporary:
+                    framework = Path(temporary)
+                    source_dir = framework / "runtime" / "src"
+                    source_dir.mkdir(parents=True)
+                    (source_dir / "cosim_state.c").write_text(body, encoding="utf-8")
+                    with self.assertRaises(RuntimeError):
+                        MODULE.ensure_cosim_fmv_provenance_hook(framework)
 
 
 if __name__ == "__main__":

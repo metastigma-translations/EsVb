@@ -31,7 +31,6 @@ ALLOWED_PATHS = {
     "runtime/src/render_pass.c",
     "runtime/src/overlay_loader.c",
     "runtime/src/text_xlate.cpp",
-    "runtime/src/cosim_state.c",
     "runtime/tests/test_psx_ram_runtime_map.c",
 }
 
@@ -106,6 +105,61 @@ def ensure_xa_external_test_target(framework: Path) -> bool:
 
 
 
+def ensure_cosim_fmv_provenance_hook(framework: Path) -> bool:
+    """Add the gate-4 raw-writer invalidation on pristine and overlay sources.
+
+    Linux applies EsVb's pinned overlay patch before this patch; Windows checks
+    the FMV patch against the pristine pin. The overlay adds a notification
+    before this write on Linux, so this exact post-write anchor avoids a
+    platform-specific unified-diff hunk and preserves the overlay notification.
+    """
+    source = framework / "runtime" / "src" / "cosim_state.c"
+    if not source.is_file():
+        raise RuntimeError("Pinned cosim_state.c is missing.")
+
+    content = source.read_text(encoding="utf-8")
+    anchor = (
+        "        ram[s_inj_ram_phys] ^= s_inj_ram_xor; "
+        "cosim_note_ram_write((uint32_t)s_inj_ram_phys, 1);\n"
+    )
+    hook = (
+        "        psx_fmv_provenance_invalidate_physical_range("
+        "(uint32_t)s_inj_ram_phys, 1u);\n"
+    )
+    if content.count(anchor) != 1:
+        raise RuntimeError(
+            "Could not uniquely locate the pinned cosim raw RAM writer."
+        )
+
+    if hook in content:
+        if content.count(hook) != 1 or content.count(anchor + hook) != 1:
+            raise RuntimeError(
+                "Existing cosim provenance hook is duplicated or misplaced."
+            )
+        return False
+
+    # A dirty cosim file is valid only when the exact EsVb overlay patch is
+    # present. This rejects unrelated local edits before the helper writes it.
+    if (framework / ".git").exists():
+        dirty = run_git(
+            framework, "status", "--porcelain=v1", "--",
+            "runtime/src/cosim_state.c"
+        ).stdout.strip()
+        if dirty and not _verified_overlay_overlap(
+            framework, {"runtime/src/cosim_state.c"}
+        ):
+            raise RuntimeError(
+                "Refusing to add cosim provenance hook over unverified changes: "
+                + dirty
+            )
+
+    updated = content.replace(anchor, anchor + hook, 1)
+    temporary = source.with_name(source.name + ".external-fmv.tmp")
+    temporary.write_text(updated, encoding="utf-8")
+    temporary.replace(source)
+    return True
+
+
 def _overlay_patch_paths(patch: bytes) -> set[str]:
     paths: set[str] = set()
     for line in patch.decode("utf-8").splitlines():
@@ -168,6 +222,7 @@ def apply_patch(framework: Path, patch_file: Path) -> str:
 
     reverse = run_git(framework, "apply", "--reverse", "--check", str(patch_file), check=False)
     if reverse.returncode == 0:
+        ensure_cosim_fmv_provenance_hook(framework)
         ensure_xa_external_test_target(framework)
         run_git(framework, "diff", "--check")
         return "already applied"
@@ -196,26 +251,10 @@ def apply_patch(framework: Path, patch_file: Path) -> str:
         check=False,
     )
     if checked.returncode:
-        diagnostic = [checked.stderr.strip()]
-        cosim = framework / "runtime/src/cosim_state.c"
-        if cosim.is_file() and "runtime/src/cosim_state.c" in checked.stderr:
-            source_lines = cosim.read_text(encoding="utf-8", errors="replace").splitlines()
-            diagnostic.append("Post-overlay cosim_state.c around the FMV raw writer:")
-            diagnostic.extend(
-                f"{i + 1}: {source_lines[i]}"
-                for i in range(max(0, 148), min(len(source_lines), 180))
-            )
-            patch_lines = patch_text.splitlines()
-            marker = "diff --git a/runtime/src/cosim_state.c b/runtime/src/cosim_state.c"
-            start = next((i for i, line in enumerate(patch_lines) if line == marker), -1)
-            if start >= 0:
-                end = next((i for i in range(start + 1, len(patch_lines))
-                            if patch_lines[i].startswith("diff --git ")), len(patch_lines))
-                diagnostic.append("FMV cosim_state.c patch section:")
-                diagnostic.extend(patch_lines[start:end])
-        raise RuntimeError("\\n".join(diagnostic))
+        raise RuntimeError(checked.stderr.strip() or checked.stdout.strip())
     run_git(framework, "apply", str(patch_file))
     run_git(framework, "apply", "--reverse", "--check", str(patch_file))
+    ensure_cosim_fmv_provenance_hook(framework)
     ensure_xa_external_test_target(framework)
     run_git(framework, "diff", "--check")
     return "applied"
