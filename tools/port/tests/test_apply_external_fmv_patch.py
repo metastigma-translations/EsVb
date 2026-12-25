@@ -154,6 +154,7 @@ class ExternalFmvPatchTests(unittest.TestCase):
         cd = patch.split("diff --git a/runtime/src/cdrom.c", 1)[1].split("diff --git ", 1)[0]
         self.assertIn("gpu_fmv_hd_capture_note_eof", cd)
         self.assertIn("gpu_fmv_hd_capture_stream_end(s_stream_generation)", cd)
+        self.assertEqual(cd.count("gpu_fmv_hd_capture_stream_end(s_stream_generation)"), 3)
         fixture = patch.split("diff --git a/runtime/tests/test_ps1b109_xa_eof_model.c", 1)[1].split("diff --git ", 1)[0]
         self.assertIn("gpu_fmv_hd_capture_note_eof", fixture)
         self.assertIn("gpu_fmv_hd_capture_stream_end", fixture)

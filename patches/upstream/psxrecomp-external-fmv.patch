@@ -1191,6 +1191,12 @@ diff --git a/runtime/src/cdrom.c b/runtime/src/cdrom.c
          stop_read_stream();
          stop_cdda_playback();
          xa_reset_decode();
+@@ -2854,4 +2854,5 @@
+         int lat = seek_complete_delay_cycles();
+         response_push(stat_reg);
+         set_irq(CDIRQ_ACK);
++        gpu_fmv_hd_capture_stream_end(s_stream_generation);
+         ++s_stream_generation;
 @@ -3285,6 +3372,7 @@
      s_source_fifo_rd = 0;
      s_source_fifo_end = 0;
