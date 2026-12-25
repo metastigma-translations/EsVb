@@ -11752,3 +11752,16 @@ A direct indexed byte check confirms command start `0x22D` / absolute decoded pa
 - The 96-, 94- and 128-slot variants are rejected for use. The 48/48/48 glyph-staging experiment is withdrawn. Do not continue atlas-layout or scratch-capacity experiments in the normal build path.
 - Keep this exact package/source combination as the baseline. Any future investigation must be separate, opt-in and must never overwrite this working kit.
 - Exact archive audit: ZIP integrity PASS; 60 files; only the two expected root BATs; no nested BAT. The packaged patcher contains `NEW_RING_WORD = 0x24040040` and `NEW_BACKING_COUNTS = (257, 257, 129)`.
+
+
+# Active handoff — 2026-12-25: FMVHD003 automatic-index investigation
+
+Current branch: `feature/external-fmv-mp4`; PR #6 is still draft. The last verified code head before this documentation commit was `26455b0a1fed0440c8f65cf275cb6ea1035e3ed6`. Do not touch `main` or the accepted Resource0 `64_POOLFIX` baseline.
+
+- Latest CI is green: Windows UCRT64 MF compile/link run `51783407870`; Linux pinned runtime validation run `51783407879`. This is not an in-game playback claim.
+- A capture index cannot safely be built by simply sampling `mdec_get_decode_count()` and `cdrom_get_delivered_lba()`: the former includes luma texture-decompression commands; the latter is the most recently buffered CD sector, not proven MDEC-consumed provenance.
+- The next executable task is to trace CD data FIFO/BFRD → CD-ROM DMA3 → guest RAM → MDEC input DMA, and carry exact sector-LBA provenance to completed **colour** MDEC decodes. Add an explicit colour-decode ordinal and stream EOF boundary. Then add opt-in capture which writes FMVHD003 only when all ordering/range invariants hold.
+- Keep the existing pack ABI and fallback behaviour intact. Do not build a media converter; the user supplies MP4 files. No MP4 or original game data belongs in Git.
+- Still open: full Windows EsVb product relink, actual MF decode and A/V sync in game, event IDs/start-stop-skip identity, and automatic index recording.
+
+Detailed evidence and source references are in `docs/EXTERNAL_FMV_RUNTIME_INTEGRATION_2026-12-25.md`.

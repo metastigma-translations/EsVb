@@ -94,3 +94,13 @@ Start with P0 step 1: locate all PS-X EXE writes/reads to MDEC registers and DMA
 ## 2026-12-25 — P0 implementation checkpoint
 
 External cutscene playback is being implemented on feature/external-fmv-mp4. The implementation extends the existing guest-timeline/MDEC signature presenter and replaces only the corresponding XA sectors with AAC slices. The user supplies movie.mp4 and existing FMVHD003 index packs; no converter is part of this repository. See EXTERNAL_FMV_RUNTIME_INTEGRATION_2026-12-25.md for pack layout and implementation boundaries. CI, full Windows relink, and in-game sync tests are still required before merge.
+
+## 2026-12-25 — External FMV implementation and automatic index follow-up
+
+PR #6 (`feature/external-fmv-mp4`) now contains the in-process Windows Media Foundation provider and the PSXRecomp runtime bridge. Latest CI on head `26455b0a1fed0440c8f65cf275cb6ea1035e3ed6` passed both Windows UCRT64 provider compile/link and Linux pinned runtime regression/link jobs. The PR remains draft; full EsVb relink and in-game playback are not verified.
+
+**Automatic FMVHD003 indexing is the next P0 task, not yet implemented.** Two tempting input values are insufficient:
+- `mdec_get_decode_count()` increments for all MDEC decode commands, including 4/8-bit luma/texture decompression, not only colour video.
+- `cdrom_get_delivered_lba()` is the latest sector buffered into the CD path; this does not prove which sectors have been consumed by the DMA feeding MDEC.
+
+Next: follow CD BFRD/data FIFO → DMA3 → RAM → MDEC input DMA and establish exact compressed-input sector provenance for each completed colour decode. Expose a colour-only serial and a real XA EOF/stream-stop boundary. Generate FMVHD003 only from validated monotonic per-frame LBA ranges; reject/abort ambiguous captures. Preserve user-supplied MP4 workflow, existing fallback, `main`, and `64_POOLFIX`.

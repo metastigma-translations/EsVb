@@ -76,3 +76,41 @@ The Windows runtime looks under the executable directory's fmv_hd folder unless 
 
 - The provider owns a Media Foundation Source Reader per clip, protected by a per-movie mutex. The existing FMV worker pool may request frames concurrently, but Source Reader access is serialized.
 - Normal consecutive requests advance by PTS without seeking; a backward request or a forward discontinuity larger than two seconds repositions the reader. This preserves sequential H.264 decoding where the look-ahead queue is ordered while remaining correct if worker scheduling reorders a request.
+
+
+
+
+## 2026-12-25 — Verified CI and automatic-index feasibility audit
+
+### Current implementation checkpoint
+
+- Feature branch head before this documentation checkpoint: `26455b0a1fed0440c8f65cf275cb6ea1035e3ed6`; PR #6 remains a draft against `main`.
+- GitHub Actions run `51783407870` (Windows UCRT64 Media Foundation compile/link) completed successfully. The exact external-FMV patch was applied twice; the MF provider compiled and linked against MinGW Windows SDK-compatible headers/import libraries, and the test executable ran.
+- GitHub Actions run `51783407879` (Linux pinned runtime validation) completed successfully. Both safe patch applicators passed; the exact pinned PSXRecomp revision was confirmed; both patches applied through the CMake hooks; production-linked runtime regression targets including `gpu_fmv_hd_test` built and passed; the standalone PSX runtime linked.
+- These CI results prove patch repeatability, compile/link compatibility and the covered runtime regression paths. They do **not** prove that Media Foundation decodes the user's real MP4s on the target PC, that the complete EsVb Windows executable has been relinked with this branch, or that gameplay A/V sync and pause/skip behaviour work.
+
+### Confirmed constraints for FMVHD003 auto-capture
+
+Pinned framework: `RetroPortingToolKit/psxrecomp` revision `b55dd44151ba76cc5c2d8ba8ee32cec34e527300`.
+
+1. `runtime/src/mdec.c`: `g_mdec_decode_count` is incremented at the beginning of `execute_decode()`, **before** the `output_depth < 2` branch. The 4/8-bit luma/texture-decompression path returns from that branch too. Therefore `mdec_get_decode_count()` is not a colour-video-only frame serial and must not be treated as one when recording source-frame boundaries. The existing colour path updates `mdec_last_color_decode_cycle`; an explicit monotonic colour-decode serial (or equivalent event identity) is needed for reliable capture.
+2. `runtime/src/cdrom.c`: `cdrom_get_delivered_lba()` returns `last_sector_lba`. That value is assigned when a sector is placed into the CD sector/data-buffer path. The source comment explicitly distinguishes the last sector delivered into that buffer from the sector actually requested/drained by the game. It is therefore not proof that a particular LBA's bytes have already been consumed by the DMA feeding MDEC.
+3. The existing `FMVHD003` matcher selects the movie using the inclusive SetLoc LBA range and selects a source frame by its stored LBA interval: current delivered LBA must be at least `frame_lbas[f]` and, unless this is the last frame, less than `frame_lbas[f+1]`. The loader rejects non-increasing frame LBAs. An index recorder must preserve these exact semantics; an approximate LBA sampled at present time can produce a syntactically valid but incorrect index.
+4. The CD sector-delivery code recognises XA EOF when `(xa_submode & (XA_SUBMODE_EOF | XA_SUBMODE_AUDIO)) == (XA_SUBMODE_EOF | XA_SUBMODE_AUDIO)` and arms `xa_data_end_pending`. The current FMV provider interface does not expose this EOF/LBA boundary as an index-capture event. The capture lifecycle must obtain an explicit stream-end signal (and its LBA), rather than infer the end from a pause or an idle frame.
+5. The current renderer call passes `mdec_get_decode_count()`, `cdrom_get_stream_start_lba()`, `cdrom_get_delivered_lba()`, and `cdrom_get_stream_generation()` to `gl_renderer_present()`. This is a useful observation point, but the values currently passed do not by themselves prove the exact CD-sector-to-MDEC-DMA provenance required by an automatic index writer.
+
+### Required next implementation step
+
+Trace and instrument the **actual sector-consumption chain**: CD BFRD/data-FIFO selection → CD-ROM DMA channel 3 transfer into guest RAM → RAM-to-MDEC DMA/input command. Carry the source LBA alongside the bytes (or provide an equivalent deterministic provenance record) so each completed colour MDEC decode can be associated with the sectors that supplied its compressed input. In parallel, add a colour-only decode ordinal and an explicit EOF/stop boundary to the presentation-side capture state.
+
+Only after those links are proven should an opt-in capture mode emit an FMVHD003 index. It must abort rather than fabricate entries if LBA provenance is missing, repeated, out of order, spans multiple SetLoc generations, or fails the header/range invariants. Keep capture output separate from user MP4 assets and never alter the accepted `64_POOLFIX` baseline.
+
+### Current verification boundary
+
+- Windows MF compile/link CI: PASS.
+- Linux pinned runtime/production-linked regression CI: PASS.
+- Full Windows EsVb product relink: OPEN.
+- Actual MP4 decode/playback in-game: OPEN.
+- Automatic capture of a trustworthy FMVHD003 index: OPEN; do not claim this feature exists yet.
+- Real-stream A/V sync, skip/stop/end transitions: OPEN.
+
