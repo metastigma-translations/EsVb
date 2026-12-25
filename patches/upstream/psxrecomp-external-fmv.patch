@@ -1717,21 +1717,23 @@ diff --git a/runtime/tests/test_cdrom_sector_fifo.c b/runtime/tests/test_cdrom_s
  static void delayed_notification(void) {
      setup(); sector(); sector(); /* 100 announced, 101 pending */
      CHECK(pending_dataready && last_sector_lba == 101);
-@@ -172,10 +202,11 @@
+@@ -172,10 +202,13 @@
      psx_cycle_count += CDROM_PEND_PRESENT_DELAY;
      cdrom_advance(0); /* 101 becomes visible between BFRD and DMA */
      CHECK(irq_flag == CDIRQ_DATA_READY && !pending_dataready);
 -    drain(100, 512);
 +    const uint64_t generation = cdrom_get_stream_generation();
 +    drain_tagged(100, 512, generation);
++    CHECK(cdrom_fmv_capture_generation_pending(generation));
      CHECK(!cdrom_dma_ready());
      ack(); request();
 -    drain(101, 512);
 +    drain_tagged(101, 512, generation);
++    CHECK(!cdrom_fmv_capture_generation_pending(generation));
      CHECK(s_int1_lost == 0);
  }
  static void dma_continuation(void) {
-@@ -190,10 +221,11 @@
+@@ -190,10 +223,11 @@
  static void dma_arrival_mid_drain(void) {
      setup(); sector(); request();
      test_dma_active = 1;
@@ -1746,7 +1748,7 @@ diff --git a/runtime/tests/test_cdrom_sector_fifo.c b/runtime/tests/test_cdrom_s
      CHECK(!cdrom_dma_ready());
      CHECK(!pending_dataready && s_int1_lost == 0);
      test_dma_active = 0;
-@@ -353,6 +385,25 @@
+@@ -353,6 +387,25 @@
      CHECK(msf_to_lba(read_min,read_sec,read_sect)==150);
      free(wire);
  }
@@ -1772,7 +1774,7 @@ diff --git a/runtime/tests/test_cdrom_sector_fifo.c b/runtime/tests/test_cdrom_s
  static void snapshot_stream_identity(void) {
      setup();
      param_fifo[0]=0; param_fifo[1]=4; param_fifo[2]=0; param_count=3;
-@@ -376,17 +427,19 @@
+@@ -376,17 +429,19 @@
  int main(void) {
      resident_header_cursor_and_restore();
      resident_declines_atomically();
