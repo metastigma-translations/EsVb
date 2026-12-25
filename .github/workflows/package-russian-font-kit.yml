@@ -69,7 +69,7 @@ jobs:
           # Keep only the two supported root BAT entry points and normalize CRLF.
           python - <<'PY'
           from pathlib import Path
-          root = Path("dist/EsVb_RU_FULL_BUILD_KIT_72_TEST")
+          root = Path("dist/EsVb_RU_FULL_BUILD_KIT_72_BOTH_TEST")
           for path in sorted(root.rglob("*.bat")):
               raw = path.read_bytes()
               normalized = raw.replace(b"\\r\\n", b"\\n").replace(b"\\r", b"\\n")
@@ -80,11 +80,11 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          ROOT="dist/EsVb_RU_FULL_BUILD_KIT_72_TEST"
+          ROOT="dist/EsVb_RU_FULL_BUILD_KIT_72_BOTH_TEST"
           python - <<'PY'
           from pathlib import Path
           import csv, hashlib, struct
-          root = Path("dist/EsVb_RU_FULL_BUILD_KIT_72_TEST")
+          root = Path("dist/EsVb_RU_FULL_BUILD_KIT_72_BOTH_TEST")
           expected = ["01_UNPACK_AND_DUMP.bat", "02_BUILD_PATCH_REPACK.bat"]
           if sorted(p.name for p in root.glob("*.bat")) != expected:
               raise SystemExit("Build kit must contain exactly the two root BAT files")
