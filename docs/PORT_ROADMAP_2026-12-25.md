@@ -90,3 +90,7 @@ Original game inputs and generated proprietary assets remain outside Git. Public
 ## Active next action
 
 Start with P0 step 1: locate all PS-X EXE writes/reads to MDEC registers and DMA-channel setup, trace their callers back to movie-selection data, and document the first proven game-facing playback entry point. In parallel, inspect the pinned PSXRecomp host render/audio interfaces before choosing the decoder packaging strategy.
+
+## 2026-12-25 — P0 implementation checkpoint
+
+External cutscene playback is being implemented on feature/external-fmv-mp4. The implementation extends the existing guest-timeline/MDEC signature presenter and replaces only the corresponding XA sectors with AAC slices. The user supplies movie.mp4 and existing FMVHD003 index packs; no converter is part of this repository. See EXTERNAL_FMV_RUNTIME_INTEGRATION_2026-12-25.md for pack layout and implementation boundaries. CI, full Windows relink, and in-game sync tests are still required before merge.

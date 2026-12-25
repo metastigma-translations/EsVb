@@ -7473,3 +7473,12 @@ Build a standalone Windows x64 diagnostic executable against the exact SDL 3.4.1
 - **Inferred implementation:** retain the existing FMVHD003/LBA/signature binding; add an in-process MP4 H.264 frame provider and AAC PCM provider. A separate playback window or external player is not the target.
 - **Open:** Media Foundation availability in the actual LLVM-MinGW toolchain, exact movie trigger/skip/stop callers, robust XA suppression activation, and audio cursor reconciliation after restoring a save/rewind timeline.
 - No original EXE/EPICA/XA, generated game C, or user MP4 assets were changed or added to Git.
+## 2026-12-25 — External MP4 cutscene implementation added on feature branch
+
+- Branch: feature/external-fmv-mp4 (based on de942fef).
+- Added a pinned PSXRecomp patch to extend the current MDEC FMV replacement provider and supply AAC PCM slices at the exact CD/XA sector callback. The branch also adds a Media Foundation provider, CMake hook, Mod manifest, Linux FMV regression coverage and a Windows UCRT64 compile/link workflow.
+- Expected external pack: executable-directory fmv_hd/liste.txt, and for every listed pack index.bin (FMVHD003) plus movie.mp4. The index keeps the existing signature and CD-LBA identity; no converter/index tool is added.
+- Video retains the game's own MDEC presenter matching; AAC slices are selected by matching LBA and the confirmed 7-MDEC/1-XA interleave, 4,704 stereo frames per eligible sector.
+- Missing/failed MP4 video falls back to the existing replacement-image pack/native scanout. Missing/failed AAC falls back to original XA. Non-Windows builds retain the plugin identity but do not enable replacement.
+- Verification pending: Linux runtime tests and Windows Media Foundation compile/link are added to CI but have not yet run on this feature commit. Full Windows EsVb relink and in-game playback remain open.
+- User already launched the game; initial boot is not a remaining task.

@@ -1,3 +1,17 @@
+# Active handoff — 2026-12-25: external MP4 implementation
+
+The active implementation is on branch feature/external-fmv-mp4, based on main after roadmap commit b4c97dde and runtime-interface checkpoint de942fef.
+
+- User supplies the finished MP4 assets; do not build a converter.
+- New FMV runtime patch extends the pinned PSXRecomp MDEC presenter and exact XA-sector delivery path. It does not add a separate window/player.
+- The Windows provider uses Media Foundation H.264/AAC. AAC is decoded to immutable 44.1-kHz stereo PCM at Mod activation, then each delivered XA sector selects one 4,704-frame block by the matching FMVHD003 LBA range and interleave offset.
+- The provider manifest is preloaded and default-enabled; no FMV pack means no effect. Missing AAC keeps native XA; failed MP4 frame decode uses the existing still-frame fallback/native scanout.
+- Pack layout is documented in EXTERNAL_FMV_RUNTIME_INTEGRATION_2026-12-25.md: fmv_hd/liste.txt, and each listed directory contains index.bin (FMVHD003) and movie.mp4.
+- Current branch checkpoint adds an upstream patch, safe patch applicator, CMake hook, runtime provider, package manifest, Linux FMV regression coverage and Windows Media Foundation compile/link workflow.
+- Verification state: no local Windows/Media Foundation compiler is available in this work environment. Do not claim a successful MF build or gameplay playback until the new workflows pass and the full Windows product is rebuilt.
+- Next: review GitHub Actions, fix any compiler/API failures, then rebuild the full-feature EsVb Windows executable and run all three streams. Preserve main and the accepted Resource0 64_POOLFIX baseline.
+
+---
 # Active technical checkpoint — 2026-12-25
 
 ## External cutscene runtime implementation

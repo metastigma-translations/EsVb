@@ -1,4 +1,4 @@
-name: EsVb pinned overlay-validation runtime patch
+name: EsVb pinned overlay and FMV runtime patches
 on:
   push:
     branches: [main]
@@ -6,17 +6,27 @@ on:
       - .github/workflows/overlay-validation-patch.yml
       - CMakeLists.txt
       - cmake/ApplyOverlayValidationPatch.cmake
+      - cmake/ApplyExternalFMVPatch.cmake
       - tools/port/apply_overlay_validation_patch.py
+      - tools/port/apply_external_fmv_patch.py
       - tools/port/tests/test_apply_overlay_validation_patch.py
+      - tools/port/tests/test_apply_external_fmv_patch.py
       - patches/upstream/psxrecomp-overlay-validation-fix.patch.gz.b64
+      - patches/upstream/psxrecomp-external-fmv.patch
+      - runtime/external_fmv_media_foundation.cpp
   pull_request:
     paths:
       - .github/workflows/overlay-validation-patch.yml
       - CMakeLists.txt
       - cmake/ApplyOverlayValidationPatch.cmake
+      - cmake/ApplyExternalFMVPatch.cmake
       - tools/port/apply_overlay_validation_patch.py
+      - tools/port/apply_external_fmv_patch.py
       - tools/port/tests/test_apply_overlay_validation_patch.py
+      - tools/port/tests/test_apply_external_fmv_patch.py
       - patches/upstream/psxrecomp-overlay-validation-fix.patch.gz.b64
+      - patches/upstream/psxrecomp-external-fmv.patch
+      - runtime/external_fmv_media_foundation.cpp
   workflow_dispatch:
 permissions:
   contents: read
@@ -34,23 +44,27 @@ jobs:
         uses: actions/setup-python@v5
         with:
           python-version: "3.11"
-      - name: Verify the patch applicator safety contract
-        run: python -m unittest tools.port.tests.test_apply_overlay_validation_patch -v
+      - name: Verify patch applicator safety contracts
+        run: |
+          python -m unittest tools.port.tests.test_apply_overlay_validation_patch -v
+          python -m unittest tools.port.tests.test_apply_external_fmv_patch -v
       - name: Confirm the pinned PSXRecomp submodule revision
         shell: bash
         run: |
           set -euxo pipefail
           test "$(git -C psxrecomp rev-parse HEAD)" = "b55dd44151ba76cc5c2d8ba8ee32cec34e527300"
-      - name: Apply the exact patch through the same CMake hook used by EsVb
+      - name: Apply both runtime patches through EsVb's CMake hooks
         shell: bash
         run: |
           set -euxo pipefail
           cmake -DPSXRECOMP_ROOT="$GITHUB_WORKSPACE/psxrecomp" -P cmake/ApplyOverlayValidationPatch.cmake
           python tools/port/apply_overlay_validation_patch.py --target psxrecomp
           python tools/port/apply_overlay_validation_patch.py --target psxrecomp
+          cmake -DPSXRECOMP_ROOT="$GITHUB_WORKSPACE/psxrecomp" -P cmake/ApplyExternalFMVPatch.cmake
+          python tools/port/apply_external_fmv_patch.py --framework psxrecomp
           git -C psxrecomp diff --check
           git -C psxrecomp diff --stat
-      - name: Download exact pinned libwebp source archive (local root-build dependency)
+      - name: Download exact pinned libwebp source archive
         shell: bash
         run: |
           set -euxo pipefail
@@ -63,7 +77,6 @@ jobs:
           path: /tmp/libwebp.tar.gz
           if-no-files-found: error
           retention-days: 7
-
       - name: Install Linux runtime build dependencies
         run: |
           sudo apt-get update
@@ -76,32 +89,28 @@ jobs:
             libwayland-dev libdecor-0-dev libasound2-dev libpulse-dev \
             libudev-dev libdbus-1-dev libdrm-dev libgbm-dev libxtst-dev \
             libssl-dev libcurl4-openssl-dev libarchive-dev libbz2-dev liblzma-dev
-      - name: Configure the complete pinned runtime CMake project
+      - name: Configure complete pinned runtime
         shell: bash
         run: |
           set -euxo pipefail
           cmake -S psxrecomp/runtime -B psxrecomp/build-overlay-validation -G Ninja \
-            -DCMAKE_BUILD_TYPE=Debug \
-            -DBUILD_TESTING=ON \
-            -DPSX_OPENXR=OFF \
-            -DPSX_ENABLE_VULKAN=OFF \
-            -DPSX_PGXP_VARIANT=OFF \
-            -DPSX_DEBUG_TOOLS=OFF \
-            -DPSX_RECOMP_UI=OFF
-      - name: Build patched production-linked runtime regression targets
+            -DCMAKE_BUILD_TYPE=Debug -DBUILD_TESTING=ON -DPSX_OPENXR=OFF \
+            -DPSX_ENABLE_VULKAN=OFF -DPSX_PGXP_VARIANT=OFF \
+            -DPSX_DEBUG_TOOLS=OFF -DPSX_RECOMP_UI=OFF
+      - name: Build production-linked runtime regression targets
         shell: bash
         run: |
           set -euxo pipefail
           cmake --build psxrecomp/build-overlay-validation --parallel 2 --target \
             static_match_cache_test psx_ram_runtime_map_test render_pass_plan_test \
-            cosim_overlay_write_test isc_store_test pgxp_untracked_store_test
-      - name: Run patched production-linked runtime regression targets
+            cosim_overlay_write_test isc_store_test pgxp_untracked_store_test gpu_fmv_hd_test
+      - name: Run production-linked runtime regression targets
         shell: bash
         run: |
           set -euxo pipefail
           ctest --test-dir psxrecomp/build-overlay-validation --output-on-failure \
-            -R '^(static_match_cache_test|psx_ram_runtime_map_test|render_pass_plan_test|cosim_overlay_write_test|isc_store_test|pgxp_untracked_store_test)$'
-      - name: Link the complete standalone PSX runtime executable
+            -R '^(static_match_cache_test|psx_ram_runtime_map_test|render_pass_plan_test|cosim_overlay_write_test|isc_store_test|pgxp_untracked_store_test|gpu_fmv_hd_test)$'
+      - name: Link the standalone PSX runtime
         shell: bash
         run: |
           set -euxo pipefail

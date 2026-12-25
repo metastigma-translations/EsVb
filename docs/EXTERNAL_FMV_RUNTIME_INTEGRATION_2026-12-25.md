@@ -46,3 +46,28 @@ Implement native playback of user-supplied external MP4 (H.264 video + AAC audio
 - **Inferred design:** extend this existing path for MP4 instead of adding a second player/window.
 - **Open:** Media Foundation compile/link support in the actual LLVM-MinGW toolchain; exact game-side clip start/stop/skip caller identities; precise XA suppression/session handoff; MP4 audio cursor state under savestate/rewind.
 - No source code, original game inputs, or user media assets have been modified or committed in this checkpoint.
+## 2026-12-25 — External MP4 runtime implementation (feature branch)
+
+### Implemented in the feature branch; CI/runtime verification pending
+
+- The pinned gpu_fmv_hd path is extended with an external provider contract. It continues to select the replacement image by the native MDEC signature and guest FmvHdTimeline; provider failure falls back to the existing JPEG/PNG replacement pack, then to native scanout.
+- The exact XA-sector path is extended: only file 1/channel 1/coding 0x01 inside a matching FMVHD003 SetLoc LBA interval is eligible. Only every eighth sector at relative offset 7 is mapped to an AAC PCM slice. The expected slice size is exactly 4,704 stereo frames at 44.1 kHz. Audio goes through the existing CD volume, XA zero-scan and SPU CD-input path. Any missing/invalid AAC slice falls back to original XA decode.
+- Native XA predictor state is reset before returning to the original XA path after a replaced sector.
+- Windows provider source uses Media Foundation Source Reader for H.264 RGB32 frames and AAC-to-44.1-kHz-stereo-S16 PCM. Audio is predecoded during Mod activation, before guest scheduling; each actual CD sector selects its immutable PCM slice. This avoids a second audio clock and avoids storing a mutable playback cursor in host state.
+- Mod activation runs before renderer/window setup. Therefore the provider preloads through Media Foundation without touching SDL; the existing FMV presenter creates worker threads later during normal rendering.
+- Renderer shutdown releases per-renderer video Source Readers but retains the prepared PCM/audio cache, so renderer recreation does not discard preloaded assets. Session reset disables replacement without deleting the cache.
+
+### External pack contract
+
+The Windows runtime looks under the executable directory's fmv_hd folder unless PSX_FMV_HD_DIR overrides it (PSX_FMV_HD_DIR=0 disables the path).
+
+- fmv_hd/liste.txt lists each replacement pack folder once.
+- Each listed folder contains index.bin (the existing FMVHD003 signature and LBA index) and movie.mp4 (user-supplied H.264 video + AAC audio).
+- The index remains the authoritative mapping to original MDEC frames and the inclusive CD SetLoc LBA range. No converter or index generator is added to the repository.
+
+### Verification boundary
+
+- Patch applicator enforces the exact PSXRecomp pin and a four-file allow-list.
+- Linux runtime CI is extended to build/run gpu_fmv_hd_test, including mapping of first/last AAC sectors, rejection of video-sector offsets, wrong XA channels and out-of-range LBAs.
+- A separate Windows UCRT64 compile/link workflow checks the Media Foundation provider against Windows SDK-compatible MinGW headers/import libraries.
+- Not yet verified at this checkpoint: actual Windows Media Foundation decode on the target system, full EsVb Windows product relink after the patch, playback/sync on the three real streams, and original scene labels. The feature must remain on its own branch until CI and in-game tests pass.

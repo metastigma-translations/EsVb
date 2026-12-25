@@ -1,0 +1,380 @@
+diff --git a/runtime/include/gpu_fmv_hd.h b/runtime/include/gpu_fmv_hd.h
+--- a/runtime/include/gpu_fmv_hd.h
++++ b/runtime/include/gpu_fmv_hd.h
+@@ -72,7 +72,30 @@
+ /* Presenter-owner state: JSON fields without braces. Cross-thread callers
+  * use gl_renderer_fmv_hd_debug_json to synchronize with rendering. */
+ int gpu_fmv_hd_debug_json(char *out, size_t cap);
+ 
++/* Optional native MP4 provider. The existing MDEC signature/LBA matcher remains
++ * authoritative; the provider only returns decoded pixels and the exact AAC
++ * PCM slice corresponding to one delivered XA audio sector. */
++typedef struct FmvHdExternalProvider {
++    uint32_t struct_size;
++    int (*prepare_movie)(const char *movie_dir, const FmvHdIndexHeader *index,
++                         uint32_t audio_sector_count, int *has_audio);
++    int (*decode_video_frame)(const char *movie_dir, uint32_t frame,
++                              uint32_t fps_num, uint32_t fps_den,
++                              uint8_t **rgba, int *width, int *height);
++    int (*decode_audio_sector)(const char *movie_dir, uint32_t audio_sector,
++                               int16_t *stereo_44100, uint32_t frames);
++    void (*release_movie)(const char *movie_dir);
++} FmvHdExternalProvider;
++
++/* Register before the first FMV lookup, or re-register the same provider on a
++ * later session. Provider ownership is external; shutdown releases each pack. */
++int gpu_fmv_hd_set_external_provider(const FmvHdExternalProvider *provider);
++void gpu_fmv_hd_set_external_provider_enabled(int enabled);
++void gpu_fmv_hd_preload(void);
++int gpu_fmv_hd_decode_external_audio_sector(int lba, uint8_t file,
++    uint8_t channel, uint8_t coding, int16_t *stereo_44100, uint32_t frames);
++
+ #ifdef __cplusplus
+ }
+ #endif
+diff --git a/runtime/src/gpu_fmv_hd.c b/runtime/src/gpu_fmv_hd.c
+--- a/runtime/src/gpu_fmv_hd.c
++++ b/runtime/src/gpu_fmv_hd.c
+@@ -45,8 +45,11 @@
+     uint8_t *sigs;              /* frames * sig_w * sig_h */
+     int32_t *frame_lbas;        /* FMVHD003: guest sector interval per frame */
+     int dy;                     /* learnt vertical offset (native lines) */
+     int bound_stream;
++    int external_video;
++    int external_audio;
++    uint32_t audio_sectors;
+ } Movie;
+ 
+ typedef struct Slot {
+     int movie, frame;           /* frame = HD index (source * sub + k); -1 free */
+@@ -77,8 +80,10 @@
+ static size_t s_shown_cap = 0;
+ static int s_shown_w = 0, s_shown_h = 0;
+ static int s_shown_movie = -1, s_shown_frame = -1;
+ static uint64_t s_shown_serial = 0;
++static FmvHdExternalProvider s_external_provider;
++static int s_external_provider_enabled = 0;
+ 
+ static void reset_tracking(void) {
+     s_cur_movie = s_cur_src = s_shown_movie = s_shown_frame = -1;
+     s_cur_since = 0;
+@@ -120,36 +125,69 @@
+             if (!job) SDL_CondWait(s_cond, s_mutex);
+         }
+         job->state = 4;                    /* in progress */
+         const int movie = job->movie, frame = job->frame;
++        /* Snapshot data under the queue lock. Provider re-registration may
++         * happen when the active Mods plan changes; workers never race it. */
++        const Movie movie_info = s_movies[movie];
++        const FmvHdExternalProvider provider = s_external_provider;
++        const int provider_enabled = s_external_provider_enabled;
+         SDL_UnlockMutex(s_mutex);
+ 
+         char path[1100];
+-        frame_path(&s_movies[movie], frame, path, sizeof path);
+         uint8_t *file = NULL; size_t len = 0;
+         int w = 0, h = 0, n = 0;
+         uint8_t *rgba = NULL;
+         size_t reserved = 0;
++
++        /* Prefer decoded MP4, retaining JPEG/PNG pack fallback on failure. */
++        if (provider_enabled && movie_info.external_video && provider.decode_video_frame) {
++            uint32_t fps_num = movie_info.h.fps_num;
++            const uint32_t sub = movie_info.h.sub ? movie_info.h.sub : 1u;
++            if (fps_num && fps_num <= UINT_MAX / sub) fps_num *= sub;
++            else if (!fps_num) fps_num = 15u;
++            if (provider.decode_video_frame(movie_info.dir, (uint32_t)frame,
++                    fps_num, movie_info.h.fps_den ? movie_info.h.fps_den : 1u,
++                    &rgba, &w, &h) &&
++                rgba && w > 0 && h > 0 && w <= 8192 && h <= 8192 &&
+-        if (read_file(path, &file, &len)) {
+-            if (stbi_info_from_memory(file, (int)len, &w, &h, &n) &&
+-                w > 0 && h > 0 && w <= 8192 && h <= 8192 &&
+                 (uint64_t)w * h * 4 <= FMV_DECODE_MAX) {
+                 const size_t need = (size_t)w * h * 4;
+                 SDL_LockMutex(s_mutex);
+                 if (!s_stopping && need <= FMV_DECODE_MAX - s_decoded_bytes) {
+                     s_decoded_bytes += need;
+                     reserved = need;
+                 }
+                 SDL_UnlockMutex(s_mutex);
++                if (!reserved) { free(rgba); rgba = NULL; w = h = 0; }
++            } else {
++                if (rgba) free(rgba);
++                rgba = NULL; w = h = 0;
++            }
++        }
++
++        if (!rgba) {
++            frame_path(&movie_info, frame, path, sizeof path);
++            if (read_file(path, &file, &len)) {
++                if (stbi_info_from_memory(file, (int)len, &w, &h, &n) &&
++                    w > 0 && h > 0 && w <= 8192 && h <= 8192 &&
++                    (uint64_t)w * h * 4 <= FMV_DECODE_MAX) {
++                    const size_t need = (size_t)w * h * 4;
++                    SDL_LockMutex(s_mutex);
++                    if (!s_stopping && need <= FMV_DECODE_MAX - s_decoded_bytes) {
++                        s_decoded_bytes += need;
++                        reserved = need;
++                    }
++                    SDL_UnlockMutex(s_mutex);
++                    if (reserved) {
++                        int actual_w, actual_h;
++                        rgba = stbi_load_from_memory(file, (int)len, &actual_w, &actual_h, &n, 4);
++                        if (rgba && (actual_w != w || actual_h != h)) {
++                            stbi_image_free(rgba); rgba = NULL;
++                        }
+-                if (reserved) {
+-                    int actual_w, actual_h;
+-                    rgba = stbi_load_from_memory(file, (int)len, &actual_w, &actual_h, &n, 4);
+-                    if (rgba && (actual_w != w || actual_h != h)) {
+-                        stbi_image_free(rgba); rgba = NULL;
+                     }
+                 }
++                free(file);
+             }
+-            free(file);
+         }
+         SDL_LockMutex(s_mutex);
+         if (!s_stopping && job->movie == movie && job->frame == frame && job->state == 4) {
+             job->rgba = rgba; job->w = w; job->h = h;
+@@ -218,8 +256,11 @@
+     Movie *m = &s_movies[s_nmovies];
+     memcpy(m->dir, dir, dir_len + 1);
+     m->h = h;
+     m->bound_stream = v3;
++    m->external_video = 0;
++    m->external_audio = 0;
++    m->audio_sectors = 0;
+     m->sigs = (uint8_t *)malloc((size_t)bytes);
+     if (!m->sigs) { free(b); return; }
+     memcpy(m->sigs, b + header_bytes, (size_t)bytes);
+     if (v3) {
+@@ -228,8 +269,19 @@
+         memcpy(m->frame_lbas, b + header_bytes + (size_t)bytes, (size_t)lba_bytes);
+     }
+     s_index_bytes += (size_t)(bytes + lba_bytes);
+     free(b);
++
++    /* Each source A/V stream is seven MDEC sectors plus one XA sector. */
++    if (v3 && s_external_provider_enabled && s_external_provider.prepare_movie) {
++        const uint32_t span = (uint32_t)(h.stream_lba_hi - h.stream_lba_lo) + 1u;
++        const uint32_t audio_sectors = (span % 8u) == 0u ? span / 8u : 0u;
++        int has_audio = 0;
++        m->external_video = s_external_provider.prepare_movie(
++            m->dir, &m->h, audio_sectors, &has_audio) ? 1 : 0;
++        m->external_audio = m->external_video && has_audio && audio_sectors ? 1 : 0;
++        m->audio_sectors = m->external_audio ? audio_sectors : 0u;
++    }
+     ++s_nmovies;
+ }
+ 
+ static void init_once(void) {
+@@ -283,8 +335,77 @@
+     }
+     s_enabled = 1;
+ }
+ 
++int gpu_fmv_hd_set_external_provider(const FmvHdExternalProvider *provider) {
++    if (!provider || provider->struct_size < sizeof(FmvHdExternalProvider) ||
++        !provider->prepare_movie || !provider->decode_video_frame ||
++        !provider->decode_audio_sector || !provider->release_movie) return 0;
++    if (s_mutex) SDL_LockMutex(s_mutex);
++    if (s_init && s_external_provider.prepare_movie &&
++        (s_external_provider.prepare_movie != provider->prepare_movie ||
++         s_external_provider.decode_video_frame != provider->decode_video_frame ||
++         s_external_provider.decode_audio_sector != provider->decode_audio_sector ||
++         s_external_provider.release_movie != provider->release_movie)) {
++        if (s_mutex) SDL_UnlockMutex(s_mutex);
++        return 0;
++    }
++    s_external_provider = *provider;
++    s_external_provider_enabled = 1;
++    /* Reactivation rebinds existing indexes. prepare_movie is idempotent. */
++    for (int i = 0; i < s_nmovies; ++i) {
++        Movie *m = &s_movies[i];
++        if (!m->bound_stream) continue;
++        const uint32_t span = (uint32_t)(m->h.stream_lba_hi - m->h.stream_lba_lo) + 1u;
++        const uint32_t sectors = (span % 8u) == 0u ? span / 8u : 0u;
++        int has_audio = 0;
++        m->external_video = s_external_provider.prepare_movie(
++            m->dir, &m->h, sectors, &has_audio) ? 1 : 0;
++        m->external_audio = m->external_video && has_audio && sectors ? 1 : 0;
++        m->audio_sectors = m->external_audio ? sectors : 0u;
++    }
++    if (s_mutex) SDL_UnlockMutex(s_mutex);
++    return 1;
++}
++
++void gpu_fmv_hd_set_external_provider_enabled(int enabled) {
++    if (s_mutex) SDL_LockMutex(s_mutex);
++    s_external_provider_enabled = enabled ? 1 : 0;
++    if (s_mutex) SDL_UnlockMutex(s_mutex);
++}
++
++void gpu_fmv_hd_preload(void) { init_once(); }
++
++int gpu_fmv_hd_decode_external_audio_sector(int lba, uint8_t file,
++    uint8_t channel, uint8_t coding, int16_t *stereo_44100, uint32_t frames) {
++    if (!stereo_44100 || !frames || lba < 0 ||
++        file != 1u || channel != 1u || coding != 0x01u) return 0;
++    init_once();
++    if (!s_enabled || !s_mutex) return 0;
++
++    int ok = 0;
++    SDL_LockMutex(s_mutex);
++    const int provider_enabled = s_external_provider_enabled;
++    const FmvHdExternalProvider provider = s_external_provider;
++    if (provider_enabled && provider.decode_audio_sector) {
++        for (int i = 0; i < s_nmovies; ++i) {
++            const Movie *m = &s_movies[i];
++            if (!m->external_audio || !m->bound_stream ||
++                lba < m->h.stream_lba_lo || lba > m->h.stream_lba_hi) continue;
++            const uint32_t delta = (uint32_t)(lba - m->h.stream_lba_lo);
++            /* Audio occupies sector 7 of each confirmed 8-sector group. */
++            if ((delta % 8u) != 7u) break;
++            const uint32_t audio_sector = delta / 8u;
++            if (audio_sector >= m->audio_sectors) break;
++            ok = provider.decode_audio_sector(
++                m->dir, audio_sector, stereo_44100, frames);
++            break;
++        }
++    }
++    SDL_UnlockMutex(s_mutex);
++    return ok;
++}
++
+ void gpu_fmv_hd_shutdown(void) {
+     s_enabled = 0;
+     if (s_mutex) {
+         SDL_LockMutex(s_mutex);
+@@ -298,8 +419,11 @@
+     for (int i = 0; i < FMV_RING; ++i) {
+         if (s_ring[i].rgba) stbi_image_free(s_ring[i].rgba);
+     }
+     for (int i = 0; i < s_nmovies; ++i) {
++        if ((s_movies[i].external_video || s_movies[i].external_audio) &&
++            s_external_provider.release_movie)
++            s_external_provider.release_movie(s_movies[i].dir);
+         free(s_movies[i].sigs);
+         free(s_movies[i].frame_lbas);
+     }
+     memset(s_ring, 0, sizeof s_ring);
+diff --git a/runtime/src/cdrom.c b/runtime/src/cdrom.c
+--- a/runtime/src/cdrom.c
++++ b/runtime/src/cdrom.c
+@@ -23,8 +23,9 @@
+ #include "interrupts.h"
+ #include "psx_cycles.h"
+ #include "psx_netplay.h"
+ #include "savestate.h"
++#include "gpu_fmv_hd.h"
+ #include <stdio.h>
+ #include <string.h>
+ #include <stdlib.h>
+ #ifndef _WIN32
+@@ -1557,8 +1558,31 @@
+         trace_cdrom('a', 0, ((uint32_t)file << 16) | ((uint32_t)channel << 8) | coding, 0);
+         return 0;
+     }
+ 
++    /* One confirmed stereo XA sector becomes exactly 4704 frames at 44.1 kHz.
++     * Feed AAC through the same CD volume and SPU CD-input bus. */
++    if (file == 1u && channel == 1u && coding == 0x01u) {
++        int16_t external_pcm[XA_MAX_44100_FRAMES * 2];
++        const uint32_t external_frames =
++            (uint32_t)(((uint64_t)XA_NATIVE_FRAMES * 44100u) / 37800u);
++        if (((uint64_t)XA_NATIVE_FRAMES * 44100u) % 37800u == 0u &&
++            external_frames <= XA_MAX_44100_FRAMES &&
++            gpu_fmv_hd_decode_external_audio_sector(
++                lba, file, channel, coding, external_pcm, external_frames)) {
++            /* Break the old XA predictor chain before any later native fallback. */
++            xa_reset_decode();
++            xa_stream_active = 0;
++            cd_apply_decode_volume(external_pcm, (int)external_frames);
++            xa_zero_scan(external_pcm, (int)external_frames, lba, 1);
++            spu_cd_audio_push(external_pcm, (int)external_frames);
++            trace_cdrom('M', 0,
++                ((uint32_t)file << 24) | ((uint32_t)channel << 16) |
++                ((uint32_t)coding << 8) | (external_frames / 32u), 0);
++            return 1;
++        }
++    }
++
+     int stereo = (coding & 0x01u) != 0;
+     int rate_code = (coding >> 2) & 0x03;
+     int depth_code = (coding >> 4) & 0x03;
+     int sample_rate = (rate_code == 0) ? 37800 : ((rate_code == 1) ? 18900 : 0);
+diff --git a/runtime/tests/test_gpu_fmv_hd.cpp b/runtime/tests/test_gpu_fmv_hd.cpp
+--- a/runtime/tests/test_gpu_fmv_hd.cpp
++++ b/runtime/tests/test_gpu_fmv_hd.cpp
+@@ -26,9 +26,33 @@
+ }
+ static void check(bool ok,const char *why) {
+     if(!ok){std::cerr<<why<<'\n';++failures;}
+ }
++static uint32_t seen_audio_sector = UINT32_MAX;
++static int test_prepare_movie(const char *, const FmvHdIndexHeader *,
++                             uint32_t audio_sectors, int *has_audio) {
++    *has_audio = audio_sectors ? 1 : 0;
++    return 1;
++}
++static int test_decode_video(const char *, uint32_t, uint32_t, uint32_t,
++                             uint8_t **, int *, int *) { return 0; }
++static int test_decode_audio(const char *, uint32_t sector, int16_t *out,
++                             uint32_t frames) {
++    seen_audio_sector = sector;
++    for (uint32_t i=0;i<frames*2u;++i) out[i]=(int16_t)(sector+1u);
++    return 1;
++}
++static void test_release_movie(const char *) {}
++
+ int main() {
++    FmvHdExternalProvider provider{};
++    provider.struct_size=sizeof(provider);
++    provider.prepare_movie=test_prepare_movie;
++    provider.decode_video_frame=test_decode_video;
++    provider.decode_audio_sector=test_decode_audio;
++    provider.release_movie=test_release_movie;
++    check(gpu_fmv_hd_set_external_provider(&provider)!=0,
++          "external provider registers before first FMV lookup");
+     namespace fs=std::filesystem;
+     const auto root=fs::temp_directory_path()/fs::path("psx-fmv-safety-"+
+         std::to_string(std::chrono::steady_clock::now().time_since_epoch().count()));
+     fs::create_directories(root/"movie/frames");
+@@ -145,8 +169,34 @@
+     check(lookup() && output.rgba[0]==0,"CD seek generation restarts the same movie frame");
+     gpu_fmv_hd_reset_tracking();
+     check(lookup() && output.rgba[0]==0,"movie end/skip clears held frame identity");
+     gpu_fmv_hd_shutdown();
++
++    /* Seven MDEC sectors followed by one XA sector: map audio by delivered LBA. */
++    auto ext=header;ext.frames=2;ext.stream_lba_lo=100;ext.stream_lba_hi=115;
++    {
++        std::ofstream out(root/"movie/index.bin",std::ios::binary);
++        out.write(reinterpret_cast<const char*>(&ext),sizeof ext);
++        const uint8_t sigs[2]={0,0};out.write(reinterpret_cast<const char*>(sigs),2);
++        const int32_t lbas[2]={100,108};
++        out.write(reinterpret_cast<const char*>(lbas),sizeof lbas);
++    }
++    gpu_fmv_hd_preload();
++    int16_t sector_pcm[4704*2]{};seen_audio_sector=UINT32_MAX;
++    check(gpu_fmv_hd_decode_external_audio_sector(107,1,1,1,sector_pcm,4704)==1 &&
++          seen_audio_sector==0 && sector_pcm[0]==1,
++          "first interleaved XA sector maps to AAC sector zero");
++    seen_audio_sector=UINT32_MAX;
++    check(gpu_fmv_hd_decode_external_audio_sector(115,1,1,1,sector_pcm,4704)==1 &&
++          seen_audio_sector==1 && sector_pcm[0]==2,
++          "last interleaved XA sector maps to AAC sector one");
++    check(!gpu_fmv_hd_decode_external_audio_sector(108,1,1,1,sector_pcm,4704),
++          "video sector is never replaced by AAC");
++    check(!gpu_fmv_hd_decode_external_audio_sector(107,1,2,1,sector_pcm,4704),
++          "wrong XA channel is never replaced by AAC");
++    check(!gpu_fmv_hd_decode_external_audio_sector(116,1,1,1,sector_pcm,4704),
++          "LBA outside the movie range is never replaced by AAC");
++    gpu_fmv_hd_shutdown();
+     fs::remove_all(root);
++    if(!failures)std::cout<<"PASS FMV bounds, lifecycle, guest timeline and external audio sectors\n";
+-    if(!failures)std::cout<<"PASS FMV bounds, lifecycle and guest timeline\n";
+     return failures?1:0;
+ }
