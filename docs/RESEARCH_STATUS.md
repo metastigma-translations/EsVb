@@ -7503,3 +7503,18 @@ Build a standalone Windows x64 diagnostic executable against the exact SDL 3.4.1
 - Package workflow run `50851669282`: **PASS**; artifact `17459112787`, `EsVb_RU_FULL_BUILD_KIT_72_TEST.zip`, 263,385 bytes, SHA-256 `f0705f572b2c04bfc2a077be24c88494310cf9398db9010b039ddc6246ca80e2`.
 - Downloaded final archive audit: ZIP integrity PASS; 60 files; exactly the two expected root BAT entry points; no nested BAT and no game binaries. The packaged note records the user's selection of 72 after the delayed 80 graphics regression. The included patcher contains `NEW_RING_WORD = 0x24040048` and `NEW_BACKING_COUNTS = (289, 289, 145)`.
 - 80 PR #5 is closed without merge after the user's runtime report. 72 remains isolated on `test/resource0-72-poolfix`; `main` remains unchanged at 64 SHA `0435e4d405da5ae61e887e1eae366ef68666226a`.
+
+
+## 2026-12-25 — Combined 72-slot test for Resource0 story and Resource120 battle renderers
+
+- User clarified the build must use 72 in both the Resource0 story renderer and the Resource120 battle-message path.
+- New branch `test/resource0-resource120-72` is based on the selected isolated Resource0-72 test branch; `main` remains unchanged on the user-confirmed 64 baseline.
+- Resource0 remains at six 72-slot rings with backing pools `289/289/145`.
+- **Confirmed original Resource1 bytes:** payload size 181,832; SHA-256 `75e138f35a9a7ba83654eb0fda7cec96b009fc9e3f1c5545878e01e6a45c20d2`. First Event120 ring instruction at `+0x26A30` is `0x24040046` (70). Guarded first and second allocator JALs at `+0x26A5C` and `+0x26AE4` are both `0x0C007FA2`. Second ring at `+0x26AD0` is `0x24040046` (70).
+- **Target battle patch:** change only Resource1 `+0x26A30` from `0x24040046` to `0x24040048` (72). Keep the second ring at 70. This serves Resource120 Scenario0 command `+0x4C` (`0A 01 02 00`), text block2 / event record0. Resource120 text payload itself is not modified.
+- New battle ring ranges: first child `[0,72)`, second child `[72,142)`, total142; below the documented 160-entry glyph-source allocation and 288-record draw pool.
+- Local tests for new Resource120 patcher: 9/9 PASS (one-byte patch footprint, idempotence, verify gate, second-ring guard, wrong instruction/allocator guards, manifest safety).
+- Original-container test: both patchers applied to a fresh retail unpack; both verify PASS; EPICA repack and selftest PASS; 73 outer-LZSS profiles pass; all 192 inner-LZSS resources decode and re-verify. Clean-vs-patched decoded payload comparison found exactly Resource0 and Resource1 changed (Resource0 11 bytes; Resource1 1 byte). Resource120 text payload and the other 700 decoded resources are byte-identical.
+- Repacked EPICA SHA-256: `f6d41340001f90dd89c934a87743d8fbd4f8e6a197f1e5921fb9903e0bdc81b8`.
+- Engineering note: `docs/RESOURCE0_RESOURCE120_DUAL_72_TEST_2026-12-25.md`.
+- **Runtime gate OPEN:** CI and container validation are not gameplay acceptance. Test the battle text through the scene where the 70-ring overwrite occurred, then continue into the following scene; also test the Resource0 story path and scene transition.
