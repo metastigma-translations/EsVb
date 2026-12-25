@@ -1594,7 +1594,7 @@ diff --git a/runtime/src/cdrom.c b/runtime/src/cdrom.c
      }
      /* Per-word DMA data reads flood the CD trace ring (hundreds per sector) and
       * evict the command/IRQ/seek/play history we actually need to read the
-@@ -3852,5 +3956,8 @@
+@@ -3852,16 +3956,35 @@
      return val;
  }
  
@@ -1605,7 +1605,14 @@ diff --git a/runtime/src/cdrom.c b/runtime/src/cdrom.c
 +uint32_t cdrom_dma_read_with_source(int *lba, uint64_t *generation) {
 +    return cdrom_dma_read_internal(0, lba, generation);
 +}
-@@ -3865,3 +3972,19 @@
+ 
+ int cdrom_dma_ready(void) {
+     if (s_source_fifo_model) return source_fifo_has_data();
+     /* A decoder refill can arrive before the previous FIFO is fully drained.
+      * Preserve those bytes, then latch the announced continuation on demand. */
+     if (dma_cdrom_transfer_active()) load_data_fifo(0);
+     if (request_reg & CDROM_REQUEST_BFRD) ring_note_starved();
+     return (request_reg & CDROM_REQUEST_BFRD) && rb_available() &&
             (RB_.pos + 4 <= RB_.size);
  }
  
