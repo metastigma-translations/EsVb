@@ -89,7 +89,7 @@ Original game inputs and generated proprietary assets remain outside Git. Public
 
 ## Active next action
 
-Start with P0 step 1: locate all PS-X EXE writes/reads to MDEC registers and DMA-channel setup, trace their callers back to movie-selection data, and document the first proven game-facing playback entry point. In parallel, inspect the pinned PSXRecomp host render/audio interfaces before choosing the decoder packaging strategy.
+The original MDEC/DMA and host render/audio interface audit has been progressed and the exact CD→DMA3→RAM→DMA0→MDEC provenance bridge plus opt-in native-scanout FMVHD003 writer are now in the feature patch. Continue from the latest recorder checkpoint in EXTERNAL_FMV_RUNTIME_INTEGRATION_2026-12-25.md: verify current-head CI, then rebuild the full Windows product and validate capture/indexing against the three real streams. Game-facing event IDs and in-game A/V/skip/pause/restore lifecycle remain separate open gates.
 
 ## 2026-12-25 — P0 implementation checkpoint
 
@@ -171,4 +171,4 @@ Code checkpoint: `a552219614632e95337a707f7704a98550299ddb`.
 This closes source provenance through the completed colour MDEC decode; it does **not** yet create `FMVHD003 index.bin`. Next, connect the published `MDECDecodeSourceRange` to an explicit opt-in recorder, define safe frame/range boundaries and abort conditions, then validate emitted intervals against real game streams. Full EsVb product relink, in-game MP4/AAC playback, A/V sync, and pause/skip/end lifecycle remain separate validation gates. Do not infer source LBAs from wall-clock time or a later CD-ROM cursor.
 
 
-**Next P0:** use the published colour-decode source range in an opt-in, fail-closed `FMVHD003` recorder. Keep the writer disabled by default until range semantics and sector intervals are checked against actual game streams. Then validate the complete EsVb executable and in-game playback/A/V synchronisation separately.
+**Current P0:** the opt-in `FMVHD003` native-scanout recorder is now implemented in the feature patch. It writes the scanout's `delivered_lba` into the existing frame table and rejects uncertain provenance, overlapping source ranges, non-monotonic scanouts, changed repeated frames, or a stream without a matching XA EOF. Current-head CI and real-stream validation remain pending. Next: finish CI, rebuild the complete Windows EsVb product, capture all three actual streams, then validate the emitted index tables and in-game MP4/AAC sync/lifecycle. See the latest recorder checkpoint in `EXTERNAL_FMV_RUNTIME_INTEGRATION_2026-12-25.md`.
