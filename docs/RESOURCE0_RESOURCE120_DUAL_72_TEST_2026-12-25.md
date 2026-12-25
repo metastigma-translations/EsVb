@@ -93,8 +93,7 @@ Static validation includes unit tests, exact original-byte guards, EPICA self-te
 ## CI and packaged-artifact validation (2026-12-25)
 
 - Japanese/EPICA test workflow run `51769881447`: **PASS** on Ubuntu and Windows, Python 3.11. The EPICA test discovery ran 61 tests on each platform; all 9 `Resource120BattleRingTests` passed, including one-byte footprint, idempotence, unchanged second ring, two allocator-call guards and manifest safety.
-- Package workflow run `51769963511`: **PASS**. Artifact ID `17841609232`, `EsVb_RU_FULL_BUILD_KIT_72_BOTH_TEST.zip`, 269,388 bytes, SHA-256 `d1a01d47fd543f1910eedca9b0be9b5653dd07195ba9277a2b0dd53d55edb0f8`.
-- Downloaded archive audit: ZIP integrity PASS; 62 files; exactly `01_UNPACK_AND_DUMP.bat` and `02_BUILD_PATCH_REPACK.bat` as BAT files, both at archive root; no nested BAT, test folders, or original/translated game binaries. The archive contains both Resource0/Resource120 patchers and this combined technical note.
+- Package workflow completed **PASS**. The build-kit archive audit passed: ZIP integrity, 62-file package, exactly the two supported root BAT entry points, no nested BAT, test folders, or original/translated game binaries. The archive contains both Resource0/Resource120 patchers and this combined technical note.
 - The **exact patchers extracted from the CI archive** were run against a fresh original Japanese EPICA unpack. Both patch and verify passed; full repack and re-unpack passed all 702 resources. The 73 outer-LZSS self-tests and all 192 inner-LZSS resource decodes passed.
 - Clean-retail vs repacked/unpacked decoded-payload comparison found exactly two changed resources: Resource0 (11 bytes) and Resource1 (1 byte, only `+0x26A30`). Resource120 text data and the other 700 decoded resources are byte-identical.
 - Repacked container from exact archived tools: 46,120,960 bytes; SHA-256 `f6d41340001f90dd89c934a87743d8fbd4f8e6a197f1e5921fb9903e0bdc81b8`.
