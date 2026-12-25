@@ -93,7 +93,7 @@ class ExternalFmvPatchTests(unittest.TestCase):
             if line.startswith("@@ "):
                 finish_hunk()
                 import re
-                match = re.match(r"^@@ -(\d+)(?:,(\d+))? \+(\d+)(?:,(\d+))? @@", line)
+                match = re.match(r"^@@ -(\\d+)(?:,(\\d+))? \\+(\\d+)(?:,(\\d+))? @@", line)
                 self.assertIsNotNone(match, f"malformed hunk header: {line}")
                 current = {
                     "header": line,
@@ -102,10 +102,12 @@ class ExternalFmvPatchTests(unittest.TestCase):
                     "old_actual": 0,
                     "new_actual": 0,
                     "context": 0,
+                    "lines": [],
                 }
                 continue
             if current is None:
                 continue
+            current["lines"].append(line)
             if line.startswith(" ") or line.startswith("-"):
                 current["old_actual"] += 1
             if line.startswith(" ") or line.startswith("+"):
@@ -120,6 +122,21 @@ class ExternalFmvPatchTests(unittest.TestCase):
                 self.assertGreater(hunk["context"], 0, "zero-context hunks are not allowed")
                 self.assertEqual(hunk["old_declared"], hunk["old_actual"], "old hunk line count mismatch")
                 self.assertEqual(hunk["new_declared"], hunk["new_actual"], "new hunk line count mismatch")
+                changes = [
+                    index for index, line in enumerate(hunk["lines"])
+                    if line.startswith("+") or line.startswith("-")
+                ]
+                self.assertTrue(changes, "hunk must contain a change")
+                first_change = changes[0]
+                last_change = changes[-1]
+                self.assertTrue(
+                    any(line.startswith(" ") for line in hunk["lines"][:first_change]),
+                    "hunk must have leading context for default git apply",
+                )
+                self.assertTrue(
+                    any(line.startswith(" ") for line in hunk["lines"][last_change + 1:]),
+                    "hunk must have trailing context for default git apply",
+                )
 
     def test_no_bare_blank_line_between_hunks(self):
         patch = (ROOT / "patches/upstream/psxrecomp-external-fmv.patch").read_text(encoding="utf-8")
