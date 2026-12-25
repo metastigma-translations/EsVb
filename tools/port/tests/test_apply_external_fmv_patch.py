@@ -160,15 +160,28 @@ class ExternalFmvPatchTests(unittest.TestCase):
         self.assertIn("decoded_source.valid", main)
         self.assertIn('std::getenv("PSX_FMV_HD_CAPTURE_DIR")', main)
         self.assertIn("capture_pipeline_idle", main)
+        self.assertIn("psx_memory.h", patch.split("diff --git a/runtime/src/main.cpp", 1)[1].split("diff --git ", 1)[0])
+        self.assertIn("gpu_fmv_hd_capture_needs_drain()", main)
+        self.assertIn("cdrom_fmv_capture_generation_pending(generation)", main)
+        self.assertIn("psx_fmv_provenance_count_words(generation)", main)
         self.assertIn("gpu_fmv_hd_capture_poll_stream_end(capture_decode_serial, capture_pipeline_idle)", main)
         self.assertIn("psx_frontend_on_savestate_loaded", main)
         self.assertIn("psx_frontend_on_rb_snap_loaded", main)
         self.assertEqual(main.count("gpu_fmv_hd_capture_abort();"), 2)
+        memory = patch.split("diff --git a/runtime/src/memory.c", 1)[1].split("diff --git ", 1)[0]
+        self.assertIn("psx_fmv_provenance_take_word", memory)
+        self.assertIn("psx_fmv_provenance_count_words", memory)
+        dma = patch.split("diff --git a/runtime/src/dma.c", 1)[1]
+        self.assertEqual(dma.count("psx_fmv_provenance_take_word"), 2)
         cd = patch.split("diff --git a/runtime/src/cdrom.c", 1)[1].split("diff --git ", 1)[0]
         self.assertIn("gpu_fmv_hd_capture_note_eof", cd)
         self.assertIn("gpu_fmv_hd_capture_stream_end(s_stream_generation, s_setloc_lba)", cd)
         self.assertEqual(cd.count("gpu_fmv_hd_capture_stream_end(s_stream_generation, s_setloc_lba)"), 3)
         self.assertIn("gpu_fmv_hd_capture_abort();", cd)
+        self.assertIn("cdrom_fmv_capture_generation_pending", cd)
+        cd_test = patch.split("diff --git a/runtime/tests/test_cdrom_sector_fifo.c", 1)[1].split("diff --git ", 1)[0]
+        self.assertIn("pending_generation_clears_after_dma_drain", cd_test)
+        self.assertIn("psx_fmv_provenance_take_word", patch)
         capture_test = patch.split("diff --git a/runtime/tests/test_gpu_fmv_hd.cpp", 1)[1].split("diff --git ", 1)[0]
         self.assertIn("failed capture cannot resume", capture_test)
         self.assertIn("EOF received before the first native frame", capture_test)
