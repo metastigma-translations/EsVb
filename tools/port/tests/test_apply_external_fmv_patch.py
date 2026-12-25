@@ -168,6 +168,7 @@ class ExternalFmvPatchTests(unittest.TestCase):
         self.assertIn("gpu_fmv_hd_capture_note_eof", cd)
         self.assertIn("gpu_fmv_hd_capture_stream_end(s_stream_generation, s_setloc_lba)", cd)
         self.assertEqual(cd.count("gpu_fmv_hd_capture_stream_end(s_stream_generation, s_setloc_lba)"), 3)
+        self.assertIn("gpu_fmv_hd_capture_abort();", cd)
         capture_test = patch.split("diff --git a/runtime/tests/test_gpu_fmv_hd.cpp", 1)[1].split("diff --git ", 1)[0]
         self.assertIn("failed capture cannot resume", capture_test)
         self.assertIn("EOF received before the first native frame", capture_test)
