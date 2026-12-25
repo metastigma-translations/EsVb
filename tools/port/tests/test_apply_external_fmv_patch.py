@@ -139,7 +139,7 @@ class ExternalFmvPatchTests(unittest.TestCase):
         test = patch.split("diff --git a/runtime/tests/test_mdec_mono_packing.c", 1)[1]
         test = test.split("diff --git ", 1)[0]
         self.assertIn("mixed stream generations reject colour provenance", test)
-        self.assertIn("decreasing source LBA reject colour provenance", test)
+        self.assertIn("decreasing source LBA rejects colour provenance", test)
 
     def test_overlay_owned_overlap_requires_exact_pinned_patch(self):
         self.assertEqual(
