@@ -1,3 +1,16 @@
+# Active handoff — 2026-12-25: deferred FMV stream close and final scanout
+
+Current branch `feature/external-fmv-mp4`, draft PR #6. Latest CI-green code checkpoint: `9bf8ecca6f2ba8d736722d92f53ba4960d5b14b0`. Do not modify `main` or the accepted Resource0 `64_POOLFIX` baseline.
+
+- Capture remains opt-in: set `PSX_FMV_HD_CAPTURE_DIR` before process launch to an existing writable directory. RAM sidecar allocation and per-frame DMA/MDEC debug probes stay off when unset.
+- `FMVHD003` table entries use scanout `delivered_lba`; MDEC `first_lba..last_lba` is retained as provenance evidence. SetLoc/Stop/Seek pass the *old* SetLoc start before changing the live start/generation; late scanout uses the generation carried by `MDECDecodeSourceRange`.
+- Stream-end is deferred. Index commit waits for last captured decode serial == last colour decode serial, DMA0/1/3 inactive, MDEC idle and output FIFO drained. EOF/stream-end received before first proven scanout is retained; epoch restore, rollback and CD reinitialisation abort the capture.
+- Fail-closed tests cover old-generation late scanout, Stop before first scanout, missing final scanout serial, busy DMA/MDEC drain, overlapping source intervals, repeated serial changed pixels and non-monotonic delivered-LBA tables.
+- Exact-head CI: Linux [51840063289](https://github.com/metastigma-translations/EsVb/actions/runs/51840063289) PASS (patch/applicator, configure, production-linked regression build/CTest, standalone runtime link); Windows [51840063354](https://github.com/metastigma-translations/EsVb/actions/runs/51840063354) PASS (patch apply + Media Foundation H.264/AAC compile/link).
+- Remaining next check: old-generation CD FIFO/ring payload and DMA3-staged RAM words can potentially remain after channels report idle. Add a generation-scoped drain check before index commit, then validate on the three real streams. No real-disc capture, full Windows EsVb product relink, or in-game MP4/AAC sync pass is claimed.
+
+---
+
 # Active handoff — 2026-12-25: capture restore-epoch abort refinement
 
 Current branch `feature/external-fmv-mp4`, draft PR #6. Code checkpoint `c74eeed077d6ad5c1121efd438ff329f9820ce84`; `main` and the accepted Resource0 `64_POOLFIX` baseline remain untouched.
