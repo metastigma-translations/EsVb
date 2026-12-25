@@ -172,10 +172,14 @@ def apply_patch(framework: Path, patch_file: Path) -> str:
         run_git(framework, "diff", "--check")
         return "already applied"
 
-    dirty = run_git(framework, "status", "--porcelain=v1", "--", *sorted(paths)).stdout.strip()
+    dirty_output = run_git(framework, "status", "--porcelain=v1", "--", *sorted(paths)).stdout
+    dirty = dirty_output.strip()
     if dirty:
+        # Keep porcelain's two leading status columns on the first line too;
+        # strip() here would turn " M path" into "M path" and lose one path byte.
         dirty_paths = {
-            line[3:].strip() for line in dirty.splitlines() if len(line) >= 4
+            line[3:].strip() for line in dirty_output.splitlines()
+            if len(line) >= 4 and line.strip()
         }
         overlap = dirty_paths & paths
         if dirty_paths != overlap or not _verified_overlay_overlap(framework, overlap):
