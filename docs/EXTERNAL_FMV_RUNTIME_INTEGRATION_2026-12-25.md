@@ -74,6 +74,5 @@ The Windows runtime looks under the executable directory's fmv_hd folder unless 
 
 ## 2026-12-25 — Sequential H.264 decode scheduling
 
-- The external MP4 presenter uses one FMV decode worker whenever at least one MP4 replacement is prepared. The provider owns a sequential Media Foundation Source Reader per clip and consumes the MDEC frame look-ahead queue in order.
-- Source Reader seeks only on first frame, a backwards request, or a forward discontinuity larger than two seconds. Normal consecutive frame requests advance by PTS without repeatedly decoding the preceding H.264 GOP.
-- Existing still-image-only packs retain the original six-worker parallel decoder.
+- The provider owns a Media Foundation Source Reader per clip, protected by a per-movie mutex. The existing FMV worker pool may request frames concurrently, but Source Reader access is serialized.
+- Normal consecutive requests advance by PTS without seeking; a backward request or a forward discontinuity larger than two seconds repositions the reader. This preserves sequential H.264 decoding where the look-ahead queue is ordered while remaining correct if worker scheduling reorders a request.
