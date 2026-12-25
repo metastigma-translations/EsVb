@@ -120,6 +120,21 @@ class ExternalFmvPatchTests(unittest.TestCase):
                 self.assertIn(source_hook, patch)
         self.assertNotIn("runtime/tests/test_raw_ram_writers.py", patch)
 
+    def test_overlay_owned_overlap_requires_exact_pinned_patch(self):
+        self.assertEqual(
+            MODULE.EXPECTED_OVERLAY_PATCH_SHA256,
+            "1c359a849c7acb1b4de6767e1e2e70453a82a0973d021cce6dd590ad3bfda0a5",
+        )
+        overlay = (
+            b"diff --git a/runtime/src/memory.c b/runtime/src/memory.c\\n"
+            b"--- a/runtime/src/memory.c\\n+++ b/runtime/src/memory.c\\n"
+        )
+        self.assertEqual(
+            MODULE._overlay_patch_paths(overlay),
+            {"runtime/src/memory.c"},
+        )
+        self.assertFalse(MODULE._verified_overlay_overlap(ROOT, {"runtime/src/memory.c"}))
+
     def test_path_traversal_is_rejected(self):
         bad = (
             "diff --git a/../../CMakeLists.txt b/../../CMakeLists.txt\n"
