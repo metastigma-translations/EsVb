@@ -121,6 +121,21 @@ class ExternalFmvPatchTests(unittest.TestCase):
                 self.assertEqual(hunk["old_declared"], hunk["old_actual"], "old hunk line count mismatch")
                 self.assertEqual(hunk["new_declared"], hunk["new_actual"], "new hunk line count mismatch")
 
+    def test_no_bare_blank_line_between_hunks(self):
+        patch = (ROOT / "patches/upstream/psxrecomp-external-fmv.patch").read_text(encoding="utf-8")
+        lines = patch.splitlines()
+        for index, line in enumerate(lines):
+            if line != "":
+                continue
+            next_index = index + 1
+            while next_index < len(lines) and lines[next_index] == "":
+                next_index += 1
+            if next_index < len(lines) and lines[next_index].startswith("@@ "):
+                self.fail(
+                    "unprefixed blank separator before a hunk header at "
+                    f"patch line {next_index + 1}: {lines[next_index]}"
+                )
+
     def test_external_xa_replacement_preserves_stream_cadence(self):
         patch = (ROOT / "patches/upstream/psxrecomp-external-fmv.patch").read_text(encoding="utf-8")
         self.assertIn("xa_stream_file = file;", patch)
