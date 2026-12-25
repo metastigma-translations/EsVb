@@ -1,3 +1,20 @@
+# Active checkpoint — 2026-12-25
+
+The user has already launched the Windows x64 port. Initial boot/launch is closed; the active work is further reverse engineering and implementation.
+
+## Current implementation focus: external cutscenes
+
+- User clarified that media conversion/restoration is handled by the user. Do **not** build a converter. Implement external modern-codec playback and connect it to the game's real movie events.
+- The detailed durable plan is [PORT_ROADMAP_2026-12-25.md](PORT_ROADMAP_2026-12-25.md).
+- Confirmed source inventory: three complete STR/MDEC A/V sequences in CD-XA extent entries 3–5; frame counts 1380/1380/584, resolution 304×208, interleaved XA audio counts 1725/1725/730.
+- Open: exact game-facing clip IDs/callers, MDEC setup and control path, playback completion/skip semantics, runtime decoder/render/audio bridge.
+- Do not guess that extent index equals event ID. Do not replace unrelated calls.
+- Original source archive and media remain outside Git.
+
+Resume at P0 step 1 in the roadmap: trace MDEC register/DMA setup and callers in the PS-X EXE, then inspect the pinned runtime's host rendering/audio interfaces. Save the first confirmed caller/edge immediately, update status and handoff, commit, verify, and continue.
+
+---
+
 # Research handoff — 2026-12-08
 
 ## Mandatory research workflow — immediate save, automatic continuation

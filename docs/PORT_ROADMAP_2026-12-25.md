@@ -1,0 +1,92 @@
+# Native port roadmap — 2026-12-25
+
+## Goal and current state
+
+The native Windows x64 port has already been launched successfully by the user. Primary boot/launch is **complete**, not an outstanding task. The work below concerns reverse-engineering coverage, fidelity, replacement-media playback, and product-quality improvements.
+
+The next implementation focus is external prerendered cutscenes. The user's requested runtime target is externally supplied MP4 assets using H.264 video + AAC audio. The user handles media conversion/restoration; this project must implement **runtime playback and game integration**, not add another conversion utility.
+
+Original game inputs and generated proprietary assets remain outside Git. Public documentation must continue using neutral technical names and must not identify the original commercial title, publisher, disc serial, or original media basename.
+
+## Priority order
+
+### P0 — External cutscene playback (active workstream)
+
+**Confirmed source facts**
+
+- The supplied CD-XA sidecar contains three complete STR/MDEC A/V extents in range-table entries 3–5.
+- The sequences contain 1,380, 1,380, and 584 frames respectively, all 304×208.
+- Corresponding interleaved XA audio-sector counts are 1,725, 1,725, and 730. The recurring layout is seven MDEC sectors followed by one XA audio sector.
+- Every declared MDEC frame-sector count and sector offset was accounted for; the three sequences have no detected incomplete frames.
+- Frame numbering restarts at 1 for each extent. These are three distinct candidate movies, but scene names and game-facing IDs are not yet proven.
+
+**Implementation sequence**
+
+1. Trace the original MDEC/CD playback path from PS-X EXE code: hardware MDEC register/DMA setup, stream setup, start/stop/finish callbacks, user skip handling, and the caller that selects each extent. Do not infer event IDs from extent order.
+2. Audit the pinned runtime's video, OpenGL texture, audio callback, and host-event facilities. Select a decoder integration that works in the existing Windows x64 build and can be packaged reproducibly. Avoid shelling out to a desktop media player.
+3. Add a host-side movie service with explicit operations for open/play, pause/resume, stop, completion, skip, and error reporting. Decode MP4 video to the runtime's render surface and route AAC audio through the runtime's audio mixer/output path. Keep audio/video presentation timestamp-driven.
+4. Add an external asset manifest keyed by confirmed game-facing movie/event IDs, not by guessed filenames or array positions. The manifest must keep the original event identity separate from the replacement asset path.
+5. Intercept/bridge only the proven game call sites. Preserve the game's sequencing semantics: wait-for-completion, skip/confirm input, scene transition, and stop/cleanup. Do not show a replacement movie for unrelated BIOS or CD calls.
+6. Add deterministic tests with synthetic MP4 fixtures for decoder startup, audio/video timestamps, pause/resume, skip, stop, missing assets, decode failure, and repeated playback. Then test all three real movie events in-game and compare transitions/audio against the source.
+7. Package the decoder dependencies and external movie directory with the Windows build. Verify clean-machine startup when optional movie assets are absent and when they are present.
+
+**Acceptance gates**
+
+- A real game call site is mapped to each source sequence.
+- All three external MP4s play through the port's own window/render/audio path.
+- Audio stays synchronized over the full clip; pause/skip/completion transitions do not hang the game.
+- Missing/bad external assets fail safely and do not corrupt the emulated guest state.
+- No converter or proprietary original media is required at runtime.
+
+**Explicitly not part of this workstream**
+
+- Building a new XA/MDEC decoder for runtime use.
+- Building a conversion/restoration editor; the user supplies the finished MP4s.
+- Guessing scene labels or movie IDs from extent order.
+- Replacing the game's original video triggers with a global "play next movie" heuristic.
+
+### P1 — BIOS/IRQ/VBlank completion
+
+- Trace the top-level BIOS interrupt path that invokes the callback table, including the VBlank slot at 0x80061E20.
+- Close the 0x80042918 callback fan-out and Queue A path end-to-end.
+- Verify timer/frame cadence and asynchronous CD/SPU completion effects in runtime.
+
+### P2 — Dynamic EPICA overlays and native code coverage
+
+- Instrument native dispatcher hits, interpreter fallback, unresolved indirect targets, and selected overlay variant.
+- Exercise transitions among all four EPICA overlay images sharing guest base 0x8006BDB8.
+- Verify code-cache invalidation after boot RAM reset and savestate restore.
+- Discover remaining indirect call/jump-table roots; direct JAL seeds are not a completeness proof.
+
+### P3 — Modern audio replacement
+
+- Finish mapping XA/VAB selectors and runtime events to game-facing audio identities.
+- Record loop, start/stop/pause, gain, pan, channel, concurrency, and overlap semantics.
+- Use external OGG (record Vorbis vs Opus) or AAC assets. Keep multi-stem playback where simultaneous BGM/voice/SFX are required.
+- Do not implement XA-ADPCM or VAB decoding unless a separate requirement is established.
+
+### P4 — Graphics/resource semantics
+
+- Classify only resources needed by reachable scenes and UI; distinguish unknown from broken.
+- Finish P0/P1/P2 and Resource16/Resource9/Resource10 semantics.
+- Rebuild prerendered content from source evidence and restoration masters; no one-click ESRGAN final assets.
+- Maintain source-resource → restored master → runtime-asset mapping.
+
+### P5 — Port quality and compatibility
+
+- Audit PGXP, Internal Resolution, Mods, Rewind, save/memory-card behavior, and settings migration with repeatable in-game tests.
+- Verify controller hotplug and common Windows gamepad profiles beyond the current device-specific configuration.
+- Fix the one-player debug JSON out-of-bounds access (g_players[1] while PSX_MAX_PLAYERS=1).
+- Add Vulkan only as an optional renderer enhancement; current working build uses OpenGL and Vulkan is not a boot blocker.
+
+## Working rules
+
+- Continue the project's required loop: analyze → document the first confirmed finding → commit → verify main → continue.
+- Keep **Confirmed**, **Inferred**, and **Open** evidence separate.
+- Never commit original EXE, EPICA, XA, generated game C, restored media, or user-supplied MP4s.
+- Keep experiments isolated from the accepted Resource0 64_POOLFIX translation baseline.
+- The user has already launched the port; do not ask for a first boot test again.
+
+## Active next action
+
+Start with P0 step 1: locate all PS-X EXE writes/reads to MDEC registers and DMA-channel setup, trace their callers back to movie-selection data, and document the first proven game-facing playback entry point. In parallel, inspect the pinned PSXRecomp host render/audio interfaces before choosing the decoder packaging strategy.

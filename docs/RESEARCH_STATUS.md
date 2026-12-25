@@ -7453,3 +7453,13 @@ Build a standalone Windows x64 diagnostic executable against the exact SDL 3.4.1
 - The 96-, 94- and 128-slot variants are rejected for use. The 48/48/48 glyph-staging experiment is withdrawn. Do not continue atlas-layout or scratch-capacity experiments in the normal build path.
 - Keep this exact package/source combination as the baseline. Any future investigation must be separate, opt-in and must never overwrite this working kit.
 - Exact archive audit: ZIP integrity PASS; 60 files; only the two expected root BATs; no nested BAT. The packaged patcher contains `NEW_RING_WORD = 0x24040040` and `NEW_BACKING_COUNTS = (257, 257, 129)`.
+
+
+## 2026-12-25 — Native-port roadmap and external cutscene runtime focus
+
+- **User-confirmed:** the port has already been launched. First boot is not an outstanding task.
+- New active roadmap: [PORT_ROADMAP_2026-12-25.md](PORT_ROADMAP_2026-12-25.md).
+- The next implementation is host playback of externally supplied H.264/AAC MP4 cutscenes, bridged to proven game call sites. The user handles conversion/restoration; no converter is required in the repository.
+- Confirmed sidecar facts remain: three STR/MDEC A/V sequences in extent entries 3–5, 1380/1380/584 complete frames at 304×208, with interleaved XA audio-sector counts 1725/1725/730.
+- **Open:** MDEC register/DMA call chain, selectors/clip IDs, frame cadence, game-level start/stop/skip/completion semantics, and the pinned runtime's decoder/render/audio integration points.
+- **Next executable action:** search the complete PS-X EXE/generated code for MDEC register accesses and DMA channel setup; trace each caller to selection data. In parallel inspect pinned host render/audio APIs. Do not assume extent order is the movie ID.
