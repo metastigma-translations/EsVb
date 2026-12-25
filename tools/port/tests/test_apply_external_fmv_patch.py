@@ -125,10 +125,12 @@ class ExternalFmvPatchTests(unittest.TestCase):
             MODULE.EXPECTED_OVERLAY_PATCH_SHA256,
             "1c359a849c7acb1b4de6767e1e2e70453a82a0973d021cce6dd590ad3bfda0a5",
         )
-        overlay = (
-            b"diff --git a/runtime/src/memory.c b/runtime/src/memory.c\\n"
-            b"--- a/runtime/src/memory.c\\n+++ b/runtime/src/memory.c\\n"
-        )
+        overlay = b"\n".join((
+            b"diff --git a/runtime/src/memory.c b/runtime/src/memory.c",
+            b"--- a/runtime/src/memory.c",
+            b"+++ b/runtime/src/memory.c",
+            b"",
+        ))
         self.assertEqual(
             MODULE._overlay_patch_paths(overlay),
             {"runtime/src/memory.c"},
