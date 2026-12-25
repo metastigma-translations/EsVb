@@ -2233,7 +2233,7 @@ diff --git a/runtime/src/dma.c b/runtime/src/dma.c
 +                uint32_t value = psx_read_word(addr);
 +                if (capture_source_tags) {
 +                    MDECInputSourceTag source = { -1, 0, 0 };
-+                    source.valid = (uint8_t)psx_fmv_provenance_get_word(
++                    source.valid = (uint8_t)psx_fmv_provenance_take_word(
 +                        addr, &source.lba, &source.stream_generation);
 +                    mdec_dma_write_word_with_source(value, &source);
 +                } else {
