@@ -212,3 +212,29 @@ The next automatic-indexing stage is now implemented in the feature patch, pendi
 - Extended `cdrom_sector_fifo_test` to check sector identity across delayed notifications and mid-drain refill, and to verify that snapshot restore invalidates the tags. Added this existing target to the Linux workflow's build and CTest filter.
 
 This is **not yet an automatic FMV indexer**: the new API marks CD DMA words, but the next stage must carry those tags to DMA3 destination RAM, invalidate them on subsequent CPU/other writes, and have DMA0/MDEC consume and aggregate the surviving source intervals for each colour decode. Until that work and real-stream validation are complete, no `FMVHD003 index.bin` is emitted.
+
+
+## 2026-12-25 — CD source tags verified through DMA word boundary
+
+Current code head: `7ff5d3f3e21b6ce9190e0daeb277231b3124fdc3`.
+
+The pinned-runtime patch now applies cleanly after correcting the CD FIFO fixture's unified-diff section. The malformed separator had placed a second hunk outside its file diff; it was removed. The final patch has 11 unique upstream file sections and 39 hunks whose declared old/new line counts were rechecked.
+
+### Verified CI at this checkpoint
+
+- Linux workflow `51791208459`: PASS. Exact pinned PSXRecomp revision confirmed; overlay and FMV patches applied through the CMake hooks; runtime configured; production-linked regression targets built; CTest passed; standalone `psx-runtime` linked.
+- Windows workflow `51791208433`: PASS. External patch applied and the Media Foundation H.264/AAC provider compiled and linked under UCRT64.
+- The Linux CTest filter includes the existing `cdrom_sector_fifo_test`, `xa_external_audio_cadence_test`, `mdec_mono_packing_test`, and `gpu_fmv_hd_test`. The CD FIFO test has a test-only AAC provider stub so the FIFO fixture remains independent of the real provider.
+- These results verify patch application, the CD FIFO provenance tests, controller cadence regressions, MDEC colour-only serial, runtime regression tests, standalone runtime linkage, and Windows MF provider compilation. They do not verify the full EsVb product executable or in-game MP4/AAC playback/synchronisation.
+
+### Source-provenance boundary
+
+The new `cdrom_dma_read_with_source()` path carries the sector LBA and stream generation out of the announced CD ring/BFRD data FIFO, including the source-profile FIFO payload-end guard. Snapshot restore invalidates the host-only tags so the restored byte stream is preserved for gameplay but cannot be trusted for recording. The save-state wire ABI is unchanged.
+
+This only establishes CD FIFO → DMA word provenance. Still not implemented:
+1. Tag the destination guest-RAM word written by DMA3 with the source LBA/generation.
+2. Invalidate overlapping RAM tags on ordinary word/half/byte stores and on every inventoried raw bulk writer (boot-state restore, render-pass rollback, overlay shadow restore, translation patch writes, and cosim injection).
+3. When DMA0 feeds MDEC, carry the source tag with each accepted input halfword. At completed colour decode, aggregate only the source tags corresponding to the actually consumed `decode_input_pos`; require all tags valid, a single generation, and non-decreasing LBA.
+4. Expose the per-colour-decode source interval and add an opt-in, fail-closed FMVHD003 recorder.
+
+Until those stages and tests are complete, no automatic `FMVHD003 index.bin` is produced. Do not infer an LBA from present time or `cdrom_get_delivered_lba()`.

@@ -136,3 +136,10 @@ CI success does not equal product validation: full Windows EsVb executable relin
 Added host-only sidecar metadata to the CD ring and BFRD FIFO: exact source LBA and stream generation move with each sector buffer. Added an optional tagged CD DMA read API, including source-FIFO payload-end handling. Save-state ABI remains untouched; restore invalidates the tags. Regression coverage was added to `cdrom_sector_fifo_test` for delayed delivery, mid-drain refill, and conservative invalidation after restore. The workflow now builds/runs this existing test target.
 
 This is only the CD FIFO→DMA-word stage. Next propagate tags into DMA3 destination RAM, invalidate on every later CPU/other write, then aggregate exact tagged input consumed by DMA0 into each colour MDEC decode. No automatic `FMVHD003` writing until provenance is complete. Fresh CI for this change is pending.
+
+
+## 2026-12-25 — CD provenance CI checkpoint and next stage
+
+Commit `7ff5d3f3e21b6ce9190e0daeb277231b3124fdc3` is verified green on Linux (`51791208459`) and Windows (`51791208433`). Linux successfully applied the exact pinned patches, built and ran production-linked regressions including CD FIFO, XA cadence, MDEC colour serial and FMV presenter tests, and linked `psx-runtime`. Windows compiled and linked the Media Foundation H.264/AAC provider.
+
+The CD FIFO layer now returns the exact source LBA and stream generation alongside every DMA word, with payload-end and snapshot-restore invalidation. This is **not yet full automatic index capture**. Next, carry those tags into DMA3 destination RAM, invalidate them through all regular and raw RAM write paths, then pass tags into MDEC DMA0 and aggregate only the halfwords consumed by each colour decode. Keep capture opt-in and keep existing fast DMA/MDEC paths unchanged when disabled. No FMVHD003 writer until provenance passes these checks and has real-stream coverage.

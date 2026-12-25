@@ -11817,3 +11817,15 @@ Current implementation is committed on `feature/external-fmv-mp4`; this is still
 Next: propagate per-word tags through DMA3 writes to guest RAM, clear them on every later write path, look up tags when DMA0 reads the MDEC input, and aggregate exact LBA intervals/generation per colour MDEC decode. Unknown, mixed, non-CD, savestate-restored, or out-of-order input invalidates capture. Only after that add the guarded opt-in `FMVHD003` writer and test it against actual game streams.
 
 Existing verified checkpoint before this change: code `cda38bc588e9a3a44a8d1b993725bf72e5c4dc3d`, Linux `51787715305` PASS (CTest 9/9 + `psx-runtime` link), Windows `51787715366` PASS (MF provider compile/link). Those results do not validate the new sidecar change or in-game playback.
+
+
+# Active handoff — 2026-12-25: exact CD→RAM→MDEC provenance
+
+Latest verified code head: `7ff5d3f3e21b6ce9190e0daeb277231b3124fdc3`. PR #6 remains draft against `main`; accepted `64_POOLFIX` and `main` were not changed.
+
+- CI at this head is green: Linux run `51791208459` (pinned patch application, production-linked regressions, CTest, standalone `psx-runtime` link) and Windows run `51791208433` (UCRT64 MF provider compile/link).
+- The CD FIFO sidecar API `cdrom_dma_read_with_source()` is now covered for delayed data-ready notification, continuation after a sector refill, and invalidation after save-state restore. It returns per-word LBA + stream generation; save-state wire layout is unchanged.
+- The patch parser failure from the prior checkpoint was an unprefixed blank separator between hunks in the `test_cdrom_sector_fifo.c` section. That separator is removed in `7ff5d3f`; all 39 hunk counts were revalidated.
+- Next implementation: opt-in RAM sidecar tags for DMA3 destination words; invalidate them on all subsequent RAM writes, including the raw-writer inventory; read tags as DMA0 passes words to MDEC; aggregate only tags for halfwords consumed by a completed colour decode. Existing fast paths must remain unchanged while provenance capture is disabled.
+- MDEC `decode_input_pos` counts consumed 16-bit input words. Store a tag alongside each MDEC input halfword, and accept a source range only when every consumed tag is present, all share one stream generation, and LBA ordering is non-decreasing. Mixed/unknown data, save-state restore, or other writers must invalidate rather than guess.
+- Automatic `FMVHD003` writing is still OPEN. No in-game playback or A/V sync claim is made. Do not add a converter; user supplies MP4 files.
