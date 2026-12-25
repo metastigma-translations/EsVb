@@ -1086,7 +1086,17 @@ diff --git a/runtime/src/main.cpp b/runtime/src/main.cpp
 +#include "gpu_fmv_hd.h"
 +#include "mdec.h"
  #include "turbo_loads_gate.h"
-@@ -11783,9 +11785,27 @@
+@@ -1146,3 +1148,4 @@
+ extern "C" void psx_frontend_on_savestate_loaded(void) {
+     ++s_fmv_timeline_epoch;
++    gpu_fmv_hd_capture_abort();
+     psx_projection_reset_session();
+@@ -1190,3 +1193,4 @@
+ extern "C" void psx_frontend_on_rb_snap_loaded(void) {
+     ++s_fmv_timeline_epoch;
++    gpu_fmv_hd_capture_abort();
+     const int media = gpu_display_is_depth24() || mdec_recently_active(8) ||
+@@ -11783,9 +11787,27 @@
                              pin_43 ? 1 : 0, 0 /* full width */,
                              psx_cycle_count, s_frame_count, s_fmv_timeline_epoch,
                              cdrom_get_stream_generation(), cdrom_get_stream_start_lba(),
