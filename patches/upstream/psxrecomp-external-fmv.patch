@@ -1024,10 +1024,10 @@ diff --git a/runtime/src/memory.c b/runtime/src/memory.c
  static uint8_t bios_rom[BIOS_ROM_SIZE];
  static uint8_t mod_memory[MOD_MEMORY_SIZE];
  static uint32_t mod_memory_used;
-@@ -360,9 +446,10 @@
- #include "psx_bios_image.h"
- #include "kernel_patch_ranges.h"
- 
+@@ -274,9 +360,10 @@
+     if (out) memcpy(out, p, sizeof(*out));
+     return 1;
+ }
 -void memory_clear_low_boot_scratch(void) {
 -    memset(ram, 0, 0x10u);
 -    psx_kernel_bless_note_range(0, 0x10u);
@@ -1035,54 +1035,57 @@ diff --git a/runtime/src/memory.c b/runtime/src/memory.c
 +    memset(ram, 0, 0x10u);
 +    psx_fmv_provenance_invalidate_physical_range(0u, 0x10u);
 +    psx_kernel_bless_note_range(0, 0x10u);
- static uint32_t                   s_kb_pr_n = 0;
- static uint64_t kbless_patch_skips = 0;   /* segments skipped, TCP counter */
+ }
  
-@@ -1600,8 +1687,9 @@
-         return sio_read(addr);
-     }
-     /* RAM size: 0x1F801060 */
+ /* ---- Dirty-page tracking for install-at-runtime code (CLAUDE.md Rule 18) ----
+@@ -1514,8 +1601,9 @@
+ 
+ void memory_init(const char* bios_path) {
+     psx_ram_apply_size_request();
 -    memset(ram, 0, sizeof(ram));
 -    psx_icache_attach_ram(ram, RAM_LIVE);
 +    memset(ram, 0, sizeof(ram));
 +    psx_fmv_provenance_clear();
 +    psx_icache_attach_ram(ram, RAM_LIVE);
-     }
-     /* Interrupts: 0x1F801070, 0x1F801074 */
-     if (addr == 0x1F801070u) {
-@@ -2505,8 +2593,9 @@
-             return (uint16_t)mod_memory[off] |
-                    ((uint16_t)mod_memory[off + 1u] << 8);
-     }
+     memset(s_low_ram_old, 0, sizeof(s_low_ram_old));
+     s_low_ram_at_entry_valid = 0;
+     memset(scratchpad, 0, sizeof(scratchpad));
+@@ -2417,8 +2505,9 @@
+         card_data_writes_check(phys, val, 4);
+         dirty_ram_mark_kernel_write(phys);
+         text_guard_note_write(phys, val, 4);
 -        overlay_watch_note_write(phys, 4);
 -#ifdef PSX_COSIM
 +        overlay_watch_note_write(phys, 4);
 +        psx_fmv_provenance_invalidate_physical_range(phys, 4u);
 +#ifdef PSX_COSIM
-         uint32_t off = phys - 0x1F800000u;
-         return (uint16_t)scratchpad[off] | ((uint16_t)scratchpad[off + 1] << 8);
-     }
-@@ -2643,8 +2732,9 @@
-         return bios_rom[phys - 0x1FC00000u];
-     }
-     unmapped_fatal(addr, phys, "READ");
+         { extern void cosim_note_ram_write(uint32_t,uint32_t); cosim_note_ram_write(phys, 4); }
+ #endif
+         pgxp_untracked_store(phys);
+@@ -2554,8 +2643,9 @@
+         card_data_writes_check(phys, (uint32_t)val, 2);
+         dirty_ram_mark_kernel_write(phys);
+         text_guard_note_write(phys, (uint32_t)val, 2);
 -        overlay_watch_note_write(phys, 2);
 -#ifdef PSX_COSIM
 +        overlay_watch_note_write(phys, 2);
 +        psx_fmv_provenance_invalidate_physical_range(phys, 2u);
 +#ifdef PSX_COSIM
- 
- /* ---- CPU guest-side data loads: faithful R3000A load-delay pipeline interlock ----
-  * The R3000A has no usable D-cache (it is repurposed as the 1 KB scratchpad), so a
-@@ -3140,-30 +3230,6 @@
- undefined
- undefined
- undefined
+         { extern void cosim_note_ram_write(uint32_t,uint32_t); cosim_note_ram_write(phys, 2); }
+ #endif
+         pgxp_untracked_store(phys);
+@@ -3050,8 +3140,9 @@
+         card_data_writes_check(phys, (uint32_t)val, 1);
+         dirty_ram_mark_kernel_write(phys);
+         text_guard_note_write(phys, (uint32_t)val, 1);
 -        overlay_watch_note_write(phys, 1);
 -#ifdef PSX_COSIM
 +        overlay_watch_note_write(phys, 1);
 +        psx_fmv_provenance_invalidate_physical_range(phys, 1u);
 +#ifdef PSX_COSIM
+         { extern void cosim_note_ram_write(uint32_t,uint32_t); cosim_note_ram_write(phys, 1); }
+ #endif
+         pgxp_untracked_store(phys);
 
 diff --git a/runtime/src/boot_state.c b/runtime/src/boot_state.c
 --- a/runtime/src/boot_state.c
@@ -1131,18 +1134,18 @@ diff --git a/runtime/src/overlay_loader.c b/runtime/src/overlay_loader.c
      memcpy(spad, s_spad0, SHADOW_SPAD_SIZE);
      uint32_t stop_ra = cpu->gpr[31];   /* entry $ra = the function's return point */
      /* Arm the own-interior native route for the NATIVE pass only (see
-@@ -5101,8 +5102,9 @@
+@@ -5100,8 +5101,9 @@
+      * A bail raised by the shadow run must never leak into live execution (a
       * spurious in-progress unwind wedges the guest). */
      *cpu = cpuI;
-     memcpy(ram,  s_ramI,  SHADOW_RAM_SIZE);
 -    memcpy(ram,  s_ramI,  SHADOW_RAM_SIZE);
 -    psx_kernel_bless_note_range(0u, SHADOW_RAM_SIZE);   /* raw RAM write */
 +    memcpy(ram,  s_ramI,  SHADOW_RAM_SIZE);
 +    psx_fmv_provenance_invalidate_physical_range(0u, SHADOW_RAM_SIZE);
 +    psx_kernel_bless_note_range(0u, SHADOW_RAM_SIZE);   /* raw RAM write */
+     memcpy(spad, s_spadI, SHADOW_SPAD_SIZE);
      g_psx_call_bail = 0;
      s_native_exec  = sv;
-     s_suppress_irq = saved_supp;
 
 diff --git a/runtime/src/text_xlate.cpp b/runtime/src/text_xlate.cpp
 --- a/runtime/src/text_xlate.cpp
@@ -1241,12 +1244,15 @@ diff --git a/runtime/tests/test_psx_ram_runtime_map.c b/runtime/tests/test_psx_r
      memset(cpu, 0, sizeof *cpu);
      for (int i = 0; i < 32; i++) cpu->gpr[i] = 0x1000u * (uint32_t)i + salt;
      cpu->pc = 0x80010000u + salt;
-@@ -379,-45 +435,6 @@
- undefined
- undefined
- undefined
+@@ -323,8 +379,9 @@
+         set_geometry(expanded);
+         check_guest_access(expanded);
+         check_peek(expanded);
 -        check_dma(expanded);
 -    }
 +        check_dma(expanded);
 +        check_fmv_source_tags(expanded);
 +    }
+     check_savestates();
+ 
+     if (failures == 0) printf("PASS  psx_ram_runtime_map (2 and 8 MiB, real memory/DMA/savestate paths)\n");
