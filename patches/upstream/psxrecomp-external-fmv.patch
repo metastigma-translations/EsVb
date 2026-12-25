@@ -1610,7 +1610,6 @@ diff --git a/runtime/src/cdrom.c b/runtime/src/cdrom.c
      if (s_source_fifo_model) return source_fifo_has_data();@@ -3866,3 +3973,19 @@
  }
  
- uint32_t cdrom_dma_sector_word_count(void) {
 +int cdrom_fmv_capture_generation_pending(uint64_t generation) {
 +    if (!generation) return 0;
 +    if (s_data_fifo_source_generation == generation && rb_available()) return 1;
@@ -1627,6 +1626,7 @@ diff --git a/runtime/src/cdrom.c b/runtime/src/cdrom.c
 +    }
 +    return 0;
 +}
+ uint32_t cdrom_dma_sector_word_count(void) {
 @@ -4066,6 +4189,10 @@
      }
      slot->pos = slot->size;
