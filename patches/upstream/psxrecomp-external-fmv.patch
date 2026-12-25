@@ -611,7 +611,7 @@ diff --git a/runtime/tests/test_gpu_fmv_hd.cpp b/runtime/tests/test_gpu_fmv_hd.c
 diff --git a/runtime/tests/test_ps1b109_xa_eof_model.c b/runtime/tests/test_ps1b109_xa_eof_model.c
 --- a/runtime/tests/test_ps1b109_xa_eof_model.c
 +++ b/runtime/tests/test_ps1b109_xa_eof_model.c
-@@ -11,13 +,32 @@undefined
+@@ -11,13 +11,32 @@
  uint32_t debug_guest_ra(void) { return 0; }
  static int failures;
  static uint8_t sector_file = 0x01, sector_channel = 0x13, sector_submode = 0xE4;
@@ -645,7 +645,7 @@ diff --git a/runtime/tests/test_ps1b109_xa_eof_model.c b/runtime/tests/test_ps1b
  void spu_cd_audio_reset(void) {}
  int psx_netplay_active(void) { return 0; }
  int psx_netplay_cd_bisect_active(void) { return 0; }
-@@ -35,7 +,7 @@undefined
+@@ -35,7 +54,7 @@
      b[16] = b[20] = sector_file;
      b[17] = b[21] = sector_channel;
      b[18] = b[22] = sector_submode;
@@ -654,7 +654,7 @@ diff --git a/runtime/tests/test_ps1b109_xa_eof_model.c b/runtime/tests/test_ps1b
      return 1;
  }
  int iso_read_subq(void *p, uint32_t lba, uint8_t *b, int n, int *v) {
-@@ -71,6 +,52 @@undefined
+@@ -71,6 +90,52 @@
      int n = 54252 + 150;
      read_sector_at(n / 4500, n / 75 % 60, n % 75);
  }
@@ -707,7 +707,7 @@ diff --git a/runtime/tests/test_ps1b109_xa_eof_model.c b/runtime/tests/test_ps1b
  int main(void) {
      deliver("", 0xC8, 0x13);
      CHECK(xa_data_end_pending == 1, "default: EOF sector on the filter raises data end");
-@@ -85,6 +,8 @@undefined
+@@ -85,6 +150,8 @@
      CHECK(xa_data_end_pending == 0, "octoshock: off-filter EOF sector raises nothing");
      deliver("default", 0xC8, 0x11);
      CHECK(xa_data_end_pending == 0, "default: off-filter EOF sector raises nothing");
