@@ -324,3 +324,15 @@ The recorder writes only the source-signature/LBA index, not video or audio medi
 ### Remaining verification / next code layer
 
 The recorder has still **not** been run against the real three game streams. Before claiming capture completeness, audit queued old-generation CD sector/FIFO bytes and CD-DMA3 data already staged in RAM when no DMA channel is currently active. Current deferred close checks active DMA0/1/3 and MDEC output drain; the next hardening step is to prove that no old-generation source payload remains buffered or staged before committing the index. Then capture all three streams, compare emitted frame-LBA tables with actual scanout, rebuild the full Windows EsVb product, and validate MP4/AAC A/V sync plus pause/skip/stop/save/rewind lifecycle. No full-gameplay pass is claimed.
+
+
+## 2026-12-25 validation checkpoint — patch application restored
+
+Code: `a70b4d8ae9419bbd5890be0c8991cbda79a5e8a7` on PR #6 branch `feature/external-fmv-mp4` (draft; base `main`).
+
+- Linux Actions run `51844673622`: 20 patch-applicator tests passed; pinned submodule revision check passed; both overlay and external FMV patches applied through the CMake hooks. At checkpoint, Linux runtime configure/build/test/link steps were still running.
+- Windows Actions run `51844673610`: the exact external-FMV patch applied successfully after pinned submodule checkout; UCRT64 setup and Media Foundation compile/link were still pending/in progress.
+- Pinned PSXRecomp revision: `b55dd44151ba76cc5c2d8ba8ee32cec34e527300`.
+- The earlier zero-context / malformed-boundary issues were removed. The CD DMA accessor hunk uses the known-good compact context; the generation-pending helper is inserted separately before sector-word-count logic.
+
+Do not treat this as full CI green or as proof of capture finalization. Remaining gates: complete Linux configure, production-linked regression build, CTest and standalone link; complete Windows MF compile/link; then exercise all three real FMV streams and verify old-generation drain and final index write.

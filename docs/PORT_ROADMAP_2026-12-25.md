@@ -182,3 +182,14 @@ The opt-in FMVHD003 writer is implemented in the feature patch. A follow-up life
 ## 2026-12-25 — Deferred final MDEC scanout is CI green
 
 Code checkpoint `9bf8ecca6f2ba8d736722d92f53ba4960d5b14b0`. Linux workflow [51840063289](https://github.com/metastigma-translations/EsVb/actions/runs/51840063289) and Windows workflow [51840063354](https://github.com/metastigma-translations/EsVb/actions/runs/51840063354) both PASS. The writer now retains the old SetLoc/generation across late MDEC scanout and commits only after final captured serial matches the colour-decode serial and DMA0/1/3 + MDEC output drain. Ordinary playback avoids these debug probes unless `PSX_FMV_HD_CAPTURE_DIR` is set. Next hardening: detect old-generation CD FIFO/ring payloads and RAM-staged source words that can remain while DMA channels are idle. Real-stream capture, full product relink and in-game playback/A/V sync remain open.
+
+
+## P0 update — 2026-12-25: patch application gate passed; build gates remain open
+
+At code checkpoint `a70b4d8ae9419bbd5890be0c8991cbda79a5e8a7` on draft PR #6, the external FMV runtime patch now applies on both Linux and Windows against PSXRecomp pin `b55dd44151ba76cc5c2d8ba8ee32cec34e527300`. Linux patch-applicator tests passed 20/20. The CD DMA diff uses a compact previously successful accessor hunk plus a separate generation-pending helper insertion.
+
+**Remaining P0 sequence:**
+1. Finish Linux complete runtime configure, production-linked regression targets, CTest and standalone link.
+2. Finish Windows UCRT64 and Media Foundation provider compile/link.
+3. Run the three real FMV streams; verify SetLoc generation handoff, final old-stream FIFO/RAM drain, scanout/decode serial agreement, DMA0/DMA1/DMA3 + MDEC idle, and final FMVHD003 write.
+4. Only after all above pass, update status to complete and consider PR readiness. Keep PR #6 draft and leave `main` / accepted `64_POOLFIX` unchanged until then.

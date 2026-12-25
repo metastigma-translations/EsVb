@@ -11886,3 +11886,21 @@ Latest verified code checkpoint: `a552219614632e95337a707f7704a98550299ddb`. PR 
 - Windows CI [51805875971](https://github.com/metastigma-translations/EsVb/actions/runs/51805875971) PASS: FMV patch application and Media Foundation provider compile/link.
 
 Next: add an explicit opt-in `FMVHD003` writer consuming the published colour-decode interval, with fail-closed range handling and real-stream validation. No index writer or in-game playback claim is made yet; full product relink, A/V sync, and pause/skip/end remain open.
+
+
+## 2026-12-25 — CD DMA patch application restored (build validation pending)
+
+Code checkpoint: `a70b4d8ae9419bbd5890be0c8991cbda79a5e8a7` on `feature/external-fmv-mp4`; PR #6 remains draft against `main`.
+
+Confirmed on this checkpoint:
+- The external FMV runtime patch applies through the repository CMake hook on Linux (Actions run `51844673622`) and Windows (Actions run `51844673610`). Both reached and passed their patch-application step.
+- The Linux patch-applicator suite reported `Ran 20 tests ... OK`, including unified-diff hunk counts/context and rejection of bare blank separators before hunk headers.
+- The recursive PSXRecomp checkout remained pinned to `b55dd44151ba76cc5c2d8ba8ee32cec34e527300`.
+- The CD DMA wrapper hunk was restored to the previously successful short form; `cdrom_fmv_capture_generation_pending()` is a separate insertion before `cdrom_dma_sector_word_count()`. The resulting `cdrom.c` patch has 20 structurally valid hunks; strict sequential comparison against the pinned source found no context/count/offset mismatches.
+
+Still unverified at this checkpoint:
+- Linux CMake configure, production-linked regression targets, CTest, and standalone runtime link had not yet reported completion.
+- Windows UCRT64 setup / Media Foundation provider compile and link had not yet reported completion.
+- No new claim is made about automatic capture/indexing being complete; the three real FMV streams still require end-to-end validation.
+
+Next: finish both workflow runs, fix any compile/test failures at source, then validate the three real FMV streams before calling indexing complete. Do not merge this draft PR or copy its work into `main` until those gates pass. The accepted `64_POOLFIX` baseline is untouched.

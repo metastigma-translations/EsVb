@@ -7708,3 +7708,12 @@ Current code checkpoint: `c74eeed077d6ad5c1121efd438ff329f9820ce84`. Windows [51
 ### Remaining verification / next code layer
 
 The recorder has still **not** been run against the real three game streams. Before claiming capture completeness, audit queued old-generation CD sector/FIFO bytes and CD-DMA3 data already staged in RAM when no DMA channel is currently active. Current deferred close checks active DMA0/1/3 and MDEC output drain; the next hardening step is to prove that no old-generation source payload remains buffered or staged before committing the index. Then capture all three streams, compare emitted frame-LBA tables with actual scanout, rebuild the full Windows EsVb product, and validate MP4/AAC A/V sync plus pause/skip/stop/save/rewind lifecycle. No full-gameplay pass is claimed.
+
+
+## Confirmed finding — 2026-12-25: FMV CD DMA patch applies on both platforms
+
+Checkpoint `a70b4d8ae9419bbd5890be0c8991cbda79a5e8a7` (`feature/external-fmv-mp4`, PR #6 draft). Actions Linux run `51844673622` passed the patch-applicator test set (20/20) and the CMake runtime-patch application step. Windows run `51844673610` also passed the external-FMV patch-application step. Both used the pinned PSXRecomp revision `b55dd44151ba76cc5c2d8ba8ee32cec34e527300`.
+
+The CD DMA wrapper diff is again a standalone, context-rich hunk matching the earlier successful layout. The generation-pending helper is inserted separately before `cdrom_dma_sector_word_count()`. All 20 hunks in the `cdrom.c` patch pass the local structural audit (old/new counts, context, sequential source matching, and new-side offsets). Applicator tests now also reject zero-context hunks, count mismatches, and bare blank lines before hunk headers.
+
+This finding proves patch application only. At the time of this checkpoint, Linux configure/build/CTest/link and Windows UCRT64 / Media Foundation compile-link had not completed. Three real FMV streams and automatic index finalization remain outstanding. Keep PR #6 draft; do not merge or alter `main` or the accepted `64_POOLFIX` baseline.
