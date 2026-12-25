@@ -1,3 +1,18 @@
+# Active handoff — 2026-12-25: native FMVHD003 recorder implementation
+
+Current code branch: `feature/external-fmv-mp4`; PR #6 (draft) against `main`. Latest reviewed runtime-patch commit: `2a3ef2bd289f40dd04a6331236b8110dde5077af`. Do not modify `main` or the accepted Resource0 `64_POOLFIX` baseline.
+
+- The CD FIFO → DMA3 → RAM → DMA0 → MDEC provenance path and opt-in native-scanout `FMVHD003` writer are implemented in `patches/upstream/psxrecomp-external-fmv.patch`.
+- Set `PSX_FMV_HD_CAPTURE_DIR` before process launch to an existing writable folder to enable the RAM provenance sidecar. Unset means capture stays disabled and the ordinary DMA fast path remains in use.
+- The recorder runs at guest-side depth24 scanout and writes the scanout's `delivered_lba` to the FMVHD003 frame table (the existing lookup consumes that key). The MDEC consumed source interval is retained for validation. No writer result is accepted without strict serial/order checks, non-overlapping source intervals, identical repeated-image checks and matching XA EOF + stream-end.
+- Pre-roll scanouts with no MDEC provenance are ignored until the first proven frame. Unknown provenance after recording starts, mixed/changed epochs, overlap, non-monotonic delivered LBA, changed pixels under the same decode serial, missing EOF, or incomplete decode aborts capture without writing an index.
+- Patch lint: 19 file sections / 80 hunks; declared hunk counts and new-side offsets are structurally consistent. The previous corrupt EOF hunk headers were repaired.
+- Current-head CI is pending: Linux run `51836068739`, Windows MF compile/link run `51836068888`. Older green runs `51805876053` / `51805875971` validate provenance before the recorder changes only.
+
+**Next:** inspect both current-head CI results and fix failures; then perform the full Windows EsVb product relink, capture/index all three real streams, and verify in-game MP4/AAC sync plus pause/skip/stop/save-restore lifecycle. Do not claim real-disc recorder or full gameplay validation until those tests actually pass. The user supplies finished media; do not build a converter.
+
+---
+
 # Active handoff — 2026-12-25: external MP4 implementation
 
 The active implementation is on branch feature/external-fmv-mp4, based on main after roadmap commit b4c97dde and runtime-interface checkpoint de942fef.
