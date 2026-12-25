@@ -110,7 +110,7 @@ jobs:
         run: |
           set -euxo pipefail
           ctest --test-dir psxrecomp/build-overlay-validation --output-on-failure \
-            -R '^(static_match_cache_test|psx_ram_runtime_map_test|render_pass_plan_test|cosim_overlay_write_test|isc_store_test|pgxp_untracked_store_test|gpu_fmv_hd_test|xa_external_audio_cadence_test|mdec_mono_packing_test)
+            -R '^(static_match_cache_test|psx_ram_runtime_map_test|render_pass_plan_test|cosim_overlay_write_test|isc_store_test|pgxp_untracked_store_test|gpu_fmv_hd_test|xa_external_audio_cadence_test|mdec_mono_packing_test)$'
       - name: Link the standalone PSX runtime
         shell: bash
         run: |
