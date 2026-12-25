@@ -36,6 +36,10 @@ class ExternalFmvPatchTests(unittest.TestCase):
                 "runtime/src/dma.c",
                 "runtime/include/cdrom.h",
                 "runtime/tests/test_cdrom_sector_fifo.c",
+    "runtime/tests/test_cdrom_explicit_seek.c",
+    "runtime/tests/test_cdrom_getlocl.c",
+    "runtime/tests/test_cdrom_subq_position.c",
+    "runtime/tests/test_cdrom_getlocl_no_header.c",
                 "runtime/include/psx_memory.h",
                 "runtime/src/memory.c",
                 "runtime/src/boot_state.c",
@@ -178,6 +182,22 @@ class ExternalFmvPatchTests(unittest.TestCase):
         self.assertIn("gpu_fmv_hd_decode_external_audio_sector", fixture_section)
         self.assertEqual(workflow.count("- name: Link the standalone PSX runtime"), 1)
         self.assertEqual(workflow.count("- name: Upload CMake configuration and test logs"), 1)
+
+    def test_all_direct_cdrom_fixtures_stub_capture_generation(self):
+        patch = (ROOT / "patches/upstream/psxrecomp-external-fmv.patch").read_text(encoding="utf-8")
+        fixtures = (
+            "runtime/tests/test_ps1b109_xa_eof_model.c",
+            "runtime/tests/test_cdrom_explicit_seek.c",
+            "runtime/tests/test_cdrom_getlocl.c",
+            "runtime/tests/test_cdrom_subq_position.c",
+            "runtime/tests/test_cdrom_getlocl_no_header.c",
+        )
+        for path in fixtures:
+            with self.subTest(path=path):
+                section = patch.split(f"diff --git a/{path} b/{path}", 1)[1]
+                section = section.split("diff --git ", 1)[0]
+                self.assertIn("gpu_fmv_hd_capture_stream_generation(void)", section)
+                self.assertIn("return 0u;", section)
 
     def test_all_direct_ram_writers_invalidate_fmv_source_tags(self):
         patch = (ROOT / "patches/upstream/psxrecomp-external-fmv.patch").read_text(encoding="utf-8")
