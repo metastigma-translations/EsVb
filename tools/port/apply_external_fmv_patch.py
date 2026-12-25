@@ -28,7 +28,6 @@ ALLOWED_PATHS = {
     "runtime/src/text_xlate.cpp",
     "runtime/src/cosim_state.c",
     "runtime/tests/test_psx_ram_runtime_map.c",
-    "runtime/tests/test_raw_ram_writers.py",
 }
 
 

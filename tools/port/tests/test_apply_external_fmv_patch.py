@@ -43,7 +43,6 @@ class ExternalFmvPatchTests(unittest.TestCase):
                 "runtime/src/text_xlate.cpp",
                 "runtime/src/cosim_state.c",
                 "runtime/tests/test_psx_ram_runtime_map.c",
-                "runtime/tests/test_raw_ram_writers.py",
             },
         )
 
@@ -102,6 +101,24 @@ class ExternalFmvPatchTests(unittest.TestCase):
         self.assertIn("gpu_fmv_hd_decode_external_audio_sector", fixture_section)
         self.assertEqual(workflow.count("- name: Link the standalone PSX runtime"), 1)
         self.assertEqual(workflow.count("- name: Upload CMake configuration and test logs"), 1)
+
+    def test_all_direct_ram_writers_invalidate_fmv_source_tags(self):
+        patch = (ROOT / "patches/upstream/psxrecomp-external-fmv.patch").read_text(encoding="utf-8")
+        required = (
+            "psx_fmv_provenance_invalidate_physical_range(phys, 4u);",
+            "psx_fmv_provenance_invalidate_physical_range(phys, 2u);",
+            "psx_fmv_provenance_invalidate_physical_range(phys, 1u);",
+            "psx_fmv_provenance_invalidate_physical_range(0u, 0x10u);",
+            "psx_fmv_provenance_clear(); /* Restored RAM has no trusted CD DMA history. */",
+            "psx_fmv_provenance_invalidate_physical_range(0u, s_ck.ram_bytes);",
+            "psx_fmv_provenance_invalidate_physical_range(0u, SHADOW_RAM_SIZE);",
+            "psx_fmv_provenance_invalidate_physical_range(pa, 1u);",
+            "psx_fmv_provenance_invalidate_physical_range((uint32_t)s_inj_ram_phys, 1u);",
+        )
+        for source_hook in required:
+            with self.subTest(source_hook=source_hook):
+                self.assertIn(source_hook, patch)
+        self.assertNotIn("runtime/tests/test_raw_ram_writers.py", patch)
 
     def test_path_traversal_is_rejected(self):
         bad = (
