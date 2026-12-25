@@ -1,7 +1,7 @@
 diff --git a/runtime/include/gpu_fmv_hd.h b/runtime/include/gpu_fmv_hd.h
 --- a/runtime/include/gpu_fmv_hd.h
 +++ b/runtime/include/gpu_fmv_hd.h
-@@ -73,6 +73,45 @@
+@@ -73,6 +73,47 @@
   * use gl_renderer_fmv_hd_debug_json to synchronize with rendering. */
  int gpu_fmv_hd_debug_json(char *out, size_t cap);
  
@@ -42,6 +42,8 @@ diff --git a/runtime/include/gpu_fmv_hd.h b/runtime/include/gpu_fmv_hd.h
 +void gpu_fmv_hd_capture_note_eof(uint64_t stream_generation, int32_t end_lba);
 +void gpu_fmv_hd_capture_stream_end(uint64_t stream_generation, int32_t stream_lba);
 +void gpu_fmv_hd_capture_poll_stream_end(uint32_t decode_serial, int pipeline_idle);
++int gpu_fmv_hd_capture_needs_drain(void);
++uint64_t gpu_fmv_hd_capture_stream_generation(void);
 +void gpu_fmv_hd_capture_abort(void);
 +
  #ifdef __cplusplus
@@ -289,7 +291,7 @@ diff --git a/runtime/src/gpu_fmv_hd.c b/runtime/src/gpu_fmv_hd.c
          free(s_movies[i].sigs);
          free(s_movies[i].frame_lbas);
      }
-@@ -336,6 +487,210 @@
+@@ -336,6 +487,219 @@
      }
  }
  
@@ -427,6 +429,15 @@ diff --git a/runtime/src/gpu_fmv_hd.c b/runtime/src/gpu_fmv_hd.c
 +    const uint64_t generation=s_capture.stream_generation;
 +    (void)capture_write_index(s_capture.end_lba);
 +    capture_clear();capture_clear_pending(generation);
++}
++int gpu_fmv_hd_capture_needs_drain(void) {
++    return s_capture.state == 1 && s_capture.end_seen && s_capture.end_requested;
++}
++uint64_t gpu_fmv_hd_capture_stream_generation(void) {
++    if ((s_capture.state == 1 || s_capture.state == 3) && s_capture.stream_generation)
++        return s_capture.stream_generation;
++    if (s_capture_pending_eof) return s_capture_pending_generation;
++    return 0u;
 +}
 +void gpu_fmv_hd_capture_native_frame(const uint32_t *bgra,int src_w,int src_h,
 +                                     const FmvHdCaptureSource *source){
@@ -1196,23 +1207,24 @@ diff --git a/runtime/include/mdec.h b/runtime/include/mdec.h
 diff --git a/runtime/src/main.cpp b/runtime/src/main.cpp
 --- a/runtime/src/main.cpp
 +++ b/runtime/src/main.cpp
-@@ -33,2 +33,5 @@
+@@ -33,2 +33,6 @@
  #include "cdrom.h"
 +#include "dma.h"
 +#include "gpu_fmv_hd.h"
 +#include "mdec.h"
++#include "psx_memory.h"
  #include "turbo_loads_gate.h"
-@@ -1146,3 +1149,4 @@
+@@ -1146,3 +1150,4 @@
  extern "C" void psx_frontend_on_savestate_loaded(void) {
      ++s_fmv_timeline_epoch;
 +    gpu_fmv_hd_capture_abort();
      psx_projection_reset_session();
-@@ -1190,3 +1194,4 @@
+@@ -1190,3 +1195,4 @@
  extern "C" void psx_frontend_on_rb_snap_loaded(void) {
      ++s_fmv_timeline_epoch;
 +    gpu_fmv_hd_capture_abort();
      const int media = gpu_display_is_depth24() || mdec_recently_active(8) ||
-@@ -11779,13 +11784,49 @@
+@@ -11779,13 +11785,56 @@
          gl_renderer_set_fmv_filter(g_video_fmv_filter);
          gl_renderer_note_present_depth24(depth24_frame ? 1 : 0);
 +        const char *capture_dir = std::getenv("PSX_FMV_HD_CAPTURE_DIR");
@@ -1229,6 +1241,13 @@ diff --git a/runtime/src/main.cpp b/runtime/src/main.cpp
 +                !capture_dma.channels[3].active &&
 +                !capture_mdec.busy &&
 +                capture_mdec.output_pos >= capture_mdec.output_size;
++            if (gpu_fmv_hd_capture_needs_drain()) {
++                const uint64_t generation = gpu_fmv_hd_capture_stream_generation();
++                if (!generation ||
++                    cdrom_fmv_capture_generation_pending(generation) ||
++                    psx_fmv_provenance_count_words(generation) != 0u)
++                    capture_pipeline_idle = 0;
++            }
 +            gpu_fmv_hd_capture_poll_stream_end(capture_decode_serial, capture_pipeline_idle);
 +        }
          gl_renderer_present(sdl_pixel_buf, src_w, src_h,
@@ -1575,7 +1594,7 @@ diff --git a/runtime/src/cdrom.c b/runtime/src/cdrom.c
      }
      /* Per-word DMA data reads flood the CD trace ring (hundreds per sector) and
       * evict the command/IRQ/seek/play history we actually need to read the
-@@ -3852,8 +3956,11 @@
+@@ -3852,21 +3956,45 @@
      return val;
  }
  
@@ -1589,7 +1608,31 @@ diff --git a/runtime/src/cdrom.c b/runtime/src/cdrom.c
  
  int cdrom_dma_ready(void) {
      if (s_source_fifo_model) return source_fifo_has_data();
-@@ -4066,6 +4173,10 @@
+     /* A decoder refill can arrive before the previous FIFO is fully drained.
+      * Preserve those bytes, then latch the announced continuation on demand. */
+     if (dma_cdrom_transfer_active()) load_data_fifo(0);
+     if (request_reg & CDROM_REQUEST_BFRD) ring_note_starved();
+     return (request_reg & CDROM_REQUEST_BFRD) && rb_available() &&
+            (RB_.pos + 4 <= RB_.size);
+ }
+
++int cdrom_fmv_capture_generation_pending(uint64_t generation) {
++    if (!generation) return 0;
++    if (s_data_fifo_source_generation == generation && rb_available()) return 1;
++    if (s_source_fifo_model) {
++        if (s_source_fifo_generation == generation &&
++            s_source_fifo_rd < s_source_fifo_tag_end) return 1;
++        if (s_source_sector_generation == generation && s_source_sector_unloaded > 0)
++            return 1;
++    }
++    for (int i = 0; i < CDROM_NUM_SECTOR_BUFFERS; ++i) {
++        if (s_sector_ring_source_generation[i] == generation &&
++            s_sector_ring[i].size > 0 &&
++            s_sector_ring[i].pos < s_sector_ring[i].size) return 1;
++    }
++    return 0;
++}
++@@ -4066,6 +4200,10 @@
      }
      slot->pos = slot->size;
      s_data_fifo = *slot;
@@ -1600,7 +1643,7 @@ diff --git a/runtime/src/cdrom.c b/runtime/src/cdrom.c
      /* PsyQ consumes 12 header/subheader bytes before the 2048 user bytes in
       * whole-sector mode. Retain the ECC tail and BFRD latch just as that
       * transfer does; a later explicit BFRD can reload the retained sector. */
-@@ -4489,7 +4600,12 @@
+@@ -4489,7 +4617,12 @@
      /* Absolute host deadlines are not on the wire — rebuild from restored
       * relative read_delay (psx_cycle_count is resynced by the load caller). */
      cdrom_resync_deadlines_after_restore();
@@ -1617,7 +1660,7 @@ diff --git a/runtime/src/cdrom.c b/runtime/src/cdrom.c
 diff --git a/runtime/include/cdrom.h b/runtime/include/cdrom.h
 --- a/runtime/include/cdrom.h
 +++ b/runtime/include/cdrom.h
-@@ -245,8 +245,10 @@
+@@ -245,8 +245,12 @@
  void cdrom_tick(void);
  
  /* DMA channel 3 interface */
@@ -1627,6 +1670,8 @@ diff --git a/runtime/include/cdrom.h b/runtime/include/cdrom.h
  /* Optional source-profile byte drain; unavailable bytes are zero. */
  uint32_t cdrom_dma_read_padded(void);
  int cdrom_dma_ready(void);
++/* True while tagged payload for this stream remains in CD sector/data FIFOs. */
++int cdrom_fmv_capture_generation_pending(uint64_t generation);
  uint32_t cdrom_dma_sector_word_count(void);
 
 diff --git a/runtime/tests/test_cdrom_sector_fifo.c b/runtime/tests/test_cdrom_sector_fifo.c
@@ -1651,7 +1696,7 @@ diff --git a/runtime/tests/test_cdrom_sector_fifo.c b/runtime/tests/test_cdrom_s
  #define CHECK(x) do { if (!(x)) { fprintf(stderr, "FAIL line %d: %s\n", __LINE__, #x); exit(1); } } while (0)
  uint32_t i_stat, g_debug_current_func_addr, g_debug_last_store_pc;
  uint64_t s_frame_count, psx_cycle_count;
-@@ -165,6 +177,17 @@
+@@ -165,6 +177,24 @@
          CHECK(cdrom_dma_read() == lba * 0x01010101u);
      }
  }
@@ -1666,10 +1711,17 @@ diff --git a/runtime/tests/test_cdrom_sector_fifo.c b/runtime/tests/test_cdrom_s
 +        CHECK(source_generation == generation);
 +    }
 +}
++static void pending_generation_clears_after_dma_drain(void) {
++    setup(); sector(); request();
++    const uint64_t generation = cdrom_get_stream_generation();
++    CHECK(cdrom_fmv_capture_generation_pending(generation));
++    drain_tagged(100, 512, generation);
++    CHECK(!cdrom_fmv_capture_generation_pending(generation));
++}
  static void delayed_notification(void) {
      setup(); sector(); sector(); /* 100 announced, 101 pending */
      CHECK(pending_dataready && last_sector_lba == 101);
-@@ -172,10 +195,11 @@
+@@ -172,10 +202,11 @@
      psx_cycle_count += CDROM_PEND_PRESENT_DELAY;
      cdrom_advance(0); /* 101 becomes visible between BFRD and DMA */
      CHECK(irq_flag == CDIRQ_DATA_READY && !pending_dataready);
@@ -1683,7 +1735,7 @@ diff --git a/runtime/tests/test_cdrom_sector_fifo.c b/runtime/tests/test_cdrom_s
      CHECK(s_int1_lost == 0);
  }
  static void dma_continuation(void) {
-@@ -190,10 +214,11 @@
+@@ -190,10 +221,11 @@
  static void dma_arrival_mid_drain(void) {
      setup(); sector(); request();
      test_dma_active = 1;
@@ -1698,7 +1750,7 @@ diff --git a/runtime/tests/test_cdrom_sector_fifo.c b/runtime/tests/test_cdrom_s
      CHECK(!cdrom_dma_ready());
      CHECK(!pending_dataready && s_int1_lost == 0);
      test_dma_active = 0;
-@@ -353,6 +378,25 @@
+@@ -353,6 +385,25 @@
      CHECK(msf_to_lba(read_min,read_sec,read_sect)==150);
      free(wire);
  }
@@ -1724,7 +1776,17 @@ diff --git a/runtime/tests/test_cdrom_sector_fifo.c b/runtime/tests/test_cdrom_s
  static void snapshot_stream_identity(void) {
      setup();
      param_fifo[0]=0; param_fifo[1]=4; param_fifo[2]=0; param_count=3;
-@@ -385,6 +429,7 @@
+@@ -376,18 +427,20 @@
+ int main(void) {
+     resident_header_cursor_and_restore();
+     resident_declines_atomically();
+     pause_read_resumes_position();
+     snapshot_setloc_and_paused_head();
+     invalid_setloc_preserves_target();
+     delayed_notification();
++    pending_generation_clears_after_dma_drain();
+     dma_continuation();
+     dma_arrival_mid_drain();
      request_rearms_retained_sector();
      snapshot_between_request_and_dma();
      snapshot_pending_deadline();
@@ -1732,10 +1794,13 @@ diff --git a/runtime/tests/test_cdrom_sector_fifo.c b/runtime/tests/test_cdrom_s
      snapshot_stream_identity();
      disc_select_scope_tokens();
      puts("PASS: CD FIFO latching, pending IRQ, DMA continuation, and state compatibility");
+     return 0;
+ }
+     puts("PASS: CD FIFO latching, pending IRQ, DMA continuation, and state compatibility");
 diff --git a/runtime/include/psx_memory.h b/runtime/include/psx_memory.h
 --- a/runtime/include/psx_memory.h
 +++ b/runtime/include/psx_memory.h
-@@ -52,7 +52,22 @@
+@@ -52,7 +52,27 @@
   * 0x1F801000..0x1F80103C, RAM_SIZE (0x1F801060) and CACHE_CTRL (0xFFFE0130),
   * in that order. */
  #define PSX_MEMORY_CONTROL_WORDS 18u
@@ -1756,6 +1821,11 @@ diff --git a/runtime/include/psx_memory.h b/runtime/include/psx_memory.h
 +                                        uint64_t generation);
 +int  psx_fmv_provenance_get_word(uint32_t address, int32_t *lba,
 +                                 uint64_t *generation);
++/* DMA0 consumes the tag when a word actually enters MDEC. Remaining tags
++ * identify old-generation CD payload still staged in guest RAM. */
++int  psx_fmv_provenance_take_word(uint32_t address, int32_t *lba,
++                                  uint64_t *generation);
++uint32_t psx_fmv_provenance_count_words(uint64_t generation);
  void memory_control_set(const uint32_t in[PSX_MEMORY_CONTROL_WORDS]);
  /* Legacy replay observation only: guest RAM is never substituted or cleared. */
  void memory_note_game_entry(void);
@@ -1763,7 +1833,7 @@ diff --git a/runtime/include/psx_memory.h b/runtime/include/psx_memory.h
 diff --git a/runtime/src/memory.c b/runtime/src/memory.c
 --- a/runtime/src/memory.c
 +++ b/runtime/src/memory.c
-@@ -47,8 +47,94 @@
+@@ -47,8 +47,112 @@
  static int rp_mod_journal(uint8_t *base, uint32_t page_base, uint32_t off,
                            uint32_t width);
  
@@ -1856,11 +1926,29 @@ diff --git a/runtime/src/memory.c b/runtime/src/memory.c
 +    return 1;
 +}
 +
++int psx_fmv_provenance_take_word(uint32_t address, int32_t *lba,
++                                 uint64_t *generation) {
++    uint32_t index;
++    if (!psx_fmv_provenance_get_word(address, lba, generation) ||
++        !fmv_tag_word_index(address, &index)) return 0;
++    s_fmv_tag_valid[index] = 0;
++    return 1;
++}
++
++uint32_t psx_fmv_provenance_count_words(uint64_t generation) {
++    if (!s_fmv_capture_enabled || !s_fmv_tag_valid || generation == 0u) return 0;
++    uint32_t count = 0;
++    for (uint32_t i = 0; i < PSX_FMV_TAG_WORDS; ++i) {
++        if (s_fmv_tag_valid[i] && s_fmv_tag_generation[i] == generation) ++count;
++    }
++    return count;
++}
++
 +static uint8_t scratchpad[SCRATCHPAD_SIZE];
  static uint8_t bios_rom[BIOS_ROM_SIZE];
  static uint8_t mod_memory[MOD_MEMORY_SIZE];
  static uint32_t mod_memory_used;
-@@ -274,9 +360,10 @@
+@@ -274,9 +378,10 @@
      if (out) memcpy(out, p, sizeof(*out));
      return 1;
  }
@@ -1874,7 +1962,7 @@ diff --git a/runtime/src/memory.c b/runtime/src/memory.c
  }
  
  /* ---- Dirty-page tracking for install-at-runtime code (CLAUDE.md Rule 18) ----
-@@ -1514,8 +1601,11 @@
+@@ -1514,8 +1619,11 @@
  
  void memory_init(const char* bios_path) {
      psx_ram_apply_size_request();
@@ -1888,7 +1976,7 @@ diff --git a/runtime/src/memory.c b/runtime/src/memory.c
      memset(s_low_ram_old, 0, sizeof(s_low_ram_old));
      s_low_ram_at_entry_valid = 0;
      memset(scratchpad, 0, sizeof(scratchpad));
-@@ -2417,8 +2507,9 @@
+@@ -2417,8 +2525,9 @@
          card_data_writes_check(phys, val, 4);
          dirty_ram_mark_kernel_write(phys);
          text_guard_note_write(phys, val, 4);
@@ -1900,7 +1988,7 @@ diff --git a/runtime/src/memory.c b/runtime/src/memory.c
          { extern void cosim_note_ram_write(uint32_t,uint32_t); cosim_note_ram_write(phys, 4); }
  #endif
          pgxp_untracked_store(phys);
-@@ -2554,8 +2645,9 @@
+@@ -2554,8 +2663,9 @@
          card_data_writes_check(phys, (uint32_t)val, 2);
          dirty_ram_mark_kernel_write(phys);
          text_guard_note_write(phys, (uint32_t)val, 2);
@@ -1912,7 +2000,7 @@ diff --git a/runtime/src/memory.c b/runtime/src/memory.c
          { extern void cosim_note_ram_write(uint32_t,uint32_t); cosim_note_ram_write(phys, 2); }
  #endif
          pgxp_untracked_store(phys);
-@@ -3050,8 +3142,9 @@
+@@ -3050,8 +3160,9 @@
          card_data_writes_check(phys, (uint32_t)val, 1);
          dirty_ram_mark_kernel_write(phys);
          text_guard_note_write(phys, (uint32_t)val, 1);
@@ -2001,7 +2089,7 @@ diff --git a/runtime/src/text_xlate.cpp b/runtime/src/text_xlate.cpp
 diff --git a/runtime/tests/test_psx_ram_runtime_map.c b/runtime/tests/test_psx_ram_runtime_map.c
 --- a/runtime/tests/test_psx_ram_runtime_map.c
 +++ b/runtime/tests/test_psx_ram_runtime_map.c
-@@ -195,7 +195,63 @@
+@@ -195,7 +195,71 @@
  }
  
  /* ---- 4. savestates ---------------------------------------------------- */
@@ -2017,6 +2105,14 @@ diff --git a/runtime/tests/test_psx_ram_runtime_map.c b/runtime/tests/test_psx_r
 +    check(psx_fmv_provenance_get_word(0x00001000u, &lba, &generation) &&
 +              lba == 100 && generation == 7u,
 +          "CD source tag is visible through KUSEG alias");
++    check(psx_fmv_provenance_count_words(7u) == 1u,
++          "unconsumed CD word remains pending for its stream generation");
++    check(psx_fmv_provenance_take_word(0x80001000u, &lba, &generation) &&
++              lba == 100 && generation == 7u,
++          "MDEC DMA consumes the exact source tag from RAM");
++    check(psx_fmv_provenance_count_words(7u) == 0u,
++          "consumed MDEC input no longer blocks stream finalization");
++    psx_fmv_provenance_mark_cdrom_word(0x80001000u, 100, 7u);
 +    psx_fmv_provenance_mark_cdrom_word(0x80001000u, 101, 7u);
 +    psx_write_half(0x80001002u, 0x1234u);
 +    check(!psx_fmv_provenance_get_word(0x80001000u, &lba, &generation),
@@ -2066,7 +2162,7 @@ diff --git a/runtime/tests/test_psx_ram_runtime_map.c b/runtime/tests/test_psx_r
      memset(cpu, 0, sizeof *cpu);
      for (int i = 0; i < 32; i++) cpu->gpr[i] = 0x1000u * (uint32_t)i + salt;
      cpu->pc = 0x80010000u + salt;
-@@ -323,8 +379,9 @@
+@@ -323,8 +387,9 @@
          set_geometry(expanded);
          check_guest_access(expanded);
          check_peek(expanded);
@@ -2107,7 +2203,7 @@ diff --git a/runtime/src/dma.c b/runtime/src/dma.c
 +                uint32_t value = psx_read_word(addr);
 +                if (capture_source_tags) {
 +                    MDECInputSourceTag source = { -1, 0, 0 };
-+                    source.valid = (uint8_t)psx_fmv_provenance_get_word(
++                    source.valid = (uint8_t)psx_fmv_provenance_take_word(
 +                        addr, &source.lba, &source.stream_generation);
 +                    mdec_dma_write_word_with_source(value, &source);
 +                } else {
