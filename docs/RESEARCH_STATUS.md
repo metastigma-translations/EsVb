@@ -7629,14 +7629,27 @@ The pinned-runtime patch now applies cleanly after correcting the CD FIFO fixtur
 - The Linux CTest filter includes the existing `cdrom_sector_fifo_test`, `xa_external_audio_cadence_test`, `mdec_mono_packing_test`, and `gpu_fmv_hd_test`. The CD FIFO test has a test-only AAC provider stub so the FIFO fixture remains independent of the real provider.
 - These results verify patch application, the CD FIFO provenance tests, controller cadence regressions, MDEC colour-only serial, runtime regression tests, standalone runtime linkage, and Windows MF provider compilation. They do not verify the full EsVb product executable or in-game MP4/AAC playback/synchronisation.
 
-### Source-provenance boundary
+## 2026-12-25 — Complete CD→DMA3→RAM→DMA0→MDEC provenance path (CI green)
 
-The new `cdrom_dma_read_with_source()` path carries the sector LBA and stream generation out of the announced CD ring/BFRD data FIFO, including the source-profile FIFO payload-end guard. Snapshot restore invalidates the host-only tags so the restored byte stream is preserved for gameplay but cannot be trusted for recording. The save-state wire ABI is unchanged.
+Code checkpoint: `a552219614632e95337a707f7704a98550299ddb`.
 
-This only establishes CD FIFO → DMA word provenance. Still not implemented:
-1. Tag the destination guest-RAM word written by DMA3 with the source LBA/generation.
-2. Invalidate overlapping RAM tags on ordinary word/half/byte stores and on every inventoried raw bulk writer (boot-state restore, render-pass rollback, overlay shadow restore, translation patch writes, and cosim injection).
-3. When DMA0 feeds MDEC, carry the source tag with each accepted input halfword. At completed colour decode, aggregate only the source tags corresponding to the actually consumed `decode_input_pos`; require all tags valid, a single generation, and non-decreasing LBA.
-4. Expose the per-colour-decode source interval and add an opt-in, fail-closed FMVHD003 recorder.
+### Implemented
 
-Until those stages and tests are complete, no automatic `FMVHD003 index.bin` is produced. Do not infer an LBA from present time or `cdrom_get_delivered_lba()`.
+- **RAM sidecar:** each 4-byte RAM slot has host-only LBA, full 64-bit stream generation, and valid state. Storage is allocated only after explicit capture enable; it is not part of guest RAM or save-state ABI.
+- **Invalidation:** ordinary word/halfword/byte CPU writes invalidate every overlapping tag. The inventoried raw writers also invalidate or clear the sidecar: boot low scratch, memory init, boot-state RAM restore, render-pass rollback, overlay shadow restores, translated-text writes, and cosim injection. The cosim hook is installed idempotently by the patch applicator and preserves the pinned overlay notifier.
+- **DMA3:** when capture is enabled, each actually consumed CD DMA word is read together with its exact FIFO LBA/generation. The word is written through the normal RAM writer (which invalidates any previous tag), then its new CD source tag is attached to that destination word. Unknown or post-restore FIFO data stays untagged.
+- **DMA0:** both synchronous and asynchronous MDEC input paths consult the tag for each RAM word. The contiguous fast burst remains unchanged when capture is disabled; capture mode uses the conservative word path so source identity cannot be skipped.
+- **MDEC:** each accepted input halfword gets the source tag from its containing DMA word. A completed colour decode publishes a source interval from only the first `decode_input_pos` consumed halfwords. The result is accepted only if every consumed halfword is tagged, all tags share one generation, LBA is non-decreasing, and the decode completed at an input boundary with at least one macroblock. Luma-only texture decodes do not publish a video interval.
+- **Restore/failure:** RAM and MDEC provenance are host-only. RAM restore clears RAM tags; an in-flight MDEC restore invalidates its input tags. Allocation failure, unknown bytes, mixed generations, decreasing LBA, or partial decode all fail closed. Existing CD and MDEC save-state wire layouts remain unchanged.
+
+### Regression and CI
+
+- Extended `psx_ram_runtime_map_test` covers the on-demand sidecar, aliases, overlapping word/halfword/byte invalidation, and the raw physical-range invalidation.
+- Extended `mdec_mono_packing_test` covers a valid consumed-halfword interval plus rejection of an untagged halfword, mixed generation, and decreasing LBA.
+- Existing `cdrom_sector_fifo_test` continues to cover delayed notification, FIFO continuation/refill, and tag invalidation after snapshot restore.
+- Linux workflow [51805876053](https://github.com/metastigma-translations/EsVb/actions/runs/51805876053): PASS — exact pinned revision, overlay+FMV application, runtime configuration, production-linked regression build, selected CTest suite, and standalone `psx-runtime` link.
+- Windows workflow [51805875971](https://github.com/metastigma-translations/EsVb/actions/runs/51805875971): PASS — exact FMV patch application and Media Foundation H.264/AAC provider compile/link under UCRT64.
+
+### Still open
+
+This closes source provenance through the completed colour MDEC decode; it does **not** yet create `FMVHD003 index.bin`. Next, connect the published `MDECDecodeSourceRange` to an explicit opt-in recorder, define safe frame/range boundaries and abort conditions, then validate emitted intervals against real game streams. Full EsVb product relink, in-game MP4/AAC playback, A/V sync, and pause/skip/end lifecycle remain separate validation gates. Do not infer source LBAs from wall-clock time or a later CD-ROM cursor.

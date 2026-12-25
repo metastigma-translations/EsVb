@@ -11829,3 +11829,18 @@ Latest verified code head: `7ff5d3f3e21b6ce9190e0daeb277231b3124fdc3`. PR #6 rem
 - Next implementation: opt-in RAM sidecar tags for DMA3 destination words; invalidate them on all subsequent RAM writes, including the raw-writer inventory; read tags as DMA0 passes words to MDEC; aggregate only tags for halfwords consumed by a completed colour decode. Existing fast paths must remain unchanged while provenance capture is disabled.
 - MDEC `decode_input_pos` counts consumed 16-bit input words. Store a tag alongside each MDEC input halfword, and accept a source range only when every consumed tag is present, all share one stream generation, and LBA ordering is non-decreasing. Mixed/unknown data, save-state restore, or other writers must invalidate rather than guess.
 - Automatic `FMVHD003` writing is still OPEN. No in-game playback or A/V sync claim is made. Do not add a converter; user supplies MP4 files.
+
+
+# Active handoff — 2026-12-25: CD→DMA3→RAM→DMA0→MDEC provenance complete
+
+Latest verified code checkpoint: `a552219614632e95337a707f7704a98550299ddb`. PR #6 is still draft against `main`. `main` and the accepted `64_POOLFIX` baseline were not changed.
+
+- RAM provenance is opt-in and host-only: per 4-byte slot it stores source LBA, the full 64-bit stream generation, and validity. The arrays are allocated only when capture is enabled and are not serialized.
+- Word/halfword/byte CPU writes and the inventoried raw bulk writers invalidate overlapping tags. The cosim raw-writer hook is installed idempotently after the exact pinned write, while retaining the overlay notifier.
+- DMA3 carries the exact CD FIFO LBA/generation into the destination RAM word. DMA0 reads those tags in both synchronous/asynchronous paths and passes them to MDEC; the existing fast contiguous path is unchanged when capture is disabled.
+- MDEC stores source identity beside each accepted halfword. At colour decode completion it aggregates only `decode_input_pos` consumed halfwords. Any unknown tag, generation change, decreasing LBA, snapshot-restored input, allocation failure, or partial decode rejects provenance.
+- Regression coverage: `psx_ram_runtime_map_test`, `mdec_mono_packing_test`, and `cdrom_sector_fifo_test`.
+- Linux CI [51805876053](https://github.com/metastigma-translations/EsVb/actions/runs/51805876053) PASS: patch application, runtime configure/build, production-linked regressions, CTest and standalone `psx-runtime` link.
+- Windows CI [51805875971](https://github.com/metastigma-translations/EsVb/actions/runs/51805875971) PASS: FMV patch application and Media Foundation provider compile/link.
+
+Next: add an explicit opt-in `FMVHD003` writer consuming the published colour-decode interval, with fail-closed range handling and real-stream validation. No index writer or in-game playback claim is made yet; full product relink, A/V sync, and pause/skip/end remain open.
