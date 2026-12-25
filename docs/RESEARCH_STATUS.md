@@ -7573,3 +7573,30 @@ The Windows run `51785520281` successfully applied this expanded patch and passe
 The follow-up installer change moves test registration out of the external-FMV unified diff. The FMV patch now changes only five reviewed upstream files. `apply_external_fmv_patch.py` inserts the CMake target idempotently after the unique existing `gpu_fmv_hd_test` timeout anchor; it refuses to edit when the anchor is absent/ambiguous or when a partial target definition already exists. Unit tests cover successful insertion, repeat application, and refusal on a missing anchor. The Linux workflow now has a closed CTest regex and one runtime link/artifact-upload pair.
 
 Current code head whose workflows are being checked: `851e6f7a2dc133a67fcfdc8c8c076b0fe6987b75`. Do not call this head green until both latest jobs finish. The automatic `FMVHD003` index recorder, full Windows EsVb product relink, and actual in-game MP4/AAC playback remain open.
+
+
+## 2026-12-25 — Verified XA cadence and colour-only MDEC timeline
+
+### Final CI checkpoint
+
+Code head: `cda38bc588e9a3a44a8d1b993725bf72e5c4dc3d` on `feature/external-fmv-mp4`, PR #6 (draft).
+
+- Linux run `51787715305`: PASS. Confirmed pinned PSXRecomp revision, applied overlay-validation and external-FMV patches through CMake, configured the complete pinned runtime, built the regression targets, passed CTest (9/9), and linked the standalone `psx-runtime`.
+- Windows run `51787715366`: PASS. Reapplied the external-FMV patch and compiled/linked the Media Foundation H.264/AAC provider under UCRT64.
+- CTest explicitly passed `gpu_fmv_hd_test`, `xa_external_audio_cadence_test`, and `mdec_mono_packing_test`, plus the six existing selected runtime regressions.
+- The earlier Linux compile failure on `b61cdca` was an undeclared `mdec_get_color_decode_count()` in `main.cpp`; the final patch adds the direct `mdec.h` include and was verified by the successful full runtime link.
+- The duplicate standalone runtime link/artifact-upload steps were removed; the current workflow contains one of each.
+
+### Implemented controller and MDEC corrections
+
+1. AAC sector replacement preserves `xa_stream_active` and the current `file/channel/coding` identity, while resetting only the stale ADPCM predictor histories. This prevents an external AAC sector from accidentally turning off the active XA streaming cadence.
+2. The controller-level `xa_external_audio_cadence_test` fixture sends a matching XA sector through the real `cdrom.c` delivery path and a stub external AAC provider. It verifies one provider call, exactly 4704 stereo PCM frames delivered to `spu_cd_audio_push()`, and retained XA stream state/identity.
+3. Added `mdec_get_color_decode_count()` alongside the existing all-decodes counter. It advances only in the colour-output MDEC branch, after the 4/8-bit luma-only texture path has returned. The FMV presenter uses this colour-only serial; the general `mdec_get_decode_count()` remains unchanged for unrelated logic such as auto-skip.
+4. `mdec_mono_packing_test` now verifies that 4/8-bit luma-only decodes do not advance the colour serial and a valid 24-bit colour decode advances it once.
+5. The external-FMV installer inserts the XA test target idempotently after the unique `gpu_fmv_hd_test` CMake anchor. This avoids overlapping the overlay-validation patch's `runtime/CMakeLists.txt` edit. The installer rejects a missing/ambiguous anchor or a partial target block.
+
+### Verification boundary and next implementation
+
+The Linux and Windows CI results verify patch application, Linux runtime regression/link and Windows provider compile/link. They do **not** verify a complete Windows EsVb product executable, actual Media Foundation playback in the game window, real XA/AAC synchronisation, skip/pause/EOF transitions, or the automatic `FMVHD003 index.bin` recorder.
+
+Next: carry exact sector `LBA + stream_generation` from the CD sector-ring slot into BFRD FIFO, preserve provenance for each word written by CD DMA3 into guest RAM, then look it up as DMA0 feeds MDEC. Aggregate provenance for each completed colour decode and expose a real XA EOF/stop boundary. CPU writes, untagged bytes, RAM wrap, mixed generations, seeks/rewinds or out-of-order LBAs must invalidate/abort capture rather than produce an approximate index. Only then add opt-in `FMVHD003` writing and validate it against actual game streams.

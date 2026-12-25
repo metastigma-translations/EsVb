@@ -116,3 +116,16 @@ The automatic index work is now traced through the actual transfer pipeline: CD 
 AAC substitution now retains the active XA stream and its file/channel/coding identity while clearing incompatible ADPCM predictor history. A synthetic controller-level fixture exercises the real `cdrom.c` path and asserts the replacement yields 4704 stereo PCM frames for a matching XA audio sector. Its test target is registered idempotently by the FMV patch installer after a unique existing runtime CMake anchor, avoiding an overlapping `runtime/CMakeLists.txt` hunk in the external patch. The Linux CTest regex and duplicate link/artifact steps were also corrected. Latest head for CI is `851e6f7a2dc133a67fcfdc8c8c076b0fe6987b75`; both jobs must finish before declaring it verified.
 
 This does not close automatic FMVHD003 recording, the full Windows EsVb relink, or in-game MP4/AAC verification.
+
+
+## 2026-12-25 — XA cadence and colour-only MDEC serial: CI green
+
+At feature branch code head `cda38bc588e9a3a44a8d1b993725bf72e5c4dc3d`, both required workflows passed: Linux run `51787715305` (pinned patch application, full runtime configuration, regression build, CTest 9/9, standalone `psx-runtime` link) and Windows run `51787715366` (UCRT64 Media Foundation provider compile/link).
+
+The AAC replacement branch now retains the active XA stream and its file/channel/coding identity while clearing only incompatible predictor history. A controller-level fixture verifies matching provider selection, 4704 stereo PCM frames per XA sector, and retained stream state.
+
+The FMV presenter now consumes a separate colour-only MDEC serial. The existing generic decode serial remains unchanged for other logic. The MDEC regression confirms luma-only 4/8-bit texture decodes do not advance this serial, while a valid 24-bit colour decode advances it once.
+
+**Next P0:** exact source provenance for automatic `FMVHD003` indexing. Add per-sector LBA and stream-generation metadata to the CD ring/FIFO, tag each CD DMA3 destination RAM word, look up those tags while DMA0 feeds MDEC, and attach input provenance to each completed colour decode. Include CPU/non-CD write invalidation, wraparound, source-profile handling, seeks/rewind and XA EOF/stop. Ambiguous or incomplete provenance must abort capture. Then implement the opt-in index writer and validate against real game streams.
+
+CI success does not equal product validation: full Windows EsVb executable relink, in-game MP4/AAC playback, real A/V sync, and pause/skip/end behavior remain open. Keep PR #6 draft; preserve `main` and the accepted `64_POOLFIX` baseline.

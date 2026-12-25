@@ -11786,3 +11786,18 @@ Implement LBA + stream-generation propagation from FIFO word → RAM address pro
 - Latest Linux and Windows workflows for `851e6f7` are running; do not claim pass until complete.
 - Still open: exact sector-to-MDEC input provenance for reliable automatic FMVHD003 capture, Windows EsVb product relink, and real in-game A/V playback.
 - Never touch `main` or the accepted `64_POOLFIX` baseline.
+
+
+# Active handoff — 2026-12-25: XA and MDEC milestones verified
+
+Current feature branch head at the start of this documentation update: `cda38bc588e9a3a44a8d1b993725bf72e5c4dc3d`. PR #6 remains draft against `main`.
+
+- Linux workflow run `51787715305`: PASS — exact pinned revision, both patches applied through CMake, full runtime configure, regression target build, CTest 9/9, standalone `psx-runtime` link.
+- Windows workflow run `51787715366`: PASS — UCRT64 Media Foundation provider compile/link.
+- XA fix: external AAC substitution keeps `xa_stream_active` plus file/channel/coding identity; only stale ADPCM predictor history is cleared. `xa_external_audio_cadence_test` checks the real controller delivery path, 4704 stereo PCM frames, and retained stream state.
+- MDEC fix: FMV presenter now receives `mdec_get_color_decode_count()`. The general `mdec_get_decode_count()` remains intact. The mono-packing test proves luma-only 4/8-bit decode does not advance the colour serial; one 24-bit decode advances it once. Direct `mdec.h` include in `main.cpp` is part of the final verified patch.
+- Test CMake registration is inserted by the FMV installer after a unique anchor rather than by a second CMake diff. The workflow now has one runtime link step and one log-upload step.
+
+Next: instrument CD sector FIFO provenance (`LBA + stream_generation`) → CD DMA3 guest RAM word tags → MDEC DMA0 consumption; collect the first/covered sectors for each colour decode and close on XA EOF/stop. Invalidate on non-CD writes/untracked input and abort uncertain/out-of-order/mixed-generation captures. Then add a guarded automatic `FMVHD003` writer.
+
+Still OPEN: complete Windows EsVb product relink, real MP4/AAC presentation in game, A/V sync and pause/skip/end lifecycle, real-disc index validation. Do not claim the MP4 player is playable in-game until these are tested. Do not touch `main` or accepted `64_POOLFIX`.
