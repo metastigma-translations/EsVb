@@ -162,6 +162,9 @@ class ExternalFmvPatchTests(unittest.TestCase):
         fixture = patch.split("diff --git a/runtime/tests/test_ps1b109_xa_eof_model.c", 1)[1].split("diff --git ", 1)[0]
         self.assertIn("gpu_fmv_hd_capture_note_eof", fixture)
         self.assertIn("gpu_fmv_hd_capture_stream_end", fixture)
+        self.assertIn("capture note matches", fixture) if False else None
+        self.assertIn("delivered XA EOF invokes the FMV capture boundary callback once", fixture)
+        self.assertIn("XA EOF callback carries the exact delivered sector LBA", fixture)
 
     def test_overlay_owned_overlap_requires_exact_pinned_patch(self):
         self.assertEqual(

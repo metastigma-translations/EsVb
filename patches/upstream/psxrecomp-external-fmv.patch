@@ -576,7 +576,7 @@ diff --git a/runtime/tests/test_gpu_fmv_hd.cpp b/runtime/tests/test_gpu_fmv_hd.c
 diff --git a/runtime/tests/test_ps1b109_xa_eof_model.c b/runtime/tests/test_ps1b109_xa_eof_model.c
 --- a/runtime/tests/test_ps1b109_xa_eof_model.c
 +++ b/runtime/tests/test_ps1b109_xa_eof_model.c
-@@ -11,13 +11,27 @@
+@@ -11,13 +11,32 @@
  uint32_t debug_guest_ra(void) { return 0; }
  static int failures;
  static uint8_t sector_file = 0x01, sector_channel = 0x13, sector_submode = 0xE4;
@@ -590,8 +590,13 @@ diff --git a/runtime/tests/test_ps1b109_xa_eof_model.c b/runtime/tests/test_ps1b
 +    memset(pcm, 0, frames * 2u * sizeof(*pcm));
 +    return 1;
 +}
++static int capture_note_calls;
++static uint64_t capture_note_generation;
++static int32_t capture_note_lba;
 +void gpu_fmv_hd_capture_note_eof(uint64_t generation, int32_t end_lba) {
-+    (void)generation; (void)end_lba;
++    ++capture_note_calls;
++    capture_note_generation = generation;
++    capture_note_lba = end_lba;
 +}
 +void gpu_fmv_hd_capture_stream_end(uint64_t generation) { (void)generation; }
  void psx_irq_raise(uint32_t a, uint32_t b) { (void)b; i_stat |= 1u << a; }
@@ -640,11 +645,39 @@ diff --git a/runtime/tests/test_ps1b109_xa_eof_model.c b/runtime/tests/test_ps1b
  int main(void) {
      deliver("", 0xC8, 0x13);
      CHECK(xa_data_end_pending == 1, "default: EOF sector on the filter raises data end");
-@@ -85,6 +114,7 @@
+@@ -85,6 +114,35 @@
      CHECK(xa_data_end_pending == 0, "octoshock: off-filter EOF sector raises nothing");
      deliver("default", 0xC8, 0x11);
      CHECK(xa_data_end_pending == 0, "default: off-filter EOF sector raises nothing");
 +    external_audio_replacement_keeps_stream_active();
++static void eof_delivery_reports_exact_source_lba(void) {
++    set_model("PSX_CD_XA_EOF_MODEL", "");
++    cdrom_init("synthetic");
++    psx_cycle_count = 0;
++    s_nymashock_drive = 0;
++    mode_reg = 0xC8;
++    filter_file = 0x01;
++    filter_channel = 0x13;
++    sector_file = 0x01;
++    sector_channel = 0x13;
++    sector_coding = 0x04;
++    sector_submode = 0xE4;
++    reading = 1;
++    const int absolute = 54252 + 150;
++    read_min = absolute / 4500;
++    read_sec = absolute / 75 % 60;
++    read_sect = absolute % 75;
++    capture_note_calls = 0;
++    const uint64_t expected_generation = cdrom_get_stream_generation();
++    (void)deliver_read_sector_with_raw(NULL, 0);
++    CHECK(capture_note_calls == 1,
++          "delivered XA EOF invokes the FMV capture boundary callback once");
++    CHECK(capture_note_generation == expected_generation,
++          "XA EOF callback carries the active CD stream generation");
++    CHECK(capture_note_lba == 54252 && last_sector_lba == 54252,
++          "XA EOF callback carries the exact delivered sector LBA");
++}
++    eof_delivery_reports_exact_source_lba();
      printf("failures=%d\n", failures);
      return failures ? 1 : 0;
  }
