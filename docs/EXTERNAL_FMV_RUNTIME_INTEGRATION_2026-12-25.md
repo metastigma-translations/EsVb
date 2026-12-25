@@ -71,3 +71,9 @@ The Windows runtime looks under the executable directory's fmv_hd folder unless 
 - Linux runtime CI is extended to build/run gpu_fmv_hd_test, including mapping of first/last AAC sectors, rejection of video-sector offsets, wrong XA channels and out-of-range LBAs.
 - A separate Windows UCRT64 compile/link workflow checks the Media Foundation provider against Windows SDK-compatible MinGW headers/import libraries.
 - Not yet verified at this checkpoint: actual Windows Media Foundation decode on the target system, full EsVb Windows product relink after the patch, playback/sync on the three real streams, and original scene labels. The feature must remain on its own branch until CI and in-game tests pass.
+
+## 2026-12-25 — Sequential H.264 decode scheduling
+
+- The external MP4 presenter uses one FMV decode worker whenever at least one MP4 replacement is prepared. The provider owns a sequential Media Foundation Source Reader per clip and consumes the MDEC frame look-ahead queue in order.
+- Source Reader seeks only on first frame, a backwards request, or a forward discontinuity larger than two seconds. Normal consecutive frame requests advance by PTS without repeatedly decoding the preceding H.264 GOP.
+- Existing still-image-only packs retain the original six-worker parallel decoder.
