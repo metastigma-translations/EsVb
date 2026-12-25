@@ -145,7 +145,8 @@ class ExternalFmvPatchTests(unittest.TestCase):
         patch = (ROOT / "patches/upstream/psxrecomp-external-fmv.patch").read_text(encoding="utf-8")
         gpu = patch.split("diff --git a/runtime/src/gpu_fmv_hd.c", 1)[1].split("diff --git ", 1)[0]
         self.assertIn("PSX_FMV_HD_CAPTURE_DIR", gpu)
-        self.assertIn("source->decode_serial != s_capture.last_decode_serial + 1u", gpu)
+        self.assertIn("source->decode_serial!=s_capture.last_decode_serial+1u", gpu)
+        self.assertIn("source->first_lba<=s_capture.last_frame_lba", gpu)
         self.assertIn("gpu_fmv_hd_capture_note_eof", gpu)
         self.assertIn("FMVHD003", gpu)
         main = patch.split("diff --git a/runtime/src/main.cpp", 1)[1].split("diff --git ", 1)[0]

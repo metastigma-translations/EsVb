@@ -427,7 +427,8 @@ diff --git a/runtime/src/gpu_fmv_hd.c b/runtime/src/gpu_fmv_hd.c
 diff --git a/runtime/tests/test_gpu_fmv_hd.cpp b/runtime/tests/test_gpu_fmv_hd.cpp
 --- a/runtime/tests/test_gpu_fmv_hd.cpp
 +++ b/runtime/tests/test_gpu_fmv_hd.cpp
-@@ -27,7 +27,31 @@
+@@ -26,9 +26,33 @@
+ }
  static void check(bool ok,const char *why) {
      if(!ok){std::cerr<<why<<'\n';++failures;}
  }
@@ -459,7 +460,9 @@ diff --git a/runtime/tests/test_gpu_fmv_hd.cpp b/runtime/tests/test_gpu_fmv_hd.c
      namespace fs=std::filesystem;
      const auto root=fs::temp_directory_path()/fs::path("psx-fmv-safety-"+
          std::to_string(std::chrono::steady_clock::now().time_since_epoch().count()));
-@@ -146,8 +170,84 @@
+     fs::create_directories(root/"movie/frames");
+@@ -145,8 +169,83 @@
+     check(lookup() && output.rgba[0]==0,"CD seek generation restarts the same movie frame");
      gpu_fmv_hd_reset_tracking();
      check(lookup() && output.rgba[0]==0,"movie end/skip clears held frame identity");
      gpu_fmv_hd_shutdown();
@@ -489,8 +492,7 @@ diff --git a/runtime/tests/test_gpu_fmv_hd.cpp b/runtime/tests/test_gpu_fmv_hd.c
 +    check(!gpu_fmv_hd_decode_external_audio_sector(116,1,1,1,sector_pcm,4704),
 +          "LBA outside the movie range is never replaced by AAC");
 +    gpu_fmv_hd_shutdown();
-+
-+    const auto capture_ok_dir=root/"capture-ok"; fs::create_directories(capture_ok_dir);
++const auto capture_ok_dir=root/"capture-ok"; fs::create_directories(capture_ok_dir);
 +#ifdef _WIN32
 +    _putenv_s("PSX_FMV_HD_CAPTURE_DIR",capture_ok_dir.string().c_str());
 +#else
@@ -540,11 +542,11 @@ diff --git a/runtime/tests/test_gpu_fmv_hd.cpp b/runtime/tests/test_gpu_fmv_hd.c
 +#endif
 +
      fs::remove_all(root);
--    if(!failures)std::cout<<"PASS FMV bounds, lifecycle and guest timeline\n";
 +    if(!failures)std::cout<<"PASS FMV bounds, lifecycle, guest timeline and external audio sectors\n";
+-    if(!failures)std::cout<<"PASS FMV bounds, lifecycle and guest timeline\n";
      return failures?1:0;
  }
- 
+
 diff --git a/runtime/tests/test_ps1b109_xa_eof_model.c b/runtime/tests/test_ps1b109_xa_eof_model.c
 --- a/runtime/tests/test_ps1b109_xa_eof_model.c
 +++ b/runtime/tests/test_ps1b109_xa_eof_model.c
@@ -894,38 +896,41 @@ diff --git a/runtime/include/mdec.h b/runtime/include/mdec.h
 diff --git a/runtime/src/main.cpp b/runtime/src/main.cpp
 --- a/runtime/src/main.cpp
 +++ b/runtime/src/main.cpp
-@@ -33,3 +33,5 @@
- #include "psx_interpreter.h"
+@@ -33,2 +33,4 @@
  #include "cdrom.h"
 +#include "gpu_fmv_hd.h"
 +#include "mdec.h"
  #include "turbo_loads_gate.h"
-@@ -11762,5 +11764,21 @@
-     if (game_view_applied) {
-         src_w = (int)gv_w * active_scale;
-         src_h = (int)gv_h * active_scale;
-     }
-+    if (depth24_frame) {
-+        MDECDecodeSourceRange decoded_source = { -1, -1, 0, 0, 0 };
-+        const int source_available = mdec_get_last_color_decode_source(&decoded_source);
-+        FmvHdCaptureSource capture = {};
-+        capture.epoch = s_fmv_timeline_epoch;
-+        capture.stream_generation = cdrom_get_stream_generation();
-+        capture.stream_lba = cdrom_get_stream_start_lba();
-+        capture.delivered_lba = cdrom_get_delivered_lba();
-+        capture.first_lba = decoded_source.first_lba;
-+        capture.last_lba = decoded_source.last_lba;
-+        capture.decode_serial = mdec_get_color_decode_count();
-+        capture.consumed_halfwords = decoded_source.consumed_halfwords;
-+        capture.source_valid = (uint8_t)(source_available &&
-+            decoded_source.stream_generation == capture.stream_generation);
-+        gpu_fmv_hd_capture_native_frame(sdl_pixel_buf, src_w, src_h, &capture);
-+    }
-     if (g_gl_active) {
-@@ -11786,2 +11804,2 @@
+@@ -11783,9 +11783,27 @@
+                             pin_43 ? 1 : 0, 0 /* full width */,
+                             psx_cycle_count, s_frame_count, s_fmv_timeline_epoch,
+                             cdrom_get_stream_generation(), cdrom_get_stream_start_lba(),
                              cdrom_get_delivered_lba(),
-+                            mdec_get_color_decode_count());
++                            ([&]() {
++                                if (depth24_frame) {
++                                    MDECDecodeSourceRange decoded_source = { -1, -1, 0, 0, 0 };
++                                    const int source_available = mdec_get_last_color_decode_source(&decoded_source);
++                                    FmvHdCaptureSource capture = {};
++                                    capture.epoch = s_fmv_timeline_epoch;
++                                    capture.stream_generation = cdrom_get_stream_generation();
++                                    capture.stream_lba = cdrom_get_stream_start_lba();
++                                    capture.delivered_lba = cdrom_get_delivered_lba();
++                                    capture.first_lba = decoded_source.first_lba;
++                                    capture.last_lba = decoded_source.last_lba;
++                                    capture.decode_serial = mdec_get_color_decode_count();
++                                    capture.consumed_halfwords = decoded_source.consumed_halfwords;
++                                    capture.source_valid = (uint8_t)(source_available &&
++                                        decoded_source.stream_generation == capture.stream_generation);
++                                    gpu_fmv_hd_capture_native_frame(sdl_pixel_buf, src_w, src_h, &capture);
++                                }
++                                return mdec_get_color_decode_count();
++                            }()));
 -                            mdec_get_decode_count());
+         netplay_note_present();
+     } else {
+     if ((!sdl_renderer || !sdl_texture) && ensure_sw_sdl_present() != 0)
+         return ep;
+
 diff --git a/runtime/tests/test_mdec_mono_packing.c b/runtime/tests/test_mdec_mono_packing.c
 --- a/runtime/tests/test_mdec_mono_packing.c
 +++ b/runtime/tests/test_mdec_mono_packing.c
