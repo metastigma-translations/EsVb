@@ -289,3 +289,8 @@ The pinned-runtime patch now calls `gpu_fmv_hd_capture_abort()` immediately afte
 The immediately preceding recorder checkpoint `2a3ef2bd289f40dd04a6331236b8110dde5077af` passed Linux run [51836068739](https://github.com/metastigma-translations/EsVb/actions/runs/51836068739) (patch application, production-linked regression build/CTest, standalone runtime link) and Windows run [51836068888](https://github.com/metastigma-translations/EsVb/actions/runs/51836068888) (external patch application and Media Foundation provider compile/link). Those runs predate this epoch-abort refinement.
 
 Current code checkpoint: `c74eeed077d6ad5c1121efd438ff329f9820ce84`. New validation is pending: Linux [51836544353](https://github.com/metastigma-translations/EsVb/actions/runs/51836544353), Windows [51836544391](https://github.com/metastigma-translations/EsVb/actions/runs/51836544391). Do not carry the earlier PASS label forward until these exact-head workflows complete.
+
+
+### Recorder output format
+
+The recorder writes only the source-signature/LBA index, not video or audio media. Each completed capture is emitted in the selected capture directory as `FMVHD003_<SetLoc-start-LBA>_<16-hex-digit-stream-generation>.index.bin`. It deliberately refuses to overwrite an existing target; use a fresh capture directory for each run. To use a captured index as a replacement pack, place/copy it in that pack directory as `index.bin` next to the user's `movie.mp4` (the pack directory must also be listed by the existing FMV pack list). This step does not convert or modify the MP4.
