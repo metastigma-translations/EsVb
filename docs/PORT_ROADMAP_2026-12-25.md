@@ -104,3 +104,8 @@ PR #6 (`feature/external-fmv-mp4`) now contains the in-process Windows Media Fou
 - `cdrom_get_delivered_lba()` is the latest sector buffered into the CD path; this does not prove which sectors have been consumed by the DMA feeding MDEC.
 
 Next: follow CD BFRD/data FIFO → DMA3 → RAM → MDEC input DMA and establish exact compressed-input sector provenance for each completed colour decode. Expose a colour-only serial and a real XA EOF/stream-stop boundary. Generate FMVHD003 only from validated monotonic per-frame LBA ranges; reject/abort ambiguous captures. Preserve user-supplied MP4 workflow, existing fallback, `main`, and `64_POOLFIX`.
+
+
+## 2026-12-25 — Exact source provenance for FMVHD003 capture
+
+The automatic index work is now traced through the actual transfer pipeline: CD sector slot/FIFO → CD-ROM DMA3 (word-by-word RAM writes) → MDEC DMA0 (RAM reads) → MDEC colour decode completion. Current code does not carry LBA metadata through these transfers; its CD DMA log stamps SetLoc, which is not exact provenance. A single DMA3 may cross FIFO refills. The implementation must therefore tag the originating LBA and stream generation per sector/word, preserve those tags at the destination RAM addresses, and accumulate them as DMA0 feeds MDEC. Add a colour-only decode serial and explicit XA EOF/stop boundary. Capture must reject untagged/mixed/out-of-order input and leave normal runtime timing untouched when disabled.

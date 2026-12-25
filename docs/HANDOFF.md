@@ -11765,3 +11765,14 @@ Current branch: `feature/external-fmv-mp4`; PR #6 is still draft. The last verif
 - Still open: full Windows EsVb product relink, actual MF decode and A/V sync in game, event IDs/start-stop-skip identity, and automatic index recording.
 
 Detailed evidence and source references are in `docs/EXTERNAL_FMV_RUNTIME_INTEGRATION_2026-12-25.md`.
+
+
+# Active handoff — 2026-12-25: exact CD-to-MDEC provenance
+
+The next implementation point is now narrowed to the transfer chain in pinned PSXRecomp b55dd44151ba76cc5c2d8ba8ee32cec34e527300:
+
+- CD ring slot → s_data_fifo → cdrom_dma_read_internal() (currently no LBA returned with a word).
+- DMA3 calls cdrom_dma_read() per word and writes RAM; one DMA3 operation can span FIFO refills. finish_async_cdrom_transfer() logs SetLoc LBA, not actual per-word sector provenance.
+- DMA0 reads the tagged RAM source address and feeds MDEC. execute_decode() is the deterministic colour-decode completion point.
+
+Implement LBA + stream-generation propagation from FIFO word → RAM address provenance → MDEC input words → completed colour decode. Add colour-only decode ordinal and explicit EOF boundary. Preserve the non-capture fast path. Abort ambiguous frames; do not synthesize an approximate FMVHD003 map. Details and open edge cases are in docs/EXTERNAL_FMV_RUNTIME_INTEGRATION_2026-12-25.md.

@@ -114,3 +114,34 @@ Only after those links are proven should an opt-in capture mode emit an FMVHD003
 - Automatic capture of a trustworthy FMVHD003 index: OPEN; do not claim this feature exists yet.
 - Real-stream A/V sync, skip/stop/end transitions: OPEN.
 
+
+
+## 2026-12-25 — CD DMA → MDEC source provenance trace
+
+Pinned source: RetroPortingToolKit/psxrecomp revision b55dd44151ba76cc5c2d8ba8ee32cec34e527300.
+
+### Confirmed transfer chain
+
+- runtime/src/cdrom.c: CdSectorBuf currently stores only sector bytes, size and pos; it has no LBA field. load_data_fifo() copies the announced sector slot into s_data_fifo. cdrom_dma_read_internal() consumes up to four bytes from this FIFO per word but does not expose the FIFO sector's LBA to the caller.
+- runtime/src/dma.c: asynchronous CD-ROM DMA channel 3 calls cdrom_dma_read() for each word and writes the returned word to guest RAM at the current MADR. A single channel-3 transfer can continue while the CD FIFO refills, so provenance must be carried per word / sector span, not sampled once at DMA start.
+- finish_async_cdrom_transfer() currently associates its diagnostic CD DMA log entry with cdrom_get_setloc_lba(). This is the SetLoc command stamp, not proof of the actual FIFO sector consumed by every word in that DMA operation.
+- The MDEC input path is DMA channel 0: advance_mdec_channel(0) reads words from guest RAM and feeds mdec_dma_write_words() for contiguous addresses (or mdec_dma_write_word() for other address patterns). The RAM address is therefore available at the point where the MDEC receives each word.
+- runtime/src/mdec.c: execute_decode() is triggered when the MDEC input command has received its expected data. Its colour path is the output_depth >= 2 branch; the luma-only 4/8-bit branch returns early. This gives a deterministic place to finalize the source-LBA provenance for one colour decode.
+
+### Consequence / implementation design
+
+A correct capture implementation can attach the real sector LBA to the bytes as they move:
+1. Store an LBA (and stream-generation identity) in each CD sector-ring slot and copy it into the active data FIFO.
+2. Add an opt-in per-word provenance read alongside cdrom_dma_read(); the channel-3 writer tags the destination RAM range with that word's originating LBA/generation. Preserve the existing fast path when capture is disabled.
+3. On MDEC DMA0, look up the source RAM address tags as words are fed into MDEC. Accumulate provenance for the current MDEC input command; on a completed colour decode, publish its first/covered source LBA and generation. Do not assign an index entry if bytes are missing tags, mixed across incompatible stream generations, or violate expected ordering.
+4. Keep a separate colour-decode ordinal (incremented only in the colour branch), because the existing generic decode count includes luma texture decodes.
+5. Expose the CD XA EOF/stop boundary and its LBA to close the capture range explicitly.
+
+The exact implementation details (RAM tag granularity, safe handling of CPU copies, RAM wrap, multiple MDEC DMA bursts and save/rewind restore) remain OPEN and must be tested. If any compressed bytes reach MDEC through CPU stores or an untracked path, the recorder must mark the frame unmapped rather than guess.
+
+### Capture acceptance conditions
+
+- Every captured colour frame has a verified ordered source-LBA mapping from the actual compressed input bytes.
+- Captured frame LBAs are strictly increasing and compatible with the FMVHD003 inclusive SetLoc range / per-frame interval lookup.
+- EOF/stop closes the exact stream range; pause/seek/rollback or missing provenance aborts or starts a new capture epoch explicitly.
+- No capture mode changes guest CD/MDEC timing or controller behaviour when disabled.
