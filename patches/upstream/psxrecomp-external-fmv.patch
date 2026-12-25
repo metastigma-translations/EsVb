@@ -551,3 +551,11 @@ diff --git a/runtime/tests/test_mdec_mono_packing.c b/runtime/tests/test_mdec_mo
      puts("PASS: monochrome packing, padding, signed rounding and colour drain");
      return 0;
  }
+
+diff --git a/runtime/src/main.cpp b/runtime/src/main.cpp
+--- a/runtime/src/main.cpp
++++ b/runtime/src/main.cpp
+@@ -33,2 +33,3 @@
+ #include "cdrom.h"
++#include "mdec.h"
+ #include "turbo_loads_gate.h"

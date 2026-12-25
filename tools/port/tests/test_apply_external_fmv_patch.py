@@ -78,6 +78,7 @@ class ExternalFmvPatchTests(unittest.TestCase):
     def test_presenter_uses_colour_only_decode_serial(self):
         patch = (ROOT / "patches/upstream/psxrecomp-external-fmv.patch").read_text(encoding="utf-8")
         self.assertIn("mdec_get_color_decode_count", patch)
+        self.assertIn('#include "mdec.h"', patch)
         self.assertIn("g_mdec_color_decode_count++", patch)
         self.assertIn("luma-only 4/8-bit decodes", patch)
 
