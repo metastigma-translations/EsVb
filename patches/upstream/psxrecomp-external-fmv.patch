@@ -1663,7 +1663,7 @@ diff --git a/runtime/src/memory.c b/runtime/src/memory.c
  }
  
  /* ---- Dirty-page tracking for install-at-runtime code (CLAUDE.md Rule 18) ----
-@@ -1514,8 +1601,9 @@
+@@ -1514,8 +1601,11 @@
  
  void memory_init(const char* bios_path) {
      psx_ram_apply_size_request();
@@ -1671,11 +1671,13 @@ diff --git a/runtime/src/memory.c b/runtime/src/memory.c
 -    psx_icache_attach_ram(ram, RAM_LIVE);
 +    memset(ram, 0, sizeof(ram));
 +    psx_fmv_provenance_clear();
++    const char *fmv_capture_dir = getenv("PSX_FMV_HD_CAPTURE_DIR");
++    (void)psx_fmv_provenance_capture_set_enabled(fmv_capture_dir && fmv_capture_dir[0]);
 +    psx_icache_attach_ram(ram, RAM_LIVE);
      memset(s_low_ram_old, 0, sizeof(s_low_ram_old));
      s_low_ram_at_entry_valid = 0;
      memset(scratchpad, 0, sizeof(scratchpad));
-@@ -2417,8 +2505,9 @@
+@@ -2417,8 +2507,9 @@
          card_data_writes_check(phys, val, 4);
          dirty_ram_mark_kernel_write(phys);
          text_guard_note_write(phys, val, 4);
@@ -1687,7 +1689,7 @@ diff --git a/runtime/src/memory.c b/runtime/src/memory.c
          { extern void cosim_note_ram_write(uint32_t,uint32_t); cosim_note_ram_write(phys, 4); }
  #endif
          pgxp_untracked_store(phys);
-@@ -2554,8 +2643,9 @@
+@@ -2554,8 +2645,9 @@
          card_data_writes_check(phys, (uint32_t)val, 2);
          dirty_ram_mark_kernel_write(phys);
          text_guard_note_write(phys, (uint32_t)val, 2);
@@ -1699,7 +1701,7 @@ diff --git a/runtime/src/memory.c b/runtime/src/memory.c
          { extern void cosim_note_ram_write(uint32_t,uint32_t); cosim_note_ram_write(phys, 2); }
  #endif
          pgxp_untracked_store(phys);
-@@ -3050,8 +3140,9 @@
+@@ -3050,8 +3142,9 @@
          card_data_writes_check(phys, (uint32_t)val, 1);
          dirty_ram_mark_kernel_write(phys);
          text_guard_note_write(phys, (uint32_t)val, 1);
