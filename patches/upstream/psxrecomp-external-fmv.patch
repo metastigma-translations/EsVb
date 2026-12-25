@@ -170,6 +170,36 @@ diff --git a/runtime/src/gpu_fmv_hd.c b/runtime/src/gpu_fmv_hd.c
  }
  
  static void init_once(void) {
+@@ -273,14 +325,22 @@
+     s_cond = SDL_CreateCond();
+     if (!s_mutex || !s_cond) { gpu_fmv_hd_shutdown(); s_init = 1; return; }
+     for (int i = 0; i < FMV_RING; ++i) { s_ring[i].movie = -1; s_ring[i].frame = -1; }
+-    for (int i = 0; i < FMV_WORKERS; ++i) {
+-#ifdef PSX_FMV_HD_TESTING
+-        s_workers[i] = fmv_hd_test_start_thread(worker, NULL);
+-#else
+-        s_workers[i] = SDL_CreateThread(worker, "psx-fmv-hd", NULL);
+-#endif
+-        if (!s_workers[i]) { gpu_fmv_hd_shutdown(); s_init = 1; return; }
+-    }
++    /* The MP4 provider owns one sequential H.264 Source Reader per clip.
++     * Keep one decode worker when external video is present; parallel random
++     * seeks would repeatedly decode the same GOP and starve presentation.
++     * Still-image-only packs retain the original worker parallelism. */
++    int has_external_video = 0;
++    for (int i = 0; i < s_nmovies; ++i)
++        if (s_movies[i].external_video) { has_external_video = 1; break; }
++    const int worker_count = has_external_video ? 1 : FMV_WORKERS;
++    for (int i = 0; i < worker_count; ++i) {
++#ifdef PSX_FMV_HD_TESTING
++        s_workers[i] = fmv_hd_test_start_thread(worker, NULL);
++#else
++        s_workers[i] = SDL_CreateThread(worker, "psx-fmv-hd", NULL);
++#endif
++        if (!s_workers[i]) { gpu_fmv_hd_shutdown(); s_init = 1; return; }
++    }
+     s_enabled = 1;
+ }
 @@ -283,8 +335,77 @@
      }
      s_enabled = 1;
@@ -260,37 +290,6 @@ diff --git a/runtime/src/gpu_fmv_hd.c b/runtime/src/gpu_fmv_hd.c
          free(s_movies[i].frame_lbas);
      }
      memset(s_ring, 0, sizeof s_ring);
-@@ -273,14 +273,22 @@
-     s_cond = SDL_CreateCond();
-     if (!s_mutex || !s_cond) { gpu_fmv_hd_shutdown(); s_init = 1; return; }
-     for (int i = 0; i < FMV_RING; ++i) { s_ring[i].movie = -1; s_ring[i].frame = -1; }
--    for (int i = 0; i < FMV_WORKERS; ++i) {
--#ifdef PSX_FMV_HD_TESTING
--        s_workers[i] = fmv_hd_test_start_thread(worker, NULL);
--#else
--        s_workers[i] = SDL_CreateThread(worker, "psx-fmv-hd", NULL);
--#endif
--        if (!s_workers[i]) { gpu_fmv_hd_shutdown(); s_init = 1; return; }
--    }
-+    /* The MP4 provider owns one sequential H.264 Source Reader per clip.
-+     * Keep one decode worker when external video is present; parallel random
-+     * seeks would repeatedly decode the same GOP and starve presentation.
-+     * Still-image-only packs retain the original worker parallelism. */
-+    int has_external_video = 0;
-+    for (int i = 0; i < s_nmovies; ++i)
-+        if (s_movies[i].external_video) { has_external_video = 1; break; }
-+    const int worker_count = has_external_video ? 1 : FMV_WORKERS;
-+    for (int i = 0; i < worker_count; ++i) {
-+#ifdef PSX_FMV_HD_TESTING
-+        s_workers[i] = fmv_hd_test_start_thread(worker, NULL);
-+#else
-+        s_workers[i] = SDL_CreateThread(worker, "psx-fmv-hd", NULL);
-+#endif
-+        if (!s_workers[i]) { gpu_fmv_hd_shutdown(); s_init = 1; return; }
-+    }
-     s_enabled = 1;
- }
- 
 diff --git a/runtime/src/cdrom.c b/runtime/src/cdrom.c
 --- a/runtime/src/cdrom.c
 +++ b/runtime/src/cdrom.c
