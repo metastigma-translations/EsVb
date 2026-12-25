@@ -11758,3 +11758,16 @@ A direct indexed byte check confirms command start `0x22D` / absolute decoded pa
 - Final repackaged artifact: run `50851669282` PASS; artifact `17459112787`; SHA-256 `f0705f572b2c04bfc2a077be24c88494310cf9398db9010b039ddc6246ca80e2`. Archive: 60 files, two root BATs only, no game binaries; included technical note records the 80 regression and decision to stop at72.
 - The user previously tested 72 without a visible graphics break, but noted the difference from 64 was subtle. Test 72 through the scene where 80 failed and into the following scene; do not claim exhaustive graphics safety until that delayed-failure path is exercised.
 - `main` remains unchanged on user-confirmed 64 commit `0435e4d405da5ae61e887e1eae366ef68666226a`. Do not promote 72 to main unless explicitly instructed.
+
+
+## 2026-12-25 — Combined Resource0 + Resource120 72-slot test
+
+- Current task: create one test build with **Resource0 story renderer = 72** and **Resource120 battle renderer first child ring = 72**. Work branch: `test/resource0-resource120-72`, forked from the isolated `test/resource0-72-poolfix` state. Do not modify `main`; it remains the user-confirmed 64 baseline.
+- Resource0: preserve six 72-slot ring instructions and pools `289/289/145`.
+- Resource120 battle path: the code that allocates its ring resides in Resource1 overlay ID1, not in the Resource120 text payload. Target scenario is Resource120 Scenario0, text block2, event record0. Patch only Resource1 payload offset `0x26A30` from `0x24040046` (70) to `0x24040048` (72). Keep the second ring at `+0x26AD0` exactly 70. Guard allocator calls at `+0x26A5C` and `+0x26AE4` (`0x0C007FA2`).
+- Resulting Event120 ranges are first `[0,72)`, second `[72,142)`, total142 below the 160-entry glyph source and 288-record draw pool.
+- New Resource120 patcher and tests are prepared locally. Its focused suite passes 9/9. Full original-EPICA patch/pack/selftest/unpack test passed: 702 resources, 73 external LZSS checks and 192 inner-LZSS decodes; only Resource0 (11 bytes) and Resource1 (1 byte) differ from retail. Resource120 text data remains unchanged.
+- Repacked original-container test SHA-256: `f6d41340001f90dd89c934a87743d8fbd4f8e6a197f1e5921fb9903e0bdc81b8`.
+- Engineering note: `docs/RESOURCE0_RESOURCE120_DUAL_72_TEST_2026-12-25.md`.
+- Next: add the Resource120 patcher/test into Git, wire it into the existing two-BAT build after the Resource0 patch and before pack, verify both after re-unpack, update build report, package workflow, run Windows+Ubuntu EPICA tests and package CI, download/audit final artifact.
+- Runtime gate: both renderers need in-game testing. For Resource120, run the battle message through the known 70-slot overwrite case and the next scene; also test Resource0 story scenes for the delayed failure previously observed at capacity80.
