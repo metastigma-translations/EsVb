@@ -1163,8 +1163,7 @@ diff --git a/runtime/src/text_xlate.cpp b/runtime/src/text_xlate.cpp
 diff --git a/runtime/src/cosim_state.c b/runtime/src/cosim_state.c
 --- a/runtime/src/cosim_state.c
 +++ b/runtime/src/cosim_state.c
-@@ -160,9 +160,10 @@
- 
+@@ -161,8 +161,9 @@
      /* apply pending gate-4 injection to live state */
      if (s_inj_ram_phys >= 0 && (uint32_t)s_inj_ram_phys < RAM_SIZE) {
          psx_overlay_ram_write_notify((uint32_t)s_inj_ram_phys, 1u);
