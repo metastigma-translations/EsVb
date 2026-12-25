@@ -896,3 +896,435 @@ diff --git a/runtime/tests/test_cdrom_sector_fifo.c b/runtime/tests/test_cdrom_s
      disc_select_scope_tokens();
      puts("PASS: CD FIFO latching, pending IRQ, DMA continuation, and state compatibility");
      return 0;
+diff --git a/runtime/include/psx_memory.h b/runtime/include/psx_memory.h
+--- a/runtime/include/psx_memory.h
++++ b/runtime/include/psx_memory.h
+@@ -52,7 +52,22 @@
+  * 0x1F801000..0x1F80103C, RAM_SIZE (0x1F801060) and CACHE_CTRL (0xFFFE0130),
+  * in that order. */
+ #define PSX_MEMORY_CONTROL_WORDS 18u
+-void memory_control_get(uint32_t out[PSX_MEMORY_CONTROL_WORDS]);
++void memory_control_get(uint32_t out[PSX_MEMORY_CONTROL_WORDS]);
++
++/* Host-only CD-sector provenance sidecar. It is opt-in and never enters the
++ * guest RAM image or savestate wire format. DMA3 tags words after a successful
++ * CD transfer; every later RAM writer invalidates the overlapping word tag. */
++int  psx_fmv_provenance_capture_set_enabled(int enabled);
++int  psx_fmv_provenance_capture_enabled(void);
++void psx_fmv_provenance_clear(void);
++/* Physical RAM backing offset, not a KUSEG/KSEG virtual address. */
++void psx_fmv_provenance_invalidate_physical_range(uint32_t phys, uint32_t bytes);
++/* Address uses the same PSX address mapping as DMA. Invalid LBA/generation
++ * clears the tag; valid tags require lba >= 0 and generation != 0. */
++void psx_fmv_provenance_mark_cdrom_word(uint32_t address, int32_t lba,
++                                        uint64_t generation);
++int  psx_fmv_provenance_get_word(uint32_t address, int32_t *lba,
++                                 uint64_t *generation);
+ void memory_control_set(const uint32_t in[PSX_MEMORY_CONTROL_WORDS]);
+ /* Legacy replay observation only: guest RAM is never substituted or cleared. */
+ void memory_note_game_entry(void);
+
+diff --git a/runtime/src/memory.c b/runtime/src/memory.c
+--- a/runtime/src/memory.c
++++ b/runtime/src/memory.c
+@@ -47,8 +47,94 @@
+ static int rp_mod_journal(uint8_t *base, uint32_t page_base, uint32_t off,
+                           uint32_t width);
+ 
+-static uint8_t ram[RAM_SIZE];
+-static uint8_t scratchpad[SCRATCHPAD_SIZE];
++static uint8_t ram[RAM_SIZE];
++/* CD provenance is host-only state. Allocate it only in explicit capture mode. */
++#define PSX_FMV_TAG_WORDS (RAM_SIZE / 4u)
++static int32_t *s_fmv_tag_lba;
++static uint64_t *s_fmv_tag_generation;
++static uint8_t *s_fmv_tag_valid;
++static int s_fmv_capture_enabled;
++
++static int fmv_tag_word_index(uint32_t address, uint32_t *word_index) {
++    uint32_t offset;
++    if (!psx_ram_resolve(address, 4u, &offset) || (offset & 3u)) return 0;
++    if (word_index) *word_index = offset >> 2;
++    return 1;
++}
++
++void psx_fmv_provenance_clear(void) {
++    if (s_fmv_tag_valid)
++        memset(s_fmv_tag_valid, 0, PSX_FMV_TAG_WORDS);
++}
++
++int psx_fmv_provenance_capture_set_enabled(int enabled) {
++    if (!enabled) {
++        s_fmv_capture_enabled = 0;
++        psx_fmv_provenance_clear();
++        return 1;
++    }
++    if (!s_fmv_tag_lba || !s_fmv_tag_generation || !s_fmv_tag_valid) {
++        int32_t *lba = (int32_t *)calloc(PSX_FMV_TAG_WORDS, sizeof(*lba));
++        uint64_t *generation = (uint64_t *)calloc(PSX_FMV_TAG_WORDS,
++                                                   sizeof(*generation));
++        uint8_t *valid = (uint8_t *)calloc(PSX_FMV_TAG_WORDS, sizeof(*valid));
++        if (!lba || !generation || !valid) {
++            free(lba);
++            free(generation);
++            free(valid);
++            s_fmv_capture_enabled = 0;
++            return 0;
++        }
++        free(s_fmv_tag_lba);
++        free(s_fmv_tag_generation);
++        free(s_fmv_tag_valid);
++        s_fmv_tag_lba = lba;
++        s_fmv_tag_generation = generation;
++        s_fmv_tag_valid = valid;
++    }
++    psx_fmv_provenance_clear();
++    s_fmv_capture_enabled = 1;
++    return 1;
++}
++
++int psx_fmv_provenance_capture_enabled(void) {
++    return s_fmv_capture_enabled;
++}
++
++void psx_fmv_provenance_invalidate_physical_range(uint32_t phys,
++                                                   uint32_t bytes) {
++    if (!s_fmv_capture_enabled || !s_fmv_tag_valid || bytes == 0u ||
++        phys >= RAM_SIZE) return;
++    if (bytes > RAM_SIZE - phys) bytes = RAM_SIZE - phys;
++    uint32_t first = phys >> 2;
++    uint32_t last = (phys + bytes - 1u) >> 2;
++    memset(s_fmv_tag_valid + first, 0, (size_t)(last - first + 1u));
++}
++
++void psx_fmv_provenance_mark_cdrom_word(uint32_t address, int32_t lba,
++                                        uint64_t generation) {
++    uint32_t index;
++    if (!s_fmv_capture_enabled || !s_fmv_tag_valid) return;
++    if (!fmv_tag_word_index(address, &index)) return;
++    s_fmv_tag_valid[index] = 0;
++    if (lba < 0 || generation == 0u) return;
++    s_fmv_tag_lba[index] = lba;
++    s_fmv_tag_generation[index] = generation;
++    s_fmv_tag_valid[index] = 1;
++}
++
++int psx_fmv_provenance_get_word(uint32_t address, int32_t *lba,
++                                 uint64_t *generation) {
++    uint32_t index;
++    if (!s_fmv_capture_enabled || !s_fmv_tag_valid ||
++        !fmv_tag_word_index(address, &index) || !s_fmv_tag_valid[index])
++        return 0;
++    if (lba) *lba = s_fmv_tag_lba[index];
++    if (generation) *generation = s_fmv_tag_generation[index];
++    return 1;
++}
++
++static uint8_t scratchpad[SCRATCHPAD_SIZE];
+ static uint8_t bios_rom[BIOS_ROM_SIZE];
+ static uint8_t mod_memory[MOD_MEMORY_SIZE];
+ static uint32_t mod_memory_used;
+@@ -360,9 +446,10 @@
+ #include "psx_bios_image.h"
+ #include "kernel_patch_ranges.h"
+ 
+-void memory_clear_low_boot_scratch(void) {
+-    memset(ram, 0, 0x10u);
+-    psx_kernel_bless_note_range(0, 0x10u);
++void memory_clear_low_boot_scratch(void) {
++    memset(ram, 0, 0x10u);
++    psx_fmv_provenance_invalidate_physical_range(0u, 0x10u);
++    psx_kernel_bless_note_range(0, 0x10u);
+ static uint32_t                   s_kb_pr_n = 0;
+ static uint64_t kbless_patch_skips = 0;   /* segments skipped, TCP counter */
+ 
+@@ -1600,8 +1687,9 @@
+         return sio_read(addr);
+     }
+     /* RAM size: 0x1F801060 */
+-    memset(ram, 0, sizeof(ram));
+-    psx_icache_attach_ram(ram, RAM_LIVE);
++    memset(ram, 0, sizeof(ram));
++    psx_fmv_provenance_clear();
++    psx_icache_attach_ram(ram, RAM_LIVE);
+     }
+     /* Interrupts: 0x1F801070, 0x1F801074 */
+     if (addr == 0x1F801070u) {
+@@ -2505,8 +2593,9 @@
+             return (uint16_t)mod_memory[off] |
+                    ((uint16_t)mod_memory[off + 1u] << 8);
+     }
+-        overlay_watch_note_write(phys, 4);
+-#ifdef PSX_COSIM
++        overlay_watch_note_write(phys, 4);
++        psx_fmv_provenance_invalidate_physical_range(phys, 4u);
++#ifdef PSX_COSIM
+         uint32_t off = phys - 0x1F800000u;
+         return (uint16_t)scratchpad[off] | ((uint16_t)scratchpad[off + 1] << 8);
+     }
+@@ -2643,8 +2732,9 @@
+         return bios_rom[phys - 0x1FC00000u];
+     }
+     unmapped_fatal(addr, phys, "READ");
+-        overlay_watch_note_write(phys, 2);
+-#ifdef PSX_COSIM
++        overlay_watch_note_write(phys, 2);
++        psx_fmv_provenance_invalidate_physical_range(phys, 2u);
++#ifdef PSX_COSIM
+ 
+ /* ---- CPU guest-side data loads: faithful R3000A load-delay pipeline interlock ----
+  * The R3000A has no usable D-cache (it is repurposed as the 1 KB scratchpad), so a
+@@ -3140,-30 +3230,6 @@
+ undefined
+ undefined
+ undefined
+-        overlay_watch_note_write(phys, 1);
+-#ifdef PSX_COSIM
++        overlay_watch_note_write(phys, 1);
++        psx_fmv_provenance_invalidate_physical_range(phys, 1u);
++#ifdef PSX_COSIM
+
+diff --git a/runtime/src/boot_state.c b/runtime/src/boot_state.c
+--- a/runtime/src/boot_state.c
++++ b/runtime/src/boot_state.c
+@@ -862,8 +862,9 @@
+         return dirty_ram_checkpoint_read(p, len);
+     case BS_SEC_RAM:
+         if (len != memory_get_ram_bytes()) return 0;
+-        memcpy(memory_get_ram_ptr(), p, memory_get_ram_bytes());
+-        {
++        memcpy(memory_get_ram_ptr(), p, memory_get_ram_bytes());
++        psx_fmv_provenance_clear(); /* Restored RAM has no trusted CD DMA history. */
++        {
+             extern void psx_kernel_bless_note_range(uint32_t phys, uint32_t l);
+             psx_kernel_bless_note_range(0, memory_get_ram_bytes());
+         }
+
+diff --git a/runtime/src/render_pass.c b/runtime/src/render_pass.c
+--- a/runtime/src/render_pass.c
++++ b/runtime/src/render_pass.c
+@@ -705,8 +705,9 @@
+     interrupts_set_cycles_since_vblank(s_ck.csv);
+     i_stat = s_ck.i_stat;
+     i_mask = s_ck.i_mask;
+-    memcpy(memory_get_ram_ptr(), s_ram_copy, s_ck.ram_bytes);
+-    {
++    memcpy(memory_get_ram_ptr(), s_ram_copy, s_ck.ram_bytes);
++    psx_fmv_provenance_invalidate_physical_range(0u, s_ck.ram_bytes);
++    {
+         extern void psx_kernel_bless_note_range(uint32_t phys, uint32_t len);
+         psx_kernel_bless_note_range(0, s_ck.ram_bytes);
+     }
+
+diff --git a/runtime/src/overlay_loader.c b/runtime/src/overlay_loader.c
+--- a/runtime/src/overlay_loader.c
++++ b/runtime/src/overlay_loader.c
+@@ -4992,8 +4992,9 @@
+     memcpy(s_spadI, spad, SHADOW_SPAD_SIZE);
+ 
+     *cpu = cpu0;
+-    memcpy(ram,  s_ram0,  SHADOW_RAM_SIZE);
+-    psx_kernel_bless_note_range(0u, SHADOW_RAM_SIZE);   /* raw RAM write */
++    memcpy(ram,  s_ram0,  SHADOW_RAM_SIZE);
++    psx_fmv_provenance_invalidate_physical_range(0u, SHADOW_RAM_SIZE);
++    psx_kernel_bless_note_range(0u, SHADOW_RAM_SIZE);   /* raw RAM write */
+     memcpy(spad, s_spad0, SHADOW_SPAD_SIZE);
+     uint32_t stop_ra = cpu->gpr[31];   /* entry $ra = the function's return point */
+     /* Arm the own-interior native route for the NATIVE pass only (see
+@@ -5101,8 +5102,9 @@
+      * spurious in-progress unwind wedges the guest). */
+     *cpu = cpuI;
+     memcpy(ram,  s_ramI,  SHADOW_RAM_SIZE);
+-    memcpy(ram,  s_ramI,  SHADOW_RAM_SIZE);
+-    psx_kernel_bless_note_range(0u, SHADOW_RAM_SIZE);   /* raw RAM write */
++    memcpy(ram,  s_ramI,  SHADOW_RAM_SIZE);
++    psx_fmv_provenance_invalidate_physical_range(0u, SHADOW_RAM_SIZE);
++    psx_kernel_bless_note_range(0u, SHADOW_RAM_SIZE);   /* raw RAM write */
+     g_psx_call_bail = 0;
+     s_native_exec  = sv;
+     s_suppress_irq = saved_supp;
+
+diff --git a/runtime/src/text_xlate.cpp b/runtime/src/text_xlate.cpp
+--- a/runtime/src/text_xlate.cpp
++++ b/runtime/src/text_xlate.cpp
+@@ -54,7 +54,7 @@
+ }
+ inline void gwb(uint8_t* ram, uint32_t va, uint8_t v) {
+     uint32_t pa;
+-    if (ram_fold(va, &pa)) { ram[pa] = v; psx_kernel_bless_note_range(pa, 1u); }
++    if (ram_fold(va, &pa)) { ram[pa] = v; psx_fmv_provenance_invalidate_physical_range(pa, 1u); psx_kernel_bless_note_range(pa, 1u); }
+ }
+ inline bool va_in_ram(uint32_t va) { uint32_t pa; return ram_fold(va, &pa); }
+ // Bless a just-written patch region into the text-image guard (see the extern
+
+diff --git a/runtime/src/cosim_state.c b/runtime/src/cosim_state.c
+--- a/runtime/src/cosim_state.c
++++ b/runtime/src/cosim_state.c
+@@ -159,8 +159,9 @@
+ 
+     /* apply pending gate-4 injection to live state */
+     if (s_inj_ram_phys >= 0 && (uint32_t)s_inj_ram_phys < RAM_SIZE) {
+-        ram[s_inj_ram_phys] ^= s_inj_ram_xor; cosim_note_ram_write((uint32_t)s_inj_ram_phys, 1);
+-        psx_kernel_bless_note_range((uint32_t)s_inj_ram_phys, 1u);   /* raw RAM write */
++        ram[s_inj_ram_phys] ^= s_inj_ram_xor; cosim_note_ram_write((uint32_t)s_inj_ram_phys, 1);
++        psx_fmv_provenance_invalidate_physical_range((uint32_t)s_inj_ram_phys, 1u);
++        psx_kernel_bless_note_range((uint32_t)s_inj_ram_phys, 1u);   /* raw RAM write */
+         s_inj_ram_phys = -1;
+     }
+     if (s_inj_reg >= 0 && cpu) {
+
+diff --git a/runtime/tests/test_psx_ram_runtime_map.c b/runtime/tests/test_psx_ram_runtime_map.c
+--- a/runtime/tests/test_psx_ram_runtime_map.c
++++ b/runtime/tests/test_psx_ram_runtime_map.c
+@@ -195,7 +195,63 @@
+ }
+ 
+ /* ---- 4. savestates ---------------------------------------------------- */
+-static void fill_cpu(CPUState *cpu, uint32_t salt) {
++static void check_fmv_source_tags(int expanded) {
++    int32_t lba = -1;
++    uint64_t generation = 0;
++    check(psx_fmv_provenance_capture_set_enabled(1),
++          "CD provenance sidecar allocates only on opt-in");
++    if (!psx_fmv_provenance_capture_enabled()) return;
++    psx_fmv_provenance_clear();
++    psx_fmv_provenance_mark_cdrom_word(0x80001000u, 100, 7u);
++    check(psx_fmv_provenance_get_word(0x00001000u, &lba, &generation) &&
++              lba == 100 && generation == 7u,
++          "CD source tag is visible through KUSEG alias");
++    psx_fmv_provenance_mark_cdrom_word(0x80001000u, 101, 7u);
++    psx_write_half(0x80001002u, 0x1234u);
++    check(!psx_fmv_provenance_get_word(0x80001000u, &lba, &generation),
++          "halfword CPU write invalidates overlapping CD word");
++    psx_fmv_provenance_mark_cdrom_word(0x80001000u, 102, 7u);
++    psx_write_byte(0x80001003u, 0x56u);
++    check(!psx_fmv_provenance_get_word(0x80001000u, &lba, &generation),
++          "byte CPU write invalidates overlapping CD word");
++    psx_fmv_provenance_mark_cdrom_word(0x80001000u, 103, 7u);
++    psx_fmv_provenance_mark_cdrom_word(0x80001004u, 104, 7u);
++    psx_write_half(0x80001000u, 0xABCDu);
++    check(!psx_fmv_provenance_get_word(0x80001000u, &lba, &generation),
++          "overlapping halfword write clears source tag");
++    check(psx_fmv_provenance_get_word(0x80001004u, &lba, &generation) &&
++              lba == 104 && generation == 7u,
++          "neighbouring CD tag survives a non-overlapping write");
++    psx_fmv_provenance_mark_cdrom_word(0x80001000u, 105, 7u);
++    psx_write_word(0x80001000u, 0xCAFEBABEu);
++    check(!psx_fmv_provenance_get_word(0x80001000u, &lba, &generation),
++          "word CPU write invalidates CD source tag");
++    psx_fmv_provenance_mark_cdrom_word(0x80601000u, 106, 7u);
++    if (expanded) {
++        check(psx_fmv_provenance_get_word(0x80601000u, &lba, &generation) &&
++                  lba == 106 && !psx_fmv_provenance_get_word(0x80001000u, NULL, NULL),
++              "8 MiB source tag stays in the unique high bank");
++    } else {
++        check(psx_fmv_provenance_get_word(0x80001000u, &lba, &generation) &&
++                  lba == 106,
++              "retail source tag folds through the 2 MiB mirror");
++    }
++    psx_fmv_provenance_mark_cdrom_word(0x80002000u, 107, 7u);
++    psx_fmv_provenance_invalidate_physical_range(0x2000u, 1u);
++    check(!psx_fmv_provenance_get_word(0x80002000u, &lba, &generation),
++          "raw byte-range invalidation clears a whole tagged word");
++    psx_fmv_provenance_clear();
++    check(!psx_fmv_provenance_get_word(0x80601000u, &lba, &generation),
++          "savestate-style clear invalidates all sidecar tags");
++    check(psx_fmv_provenance_capture_set_enabled(0) &&
++              !psx_fmv_provenance_capture_enabled(),
++          "provenance capture can be disabled cleanly");
++    psx_fmv_provenance_mark_cdrom_word(0x80001000u, 108, 7u);
++    check(!psx_fmv_provenance_get_word(0x80001000u, &lba, &generation),
++          "disabled capture never records tags");
++}
++
++static void fill_cpu(CPUState *cpu, uint32_t salt) {
+     memset(cpu, 0, sizeof *cpu);
+     for (int i = 0; i < 32; i++) cpu->gpr[i] = 0x1000u * (uint32_t)i + salt;
+     cpu->pc = 0x80010000u + salt;
+@@ -379,-45 +435,6 @@
+ undefined
+ undefined
+ undefined
+-        check_dma(expanded);
+-    }
++        check_dma(expanded);
++        check_fmv_source_tags(expanded);
++    }
+
+diff --git a/runtime/tests/test_raw_ram_writers.py b/runtime/tests/test_raw_ram_writers.py
+--- a/runtime/tests/test_raw_ram_writers.py
++++ b/runtime/tests/test_raw_ram_writers.py
+@@ -33,19 +33,19 @@
+ #   note  : psx_kernel_bless_note_range( on the line or within 6 lines after
+ #   reset : psx_kernel_bless_reset_for_boot( within 20 lines after
+ WRITERS = [
+-    ("memory.c", "ram[phys]     = (uint8_t)(val);", "hook", "psx_write_word / psx_write_half"),
+-    ("memory.c", "ram[phys + 1] = (uint8_t)(val >> 8);", "hook", "psx_write_word / psx_write_half"),
+-    ("memory.c", "ram[phys + 2] = (uint8_t)(val >> 16);", "hook", "psx_write_word"),
+-    ("memory.c", "ram[phys + 3] = (uint8_t)(val >> 24);", "hook", "psx_write_word"),
+-    ("memory.c", "ram[phys] = val;", "hook", "psx_write_byte"),
+-    ("memory.c", "memset(ram, 0, sizeof(ram));", "reset", "memory_init"),
+-    ("boot_state.c", "memcpy(memory_get_ram_ptr(), p, memory_get_ram_bytes());", "note", "state restore"),
+-    ("memory.c", "memset(ram, 0, 0x10u);", "note", "explicit boot scratch clear"),
+-    ("render_pass.c", "memcpy(memory_get_ram_ptr(), s_ram_copy, s_ck.ram_bytes);", "note", "render-pass checkpoint restore"),
+-    ("overlay_loader.c", "memcpy(ram,  s_ram0,  SHADOW_RAM_SIZE);", "note", "shadow diff: rewind to the entry state"),
+-    ("overlay_loader.c", "memcpy(ram,  s_ramI,  SHADOW_RAM_SIZE);", "note", "shadow diff: restore the interpreter result"),
+-    ("text_xlate.cpp", "ram[pa] = v;", "note", "translation patches (gwb)"),
+-    ("cosim_state.c", "ram[s_inj_ram_phys] ^= s_inj_ram_xor;", "note", "cosim gate-4 injection"),
++    ("memory.c", "ram[phys]     = (uint8_t)(val);", "hook", "psx_write_word / psx_write_half"),
++    ("memory.c", "ram[phys + 1] = (uint8_t)(val >> 8);", "hook", "psx_write_word / psx_write_half"),
++    ("memory.c", "ram[phys + 2] = (uint8_t)(val >> 16);", "hook", "psx_write_word"),
++    ("memory.c", "ram[phys + 3] = (uint8_t)(val >> 24);", "hook", "psx_write_word"),
++    ("memory.c", "ram[phys] = val;", "hook", "psx_write_byte"),
++    ("memory.c", "memset(ram, 0, sizeof(ram));", "reset", "memory_init"),
++    ("boot_state.c", "memcpy(memory_get_ram_ptr(), p, memory_get_ram_bytes());", "restore", "state restore"),
++    ("memory.c", "memset(ram, 0, 0x10u);", "note", "explicit boot scratch clear"),
++    ("render_pass.c", "memcpy(memory_get_ram_ptr(), s_ram_copy, s_ck.ram_bytes);", "restore", "render-pass checkpoint restore"),
++    ("overlay_loader.c", "memcpy(ram,  s_ram0,  SHADOW_RAM_SIZE);", "restore", "shadow diff: rewind to the entry state"),
++    ("overlay_loader.c", "memcpy(ram,  s_ramI,  SHADOW_RAM_SIZE);", "restore", "shadow diff: restore the interpreter result"),
++    ("text_xlate.cpp", "ram[pa] = v;", "note", "translation patches (gwb)"),
++    ("cosim_state.c", "ram[s_inj_ram_phys] ^= s_inj_ram_xor;", "note", "cosim gate-4 injection"),
+ ]
+ 
+ BIND = re.compile(r"(\w+)\s*=\s*(?:\([^)]*\)\s*)?(?:memory_get_ram_ptr\s*\(\s*\)|g_psx_ram\b)")
+@@ -75,14 +75,26 @@
+     return hits, lines
+ 
+ 
+-def rule_holds(rule, lines, number):
+-    if rule == "hook":
+-        return any("dirty_ram_mark_kernel_write(phys)" in l for l in lines[max(0, number - 12):number])
+-    if rule == "note":
+-        return any("psx_kernel_bless_note_range(" in l for l in lines[number:number + 7])
+-    if rule == "reset":
+-        return any("psx_kernel_bless_reset_for_boot(" in l for l in lines[number:number + 21])
+-    raise ValueError(rule)
++def rule_holds(rule, lines, number):
++    if rule == "hook":
++        before = lines[max(0, number - 12):number]
++        return (any("dirty_ram_mark_kernel_write(phys)" in l for l in before) and
++                any("psx_fmv_provenance_invalidate_physical_range(" in l for l in before))
++    if rule == "note":
++        after = lines[number:number + 7]
++        return (any("psx_kernel_bless_note_range(" in l for l in after) and
++                any("psx_fmv_provenance_invalidate_physical_range(" in l for l in after))
++    if rule == "restore":
++        after = lines[number:number + 7]
++        return (any("psx_kernel_bless_note_range(" in l for l in after) and
++                any(("psx_fmv_provenance_clear(" in l or
++                     "psx_fmv_provenance_invalidate_physical_range(" in l)
++                    for l in after))
++    if rule == "reset":
++        after = lines[number:number + 21]
++        return (any("psx_kernel_bless_reset_for_boot(" in l for l in after) and
++                any("psx_fmv_provenance_clear(" in l for l in after))
++    raise ValueError(rule)
+ 
+ 
+ def main():
+@@ -141,-2 +153,4 @@
+ undefined
+ undefined
+ undefined
+-    print("PASS: every raw guest-RAM writer notifies the kernel-bless table")
++    print("PASS: every raw guest-RAM writer invalidates CD provenance and notifies kernel-bless")

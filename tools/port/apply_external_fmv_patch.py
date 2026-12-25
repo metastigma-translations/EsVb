@@ -20,6 +20,15 @@ ALLOWED_PATHS = {
     "runtime/src/mdec.c",
     "runtime/include/cdrom.h",
     "runtime/tests/test_cdrom_sector_fifo.c",
+    "runtime/include/psx_memory.h",
+    "runtime/src/memory.c",
+    "runtime/src/boot_state.c",
+    "runtime/src/render_pass.c",
+    "runtime/src/overlay_loader.c",
+    "runtime/src/text_xlate.cpp",
+    "runtime/src/cosim_state.c",
+    "runtime/tests/test_psx_ram_runtime_map.c",
+    "runtime/tests/test_raw_ram_writers.py",
 }
 
 
