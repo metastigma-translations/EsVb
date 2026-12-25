@@ -193,3 +193,19 @@ At code checkpoint `a70b4d8ae9419bbd5890be0c8991cbda79a5e8a7` on draft PR #6, th
 2. Finish Windows UCRT64 and Media Foundation provider compile/link.
 3. Run the three real FMV streams; verify SetLoc generation handoff, final old-stream FIFO/RAM drain, scanout/decode serial agreement, DMA0/DMA1/DMA3 + MDEC idle, and final FMVHD003 write.
 4. Only after all above pass, update status to complete and consider PR readiness. Keep PR #6 draft and leave `main` / accepted `64_POOLFIX` unchanged until then.
+
+
+## 2026-12-25 — full cross-platform build checkpoint (PASS)
+
+Validated code checkpoint: `a70b4d8ae9419bbd5890be0c8991cbda79a5e8a7`. The current branch tip after the preceding documentation-only commit was `4904e6539ed5a31b2dd5ee47a5d5a869bd9e9cf5`; this update records the completed CI results without changing the tested runtime code.
+
+Completed GitHub Actions results:
+- Linux runtime validation run `51844673622`: success. Patch-applicator tests: 20 passed. Overlay and external FMV patch application: success. CMake configuration: success. Production-linked regression build: success. Runtime CTest: `100% tests passed out of 10`. Standalone `PSXRecomp` executable link: success.
+- Windows Media Foundation run `51844673610`: success. External FMV patch application, MSYS2 UCRT64 setup, and Media Foundation provider compile/link all succeeded.
+- Both jobs verified PSXRecomp pin `b55dd44151ba76cc5c2d8ba8ee32cec34e527300`.
+
+**What this closes:** the previous CD DMA hunk/application blocker, cross-platform patch application, Linux runtime build/test/link, and Windows MF provider compile/link.
+
+**What remains open:** run the three real FMV streams end-to-end. Validate SetLoc stream-generation handoff; old-generation FIFO/ring and RAM provenance drain; MDEC decode/scanout serial agreement; DMA0/DMA1/DMA3 and MDEC idle before finalization; and the actual final `FMVHD003` index write. CI green is not evidence that automatic capture/indexing has completed in gameplay.
+
+PR #6 remains draft against `main`. Do not merge until the real-stream validation is recorded. `main` and the accepted `64_POOLFIX` baseline remain untouched.
