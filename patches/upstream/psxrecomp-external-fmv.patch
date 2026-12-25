@@ -287,7 +287,7 @@ diff --git a/runtime/src/gpu_fmv_hd.c b/runtime/src/gpu_fmv_hd.c
          free(s_movies[i].sigs);
          free(s_movies[i].frame_lbas);
      }
-@@ -336,6 +486,136 @@
+@@ -336,6 +486,141 @@
      }
  }
  
@@ -298,7 +298,12 @@ diff --git a/runtime/src/gpu_fmv_hd.c b/runtime/src/gpu_fmv_hd.c
 +    s_capture.last_frame_lba = -1;
 +    s_capture.last_consumed_lba = -1;
 +}
-+void gpu_fmv_hd_capture_abort(void) { capture_clear(); }
++void gpu_fmv_hd_capture_abort(void) {
++    capture_clear();
++    s_capture_pending_eof = 0;
++    s_capture_pending_generation = 0;
++    s_capture_pending_end_lba = -1;
++}
 +
 +static void capture_fail(void) {
 +    free(s_capture.frames);
@@ -389,7 +394,7 @@ diff --git a/runtime/src/gpu_fmv_hd.c b/runtime/src/gpu_fmv_hd.c
 +    const int changed=s_capture.state&&(s_capture.epoch!=source->epoch||
 +       s_capture.stream_generation!=source->stream_generation||s_capture.stream_lba!=source->stream_lba||
 +       strcmp(s_capture.directory,dir)!=0);
-+    if(changed)gpu_fmv_hd_capture_abort();
++    if(changed)capture_clear(); /* preserve an EOF already tagged for the incoming generation */
 +    if(!s_capture.state){
 +        s_capture.state=3;s_capture.epoch=source->epoch;s_capture.stream_generation=source->stream_generation;
 +        s_capture.stream_lba=source->stream_lba;s_capture.width=src_w;s_capture.height=src_h;
@@ -461,7 +466,7 @@ diff --git a/runtime/tests/test_gpu_fmv_hd.cpp b/runtime/tests/test_gpu_fmv_hd.c
      const auto root=fs::temp_directory_path()/fs::path("psx-fmv-safety-"+
          std::to_string(std::chrono::steady_clock::now().time_since_epoch().count()));
      fs::create_directories(root/"movie/frames");
-@@ -145,8 +169,109 @@
+@@ -145,8 +169,139 @@
      check(lookup() && output.rgba[0]==0,"CD seek generation restarts the same movie frame");
      gpu_fmv_hd_reset_tracking();
      check(lookup() && output.rgba[0]==0,"movie end/skip clears held frame identity");
@@ -561,6 +566,36 @@ diff --git a/runtime/tests/test_gpu_fmv_hd.cpp b/runtime/tests/test_gpu_fmv_hd.c
 +    gpu_fmv_hd_capture_stream_end(0x88u);
 +    check(fs::directory_iterator(capture_no_eof_dir)==fs::directory_iterator(),
 +          "stream without XA EOF never writes an FMVHD003 index");
++    const auto capture_generation_dir=root/"capture-generation-transition";
++    fs::create_directories(capture_generation_dir);
++#ifdef _WIN32
++    _putenv_s("PSX_FMV_HD_CAPTURE_DIR",capture_generation_dir.string().c_str());
++#else
++    setenv("PSX_FMV_HD_CAPTURE_DIR",capture_generation_dir.string().c_str(),1);
++#endif
++    capture_frame(70,500,506,507,0xAAu); /* old stream still owns a held native frame */
++    gpu_fmv_hd_capture_note_eof(0xBBu,523); /* incoming stream ended before its first MDEC scanout */
++    capture_frame(71,600,606,607,0xBBu);
++    capture_frame(72,608,614,615,0xBBu);
++    gpu_fmv_hd_capture_stream_end(0xBBu);
++    check(fs::exists(capture_generation_dir/"FMVHD003_100_00000000000000bb.index.bin"),
++          "pending EOF for new generation survives an old-stream identity change");
++
++    const auto capture_abort_dir=root/"capture-explicit-abort";
++    fs::create_directories(capture_abort_dir);
++#ifdef _WIN32
++    _putenv_s("PSX_FMV_HD_CAPTURE_DIR",capture_abort_dir.string().c_str());
++#else
++    setenv("PSX_FMV_HD_CAPTURE_DIR",capture_abort_dir.string().c_str(),1);
++#endif
++    gpu_fmv_hd_capture_note_eof(0x99u,923);
++    gpu_fmv_hd_capture_abort();
++    capture_frame(80,900,906,907,0x99u);
++    capture_frame(81,908,914,915,0x99u);
++    gpu_fmv_hd_capture_stream_end(0x99u);
++    check(fs::directory_iterator(capture_abort_dir)==fs::directory_iterator(),
++          "explicit capture abort drops pending EOF for the old stream");
++
 +#ifdef _WIN32
 +    _putenv_s("PSX_FMV_HD_CAPTURE_DIR","");
 +#else

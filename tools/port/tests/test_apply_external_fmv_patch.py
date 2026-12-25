@@ -158,11 +158,14 @@ class ExternalFmvPatchTests(unittest.TestCase):
         self.assertIn("failed capture cannot resume", capture_test)
         self.assertIn("EOF received before the first native frame", capture_test)
         self.assertIn("stream without XA EOF never writes", capture_test)
+        self.assertIn("pending EOF for new generation survives an old-stream identity change", capture_test)
+        self.assertIn("explicit capture abort drops pending EOF", capture_test)
+        self.assertIn("if(changed)capture_clear();", gpu)
+        self.assertIn("s_capture_pending_eof = 0;", gpu)
         self.assertEqual(cd.count("gpu_fmv_hd_capture_stream_end(s_stream_generation)"), 3)
         fixture = patch.split("diff --git a/runtime/tests/test_ps1b109_xa_eof_model.c", 1)[1].split("diff --git ", 1)[0]
         self.assertIn("gpu_fmv_hd_capture_note_eof", fixture)
         self.assertIn("gpu_fmv_hd_capture_stream_end", fixture)
-        self.assertIn("capture note matches", fixture) if False else None
         self.assertIn("delivered XA EOF invokes the FMV capture boundary callback once", fixture)
         self.assertIn("XA EOF callback carries the exact delivered sector LBA", fixture)
 
