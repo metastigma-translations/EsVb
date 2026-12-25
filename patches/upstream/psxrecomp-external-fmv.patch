@@ -1594,7 +1594,10 @@ diff --git a/runtime/src/cdrom.c b/runtime/src/cdrom.c
      }
      /* Per-word DMA data reads flood the CD trace ring (hundreds per sector) and
       * evict the command/IRQ/seek/play history we actually need to read the
-@@ -3855,2 +3959,5 @@
+@@ -3852,6 +3956,9 @@
+     return val;
+ }
+ 
 -uint32_t cdrom_dma_read(void) {return cdrom_dma_read_internal(0);}
 -uint32_t cdrom_dma_read_padded(void) {return cdrom_dma_read_internal(1);}
 +uint32_t cdrom_dma_read(void) {return cdrom_dma_read_internal(0, NULL, NULL);}
@@ -1602,6 +1605,7 @@ diff --git a/runtime/src/cdrom.c b/runtime/src/cdrom.c
 +uint32_t cdrom_dma_read_with_source(int *lba, uint64_t *generation) {
 +    return cdrom_dma_read_internal(0, lba, generation);
 +}
+
 @@ -3864,3 +3971,19 @@
             (RB_.pos + 4 <= RB_.size);
  }
