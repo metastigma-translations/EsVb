@@ -93,7 +93,7 @@ class ExternalFmvPatchTests(unittest.TestCase):
             if line.startswith("@@ "):
                 finish_hunk()
                 import re
-                match = re.match(r"^@@ -(\\d+)(?:,(\\d+))? \\+(\\d+)(?:,(\\d+))? @@", line)
+                match = re.match(r"^@@ -(\d+)(?:,(\d+))? \+(\d+)(?:,(\d+))? @@", line)
                 self.assertIsNotNone(match, f"malformed hunk header: {line}")
                 current = {
                     "header": line,
