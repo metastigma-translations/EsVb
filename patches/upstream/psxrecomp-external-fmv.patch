@@ -808,7 +808,7 @@ diff --git a/runtime/tests/test_gpu_fmv_hd.cpp b/runtime/tests/test_gpu_fmv_hd.c
 diff --git a/runtime/tests/test_ps1b109_xa_eof_model.c b/runtime/tests/test_ps1b109_xa_eof_model.c
 --- a/runtime/tests/test_ps1b109_xa_eof_model.c
 +++ b/runtime/tests/test_ps1b109_xa_eof_model.c
-@@ -11,13 +11,34 @@
+@@ -11,13 +11,35 @@
  uint32_t debug_guest_ra(void) { return 0; }
  static int failures;
  static uint8_t sector_file = 0x01, sector_channel = 0x13, sector_submode = 0xE4;
@@ -833,6 +833,7 @@ diff --git a/runtime/tests/test_ps1b109_xa_eof_model.c b/runtime/tests/test_ps1b
 +void gpu_fmv_hd_capture_stream_end(uint64_t generation, int32_t stream_lba) {
 +    (void)generation; (void)stream_lba;
 +}
++void gpu_fmv_hd_capture_abort(void) {}
  void psx_irq_raise(uint32_t a, uint32_t b) { (void)b; i_stat |= 1u << a; }
  void event_ring_record(uint16_t a, uint8_t b) { (void)a; (void)b; }
  void event_ring_record_aux(uint16_t a, uint8_t b, uint32_t c) { (void)a; (void)b; (void)c; }
@@ -844,7 +845,7 @@ diff --git a/runtime/tests/test_ps1b109_xa_eof_model.c b/runtime/tests/test_ps1b
  void spu_cd_audio_reset(void) {}
  int psx_netplay_active(void) { return 0; }
  int psx_netplay_cd_bisect_active(void) { return 0; }
-@@ -35,7 +56,7 @@
+@@ -35,7 +57,7 @@
      b[16] = b[20] = sector_file;
      b[17] = b[21] = sector_channel;
      b[18] = b[22] = sector_submode;
@@ -853,7 +854,7 @@ diff --git a/runtime/tests/test_ps1b109_xa_eof_model.c b/runtime/tests/test_ps1b
      return 1;
  }
  int iso_read_subq(void *p, uint32_t lba, uint8_t *b, int n, int *v) {
-@@ -71,6 +92,52 @@
+@@ -71,6 +93,52 @@
      int n = 54252 + 150;
      read_sector_at(n / 4500, n / 75 % 60, n % 75);
  }
@@ -906,7 +907,7 @@ diff --git a/runtime/tests/test_ps1b109_xa_eof_model.c b/runtime/tests/test_ps1b
  int main(void) {
      deliver("", 0xC8, 0x13);
      CHECK(xa_data_end_pending == 1, "default: EOF sector on the filter raises data end");
-@@ -85,6 +152,8 @@
+@@ -85,6 +153,8 @@
      CHECK(xa_data_end_pending == 0, "octoshock: off-filter EOF sector raises nothing");
      deliver("default", 0xC8, 0x11);
      CHECK(xa_data_end_pending == 0, "default: off-filter EOF sector raises nothing");
@@ -1522,15 +1523,16 @@ diff --git a/runtime/src/cdrom.c b/runtime/src/cdrom.c
          set_irq(CDIRQ_ACK);
 +        gpu_fmv_hd_capture_stream_end(s_stream_generation, s_setloc_lba);
          ++s_stream_generation;
-@@ -3285,6 +3373,7 @@
+@@ -3285,6 +3373,8 @@
      s_source_fifo_rd = 0;
      s_source_fifo_end = 0;
      s_source_sector_unloaded = 0;
++    gpu_fmv_hd_capture_abort();
 +    cdrom_source_provenance_reset_all();
      memset(last_sector_buffer, 0, sizeof(last_sector_buffer));
  
      /* Rematch re-calls cdrom_init; boot must see 1x until game entry again. */
-@@ -3819,17 +3908,29 @@
+@@ -3819,17 +3909,29 @@
      cdrom_advance(33868u);
  }
  
@@ -1561,7 +1563,7 @@ diff --git a/runtime/src/cdrom.c b/runtime/src/cdrom.c
      } else if ((request_reg & CDROM_REQUEST_BFRD) && rb_available() &&
          (padded || RB_.pos + 4 <= RB_.size)) {
          int count=RB_.size-RB_.pos; if(count>4)count=4;
-@@ -3836,6 +3937,8 @@
+@@ -3836,6 +3938,8 @@
          memcpy(&val, RB_.data + RB_.pos, (size_t)count);
          RB_.pos += count;
          got = 1;
@@ -1570,7 +1572,7 @@ diff --git a/runtime/src/cdrom.c b/runtime/src/cdrom.c
      }
      /* Per-word DMA data reads flood the CD trace ring (hundreds per sector) and
       * evict the command/IRQ/seek/play history we actually need to read the
-@@ -3852,8 +3955,11 @@
+@@ -3852,8 +3956,11 @@
      return val;
  }
  
@@ -1584,7 +1586,7 @@ diff --git a/runtime/src/cdrom.c b/runtime/src/cdrom.c
  
  int cdrom_dma_ready(void) {
      if (s_source_fifo_model) return source_fifo_has_data();
-@@ -4066,6 +4172,10 @@
+@@ -4066,6 +4173,10 @@
      }
      slot->pos = slot->size;
      s_data_fifo = *slot;
@@ -1595,7 +1597,7 @@ diff --git a/runtime/src/cdrom.c b/runtime/src/cdrom.c
      /* PsyQ consumes 12 header/subheader bytes before the 2048 user bytes in
       * whole-sector mode. Retain the ECC tail and BFRD latch just as that
       * transfer does; a later explicit BFRD can reload the retained sector. */
-@@ -4489,7 +4599,12 @@
+@@ -4489,7 +4600,12 @@
      /* Absolute host deadlines are not on the wire — rebuild from restored
       * relative read_delay (psx_cycle_count is resynced by the load caller). */
      cdrom_resync_deadlines_after_restore();
@@ -1627,7 +1629,7 @@ diff --git a/runtime/include/cdrom.h b/runtime/include/cdrom.h
 diff --git a/runtime/tests/test_cdrom_sector_fifo.c b/runtime/tests/test_cdrom_sector_fifo.c
 --- a/runtime/tests/test_cdrom_sector_fifo.c
 +++ b/runtime/tests/test_cdrom_sector_fifo.c
-@@ -1,6 +1,17 @@
+@@ -1,6 +1,18 @@
  /* Synthetic-sector integration tests for the actual CD controller. */
  #include "../src/cdrom.c"
  
@@ -1641,11 +1643,12 @@ diff --git a/runtime/tests/test_cdrom_sector_fifo.c b/runtime/tests/test_cdrom_s
 +void gpu_fmv_hd_capture_stream_end(uint64_t generation,int32_t stream_lba){
 +    (void)generation;(void)stream_lba;
 +}
++void gpu_fmv_hd_capture_abort(void){}
 +
  #define CHECK(x) do { if (!(x)) { fprintf(stderr, "FAIL line %d: %s\n", __LINE__, #x); exit(1); } } while (0)
  uint32_t i_stat, g_debug_current_func_addr, g_debug_last_store_pc;
  uint64_t s_frame_count, psx_cycle_count;
-@@ -165,6 +176,17 @@
+@@ -165,6 +177,17 @@
          CHECK(cdrom_dma_read() == lba * 0x01010101u);
      }
  }
@@ -1663,7 +1666,7 @@ diff --git a/runtime/tests/test_cdrom_sector_fifo.c b/runtime/tests/test_cdrom_s
  static void delayed_notification(void) {
      setup(); sector(); sector(); /* 100 announced, 101 pending */
      CHECK(pending_dataready && last_sector_lba == 101);
-@@ -172,10 +194,11 @@
+@@ -172,10 +195,11 @@
      psx_cycle_count += CDROM_PEND_PRESENT_DELAY;
      cdrom_advance(0); /* 101 becomes visible between BFRD and DMA */
      CHECK(irq_flag == CDIRQ_DATA_READY && !pending_dataready);
@@ -1677,7 +1680,7 @@ diff --git a/runtime/tests/test_cdrom_sector_fifo.c b/runtime/tests/test_cdrom_s
      CHECK(s_int1_lost == 0);
  }
  static void dma_continuation(void) {
-@@ -190,10 +213,11 @@
+@@ -190,10 +214,11 @@
  static void dma_arrival_mid_drain(void) {
      setup(); sector(); request();
      test_dma_active = 1;
@@ -1692,7 +1695,7 @@ diff --git a/runtime/tests/test_cdrom_sector_fifo.c b/runtime/tests/test_cdrom_s
      CHECK(!cdrom_dma_ready());
      CHECK(!pending_dataready && s_int1_lost == 0);
      test_dma_active = 0;
-@@ -353,6 +377,25 @@
+@@ -353,6 +378,25 @@
      CHECK(msf_to_lba(read_min,read_sec,read_sect)==150);
      free(wire);
  }
@@ -1718,7 +1721,7 @@ diff --git a/runtime/tests/test_cdrom_sector_fifo.c b/runtime/tests/test_cdrom_s
  static void snapshot_stream_identity(void) {
      setup();
      param_fifo[0]=0; param_fifo[1]=4; param_fifo[2]=0; param_count=3;
-@@ -385,6 +428,7 @@
+@@ -385,6 +429,7 @@
      request_rearms_retained_sector();
      snapshot_between_request_and_dma();
      snapshot_pending_deadline();
