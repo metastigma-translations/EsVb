@@ -11785,3 +11785,16 @@ A direct indexed byte check confirms command start `0x22D` / absolute decoded pa
 - The exact packaged patchers were applied to original Japanese EPICA, then repacked/selftested/unpacked; 702 resources recovered; 73 outer-LZSS checks and 192 inner-LZSS decodes passed. Only Resource0 (11 bytes) and Resource1 (1 byte) differ vs clean decoded retail. Resource120 text payload and other700 resources unchanged. EPICA SHA-256 `f6d41340001f90dd89c934a87743d8fbd4f8e6a197f1e5921fb9903e0bdc81b8`.
 - Runtime gate remains open. Test the battle text through the previously affected message and into the following scene, and test the story renderer across the delayed-failure transition. CI and container validation are not runtime rendering acceptance.
 - Technical note: `docs/RESOURCE0_RESOURCE120_DUAL_72_TEST_2026-12-25.md`.
+
+
+## Final combined 72 package verification (2026-12-25)
+
+- Final artifact: CI run 51770311977 PASS; artifact 17842906186, EsVb_RU_FULL_BUILD_KIT_72_BOTH_TEST.zip, 269,909 bytes, SHA-256 8d69782f46b136cc9d1cbdc690bd7f72bf03d67aa54e1e10fec38243b6765eae.
+- Exact final archive audit: ZIP test PASS, 62 files, exactly the two supported root BAT entry points; no nested BAT, test folders/files, or game binaries.
+- Both exact patchers shipped in the final archive were run on a fresh original decoded retail EPICA workdir; both verify stages passed. Then the exact package EPICA tools packed/selftested/unpacked all702 resources, 73 outer-LZSS test profiles passed, and 192 inner-LZSS resources were decoded/re-verified.
+- Final payload diff vs clean decoded retail: Resource0 only 11 changed bytes; Resource1 one changed byte at +0x26A30; Resource120 text payload and other700 decoded resources unchanged.
+- Repacked EPICA SHA-256: f6d41340001f90dd89c934a87743d8fbd4f8e6a197f1e5921fb9903e0bdc81b8.
+- Japanese/EPICA test workflow 51769881447: PASS on Windows and Ubuntu, 61 EPICA tests per OS including all 9 Resource120 battle-ring tests.
+- Final settings remain Resource0 story=72/pools 289/289/145; Resource120 battle first ring=72 and second=70, ranges [0,72) and [72,142). Text bank Resource120 itself was not edited; the allocator patch is in Resource1 overlay ID1.
+- Runtime gate is still open; test the story and battle rendering paths through the known problem scenes and scene transitions. Static CI and round-trip do not prove graphics safety.
+- main remains unchanged on accepted 64 baseline 0435e4d405da5ae61e887e1eae366ef68666226a.
