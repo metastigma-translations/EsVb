@@ -128,7 +128,7 @@ class ExternalFmvPatchTests(unittest.TestCase):
         dma = dma.split("diff --git ", 1)[0]
         self.assertIn("cdrom_dma_read_with_source(&source_lba, &source_generation)", dma)
         self.assertIn("psx_fmv_provenance_mark_cdrom_word(", dma)
-        self.assertIn("psx_fmv_provenance_get_word(", dma)
+        self.assertEqual(dma.count("psx_fmv_provenance_take_word("), 2)
         self.assertIn("mdec_dma_write_word_with_source(value, &source)", dma)
         self.assertIn("addr_step == 4 && !capture_source_tags", dma)
         mdec = patch.split("diff --git a/runtime/src/mdec.c", 1)[1]
