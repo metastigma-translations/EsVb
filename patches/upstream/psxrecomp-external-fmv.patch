@@ -511,6 +511,10 @@ diff --git a/runtime/include/mdec.h b/runtime/include/mdec.h
 diff --git a/runtime/src/main.cpp b/runtime/src/main.cpp
 --- a/runtime/src/main.cpp
 +++ b/runtime/src/main.cpp
+@@ -33,2 +33,3 @@
+ #include "cdrom.h"
++#include "mdec.h"
+ #include "turbo_loads_gate.h"
 @@ -11783,9 +11783,9 @@
                              pin_43 ? 1 : 0, 0 /* full width */,
                              psx_cycle_count, s_frame_count, s_fmv_timeline_epoch,
@@ -552,10 +556,3 @@ diff --git a/runtime/tests/test_mdec_mono_packing.c b/runtime/tests/test_mdec_mo
      return 0;
  }
 
-diff --git a/runtime/src/main.cpp b/runtime/src/main.cpp
---- a/runtime/src/main.cpp
-+++ b/runtime/src/main.cpp
-@@ -33,2 +33,3 @@
- #include "cdrom.h"
-+#include "mdec.h"
- #include "turbo_loads_gate.h"
