@@ -33,6 +33,7 @@ class ExternalFmvPatchTests(unittest.TestCase):
                 "runtime/src/main.cpp",
                 "runtime/include/mdec.h",
                 "runtime/src/mdec.c",
+                "runtime/src/dma.c",
                 "runtime/include/cdrom.h",
                 "runtime/tests/test_cdrom_sector_fifo.c",
                 "runtime/include/psx_memory.h",
@@ -120,6 +121,25 @@ class ExternalFmvPatchTests(unittest.TestCase):
         self.assertIn("ensure_cosim_fmv_provenance_hook(framework)", script)
         self.assertNotIn("runtime/src/cosim_state.c", MODULE.patch_paths(patch))
         self.assertNotIn("runtime/tests/test_raw_ram_writers.py", patch)
+
+    def test_dma_to_mdec_provenance_is_opt_in_and_halfword_exact(self):
+        patch = (ROOT / "patches/upstream/psxrecomp-external-fmv.patch").read_text(encoding="utf-8")
+        dma = patch.split("diff --git a/runtime/src/dma.c", 1)[1]
+        dma = dma.split("diff --git ", 1)[0]
+        self.assertIn("cdrom_dma_read_with_source(&source_lba, &source_generation)", dma)
+        self.assertIn("psx_fmv_provenance_mark_cdrom_word(", dma)
+        self.assertIn("psx_fmv_provenance_get_word(", dma)
+        self.assertIn("mdec_dma_write_word_with_source(value, &source)", dma)
+        self.assertIn("addr_step == 4 && !capture_source_tags", dma)
+        mdec = patch.split("diff --git a/runtime/src/mdec.c", 1)[1]
+        mdec = mdec.split("diff --git ", 1)[0]
+        self.assertIn("mdec_input_source_store(mdec.input_count, source)", mdec)
+        self.assertIn("mdec_publish_color_source(pos)", mdec)
+        self.assertIn("consumed_halfwords > s_mdec_input_source_cap", mdec)
+        test = patch.split("diff --git a/runtime/tests/test_mdec_mono_packing.c", 1)[1]
+        test = test.split("diff --git ", 1)[0]
+        self.assertIn("mixed stream generations reject colour provenance", test)
+        self.assertIn("decreasing source LBA reject colour provenance", test)
 
     def test_overlay_owned_overlap_requires_exact_pinned_patch(self):
         self.assertEqual(
