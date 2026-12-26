@@ -2,7 +2,7 @@
 setlocal DisableDelayedExpansion
 cd /d "%~dp0" || exit /b 1
 
-rem Capture all three sources during one uninterrupted game playthrough.
+rem Capture only the supported FMV sources encountered in this game session.
 set "PSX_FMV_HD_CAPTURE_DIR=%~dp0fmv_hd\captured"
 if not exist "%PSX_FMV_HD_CAPTURE_DIR%" mkdir "%PSX_FMV_HD_CAPTURE_DIR%"
 if not exist "%PSX_FMV_HD_CAPTURE_DIR%" (
@@ -33,9 +33,11 @@ if not exist "%DISC%" (
 
 echo.
 echo Starting the game directly. The pre-game Recomp launcher is bypassed.
-echo Keep this one playthrough running through the ending sequence.
-echo The third supported stream (SetLoc 83009) occurs at the end of the game.
-echo The first and second indexes are captured earlier; do not restart after them.
+echo This boots the game normally from the selected disc.
+echo Only cutscenes actually reached in this session can be captured.
+echo You do NOT need to finish the game to test the index writer.
+echo Run TEST_FMV_INDEX_WRITER.bat for an offline test of all three ranges.
+echo SetLoc 83009 is a final-game event; this BAT cannot jump to that scene.
 echo.
 echo Capture directory:
 echo "%PSX_FMV_HD_CAPTURE_DIR%"
@@ -49,8 +51,11 @@ echo.
 echo EsVb exited with code %RC%.
 echo Check captured indexes in:
 echo "%PSX_FMV_HD_CAPTURE_DIR%"
-echo Expected stream starts: 55409, 69209, 83009.
-echo A stream is written only after that complete source cutscene and pipeline drain.
+echo Complete indexes found in this session:
+dir /b "%PSX_FMV_HD_CAPTURE_DIR%\\FMVHD003_*.index.bin" 2>nul
+if errorlevel 1 echo No complete source stream was captured in this session.
+echo.
+echo This session is not a test of all three ranges. Use TEST_FMV_INDEX_WRITER.bat.
 echo.
 pause
 exit /b %RC%
