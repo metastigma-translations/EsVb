@@ -62,8 +62,9 @@ Implement native playback of user-supplied external MP4 (H.264 video + AAC audio
 The Windows runtime looks under the executable directory's fmv_hd folder unless PSX_FMV_HD_DIR overrides it (PSX_FMV_HD_DIR=0 disables the path).
 
 - fmv_hd/liste.txt lists each replacement pack folder once.
-- Each listed folder contains index.bin (the existing FMVHD003 signature and LBA index) and movie.mp4 (user-supplied H.264 video + AAC audio).
-- The index remains the authoritative mapping to original MDEC frames and the inclusive CD SetLoc LBA range. No converter or index generator is added to the repository.
+- For the three built-in STELLA streams, list numeric SetLoc folder names `55409`, `69209`, `83009` and put only `movie.mp4` in each folder. No `index.bin` is required.
+- The built-in mapping uses exact DMA0→MDEC source provenance: first MDEC LBA = SetLoc + 10 × zero-based frame ordinal. The three original intervals and all 3,344 frame ordinals were checked against `STELLA.XA`.
+- Other/custom FMV packs can continue to use an FMVHD003 signature/LBA index and numbered JPEG/PNG frames as before.
 
 ### Verification boundary
 
@@ -421,3 +422,9 @@ Additional lifecycle check: when an exact no-EOF Stop/SetLoc arrives before the 
 Resource-2's asynchronous loader can retry SetLoc for the same absolute LBA while polling readiness; the lower-level EXE CD command wrapper also retries command submission. Incrementing the FMV generation on every SetLoc therefore splits a single logical stream. The patch now closes/advances on a changed absolute SetLoc target, preserves identity for repeated same-target SetLoc retries, and advances generation explicitly on Stop. SeekL/SeekP continue to close/advance; Pause preserves stream identity.
 
 The CD FIFO fixture verifies the same-target retry, changed-target boundary, Stop boundary, and same-target SetLoc after Stop. The new test ensures the capture-end callback is issued exactly once for each genuine boundary.
+
+## 2026-12-26 — indexless STELLA frame selection
+
+The three original STELLA.XA streams can be matched without a generated FMVHD003 signature file. The pinned source inventory confirms that for all frames in all three streams, the first MDEC packet LBA is `SetLoc + 10 × ordinal` and the final MDEC fragment is within that 10-sector cell. The runtime publishes the latest consumed colour-MDEC `FmvHdCaptureSource` even when `PSX_FMV_HD_CAPTURE_DIR` is unset, then maps the source interval directly to MP4 ordinal. The built-in pack folder name is the exact decimal SetLoc start. The Windows Media Foundation preload now accepts these numeric indexless folders.
+
+The existing signature-index path remains available for custom streams. Indexless support is opt-in by exact numeric built-in SetLoc ID; unknown numeric folders and malformed source intervals are ignored safely.
