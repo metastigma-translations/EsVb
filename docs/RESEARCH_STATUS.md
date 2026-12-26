@@ -7942,3 +7942,40 @@ Boundary: synthetic runtime test validates recorder/writer mechanics for all thr
 
 **Next**
 - Keep runtime integration and authentic-source index capture separate from the writer self-test. Do not ask the user to finish the game to test the writer.
+
+## 2026-12-26 — indexless STELLA MP4 runtime implemented and CI-verified
+
+**Purpose:** remove the user-generated `index.bin` requirement for the three original STELLA cutscenes. This is runtime work, not the standalone writer self-test.
+
+### Implemented
+- The built-in pack names are the actual SetLoc starts: `55409`, `69209`, `83009`.
+- A listed pack folder contains only `movie.mp4`; the external MP4 is prepared by the Windows Media Foundation provider. No `index.bin`, signature extraction, capture BAT, or endgame capture is required.
+- The presenter publishes the most recent consumed colour-MDEC source provenance regardless of whether `PSX_FMV_HD_CAPTURE_DIR` is set.
+- For a verified built-in stream, the source MDEC interval maps directly to MP4 ordinal: `(source_first_lba - SetLoc) / 10`, with alignment, stream-boundary, and source-interval checks. The indexless branch bypasses signature-array access.
+- The indexless movie uses the existing MP4 video worker and the exact XA audio-sector callback. Audio remains keyed by original SetLoc/LBA; failed/missing AAC retains native XA.
+- The signature/FMVHD003 path remains available for custom legacy packs.
+
+### Source evidence
+- Original raw-sector manifest: 3,344 complete frames over A/V spans 55409–69208 (1,380), 69209–83008 (1,380), 83009–88848 (584).
+- For every frame in the three original sequences, first MDEC LBA = SetLoc + 10 × zero-based frame ordinal; packet fragments stay in that ten-sector cell.
+- MP4 presentation rate in the built-in header: 15/2 fps.
+
+### Verified CI on current feature source
+- EsVb head: `c68c6ba4806b480548352e4b78cf5c2b0d69025c`; PR #6 remains Draft; `main` unchanged.
+- Linux runtime run `51965924909`, job `160669546709`: PASS. The patch app-locator tests passed, exact PSXRecomp pin and both runtime patches verified, production-linked runtime regression targets built and ran; CTest reported 10/10 passed including `gpu_fmv_hd_test`; standalone PSX runtime linked.
+- Windows Media Foundation run `51966295627`, job `160670693846`: PASS. Exact runtime patch applied; Media Foundation provider and Windows compile harness compiled/linked; Windows self-test built and the artifact step succeeded.
+- Windows link-harness stub for `gpu_fmv_hd_get_stella_stream_info` is test-only. Production implementation is compiled in the `gpu_fmv_hd.c` test target and linked into the actual game target through the upstream patch.
+
+### Exact user pack layout
+```text
+fmv_hd/
+  liste.txt       # 55409, 69209, 83009 (one per line)
+  55409/movie.mp4
+  69209/movie.mp4
+  83009/movie.mp4
+```
+
+### Not yet delivered / still open
+- The existing full Windows ZIP and its `EsVb.exe` were built from source HEAD `ae1b7f906446e1e95f5bb5f9821af92b4ff3f8ef`; they predate this indexless change. Do not instruct the user to put the no-index pack beside that old EXE.
+- No new full EsVb Windows product EXE has yet been built or packaged from `c68c6ba`. This repo does not contain the generated game-C shards or original PS-X EXE input; those remain in the user's Library/package and must not be added to public Git. The present environment has no Windows cross toolchain. CI green on the runtime harness is not a full game product build or an in-game playback test.
+- Next: build the full product using the user's existing local game input and Windows toolchain without committing that input; then verify the new EXE's embedded Media Foundation provider and exercise one reachable real cutscene plus AAC delivery. Only then publish the replacement game ZIP.
