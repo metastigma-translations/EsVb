@@ -7773,3 +7773,5 @@ Run the original game through all three movie sequences with `PSX_FMV_HD_CAPTURE
 - The external-FMV patch close notification now carries the old SetLoc start LBA and last physical sector read. No-EOF finalization is allowed only for one of the three exact source-derived A/V start/end pairs and requires the complete 1,380 / 1,380 / 584 colour-frame count to reach scanout.
 - Unit coverage was added for all three complete stream descriptors and a partial-stop rejection. The new patch application and cross-platform CI results are pending.
 - This is not a gameplay capture result: actual runtime SetLoc values, final read LBAs, all three generated FMVHD003 files, and MP4/AAC replacement playback remain to be verified in the Windows game.
+
+Additional lifecycle check: when an exact no-EOF Stop/SetLoc arrives before the first proven scanout, the pending stream generation is now included in the old-generation CD FIFO/ring and RAM provenance drain gate. The first native frame therefore cannot cause the recorder to finalise before queued old-generation bytes have been accounted for.

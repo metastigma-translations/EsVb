@@ -311,7 +311,7 @@ diff --git a/runtime/src/gpu_fmv_hd.c b/runtime/src/gpu_fmv_hd.c
          free(s_movies[i].sigs);
          free(s_movies[i].frame_lbas);
      }
-@@ -336,6 +507,255 @@
+@@ -336,6 +507,256 @@
      }
  }
  
@@ -476,7 +476,8 @@ diff --git a/runtime/src/gpu_fmv_hd.c b/runtime/src/gpu_fmv_hd.c
 +    capture_clear();capture_clear_pending(generation);
 +}
 +int gpu_fmv_hd_capture_needs_drain(void) {
-+    return s_capture.state == 1 && s_capture.end_seen && s_capture.end_requested;
++    return (s_capture.state == 1 && s_capture.end_seen && s_capture.end_requested) ||
++           s_capture_pending_stream_end;
 +}
 +uint64_t gpu_fmv_hd_capture_stream_generation(void) {
 +    if ((s_capture.state == 1 || s_capture.state == 3) && s_capture.stream_generation)
@@ -604,7 +605,7 @@ diff --git a/runtime/tests/test_gpu_fmv_hd.cpp b/runtime/tests/test_gpu_fmv_hd.c
      const auto root=fs::temp_directory_path()/fs::path("psx-fmv-safety-"+
          std::to_string(std::chrono::steady_clock::now().time_since_epoch().count()));
      fs::create_directories(root/"movie/frames");
-@@ -145,8 +169,332 @@
+@@ -145,8 +169,334 @@
      check(lookup() && output.rgba[0]==0,"CD seek generation restarts the same movie frame");
      gpu_fmv_hd_reset_tracking();
      check(lookup() && output.rgba[0]==0,"movie end/skip clears held frame identity");
@@ -730,13 +731,15 @@ diff --git a/runtime/tests/test_gpu_fmv_hd.cpp b/runtime/tests/test_gpu_fmv_hd.c
 +        setenv("PSX_FMV_HD_CAPTURE_DIR",dir.string().c_str(),1);
 +#endif
 +        gpu_fmv_hd_capture_abort();
++        gpu_fmv_hd_capture_stream_end(stream.generation,stream.start,stream.end);
++        check(gpu_fmv_hd_capture_needs_drain(),
++              "pending no-EOF full-stream close participates in CD/RAM drain gate before first scanout");
 +        for(uint32_t frame=0;frame<stream.frames;++frame){
 +            const int32_t first=stream.start+1+(int32_t)frame*10;
 +            const int32_t last=first+7;
 +            const int32_t delivered=first+8;
 +            capture_known_frame(known_serial++,stream.start,first,last,delivered,stream.generation);
 +        }
-+        gpu_fmv_hd_capture_stream_end(stream.generation,stream.start,stream.end);
 +        gpu_fmv_hd_capture_poll_stream_end(known_serial-1u,1);
 +        const char *suffix=stream_i==0?"0000000000000101":
 +                           stream_i==1?"0000000000000102":"0000000000000103";

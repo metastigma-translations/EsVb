@@ -291,6 +291,8 @@ class ExternalFmvPatchTests(unittest.TestCase):
         self.assertIn("gpu_fmv_hd_capture_stream_end(s_stream_generation, s_setloc_lba, last_sector_lba)", cd)
         self.assertEqual(cd.count("gpu_fmv_hd_capture_stream_end(s_stream_generation, s_setloc_lba, last_sector_lba)"), 3)
         self.assertIn("capture_known_stream", gpu)
+        self.assertIn("s_capture_pending_stream_end", gpu)
+        self.assertIn("s_capture_pending_stream_end", gpu[gpu.find("int gpu_fmv_hd_capture_needs_drain"):])
         self.assertIn("{ 55409, 69208, 1380u }", gpu)
         self.assertIn("{ 69209, 83008, 1380u }", gpu)
         self.assertIn("{ 83009, 88848, 584u }", gpu)
