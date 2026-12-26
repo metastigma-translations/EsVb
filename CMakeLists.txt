@@ -18,9 +18,12 @@ option(RECOMP_UI_ENABLE_MODS "Expose the built-in and title-local Mods catalog" 
 option(PSX_REWIND "Build and expose local rewind support" ON)
 set(PSX_NETPLAY OFF CACHE BOOL "Netplay is not part of this single-player port" FORCE)
 
-include("${CMAKE_CURRENT_SOURCE_DIR}/cmake/ApplyControllerInputPatch.cmake")
+# Apply the shared runtime patches before the title-local controller
+# diagnostics. The FMV patch owns main.cpp too, so applying the controller
+# edit first makes the FMV patcher's overlap guard correctly reject it.
 include("${CMAKE_CURRENT_SOURCE_DIR}/cmake/ApplyOverlayValidationPatch.cmake")
 include("${CMAKE_CURRENT_SOURCE_DIR}/cmake/ApplyExternalFMVPatch.cmake")
+include("${CMAKE_CURRENT_SOURCE_DIR}/cmake/ApplyControllerInputPatch.cmake")
 
 include("${PSXRECOMP_ROOT}/runtime/runtime.cmake")
 
