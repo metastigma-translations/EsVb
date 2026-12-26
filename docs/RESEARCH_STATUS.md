@@ -7919,3 +7919,26 @@ Boundary: synthetic runtime test validates recorder/writer mechanics for all thr
 - Fixed `project(... LANGUAGES C CXX)` so the production writer is compiled and linked.
 - SDL3 is linked using its static target; package will not require a separate SDL3.dll.
 - Do not mark the Windows self-test as complete until the new workflow compiles, executes, and uploads its archive.
+
+
+## 2026-12-26 — Windows writer self-test PASS and artifact published
+
+**Verified Windows execution**
+- Workflow run: `51952094015`, job `160626046915`, tested source HEAD `f8e829ecf40827b7ef5c21d8cef97f3c903b91a6`.
+- Both the harness and production C writer compiled; the link line includes `gpu_fmv_hd.c.obj` and static SDL3 `libSDL3.a`.
+- Actual Windows execution output: `PASS FMV bounds, lifecycle, guest timeline and external audio sectors`.
+- Packaging and artifact upload succeeded.
+
+**User artifact**
+- GitHub artifact: `FMV-INDEX-WRITER-SELFTEST-WINDOWS-X64`, ID `17913263458`, 3,506,104 bytes, 7-day retention ending 2027-01-02.
+- Artifact transport digest: `07bb751e4ef4f3fafc553b317b5ea2fedf2b4d2e23b172d0b7c3f8388dd663d6`.
+- Inner ZIP integrity verified after download; it contains the standalone EXE, BAT runner and README. Inner ZIP SHA-256: `24388e2cb8df2df3cf0827450db0bed1f23e7ab825eb6be5d96d6221476bd22a`.
+- Run `TEST_FMV_INDEX_WRITER.bat` after extraction. It never prompts for a CUE and never boots the game.
+
+**Coverage limit**
+- Synthetic source tests verify the three configured stream ranges and their frame/LBA bounds, finalization and rejection behavior. No authentic STELLA.XA index is generated.
+- Real CD→DMA→MDEC→scanout integration remains to be checked with one reachable cutscene.
+- Authentic SetLoc 83009 still requires the game's endgame state or a dedicated state/XA replay harness. A normal cold boot cannot directly invoke it.
+
+**Next**
+- Keep runtime integration and authentic-source index capture separate from the writer self-test. Do not ask the user to finish the game to test the writer.
