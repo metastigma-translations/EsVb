@@ -12043,3 +12043,8 @@ The +0x1C record field remains the raw CD sector header BCD MSF+mode, not numeri
 ## Resource-2 address-map correction
 
 The Resource-2 payload's internal absolute pointers anchor the payload base at 0x80068000 (e.g. payload +0x5000 is runtime 0x8006D000). The temporary ELF mapping at 0x8006C000 shifted low-offset addresses by +0x4000. Queue setup code is at 0x8006848C, with registration call 0x800685C4; frame-poll target load/compare is at 0x800687F8/0x80068800. The exact entry/caller for the setup body remains unresolved. Do not use prior shifted labels 0x8006C48C/0x8006C5C4/0x8006C7F8 for this low-offset code.
+
+
+## Current handoff — 2026-12-26: CUE launcher fix
+
+The capture launch failure was not an invalid CUE format: the interactive prompt preserved the user's outer quote characters, while `START_ESVB.bat` added another pair when checking the path. The resulting doubled-quote path failed before EsVb.exe started. Canonical corrected template: `tools/fmv/START_ESVB.bat` (strip quotes from the entered value before existence check). The Windows ZIP in Library `/EsVb/EsVb-Windows-x64-FMV-INDEX-CAPTURE.zip` was replaced with a corrected build; standalone replacement is `/EsVb/START_ESVB.bat`. The top-level Russian README was also updated to remove stale "user must provide index" claims. Validation: ZIP CRC passed, 43 manifest hashes passed, EXE SHA unchanged. Remaining user-side step: replace/re-extract the package and retry with the real CUE. Do not claim that Windows launch or actual FMV index generation has passed until confirmed.
