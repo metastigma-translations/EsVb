@@ -296,6 +296,7 @@ class ExternalFmvPatchTests(unittest.TestCase):
         self.assertIn("{ 55409, 69208, 1380u }", gpu)
         self.assertIn("{ 69209, 83008, 1380u }", gpu)
         self.assertIn("{ 83009, 88848, 584u }", gpu)
+        capture_test = patch.split("diff --git a/runtime/tests/test_gpu_fmv_hd.cpp", 1)[1].split("diff --git ", 1)[0]
         self.assertIn("source->last_lba!=s_capture.expected_end_lba-1", gpu)
         self.assertIn("s_capture.end_requested=1", gpu)
         self.assertIn("last MDEC frame with exact SetLoc/end provenance", capture_test)
@@ -305,7 +306,6 @@ class ExternalFmvPatchTests(unittest.TestCase):
         cd_test = patch.split("diff --git a/runtime/tests/test_cdrom_sector_fifo.c", 1)[1].split("diff --git ", 1)[0]
         self.assertIn("pending_generation_clears_after_dma_drain", cd_test)
         self.assertIn("psx_fmv_provenance_take_word", patch)
-        capture_test = patch.split("diff --git a/runtime/tests/test_gpu_fmv_hd.cpp", 1)[1].split("diff --git ", 1)[0]
         self.assertIn("failed capture cannot resume", capture_test)
         self.assertIn("EOF received before the first native frame", capture_test)
         self.assertIn("stream without XA EOF never writes", capture_test)
