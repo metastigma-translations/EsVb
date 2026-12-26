@@ -7850,3 +7850,15 @@ The internal absolute pointer table maps payload offset 0x5000 to runtime 0x8006
 - Private generated C and proprietary resource/media payloads were not added to Git or distributed.
 - Open: exact new EXE not yet launched on physical Windows; actual MP4/AAC game playback, A/V synchronisation and lifecycle controls remain untested. Matching user-prepared FMVHD003 `index.bin` + H.264/AAC `movie.mp4` are required; no converter/index generator is included. See [WINDOWS_BUILD_2026-12-26_FMV.md](WINDOWS_BUILD_2026-12-26_FMV.md).
 
+
+
+## 2026-12-26 — Built-in FMVHD003 index capture identified and documented
+
+- The Windows executable already includes an opt-in capture recorder. `gpu_fmv_hd_capture_native_frame()` records a 64×64 source-frame signature, its MDEC source interval, decode serial and guest delivered-LBA key whenever `PSX_FMV_HD_CAPTURE_DIR` is set.
+- The writer validates exact stream start/end, frame count, strictly increasing source/delivered LBAs, duplicate decode serial pixel identity, and final DMA/MDEC drain. It writes `FMVHD003_<start-LBA>_<generation>.index.bin` into the capture directory.
+- Three supported original streams are hard-coded with complete source validation: 55409–69208 (1380 frames), 69209–83008 (1380), 83009–88848 (584).
+- Added `tools/fmv/CAPTURE_FMV_INDEXES.bat` and `docs/FMV_INDEX_CAPTURE_GUIDE_2026-12-26.md`. The BAT creates the capture directory, sets the environment variable and calls the normal launch BAT.
+- Corrected the Windows package README: the user does not source an index externally; the executable generates it while the original cutscene plays. A completely different H.264/AAC movie can be paired with the captured index because signatures identify the original guest frame while the source-frame ordinal selects the replacement MP4 frame.
+- The recorder maps an existing game's cutscene stream; it does not add new FMV events where the game never issues SetLoc. Replacement video/audio must cover the original stream timeline; insufficient AAC retains native XA.
+- Corrected package: `EsVb-Windows-x64-FMV-INDEX-CAPTURE.zip`, 16,869,922 bytes, SHA-256 `ed6afb2fd0da1cf8976432c4a2ad3bc08e084972d6fa9e16d05bd999ad3f18ca`. Contains capture BAT, corrected Russian README and `liste.txt`; 43 SHA manifest entries verified; executable remains byte-identical.
+- In-game capture execution and MP4/AAC playback still require Windows gameplay validation.
