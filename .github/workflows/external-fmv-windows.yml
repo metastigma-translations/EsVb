@@ -73,7 +73,25 @@ jobs:
           New-Item -ItemType Directory -Force -Path $package | Out-Null
           Copy-Item "build/external-fmv-mf/fmv_index_writer_test.exe" $package
           Copy-Item "tools/fmv/TEST_FMV_INDEX_WRITER.bat" $package
-          Copy-Item "docs/FMV_INDEX_WRITER_SELFTEST.md" $package/README.txt
+          @'
+          FMV INDEX-WRITER WINDOWS SELF-TEST
+
+          Run TEST_FMV_INDEX_WRITER.bat. It tests the production FMVHD003
+          writer against synthetic tagged source streams. It does NOT launch
+          the game and does NOT create authentic disc indexes.
+
+          Verified test cases:
+            SetLoc 55409: 1380 frames, final LBA 69208
+            SetLoc 69209: 1380 frames, final LBA 83008
+            SetLoc 83009: 584 frames, final LBA 88848
+
+          The test validates headers, frame counts, final lookup LBAs, drain
+          finalization and rejection of incomplete or ambiguous streams.
+
+          An authentic SetLoc 83009 index still requires an endgame save/state
+          or reaching that in-game event. There is no CLI switch that starts
+          this game cutscene directly.
+          '@ | Set-Content -Encoding UTF8 $package/README.txt
           Compress-Archive -Path "$package/*" -DestinationPath "FMV-INDEX-WRITER-SELFTEST-WINDOWS-X64.zip" -Force
       - name: Upload runnable FMV index-writer self-test
         uses: actions/upload-artifact@v4
