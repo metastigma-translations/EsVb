@@ -12090,3 +12090,15 @@ Use the capture BAT only when collecting authentic signatures from the original 
 - Root cause: `tests/external_fmv_windows_compile/CMakeLists.txt` declared `project(... LANGUAGES CXX)`, so CMake had no C compiler enabled for the production C source.
 - Fixed project languages to `C CXX`. Current CMake also links `SDL3::SDL3-static` to avoid a missing runtime SDL3 DLL in the distributed test package.
 - A fresh workflow was explicitly triggered after the CMake change; result must be checked before providing any binary.
+
+
+## 2026-12-26 — Windows self-test built, executed and published
+
+- Successful Windows workflow: run `51952094015`, job `160626046915`, tested code HEAD `f8e829ecf40827b7ef5c21d8cef97f3c903b91a6`.
+- Windows CI compiled both `test_gpu_fmv_hd.cpp` and the production writer `gpu_fmv_hd.c`; link used static SDL3 (`libSDL3.a`) and static MinGW runtime options.
+- The actual Windows test executable ran successfully and printed: `PASS FMV bounds, lifecycle, guest timeline and external audio sectors`.
+- Packaging/upload completed. GitHub artifact ID `17913263458`, name `FMV-INDEX-WRITER-SELFTEST-WINDOWS-X64`, size 3,506,104 bytes, artifact transport SHA-256 `07bb751e4ef4f3fafc553b317b5ea2fedf2b4d2e23b172d0b7c3f8388dd663d6`, expires 2027-01-02.
+- Downloaded and opened the artifact wrapper; verified the inner user ZIP contains exactly `fmv_index_writer_test.exe`, `TEST_FMV_INDEX_WRITER.bat`, and `README.txt`. Inner ZIP integrity test passed; SHA-256 `24388e2cb8df2df3cf0827450db0bed1f23e7ab825eb6be5d96d6221476bd22a`.
+- The offline test verifies three synthetic streams: 55409/1380 frames/end 69208, 69209/1380/end 83008, 83009/584/end 88848. It does not create authentic disc indexes or exercise the live CD→DMA→MDEC→scanout path.
+- Three commits after the tested code HEAD only update `HANDOFF.md`, `RESEARCH_STATUS.md`, and a capture-BAT message/path listing. The Windows target source and test executable are unchanged from the successful run.
+- Authentic 83009 remains an in-game endgame event. No direct `--play-fmv 83009` CLI exists; obtain real stream data using an endgame save/state or implement a dedicated game-state/XA replay harness.
