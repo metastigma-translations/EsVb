@@ -243,6 +243,15 @@ class ExternalFmvPatchTests(unittest.TestCase):
         self.assertNotIn("runtime/src/cosim_state.c", MODULE.patch_paths(patch))
         self.assertNotIn("runtime/tests/test_raw_ram_writers.py", patch)
 
+    def test_fmv_pack_list_parsers_accept_utf8_bom_and_whitespace(self):
+        patch = (ROOT / "patches/upstream/psxrecomp-external-fmv.patch").read_text(encoding="utf-8")
+        provider = (ROOT / "runtime/external_fmv_media_foundation.cpp").read_text(encoding="utf-8")
+        self.assertIn("memmove(txt, txt + 3, len - 2u)", patch)
+        self.assertIn("while (*line == ' ' || *line == '\\t') ++line;", patch)
+        self.assertIn("line.erase(0, 3u);", provider)
+        self.assertIn("static_cast<unsigned char>(line[0]) == 0xEFu", provider)
+        self.assertIn('const char list_line[] =', patch)
+
     def test_dma_to_mdec_provenance_is_opt_in_and_halfword_exact(self):
         patch = (ROOT / "patches/upstream/psxrecomp-external-fmv.patch").read_text(encoding="utf-8")
         dma = patch.split("diff --git a/runtime/src/dma.c", 1)[1]
