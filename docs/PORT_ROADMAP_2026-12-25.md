@@ -258,3 +258,11 @@ Run the original game through all three movie sequences with `PSX_FMV_HD_CAPTURE
 - Windows Actions run `51921328797`, job `160529004183`: success. MSYS2 UCRT64 provider target compiled and linked against `mfplat`, `mfreadwrite`, `mfuuid`, and COM libraries; `external_fmv_windows_compile.exe` ran successfully.
 - The first implementation commit had one lifecycle regression in the pre-existing EOF-before-first-scanout test. The follow-up retains a pending close through the first scanout and only polls finalization after the final expected frame/serial is presented. The latest Linux rerun passes all 10 selected CTests.
 - `main` remains `de942fefebceb8d07291ef056445d78428206fc9`; PR #6 remains open and draft. These CI runs verify patch application, selected Linux runtime regressions/link, and Windows provider compile/link. They do not verify actual gameplay SetLoc values, all three original streams captured from the game, or MP4/AAC replacement playback.
+
+## 2026-12-26 — actual STELLA SetLoc callers located (stream end still open)
+
+- The original game code now confirms all three starts via Resource-2 callers: `0x8006D234` selects Resource ID 4 row 5; `0x8006DF44` selects row 3 or 4 based on `[s3+0x9A]`. Both call `0x8006C6D0 → 0x8006C244 → 0x800155A4`, then issue CD command `0x02` through `0x8003E14C` (SetLoc).
+- With runtime base LBA 22713 from the EXE's `\\STELLA.XA;1` lookup, the actual starts are row3=55409, row4=69209, row5=83009. This directly validates the starts used by the source-anchored FMV recorder descriptors.
+- The Resource ID 4 rows give source end LBAs 69208 / 83008 / 88848, but exact runtime last-sector-at-Stop remains unproven.
+- Caller `a2` values 1372/575 are stored in object `+8` and compared to the `+8` field of an asynchronous record returned by `0x800410AC`; semantics are not yet established. Do not call them frame/sector counts.
+- Detailed trace: `docs/STELLA_XA_RUNTIME_SETLOC_TRACE_2026-12-26.md`. Next: trace async record producer/fields `+8` and `+28`, then exact Stop/next-SetLoc trigger; capture actual runtime last-read LBA in gameplay.

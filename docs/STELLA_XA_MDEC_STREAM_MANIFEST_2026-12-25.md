@@ -95,3 +95,13 @@ The same three full physical A/V intervals independently map to Resource ID 4's 
 Formula: `sidecar_start = stored_start_unit - 1`; `absolute_start_lba = 22713 + sidecar_start`; `inclusive_end_lba = absolute_start_lba + length_units - 1`. These rows exactly reproduce the three raw-sector A/V intervals above.
 
 The helper's address and table lookup are confirmed by the executable, and the row values are confirmed by `EPICA.BIN`. However, the caller chain that selects Resource ID 4 rows 3/4/5 for the actual movie playback path is not yet fully established. This cross-check verifies the source extent mapping, not the game's runtime SetLoc calls.
+
+## Runtime SetLoc caller trace — verified 2026-12-26
+
+Static tracing of the original executable and Resource-2 overlay now confirms the actual game SetLoc starts for all three full STELLA.XA A/V extents:
+- Resource-2 `0x8006D234` passes extent row 5 to loader `0x8006C6D0`, producing SetLoc LBA 83009.
+- Resource-2 `0x8006DF44` selects row 3 or row 4 based on halfword `[s3+0x9A]`, producing SetLoc LBA 55409 or 69209.
+- The common loader `0x8006C244` calls `0x800155A4` for the row start, then calls `0x8003E14C` with command ID `0x02` (SetLoc).
+- Runtime base LBA `0x80066428` is loaded from the disc location of the boot executable's `\\STELLA.XA;1` path and matches raw XA base LBA 22713.
+
+The Resource ID 4 extent lengths derive the source end LBAs, but they do not prove the actual last sector read at Stop. The `a2` caller constants 1372/575 are stored in object `+8` and compared against async-record `+8`; that field's semantics remain unresolved. Do not treat those values as frame/sector counts without further proof. See `docs/STELLA_XA_RUNTIME_SETLOC_TRACE_2026-12-26.md`.

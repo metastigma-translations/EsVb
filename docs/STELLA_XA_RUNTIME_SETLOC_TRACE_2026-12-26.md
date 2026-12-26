@@ -1,0 +1,61 @@
+# STELLA.XA — runtime SetLoc caller trace
+
+**Status:** source-level runtime call-chain confirmed for the three Resource ID 4 extents. Exact game-side stream termination / final physical LBA remains open pending capture or a complete caller-level proof of the read loop.
+
+## Inputs and address mapping
+
+- Original inputs are from the user-supplied `Epica Stella (Japan).zip`; hashes are recorded in `STELLA_XA_MDEC_STREAM_MANIFEST_2026-12-25.md`.
+- Boot executable load base: `0x80010000`, file payload starts at `0x800`.
+- `EPICA.BIN` Resource ID 4 extent table is at file offset `0x82800`, loaded to runtime address `0x80065B08`. It contains 292 8-byte records.
+- Runtime global `0x80066428` is initialised from the disc location of the literal path `\\STELLA.XA;1`: EXE code at `0x800146F8–0x8001472C` loads Resource ID 4's table, resolves the disc file path through `0x8003FC80`, converts the resulting MSF using `0x8003E440`, and stores the LBA at `0x80066428`.
+- The original raw XA sector timestamps begin at LBA `22713`, matching the runtime base LBA recovered from the original executable.
+
+## Direct Resource-2 call sites
+
+The two call sites below pass an extent ID to the same Resource-2 loader at `0x8006C6D0`.
+
+| Runtime caller | Resource-2 payload offset | Extent ID in `a0` | `a1` | `a2` | Selection |
+|---|---:|---:|---:|---:|---|
+| `0x8006D234` | `+0x147C` | 5 | 1 | 575 | direct constant |
+| `0x8006DF44` | `+0x218C` | 3 or 4 | 1 | 1372 | row 3 when `lh [s3+0x9A] != 1`; row 4 when it equals 1 |
+
+Instruction-level confirmation:
+
+- At `0x8006D228–0x8006D234`, the code loads `a0=5`, `a1=1`, `a2=575`, then calls `0x8006C6D0`.
+- At `0x8006DF2C–0x8006DF44`, it reads the halfword at `s3+0x9A`, selects `a0=3` or `a0=4`, sets `a1=1`, `a2=1372`, then calls `0x8006C6D0`.
+- `0x8006C6D0` saves `a0/a1/a2` into `s0/s2/s3` and passes them to `0x8006C244` at `0x8006C77C`.
+
+## Loader-to-SetLoc chain
+
+1. Resource-2 `0x8006C244` sign-extends the extent ID from `a0` and calls `0x800155A4` at `0x8006C274`, passing the ID and a stack output buffer.
+2. `0x800155A4` reads the stored start unit from `0x80065B08 + 8*extent_id`, adds runtime base LBA `0x80066428`, subtracts one (the table uses 1-based units), and converts the resulting LBA to BCD MSF using `0x8003E33C`.
+3. Resource-2 `0x8006C244` later sets `a0=2` and passes that MSF buffer to `0x8003E14C` at `0x8006C3A8`. In the pinned PSXRecomp CD-ROM command dispatcher, command `0x02` is `SetLoc`.
+4. The same loader has a later path at `0x8006C5D0` that calls `0x800155A4` for the same object extent ID and then issues command `0x02` at `0x8006C5E4`. Its branch depends on asynchronous stream state; it is not a separate extent selector.
+
+This proves the game executable's Resource-2 code issues SetLoc for each of Resource ID 4 rows 3, 4, and 5. The three start LBAs therefore are not inferred only from packet positions in the sidecar.
+
+## Absolute starts and source extent lengths
+
+The global base is `22713`. The table start unit is 1-based. The Resource ID 4 row values are:
+
+| Extent row | Stored start unit | Length units | Absolute SetLoc start | Source-derived inclusive extent end |
+|---:|---:|---:|---:|---:|
+| 3 | 32697 | 13800 | 55409 | 69208 |
+| 4 | 46497 | 13800 | 69209 | 83008 |
+| 5 | 60297 | 5840 | 83009 | 88848 |
+
+Formula: `absolute_start = 22713 + stored_start_unit - 1`; source extent end is `absolute_start + length_units - 1`.
+
+These rows match the full A/V sector ranges and exact MDEC/audio counts in the source manifest.
+
+## Explicitly unresolved: `a2` and the runtime close LBA
+
+The call-site `a2` constants are 1372 for rows 3/4 and 575 for row 5. The loader stores that argument in object field `+8`. Later, at `0x8006C5A8`, it calls `0x800410AC`; the latter returns field `+8` from the current asynchronous stream record and also derives an MSF from that record's field at `+28`. The loader compares the caller's object field `+8` with that returned record field before choosing either the original extent start or the current record's next-LBA position.
+
+The meaning of the two compared `+8` values has **not** been established. Do not label `1372/575` as frame counts, sector counts, or stream lengths. Their numerical relationship to the XA frame totals is not proof of their semantics.
+
+The Resource ID 4 length units establish the full source extent intervals, but this SetLoc call chain alone does not prove that the game consumes every physical sector up to the inclusive extent end before issuing Stop/another SetLoc. For gameplay acceptance, record actual last-read LBA and stream generation for each movie. The no-EOF recorder remains fail-closed: it writes only when the runtime close LBA and exact colour-frame count match the source-verified full extent.
+
+## Next trace
+
+Trace the asynchronous record producer consumed by `0x80041020 / 0x800410AC`, identify the semantics of record fields `+8` and `+28`, then follow the Resource-2 state machine to the exact Stop/next-SetLoc trigger. Do not substitute XA file length for the actual runtime last-read LBA.
