@@ -12148,3 +12148,20 @@ fmv_hd/
 - Default CUE path: `PackageRoot/Epica_Stella_(Japan).cue`; pass `-DiscPath "full path"` to the BAT if it is elsewhere. Requires Git for Windows, Python 3.11+, GitHub access to the EsVb branch/submodules, and a valid CUE with its referenced tracks.
 - This helper is a **local builder**, not a prebuilt product EXE. It has not been executed on the user's Windows machine in this session. The old shipped `EsVb.exe` remains index-dependent until this local full-product build succeeds and is installed.
 - Latest source CI at head `4d27a9fac7b76a13a581f1f9d2b3d1a90428e299`: Linux run `51967056551` PASS (runtime tests/build/link); Windows run `51967056560` PASS (Media Foundation provider compile/link). Neither run builds the complete proprietary game target because the game PS-X EXE input is intentionally absent from public Git.
+
+## 2026-12-26 — FMV fallback diagnostics and cross-platform CI PASS
+
+**Validated runtime source checkpoint:** `d0dd7cbc3a1480e162e5228b574ea566617890c1` on `feature/external-fmv-mp4` (PR #6, draft; `main` unchanged).
+
+- Fixed the unified-diff lookup hunk so it applies to the exact pinned PSXRecomp revision. The GPU lookup instrumentation preserves the original `bound_stream` condition and reports per-gate indexless rejection reasons.
+- Added opt-in `PSX_FMV_HD_TRACE=1` diagnostics to the Windows Media Foundation provider and the pinned GPU FMV loader/lookup. It records pack-list open, MP4 preparation/HRESULT, first decoded frame/failure, GPU pack registration, SetLoc/LBA range rejection, source-provenance rejection mask, and first selected external frame.
+- Linux Actions run `52000707666`, job `160780068682`: **success**. Patch applicator tests passed (7 + 22); both runtime patches applied to pinned PSXRecomp `b55dd44151ba76cc5c2d8ba8ee32cec34e527300`; production-linked runtime regression targets built; CTest **10/10 passed**, including `gpu_fmv_hd_test`; standalone `PSXRecomp` executable linked.
+- Windows Actions run `52000707660`, job `160780068755`: **success**. Exact runtime patch applied; Media Foundation H.264/AAC provider compiled and linked; Windows FMV writer self-test printed `PASS FMV bounds, lifecycle, guest timeline and external audio sectors`; artifact uploaded as `FMV-INDEX-WRITER-SELFTEST-WINDOWS-X64` (artifact ID `17932976150`, SHA-256 `494b5cd88c253c0262b92153080ba55ff15d62f7cf4a85b81991ba9e7d53b499`). This is a standalone synthetic writer test, **not** the full game EXE or proof of in-game MP4 playback.
+- Added `tools/fmv/TRACE_FMV_PLAYBACK.bat`. Beside a rebuilt `EsVb.exe`, it starts directly with `--no-launcher --disc`, enables `PSX_FMV_HD_TRACE=1`, captures output in `fmv_hd/fmv_runtime_trace.log`, then opens the log. Usage is documented in `docs/FMV_INDEX_CAPTURE_GUIDE_2026-12-26.md`.
+- Updated local builder package: `INDEXLESS-STELLA-WINDOWS-BUILD-HELPER-TRACE.zip`, SHA-256 `2096216c9f9233fe4380b7d504fd448d5167b692070acf45d0c16c946b7ef3fd`. It copies the trace BAT into the portable package and verifies that the final ZIP includes it. Reuse the existing local source clone with `-SourceRoot E:\\EsVbBuild\\EsVb-indexless-build-src-fresh` to avoid another clone/build tree.
+
+### Still open — actual product and in-game acceptance
+
+- CI does not contain the user's proprietary PS-X EXE, generated game C shards, CUE or disc tracks, so it cannot produce the complete user-specific `EsVb.exe`.
+- The full Windows product rebuild from the user's local inputs and the in-game MP4/AAC smoke test are still outstanding. Do not treat the self-test ZIP or the existing older `EsVb.exe` as the no-index product build.
+- After the user's local rebuild from this feature branch, run `TRACE_FMV_PLAYBACK.bat` once with a reachable original cutscene. The resulting `fmv_hd/fmv_runtime_trace.log` will show which exact gate still falls back to native disc video.
