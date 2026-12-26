@@ -1888,7 +1888,7 @@ diff --git a/runtime/tests/test_cdrom_sector_fifo.c b/runtime/tests/test_cdrom_s
  #define CHECK(x) do { if (!(x)) { fprintf(stderr, "FAIL line %d: %s\n", __LINE__, #x); exit(1); } } while (0)
  uint32_t i_stat, g_debug_current_func_addr, g_debug_last_store_pc;
  uint64_t s_frame_count, psx_cycle_count;
-@@ -165,3 +191,81 @@
+@@ -165,6 +191,88 @@
          CHECK(cdrom_dma_read() == lba * 0x01010101u);
      }
  }
@@ -1978,7 +1978,7 @@ diff --git a/runtime/tests/test_cdrom_sector_fifo.c b/runtime/tests/test_cdrom_s
  static void delayed_notification(void) {
      setup(); sector(); sector(); /* 100 announced, 101 pending */
      CHECK(pending_dataready && last_sector_lba == 101);
-@@ -172,10 +276,13 @@
+@@ -172,10 +280,13 @@
      psx_cycle_count += CDROM_PEND_PRESENT_DELAY;
      cdrom_advance(0); /* 101 becomes visible between BFRD and DMA */
      CHECK(irq_flag == CDIRQ_DATA_READY && !pending_dataready);
@@ -1994,7 +1994,7 @@ diff --git a/runtime/tests/test_cdrom_sector_fifo.c b/runtime/tests/test_cdrom_s
      CHECK(s_int1_lost == 0);
  }
  static void dma_continuation(void) {
-@@ -190,10 +297,11 @@
+@@ -190,10 +301,11 @@
  static void dma_arrival_mid_drain(void) {
      setup(); sector(); request();
      test_dma_active = 1;
@@ -2009,7 +2009,7 @@ diff --git a/runtime/tests/test_cdrom_sector_fifo.c b/runtime/tests/test_cdrom_s
      CHECK(!cdrom_dma_ready());
      CHECK(!pending_dataready && s_int1_lost == 0);
      test_dma_active = 0;
-@@ -353,6 +461,25 @@
+@@ -353,6 +465,25 @@
      CHECK(msf_to_lba(read_min,read_sec,read_sect)==150);
      free(wire);
  }
@@ -2035,7 +2035,7 @@ diff --git a/runtime/tests/test_cdrom_sector_fifo.c b/runtime/tests/test_cdrom_s
  static void snapshot_stream_identity(void) {
      setup();
      param_fifo[0]=0; param_fifo[1]=4; param_fifo[2]=0; param_count=3;
-@@ -376,17 +503,21 @@
+@@ -376,17 +507,21 @@
  int main(void) {
      resident_header_cursor_and_restore();
      resident_declines_atomically();
