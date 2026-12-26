@@ -48,7 +48,7 @@ def _git_text(repo: Path, *args: str) -> str:
 def decode_patch_archive(archive_path: Path, expected_sha256: str = EXPECTED_PATCH_SHA256) -> bytes:
     try:
         encoded = archive_path.read_bytes().strip()
-        patch = gzip.decompress(base64.b64decode(encoded, validate=True))
+        patch = normalize_patch_bytes(gzip.decompress(base64.b64decode(encoded, validate=True)))
     except (OSError, ValueError, EOFError, gzip.BadGzipFile, zlib.error) as exc:
         raise PatchError("cannot decode archived overlay-validation patch: {}".format(exc)) from exc
     actual = hashlib.sha256(patch).hexdigest()
@@ -58,8 +58,14 @@ def decode_patch_archive(archive_path: Path, expected_sha256: str = EXPECTED_PAT
     return patch
 
 
+def normalize_patch_bytes(patch: bytes) -> bytes:
+    """Canonicalize Windows and legacy line endings before hashing/applying patches."""
+    return patch.replace(b"\r\n", b"\n").replace(b"\r", b"\n")
+
+
 def patch_paths(patch: bytes) -> Set[str]:
     """Return safe repository-relative paths named by unified git diff headers."""
+    patch = normalize_patch_bytes(patch)
     paths: Set[str] = set()
     for match in re.finditer(rb"^diff --git a/(.+?) b/(.+?)$", patch, flags=re.MULTILINE):
         for raw in match.groups():
@@ -78,6 +84,7 @@ def patch_paths(patch: bytes) -> Set[str]:
 
 def _patch_subset(patch: bytes, selected_paths: Set[str]) -> bytes:
     """Keep complete file-diff sections whose path is in selected_paths."""
+    patch = normalize_patch_bytes(patch)
     chunks = re.split(rb"(?=^diff --git )", patch, flags=re.MULTILINE)
     selected = []
     for chunk in chunks:
@@ -100,7 +107,7 @@ def _external_fmv_layer_is_applied(repo: Path, overlay_paths: Set[str]) -> bool:
     if not external_path.is_file():
         return False
     try:
-        external_patch = external_path.read_bytes()
+        external_patch = normalize_patch_bytes(external_path.read_bytes())
     except OSError:
         return False
     if hashlib.sha256(external_patch).hexdigest() != EXPECTED_EXTERNAL_FMV_PATCH_SHA256:
