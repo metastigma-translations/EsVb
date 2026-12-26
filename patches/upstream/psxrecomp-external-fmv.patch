@@ -807,7 +807,7 @@ diff --git a/runtime/tests/test_gpu_fmv_hd.cpp b/runtime/tests/test_gpu_fmv_hd.c
      const auto root=fs::temp_directory_path()/fs::path("psx-fmv-safety-"+
          std::to_string(std::chrono::steady_clock::now().time_since_epoch().count()));
      fs::create_directories(root/"movie/frames");
-@@ -145,8 +169,400 @@
+@@ -145,8 +169,399 @@
      check(lookup() && output.rgba[0]==0,"CD seek generation restarts the same movie frame");
      gpu_fmv_hd_reset_tracking();
      check(lookup() && output.rgba[0]==0,"movie end/skip clears held frame identity");
@@ -1165,7 +1165,6 @@ diff --git a/runtime/tests/test_gpu_fmv_hd.cpp b/runtime/tests/test_gpu_fmv_hd.c
 +    std::ofstream(root / "liste.txt") << "55409\n";
 +    check(!fs::exists(indexless_dir / "index.bin"),
 +          "indexless test pack deliberately contains no index.bin");
-+    uint32_t native_pixels[64u * 64u];
 +    for (unsigned i = 0; i < 64u * 64u; ++i) native_pixels[i] = 0xff000000u;
 +    FmvHdCaptureSource source{};
 +    source.epoch = 77;
