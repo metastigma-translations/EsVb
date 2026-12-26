@@ -7821,3 +7821,8 @@ Additional lifecycle check: when an exact no-EOF Stop/SetLoc arrives before the 
 - The default EXE path issues a CD-ROM DMA3 transfer of one 8-word/32-byte block directly into the current 0x20-byte queue record (`0x800415A4–0x800415C4` → helper `0x80041CB8`, `a0=3`, `a1=record`, `a3=8`). Before it, PIO consumes the four-byte sector header and eight-byte XA subheader from RDDATA; after DMA, the saved MSF+mode header is written at record +0x1C.
 - `lhu record+0x08` therefore reads the little-endian halfword at user-data offset +8 in the first 32-byte payload block. Resource-2 keys 575 (`0x023F`) and 1372 (`0x055C`) match raw STELLA.XA bytes at that exact offset in the corresponding three source ranges. Their packet-level meaning is not yet known.
 - Detailed source offsets and LBA lists: docs/STELLA_XA_RUNTIME_SETLOC_TRACE_2026-12-26.md. Runtime last consumed sector at Stop remains unproven.
+
+
+## 2026-12-26 — +0x08 field width corrected to 32-bit
+
+The primary consumer at 0x80041064 uses `lw record+0x08`; Resource-2 compares the full 32-bit value with object +0x08 via signed `slt` at 0x8006C7F8. The `lhu` at 0x80041674 is a separate auxiliary branch. Payload matches are 0x0000023F and 0x0000055C (four source bytes `3F 02 00 00` and `5C 05 00 00`). Keep the higher-level MDEC/movie interpretation open.

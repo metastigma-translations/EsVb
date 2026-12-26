@@ -12010,3 +12010,8 @@ The address previously written as 0x80065D5C was incorrect; the MIPS effective a
 EXE default path DMA3 copies one 8-word/32-byte CD sector user-data block directly into the current 0x20-byte queue record. The consumer reads record +0x08 as a halfword; this is user-data offset +8 in that block. Resource-2 comparison keys 575 (0x023F) and 1372 (0x055C) exactly match this location in the original STELLA.XA source ranges listed in the technical trace. This is a confirmed payload marker/key, but its higher-level MDEC/movie meaning is not established.
 
 +0x1C separately contains BCD MSF+mode from the sector header. The six boundary header checks validate the absolute-LBA-to-file-sector mapping. Remaining open acceptance item: record the actual last RDDATA sector consumed at runtime Stop and trace the semantic identity of the +0x08 marker.
+
+
+## +0x08 width correction
+
+The primary queue consumer loads +0x08 as a 32-bit word (`lw` at 0x80041064), and the Resource-2 poll compares the full word via signed `slt` at 0x8006C7F8. The `lhu` instruction at 0x80041674 is auxiliary only. The matching sector data words are 0x0000023F and 0x0000055C; do not describe the primary field as 16-bit.
