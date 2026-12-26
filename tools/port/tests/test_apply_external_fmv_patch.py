@@ -1,0 +1,454 @@
+from __future__ import annotations
+
+import importlib.util
+import tempfile
+import unittest
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[3]
+SCRIPT = ROOT / "tools/port/apply_external_fmv_patch.py"
+SPEC = importlib.util.spec_from_file_location("apply_external_fmv_patch", SCRIPT)
+assert SPEC and SPEC.loader
+MODULE = importlib.util.module_from_spec(SPEC)
+SPEC.loader.exec_module(MODULE)
+
+
+class ExternalFmvPatchTests(unittest.TestCase):
+    def test_framework_revision_is_pinned(self):
+        self.assertEqual(
+            MODULE.EXPECTED_FRAMEWORK_REVISION,
+            "b55dd44151ba76cc5c2d8ba8ee32cec34e527300",
+        )
+
+    def test_allow_list_contains_only_fmv_runtime_surfaces(self):
+        self.assertEqual(
+            MODULE.ALLOWED_PATHS,
+            {
+                "runtime/include/cdrom.h",
+                "runtime/include/gpu_fmv_hd.h",
+                "runtime/include/mdec.h",
+                "runtime/include/psx_memory.h",
+                "runtime/src/boot_state.c",
+                "runtime/src/cdrom.c",
+                "runtime/src/dma.c",
+                "runtime/src/gpu_fmv_hd.c",
+                "runtime/src/main.cpp",
+                "runtime/src/mdec.c",
+                "runtime/src/memory.c",
+                "runtime/src/overlay_loader.c",
+                "runtime/src/render_pass.c",
+                "runtime/src/text_xlate.cpp",
+                "runtime/tests/test_cdrom_boot_model.c",
+                "runtime/tests/test_cdrom_busysts.c",
+                "runtime/tests/test_cdrom_c_fixture_replay.c",
+                "runtime/tests/test_cdrom_exception_hold.c",
+                "runtime/tests/test_cdrom_explicit_seek.c",
+                "runtime/tests/test_cdrom_getlocl.c",
+                "runtime/tests/test_cdrom_getlocl_no_header.c",
+                "runtime/tests/test_cdrom_implicit_seek.c",
+                "runtime/tests/test_cdrom_implicit_seek_origin.c",
+                "runtime/tests/test_cdrom_sector_fifo.c",
+                "runtime/tests/test_cdrom_source_explicit_timing.c",
+                "runtime/tests/test_cdrom_subq_position.c",
+                "runtime/tests/test_gpu_fmv_hd.cpp",
+                "runtime/tests/test_mdec_mono_packing.c",
+                "runtime/tests/test_ps1b109_seekp_head.c",
+                "runtime/tests/test_ps1b109_xa_eof_model.c",
+                "runtime/tests/test_psx_ram_runtime_map.c",
+            },
+        )
+
+    def test_real_patch_targets_only_allow_list(self):
+        patch = ROOT / "patches/upstream/psxrecomp-external-fmv.patch"
+        paths = MODULE.patch_paths(patch.read_text(encoding="utf-8"))
+        self.assertEqual(paths, MODULE.ALLOWED_PATHS)
+
+    def test_cmake_target_insertion_is_idempotent(self):
+        with tempfile.TemporaryDirectory() as temporary:
+            framework = Path(temporary)
+            runtime = framework / "runtime"
+            runtime.mkdir()
+            cmake = runtime / "CMakeLists.txt"
+            anchor = "    set_tests_properties(gpu_fmv_hd_test PROPERTIES TIMEOUT 20)\n"
+            cmake.write_text("if(BUILD_TESTING)\n" + anchor + "endif()\n", encoding="utf-8")
+            self.assertTrue(MODULE.ensure_xa_external_test_target(framework))
+            first = cmake.read_text(encoding="utf-8")
+            self.assertIn("add_executable(xa_external_audio_cadence_test", first)
+            self.assertIn("src/psx_sha256.c", first)
+            self.assertFalse(MODULE.ensure_xa_external_test_target(framework))
+            self.assertEqual(cmake.read_text(encoding="utf-8"), first)
+            self.assertEqual(first.count("xa_external_audio_cadence_test"), 4)
+
+    def test_cmake_target_insertion_refuses_missing_anchor(self):
+        with tempfile.TemporaryDirectory() as temporary:
+            framework = Path(temporary)
+            runtime = framework / "runtime"
+            runtime.mkdir()
+            (runtime / "CMakeLists.txt").write_text("project(test)\n", encoding="utf-8")
+            with self.assertRaises(RuntimeError):
+                MODULE.ensure_xa_external_test_target(framework)
+
+    def test_patch_hunks_are_well_formed_for_default_git_apply(self):
+        patch = (ROOT / "patches/upstream/psxrecomp-external-fmv.patch").read_text(encoding="utf-8")
+        hunks = []
+        current = None
+
+        def finish_hunk():
+            if current is not None:
+                hunks.append(current)
+
+        for line in patch.splitlines():
+            if line.startswith("diff --git "):
+                finish_hunk()
+                current = None
+                continue
+            if line.startswith("@@ "):
+                finish_hunk()
+                import re
+                match = re.match(r"^@@ -(\d+)(?:,(\d+))? \+(\d+)(?:,(\d+))? @@", line)
+                self.assertIsNotNone(match, f"malformed hunk header: {line}")
+                current = {
+                    "header": line,
+                    "old_declared": int(match.group(2) or 1),
+                    "new_declared": int(match.group(4) or 1),
+                    "old_actual": 0,
+                    "new_actual": 0,
+                    "context": 0,
+                    "lines": [],
+                }
+                continue
+            if current is None:
+                continue
+            if line == "" and (
+                current["old_actual"] < current["old_declared"]
+                or current["new_actual"] < current["new_declared"]
+            ):
+                self.fail(
+                    "unprefixed blank line before hunk counts are complete: "
+                    f"{current['header']}"
+                )
+            current["lines"].append(line)
+            if line.startswith(" ") or line.startswith("-"):
+                current["old_actual"] += 1
+            if line.startswith(" ") or line.startswith("+"):
+                current["new_actual"] += 1
+            if line.startswith(" "):
+                current["context"] += 1
+
+        finish_hunk()
+        self.assertTrue(hunks, "patch must contain hunks")
+        for hunk in hunks:
+            with self.subTest(header=hunk["header"]):
+                self.assertGreater(hunk["context"], 0, "zero-context hunks are not allowed")
+                self.assertEqual(hunk["old_declared"], hunk["old_actual"], "old hunk line count mismatch")
+                self.assertEqual(hunk["new_declared"], hunk["new_actual"], "new hunk line count mismatch")
+                changes = [
+                    index for index, line in enumerate(hunk["lines"])
+                    if line.startswith("+") or line.startswith("-")
+                ]
+                self.assertTrue(changes, "hunk must contain a change")
+                first_change = changes[0]
+                last_change = changes[-1]
+                self.assertTrue(
+                    any(line.startswith(" ") for line in hunk["lines"][:first_change]),
+                    "hunk must have leading context for default git apply",
+                )
+                self.assertTrue(
+                    any(line.startswith(" ") for line in hunk["lines"][last_change + 1:]),
+                    "hunk must have trailing context for default git apply",
+                )
+
+    def test_no_bare_blank_line_between_hunks(self):
+        patch = (ROOT / "patches/upstream/psxrecomp-external-fmv.patch").read_text(encoding="utf-8")
+        lines = patch.splitlines()
+        for index, line in enumerate(lines):
+            if line != "":
+                continue
+            next_index = index + 1
+            while next_index < len(lines) and lines[next_index] == "":
+                next_index += 1
+            if next_index < len(lines) and lines[next_index].startswith("@@ "):
+                self.fail(
+                    "unprefixed blank separator before a hunk header at "
+                    f"patch line {next_index + 1}: {lines[next_index]}"
+                )
+
+    def test_external_xa_replacement_preserves_stream_cadence(self):
+        patch = (ROOT / "patches/upstream/psxrecomp-external-fmv.patch").read_text(encoding="utf-8")
+        self.assertIn("xa_stream_file = file;", patch)
+        self.assertIn("xa_stream_channel = channel;", patch)
+        self.assertIn("xa_stream_coding = coding;", patch)
+        self.assertIn("xa_stream_active = 1;", patch)
+        self.assertIn("xa_hist_l[0] = xa_hist_l[1] = 0;", patch)
+        self.assertNotIn("+            xa_stream_active = 0;", patch)
+
+    def test_presenter_uses_colour_only_decode_serial(self):
+        patch = (ROOT / "patches/upstream/psxrecomp-external-fmv.patch").read_text(encoding="utf-8")
+        self.assertIn("mdec_get_color_decode_count", patch)
+        self.assertIn('#include "mdec.h"', patch)
+        self.assertIn("g_mdec_color_decode_count++", patch)
+        self.assertIn("luma-only 4/8-bit decodes", patch)
+
+    def test_cdrom_fifo_regression_is_selected_and_fixture_stub_is_patched(self):
+        workflow = (ROOT / ".github/workflows/overlay-validation-patch.yml").read_text(encoding="utf-8")
+        patch = (ROOT / "patches/upstream/psxrecomp-external-fmv.patch").read_text(encoding="utf-8")
+        self.assertIn("cdrom_sector_fifo_test", workflow)
+        self.assertIn("cdrom_sector_fifo_test)$'", workflow)
+        fixture_section = patch.split("diff --git a/runtime/tests/test_cdrom_sector_fifo.c", 1)[1]
+        self.assertIn("gpu_fmv_hd_decode_external_audio_sector", fixture_section)
+        self.assertEqual(workflow.count("- name: Link the standalone PSX runtime"), 1)
+        self.assertEqual(workflow.count("- name: Upload CMake configuration and test logs"), 1)
+
+    def test_all_direct_cdrom_fixtures_stub_capture_generation(self):
+        patch = (ROOT / "patches/upstream/psxrecomp-external-fmv.patch").read_text(encoding="utf-8")
+        fixtures = (
+            "runtime/tests/test_ps1b109_xa_eof_model.c",
+            "runtime/tests/test_cdrom_explicit_seek.c",
+            "runtime/tests/test_cdrom_getlocl.c",
+            "runtime/tests/test_cdrom_subq_position.c",
+            "runtime/tests/test_cdrom_getlocl_no_header.c",
+            "runtime/tests/test_ps1b109_seekp_head.c",
+            "runtime/tests/test_cdrom_boot_model.c",
+            "runtime/tests/test_cdrom_source_explicit_timing.c",
+            "runtime/tests/test_cdrom_implicit_seek.c",
+            "runtime/tests/test_cdrom_exception_hold.c",
+            "runtime/tests/test_cdrom_busysts.c",
+            "runtime/tests/test_cdrom_implicit_seek_origin.c",
+            "runtime/tests/test_cdrom_c_fixture_replay.c",
+        )
+        for path in fixtures:
+            with self.subTest(path=path):
+                section = patch.split(f"diff --git a/{path} b/{path}", 1)[1]
+                section = section.split("diff --git ", 1)[0]
+                self.assertIn("gpu_fmv_hd_capture_stream_generation(void)", section)
+                self.assertIn("return 0u;", section)
+
+    def test_all_direct_ram_writers_invalidate_fmv_source_tags(self):
+        patch = (ROOT / "patches/upstream/psxrecomp-external-fmv.patch").read_text(encoding="utf-8")
+        required = (
+            "psx_fmv_provenance_invalidate_physical_range(phys, 4u);",
+            "psx_fmv_provenance_invalidate_physical_range(phys, 2u);",
+            "psx_fmv_provenance_invalidate_physical_range(phys, 1u);",
+            "psx_fmv_provenance_invalidate_physical_range(0u, 0x10u);",
+            "psx_fmv_provenance_clear(); /* Restored RAM has no trusted CD DMA history. */",
+            "psx_fmv_provenance_invalidate_physical_range(0u, s_ck.ram_bytes);",
+            "psx_fmv_provenance_invalidate_physical_range(0u, SHADOW_RAM_SIZE);",
+            "psx_fmv_provenance_invalidate_physical_range(pa, 1u);",
+        )
+        for source_hook in required:
+            with self.subTest(source_hook=source_hook):
+                self.assertIn(source_hook, patch)
+        script = SCRIPT.read_text(encoding="utf-8")
+        self.assertIn("ensure_cosim_fmv_provenance_hook(framework)", script)
+        self.assertNotIn("runtime/src/cosim_state.c", MODULE.patch_paths(patch))
+        self.assertNotIn("runtime/tests/test_raw_ram_writers.py", patch)
+
+    def test_dma_to_mdec_provenance_is_opt_in_and_halfword_exact(self):
+        patch = (ROOT / "patches/upstream/psxrecomp-external-fmv.patch").read_text(encoding="utf-8")
+        dma = patch.split("diff --git a/runtime/src/dma.c", 1)[1]
+        dma = dma.split("diff --git ", 1)[0]
+        self.assertIn("cdrom_dma_read_with_source(&source_lba, &source_generation)", dma)
+        self.assertIn("psx_fmv_provenance_mark_cdrom_word(", dma)
+        self.assertEqual(dma.count("psx_fmv_provenance_take_word("), 2)
+        self.assertIn("mdec_dma_write_word_with_source(value, &source)", dma)
+        self.assertIn("addr_step == 4 && !capture_source_tags", dma)
+        mdec = patch.split("diff --git a/runtime/src/mdec.c", 1)[1]
+        mdec = mdec.split("diff --git ", 1)[0]
+        self.assertIn("mdec_input_source_store(mdec.input_count, source)", mdec)
+        self.assertIn("mdec_publish_color_source(pos)", mdec)
+        self.assertIn("consumed_halfwords > s_mdec_input_source_cap", mdec)
+        test = patch.split("diff --git a/runtime/tests/test_mdec_mono_packing.c", 1)[1]
+        test = test.split("diff --git ", 1)[0]
+        self.assertIn("mixed stream generations reject colour provenance", test)
+        self.assertIn("decreasing source LBA rejects colour provenance", test)
+
+    def test_fmvhd003_capture_requires_exact_mdec_and_cd_end_events(self):
+        patch = (ROOT / "patches/upstream/psxrecomp-external-fmv.patch").read_text(encoding="utf-8")
+        gpu = patch.split("diff --git a/runtime/src/gpu_fmv_hd.c", 1)[1].split("diff --git ", 1)[0]
+        self.assertIn("PSX_FMV_HD_CAPTURE_DIR", gpu)
+        self.assertIn("source->decode_serial!=s_capture.last_decode_serial+1u", gpu)
+        self.assertIn("source->first_lba<=s_capture.last_consumed_lba", gpu)
+        self.assertIn("source->delivered_lba<=s_capture.last_frame_lba", gpu)
+        self.assertIn("f->index_lba=source->delivered_lba", gpu)
+        self.assertIn("image_hash==prev->image_hash", gpu)
+        self.assertIn("gpu_fmv_hd_capture_note_eof", gpu)
+        self.assertIn("gpu_fmv_hd_capture_poll_stream_end", gpu)
+        self.assertIn("s_capture.end_requested=1", gpu)
+        self.assertIn("FMVHD003", gpu)
+        main = patch.split("diff --git a/runtime/src/main.cpp", 1)[1].split("diff --git ", 1)[0]
+        self.assertIn("mdec_get_last_color_decode_source(&decoded_source)", main)
+        self.assertIn("decoded_source.stream_generation", main)
+        self.assertIn("decoded_source.valid", main)
+        self.assertIn('std::getenv("PSX_FMV_HD_CAPTURE_DIR")', main)
+        self.assertIn("capture_pipeline_idle", main)
+        self.assertIn("psx_memory.h", patch.split("diff --git a/runtime/src/main.cpp", 1)[1].split("diff --git ", 1)[0])
+        self.assertIn("gpu_fmv_hd_capture_needs_drain()", main)
+        self.assertIn("cdrom_fmv_capture_generation_pending(generation)", main)
+        self.assertIn("psx_fmv_provenance_count_words(generation)", main)
+        self.assertIn("gpu_fmv_hd_capture_poll_stream_end(capture_decode_serial, capture_pipeline_idle)", main)
+        self.assertIn("psx_frontend_on_savestate_loaded", main)
+        self.assertIn("psx_frontend_on_rb_snap_loaded", main)
+        self.assertEqual(main.count("gpu_fmv_hd_capture_abort();"), 2)
+        memory = patch.split("diff --git a/runtime/src/memory.c", 1)[1].split("diff --git ", 1)[0]
+        self.assertIn("psx_fmv_provenance_take_word", memory)
+        self.assertIn("psx_fmv_provenance_count_words", memory)
+        dma = patch.split("diff --git a/runtime/src/dma.c", 1)[1]
+        self.assertEqual(dma.count("psx_fmv_provenance_take_word"), 2)
+        cd = patch.split("diff --git a/runtime/src/cdrom.c", 1)[1].split("diff --git ", 1)[0]
+        self.assertIn("gpu_fmv_hd_capture_note_eof", cd)
+        self.assertIn("gpu_fmv_hd_capture_stream_end(s_stream_generation, s_setloc_lba, last_sector_lba)", cd)
+        self.assertEqual(cd.count("gpu_fmv_hd_capture_stream_end(s_stream_generation, s_setloc_lba, last_sector_lba)"), 3)
+        self.assertIn("if (new_setloc_lba != s_setloc_lba)", cd)
+        self.assertIn("if (s_setloc_lba >= 0)", cd)
+        self.assertIn("++s_stream_generation;", cd)
+        self.assertIn("capture_known_stream", gpu)
+        self.assertIn("s_capture_pending_stream_end", gpu)
+        self.assertIn("s_capture_pending_stream_end", gpu[gpu.find("int gpu_fmv_hd_capture_needs_drain"):])
+        self.assertIn("{ 55409, 69208, 1380u }", gpu)
+        self.assertIn("{ 69209, 83008, 1380u }", gpu)
+        self.assertIn("{ 83009, 88848, 584u }", gpu)
+        capture_test = patch.split("diff --git a/runtime/tests/test_gpu_fmv_hd.cpp", 1)[1].split("diff --git ", 1)[0]
+        self.assertIn("source->last_lba!=s_capture.expected_end_lba-1", gpu)
+        self.assertIn("s_capture.end_requested=1", gpu)
+        self.assertIn("last MDEC frame with exact SetLoc/end provenance", capture_test)
+        self.assertIn("wrong final MDEC source LBA cannot produce FMVHD003", capture_test)
+        self.assertIn("gpu_fmv_hd_capture_abort();", cd)
+        self.assertIn("cdrom_fmv_capture_generation_pending", cd)
+        cd_test = patch.split("diff --git a/runtime/tests/test_cdrom_sector_fifo.c", 1)[1].split("diff --git ", 1)[0]
+        self.assertIn("pending_generation_clears_after_dma_drain", cd_test)
+        self.assertIn("repeated_setloc_retries_preserve_fmv_stream_generation", cd_test)
+        self.assertIn("same SetLoc while the asynchronous request is pending", cd_test)
+        self.assertIn("const uint64_t after_stop_generation", cd_test)
+        self.assertIn("psx_fmv_provenance_take_word", patch)
+        self.assertIn("failed capture cannot resume", capture_test)
+        self.assertIn("EOF received before the first native frame", capture_test)
+        self.assertIn("stream without XA EOF never writes", capture_test)
+        self.assertIn("pending EOF for new generation survives an old-stream identity change", capture_test)
+        self.assertIn("explicit capture abort drops pending EOF", capture_test)
+        self.assertIn("if(changed){", gpu)
+        self.assertIn("s_capture_pending_eof=0;", gpu)
+        self.assertIn("overlapping source-sector ranges cannot create an ambiguous frame index", capture_test)
+        self.assertIn("non-increasing scanout LBA cannot create", capture_test)
+        self.assertIn("same MDEC serial with changed scanout pixels aborts capture", capture_test)
+        self.assertIn("unmapped pre-roll scanout is ignored", capture_test)
+        self.assertIn("early stream end waits until at least two native frames", capture_test)
+        self.assertIn("stream close waits for the final MDEC decode serial", capture_test)
+        self.assertIn("final MDEC scanout is included before the drained stream index is written", capture_test)
+        self.assertIn("late scanout keeps the source generation and pre-SetLoc stream start LBA", capture_test)
+        self.assertIn("gpu_fmv_hd_capture_poll_stream_end", capture_test)
+        fixture = patch.split("diff --git a/runtime/tests/test_ps1b109_xa_eof_model.c", 1)[1].split("diff --git ", 1)[0]
+        self.assertIn("gpu_fmv_hd_capture_note_eof", fixture)
+        self.assertIn("gpu_fmv_hd_capture_stream_end", fixture)
+        self.assertIn("delivered XA EOF invokes the FMV capture boundary callback once", fixture)
+        self.assertIn("XA EOF callback carries the exact delivered sector LBA", fixture)
+
+    def test_capture_is_enabled_before_cd_dma_and_indexes_scanout_lba(self):
+        patch = (ROOT / "patches/upstream/psxrecomp-external-fmv.patch").read_text(encoding="utf-8")
+        memory = patch.split("diff --git a/runtime/src/memory.c", 1)[1].split("diff --git ", 1)[0]
+        self.assertIn('getenv("PSX_FMV_HD_CAPTURE_DIR")', memory)
+        self.assertIn("psx_fmv_provenance_capture_set_enabled(fmv_capture_dir && fmv_capture_dir[0])", memory)
+        self.assertIn("psx_fmv_provenance_clear();", memory)
+        gpu = patch.split("diff --git a/runtime/src/gpu_fmv_hd.c", 1)[1].split("diff --git ", 1)[0]
+        self.assertIn("fwrite(&s_capture.frames[i].index_lba", gpu)
+        self.assertIn("f->index_lba<f->last_lba", gpu)
+        self.assertIn("f->first_lba<=prev_source_end", gpu)
+
+    def test_overlay_owned_overlap_requires_exact_pinned_patch(self):
+        self.assertEqual(
+            MODULE.EXPECTED_OVERLAY_PATCH_SHA256,
+            "1c359a849c7acb1b4de6767e1e2e70453a82a0973d021cce6dd590ad3bfda0a5",
+        )
+        overlay = b"\n".join((
+            b"diff --git a/runtime/src/memory.c b/runtime/src/memory.c",
+            b"--- a/runtime/src/memory.c",
+            b"+++ b/runtime/src/memory.c",
+            b"",
+        ))
+        self.assertEqual(
+            MODULE._overlay_patch_paths(overlay),
+            {"runtime/src/memory.c"},
+        )
+        self.assertFalse(MODULE._verified_overlay_overlap(ROOT, {"runtime/src/memory.c"}))
+
+    def test_path_traversal_is_rejected(self):
+        bad = (
+            "diff --git a/../../CMakeLists.txt b/../../CMakeLists.txt\n"
+            "--- a/../../CMakeLists.txt\n+++ b/../../CMakeLists.txt\n"
+        )
+        with self.assertRaises(RuntimeError):
+            MODULE.patch_paths(bad)
+
+    def test_rename_is_rejected(self):
+        bad = "diff --git a/runtime/src/a.c b/runtime/src/b.c\n"
+        with self.assertRaises(RuntimeError):
+            MODULE.patch_paths(bad)
+
+    def test_empty_patch_is_rejected(self):
+        with self.assertRaises(RuntimeError):
+            MODULE.patch_paths("")
+
+    def test_cosim_hook_insertion_handles_pristine_and_overlay_sources(self):
+        same_line = (
+            "        ram[s_inj_ram_phys] ^= s_inj_ram_xor; "
+            "cosim_note_ram_write((uint32_t)s_inj_ram_phys, 1);\n"
+        )
+        split_lines = (
+            "        ram[s_inj_ram_phys] ^= s_inj_ram_xor;\n"
+            "        cosim_note_ram_write((uint32_t)s_inj_ram_phys, 1);\n"
+        )
+        hook = (
+            "        psx_fmv_provenance_invalidate_physical_range("
+            "(uint32_t)s_inj_ram_phys, 1u);\n"
+        )
+        for overlay_notify in (False, True):
+            for split_call in (False, True):
+                with self.subTest(overlay_notify=overlay_notify, split_call=split_call):
+                    with tempfile.TemporaryDirectory() as temporary:
+                        framework = Path(temporary)
+                        source_dir = framework / "runtime" / "src"
+                        source_dir.mkdir(parents=True)
+                        source = source_dir / "cosim_state.c"
+                        prefix = (
+                            "        psx_overlay_ram_write_notify((uint32_t)s_inj_ram_phys, 1u);\n"
+                            if overlay_notify else ""
+                        )
+                        writer = split_lines if split_call else same_line
+                        source.write_text(
+                            "void fixture(void) {\n"
+                            "    if (s_inj_ram_phys >= 0) {\n"
+                            + prefix + writer
+                            + "        psx_kernel_bless_note_range((uint32_t)s_inj_ram_phys, 1u);\n"
+                            "    }\n"
+                            "}\n",
+                            encoding="utf-8",
+                        )
+                        self.assertTrue(MODULE.ensure_cosim_fmv_provenance_hook(framework))
+                        first = source.read_text(encoding="utf-8")
+                        self.assertIn(writer + hook, first)
+                        self.assertEqual(first.count(hook), 1)
+                        self.assertEqual(first.count("psx_overlay_ram_write_notify"), int(overlay_notify))
+                        self.assertFalse(MODULE.ensure_cosim_fmv_provenance_hook(framework))
+                        self.assertEqual(source.read_text(encoding="utf-8"), first)
+
+
+    def test_cosim_hook_refuses_missing_or_ambiguous_raw_writer(self):
+        bodies = (
+            "void fixture(void) {}\n",
+            "void fixture(void) {\n"
+            "        ram[s_inj_ram_phys] ^= s_inj_ram_xor; cosim_note_ram_write((uint32_t)s_inj_ram_phys, 1);\n"
+            "        ram[s_inj_ram_phys] ^= s_inj_ram_xor; cosim_note_ram_write((uint32_t)s_inj_ram_phys, 1);\n"
+            "}\n",
+        )
+        for body in bodies:
+            with self.subTest(body=body):
+                with tempfile.TemporaryDirectory() as temporary:
+                    framework = Path(temporary)
+                    source_dir = framework / "runtime" / "src"
+                    source_dir.mkdir(parents=True)
+                    (source_dir / "cosim_state.c").write_text(body, encoding="utf-8")
+                    with self.assertRaises(RuntimeError):
+                        MODULE.ensure_cosim_fmv_provenance_hook(framework)
+
+
+if __name__ == "__main__":
+    unittest.main()

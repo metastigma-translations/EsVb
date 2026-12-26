@@ -15,6 +15,12 @@ from typing import Iterable, Optional, Set
 EXPECTED_FRAMEWORK_COMMIT = "b55dd44151ba76cc5c2d8ba8ee32cec34e527300"
 EXPECTED_PATCH_SHA256 = "1c359a849c7acb1b4de6767e1e2e70453a82a0973d021cce6dd590ad3bfda0a5"
 PATCH_ARCHIVE_RELATIVE = Path("patches/upstream/psxrecomp-overlay-validation-fix.patch.gz.b64")
+EXTERNAL_FMV_PATCH_RELATIVE = Path("patches/upstream/psxrecomp-external-fmv.patch")
+EXPECTED_EXTERNAL_FMV_PATCH_SHA256 = "a6fefe464784850e0512572db8561a8479b95bbba5e5cfeb6c50270b672a4c6f"
+EXTERNAL_FMV_HELPER_OWNED_PATHS = {
+    "runtime/CMakeLists.txt",
+    "runtime/src/cosim_state.c",
+}
 
 
 class PatchError(RuntimeError):
@@ -70,6 +76,64 @@ def patch_paths(patch: bytes) -> Set[str]:
     return paths
 
 
+def _patch_subset(patch: bytes, selected_paths: Set[str]) -> bytes:
+    """Keep complete file-diff sections whose path is in selected_paths."""
+    chunks = re.split(rb"(?=^diff --git )", patch, flags=re.MULTILINE)
+    selected = []
+    for chunk in chunks:
+        match = re.search(rb"^diff --git a/(.+?) b/(.+?)$", chunk, flags=re.MULTILINE)
+        if not match:
+            continue
+        try:
+            old = match.group(1).decode("utf-8", errors="strict")
+            new = match.group(2).decode("utf-8", errors="strict")
+        except UnicodeDecodeError as exc:
+            raise PatchError("external patch contains a non-UTF-8 path") from exc
+        if old == new and new in selected_paths:
+            selected.append(chunk)
+    return b"".join(selected)
+
+
+def _external_fmv_layer_is_applied(repo: Path, overlay_paths: Set[str]) -> bool:
+    """Recognize the overlay patch beneath a later, verified external-FMV patch."""
+    external_path = repo.parent / EXTERNAL_FMV_PATCH_RELATIVE
+    if not external_path.is_file():
+        return False
+    try:
+        external_patch = external_path.read_bytes()
+    except OSError:
+        return False
+    if hashlib.sha256(external_patch).hexdigest() != EXPECTED_EXTERNAL_FMV_PATCH_SHA256:
+        return False
+    external_reverse = _git(repo, "apply", "--reverse", "--check", "-", input_bytes=external_patch)
+    if external_reverse.returncode != 0:
+        return False
+
+    # The FMV patcher adds these two exact helper hooks after its unified diff.
+    try:
+        cmake_text = (repo / "runtime" / "CMakeLists.txt").read_text(encoding="utf-8")
+        cosim_text = (repo / "runtime" / "src" / "cosim_state.c").read_text(encoding="utf-8")
+    except OSError:
+        return False
+    if "xa_external_audio_cadence_test" not in cmake_text:
+        return False
+    helper_hook = ("psx_fmv_provenance_invalidate_physical_range("
+                   "(uint32_t)s_inj_ram_phys, 1u);")
+    if cosim_text.count(helper_hook) != 1:
+        return False
+
+    external_paths = patch_paths(external_patch)
+    overlay_only_paths = overlay_paths - external_paths - EXTERNAL_FMV_HELPER_OWNED_PATHS
+    if not overlay_only_paths:
+        return False
+    overlay_only_patch = _patch_subset(
+        decode_patch_archive(repo.parent / PATCH_ARCHIVE_RELATIVE), overlay_only_paths
+    )
+    if not overlay_only_patch:
+        return False
+    overlay_reverse = _git(repo, "apply", "--reverse", "--check", "-", input_bytes=overlay_only_patch)
+    return overlay_reverse.returncode == 0
+
 def _changed_paths(repo: Path) -> Set[str]:
     names: Set[str] = set()
     for args in (("diff", "--name-only"), ("diff", "--cached", "--name-only")):
@@ -98,6 +162,8 @@ def apply_patch_bytes(repo: Path, patch: bytes, *,
     reverse = _git(repo, "apply", "--reverse", "--check", "-", input_bytes=patch)
     if reverse.returncode == 0:
         return "already applied"
+    if _external_fmv_layer_is_applied(repo, touched):
+        return "already applied (external FMV layered)"
 
     overlap = touched.intersection(_changed_paths(repo))
     if overlap:

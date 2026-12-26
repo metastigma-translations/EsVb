@@ -1,0 +1,315 @@
+#!/usr/bin/env python3
+"""Apply the pinned external-FMV runtime patch to the PSXRecomp submodule."""
+from __future__ import annotations
+
+import argparse
+import base64
+import gzip
+import hashlib
+import re
+import subprocess
+import sys
+from pathlib import Path
+
+EXPECTED_FRAMEWORK_REVISION = "b55dd44151ba76cc5c2d8ba8ee32cec34e527300"
+OVERLAY_PATCH_ARCHIVE = Path("patches/upstream/psxrecomp-overlay-validation-fix.patch.gz.b64")
+EXPECTED_OVERLAY_PATCH_SHA256 = "1c359a849c7acb1b4de6767e1e2e70453a82a0973d021cce6dd590ad3bfda0a5"
+ALLOWED_PATHS = {
+    "runtime/include/gpu_fmv_hd.h",
+    "runtime/src/gpu_fmv_hd.c",
+    "runtime/src/cdrom.c",
+    "runtime/tests/test_gpu_fmv_hd.cpp",
+    "runtime/tests/test_ps1b109_xa_eof_model.c",
+    "runtime/tests/test_mdec_mono_packing.c",
+    "runtime/src/main.cpp",
+    "runtime/include/mdec.h",
+    "runtime/src/mdec.c",
+    "runtime/src/dma.c",
+    "runtime/include/cdrom.h",
+    "runtime/tests/test_cdrom_sector_fifo.c",
+    "runtime/tests/test_cdrom_explicit_seek.c",
+    "runtime/tests/test_cdrom_getlocl.c",
+    "runtime/tests/test_cdrom_subq_position.c",
+    "runtime/tests/test_cdrom_getlocl_no_header.c",
+    "runtime/tests/test_ps1b109_seekp_head.c",
+    "runtime/tests/test_cdrom_boot_model.c",
+    "runtime/tests/test_cdrom_source_explicit_timing.c",
+    "runtime/tests/test_cdrom_implicit_seek.c",
+    "runtime/tests/test_cdrom_exception_hold.c",
+    "runtime/tests/test_cdrom_busysts.c",
+    "runtime/tests/test_cdrom_implicit_seek_origin.c",
+    "runtime/tests/test_cdrom_c_fixture_replay.c",
+    "runtime/include/psx_memory.h",
+    "runtime/src/memory.c",
+    "runtime/src/boot_state.c",
+    "runtime/src/render_pass.c",
+    "runtime/src/overlay_loader.c",
+    "runtime/src/text_xlate.cpp",
+    "runtime/tests/test_psx_ram_runtime_map.c",
+}
+
+
+def run_git(repo: Path, *args: str, check: bool = True) -> subprocess.CompletedProcess[str]:
+    result = subprocess.run(
+        ["git", "-C", str(repo), *args],
+        text=True,
+        stdout=subprocess.PIPE,
+        stderr=subprocess.PIPE,
+        check=False,
+    )
+    if check and result.returncode:
+        raise RuntimeError(
+            f"git {' '.join(args)} failed ({result.returncode}): "
+            f"{(result.stderr or result.stdout).strip()}"
+        )
+    return result
+
+
+def patch_paths(patch_text: str) -> set[str]:
+    paths: set[str] = set()
+    for line in patch_text.splitlines():
+        if not line.startswith("diff --git "):
+            continue
+        parts = line.split()
+        if len(parts) != 4 or not parts[2].startswith("a/") or not parts[3].startswith("b/"):
+            raise RuntimeError(f"Malformed diff header: {line}")
+        old_path, new_path = parts[2][2:], parts[3][2:]
+        if old_path != new_path:
+            raise RuntimeError(f"Rename/delete patches are not permitted: {line}")
+        paths.add(new_path)
+    if not paths:
+        raise RuntimeError("Patch contains no file diffs.")
+    unexpected = paths - ALLOWED_PATHS
+    if unexpected:
+        raise RuntimeError(f"Patch touches paths outside the reviewed allow-list: {sorted(unexpected)}")
+    return paths
+
+
+def ensure_xa_external_test_target(framework: Path) -> bool:
+    """Add the focused XA cadence test after the runtime's existing FMV test.
+
+    The overlay-validation patch also edits runtime/CMakeLists.txt, so this
+    target is inserted idempotently instead of making CMakeLists a second
+    git-apply target in the external-FMV patch.
+    """
+    cmake_file = framework / "runtime" / "CMakeLists.txt"
+    if not cmake_file.is_file():
+        raise RuntimeError("Pinned runtime CMakeLists.txt is missing.")
+    content = cmake_file.read_text(encoding="utf-8")
+    target = (
+        "    add_executable(xa_external_audio_cadence_test "
+        "tests/test_ps1b109_xa_eof_model.c src/psx_sha256.c)\n"
+        "    target_include_directories(xa_external_audio_cadence_test PRIVATE include)\n"
+        "    add_test(NAME xa_external_audio_cadence_test "
+        "COMMAND xa_external_audio_cadence_test)\n"
+    )
+    if target in content:
+        return False
+    if "xa_external_audio_cadence_test" in content:
+        raise RuntimeError("XA cadence test target exists but does not match the expected definition.")
+    anchor = "    set_tests_properties(gpu_fmv_hd_test PROPERTIES TIMEOUT 20)\n"
+    if content.count(anchor) != 1:
+        raise RuntimeError("Could not uniquely locate the gpu_fmv_hd_test CMake anchor.")
+    updated = content.replace(anchor, anchor + target, 1)
+    temporary = cmake_file.with_name(cmake_file.name + ".external-fmv.tmp")
+    temporary.write_text(updated, encoding="utf-8")
+    temporary.replace(cmake_file)
+    return True
+
+
+
+
+def ensure_cosim_fmv_provenance_hook(framework: Path) -> bool:
+    """Add the gate-4 raw-writer invalidation on pristine and overlay sources.
+
+    Linux applies EsVb's pinned overlay patch before this patch; Windows checks
+    the FMV patch against the pristine pin. The overlay adds a notification
+    before this write on Linux, so this exact post-write anchor avoids a
+    platform-specific unified-diff hunk and preserves the overlay notification.
+    """
+    source = framework / "runtime" / "src" / "cosim_state.c"
+    if not source.is_file():
+        raise RuntimeError("Pinned cosim_state.c is missing.")
+
+    content = source.read_text(encoding="utf-8")
+    raw_writer = re.compile(
+        r"(?m)^(?P<indent>[ \t]*)ram\[s_inj_ram_phys\]\s*\^=\s*s_inj_ram_xor;"
+        r"[ \t]*(?:\r?\n[ \t]*)?"
+        r"cosim_note_ram_write\(\(uint32_t\)s_inj_ram_phys,\s*1\);[ \t]*\r?\n"
+    )
+    matches = list(raw_writer.finditer(content))
+    hook = (
+        "        psx_fmv_provenance_invalidate_physical_range("
+        "(uint32_t)s_inj_ram_phys, 1u);\n"
+    )
+    if len(matches) != 1:
+        raise RuntimeError(
+            "Could not uniquely locate the pinned cosim raw RAM writer."
+        )
+    anchor = matches[0].group(0)
+
+    if hook in content:
+        if content.count(hook) != 1 or content.count(anchor + hook) != 1:
+            raise RuntimeError(
+                "Existing cosim provenance hook is duplicated or misplaced."
+            )
+        return False
+
+    # A dirty cosim file is valid only when the exact EsVb overlay patch is
+    # present. This rejects unrelated local edits before the helper writes it.
+    if (framework / ".git").exists():
+        dirty = run_git(
+            framework, "status", "--porcelain=v1", "--",
+            "runtime/src/cosim_state.c"
+        ).stdout.strip()
+        if dirty and not _verified_overlay_overlap(
+            framework, {"runtime/src/cosim_state.c"}
+        ):
+            raise RuntimeError(
+                "Refusing to add cosim provenance hook over unverified changes: "
+                + dirty
+            )
+
+    updated = content.replace(anchor, anchor + hook, 1)
+    temporary = source.with_name(source.name + ".external-fmv.tmp")
+    temporary.write_text(updated, encoding="utf-8")
+    temporary.replace(source)
+    return True
+
+
+def _overlay_patch_paths(patch: bytes) -> set[str]:
+    paths: set[str] = set()
+    for line in patch.decode("utf-8").splitlines():
+        if not line.startswith("diff --git "):
+            continue
+        parts = line.split()
+        if len(parts) != 4 or not parts[2].startswith("a/") or not parts[3].startswith("b/"):
+            raise RuntimeError(f"Malformed pinned overlay patch header: {line}")
+        old_path, new_path = parts[2][2:], parts[3][2:]
+        if old_path != new_path:
+            raise RuntimeError(f"Rename/delete in pinned overlay patch is not permitted: {line}")
+        paths.add(new_path)
+    return paths
+
+
+def _verified_overlay_overlap(framework: Path, overlap: set[str]) -> bool:
+    """Allow only files already modified by EsVb's exact pinned overlay patch.
+
+    A reverse --check proves that the complete pinned overlay patch is present
+    in the submodule. The external FMV patch is then separately --checked
+    against the current post-overlay files before any write is made.
+    """
+    if not overlap:
+        return True
+    archive = framework.parent / OVERLAY_PATCH_ARCHIVE
+    if not archive.is_file():
+        return False
+    try:
+        encoded = archive.read_bytes().strip()
+        patch = gzip.decompress(base64.b64decode(encoded, validate=True))
+    except Exception:
+        return False
+    if hashlib.sha256(patch).hexdigest() != EXPECTED_OVERLAY_PATCH_SHA256:
+        return False
+    overlay_paths = _overlay_patch_paths(patch)
+    if not overlap.issubset(overlay_paths):
+        return False
+    reverse = subprocess.run(
+        ["git", "-C", str(framework), "apply", "--reverse", "--check", "-"],
+        input=patch,
+        stdout=subprocess.PIPE,
+        stderr=subprocess.PIPE,
+        check=False,
+    )
+    return reverse.returncode == 0
+
+
+def apply_patch(framework: Path, patch_file: Path) -> str:
+    framework = framework.resolve()
+    patch_file = patch_file.resolve()
+    if not framework.is_dir() or not patch_file.is_file():
+        raise RuntimeError("Framework directory or external-FMV patch is missing.")
+    revision = run_git(framework, "rev-parse", "HEAD").stdout.strip()
+    if revision != EXPECTED_FRAMEWORK_REVISION:
+        raise RuntimeError(
+            f"Wrong PSXRecomp revision: expected {EXPECTED_FRAMEWORK_REVISION}, got {revision}"
+        )
+    patch_text = patch_file.read_text(encoding="utf-8")
+    paths = patch_paths(patch_text)
+
+    reverse = run_git(framework, "apply", "--reverse", "--check", str(patch_file), check=False)
+    if reverse.returncode == 0:
+        ensure_cosim_fmv_provenance_hook(framework)
+        ensure_xa_external_test_target(framework)
+        run_git(framework, "diff", "--check")
+        return "already applied"
+
+    dirty_output = run_git(framework, "status", "--porcelain=v1", "--", *sorted(paths)).stdout
+    dirty = dirty_output.strip()
+    if dirty:
+        # Keep porcelain's two leading status columns on the first line too;
+        # strip() here would turn " M path" into "M path" and lose one path byte.
+        dirty_paths = {
+            line[3:].strip() for line in dirty_output.splitlines()
+            if len(line) >= 4 and line.strip()
+        }
+        overlap = dirty_paths & paths
+        if dirty_paths != overlap or not _verified_overlay_overlap(framework, overlap):
+            raise RuntimeError(
+                "Refusing to overwrite local changes in patch targets: " + dirty
+            )
+    # This is the decisive file-level check: even a verified overlay-owned
+    # overlap is accepted only when every FMV hunk matches the post-overlay file.
+    checked = subprocess.run(
+        ["git", "-C", str(framework), "apply", "--check", str(patch_file)],
+        stdout=subprocess.PIPE,
+        stderr=subprocess.PIPE,
+        text=True,
+        check=False,
+    )
+    if checked.returncode:
+        details = [checked.stderr.strip() or checked.stdout.strip()]
+        cdrom_source = framework / "runtime" / "src" / "cdrom.c"
+        if cdrom_source.is_file():
+            source_bytes = cdrom_source.read_bytes()
+            source_lines = source_bytes.decode("utf-8", errors="replace").splitlines()
+            source_status = run_git(
+                framework, "status", "--porcelain=v1", "--", "runtime/src/cdrom.c"
+            ).stdout.strip() or "<clean>"
+            details.append(
+                "cdrom.c diagnostic: "
+                f"sha256={hashlib.sha256(source_bytes).hexdigest()} "
+                f"lines={len(source_lines)} status={source_status!r}"
+            )
+            details.extend(
+                f"{line_number}: {source_lines[line_number - 1]}"
+                for line_number in range(3848, min(len(source_lines), 3880) + 1)
+            )
+        raise RuntimeError("\\n".join(details))
+    run_git(framework, "apply", str(patch_file))
+    run_git(framework, "apply", "--reverse", "--check", str(patch_file))
+    ensure_cosim_fmv_provenance_hook(framework)
+    ensure_xa_external_test_target(framework)
+    run_git(framework, "diff", "--check")
+    return "applied"
+
+
+def main() -> int:
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--framework", type=Path, required=True,
+                        help="Path to the pinned PSXRecomp checkout")
+    parser.add_argument("--patch", type=Path,
+                        help="Patch file (defaults to patches/upstream/psxrecomp-external-fmv.patch)")
+    args = parser.parse_args()
+    patch = args.patch or Path(__file__).resolve().parents[2] / "patches/upstream/psxrecomp-external-fmv.patch"
+    result = apply_patch(args.framework, patch)
+    print(f"external FMV runtime patch: {result}")
+    return 0
+
+
+if __name__ == "__main__":
+    try:
+        raise SystemExit(main())
+    except Exception as exc:
+        print(f"ERROR: {exc}", file=sys.stderr)
+        raise SystemExit(1)

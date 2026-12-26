@@ -18,8 +18,12 @@ option(RECOMP_UI_ENABLE_MODS "Expose the built-in and title-local Mods catalog" 
 option(PSX_REWIND "Build and expose local rewind support" ON)
 set(PSX_NETPLAY OFF CACHE BOOL "Netplay is not part of this single-player port" FORCE)
 
-include("${CMAKE_CURRENT_SOURCE_DIR}/cmake/ApplyControllerInputPatch.cmake")
+# Apply the shared runtime patches before the title-local controller
+# diagnostics. The FMV patch owns main.cpp too, so applying the controller
+# edit first makes the FMV patcher's overlap guard correctly reject it.
 include("${CMAKE_CURRENT_SOURCE_DIR}/cmake/ApplyOverlayValidationPatch.cmake")
+include("${CMAKE_CURRENT_SOURCE_DIR}/cmake/ApplyExternalFMVPatch.cmake")
+include("${CMAKE_CURRENT_SOURCE_DIR}/cmake/ApplyControllerInputPatch.cmake")
 
 include("${PSXRECOMP_ROOT}/runtime/runtime.cmake")
 
@@ -38,6 +42,19 @@ psxrecomp_add_game_runtime(psx-runtime
     GAME_OVERLAY_STATIC_C "${CMAKE_CURRENT_SOURCE_DIR}/generated/overlays/overlays_static.c"
     GEN_FULL_GLOB "generated/SLPS_014.65_full_*.c"
 )
+
+# The FMV provider is title-owned code. The runtime patch supplies the stable
+# MDEC/LBA and XA-sector bridge; Windows uses in-process Media Foundation.
+target_sources(psx-runtime PRIVATE
+    "${CMAKE_CURRENT_SOURCE_DIR}/runtime/external_fmv_media_foundation.cpp")
+target_include_directories(psx-runtime PRIVATE
+    "${PSXRECOMP_ROOT}/runtime/include")
+target_compile_features(psx-runtime PRIVATE cxx_std_17)
+find_package(Threads REQUIRED)
+target_link_libraries(psx-runtime PRIVATE Threads::Threads)
+if(WIN32)
+    target_link_libraries(psx-runtime PRIVATE mfplat mfreadwrite mfuuid ole32)
+endif()
 
 foreach(_runtime_config game.toml)
     add_custom_command(TARGET psx-runtime POST_BUILD

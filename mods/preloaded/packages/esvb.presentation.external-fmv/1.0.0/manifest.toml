@@ -1,0 +1,22 @@
+format_version = 11
+id = "esvb.presentation.external-fmv"
+version = "1.0.0"
+name = "External Cutscenes"
+author = "EsVb project"
+description = "Play user-supplied H.264/AAC MP4 cutscenes through the native FMV presentation path. Requires a matching FMVHD003 source index and movie.mp4 in each pack folder."
+resolver = "declarative"
+save_compatibility = "shared"
+
+[[target]]
+game_id = "SLPS-01465"
+
+[[feature]]
+id = "external-fmv"
+name = "External Cutscenes"
+description = "Use the Windows Media Foundation MP4 provider for matching MDEC/FMVs. Missing or unsupported MP4s safely retain the original movie path."
+group = "Visual"
+default_enabled = true
+
+[[plugin]]
+feature = "external-fmv"
+id = "esvb.external-fmv"

@@ -1,0 +1,66 @@
+name: External FMV Media Foundation compile
+on:
+  pull_request:
+    paths:
+      - CMakeLists.txt
+      - cmake/ApplyExternalFMVPatch.cmake
+      - patches/upstream/psxrecomp-external-fmv.patch
+      - tools/port/apply_external_fmv_patch.py
+      - runtime/external_fmv_media_foundation.cpp
+      - tests/external_fmv_windows_compile/**
+      - mods/preloaded/packages/esvb.presentation.external-fmv/**
+      - .github/workflows/external-fmv-windows.yml
+  push:
+    branches: [main]
+    paths:
+      - CMakeLists.txt
+      - cmake/ApplyExternalFMVPatch.cmake
+      - patches/upstream/psxrecomp-external-fmv.patch
+      - tools/port/apply_external_fmv_patch.py
+      - runtime/external_fmv_media_foundation.cpp
+      - tests/external_fmv_windows_compile/**
+      - mods/preloaded/packages/esvb.presentation.external-fmv/**
+      - .github/workflows/external-fmv-windows.yml
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  media-foundation-compile:
+    runs-on: windows-latest
+    timeout-minutes: 20
+    steps:
+      - name: Checkout EsVb and pinned submodules
+        uses: actions/checkout@v4
+        with:
+          submodules: recursive
+          fetch-depth: 0
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - name: Apply the exact external-FMV runtime patch
+        shell: pwsh
+        run: |
+          python tools/port/apply_external_fmv_patch.py --framework psxrecomp
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          python tools/port/apply_external_fmv_patch.py --framework psxrecomp
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          git -C psxrecomp diff --check
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+      - name: Set up MSYS2 UCRT64
+        uses: msys2/setup-msys2@v2
+        with:
+          msystem: UCRT64
+          update: true
+          install: >-
+            mingw-w64-ucrt-x86_64-gcc
+            mingw-w64-ucrt-x86_64-cmake
+            mingw-w64-ucrt-x86_64-ninja
+      - name: Compile and link Windows Media Foundation provider
+        shell: msys2 {0}
+        run: |
+          cmake -S tests/external_fmv_windows_compile -B build/external-fmv-mf -G Ninja
+          cmake --build build/external-fmv-mf --verbose
+          ./build/external-fmv-mf/external_fmv_windows_compile.exe
