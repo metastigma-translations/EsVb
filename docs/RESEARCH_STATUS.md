@@ -7838,3 +7838,15 @@ The primary consumer at 0x80041064 uses `lw record+0x08`; Resource-2 frame-poll 
 ## 2026-12-26 — Resource-2 address-base correction
 
 The internal absolute pointer table maps payload offset 0x5000 to runtime 0x8006D000, giving base 0x80068000. A temporary analysis ELF incorrectly used 0x8006C000 for payload offsets below 0x4000. Corrected queue setup offsets are 0x8006848C/0x800685C4 and the frame comparison is 0x800687F8/0x80068800. Direct caller for the setup routine remains open; no code was changed.
+
+## 2026-12-26 — Full Windows x64 FMV product build PASS
+
+- Current implementation source checkpoint: `ae1b7f906446e1e95f5bb5f9821af92b4ff3f8ef` on feature PR #6. PR remains Draft; `main` is untouched.
+- Full Windows target `psx-runtime` completed all 727 Ninja steps and linked a PE32+ AMD64 Windows GUI executable.
+- `EsVb.exe`: 55,017,984 bytes; SHA-256 `cf8b9c1135c50c8901e27986d84e1947a5da3bd65820548ac78aa5746f2cf052`.
+- Full package `EsVb-Windows-x64-FMV.zip`: 16,868,018 bytes; SHA-256 `b7d716bb429f099bfda9d3e5d9c9756cdf6d6f31d4a4b1199759cdb04a9c6981`. CRC and all 42 package SHA records passed; execution sidecar binding passed.
+- Confirmed included build features: PGXP, Mods UI, Rewind/RBEngine, SDL3/OpenGL, Media Foundation H.264/AAC provider; 37 main game C shards + dispatcher and 4 static overlay C shards + dispatcher compiled.
+- Catalog staging confirms 14 packages: 1 title-owned external FMV provider + 13 framework packages.
+- Private generated C and proprietary resource/media payloads were not added to Git or distributed.
+- Open: exact new EXE not yet launched on physical Windows; actual MP4/AAC game playback, A/V synchronisation and lifecycle controls remain untested. Matching user-prepared FMVHD003 `index.bin` + H.264/AAC `movie.mp4` are required; no converter/index generator is included. See [WINDOWS_BUILD_2026-12-26_FMV.md](WINDOWS_BUILD_2026-12-26_FMV.md).
+
