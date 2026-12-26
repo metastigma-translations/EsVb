@@ -53,7 +53,7 @@ This automated test proves the writer/finalization rules for all three configure
 
 ## Windows self-test: verify all three writer ranges without playing the game
 
-The Windows CI now builds and publishes `FMV-INDEX-WRITER-SELFTEST-WINDOWS-X64.zip`. Extract the ZIP and run `TEST_FMV_INDEX_WRITER.bat`. It executes the same production-linked `gpu_fmv_hd.c` writer regression used by CI. The test synthesizes correctly tagged frames for all three configured ranges and verifies the resulting FMVHD003 headers, frame counts, final LBA lookup keys, drain/finalization gates, and rejection of incomplete or invalid streams.
+The Windows CI builds and publishes a separate artifact named `FMV-INDEX-WRITER-SELFTEST-WINDOWS-X64`. Download and extract that ZIP (it is separate from the main game package), then run `TEST_FMV_INDEX_WRITER.bat`. It executes the same production-linked `gpu_fmv_hd.c` writer regression used by CI. The test synthesizes correctly tagged frames for all three configured ranges and verifies the resulting FMVHD003 headers, frame counts, final LBA lookup keys, drain/finalization gates, and rejection of incomplete or invalid streams.
 
 Expected source test cases:
 
