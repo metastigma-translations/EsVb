@@ -13,6 +13,8 @@ from tools.port.apply_overlay_validation_patch import (
     apply_patch_bytes,
     decode_patch_archive,
     patch_paths,
+    normalize_patch_bytes,
+    _patch_subset,
 )
 
 PATCH = b"""diff --git a/runtime.c b/runtime.c
@@ -85,6 +87,13 @@ class OverlayPatchApplicationTests(unittest.TestCase):
 
     def test_patch_paths_are_reported(self):
         self.assertEqual(patch_paths(PATCH), {"runtime.c"})
+
+    def test_patch_path_helpers_accept_windows_crlf(self):
+        windows_patch = PATCH.replace(b"\n", b"\r\n")
+        self.assertEqual(patch_paths(windows_patch), {"runtime.c"})
+        subset = _patch_subset(windows_patch, {"runtime.c"})
+        self.assertTrue(subset)
+        self.assertEqual(normalize_patch_bytes(windows_patch), PATCH)
 
     def test_patch_path_traversal_is_rejected(self):
         bad = PATCH.replace(b"runtime.c", b"../runtime.c")
