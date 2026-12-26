@@ -1,7 +1,7 @@
 diff --git a/runtime/include/gpu_fmv_hd.h b/runtime/include/gpu_fmv_hd.h
 --- a/runtime/include/gpu_fmv_hd.h
 +++ b/runtime/include/gpu_fmv_hd.h
-@@ -73,6 +73,56 @@
+@@ -73,6 +73,58 @@
   * use gl_renderer_fmv_hd_debug_json to synchronize with rendering. */
  int gpu_fmv_hd_debug_json(char *out, size_t cap);
  
@@ -50,6 +50,8 @@ diff --git a/runtime/include/gpu_fmv_hd.h b/runtime/include/gpu_fmv_hd.h
 +int gpu_fmv_hd_get_stella_stream_info(int32_t stream_start_lba,
 +                                      FmvHdIndexHeader *header,
 +                                      uint32_t *audio_sector_count);
++int gpu_fmv_hd_get_stella_stream_start_from_setloc(int32_t setloc_lba,
++                                                   int32_t *source_start_lba);
 +int gpu_fmv_hd_get_stella_source_frame(int32_t stream_start_lba,
 +                                       int32_t source_first_lba,
 +                                       int32_t source_last_lba,
@@ -72,7 +74,7 @@ diff --git a/runtime/src/gpu_fmv_hd.c b/runtime/src/gpu_fmv_hd.c
  } Movie;
  
  typedef struct Slot {
-@@ -78,7 +81,106 @@
+@@ -78,7 +81,122 @@
  static int s_shown_w = 0, s_shown_h = 0;
  static int s_shown_movie = -1, s_shown_frame = -1;
  static uint64_t s_shown_serial = 0;
@@ -154,6 +156,22 @@ diff --git a/runtime/src/gpu_fmv_hd.c b/runtime/src/gpu_fmv_hd.c
 +    if (audio_sector_count)
 +        *audio_sector_count = (span % 8u) == 0u ? span / 8u : 0u;
 +    return 1;
++}
++
++/* The game positions the CD reader one sector before the first A/V extent.
++ * The following sector is the first XA/STR payload sector used for frame
++ * numbering and audio mapping. Keep these two LBAs distinct. */
++int gpu_fmv_hd_get_stella_stream_start_from_setloc(int32_t setloc_lba,
++                                                   int32_t *source_start_lba) {
++    static const int32_t starts[] = { 55409, 69209, 83009 };
++    if (!source_start_lba) return 0;
++    for (size_t i = 0; i < sizeof(starts) / sizeof(starts[0]); ++i) {
++        if (setloc_lba == starts[i] - 1) {
++            *source_start_lba = starts[i];
++            return 1;
++        }
++    }
++    return 0;
 +}
 +
 +int gpu_fmv_hd_get_stella_source_frame(int32_t stream_start_lba,
@@ -422,7 +440,7 @@ diff --git a/runtime/src/gpu_fmv_hd.c b/runtime/src/gpu_fmv_hd.c
          free(s_movies[i].sigs);
          free(s_movies[i].frame_lbas);
      }
-@@ -336,6 +507,274 @@
+@@ -336,6 +507,279 @@
      }
  }
  
@@ -535,6 +553,9 @@ diff --git a/runtime/src/gpu_fmv_hd.c b/runtime/src/gpu_fmv_hd.c
 +}
 +void gpu_fmv_hd_capture_stream_end(uint64_t generation,int32_t stream_lba,int32_t end_lba){
 +    if(!generation||stream_lba<0||stream_lba>(1<<30)||end_lba<0||end_lba>(1<<30))return;
++    int32_t source_start_lba = stream_lba;
++    (void)gpu_fmv_hd_get_stella_stream_start_from_setloc(stream_lba, &source_start_lba);
++    stream_lba = source_start_lba;
 +    int32_t known_end=-1;
 +    const uint32_t known_frames=capture_known_stream(stream_lba,&known_end);
 +    const int pending_eof=s_capture_pending_eof&&s_capture_pending_generation==generation;
@@ -625,6 +646,8 @@ diff --git a/runtime/src/gpu_fmv_hd.c b/runtime/src/gpu_fmv_hd.c
 +    }
 +    if(!s_capture.state){
 +        int32_t capture_stream_lba=source->stream_lba;
++        (void)gpu_fmv_hd_get_stella_stream_start_from_setloc(
++            source->stream_lba, &capture_stream_lba);
 +        int32_t known_end=-1;
 +        s_capture.expected_frames=capture_known_stream(capture_stream_lba,&known_end);
 +        s_capture.expected_end_lba=known_end;
@@ -697,19 +720,25 @@ diff --git a/runtime/src/gpu_fmv_hd.c b/runtime/src/gpu_fmv_hd.c
  static unsigned distance(const uint8_t *a, const uint8_t *b, size_t n) {
      unsigned d = 0;
      for (size_t i = 0; i < n; ++i) d += (unsigned)abs((int)a[i] - (int)b[i]);
-@@ -392,5 +417,54 @@ int gpu_fmv_hd_lookup(const uint32_t *bgra, int src_w, int src_h, int content_w,
+@@ -392,3 +417,64 @@ int gpu_fmv_hd_lookup(const uint32_t *bgra, int src_w, int src_h, int content_w,
              Movie *mv = &s_movies[m];
-             if (mv->bound_stream &&
-                 (timeline.stream_lba < mv->h.stream_lba_lo ||
--                 timeline.stream_lba > mv->h.stream_lba_hi)) continue;
-+                 timeline.stream_lba > mv->h.stream_lba_hi)) {
-+                if (mv->indexless) {
+             if (mv->indexless) {
++                int32_t source_start_lba = -1;
++                if (!gpu_fmv_hd_get_stella_stream_start_from_setloc(
++                        timeline.stream_lba, &source_start_lba) ||
++                    source_start_lba != mv->h.stream_lba_lo) {
 +                    static unsigned trace_range_rejects = 0;
 +                    const char *trace_env = getenv("PSX_FMV_HD_TRACE");
-+                    if (trace_env && trace_env[0] && trace_env[0] != '0' && trace_range_rejects++ < 16u)
-+                        fprintf(stderr, "psxrecomp: FMV TRACE GPU SetLoc range reject folder=%s timeline_lba=%d range=%d..%d\n",
-+                            mv->dir, timeline.stream_lba, mv->h.stream_lba_lo, mv->h.stream_lba_hi);
++                    if (trace_env && trace_env[0] && trace_env[0] != '0' &&
++                        trace_range_rejects++ < 16u)
++                        fprintf(stderr, "psxrecomp: FMV TRACE GPU SetLoc mismatch folder=%s timeline_lba=%d expected_setloc=%d source_range=%d..%d\n",
++                            mv->dir, timeline.stream_lba, mv->h.stream_lba_lo - 1,
++                            mv->h.stream_lba_lo, mv->h.stream_lba_hi);
++                    continue;
 +                }
++            } else if (mv->bound_stream &&
++                       (timeline.stream_lba < mv->h.stream_lba_lo ||
++                        timeline.stream_lba > mv->h.stream_lba_hi)) {
 +                continue;
 +            }
 +            if (mv->indexless) {
@@ -719,8 +748,11 @@ diff --git a/runtime/src/gpu_fmv_hd.c b/runtime/src/gpu_fmv_hd.c
 +                if (!mv->external_video) reject_mask |= 1u;
 +                if (!s_external_provider_enabled) reject_mask |= 2u;
 +                if (!source->source_valid) reject_mask |= 4u;
-+                if (source->stream_lba != mv->h.stream_lba_lo) reject_mask |= 8u;
-+                if (timeline.stream_lba != mv->h.stream_lba_lo) reject_mask |= 16u;
++                if (source->stream_lba != timeline.stream_lba) reject_mask |= 8u;
++                int32_t source_stream_start = -1;
++                if (!gpu_fmv_hd_get_stella_stream_start_from_setloc(
++                        source->stream_lba, &source_stream_start) ||
++                    source_stream_start != mv->h.stream_lba_lo) reject_mask |= 16u;
 +                if (source->stream_generation != timeline.stream_generation) reject_mask |= 32u;
 +                if (source->decode_serial != timeline.decode_serial) reject_mask |= 64u;
 +                if (!gpu_fmv_hd_get_stella_source_frame(
@@ -793,7 +825,7 @@ diff --git a/runtime/src/gpu_fmv_hd.c b/runtime/src/gpu_fmv_hd.c
 diff --git a/runtime/tests/test_gpu_fmv_hd.cpp b/runtime/tests/test_gpu_fmv_hd.cpp
 --- a/runtime/tests/test_gpu_fmv_hd.cpp
 +++ b/runtime/tests/test_gpu_fmv_hd.cpp
-@@ -26,9 +26,95 @@
+@@ -26,9 +26,107 @@
  }
  static void check(bool ok,const char *why) {
      if(!ok){std::cerr<<why<<'\n';++failures;}
@@ -847,6 +879,18 @@ diff --git a/runtime/tests/test_gpu_fmv_hd.cpp b/runtime/tests/test_gpu_fmv_hd.c
 +          stella.frames == 584u && stella.stream_lba_hi == 88848 &&
 +          stella_audio == 730u,
 +          "built-in endgame STELLA stream needs no index.bin");
++    int32_t source_start_from_setloc = -1;
++    check(gpu_fmv_hd_get_stella_stream_start_from_setloc(55408, &source_start_from_setloc) &&
++          source_start_from_setloc == 55409,
++          "first game SetLoc pre-roll maps to the first STELLA A/V sector");
++    check(gpu_fmv_hd_get_stella_stream_start_from_setloc(69208, &source_start_from_setloc) &&
++          source_start_from_setloc == 69209,
++          "second game SetLoc pre-roll maps to the second STELLA A/V sector");
++    check(gpu_fmv_hd_get_stella_stream_start_from_setloc(83008, &source_start_from_setloc) &&
++          source_start_from_setloc == 83009,
++          "endgame SetLoc pre-roll maps to the endgame STELLA A/V sector");
++    check(!gpu_fmv_hd_get_stella_stream_start_from_setloc(55407, &source_start_from_setloc),
++          "unrelated SetLoc does not match a built-in STELLA stream");
 +    check(gpu_fmv_hd_get_stella_source_frame(55409, 55409, 55418, &source_frame) &&
 +          source_frame == 0u,
 +          "first MDEC packet maps directly to MP4 frame zero");
