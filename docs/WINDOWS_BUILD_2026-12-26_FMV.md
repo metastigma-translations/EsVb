@@ -64,3 +64,10 @@ The contained executable is byte-for-byte unchanged from the fully linked binary
 ## 2026-12-26 — Windows self-test packaging correction
 
 The previous full-game ZIP did not include a user-runnable version of the production FMV writer regression. A separate CI artifact is now being added: `FMV-INDEX-WRITER-SELFTEST-WINDOWS-X64.zip`. It contains `FMV_INDEX_WRITER_TEST.exe` and `TEST_FMV_INDEX_WRITER.bat`; it verifies the three source-range writer/finalization cases with synthetic frames and does not launch the game. It is not a replacement for the complete EsVb game executable and does not generate authentic disc indexes.
+
+
+## 2026-12-26 — indexless STELLA support is a newer source change, not in this old binary
+
+The previously packaged binary listed above was built from source HEAD `ae1b7f9`; it predates the indexless SetLoc/LBA mapper. Do not expect that existing ZIP to accept a pack without `index.bin`.
+
+The feature branch now adds a built-in map for the three original STELLA sources. The intended pack format is `fmv_hd\\liste.txt` with numeric folder names `55409`, `69209`, `83009`; each folder contains only `movie.mp4`. No capture BAT or signature `index.bin` is needed for those streams. The runtime uses the tagged MDEC source interval to derive the zero-based frame ordinal. A new complete Windows product build and real Windows playback validation are still required before publishing a replacement game ZIP.
