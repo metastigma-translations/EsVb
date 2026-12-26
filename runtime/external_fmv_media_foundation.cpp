@@ -198,22 +198,71 @@ HRESULT probe_video(const std::wstring &path, int *width, int *height, LONG *str
     return hr;
 }
 
+struct AudioDecodeDiagnostics {
+    const char *stage = "not-run";
+    HRESULT hr = E_FAIL;
+    size_t decoded_frames = 0;
+    size_t expected_frames = 0;
+    uint32_t read_iterations = 0;
+    bool end_of_stream = false;
+};
+
 bool decode_audio_track(const std::wstring &path, uint32_t sectors,
-                        std::vector<int16_t> *pcm) {
-    if (!pcm || !sectors || sectors > kMaxAudioSectors) return false;
+                        std::vector<int16_t> *pcm,
+                        AudioDecodeDiagnostics *diagnostics) {
+    if (diagnostics) *diagnostics = {};
+    if (!pcm || !sectors || sectors > kMaxAudioSectors) {
+        if (diagnostics) {
+            diagnostics->stage = "validate-arguments";
+            diagnostics->hr = E_INVALIDARG;
+        }
+        return false;
+    }
     const uint64_t expected_frames64 =
         static_cast<uint64_t>(sectors) * kAudioFramesPerXaSector;
-    if (expected_frames64 > std::numeric_limits<size_t>::max() / 2u) return false;
+    if (expected_frames64 > std::numeric_limits<size_t>::max() / 2u) {
+        if (diagnostics) {
+            diagnostics->stage = "expected-sample-count-overflow";
+            diagnostics->hr = HRESULT_FROM_WIN32(ERROR_ARITHMETIC_OVERFLOW);
+        }
+        return false;
+    }
     const size_t expected_samples = static_cast<size_t>(expected_frames64) * 2u;
+    std::vector<int16_t> decoded;
+    uint32_t read_iterations = 0;
+    bool end_of_stream = false;
+    const char *failure_stage = "open-source-reader";
+
+    auto record_failure = [&](const char *stage, HRESULT failure_hr) {
+        if (diagnostics) {
+            diagnostics->stage = stage;
+            diagnostics->hr = failure_hr;
+            diagnostics->decoded_frames = decoded.size() / 2u;
+            diagnostics->expected_frames = static_cast<size_t>(expected_frames64);
+            diagnostics->read_iterations = read_iterations;
+            diagnostics->end_of_stream = end_of_stream;
+        }
+    };
 
     IMFSourceReader *reader = nullptr;
     HRESULT hr = create_source_reader(path, false, &reader);
-    if (FAILED(hr) || !reader) return false;
+    if (FAILED(hr) || !reader) {
+        if (reader) reader->Release();
+        record_failure("open-source-reader", FAILED(hr) ? hr : E_POINTER);
+        return false;
+    }
 
+    failure_stage = "select-audio-stream";
     hr = reader->SetStreamSelection(MF_SOURCE_READER_ALL_STREAMS, FALSE);
     if (SUCCEEDED(hr))
         hr = reader->SetStreamSelection(MF_SOURCE_READER_FIRST_AUDIO_STREAM, TRUE);
+    if (FAILED(hr)) {
+        reader->Release();
+        record_failure(failure_stage, hr);
+        return false;
+    }
 
+    failure_stage = "configure-pcm-output";
     IMFMediaType *requested = nullptr;
     if (SUCCEEDED(hr)) hr = MFCreateMediaType(&requested);
     if (SUCCEEDED(hr)) hr = requested->SetGUID(MF_MT_MAJOR_TYPE, MFMediaType_Audio);
@@ -228,59 +277,87 @@ bool decode_audio_track(const std::wstring &path, uint32_t sectors,
         hr = reader->SetCurrentMediaType(MF_SOURCE_READER_FIRST_AUDIO_STREAM,
                                          nullptr, requested);
     if (requested) requested->Release();
+    if (FAILED(hr)) {
+        reader->Release();
+        record_failure(failure_stage, hr);
+        return false;
+    }
 
-    std::vector<int16_t> decoded;
-    if (SUCCEEDED(hr)) {
-        decoded.reserve(expected_samples);
-        for (uint32_t iteration = 0; iteration < 100000u; ++iteration) {
-            DWORD actual_stream = 0, flags = 0;
-            LONGLONG timestamp = 0;
-            IMFSample *sample = nullptr;
-            hr = reader->ReadSample(MF_SOURCE_READER_FIRST_AUDIO_STREAM, 0,
-                                    &actual_stream, &flags, &timestamp, &sample);
-            if (FAILED(hr)) {
-                if (sample) sample->Release();
-                break;
-            }
-            if (sample) {
-                IMFMediaBuffer *buffer = nullptr;
-                HRESULT sample_hr = sample->ConvertToContiguousBuffer(&buffer);
+    decoded.reserve(expected_samples);
+    for (; read_iterations < 100000u; ++read_iterations) {
+        DWORD actual_stream = 0, flags = 0;
+        LONGLONG timestamp = 0;
+        IMFSample *sample = nullptr;
+        failure_stage = "ReadSample";
+        hr = reader->ReadSample(MF_SOURCE_READER_FIRST_AUDIO_STREAM, 0,
+                                &actual_stream, &flags, &timestamp, &sample);
+        if (FAILED(hr)) {
+            if (sample) sample->Release();
+            break;
+        }
+        if (sample) {
+            IMFMediaBuffer *buffer = nullptr;
+            failure_stage = "ConvertToContiguousBuffer";
+            HRESULT sample_hr = sample->ConvertToContiguousBuffer(&buffer);
+            if (SUCCEEDED(sample_hr)) {
+                BYTE *bytes = nullptr;
+                DWORD maximum = 0, current = 0;
+                failure_stage = "IMFMediaBuffer-Lock";
+                sample_hr = buffer->Lock(&bytes, &maximum, &current);
                 if (SUCCEEDED(sample_hr)) {
-                    BYTE *bytes = nullptr;
-                    DWORD maximum = 0, current = 0;
-                    sample_hr = buffer->Lock(&bytes, &maximum, &current);
-                    if (SUCCEEDED(sample_hr)) {
-                        if ((current % 4u) != 0u) sample_hr = MF_E_INVALIDMEDIATYPE;
-                        else {
-                            const size_t samples = static_cast<size_t>(current / 2u);
-                            if (decoded.size() > expected_samples + 4704u * 2u ||
-                                samples > expected_samples + 4704u * 2u - decoded.size())
-                                sample_hr = MF_E_INVALIDMEDIATYPE;
-                            else {
-                                const int16_t *begin = reinterpret_cast<const int16_t *>(bytes);
-                                decoded.insert(decoded.end(), begin, begin + samples);
-                            }
+                    if ((current % 4u) != 0u) {
+                        failure_stage = "pcm-block-alignment";
+                        sample_hr = MF_E_INVALIDMEDIATYPE;
+                    } else {
+                        const size_t samples = static_cast<size_t>(current / 2u);
+                        if (decoded.size() > expected_samples + 4704u * 2u ||
+                            samples > expected_samples + 4704u * 2u - decoded.size()) {
+                            failure_stage = "pcm-sample-count-overflow";
+                            sample_hr = MF_E_INVALIDMEDIATYPE;
+                        } else {
+                            const int16_t *begin = reinterpret_cast<const int16_t *>(bytes);
+                            decoded.insert(decoded.end(), begin, begin + samples);
                         }
-                        buffer->Unlock();
                     }
-                    buffer->Release();
+                    buffer->Unlock();
                 }
-                sample->Release();
-                if (FAILED(sample_hr)) { hr = sample_hr; break; }
+                buffer->Release();
             }
-            /* Some Source Readers return the final valid sample together with
-             * END_OF_STREAM. Account for it before terminating the loop. */
-            if (flags & MF_SOURCE_READERF_ENDOFSTREAM) {
-                hr = S_OK;
+            sample->Release();
+            if (FAILED(sample_hr)) {
+                hr = sample_hr;
                 break;
             }
+        }
+        /* Some Source Readers return the final valid sample together with
+         * END_OF_STREAM. Account for it before terminating the loop. */
+        if (flags & MF_SOURCE_READERF_ENDOFSTREAM) {
+            hr = S_OK;
+            end_of_stream = true;
+            break;
         }
     }
 
     reader->Release();
-    if (FAILED(hr) || decoded.size() < expected_samples) return false;
+    if (FAILED(hr)) {
+        record_failure(failure_stage, hr);
+        return false;
+    }
+    if (decoded.size() < expected_samples) {
+        record_failure(end_of_stream ? "short-at-end-of-stream" :
+                       "short-before-end-of-stream", hr);
+        return false;
+    }
     decoded.resize(expected_samples); /* Ignore encoder padding beyond the disc span. */
     *pcm = std::move(decoded);
+    if (diagnostics) {
+        diagnostics->stage = "ok";
+        diagnostics->hr = S_OK;
+        diagnostics->decoded_frames = static_cast<size_t>(expected_frames64);
+        diagnostics->expected_frames = static_cast<size_t>(expected_frames64);
+        diagnostics->read_iterations = read_iterations + (end_of_stream ? 1u : 0u);
+        diagnostics->end_of_stream = end_of_stream;
+    }
     return true;
 }
 
@@ -347,10 +424,19 @@ int mf_prepare_movie(const char *movie_dir, const FmvHdIndexHeader *index,
 
     state->expected_audio_sectors = audio_sectors;
     if (audio_sectors) {
-        state->audio_ready = decode_audio_track(state->path, audio_sectors, &state->audio);
+        AudioDecodeDiagnostics audio_diagnostics{};
+        state->audio_ready = decode_audio_track(state->path, audio_sectors,
+                                                 &state->audio, &audio_diagnostics);
         if (!state->audio_ready) {
-            fmv_trace("AAC unavailable/short/unsupported in %s for %u XA sectors; native XA audio will be used",
-                      movie_dir, audio_sectors);
+            fmv_trace("AAC unavailable in %s for %u XA sectors; stage=%s HRESULT=0x%08lX "
+                      "decoded_frames=%llu expected_frames=%llu iterations=%u eos=%u; "
+                      "native XA audio will be used",
+                      movie_dir, audio_sectors, audio_diagnostics.stage,
+                      static_cast<unsigned long>(audio_diagnostics.hr),
+                      static_cast<unsigned long long>(audio_diagnostics.decoded_frames),
+                      static_cast<unsigned long long>(audio_diagnostics.expected_frames),
+                      audio_diagnostics.read_iterations,
+                      audio_diagnostics.end_of_stream ? 1u : 0u);
         }
     }
 
