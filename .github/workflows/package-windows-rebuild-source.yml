@@ -1,0 +1,58 @@
+name: Package public Windows rebuild source
+
+on:
+  push:
+    branches: [feature/external-fmv-mp4]
+    paths:
+      - .github/workflows/package-windows-rebuild-source.yml
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  package-source:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - name: Checkout exact branch and recursive pinned submodules
+        uses: actions/checkout@v4
+        with:
+          ref: feature/external-fmv-mp4
+          fetch-depth: 0
+          submodules: recursive
+
+      - name: Verify the project dependency pins
+        shell: bash
+        run: |
+          set -euo pipefail
+          test "$(git -C psxrecomp rev-parse HEAD)" = "b55dd44151ba76cc5c2d8ba8ee32cec34e527300"
+          test "$(git -C recomp-ui rev-parse HEAD)" = "027080943a8df2a54e3162dce42f722389a8aa29"
+          test "$(git -C psxrecomp/lib/retcomm-rbengine rev-parse HEAD)" = "28a2a472986a7d692d0378a22e756b0936413507"
+          git submodule status --recursive > source-submodules.txt
+          cat source-submodules.txt
+
+      - name: Package public source and Git metadata only
+        shell: bash
+        run: |
+          set -euo pipefail
+          tar -czf esvb-public-build-source.tar.gz \
+            --exclude='./.git/index.lock' \
+            --exclude='./.git/modules/*/index.lock' \
+            -C "$GITHUB_WORKSPACE" .
+          sha256sum esvb-public-build-source.tar.gz > SOURCE_SHA256.txt
+          printf 'root_commit=%s\n' "$(git rev-parse HEAD)" > SOURCE_REVISION.txt
+          cat SOURCE_SHA256.txt
+          cat SOURCE_REVISION.txt
+
+      - name: Upload source bundle
+        uses: actions/upload-artifact@v4
+        with:
+          name: esvb-public-build-source
+          path: |
+            esvb-public-build-source.tar.gz
+            SOURCE_SHA256.txt
+            SOURCE_REVISION.txt
+            source-submodules.txt
+          if-no-files-found: error
+          retention-days: 1
