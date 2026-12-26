@@ -68,3 +68,10 @@ Expected source test cases:
 ## Directly launching the third original cutscene
 
 There is no `--play-fmv 83009` or equivalent option. `--disc` boots the game; SetLoc 83009 is issued by the game's endgame code. A standalone command that merely seeks the CD to LBA 83009 would not recreate the game's MDEC/DMA/display pipeline and is not a valid cutscene launch. Use an endgame save/state to test the real third cutscene without replaying the full game. Until such a save/state is available, use the Windows self-test above for writer coverage and an accessible early cutscene for one real CD→DMA→MDEC→scanout integration check.
+
+
+## Verified Windows self-test artifact — 2026-12-26
+
+The Windows self-test has now been built, run, and published by workflow `51952094015`. Its user-facing package contains `fmv_index_writer_test.exe`, `TEST_FMV_INDEX_WRITER.bat`, and `README.txt`. Extract the ZIP and run the BAT; no CUE path or game launch is involved. Windows test output was `PASS FMV bounds, lifecycle, guest timeline and external audio sectors`.
+
+This checks the production writer with synthetic source frames for all three configured source ranges, including SetLoc 83009. It does **not** create an authentic original-disc index. A genuine 83009 capture still requires an endgame save/state or reaching the original in-game event; a cold boot has no direct cutscene-start CLI.
