@@ -150,3 +150,29 @@ Windows provider compile/link, pinned Linux runtime regressions, and a fresh ful
 - A prior full-product helper reached the fresh clone's `psxrecomp_cli.py generate` step, but its diagnostic rerun was entered out of order and did not execute. The latest one-line diagnostic command was provided; no output from that command has been received in this checkpoint. Do not claim that product generation/build succeeded.
 - Local inputs and the existing package remain untouched. Do not replace the old EXE until a fresh full build, AMD64 PE verification, execution-manifest binding, and ZIP hash/CRC checks succeed.
 - Next: resume from the existing local fresh source root and retrieve the actual `generate` log/exit code, then continue the same clean build only after generation succeeds. After installing the new EXE, run `tools/fmv/TRACE_FMV_PLAYBACK.bat` on one reachable cutscene and inspect `fmv_hd/fmv_runtime_trace.log` for external-frame selection and AAC sector delivery.
+
+
+## 2026-12-27 — three-stream indexless lookup and AAC diagnostics
+
+**Latest source checkpoint:** `7e5d31f062fefe0c1f990412a25018a3de07da37` on `feature/external-fmv-mp4`; PR #6 remains Draft; `main` unchanged.
+
+### Three-stream GPU lookup regression
+- Expanded the fake-provider `gpu_fmv_hd_test` so it creates all three numbered packs without `index.bin` and drives the real `gpu_fmv_hd_lookup()` path.
+- Confirmed lookup for first frame of SetLoc 55408 → source stream 55409; first frame of SetLoc 69208 → source stream 69209; and final frame 583 of SetLoc 83008 → source stream 83009, using final valid MDEC source sectors 88839–88847 (not the XA end sector 88848).
+- Added per-stream first AAC-sector mapping assertions. The test deliberately contains no `index.bin` for these built-in STELLA folders.
+- Commit `22e01903a0270eb40881aa678fa523c123b34e32`: Linux runtime CI **PASS**, CTest **10/10 passed**, including `gpu_fmv_hd_test`; standalone runtime linked. Windows Media Foundation compile/link and synthetic self-test **PASS**. Linux run [52011697304](https://github.com/metastigma-translations/EsVb/actions/runs/52011697304), Windows run [52011697308](https://github.com/metastigma-translations/EsVb/actions/runs/52011697308).
+
+### AAC failure diagnostics
+- Added precise failure-stage, HRESULT, decoded PCM frame count versus expected frame count, read-iteration count, and end-of-stream state to `PSX_FMV_HD_TRACE=1` output.
+- Distinguishes source-reader open, audio-stream selection, PCM output negotiation, sample read, sample-buffer conversion/lock, block alignment, overflow, and short-at-EOS/short-before-EOS failures.
+- The 44.1 kHz stereo S16 output, 4704 frames per XA sector, audio mapping, short-stream threshold, encoder-padding trim, and native XA fallback are unchanged.
+- Commits `ab084459`, `7f6030f`, `8d259a1`, `7e5d31f`. An intermediate Linux safety-test failure on `8d259a1` was only a diagnostic label mismatch (`iterations` vs `read_iterations`); fixed in `7e5d31f`.
+
+### CI on latest checkpoint
+- Windows run [52012236719](https://github.com/metastigma-translations/EsVb/actions/runs/52012236719): **PASS** for Media Foundation compile/link, runnable FMV self-test package and artifact upload.
+- Linux run [52012236718](https://github.com/metastigma-translations/EsVb/actions/runs/52012236718): Python safety suite, exact PSXRecomp pin, runtime patch application, dependency install and CMake configuration **PASS**; production-linked targets built and CTest passed. At the time of this documentation update, the final standalone `psx-runtime` link step is still `in_progress`; do not mark the overall Linux check fully complete until that step succeeds.
+
+### Acceptance boundary
+- These are runtime regression and provider compile/self-test results, not a complete proprietary game build or actual in-game MP4 playback proof.
+- Full product build remains on the user's Windows machine with its existing local PS-X EXE, generated game C shards and CUE/BIN. No local paths, media files, or EXE were modified here.
+- Next runtime acceptance after the user's rebuilt product: inspect the new AAC trace stage/HRESULT/decoded frame count for each MP4 and confirm the first external video frame is selected at source MDEC LBA 55409, with XA used only when AAC is not ready.
