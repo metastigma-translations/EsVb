@@ -16,7 +16,7 @@ EXPECTED_FRAMEWORK_COMMIT = "b55dd44151ba76cc5c2d8ba8ee32cec34e527300"
 EXPECTED_PATCH_SHA256 = "1c359a849c7acb1b4de6767e1e2e70453a82a0973d021cce6dd590ad3bfda0a5"
 PATCH_ARCHIVE_RELATIVE = Path("patches/upstream/psxrecomp-overlay-validation-fix.patch.gz.b64")
 EXTERNAL_FMV_PATCH_RELATIVE = Path("patches/upstream/psxrecomp-external-fmv.patch")
-EXPECTED_EXTERNAL_FMV_PATCH_SHA256 = "a6fefe464784850e0512572db8561a8479b95bbba5e5cfeb6c50270b672a4c6f"
+EXPECTED_EXTERNAL_FMV_PATCH_SHA256 = "32d1c4ecc0eabef3d7ad4d13aa5a191c7f1acd15fdc74180f8fd7f6b3ce3ff5a"
 EXTERNAL_FMV_HELPER_OWNED_PATHS = {
     "runtime/CMakeLists.txt",
     "runtime/src/cosim_state.c",
