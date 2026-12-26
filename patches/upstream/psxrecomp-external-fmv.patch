@@ -828,7 +828,7 @@ diff --git a/runtime/src/gpu_fmv_hd.c b/runtime/src/gpu_fmv_hd.c
 diff --git a/runtime/tests/test_gpu_fmv_hd.cpp b/runtime/tests/test_gpu_fmv_hd.cpp
 --- a/runtime/tests/test_gpu_fmv_hd.cpp
 +++ b/runtime/tests/test_gpu_fmv_hd.cpp
-@@ -26,9 +26,107 @@
+@@ -26,9 +26,113 @@
  }
  static void check(bool ok,const char *why) {
      if(!ok){std::cerr<<why<<'\n';++failures;}
@@ -844,10 +844,16 @@ diff --git a/runtime/tests/test_gpu_fmv_hd.cpp b/runtime/tests/test_gpu_fmv_hd.c
 +    const char *leaf = std::strrchr(dir, '/');
 +    if (!leaf) leaf = std::strrchr(dir, '\\');
 +    leaf = leaf ? leaf + 1 : dir;
-+    if (std::strcmp(leaf, "55409") != 0) return 0;
++    uint8_t red = 0u;
++    if (std::strcmp(leaf, "55409") == 0)
++        red = frame == 0u ? 0u : 255u;
++    else if (std::strcmp(leaf, "69209") == 0)
++        red = frame == 0u ? 128u : 160u;
++    else if (std::strcmp(leaf, "83009") == 0)
++        red = frame == 583u ? 224u : 192u;
++    else return 0;
 +    auto *pixels = static_cast<uint8_t *>(std::malloc(16u));
 +    if (!pixels) return 0;
-+    const uint8_t red = frame == 0u ? 0u : 255u;
 +    for (unsigned i = 0; i < 4u; ++i) {
 +        pixels[i * 4u + 0u] = red;
 +        pixels[i * 4u + 1u] = 0u;
@@ -936,7 +942,7 @@ diff --git a/runtime/tests/test_gpu_fmv_hd.cpp b/runtime/tests/test_gpu_fmv_hd.c
      const auto root=fs::temp_directory_path()/fs::path("psx-fmv-safety-"+
          std::to_string(std::chrono::steady_clock::now().time_since_epoch().count()));
      fs::create_directories(root/"movie/frames");
-@@ -145,8 +169,417 @@
+@@ -145,8 +169,466 @@
      check(lookup() && output.rgba[0]==0,"CD seek generation restarts the same movie frame");
      gpu_fmv_hd_reset_tracking();
      check(lookup() && output.rgba[0]==0,"movie end/skip clears held frame identity");
@@ -1291,7 +1297,9 @@ diff --git a/runtime/tests/test_gpu_fmv_hd.cpp b/runtime/tests/test_gpu_fmv_hd.c
 +    gpu_fmv_hd_shutdown();
 +    const auto indexless_dir = root / "55409";
 +    fs::create_directories(indexless_dir);
-+    const char list_line[] = "\xEF\xBB\xBF 55409 \t\r\n";
++    fs::create_directories(root / "69209");
++    fs::create_directories(root / "83009");
++    const char list_line[] = "\xEF\xBB\xBF 55409 \t\r\n69209\r\n83009\r\n";
 +    std::ofstream(root / "liste.txt", std::ios::binary).write(
 +        list_line, static_cast<std::streamsize>(sizeof(list_line) - 1u));
 +    check(!fs::exists(indexless_dir / "index.bin"),
@@ -1338,6 +1346,45 @@ diff --git a/runtime/tests/test_gpu_fmv_hd.cpp b/runtime/tests/test_gpu_fmv_hd.c
 +    }
 +    check(no_index_second,
 +          "next native MDEC LBA selects external MP4 frame one without index.bin");
++
++    source.stream_lba = 69208;
++    source.delivered_lba = 69218;
++    source.first_lba = 69209;
++    source.last_lba = 69217;
++    source.decode_serial = 9003u;
++    gpu_fmv_hd_capture_native_frame(native_pixels, 64, 64, &source);
++    timeline.cycle += 1000u;
++    timeline.frame++;
++    timeline.stream_lba = 69208;
++    timeline.delivered_lba = 69218;
++    timeline.decode_serial = 9003u;
++    bool no_index_second_stream = false;
++    for (int i = 0; i < 200 && !no_index_second_stream; ++i) {
++        no_index_second_stream = lookup() && output.rgba[0] == 128u;
++        if (!no_index_second_stream) SDL_Delay(2);
++    }
++    check(no_index_second_stream,
++          "second SetLoc selects the first frame from the 69209 MP4 pack without index.bin");
++
++    source.stream_lba = 83008;
++    source.delivered_lba = 88848;
++    source.first_lba = 88839;
++    source.last_lba = 88847;
++    source.decode_serial = 9004u;
++    gpu_fmv_hd_capture_native_frame(native_pixels, 64, 64, &source);
++    timeline.cycle += 1000u;
++    timeline.frame++;
++    timeline.stream_lba = 83008;
++    timeline.delivered_lba = 88848;
++    timeline.decode_serial = 9004u;
++    bool no_index_endgame_last = false;
++    for (int i = 0; i < 200 && !no_index_endgame_last; ++i) {
++        no_index_endgame_last = lookup() && output.rgba[0] == 224u;
++        if (!no_index_endgame_last) SDL_Delay(2);
++    }
++    check(no_index_endgame_last,
++          "endgame SetLoc selects frame 583 from the 83009 MP4 pack without index.bin");
++
 +    seen_audio_sector = UINT32_MAX;
 +    check(gpu_fmv_hd_decode_external_audio_sector(55416, 1, 1, 1,
 +          sector_pcm, 4704) == 1 && seen_audio_sector == 0u &&
@@ -1348,6 +1395,14 @@ diff --git a/runtime/tests/test_gpu_fmv_hd.cpp b/runtime/tests/test_gpu_fmv_hd.c
 +          sector_pcm, 4704) == 1 && seen_audio_sector == 1u &&
 +          sector_pcm[0] == 2,
 +          "indexless STELLA pack maps its second original XA sector to AAC sector one");
++    seen_audio_sector = UINT32_MAX;
++    check(gpu_fmv_hd_decode_external_audio_sector(69216, 1, 1, 1,
++          sector_pcm, 4704) == 1 && seen_audio_sector == 0u,
++          "second STELLA stream resolves AAC sector zero under its own SetLoc");
++    seen_audio_sector = UINT32_MAX;
++    check(gpu_fmv_hd_decode_external_audio_sector(83016, 1, 1, 1,
++          sector_pcm, 4704) == 1 && seen_audio_sector == 0u,
++          "endgame STELLA stream resolves AAC sector zero under its own SetLoc");
 +    gpu_fmv_hd_shutdown();
 +
      fs::remove_all(root);
