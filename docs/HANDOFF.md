@@ -12081,3 +12081,12 @@ Use the capture BAT only when collecting authentic signatures from the original 
 - Checked the actual package manifest: it ships `SDL3Config.cmake`, `SDL3staticTargets.cmake` and `libSDL3.a`. The user test target now requires `SDL3-static` and links `SDL3::SDL3-static`, so the test archive does not rely on an unbundled `SDL3.dll`.
 - The capture BAT now explains that the self-test runner comes from the separate `FMV-INDEX-WRITER-SELFTEST-WINDOWS-X64` artifact; it is not falsely assumed to be inside the main game ZIP.
 - Latest branch HEAD: `594754832b886af27225bb29d441ed87b5a0ba2c`. New Windows workflow run: `51951911025`; Linux overlay validation: `51951910997`. Both were still in progress at the time of this note.
+
+
+### Windows FMV writer test linker failure — root cause fixed
+
+- Windows job `51951781027` installed the corrected MSYS2 SDL3 package successfully, compiled the C++ test source, then failed at link with unresolved `gpu_fmv_hd_*` symbols.
+- The link command contained only `test_gpu_fmv_hd.cpp.obj`; the production `gpu_fmv_hd.c` object was absent.
+- Root cause: `tests/external_fmv_windows_compile/CMakeLists.txt` declared `project(... LANGUAGES CXX)`, so CMake had no C compiler enabled for the production C source.
+- Fixed project languages to `C CXX`. Current CMake also links `SDL3::SDL3-static` to avoid a missing runtime SDL3 DLL in the distributed test package.
+- A fresh workflow was explicitly triggered after the CMake change; result must be checked before providing any binary.
