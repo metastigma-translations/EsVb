@@ -709,8 +709,7 @@ diff --git a/runtime/src/gpu_fmv_hd.c b/runtime/src/gpu_fmv_hd.c
 +                break;
 +            }
              const size_t n = (size_t)mv->h.sig_w * mv->h.sig_h;
-
-@@ -263,4 +263,12 @@
+@@ -263,4 +263,14 @@
      txt[len] = 0;
 +    /* Windows editors may write a UTF-8 BOM; ignore it before tokenizing. */
 +    if (len >= 3u && (unsigned char)txt[0] == 0xEFu &&
@@ -825,7 +824,7 @@ diff --git a/runtime/tests/test_gpu_fmv_hd.cpp b/runtime/tests/test_gpu_fmv_hd.c
      const auto root=fs::temp_directory_path()/fs::path("psx-fmv-safety-"+
          std::to_string(std::chrono::steady_clock::now().time_since_epoch().count()));
      fs::create_directories(root/"movie/frames");
-@@ -145,8 +169,415 @@
+@@ -145,8 +169,417 @@
      check(lookup() && output.rgba[0]==0,"CD seek generation restarts the same movie frame");
      gpu_fmv_hd_reset_tracking();
      check(lookup() && output.rgba[0]==0,"movie end/skip clears held frame identity");
