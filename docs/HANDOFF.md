@@ -1,15 +1,16 @@
-# Active handoff — 2026-12-26: full Windows x64 FMV product build
+# Active handoff — 2026-12-26: FMV index capture is built in
 
-The full `psx-runtime` target has now been rebuilt successfully from the FMV feature branch. See [WINDOWS_BUILD_2026-12-26_FMV.md](WINDOWS_BUILD_2026-12-26_FMV.md) for executable/package hashes, source pins, exact feature and validation boundary.
+The prior package README was wrong: no external source for `index.bin` is needed. The current Windows EXE contains the FMVHD003 native-frame capture recorder. The corrected user guide is [FMV_INDEX_CAPTURE_GUIDE_2026-12-26.md](FMV_INDEX_CAPTURE_GUIDE_2026-12-26.md), and the package now includes `CAPTURE_FMV_INDEXES.bat`.
 
-- Branch source HEAD used: `ae1b7f906446e1e95f5bb5f9821af92b4ff3f8ef`; PR #6 remains Draft and unmerged. `main` and the accepted Resource0 `64_POOLFIX` baseline were not changed.
-- Full Windows x64 target `psx-runtime`: Ninja 727/727, exit 0. Output PE32+ AMD64 Windows GUI `EsVb.exe`, 55,017,984 bytes, SHA-256 `cf8b9c1135c50c8901e27986d84e1947a5da3bd65820548ac78aa5746f2cf052`.
-- Compiled code includes 37 main C shards + dispatcher, 4 static EPICA overlay shards + dispatcher, PGXP, recomp-ui/Mods UI, Rewind/RBEngine, SDL3/OpenGL and the Media Foundation H.264/AAC provider.
-- The portable package `EsVb-Windows-x64-FMV.zip` is 16,868,018 bytes, SHA-256 `b7d716bb429f099bfda9d3e5d9c9756cdf6d6f31d4a4b1199759cdb04a9c6981`; 43 entries, 14 bundled manifests, 42 SHA entries. ZIP CRC and all per-file SHA checks passed; execution sidecar is bound to the exact new PE.
-- Original game-generated C and EPICA/XA data remain private and are absent from the package.
-- External FMV pack contract: `fmv_hd/liste.txt` lists folders; each needs the matching user-provided FMVHD003 `index.bin` and H.264/AAC `movie.mp4`. No converter or index generator is bundled.
-- **Still open:** no launch of this exact binary on a physical Windows desktop and no in-game MP4/AAC decode/sync or skip/pause/stop acceptance. Do not equate provider compile/link or full product link with gameplay FMV validation. Automatic FMVHD003 capture/index generation from original streams is still a separate validation gate.
-- Next acceptance step: run this exact ZIP on Windows with the full CUE/BIN or CHD image, then test one matching FMV pack through video, XA audio cadence, A/V sync and pause/skip/stop. Record only observed results.
+- Run `CAPTURE_FMV_INDEXES.bat`; it creates `fmv_hd\\captured`, sets `PSX_FMV_HD_CAPTURE_DIR`, then launches `START_ESVB.bat`.
+- Play the original supported cutscene to completion. The native recorder emits `FMVHD003_<SetLoc-start>_<generation>.index.bin` only after all expected native frames and the source/DMA/MDEC drain checks pass.
+- Current exact source streams: 55409–69208 (1380 frames), 69209–83008 (1380), and 83009–88848 (584).
+- Copy the matching captured index to a pack as `index.bin`; put any H.264/AAC MP4 beside it. Different visual content is supported because the index matches original source frames and then requests replacement frame ordinal. A new FMV event where the game has no source stream is not supported.
+- New package: `EsVb-Windows-x64-FMV-INDEX-CAPTURE.zip`, SHA-256 `ed6afb2fd0da1cf8976432c4a2ad3bc08e084972d6fa9e16d05bd999ad3f18ca`. EXE is unchanged; package CRC and all 43 manifest entries pass.
+- PR #6 remains Draft. Full product build itself was produced from source HEAD `ae1b7f906446e1e95f5bb5f9821af92b4ff3f8ef`; documentation/helper commits do not change that executable.
+- Remaining acceptance: run the capture BAT on Windows with the user's full disc image, confirm each of the three expected index files appears, then test a replacement MP4/AAC for the selected stream.
+
+---
 
 ---
 
