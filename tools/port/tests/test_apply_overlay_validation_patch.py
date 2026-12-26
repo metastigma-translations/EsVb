@@ -5,7 +5,9 @@ import unittest
 from pathlib import Path
 
 from tools.port.apply_overlay_validation_patch import (
+    EXPECTED_EXTERNAL_FMV_PATCH_SHA256,
     EXPECTED_PATCH_SHA256,
+    EXTERNAL_FMV_PATCH_RELATIVE,
     PATCH_ARCHIVE_RELATIVE,
     PatchError,
     apply_patch_bytes,
@@ -73,6 +75,13 @@ class OverlayPatchApplicationTests(unittest.TestCase):
         patch = decode_patch_archive(archive)
         self.assertEqual(hashlib.sha256(patch).hexdigest(), EXPECTED_PATCH_SHA256)
         self.assertGreater(len(patch), 20000)
+
+    def test_external_fmv_patch_digest_matches_pinned_patch(self):
+        patch = Path(__file__).resolve().parents[3] / EXTERNAL_FMV_PATCH_RELATIVE
+        self.assertEqual(
+            hashlib.sha256(patch.read_bytes()).hexdigest(),
+            EXPECTED_EXTERNAL_FMV_PATCH_SHA256,
+        )
 
     def test_patch_paths_are_reported(self):
         self.assertEqual(patch_paths(PATCH), {"runtime.c"})
