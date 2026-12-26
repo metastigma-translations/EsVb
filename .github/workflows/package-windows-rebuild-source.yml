@@ -36,10 +36,12 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          tar -czf esvb-public-build-source.tar.gz \
-            --exclude='./.git/index.lock' \
-            --exclude='./.git/modules/*/index.lock' \
+          # Write outside the source tree so tar does not read its own output.
+          # Exclude VCS metadata: checkout stores temporary GitHub credentials there.
+          tar -czf "$RUNNER_TEMP/esvb-public-build-source.tar.gz" \
+            --exclude-vcs \
             -C "$GITHUB_WORKSPACE" .
+          cp "$RUNNER_TEMP/esvb-public-build-source.tar.gz" "$GITHUB_WORKSPACE/esvb-public-build-source.tar.gz"
           sha256sum esvb-public-build-source.tar.gz > SOURCE_SHA256.txt
           printf 'root_commit=%s\n' "$(git rev-parse HEAD)" > SOURCE_REVISION.txt
           cat SOURCE_SHA256.txt
