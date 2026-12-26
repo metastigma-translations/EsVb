@@ -7802,7 +7802,7 @@ Additional lifecycle check: when an exact no-EOF Stop/SetLoc arrives before the 
 
 ## 2026-12-26 — async record array origin traced; field semantics remain open
 
-- Revalidated original archive and binaries against the existing source manifest; hashes match. EPICA Resource ID 2 overlay function 0x8006C48C allocates a context; context +0x0C is passed to 0x8003DBF0 with count 0x20. The EXE stores that pointer/count as the base/capacity for a 32-byte-stride table (base + index*0x20).
+- Revalidated original archive and binaries against the existing source manifest; hashes match. Resource-2 payload pointer mapping anchors its flat base at 0x80068000; the setup body at 0x8006848C allocates a context and the call at 0x800685C4 passes context +0x0C to 0x8003DBF0 with count 0x20. The direct caller/entry for 0x8006848C is not yet resolved. The EXE stores that pointer/count as the base/capacity for a 32-byte-stride table (base + index*0x20).
 - Queue consumer 0x80041020 reads entry +0x08 and +0x1C. EXE writer 0x80041624 writes entry +0x1C from four bytes read from CD-ROM RDDATA (MMIO address 0x1F801802 via fixed pointer-table entry 0x80061D5C). These four bytes are the raw XA sector header: BCD MSF + mode, not a direct integer LBA. Their decoded MSF values match all six verified STELLA.XA cutscene start/end LBAs. Entry +0x08 remains unresolved.
 - Next: trace how the DMA/source buffer populates entry +0x08, then capture the actual final RDDATA sector consumed at runtime Stop. No code patch changed.
 - Technical trace: docs/STELLA_XA_RUNTIME_SETLOC_TRACE_2026-12-26.md.
@@ -7825,7 +7825,7 @@ Additional lifecycle check: when an exact no-EOF Stop/SetLoc arrives before the 
 
 ## 2026-12-26 — +0x08 field width corrected to 32-bit
 
-The primary consumer at 0x80041064 uses `lw record+0x08`; Resource-2 compares the full 32-bit value with object +0x08 via signed `slt` at 0x8006C7F8. The `lhu` at 0x80041674 is a separate auxiliary branch. Payload matches are 0x0000023F and 0x0000055C (four source bytes `3F 02 00 00` and `5C 05 00 00`). Keep the higher-level MDEC/movie interpretation open.
+The primary consumer at 0x80041064 uses `lw record+0x08`; Resource-2 frame-poll code loads the target frame at 0x800687F8 and compares the full 32-bit value with the frame returned by 0x800410AC via signed `slt` at 0x80068800. The `lhu` at 0x80041674 is a separate auxiliary branch. Payload matches are 0x0000023F and 0x0000055C (four source bytes `3F 02 00 00` and `5C 05 00 00`). Keep the higher-level MDEC/movie interpretation open.
 
 
 ## 2026-12-26 — queue +0x08 definitively identified as STR frame number
@@ -7833,3 +7833,8 @@ The primary consumer at 0x80041064 uses `lw record+0x08`; Resource-2 compares th
 - The 32-byte DMA3 payload record begins at STR frame-sector header offset 0. Published JPSXdec STR format gives +0x08 as a 32-bit little-endian frame number, after magic 0x80010160 and two u16 chunk fields. FFmpeg independently recognises the STR magic and demuxes this layout.
 - Original STELLA.XA byte checks: LBA 61,149 has STR chunk 0/9, frame 575, 304×208, data length 1464, MDEC version 3; LBA 69,119 has chunk 0/8, frame 1372, 304×208, data length 876, MDEC version 3. Other sectors in each frame keep the same frame number as chunk index advances. This confirms that Resource-2 values 575 and 1372 are STR video frame identifiers.
 - The earlier status that the +0x08 meaning was unknown is superseded. Only the exact last RDDATA sector consumed at runtime Stop remains open. See docs/STELLA_XA_RUNTIME_SETLOC_TRACE_2026-12-26.md for exact bytes and source references.
+
+
+## 2026-12-26 — Resource-2 address-base correction
+
+The internal absolute pointer table maps payload offset 0x5000 to runtime 0x8006D000, giving base 0x80068000. A temporary analysis ELF incorrectly used 0x8006C000 for payload offsets below 0x4000. Corrected queue setup offsets are 0x8006848C/0x800685C4 and the frame comparison is 0x800687F8/0x80068800. Direct caller for the setup routine remains open; no code was changed.
