@@ -58,9 +58,27 @@ jobs:
             mingw-w64-ucrt-x86_64-gcc
             mingw-w64-ucrt-x86_64-cmake
             mingw-w64-ucrt-x86_64-ninja
+            mingw-w64-ucrt-x86_64-SDL3
       - name: Compile and link Windows Media Foundation provider
         shell: msys2 {0}
         run: |
           cmake -S tests/external_fmv_windows_compile -B build/external-fmv-mf -G Ninja
-          cmake --build build/external-fmv-mf --verbose
+          cmake --build build/external-fmv-mf --target external_fmv_windows_compile fmv_index_writer_test --verbose
           ./build/external-fmv-mf/external_fmv_windows_compile.exe
+          ./build/external-fmv-mf/fmv_index_writer_test.exe
+      - name: Package the runnable FMV index-writer self-test
+        shell: pwsh
+        run: |
+          $package = Join-Path $env:GITHUB_WORKSPACE "fmv-index-writer-package"
+          New-Item -ItemType Directory -Force -Path $package | Out-Null
+          Copy-Item "build/external-fmv-mf/fmv_index_writer_test.exe" $package
+          Copy-Item "tools/fmv/TEST_FMV_INDEX_WRITER.bat" $package
+          Copy-Item "docs/FMV_INDEX_WRITER_SELFTEST.md" $package/README.txt
+          Compress-Archive -Path "$package/*" -DestinationPath "FMV-INDEX-WRITER-SELFTEST-WINDOWS-X64.zip" -Force
+      - name: Upload runnable FMV index-writer self-test
+        uses: actions/upload-artifact@v4
+        with:
+          name: FMV-INDEX-WRITER-SELFTEST-WINDOWS-X64
+          path: FMV-INDEX-WRITER-SELFTEST-WINDOWS-X64.zip
+          if-no-files-found: error
+          retention-days: 7
