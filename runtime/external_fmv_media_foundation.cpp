@@ -505,7 +505,14 @@ void preload_movies() {
     std::string line;
     uint32_t prepared = 0;
     uint32_t indexless_prepared = 0;
+    bool first_line = true;
     while (std::getline(list, line)) {
+        if (first_line && line.size() >= 3u &&
+            static_cast<unsigned char>(line[0]) == 0xEFu &&
+            static_cast<unsigned char>(line[1]) == 0xBBu &&
+            static_cast<unsigned char>(line[2]) == 0xBFu)
+            line.erase(0, 3u);
+        first_line = false;
         while (!line.empty() && (line.back() == '\r' || line.back() == ' ' || line.back() == '\t'))
             line.pop_back();
         size_t first = line.find_first_not_of(" \t");
