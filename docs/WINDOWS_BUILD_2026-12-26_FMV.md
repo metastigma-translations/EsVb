@@ -59,3 +59,8 @@ The initial distribution README incorrectly said the user must supply a pre-gene
 New portable package with corrected Russian instructions and capture helper:
 `EsVb-Windows-x64-FMV-INDEX-CAPTURE.zip`, SHA-256 `ed6afb2fd0da1cf8976432c4a2ad3bc08e084972d6fa9e16d05bd999ad3f18ca`.
 The contained executable is byte-for-byte unchanged from the fully linked binary above.
+
+
+## 2026-12-26 — Windows self-test packaging correction
+
+The previous full-game ZIP did not include a user-runnable version of the production FMV writer regression. A separate CI artifact is now being added: `FMV-INDEX-WRITER-SELFTEST-WINDOWS-X64.zip`. It contains `FMV_INDEX_WRITER_TEST.exe` and `TEST_FMV_INDEX_WRITER.bat`; it verifies the three source-range writer/finalization cases with synthetic frames and does not launch the game. It is not a replacement for the complete EsVb game executable and does not generate authentic disc indexes.
