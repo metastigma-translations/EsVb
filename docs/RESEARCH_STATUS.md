@@ -7799,3 +7799,10 @@ Additional lifecycle check: when an exact no-EOF Stop/SetLoc arrives before the 
 - The previous PR patch treated every SetLoc as a new FMV generation and closed the prior capture, which could split one movie during those retries.
 - New rule: identical absolute SetLoc target preserves the current stream generation; a changed target closes/advances; Stop closes and advances explicitly; SeekL/SeekP continue to close/advance; Pause preserves logical stream identity.
 - Added CD FIFO controller regression for same-target retry, new target, Stop, and same target after Stop. Patch-applicator and cross-platform CI for this change are pending.
+
+## 2026-12-26 — async record array origin traced; field semantics remain open
+
+- Revalidated original archive and binaries against the existing source manifest; hashes match. EPICA Resource ID 2 overlay function 0x8006C48C allocates a context; context +0x0C is passed to 0x8003DBF0 with count 0x20. The EXE stores that pointer/count as the base/capacity for a 32-byte-stride table (base + index*0x20).
+- Queue consumer 0x80041020 reads entry +0x08 and +0x1C. EXE writer 0x80041624 writes entry +0x1C from the first four bytes pointed to by global 0x80065D5C (copied through sp+0x28). Exact semantics of both fields are still open; do not call them frame/sector counts or LBA until the upstream writer/data format is proven.
+- Next: find writer(s) of entry +0x08, writer of global pointer 0x80065D5C, then follow this record through 0x800410AC and the Resource-2 Stop/next-SetLoc path. No code patch changed.
+- Technical trace: docs/STELLA_XA_RUNTIME_SETLOC_TRACE_2026-12-26.md.

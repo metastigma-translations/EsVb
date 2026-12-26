@@ -11986,3 +11986,15 @@ Additional lifecycle check: when an exact no-EOF Stop/SetLoc arrives before the 
 - The previous PR patch treated every SetLoc as a new FMV generation and closed the prior capture, which could split one movie during those retries.
 - New rule: identical absolute SetLoc target preserves the current stream generation; a changed target closes/advances; Stop closes and advances explicitly; SeekL/SeekP continue to close/advance; Pause preserves logical stream identity.
 - Added CD FIFO controller regression for same-target retry, new target, Stop, and same target after Stop. Patch-applicator and cross-platform CI for this change are pending.
+
+## Current handoff — 2026-12-26: trace the 32-byte async record fields
+
+Verified branch checkpoint before this documentation update: 8409e2c238c345b55b8a85924a1982ab519453d8 on feature/external-fmv-mp4; PR #6 remains Draft. The latest Linux/runtime and Windows Media Foundation CI runs on that HEAD both passed; this does not establish in-game FMV capture or full product acceptance.
+
+New confirmed source chain: original archive hashes match the manifest; EPICA Resource ID 2 overlay allocates context 0x80081A18. Its [context+0x0C] buffer is passed to 0x8003DBF0 with element count 0x20. EXE queue code computes entries with stride 0x20. Consumer 0x80041020 reads offsets +0x08 and +0x1C; writer 0x80041624 fills +0x1C from four bytes copied from the pointer in 0x80065D5C.
+
+Not established: semantic meaning/units of +0x08 or +0x1C; producer of the pointer at 0x80065D5C; actual runtime last-read LBA at Stop. Keep all labels provisional.
+
+Next executable actions: (1) xref and trace writes to 0x80065D5C; (2) find all writes to record +0x08 (including CD interrupt/overlay paths); (3) trace the 0x800410AC consumer and Resource-2 state transition to Stop/next SetLoc; (4) update this handoff and research status on the first new confirmed fact, then continue. Do not change runtime code until field semantics are proved. Do not modify main or the accepted 64_POOLFIX baseline.
+
+See docs/STELLA_XA_RUNTIME_SETLOC_TRACE_2026-12-26.md for exact MIPS addresses and data flow.

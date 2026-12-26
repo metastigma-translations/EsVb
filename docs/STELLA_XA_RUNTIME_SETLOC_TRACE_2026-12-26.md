@@ -69,3 +69,29 @@ The pinned CD controller's `read_continues_current_stream()` also makes the dist
 The FMV patch now advances the presentation generation and closes the previous capture only when a SetLoc changes the absolute target LBA. Repeated same-target SetLoc retries preserve the generation. A real Stop closes the old generation and increments it immediately, so a later SetLoc to the same target still starts in a fresh generation. SeekL/SeekP already close and increment. Pause does not close the logical FMV stream.
 
 A CD FIFO regression now exercises: first SetLoc, repeated same-target SetLoc (no close/no generation change), different-target SetLoc (one close and one generation change), Stop (close and generation advance), and same-target SetLoc after Stop (retains the post-Stop generation). This is a controller-unit regression; it does not replace runtime capture from the actual game.
+
+## Async 32-byte record queue — source traced, fields still open (2026-12-26)
+
+The original archive was re-opened and verified before this trace: Epica Stella (Japan).zip SHA-256 d9dd8a422f411a844f804a22f1857d5a95df1f1dc2445dc40f146e82475dd00b; EPICA.BIN SHA-256 cc3ad5580d3705cf428abd9058a35ffab08f8f61a61d2399e48874c789b5236e; SLPS_014.65 SHA-256 c36a188db515e05cbd86a70b61e787276edfdbcc234e5783dffb7795ba24782a. No source archive or game binary was changed.
+
+### Confirmed allocation and registration path
+
+- EPICA.BIN Resource ID 2 is stored at file offset 0x52000, stored size 0x15C74. It is the Resource-2 overlay mapped at runtime around 0x8006C000 for the code discussed below.
+- Overlay function 0x8006C48C allocates a 0x50-byte context and stores its pointer in global 0x80081A18. It allocates a 0x14000-byte buffer and stores that returned pointer at context offset +0x0C (store at 0x8006C510, following allocator call at 0x8006C50C).
+- At 0x8006C5B4–0x8006C5C4, the overlay sets a1=0x20, loads a0=[context+0x0C], and calls EXE function 0x8003DBF0.
+- 0x8003DBF0 stores a0 as the queue base at global 0x800684A8 and a1 as the queue element count at 0x800684AC, then calls the queue initializer 0x80040F40.
+- The EXE consumer at 0x80041020 computes the selected entry as base + (index << 5), writes status halfword 2 at entry +0x00, then copies entry +0x1C to scratch global 0x8006A8E8 and entry +0x08 to 0x8006A8EC before optional callback 0x8006A8F8. This independently confirms a 0x20-byte entry stride and the offsets consumed by the callback path. The registered element count is 0x20 (32 entries); do not conflate this with the larger allocator size 0x14000.
+
+### Confirmed writer for entry +0x1C
+
+- Main EXE code at 0x80041624 writes one 32-bit value into the current entry at +0x1C using the unaligned swl/swr pair.
+- The source value is assembled from stack bytes at sp+0x28..0x2B. Those four bytes were copied at 0x8004151C–0x80041530 from the address held in global pointer 0x80065D5C.
+- This confirms the producer path and byte provenance for +0x1C; it does not yet establish whether those four bytes encode MSF, LBA, a descriptor, or another value. Do not label the field before tracing the writer of 0x80065D5C and the format of its pointed-to buffer.
+
+### Still open
+
+- Find where entry +0x08 is written/populated and establish its type/units. Current consumers compare it with the overlay object field +0x08; that comparison alone is not semantic proof.
+- Trace the producer of global pointer 0x80065D5C and inspect the pointed-to bytes at the moment this queue path consumes them.
+- Follow the same entry through 0x800410AC and the Resource-2 state machine to the precise stream transition/Stop condition. Keep runtime last-read LBA and MDEC final-scanout evidence separate from static source extents.
+
+No FMV runtime patch semantics were changed in this checkpoint.
