@@ -65,7 +65,7 @@ class ExternalFmvPatchTests(unittest.TestCase):
 
     def test_patch_paths_and_subsets_accept_windows_crlf(self):
         patch = ROOT / "patches/upstream/psxrecomp-external-fmv.patch"
-        windows_text = patch.read_bytes().replace(b"\\n", b"\\r\\n").decode("utf-8")
+        windows_text = patch.read_bytes().replace(b"\n", b"\r\n").decode("utf-8")
         paths = MODULE.patch_paths(windows_text)
         self.assertEqual(paths, MODULE.ALLOWED_PATHS)
         subset = MODULE._patch_subset(windows_text, {"runtime/src/main.cpp"})
