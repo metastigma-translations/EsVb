@@ -430,7 +430,7 @@ int mf_prepare_movie(const char *movie_dir, const FmvHdIndexHeader *index,
                                                  &state->audio, &audio_diagnostics);
         if (!state->audio_ready) {
             fmv_trace("AAC unavailable in %s for %u XA sectors; stage=%s HRESULT=0x%08lX "
-                      "decoded_frames=%llu expected_frames=%llu iterations=%u eos=%u; "
+                      "decoded_frames=%llu expected_frames=%llu read_iterations=%u eos=%u; "
                       "native XA audio will be used",
                       movie_dir, audio_sectors, audio_diagnostics.stage,
                       static_cast<unsigned long>(audio_diagnostics.hr),
