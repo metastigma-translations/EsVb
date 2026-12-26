@@ -80,8 +80,14 @@ class OverlayPatchApplicationTests(unittest.TestCase):
 
     def test_external_fmv_patch_digest_matches_pinned_patch(self):
         patch = Path(__file__).resolve().parents[3] / EXTERNAL_FMV_PATCH_RELATIVE
+        raw = patch.read_bytes()
+        canonical = normalize_patch_bytes(raw)
         self.assertEqual(
-            hashlib.sha256(patch.read_bytes()).hexdigest(),
+            hashlib.sha256(canonical).hexdigest(),
+            EXPECTED_EXTERNAL_FMV_PATCH_SHA256,
+        )
+        self.assertEqual(
+            hashlib.sha256(normalize_patch_bytes(raw.replace(b"\\n", b"\\r\\n"))).hexdigest(),
             EXPECTED_EXTERNAL_FMV_PATCH_SHA256,
         )
 
