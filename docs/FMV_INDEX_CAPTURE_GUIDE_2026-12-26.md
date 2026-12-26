@@ -1,8 +1,8 @@
-# FMV indexes: automatic capture and replacement videos
+# FMV indexes: one-playthrough capture and replacement videos
 
 ## The user does not need to find or download an index
 
-The Windows runtime contains the native-scanout FMVHD003 recorder. It generates an index from the original in-game cutscene itself: each fully presented native frame contributes a 64x64 luminance signature and its delivered guest-sector LBA. The index is therefore tied to the original game's stream, not to the replacement MP4's image content.
+The Windows runtime contains the native-scanout FMVHD003 recorder. It generates an index from the original in-game cutscene itself: each fully presented native frame contributes a 64x64 luminance signature and its delivered guest-sector LBA. The index is tied to the original game's stream, not to the replacement MP4's image content.
 
 For the three source streams currently identified in the original disc, the recorder has exact end gates and expected frame counts:
 
@@ -12,18 +12,20 @@ For the three source streams currently identified in the original disc, the reco
 | 69209 | 83008 | 1380 |
 | 83009 | 88848 | 584 |
 
-The recorder writes a file named `FMVHD003_<SetLoc-start>_<generation>.index.bin` only after a complete supported stream and pipeline drain. Partial or unknown streams fail closed; no incomplete index is accepted.
+The third stream (SetLoc 83009) occurs in the endgame sequence, after completing the main game. All three indexes are therefore collected during **one continuous playthrough**, not three separate launches. The user must continue through the end sequence after seeing the first two movies.
 
 ## Capture on Windows
 
-1. Extract the full portable ZIP.
-2. Run `CAPTURE_FMV_INDEXES.bat` (or launch it with your CUE path as its argument). It sets `PSX_FMV_HD_CAPTURE_DIR` to the existing `fmv_hd\captured` directory and calls the normal `START_ESVB.bat`.
-3. Let each original supported cutscene play to completion. Do not skip it or close the game early.
-4. After the game exits, inspect `fmv_hd\captured\`. The output filename identifies its original SetLoc start: `55409`, `69209`, or `83009`.
-5. For the stream you want to replace, create `fmv_hd\<pack-name>\`, copy that stream's generated file there as `index.bin`, and place your MP4 there as `movie.mp4`.
-6. Add only `<pack-name>` as one line in `fmv_hd\liste.txt`.
+1. Extract the portable ZIP.
+2. Run `CAPTURE_FMV_INDEXES.bat` (or drag the full CUE onto it). If prompted, paste the CUE path with or without outer quotes.
+3. The BAT sets `PSX_FMV_HD_CAPTURE_DIR` to `fmv_hd\\captured`, then starts `EsVb.exe --no-launcher --disc "<CUE>"` directly.
+4. The `--no-launcher` flag is essential for capture: `EsVb.exe --disc "<CUE>"` by itself opens the pre-game Recomp launcher UI and does not immediately boot gameplay. Do not call `START_ESVB.bat` from the capture BAT.
+5. Play the game in one continuous run. Let the first and second supported movies finish, continue the story, and reach the third/endgame movie (SetLoc 83009). Do not quit or restart after the first two.
+6. Each index is written only after that entire source stream and the associated pipeline drain are complete. After the game exits, inspect `fmv_hd\\captured\\`. Output filenames identify source starts: `55409`, `69209`, or `83009`.
+7. For the stream you want to replace, create `fmv_hd\\<pack-name>\\`, copy that stream's generated file there as `index.bin`, and place your MP4 there as `movie.mp4`.
+8. Add only `<pack-name>` as one line in `fmv_hd\\liste.txt`.
 
-The CUE/BIN or CHD image used for capture must contain the original game's cutscenes and be the same game/disc layout expected by the compiled source LBA ranges. The folder in `PSX_FMV_HD_CAPTURE_DIR` must exist before starting the game; the supplied BAT creates it.
+The CUE/BIN or CHD image used for capture must contain the original game's cutscenes and use the same disc layout expected by the compiled source LBA ranges.
 
 ## Can the MP4 show a different movie?
 
@@ -35,11 +37,8 @@ The replacement still has technical constraints:
 - The AAC track must decode to enough 44.1-kHz stereo PCM for the original XA audio-sector span. Extra tail samples are discarded; insufficient/invalid AAC falls back to native XA audio.
 - The runtime uses the original game's cutscene event and SetLoc range. This feature replaces existing cutscenes; it does not create a new cutscene event in a scene where the game never starts an FMV stream.
 
-The previous README sentence saying that the user must supply a pre-generated index and that an MP4 from another movie is unsuitable was incorrect. The user supplies the MP4; EsVb generates the source index by capturing the original in-game cutscene.
+The previous README sentence saying that the user must supply a pre-generated index and that an MP4 from another movie is unsuitable was incorrect.
 
+## Launcher correction (2026-12-26)
 
-## CUE path quoting correction (2026-12-26)
-
-The packaged interactive launcher originally retained literal quote characters typed at the `CUE path:` prompt. It then surrounded the value with another pair of quotes for `if exist`, producing a doubled-quote path and a false "File not found". The launcher template is now tracked at `tools/fmv/START_ESVB.bat` and removes literal quote characters from the input before testing/launching the CUE. Users may enter the path with or without surrounding quotes. Drag-and-drop command-line arguments remain supported.
-
-The Windows package was rebuilt with the corrected launcher and the root Russian README was corrected to describe automatic index capture. ZIP CRC and all 43 SHA256 manifest entries were verified. This is a package/static validation; actual launch on the user's Windows machine and real cutscene capture remain to be confirmed.
+The generic `START_ESVB.bat` is intended to open the interactive Recomp launcher. Passing `--disc` alone does not bypass this UI. The capture helper must not call that generic launcher; it now starts the runtime itself with the supported `--no-launcher --disc` options so gameplay begins directly. It also removes literal quote characters from an interactively entered CUE path before checking it. Static source inspection confirms the CLI recognizes `--no-launcher`; the user's Windows gameplay launch and actual capture remain to be confirmed.
