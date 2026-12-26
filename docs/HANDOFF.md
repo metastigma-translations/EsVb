@@ -12072,3 +12072,12 @@ Use the capture BAT only when collecting authentic signatures from the original 
 - Added a Windows test target and an artifact package containing `FMV_INDEX_WRITER_TEST.exe` plus `TEST_FMV_INDEX_WRITER.bat`. It runs the same writer regression without booting the game. It produces no authentic replacement indexes; synthetic test files are deleted by the test.
 - Corrected `CAPTURE_FMV_INDEXES.bat`: no instruction to keep one playthrough open through the ending; it captures only events actually reached and points to the offline writer test.
 - Remaining gates: Windows CI must build/run the new target and upload the ZIP; then the real executable still needs a Windows launch check. Authentic 83009 capture needs an endgame save/state or reaching the original event.
+
+
+### Windows self-test packaging correction — verified failure and correction
+
+- The first Windows CI attempt stopped at MSYS2 package installation because the package identifier was written as `mingw-w64-ucrt-x86_64-SDL3`; MSYS2 package names are lowercase and the correct package is `mingw-w64-ucrt-x86_64-sdl3`.
+- Corrected the package name in the workflow.
+- Checked the actual package manifest: it ships `SDL3Config.cmake`, `SDL3staticTargets.cmake` and `libSDL3.a`. The user test target now requires `SDL3-static` and links `SDL3::SDL3-static`, so the test archive does not rely on an unbundled `SDL3.dll`.
+- The capture BAT now explains that the self-test runner comes from the separate `FMV-INDEX-WRITER-SELFTEST-WINDOWS-X64` artifact; it is not falsely assumed to be inside the main game ZIP.
+- Latest branch HEAD: `594754832b886af27225bb29d441ed87b5a0ba2c`. New Windows workflow run: `51951911025`; Linux overlay validation: `51951910997`. Both were still in progress at the time of this note.
