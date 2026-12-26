@@ -685,10 +685,34 @@ diff --git a/runtime/src/gpu_fmv_hd.c b/runtime/src/gpu_fmv_hd.c
  static unsigned distance(const uint8_t *a, const uint8_t *b, size_t n) {
      unsigned d = 0;
      for (size_t i = 0; i < n; ++i) d += (unsigned)abs((int)a[i] - (int)b[i]);
+
+@@ -392,5 +417,21 @@ int gpu_fmv_hd_lookup(const uint32_t *bgra, int src_w, int src_h, int content_w,
+             Movie *mv = &s_movies[m];
+             if (mv->bound_stream &&
+                 (timeline.stream_lba < mv->h.stream_lba_lo ||
+                  timeline.stream_lba > mv->h.stream_lba_hi)) continue;
++            if (mv->indexless) {
++                const FmvHdCaptureSource *source = &s_last_present_source;
++                uint32_t source_frame = 0;
++                if (!mv->external_video || !s_external_provider_enabled ||
++                    !source->source_valid ||
++                    source->stream_generation != timeline.stream_generation ||
++                    source->decode_serial != timeline.decode_serial ||
++                    !gpu_fmv_hd_get_stella_source_frame(
++                        mv->h.stream_lba_lo, source->first_lba,
++                        source->last_lba, &source_frame))
++                    continue;
++                best_m = m;
++                best_f = (int)source_frame;
++                best_d = 0u;
++                break;
++            }
+             const size_t n = (size_t)mv->h.sig_w * mv->h.sig_h;
+
 diff --git a/runtime/tests/test_gpu_fmv_hd.cpp b/runtime/tests/test_gpu_fmv_hd.cpp
 --- a/runtime/tests/test_gpu_fmv_hd.cpp
 +++ b/runtime/tests/test_gpu_fmv_hd.cpp
-@@ -26,9 +26,77 @@
+@@ -26,9 +26,95 @@
  }
  static void check(bool ok,const char *why) {
      if(!ok){std::cerr<<why<<'\n';++failures;}
@@ -2853,25 +2877,3 @@ diff --git a/runtime/tests/test_cdrom_c_fixture_replay.c b/runtime/tests/test_cd
 +
  uint64_t psx_cycle_count, s_frame_count;
 
-@@ -392,5 +417,21 @@ int gpu_fmv_hd_lookup(const uint32_t *bgra, int src_w, int src_h, int content_w,
-             Movie *mv = &s_movies[m];
-             if (mv->bound_stream &&
-                 (timeline.stream_lba < mv->h.stream_lba_lo ||
-                  timeline.stream_lba > mv->h.stream_lba_hi)) continue;
-+            if (mv->indexless) {
-+                const FmvHdCaptureSource *source = &s_last_present_source;
-+                uint32_t source_frame = 0;
-+                if (!mv->external_video || !s_external_provider_enabled ||
-+                    !source->source_valid ||
-+                    source->stream_generation != timeline.stream_generation ||
-+                    source->decode_serial != timeline.decode_serial ||
-+                    !gpu_fmv_hd_get_stella_source_frame(
-+                        mv->h.stream_lba_lo, source->first_lba,
-+                        source->last_lba, &source_frame))
-+                    continue;
-+                best_m = m;
-+                best_f = (int)source_frame;
-+                best_d = 0u;
-+                break;
-+            }
-             const size_t n = (size_t)mv->h.sig_w * mv->h.sig_h;
