@@ -8005,3 +8005,24 @@ fmv_hd/
 
 ### Acceptance boundary
 The no-index frame/LBA mapping and the Media Foundation provider compile/link path have passed CI. A full EsVb product rebuild still requires the user's local PS-X EXE, generated C and disc/CUE inputs; none are committed to the public repository. Actual playback still needs one Windows gameplay run using the newly rebuilt product and the trace BAT. The existing older executable is not accepted as containing the indexless/source-tracking fix.
+
+
+## 2026-12-27 — SetLoc/LBA correction and exact-head CI PASS
+
+**Verified code checkpoint:** `9adc2f7098f4b8c822b5006352fe8ab7650e0048` on `feature/external-fmv-mp4`; PR #6 remains Draft; `main` unchanged.
+
+### Confirmed correction
+- Runtime distinguishes the game's pre-roll SetLoc from the first A/V payload sector: 55408 → 55409, 69208 → 69209, and 83008 → 83009.
+- Frame ordinal calculation remains based on the actual colour-MDEC source LBA, not the pre-roll SetLoc.
+- The GPU regression fixture now uses the real runtime identity values: SetLoc in `source.stream_lba` and `timeline.stream_lba`, while `source.first_lba/last_lba` remain the actual MDEC source interval. This fixes two stale fixture assumptions without weakening source-LBA checks.
+- Three opt-in GPU trace lines use normal newline escapes again.
+
+### CI on exact code head
+- Linux Actions run [52009579835](https://github.com/metastigma-translations/EsVb/actions/runs/52009579835), job [160808551735](https://github.com/metastigma-translations/EsVb/actions/runs/52009579835/job/160808551735): **PASS**. Exact pinned PSXRecomp revision confirmed; patch applicators and CMake hooks passed; production-linked targets built; CTest **10/10 passed**, including `gpu_fmv_hd_test`; standalone `PSXRecomp` executable linked.
+- Windows Actions run [52009579941](https://github.com/metastigma-translations/EsVb/actions/runs/52009579941), job [160808553113](https://github.com/metastigma-translations/EsVb/actions/runs/52009579941/job/160808553113): **PASS**. Exact external-FMV patch applied; Media Foundation provider compiled/linked; Windows self-test printed `PASS FMV bounds, lifecycle, guest timeline and external audio sectors`; artifact ID `17936161421` uploaded. This is a synthetic provider/writer regression, not the full game EXE or an in-game playback test.
+
+### Remaining acceptance gate — local full-product build
+- The public repository intentionally does not contain the user's original PS-X EXE input, generated game-C shards, or local disc/CUE/BIN inputs. The GitHub CI jobs therefore validate runtime integration but cannot produce the complete user-specific Windows product.
+- A prior full-product helper reached the fresh clone's `psxrecomp_cli.py generate` step, but its diagnostic rerun was entered out of order and did not execute. The latest one-line diagnostic command was provided; no output from that command has been received in this checkpoint. Do not claim that product generation/build succeeded.
+- Local inputs and the existing package remain untouched. Do not replace the old EXE until a fresh full build, AMD64 PE verification, execution-manifest binding, and ZIP hash/CRC checks succeed.
+- Next: resume from the existing local fresh source root and retrieve the actual `generate` log/exit code, then continue the same clean build only after generation succeeds. After installing the new EXE, run `tools/fmv/TRACE_FMV_PLAYBACK.bat` on one reachable cutscene and inspect `fmv_hd/fmv_runtime_trace.log` for external-frame selection and AAC sector delivery.
