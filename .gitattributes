@@ -1,0 +1,2 @@
+# Keep pinned unified diff files byte-stable across Windows and Unix checkouts.
+patches/upstream/*.patch text eol=lf
