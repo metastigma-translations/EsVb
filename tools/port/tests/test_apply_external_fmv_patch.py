@@ -63,6 +63,15 @@ class ExternalFmvPatchTests(unittest.TestCase):
         paths = MODULE.patch_paths(patch.read_text(encoding="utf-8"))
         self.assertEqual(paths, MODULE.ALLOWED_PATHS)
 
+    def test_patch_paths_and_subsets_accept_windows_crlf(self):
+        patch = ROOT / "patches/upstream/psxrecomp-external-fmv.patch"
+        windows_text = patch.read_bytes().replace(b"\\n", b"\\r\\n").decode("utf-8")
+        paths = MODULE.patch_paths(windows_text)
+        self.assertEqual(paths, MODULE.ALLOWED_PATHS)
+        subset = MODULE._patch_subset(windows_text, {"runtime/src/main.cpp"})
+        self.assertIn("diff --git a/runtime/src/main.cpp b/runtime/src/main.cpp", subset)
+        self.assertNotIn("diff --git a/runtime/src/dma.c b/runtime/src/dma.c", subset)
+
     def test_cmake_target_insertion_is_idempotent(self):
         with tempfile.TemporaryDirectory() as temporary:
             framework = Path(temporary)
