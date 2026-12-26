@@ -1,7 +1,7 @@
 diff --git a/runtime/include/gpu_fmv_hd.h b/runtime/include/gpu_fmv_hd.h
 --- a/runtime/include/gpu_fmv_hd.h
 +++ b/runtime/include/gpu_fmv_hd.h
-@@ -73,6 +73,47 @@
+@@ -73,6 +73,56 @@
   * use gl_renderer_fmv_hd_debug_json to synchronize with rendering. */
  int gpu_fmv_hd_debug_json(char *out, size_t cap);
  
@@ -46,13 +46,22 @@ diff --git a/runtime/include/gpu_fmv_hd.h b/runtime/include/gpu_fmv_hd.h
 +uint64_t gpu_fmv_hd_capture_stream_generation(void);
 +void gpu_fmv_hd_capture_abort(void);
 +
++/* Built-in STELLA.XA mapping: these exact streams do not need a capture index. */
++int gpu_fmv_hd_get_stella_stream_info(int32_t stream_start_lba,
++                                      FmvHdIndexHeader *header,
++                                      uint32_t *audio_sector_count);
++int gpu_fmv_hd_get_stella_source_frame(int32_t stream_start_lba,
++                                       int32_t source_first_lba,
++                                       int32_t source_last_lba,
++                                       uint32_t *source_frame);
++
  #ifdef __cplusplus
  }
  #endif
 diff --git a/runtime/src/gpu_fmv_hd.c b/runtime/src/gpu_fmv_hd.c
 --- a/runtime/src/gpu_fmv_hd.c
 +++ b/runtime/src/gpu_fmv_hd.c
-@@ -46,6 +46,9 @@
+@@ -46,6 +46,10 @@
      int32_t *frame_lbas;        /* FMVHD003: guest sector interval per frame */
      int dy;                     /* learnt vertical offset (native lines) */
      int bound_stream;
@@ -63,12 +72,13 @@ diff --git a/runtime/src/gpu_fmv_hd.c b/runtime/src/gpu_fmv_hd.c
  } Movie;
  
  typedef struct Slot {
-@@ -78,7 +81,55 @@
+@@ -78,7 +81,106 @@
  static int s_shown_w = 0, s_shown_h = 0;
  static int s_shown_movie = -1, s_shown_frame = -1;
  static uint64_t s_shown_serial = 0;
 +static FmvHdExternalProvider s_external_provider;
 +static int s_external_provider_enabled = 0;
++static FmvHdCaptureSource s_last_present_source;
  
 +
 +#define FMV_CAPTURE_SIG_W 64
@@ -246,7 +256,7 @@ diff --git a/runtime/src/gpu_fmv_hd.c b/runtime/src/gpu_fmv_hd.c
          }
          SDL_LockMutex(s_mutex);
          if (!s_stopping && job->movie == movie && job->frame == frame && job->state == 4) {
-@@ -173,7 +173,32 @@ static void load_movie(const char *dir) {
+@@ -173,5 +173,36 @@ static void load_movie(const char *dir) {
      char path[1100];
      snprintf(path, sizeof path, "%s/index.bin", dir);
      uint8_t *b = NULL; size_t len = 0;
@@ -400,7 +410,7 @@ diff --git a/runtime/src/gpu_fmv_hd.c b/runtime/src/gpu_fmv_hd.c
          free(s_movies[i].sigs);
          free(s_movies[i].frame_lbas);
      }
-@@ -336,6 +507,271 @@
+@@ -336,6 +507,274 @@
      }
  }
  
@@ -678,7 +688,7 @@ diff --git a/runtime/src/gpu_fmv_hd.c b/runtime/src/gpu_fmv_hd.c
 diff --git a/runtime/tests/test_gpu_fmv_hd.cpp b/runtime/tests/test_gpu_fmv_hd.cpp
 --- a/runtime/tests/test_gpu_fmv_hd.cpp
 +++ b/runtime/tests/test_gpu_fmv_hd.cpp
-@@ -26,9 +26,33 @@
+@@ -26,9 +26,77 @@
  }
  static void check(bool ok,const char *why) {
      if(!ok){std::cerr<<why<<'\n';++failures;}
@@ -689,8 +699,26 @@ diff --git a/runtime/tests/test_gpu_fmv_hd.cpp b/runtime/tests/test_gpu_fmv_hd.c
 +    *has_audio = audio_sectors ? 1 : 0;
 +    return 1;
 +}
-+static int test_decode_video(const char *, uint32_t, uint32_t, uint32_t,
-+                             uint8_t **, int *, int *) { return 0; }
++static int test_decode_video(const char *dir, uint32_t frame, uint32_t, uint32_t,
++                             uint8_t **rgba, int *width, int *height) {
++    const char *leaf = std::strrchr(dir, '/');
++    if (!leaf) leaf = std::strrchr(dir, '\\');
++    leaf = leaf ? leaf + 1 : dir;
++    if (std::strcmp(leaf, "55409") != 0) return 0;
++    auto *pixels = static_cast<uint8_t *>(std::malloc(16u));
++    if (!pixels) return 0;
++    const uint8_t red = frame == 0u ? 0u : 255u;
++    for (unsigned i = 0; i < 4u; ++i) {
++        pixels[i * 4u + 0u] = red;
++        pixels[i * 4u + 1u] = 0u;
++        pixels[i * 4u + 2u] = 0u;
++        pixels[i * 4u + 3u] = 255u;
++    }
++    *rgba = pixels;
++    *width = 2;
++    *height = 2;
++    return 1;
++}
 +static int test_decode_audio(const char *, uint32_t sector, int16_t *out,
 +                             uint32_t frames) {
 +    seen_audio_sector = sector;
@@ -699,8 +727,6 @@ diff --git a/runtime/tests/test_gpu_fmv_hd.cpp b/runtime/tests/test_gpu_fmv_hd.c
 +}
 +static void test_release_movie(const char *) {}
 +
- int main() {
-@@ -30,6 +30,31 @@
  int main() {
 +    FmvHdIndexHeader stella{};
 +    uint32_t stella_audio = 0, source_frame = UINT32_MAX;
@@ -728,7 +754,7 @@ diff --git a/runtime/tests/test_gpu_fmv_hd.cpp b/runtime/tests/test_gpu_fmv_hd.c
 +    check(!gpu_fmv_hd_get_stella_source_frame(55409, 55410, 55418, &source_frame) &&
 +          !gpu_fmv_hd_get_stella_source_frame(55409, 69208, 69208, &source_frame),
 +          "invalid MDEC LBA alignment and end-sector-only source do not map");
-++    FmvHdExternalProvider provider{}
++    FmvHdExternalProvider provider{};
 +    provider.struct_size=sizeof(provider);
 +    provider.prepare_movie=test_prepare_movie;
 +    provider.decode_video_frame=test_decode_video;
@@ -740,7 +766,7 @@ diff --git a/runtime/tests/test_gpu_fmv_hd.cpp b/runtime/tests/test_gpu_fmv_hd.c
      const auto root=fs::temp_directory_path()/fs::path("psx-fmv-safety-"+
          std::to_string(std::chrono::steady_clock::now().time_since_epoch().count()));
      fs::create_directories(root/"movie/frames");
-@@ -145,8 +169,354 @@
+@@ -145,4 +169,395 @@
      check(lookup() && output.rgba[0]==0,"CD seek generation restarts the same movie frame");
      gpu_fmv_hd_reset_tracking();
      check(lookup() && output.rgba[0]==0,"movie end/skip clears held frame identity");
@@ -1091,6 +1117,52 @@ diff --git a/runtime/tests/test_gpu_fmv_hd.cpp b/runtime/tests/test_gpu_fmv_hd.c
 +    unsetenv("PSX_FMV_HD_CAPTURE_DIR");
 +#endif
 +
++    /* Built-in STELLA stream: play external MP4 frames with no index.bin. */
++    gpu_fmv_hd_shutdown();
++    const auto indexless_dir = root / "55409";
++    fs::create_directories(indexless_dir);
++    std::ofstream(root / "liste.txt") << "55409\n";
++    check(!fs::exists(indexless_dir / "index.bin"),
++          "indexless test pack deliberately contains no index.bin");
++    uint32_t native_pixels[64u * 64u];
++    for (unsigned i = 0; i < 64u * 64u; ++i) native_pixels[i] = 0xff000000u;
++    FmvHdCaptureSource source{};
++    source.epoch = 77;
++    source.stream_generation = 0x5a5au;
++    source.stream_lba = 55409;
++    source.delivered_lba = 55418;
++    source.first_lba = 55409;
++    source.last_lba = 55417;
++    source.decode_serial = 9001u;
++    source.consumed_halfwords = 256u;
++    source.source_valid = 1u;
++    gpu_fmv_hd_capture_native_frame(native_pixels, 64, 64, &source);
++    timeline = {1000, 1, 77, 0x5a5au, 55409, 55418, 9001u};
++    bool no_index_first = false;
++    for (int i = 0; i < 200 && !no_index_first; ++i) {
++        no_index_first = lookup() && output.rgba[0] == 0u;
++        if (!no_index_first) SDL_Delay(2);
++    }
++    check(no_index_first,
++          "native MDEC source LBA selects external MP4 frame zero without index.bin");
++    source.delivered_lba = 55428;
++    source.first_lba = 55419;
++    source.last_lba = 55427;
++    source.decode_serial = 9002u;
++    gpu_fmv_hd_capture_native_frame(native_pixels, 64, 64, &source);
++    timeline.delivered_lba = 55428;
++    timeline.decode_serial = 9002u;
++    timeline.cycle += 1000u;
++    timeline.frame++;
++    bool no_index_second = false;
++    for (int i = 0; i < 200 && !no_index_second; ++i) {
++        no_index_second = lookup() && output.rgba[0] == 255u;
++        if (!no_index_second) SDL_Delay(2);
++    }
++    check(no_index_second,
++          "next native MDEC LBA selects external MP4 frame one without index.bin");
++    gpu_fmv_hd_shutdown();
+
      fs::remove_all(root);
 +    if(!failures)std::cout<<"PASS FMV bounds, lifecycle, guest timeline and external audio sectors\n";
 -    if(!failures)std::cout<<"PASS FMV bounds, lifecycle and guest timeline\n";
@@ -2763,7 +2835,7 @@ diff --git a/runtime/tests/test_cdrom_c_fixture_replay.c b/runtime/tests/test_cd
 +
  uint64_t psx_cycle_count, s_frame_count;
 
-@@ -392,6 +417,20 @@ int gpu_fmv_hd_lookup(const uint32_t *bgra, int src_w, int src_h, int content_w,
+@@ -392,5 +417,21 @@ int gpu_fmv_hd_lookup(const uint32_t *bgra, int src_w, int src_h, int content_w,
              Movie *mv = &s_movies[m];
              if (mv->bound_stream &&
                  (timeline.stream_lba < mv->h.stream_lba_lo ||
