@@ -807,7 +807,7 @@ diff --git a/runtime/tests/test_gpu_fmv_hd.cpp b/runtime/tests/test_gpu_fmv_hd.c
      const auto root=fs::temp_directory_path()/fs::path("psx-fmv-safety-"+
          std::to_string(std::chrono::steady_clock::now().time_since_epoch().count()));
      fs::create_directories(root/"movie/frames");
-@@ -145,8 +169,399 @@
+@@ -145,8 +169,400 @@
      check(lookup() && output.rgba[0]==0,"CD seek generation restarts the same movie frame");
      gpu_fmv_hd_reset_tracking();
      check(lookup() && output.rgba[0]==0,"movie end/skip clears held frame identity");
@@ -1203,7 +1203,7 @@ diff --git a/runtime/tests/test_gpu_fmv_hd.cpp b/runtime/tests/test_gpu_fmv_hd.c
 +    check(no_index_second,
 +          "next native MDEC LBA selects external MP4 frame one without index.bin");
 +    gpu_fmv_hd_shutdown();
-
++
      fs::remove_all(root);
 +    if(!failures)std::cout<<"PASS FMV bounds, lifecycle, guest timeline and external audio sectors\n";
 -    if(!failures)std::cout<<"PASS FMV bounds, lifecycle and guest timeline\n";
