@@ -697,20 +697,21 @@ diff --git a/runtime/src/gpu_fmv_hd.c b/runtime/src/gpu_fmv_hd.c
  static unsigned distance(const uint8_t *a, const uint8_t *b, size_t n) {
      unsigned d = 0;
      for (size_t i = 0; i < n; ++i) d += (unsigned)abs((int)a[i] - (int)b[i]);
-@@ -392,14 +417,54 @@ int gpu_fmv_hd_lookup(const uint32_t *bgra, int src_w, int src_h, int content_w,
+@@ -392,5 +417,54 @@ int gpu_fmv_hd_lookup(const uint32_t *bgra, int src_w, int src_h, int content_w,
              Movie *mv = &s_movies[m];
              if (mv->bound_stream &&
                  (timeline.stream_lba < mv->h.stream_lba_lo ||
-                  timeline.stream_lba > mv->h.stream_lba_hi)) {
-                 if (mv->indexless) {
-                     static unsigned trace_range_rejects = 0;
-                     const char *trace_env = getenv("PSX_FMV_HD_TRACE");
-                     if (trace_env && trace_env[0] && trace_env[0] != '0' && trace_range_rejects++ < 16u)
-                         fprintf(stderr, "psxrecomp: FMV TRACE GPU SetLoc range reject folder=%s timeline_lba=%d range=%d..%d\n",
-                             mv->dir, timeline.stream_lba, mv->h.stream_lba_lo, mv->h.stream_lba_hi);
-                 }
-                 continue;
-             }
+-                 timeline.stream_lba > mv->h.stream_lba_hi)) continue;
++                 timeline.stream_lba > mv->h.stream_lba_hi)) {
++                if (mv->indexless) {
++                    static unsigned trace_range_rejects = 0;
++                    const char *trace_env = getenv("PSX_FMV_HD_TRACE");
++                    if (trace_env && trace_env[0] && trace_env[0] != '0' && trace_range_rejects++ < 16u)
++                        fprintf(stderr, "psxrecomp: FMV TRACE GPU SetLoc range reject folder=%s timeline_lba=%d range=%d..%d\n",
++                            mv->dir, timeline.stream_lba, mv->h.stream_lba_lo, mv->h.stream_lba_hi);
++                }
++                continue;
++            }
 +            if (mv->indexless) {
 +                const FmvHdCaptureSource *source = &s_last_present_source;
 +                uint32_t source_frame = 0;
