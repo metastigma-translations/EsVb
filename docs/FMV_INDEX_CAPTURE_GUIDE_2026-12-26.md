@@ -64,3 +64,21 @@ The Windows `FMV-INDEX-WRITER-SELFTEST-WINDOWS-X64` artifact checks the optional
 The indexless regression exercises the production lookup path with a numeric `55409` pack folder containing no `index.bin`; it injects tagged native MDEC source intervals and verifies the first and second external MP4 frames are selected. Additional unit checks cover all 3,344 source-frame/LBA mappings across the three built-in streams.
 
 **Validation boundary:** a green compile/test proves the deterministic mapping and pack-loader path. Actual H.264/AAC decoding, audio/video sync and in-game display still require rebuilding and launching the full Windows EsVb executable with a real MP4 pack.
+
+## One-run runtime diagnostics
+
+After rebuilding the full Windows game executable from the current feature branch, copy `tools/fmv/TRACE_FMV_PLAYBACK.bat` beside `EsVb.exe` and run it with the original CUE (drag-and-drop is supported). It starts the game directly with `PSX_FMV_HD_TRACE=1` and captures both standard output and standard error to:
+
+`fmv_hd/fmv_runtime_trace.log`
+
+The trace records these gates separately:
+
+- provider activation, FMV root and `liste.txt` open;
+- each listed pack and the result of opening/probing its `movie.mp4`;
+- GPU registration of SetLoc folder `55409`, `69209` or `83009`;
+- the first decoded MP4 frame, or the first Media Foundation failure and HRESULT;
+- the exact GPU source-provenance rejection mask, or confirmation that an external MP4 frame was selected.
+
+The source-rejection mask bits are: `0x01` MP4 pack not prepared; `0x02` provider disabled; `0x04` no valid colour-MDEC source tag; `0x08` source SetLoc mismatch; `0x10` guest timeline SetLoc mismatch; `0x20` stream-generation mismatch; `0x40` colour-MDEC serial mismatch; `0x80` source LBA interval did not map to a built-in frame.
+
+Do not use this BAT with the older index-dependent EXE. The trace code is part of the rebuilt diagnostic revision; an old executable will not emit these messages.
