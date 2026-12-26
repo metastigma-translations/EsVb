@@ -7862,3 +7862,8 @@ The internal absolute pointer table maps payload offset 0x5000 to runtime 0x8006
 - The recorder maps an existing game's cutscene stream; it does not add new FMV events where the game never issues SetLoc. Replacement video/audio must cover the original stream timeline; insufficient AAC retains native XA.
 - Corrected package: `EsVb-Windows-x64-FMV-INDEX-CAPTURE.zip`, 16,869,922 bytes, SHA-256 `ed6afb2fd0da1cf8976432c4a2ad3bc08e084972d6fa9e16d05bd999ad3f18ca`. Contains capture BAT, corrected Russian README and `liste.txt`; 43 SHA manifest entries verified; executable remains byte-identical.
 - In-game capture execution and MP4/AAC playback still require Windows gameplay validation.
+
+
+## 2026-12-26 — CUE launcher quote handling
+
+Confirmed a user-visible launch failure in the FMV capture helper: entering a quoted CUE path at the interactive prompt caused `START_ESVB.bat` to retain the literal quotes and then wrap the path again, resulting in `""path""` and a false file-not-found result. Added the canonical quote-safe launcher template at `tools/fmv/START_ESVB.bat`; it strips quote characters before `if exist` and the `--disc` invocation. Rebuilt the Windows FMV capture package, corrected its root README (which still contained stale instructions claiming indexes were externally generated), verified ZIP CRC and all 43 SHA256 manifest entries, and replaced the Library ZIP. Physical Windows launch and capture of the three real cutscenes are still unverified.
