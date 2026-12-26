@@ -59,6 +59,7 @@ diff --git a/runtime/src/gpu_fmv_hd.c b/runtime/src/gpu_fmv_hd.c
 +    int external_video;
 +    int external_audio;
 +    uint32_t audio_sectors;
++    int indexless;
  } Movie;
  
  typedef struct Slot {
@@ -113,6 +114,56 @@ diff --git a/runtime/src/gpu_fmv_hd.c b/runtime/src/gpu_fmv_hd.c
 +    }
 +    if (end_lba) *end_lba = -1;
 +    return 0u;
++}
++
++int gpu_fmv_hd_get_stella_stream_info(int32_t stream_start_lba,
++                                      FmvHdIndexHeader *header,
++                                      uint32_t *audio_sector_count) {
++    int32_t end_lba = -1;
++    const uint32_t frames = capture_known_stream(stream_start_lba, &end_lba);
++    if (!header || !frames || end_lba < stream_start_lba) return 0;
++    memset(header, 0, sizeof(*header));
++    memcpy(header->magic, "FMVHD003", 8);
++    header->frames = frames;
++    header->sig_w = FMV_CAPTURE_SIG_W;
++    header->sig_h = FMV_CAPTURE_SIG_H;
++    header->sub = 1u;
++    /* The interleaved original has 10 physical sectors per MDEC frame:
++     * 15/2 fps keeps MP4 PTS on the original XA guest timeline. */
++    header->fps_num = 15u;
++    header->fps_den = 2u;
++    header->src_w = 304u;
++    header->src_h = 208u;
++    header->disp_w = 320u;
++    header->disp_h = 240u;
++    header->off_x = -1;
++    header->off_y = -1;
++    header->stream_lba_lo = stream_start_lba;
++    header->stream_lba_hi = end_lba;
++    const uint32_t span = (uint32_t)(end_lba - stream_start_lba) + 1u;
++    if (audio_sector_count)
++        *audio_sector_count = (span % 8u) == 0u ? span / 8u : 0u;
++    return 1;
++}
++
++int gpu_fmv_hd_get_stella_source_frame(int32_t stream_start_lba,
++                                       int32_t source_first_lba,
++                                       int32_t source_last_lba,
++                                       uint32_t *source_frame) {
++    FmvHdIndexHeader header;
++    if (!source_frame ||
++        !gpu_fmv_hd_get_stella_stream_info(stream_start_lba, &header, NULL) ||
++        source_first_lba < stream_start_lba ||
++        source_last_lba < source_first_lba ||
++        source_last_lba >= header.stream_lba_hi)
++        return 0;
++    const uint32_t delta = (uint32_t)(source_first_lba - stream_start_lba);
++    if ((delta % 10u) != 0u || source_last_lba >= source_first_lba + 10)
++        return 0;
++    const uint32_t frame = delta / 10u;
++    if (frame >= header.frames) return 0;
++    *source_frame = frame;
++    return 1;
 +}
 +
  static void reset_tracking(void) {
@@ -195,6 +246,44 @@ diff --git a/runtime/src/gpu_fmv_hd.c b/runtime/src/gpu_fmv_hd.c
          }
          SDL_LockMutex(s_mutex);
          if (!s_stopping && job->movie == movie && job->frame == frame && job->state == 4) {
+@@ -173,7 +173,32 @@ static void load_movie(const char *dir) {
+     char path[1100];
+     snprintf(path, sizeof path, "%s/index.bin", dir);
+     uint8_t *b = NULL; size_t len = 0;
+-    if (!read_file(path, &b, &len)) return;
++    if (!read_file(path, &b, &len)) {
++        /* Built-in EsVb packs are named by the original SetLoc start LBA.
++         * Their MDEC source frame ordinal is derived from tagged DMA0 input,
++         * so no capture/index file is needed beside movie.mp4. */
++        const char *leaf = strrchr(dir, '/');
++        if (!leaf) leaf = strrchr(dir, '\\');
++        leaf = leaf ? leaf + 1 : dir;
++        char *end = NULL;
++        const long parsed = strtol(leaf, &end, 10);
++        if (!leaf[0] || !end || *end != '\\0' ||
++            parsed <= 0 || parsed > INT_MAX) return;
++        FmvHdIndexHeader built_in;
++        uint32_t audio_sectors = 0;
++        if (!gpu_fmv_hd_get_stella_stream_info((int32_t)parsed,
++                                                &built_in, &audio_sectors))
++            return;
++        Movie *m = &s_movies[s_nmovies];
++        memset(m, 0, sizeof(*m));
++        memcpy(m->dir, dir, dir_len + 1);
++        m->h = built_in;
++        m->bound_stream = 1;
++        m->indexless = 1;
++        if (s_external_provider_enabled && s_external_provider.prepare_movie) {
++            int has_audio = 0;
++            m->external_video = s_external_provider.prepare_movie(
++                m->dir, &m->h, audio_sectors, &has_audio) ? 1 : 0;
++            m->external_audio = m->external_video && has_audio && audio_sectors ? 1 : 0;
++            m->audio_sectors = m->external_audio ? audio_sectors : 0u;
++        }
++        ++s_nmovies;
++        return;
++    }
+     FmvHdIndexHeader h;
 @@ -219,6 +303,9 @@
      memcpy(m->dir, dir, dir_len + 1);
      m->h = h;
@@ -323,6 +412,7 @@ diff --git a/runtime/src/gpu_fmv_hd.c b/runtime/src/gpu_fmv_hd.c
 +    s_capture.last_consumed_lba = -1;
 +}
 +void gpu_fmv_hd_capture_abort(void) {
++    memset(&s_last_present_source, 0, sizeof(s_last_present_source));
 +    capture_clear();
 +    s_capture_pending_eof = 0;
 +    s_capture_pending_stream_end = 0;
@@ -487,6 +577,8 @@ diff --git a/runtime/src/gpu_fmv_hd.c b/runtime/src/gpu_fmv_hd.c
 +}
 +void gpu_fmv_hd_capture_native_frame(const uint32_t *bgra,int src_w,int src_h,
 +                                     const FmvHdCaptureSource *source){
++    if (source) s_last_present_source = *source;
++    else memset(&s_last_present_source, 0, sizeof(s_last_present_source));
 +    const char *dir=getenv("PSX_FMV_HD_CAPTURE_DIR");
 +    if(!dir||!dir[0]){if(s_capture.state)gpu_fmv_hd_capture_abort();return;}
 +    if(!source||!bgra||src_w<=0||src_h<=0||src_w>8192||src_h>8192||
@@ -608,7 +700,35 @@ diff --git a/runtime/tests/test_gpu_fmv_hd.cpp b/runtime/tests/test_gpu_fmv_hd.c
 +static void test_release_movie(const char *) {}
 +
  int main() {
-+    FmvHdExternalProvider provider{};
+@@ -30,6 +30,31 @@
+ int main() {
++    FmvHdIndexHeader stella{};
++    uint32_t stella_audio = 0, source_frame = UINT32_MAX;
++    check(gpu_fmv_hd_get_stella_stream_info(55409, &stella, &stella_audio) &&
++          stella.frames == 1380u && stella.stream_lba_hi == 69208 &&
++          stella_audio == 1725u && stella.fps_num == 15u && stella.fps_den == 2u,
++          "built-in first STELLA stream needs no index.bin");
++    check(gpu_fmv_hd_get_stella_stream_info(69209, &stella, &stella_audio) &&
++          stella.frames == 1380u && stella.stream_lba_hi == 83008 &&
++          stella_audio == 1725u,
++          "built-in second STELLA stream needs no index.bin");
++    check(gpu_fmv_hd_get_stella_stream_info(83009, &stella, &stella_audio) &&
++          stella.frames == 584u && stella.stream_lba_hi == 88848 &&
++          stella_audio == 730u,
++          "built-in endgame STELLA stream needs no index.bin");
++    check(gpu_fmv_hd_get_stella_source_frame(55409, 55409, 55418, &source_frame) &&
++          source_frame == 0u,
++          "first MDEC packet maps directly to MP4 frame zero");
++    check(gpu_fmv_hd_get_stella_source_frame(55409, 55419, 55428, &source_frame) &&
++          source_frame == 1u,
++          "second MDEC packet maps directly to MP4 frame one");
++    check(gpu_fmv_hd_get_stella_source_frame(83009, 88839, 88847, &source_frame) &&
++          source_frame == 583u,
++          "last endgame MDEC packet maps directly to MP4 frame 583");
++    check(!gpu_fmv_hd_get_stella_source_frame(55409, 55410, 55418, &source_frame) &&
++          !gpu_fmv_hd_get_stella_source_frame(55409, 69208, 69208, &source_frame),
++          "invalid MDEC LBA alignment and end-sector-only source do not map");
+++    FmvHdExternalProvider provider{}
 +    provider.struct_size=sizeof(provider);
 +    provider.prepare_movie=test_prepare_movie;
 +    provider.decode_video_frame=test_decode_video;
@@ -2642,3 +2762,26 @@ diff --git a/runtime/tests/test_cdrom_c_fixture_replay.c b/runtime/tests/test_cd
 +uint64_t gpu_fmv_hd_capture_stream_generation(void) { return 0u; }
 +
  uint64_t psx_cycle_count, s_frame_count;
+
+@@ -392,6 +417,20 @@ int gpu_fmv_hd_lookup(const uint32_t *bgra, int src_w, int src_h, int content_w,
+             Movie *mv = &s_movies[m];
+             if (mv->bound_stream &&
+                 (timeline.stream_lba < mv->h.stream_lba_lo ||
+                  timeline.stream_lba > mv->h.stream_lba_hi)) continue;
++            if (mv->indexless) {
++                const FmvHdCaptureSource *source = &s_last_present_source;
++                uint32_t source_frame = 0;
++                if (!mv->external_video || !s_external_provider_enabled ||
++                    !source->source_valid ||
++                    source->stream_generation != timeline.stream_generation ||
++                    source->decode_serial != timeline.decode_serial ||
++                    !gpu_fmv_hd_get_stella_source_frame(
++                        mv->h.stream_lba_lo, source->first_lba,
++                        source->last_lba, &source_frame))
++                    continue;
++                best_m = m;
++                best_f = (int)source_frame;
++                best_d = 0u;
++                break;
++            }
+             const size_t n = (size_t)mv->h.sig_w * mv->h.sig_h;
