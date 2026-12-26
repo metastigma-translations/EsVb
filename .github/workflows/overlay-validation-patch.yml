@@ -62,6 +62,10 @@ jobs:
           python tools/port/apply_overlay_validation_patch.py --target psxrecomp
           cmake -DPSXRECOMP_ROOT="$GITHUB_WORKSPACE/psxrecomp" -P cmake/ApplyExternalFMVPatch.cmake
           python tools/port/apply_external_fmv_patch.py --framework psxrecomp
+          # Re-run both layers in their real CMake order. This exercises the
+          # idempotent overlay-under-FMV path used by a second local configure.
+          python tools/port/apply_overlay_validation_patch.py --target psxrecomp
+          python tools/port/apply_external_fmv_patch.py --framework psxrecomp
           git -C psxrecomp diff --check
           git -C psxrecomp diff --stat
       - name: Download exact pinned libwebp source archive
