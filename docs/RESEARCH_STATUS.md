@@ -7881,3 +7881,24 @@ Corrected workflow for all indexes: one uninterrupted story playthrough. SetLoc 
 Clarified the two separate validation levels. Existing production-linked `gpu_fmv_hd_test` already simulates each configured complete STELLA.XA stream: SetLoc starts 55409, 69209, 83009; expected counts 1380, 1380, 584. It drives `gpu_fmv_hd_capture_native_frame`, exercises the known-stream finalization/drain path, reads each output FMVHD003 back, and checks magic, frame count, stream LBA range and final lookup LBA; partial/wrong-terminal streams must not write. The full `overlay-runtime-validation` job passed this test on commit `13ad8f110f4ce068dff73618794865abe2b0c33a` (run 51948724879). The source patch and capture helper were verified byte-identical at current commit `60956b6648a902425baa45726bf8b43c92f5c959`, so this test result applies to the present implementation.
 
 Boundary: synthetic runtime test validates recorder/writer mechanics for all three ranges; it does not confirm real Windows CD/DMA/MDEC scanout integration. A single accessible early cutscene is enough for the first real gameplay integration smoke test. The endgame movie only needs to be reached when collecting its authentic source index, not to determine whether the dumper code can write an index.
+
+
+## 2026-12-26 — FMV writer verification is separated from endgame capture
+
+**Confirmed**
+- Pinned PSXRecomp source at `b55dd44151ba76cc5c2d8ba8ee32cec34e527300` supports `--no-launcher` and `--disc`.
+- No command-line path triggers the game's SetLoc 83009 cutscene. That event is selected by game logic in the endgame.
+- The existing production-linked regression synthesizes and verifies all three configured stream ranges; its prior availability was limited to CI.
+
+**Implemented in PR branch**
+- Added a Windows `fmv_index_writer_test` target using the patched `runtime/tests/test_gpu_fmv_hd.cpp` and production `runtime/src/gpu_fmv_hd.c`.
+- Added a workflow artifact package with an executable and one-click BAT runner.
+- Changed capture BAT wording and behavior expectations: it no longer demands completion of the game; it reports only streams captured in the current session.
+
+**Not yet confirmed**
+- The new Windows target and artifact package must pass the PR workflow.
+- No authentic 83009 source index has been captured in a real gameplay run.
+- A real Windows launch of the complete product remains separate from the writer self-test.
+
+**Next action**
+- Inspect the Windows CI run, fix any compile/runtime failures, download and verify the resulting self-test ZIP, then update this status and HANDOFF with the run ID and artifact digest.
