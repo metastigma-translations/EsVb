@@ -346,8 +346,14 @@ class ExternalFmvPatchTests(unittest.TestCase):
         patch = (ROOT / "patches/upstream/psxrecomp-external-fmv.patch").read_text(encoding="utf-8")
         memory = patch.split("diff --git a/runtime/src/memory.c", 1)[1].split("diff --git ", 1)[0]
         self.assertIn('getenv("PSX_FMV_HD_CAPTURE_DIR")', memory)
-        self.assertIn("psx_fmv_provenance_capture_set_enabled(fmv_capture_dir && fmv_capture_dir[0])", memory)
+        self.assertIn("fmv_source_tracking_requested = psx_fmv_provenance_capture_enabled()", memory)
+        self.assertIn("fmv_source_tracking_requested || (fmv_capture_dir && fmv_capture_dir[0])", memory)
         self.assertIn("psx_fmv_provenance_clear();", memory)
+        provider = (ROOT / "runtime/external_fmv_media_foundation.cpp").read_text(encoding="utf-8")
+        self.assertIn("uint32_t indexless_prepared = 0;", provider)
+        self.assertIn("if (built_in_indexless) ++indexless_prepared;", provider)
+        self.assertIn("if (indexless_prepared)", provider)
+        self.assertIn("psx_fmv_provenance_capture_set_enabled(1)", provider)
         gpu = patch.split("diff --git a/runtime/src/gpu_fmv_hd.c", 1)[1].split("diff --git ", 1)[0]
         self.assertIn("fwrite(&s_capture.frames[i].index_lba", gpu)
         self.assertIn("f->index_lba<f->last_lba", gpu)
