@@ -12,7 +12,7 @@ For the three source streams currently identified in the original disc, the reco
 | 69209 | 83008 | 1380 |
 | 83009 | 88848 | 584 |
 
-The third stream (SetLoc 83009) occurs in the endgame sequence, after completing the main game. All three indexes are therefore collected during **one continuous playthrough**, not three separate launches. The user must continue through the end sequence after seeing the first two movies.
+The third stream (SetLoc 83009) is triggered by an endgame event. A normal cold boot cannot jump directly to it: the runtime has no command that asks the game to execute that cutscene. The capture BAT records only streams the game actually reaches. To obtain an authentic 83009 index, use an existing endgame save/state or reach that event during normal play. This is separate from testing whether the index writer works.
 
 ## Capture on Windows
 
@@ -49,3 +49,22 @@ The generic `START_ESVB.bat` is intended to open the interactive Recomp launcher
 Do **not** make a full game playthrough a prerequisite for testing whether the index writer works. The production-linked runtime test `gpu_fmv_hd_test` already synthesizes the three exact supported source ranges (SetLoc 55409 / 69209 / 83009), feeds the recorder 1380 / 1380 / 584 tagged native frames, polls the completed drain, then opens the generated FMVHD003 files and validates their headers, frame counts, stream LBA bounds, and last lookup LBA. It also checks that partial streams do not write an index. This test passed in the Linux CI job [overlay-runtime-validation, run 51948724879](https://github.com/metastigma-translations/EsVb/actions/runs/51948724879) at commit `13ad8f110f4ce068dff73618794865abe2b0c33a`. The current capture code and production patch are byte-identical to that tested commit; subsequent changes were documentation-only.
 
 This automated test proves the writer/finalization rules for all three configured ranges without requiring the user to reach the endgame. It does **not** prove that the real game CD/DMA/MDEC path supplies correct frame tags on a Windows gameplay run. For that separate integration check, one accessible early original cutscene is enough to demonstrate that a real in-game frame stream reaches the recorder and produces a file. Capturing the authentic third/endgame index is only necessary when the user actually needs the original endgame signatures for a replacement pack; that requires reaching that event or loading a suitable endgame save. Do not tell the user to complete the whole game merely to test whether the dumper's writer works.
+
+
+## Windows self-test: verify all three writer ranges without playing the game
+
+The Windows CI now builds and publishes `FMV-INDEX-WRITER-SELFTEST-WINDOWS-X64.zip`. Extract the ZIP and run `TEST_FMV_INDEX_WRITER.bat`. It executes the same production-linked `gpu_fmv_hd.c` writer regression used by CI. The test synthesizes correctly tagged frames for all three configured ranges and verifies the resulting FMVHD003 headers, frame counts, final LBA lookup keys, drain/finalization gates, and rejection of incomplete or invalid streams.
+
+Expected source test cases:
+
+| SetLoc start | Test frames | Verified source end |
+|---:|---:|---:|
+| 55409 | 1380 | 69208 |
+| 69209 | 1380 | 83008 |
+| 83009 | 584 | 88848 |
+
+**Important:** this self-test proves the writer and finalization path for all three configured ranges. It does not create authentic indexes from the original disc, does not play any original cutscene, and does not prove that the real game CD/DMA/MDEC path supplies correct frame tags. The synthetic indexes are temporary test data and must never be copied into a replacement pack.
+
+## Directly launching the third original cutscene
+
+There is no `--play-fmv 83009` or equivalent option. `--disc` boots the game; SetLoc 83009 is issued by the game's endgame code. A standalone command that merely seeks the CD to LBA 83009 would not recreate the game's MDEC/DMA/display pipeline and is not a valid cutscene launch. Use an endgame save/state to test the real third cutscene without replaying the full game. Until such a save/state is available, use the Windows self-test above for writer coverage and an accessible early cutscene for one real CD→DMA→MDEC→scanout integration check.
