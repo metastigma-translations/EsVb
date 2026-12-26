@@ -170,7 +170,8 @@ Windows provider compile/link, pinned Linux runtime regressions, and a fresh ful
 
 ### CI on latest checkpoint
 - Windows run [52012236719](https://github.com/metastigma-translations/EsVb/actions/runs/52012236719): **PASS** for Media Foundation compile/link, runnable FMV self-test package and artifact upload.
-- Linux run [52012236718](https://github.com/metastigma-translations/EsVb/actions/runs/52012236718): Python safety suite, exact PSXRecomp pin, runtime patch application, dependency install and CMake configuration **PASS**; production-linked targets built and CTest passed. At the time of this documentation update, the final standalone `psx-runtime` link step is still `in_progress`; do not mark the overall Linux check fully complete until that step succeeds.
+- Latest Linux run [52012236718](https://github.com/metastigma-translations/EsVb/actions/runs/52012236718) for this checkpoint: Python safety suite, exact PSXRecomp pin, runtime patch application, CMake configuration and production-linked target build **PASS**; CTest (including `gpu_fmv_hd_test`) **PASS**. The final standalone `psx-runtime` link step remains `in_progress` at this documentation update; the overall Linux check is not yet complete.
+- Prior three-stream regression run [52011697304](https://github.com/metastigma-translations/EsVb/actions/runs/52011697304) at commit `22e0190`: full Linux job including standalone link **PASS**.
 
 ### Acceptance boundary
 - These are runtime regression and provider compile/self-test results, not a complete proprietary game build or actual in-game MP4 playback proof.
