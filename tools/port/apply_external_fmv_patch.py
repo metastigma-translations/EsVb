@@ -59,6 +59,15 @@ ALLOWED_PATHS = {
 }
 
 
+def normalize_patch_bytes(patch: bytes) -> bytes:
+    """Canonicalize Windows and legacy line endings before hashing/applying."""
+    return patch.replace(b"\r\n", b"\n").replace(b"\r", b"\n")
+
+
+def normalize_patch_text(patch: str) -> str:
+    return patch.replace("\r\n", "\n").replace("\r", "\n")
+
+
 def run_git(repo: Path, *args: str, check: bool = True) -> subprocess.CompletedProcess[str]:
     result = subprocess.run(
         ["git", "-C", str(repo), *args],
@@ -76,6 +85,7 @@ def run_git(repo: Path, *args: str, check: bool = True) -> subprocess.CompletedP
 
 
 def patch_paths(patch_text: str) -> set[str]:
+    patch_text = normalize_patch_text(patch_text)
     paths: set[str] = set()
     for line in patch_text.splitlines():
         if not line.startswith("diff --git "):
@@ -97,6 +107,7 @@ def patch_paths(patch_text: str) -> set[str]:
 
 def _patch_subset(patch_text: str, selected_paths: set[str]) -> str:
     """Keep complete unified-diff sections for the selected repository paths."""
+    patch_text = normalize_patch_text(patch_text)
     chunks = re.split(r"(?=^diff --git )", patch_text, flags=re.MULTILINE)
     selected: list[str] = []
     for chunk in chunks:
@@ -125,8 +136,7 @@ def _fmv_patch_is_applied_with_controller(framework: Path, patch_text: str) -> b
         return False
     result = subprocess.run(
         ["git", "-C", str(framework), "apply", "--reverse", "--check", "-"],
-        input=non_controller_patch,
-        text=True,
+        input=non_controller_patch.encode("utf-8"),
         stdout=subprocess.PIPE,
         stderr=subprocess.PIPE,
         check=False,
@@ -283,7 +293,7 @@ def apply_patch(framework: Path, patch_file: Path) -> str:
         raise RuntimeError(
             f"Wrong PSXRecomp revision: expected {EXPECTED_FRAMEWORK_REVISION}, got {revision}"
         )
-    patch_bytes = patch_file.read_bytes()
+    patch_bytes = normalize_patch_bytes(patch_file.read_bytes())
     actual_patch_sha256 = hashlib.sha256(patch_bytes).hexdigest()
     if actual_patch_sha256 != EXPECTED_EXTERNAL_FMV_PATCH_SHA256:
         raise RuntimeError(
@@ -293,7 +303,13 @@ def apply_patch(framework: Path, patch_file: Path) -> str:
     patch_text = patch_bytes.decode("utf-8", errors="strict")
     paths = patch_paths(patch_text)
 
-    reverse = run_git(framework, "apply", "--reverse", "--check", str(patch_file), check=False)
+    reverse = subprocess.run(
+        ["git", "-C", str(framework), "apply", "--reverse", "--check", "-"],
+        input=patch_bytes,
+        stdout=subprocess.PIPE,
+        stderr=subprocess.PIPE,
+        check=False,
+    )
     if reverse.returncode == 0:
         ensure_cosim_fmv_provenance_hook(framework)
         ensure_xa_external_test_target(framework)
@@ -327,14 +343,16 @@ def apply_patch(framework: Path, patch_file: Path) -> str:
     # This is the decisive file-level check: even a verified overlay-owned
     # overlap is accepted only when every FMV hunk matches the post-overlay file.
     checked = subprocess.run(
-        ["git", "-C", str(framework), "apply", "--check", str(patch_file)],
+        ["git", "-C", str(framework), "apply", "--check", "-"],
+        input=patch_bytes,
         stdout=subprocess.PIPE,
         stderr=subprocess.PIPE,
         text=True,
         check=False,
     )
     if checked.returncode:
-        details = [checked.stderr.strip() or checked.stdout.strip()]
+        detail = (checked.stderr or checked.stdout).decode("utf-8", errors="replace").strip()
+        details = [detail]
         cdrom_source = framework / "runtime" / "src" / "cdrom.c"
         if cdrom_source.is_file():
             source_bytes = cdrom_source.read_bytes()
@@ -352,8 +370,26 @@ def apply_patch(framework: Path, patch_file: Path) -> str:
                 for line_number in range(3848, min(len(source_lines), 3880) + 1)
             )
         raise RuntimeError("\\n".join(details))
-    run_git(framework, "apply", str(patch_file))
-    run_git(framework, "apply", "--reverse", "--check", str(patch_file))
+    applied = subprocess.run(
+        ["git", "-C", str(framework), "apply", "-"],
+        input=patch_bytes,
+        stdout=subprocess.PIPE,
+        stderr=subprocess.PIPE,
+        check=False,
+    )
+    if applied.returncode:
+        detail = (applied.stderr or applied.stdout).decode("utf-8", errors="replace").strip()
+        raise RuntimeError(f"git apply failed ({applied.returncode}): {detail}")
+    verified = subprocess.run(
+        ["git", "-C", str(framework), "apply", "--reverse", "--check", "-"],
+        input=patch_bytes,
+        stdout=subprocess.PIPE,
+        stderr=subprocess.PIPE,
+        check=False,
+    )
+    if verified.returncode:
+        detail = (verified.stderr or verified.stdout).decode("utf-8", errors="replace").strip()
+        raise RuntimeError(f"post-apply reverse-check failed ({verified.returncode}): {detail}")
     ensure_cosim_fmv_provenance_hook(framework)
     ensure_xa_external_test_target(framework)
     run_git(framework, "diff", "--check")
