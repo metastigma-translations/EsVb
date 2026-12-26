@@ -6,6 +6,8 @@ extern "C" void gpu_fmv_hd_set_external_provider_enabled(int) {}
 extern "C" void gpu_fmv_hd_preload(void) {}
 extern "C" int gpu_fmv_hd_decode_external_audio_sector(
     int, uint8_t, uint8_t, uint8_t, int16_t *, uint32_t) { return 0; }
+extern "C" int psx_fmv_provenance_capture_set_enabled(int) { return 1; }
+
 extern "C" int gpu_fmv_hd_get_stella_stream_info(
     int32_t, FmvHdIndexHeader *header, uint32_t *audio_sector_count) {
     if (header) *header = {};

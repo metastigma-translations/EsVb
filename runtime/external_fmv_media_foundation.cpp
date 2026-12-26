@@ -12,6 +12,7 @@
 #include <propvarutil.h>
 
 #include "gpu_fmv_hd.h"
+#include "psx_memory.h"
 #include "mod_plugins.h"
 
 #include <algorithm>
@@ -503,6 +504,7 @@ void preload_movies() {
 
     std::string line;
     uint32_t prepared = 0;
+    uint32_t indexless_prepared = 0;
     while (std::getline(list, line)) {
         while (!line.empty() && (line.back() == '\r' || line.back() == ' ' || line.back() == '\t'))
             line.pop_back();
@@ -518,6 +520,7 @@ void preload_movies() {
         const std::filesystem::path directory = std::filesystem::path(root) / wide_name;
         FmvHdIndexHeader header{};
         uint32_t audio_sectors = 0;
+        bool built_in_indexless = false;
         std::ifstream index_file(directory / L"index.bin", std::ios::binary);
         if (index_file) {
             index_file.read(reinterpret_cast<char *>(&header), sizeof(header));
@@ -539,11 +542,26 @@ void preload_movies() {
                     static_cast<int32_t>(start_lba), &header, &audio_sectors) ||
                 audio_sectors > kMaxAudioSectors)
                 continue;
+            built_in_indexless = true;
         }
         const std::string dir_utf8 = wide_to_utf8(directory.wstring());
         int has_audio = 0;
-        if (mf_prepare_movie(dir_utf8.c_str(), &header, audio_sectors, &has_audio))
+        if (mf_prepare_movie(dir_utf8.c_str(), &header, audio_sectors, &has_audio)) {
             ++prepared;
+            if (built_in_indexless) ++indexless_prepared;
+        }
+    }
+    if (indexless_prepared) {
+        /* Mod activation precedes memory_init(). Preserve this request there;
+         * the optional capture writer remains separately gated by its env var. */
+        if (psx_fmv_provenance_capture_set_enabled(1)) {
+            std::fprintf(stdout,
+                "psxrecomp: enabled CD/MDEC source tracking for %u indexless FMV pack(s)\n",
+                indexless_prepared);
+        } else {
+            std::fprintf(stderr,
+                "psxrecomp: failed to allocate CD/MDEC source tracking; indexless FMV disabled\n");
+        }
     }
     std::fprintf(stdout, "psxrecomp: preloaded %u external FMV MP4 pack(s)\n", prepared);
 }

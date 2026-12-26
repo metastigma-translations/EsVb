@@ -117,3 +117,15 @@ fmv_hd/
 - Default CUE path: `PackageRoot/Epica_Stella_(Japan).cue`; pass `-DiscPath "full path"` to the BAT if it is elsewhere. Requires Git for Windows, Python 3.11+, GitHub access to the EsVb branch/submodules, and a valid CUE with its referenced tracks.
 - This helper is a **local builder**, not a prebuilt product EXE. It has not been executed on the user's Windows machine in this session. The old shipped `EsVb.exe` remains index-dependent until this local full-product build succeeds and is installed.
 - Latest source CI at head `4d27a9fac7b76a13a581f1f9d2b3d1a90428e299`: Linux run `51967056551` PASS (runtime tests/build/link); Windows run `51967056560` PASS (Media Foundation provider compile/link). Neither run builds the complete proprietary game target because the game PS-X EXE input is intentionally absent from public Git.
+
+## 2026-12-26 — indexless source-tracking activation-order correction
+
+The first local INDEXLESS product build had the expected executable hash, correct pack paths and valid `liste.txt`, but the game still presented native disc video. Source inspection found a runtime wiring defect:
+
+- `gpu_fmv_hd` accepts a built-in indexless replacement only when the current colour-MDEC decode carries a verified CD-sector provenance range.
+- The DMA3-to-RAM and RAM-to-MDEC tags were allocated only when `PSX_FMV_HD_CAPTURE_DIR` was set. That variable is intentionally absent during ordinary indexless playback, because authentic index capture is not required.
+- Mod activation runs before `memory_init()`. Therefore the external-FMV preload must request source tracking during activation, and `memory_init()` must preserve that request instead of replacing it with the optional capture-directory setting.
+
+The runtime correction now requests the provenance sidecar only after at least one built-in indexless MP4 pack is successfully prepared. `memory_init()` preserves that request. The optional writer still creates FMVHD003 files only when `PSX_FMV_HD_CAPTURE_DIR` is set; normal indexless playback does not enable the writer or require a capture BAT.
+
+Windows provider compile/link, pinned Linux runtime regressions, and a fresh full-product rebuild remain validation gates. The previously built local EXE cannot contain this correction and should not be retested as a code-fix build.

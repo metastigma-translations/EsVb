@@ -2474,16 +2474,18 @@ diff --git a/runtime/src/memory.c b/runtime/src/memory.c
  }
  
  /* ---- Dirty-page tracking for install-at-runtime code (CLAUDE.md Rule 18) ----
-@@ -1514,8 +1619,11 @@
+@@ -1514,8 +1619,13 @@
  
  void memory_init(const char* bios_path) {
      psx_ram_apply_size_request();
 -    memset(ram, 0, sizeof(ram));
 -    psx_icache_attach_ram(ram, RAM_LIVE);
 +    memset(ram, 0, sizeof(ram));
++    const int fmv_source_tracking_requested = psx_fmv_provenance_capture_enabled();
 +    psx_fmv_provenance_clear();
 +    const char *fmv_capture_dir = getenv("PSX_FMV_HD_CAPTURE_DIR");
-+    (void)psx_fmv_provenance_capture_set_enabled(fmv_capture_dir && fmv_capture_dir[0]);
++    (void)psx_fmv_provenance_capture_set_enabled(
++        fmv_source_tracking_requested || (fmv_capture_dir && fmv_capture_dir[0]));
 +    psx_icache_attach_ram(ram, RAM_LIVE);
      memset(s_low_ram_old, 0, sizeof(s_low_ram_old));
      s_low_ram_at_entry_valid = 0;
