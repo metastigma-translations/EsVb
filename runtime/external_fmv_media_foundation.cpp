@@ -516,18 +516,30 @@ void preload_movies() {
         const std::wstring wide_name = utf8_to_wide(line.c_str());
         if (wide_name.empty()) continue;
         const std::filesystem::path directory = std::filesystem::path(root) / wide_name;
-        std::ifstream index_file(directory / L"index.bin", std::ios::binary);
-        if (!index_file) continue;
         FmvHdIndexHeader header{};
-        index_file.read(reinterpret_cast<char *>(&header), sizeof(header));
-        if (!index_file || std::memcmp(header.magic, "FMVHD003", 8) != 0 ||
-            header.stream_lba_lo < 0 || header.stream_lba_hi < header.stream_lba_lo)
-            continue;
-        const uint64_t span = static_cast<uint64_t>(header.stream_lba_hi) -
-                              static_cast<uint64_t>(header.stream_lba_lo) + 1u;
-        const uint32_t audio_sectors =
-            (span % 8u == 0u && span / 8u <= kMaxAudioSectors)
+        uint32_t audio_sectors = 0;
+        std::ifstream index_file(directory / L"index.bin", std::ios::binary);
+        if (index_file) {
+            index_file.read(reinterpret_cast<char *>(&header), sizeof(header));
+            if (!index_file || std::memcmp(header.magic, "FMVHD003", 8) != 0 ||
+                header.stream_lba_lo < 0 || header.stream_lba_hi < header.stream_lba_lo)
+                continue;
+            const uint64_t span = static_cast<uint64_t>(header.stream_lba_hi) -
+                                  static_cast<uint64_t>(header.stream_lba_lo) + 1u;
+            audio_sectors = (span % 8u == 0u && span / 8u <= kMaxAudioSectors)
                 ? static_cast<uint32_t>(span / 8u) : 0u;
+        } else {
+            /* Built-in EsVb packs use their numeric SetLoc folder name.
+             * The pinned STELLA.XA MDEC provenance map replaces index.bin. */
+            char *end = nullptr;
+            const long start_lba = std::strtol(line.c_str(), &end, 10);
+            if (!end || end == line.c_str() || *end != '\\0' ||
+                start_lba <= 0 || start_lba > INT_MAX ||
+                !gpu_fmv_hd_get_stella_stream_info(
+                    static_cast<int32_t>(start_lba), &header, &audio_sectors) ||
+                audio_sectors > kMaxAudioSectors)
+                continue;
+        }
         const std::string dir_utf8 = wide_to_utf8(directory.wstring());
         int has_audio = 0;
         if (mf_prepare_movie(dir_utf8.c_str(), &header, audio_sectors, &has_audio))
