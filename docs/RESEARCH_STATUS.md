@@ -7814,3 +7814,10 @@ Additional lifecycle check: when an exact no-EOF Stop/SetLoc arrives before the 
 - Queue record +0x1C stores four bytes read from RDDATA. The following eight reads discard the XA subheader. In the raw CD-XA layout these bytes are the four-byte BCD MSF + mode sector header after the 12-byte sync field.
 - Independently checked the original STELLA.XA RIFF data chunk (0x2C start, 0x0B4912F0 bytes = 80,501 × 2352) using file base LBA 22,713. The Mode-2 sector header bytes at the exact physical offsets match the computed absolute LBA MSF for all six row3/row4/row5 start/end LBAs. See the detailed six-point table in docs/STELLA_XA_RUNTIME_SETLOC_TRACE_2026-12-26.md.
 - Therefore +0x1C is not an integer LBA or response packet; it carries sector header MSF+mode. This validates the absolute-LBA-to-file-sector mapping at the checked boundaries, but the actual final sector consumed before runtime Stop remains open. Record +0x08 semantics also remain open.
+
+
+## 2026-12-26 — queue record +0x08 mapped to XA payload marker
+
+- The default EXE path issues a CD-ROM DMA3 transfer of one 8-word/32-byte block directly into the current 0x20-byte queue record (`0x800415A4–0x800415C4` → helper `0x80041CB8`, `a0=3`, `a1=record`, `a3=8`). Before it, PIO consumes the four-byte sector header and eight-byte XA subheader from RDDATA; after DMA, the saved MSF+mode header is written at record +0x1C.
+- `lhu record+0x08` therefore reads the little-endian halfword at user-data offset +8 in the first 32-byte payload block. Resource-2 keys 575 (`0x023F`) and 1372 (`0x055C`) match raw STELLA.XA bytes at that exact offset in the corresponding three source ranges. Their packet-level meaning is not yet known.
+- Detailed source offsets and LBA lists: docs/STELLA_XA_RUNTIME_SETLOC_TRACE_2026-12-26.md. Runtime last consumed sector at Stop remains unproven.

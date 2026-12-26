@@ -120,3 +120,16 @@ No FMV runtime patch semantics were changed in this checkpoint.
 - The meaning and writer of entry +0x08 remain unresolved. The current consumer compares its halfword with the overlay object field +0x08; that comparison alone is not enough to assign units or semantics. Continue from the DMA/source buffer copied into the 0x20-byte record, and separately capture the actual final RDDATA sector at runtime Stop.
 
 No runtime patch behaviour was changed.
+
+
+## DMA3 record fill: confirmed origin of record +0x08 (2026-12-26)
+
+- In the default path at 0x800415A4–0x800415C4, the EXE calls 0x80041CB8 with DMA channel `a0=3`, destination `a1=current_record`, BCR parameters `a2=0,a3=8`, and CHCR `0x11000000`. The helper writes MADR=current_record, BCR=8, then starts channel 3. This transfers one 8-word (32-byte) block from CD-ROM RDDATA directly into the 0x20-byte queue record. (There is an alternate path that copies the corresponding 32-byte slot from the prebuffer instead.)
+- Before that DMA, the PIO path reads four bytes from RDDATA into `sp+0x28..0x2B`, then consumes eight further bytes. RDDATA exposes the 2,340-byte sector data area after the 12-byte sync. Those 12 PIO bytes are therefore the 4-byte sector header (BCD MSF + mode) and the 8-byte XA subheader. DMA3 then receives the following 32 bytes from the sector user-data area into the record. The saved four-byte header overwrites record `+0x1C` after DMA.
+- Consumer 0x80041674 performs `lhu record+0x08`; therefore the compared halfword is user-data byte offset +8, read little-endian, from the first 32-byte XA payload block. It is not, by itself, a frame count or an LBA.
+- Resource-2 call paths supply the comparison values `0x023F` (575) and `0x055C` (1372) as the object `+0x08` key. A direct scan of the original STELLA.XA payloads finds these exact little-endian halfwords at user-data offset +8 within the three FMV source ranges:
+  - `0x023F` / 575: row 3 LBAs 61,149–61,151 and 61,153–61,158; row 4 74,949–74,951 and 74,953–74,958; row 5 88,749–88,751 and 88,753–88,758.
+  - `0x055C` / 1372: row 3 LBAs 69,119 and 69,121–69,127; row 4 82,919 and 82,921–82,927.
+- This proves the source and compare role of +0x08 as a 16-bit payload marker/key used by the overlay. Its higher-level meaning inside the movie/MDEC stream (what object or frame structure the key identifies) remains open.
+
+Do not rename the +0x08 field as frame count, packet count, or sector number until its format-level semantics are traced. Actual runtime final sector consumed before Stop also remains open.

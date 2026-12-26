@@ -12003,3 +12003,10 @@ See docs/STELLA_XA_RUNTIME_SETLOC_TRACE_2026-12-26.md for exact MIPS addresses a
 ## Handoff correction — queue +0x1C is raw XA sector MSF+mode
 
 The address previously written as 0x80065D5C was incorrect; the MIPS effective address is 0x80061D5C, and its initialized table word is 0x1F801802 (CD-ROM RDDATA data FIFO). The 4 bytes copied to record +0x1C are the sector header (BCD MSF + mode); the following 8 bytes read are the XA subheader. Checked physical STELLA.XA headers exactly match all six confirmed source boundary LBAs. Do not treat +0x1C as a direct numeric LBA. Entry +0x08 remains unresolved; exact final sector consumed at runtime Stop remains unresolved. Full evidence and six-point boundary comparison are in docs/STELLA_XA_RUNTIME_SETLOC_TRACE_2026-12-26.md.
+
+
+## 2026-12-26 — queue +0x08 source found; semantic label remains provisional
+
+EXE default path DMA3 copies one 8-word/32-byte CD sector user-data block directly into the current 0x20-byte queue record. The consumer reads record +0x08 as a halfword; this is user-data offset +8 in that block. Resource-2 comparison keys 575 (0x023F) and 1372 (0x055C) exactly match this location in the original STELLA.XA source ranges listed in the technical trace. This is a confirmed payload marker/key, but its higher-level MDEC/movie meaning is not established.
+
++0x1C separately contains BCD MSF+mode from the sector header. The six boundary header checks validate the absolute-LBA-to-file-sector mapping. Remaining open acceptance item: record the actual last RDDATA sector consumed at runtime Stop and trace the semantic identity of the +0x08 marker.
