@@ -53,10 +53,10 @@ echo EsVb exited with code %RC%.
 echo Check captured indexes in:
 echo "%PSX_FMV_HD_CAPTURE_DIR%"
 echo Complete indexes found in this session:
-dir /b "%PSX_FMV_HD_CAPTURE_DIR%\\FMVHD003_*.index.bin" 2>nul
+dir /b "%PSX_FMV_HD_CAPTURE_DIR%\FMVHD003_*.index.bin" 2>nul
 if errorlevel 1 echo No complete source stream was captured in this session.
 echo.
-echo This session is not a test of all three ranges. Use TEST_FMV_INDEX_WRITER.bat.
+echo This session is not a test of all three ranges. Use the separate self-test ZIP.
 echo.
 pause
 exit /b %RC%
