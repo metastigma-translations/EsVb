@@ -385,6 +385,7 @@ int mf_decode_video_frame(const char *movie_dir, uint32_t frame,
                   movie_dir ? movie_dir : "(null)");
         return 0;
     }
+    std::lock_guard<std::mutex> video_guard(state->video_mutex);
     auto fail = [&](const char *reason, HRESULT hr) {
         if (!state->video_failure_logged) {
             fmv_trace("video decode failed for %s frame %u: %s (HRESULT=0x%08lX)",
@@ -396,7 +397,6 @@ int mf_decode_video_frame(const char *movie_dir, uint32_t frame,
 
     ComApartment com;
     if (!com.ok()) return fail("COM MTA initialization failed", E_FAIL);
-    std::lock_guard<std::mutex> video_guard(state->video_mutex);
     if (!state->video_reader) {
         HRESULT open_hr = create_source_reader(state->path, true, &state->video_reader);
         if (SUCCEEDED(open_hr) && state->video_reader)
@@ -643,8 +643,10 @@ void preload_movies() {
         if (index_file) {
             index_file.read(reinterpret_cast<char *>(&header), sizeof(header));
             if (!index_file || std::memcmp(header.magic, "FMVHD003", 8) != 0 ||
-                header.stream_lba_lo < 0 || header.stream_lba_hi < header.stream_lba_lo)
+                header.stream_lba_lo < 0 || header.stream_lba_hi < header.stream_lba_lo) {
+                fmv_trace("skip malformed FMVHD003 index in %s", line.c_str());
                 continue;
+            }
             const uint64_t span = static_cast<uint64_t>(header.stream_lba_hi) -
                                   static_cast<uint64_t>(header.stream_lba_lo) + 1u;
             audio_sectors = (span % 8u == 0u && span / 8u <= kMaxAudioSectors)
@@ -655,11 +657,16 @@ void preload_movies() {
             char *end = nullptr;
             const long start_lba = std::strtol(line.c_str(), &end, 10);
             if (!end || end == line.c_str() || *end != '\0' ||
-                start_lba <= 0 || start_lba > std::numeric_limits<int32_t>::max() ||
-                !gpu_fmv_hd_get_stella_stream_info(
-                    static_cast<int32_t>(start_lba), &header, &audio_sectors) ||
-                audio_sectors > kMaxAudioSectors)
+                start_lba <= 0 || start_lba > std::numeric_limits<int32_t>::max()) {
+                fmv_trace("skip unsupported/non-numeric pack folder: %s", line.c_str());
                 continue;
+            }
+            if (!gpu_fmv_hd_get_stella_stream_info(
+                    static_cast<int32_t>(start_lba), &header, &audio_sectors) ||
+                audio_sectors > kMaxAudioSectors) {
+                fmv_trace("skip unsupported built-in SetLoc folder: %s", line.c_str());
+                continue;
+            }
             built_in_indexless = true;
         }
         const std::string dir_utf8 = wide_to_utf8(directory.wstring());
