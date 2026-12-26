@@ -1,5 +1,7 @@
 # External MP4 cutscenes — built-in STELLA support
 
+> **Build requirement:** this no-index layout is implemented on PR #6 but is not in the older `EsVb-Windows-x64-FMV-INDEX-CAPTURE-DIRECT-GAME.zip`. That EXE predates the indexless mapper and still requires `index.bin`. Rebuild the full EsVb product from the current feature branch before using the layout below.
+
 ## Connect the three original cutscenes without index files
 
 For the three original STELLA.XA cutscenes, the runtime has a built-in source map derived from the original disc. It uses the actual CD → DMA → MDEC source LBA to select the corresponding frame in the replacement MP4.
