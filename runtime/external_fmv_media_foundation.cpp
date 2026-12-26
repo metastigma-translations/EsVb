@@ -17,6 +17,7 @@
 
 #include <algorithm>
 #include <cstdint>
+#include <cstdarg>
 #include <cstdio>
 #include <cstdlib>
 #include <cstring>
@@ -32,6 +33,27 @@
 #include <vector>
 
 namespace {
+
+bool fmv_trace_enabled() {
+    static const bool enabled = [] {
+        char value[8]{};
+        const DWORD length = GetEnvironmentVariableA("PSX_FMV_HD_TRACE", value,
+                                                       static_cast<DWORD>(sizeof(value)));
+        return length != 0 && value[0] != '0';
+    }();
+    return enabled;
+}
+
+void fmv_trace(const char *format, ...) {
+    if (!fmv_trace_enabled()) return;
+    std::fputs("psxrecomp: FMV TRACE ", stderr);
+    va_list args;
+    va_start(args, format);
+    std::vfprintf(stderr, format, args);
+    va_end(args);
+    std::fputc('\n', stderr);
+    std::fflush(stderr);
+}
 
 constexpr uint32_t kAudioFramesPerXaSector = 4704u; /* 4032 @ 37.8 kHz -> 44.1 kHz */
 constexpr uint32_t kMaxAudioSectors = 2048u; /* Covers the longest supplied stream. */
@@ -60,6 +82,8 @@ struct MovieState {
     LONG stride = 0;
     std::vector<int16_t> audio;
     bool audio_ready = false;
+    bool video_failure_logged = false;
+    bool video_success_logged = false;
     std::mutex video_mutex;
     IMFSourceReader *video_reader = nullptr;
     bool video_pts_valid = false;
@@ -166,12 +190,12 @@ HRESULT select_video_rgb32(IMFSourceReader *reader, int *width,
     return hr;
 }
 
-bool probe_video(const std::wstring &path, int *width, int *height, LONG *stride) {
+HRESULT probe_video(const std::wstring &path, int *width, int *height, LONG *stride) {
     IMFSourceReader *reader = nullptr;
     HRESULT hr = create_source_reader(path, true, &reader);
     if (SUCCEEDED(hr)) hr = select_video_rgb32(reader, width, height, stride);
     if (reader) reader->Release();
-    return SUCCEEDED(hr);
+    return hr;
 }
 
 bool decode_audio_track(const std::wstring &path, uint32_t sectors,
@@ -271,32 +295,63 @@ std::shared_ptr<MovieState> find_movie(const char *movie_dir) {
 int mf_prepare_movie(const char *movie_dir, const FmvHdIndexHeader *index,
                      uint32_t audio_sectors, int *has_audio) {
     if (has_audio) *has_audio = 0;
-    if (!movie_dir || !index || std::memcmp(index->magic, "FMVHD003", 8) != 0)
+    if (!movie_dir || !index || std::memcmp(index->magic, "FMVHD003", 8) != 0) {
+        fmv_trace("prepare rejected: invalid arguments or index header for '%s'",
+                  movie_dir ? movie_dir : "(null)");
         return 0;
+    }
     const std::string key = normalize_key(movie_dir);
-    if (key.empty()) return 0;
+    if (key.empty()) {
+        fmv_trace("prepare rejected: empty normalized pack path");
+        return 0;
+    }
     if (auto existing = find_movie(movie_dir)) {
         if (has_audio) *has_audio = existing->audio_ready ? 1 : 0;
+        fmv_trace("pack already prepared: %s", movie_dir);
         return 1;
     }
 
     ComApartment com;
-    if (!com.ok()) return 0;
+    if (!com.ok()) {
+        fmv_trace("prepare rejected: COM MTA initialization failed for %s", movie_dir);
+        return 0;
+    }
     ensure_mf_started();
-    if (FAILED(g_mf_startup)) return 0;
+    if (FAILED(g_mf_startup)) {
+        fmv_trace("prepare rejected: MFStartup failed (HRESULT=0x%08lX) for %s",
+                  static_cast<unsigned long>(g_mf_startup), movie_dir);
+        return 0;
+    }
 
     auto state = std::make_shared<MovieState>();
     state->path = utf8_to_wide(movie_dir);
+    if (state->path.empty()) {
+        fmv_trace("prepare rejected: pack path is not valid UTF-8: %s", movie_dir);
+        return 0;
+    }
     state->path += L"\\movie.mp4";
-    if (state->path.empty() || GetFileAttributesW(state->path.c_str()) == INVALID_FILE_ATTRIBUTES)
+    const DWORD attributes = GetFileAttributesW(state->path.c_str());
+    if (attributes == INVALID_FILE_ATTRIBUTES) {
+        fmv_trace("prepare rejected: movie.mp4 missing/unreadable in %s (GetLastError=%lu)",
+                  movie_dir, static_cast<unsigned long>(GetLastError()));
         return 0;
+    }
 
-    if (!probe_video(state->path, &state->width, &state->height, &state->stride))
+    const HRESULT probe_hr = probe_video(state->path, &state->width, &state->height,
+                                         &state->stride);
+    if (FAILED(probe_hr)) {
+        fmv_trace("prepare rejected: Media Foundation cannot open/select H.264 RGB32 video in %s (HRESULT=0x%08lX)",
+                  movie_dir, static_cast<unsigned long>(probe_hr));
         return 0;
+    }
 
     state->expected_audio_sectors = audio_sectors;
     if (audio_sectors) {
         state->audio_ready = decode_audio_track(state->path, audio_sectors, &state->audio);
+        if (!state->audio_ready) {
+            fmv_trace("AAC unavailable/short/unsupported in %s for %u XA sectors; native XA audio will be used",
+                      movie_dir, audio_sectors);
+        }
     }
 
     {
@@ -307,6 +362,9 @@ int mf_prepare_movie(const char *movie_dir, const FmvHdIndexHeader *index,
     if (has_audio) *has_audio = state->audio_ready ? 1 : 0;
     std::fprintf(stdout, "psxrecomp: external FMV prepared %s (video%s)\n",
                  movie_dir, state->audio_ready ? ", AAC audio" : ", native XA audio");
+    fmv_trace("pack ready: %s, %dx%d RGB32, %u audio sectors, AAC=%s",
+              movie_dir, state->width, state->height, audio_sectors,
+              state->audio_ready ? "ready" : "native XA");
     return 1;
 }
 
@@ -316,30 +374,49 @@ int mf_decode_video_frame(const char *movie_dir, uint32_t frame,
     if (rgba) *rgba = nullptr;
     if (width) *width = 0;
     if (height) *height = 0;
-    if (!rgba || !width || !height || !fps_num || !fps_den) return 0;
+    if (!rgba || !width || !height || !fps_num || !fps_den) {
+        fmv_trace("frame decode rejected: invalid arguments (dir=%s frame=%u fps=%u/%u)",
+                  movie_dir ? movie_dir : "(null)", frame, fps_num, fps_den);
+        return 0;
+    }
     auto state = find_movie(movie_dir);
-    if (!state) return 0;
+    if (!state) {
+        fmv_trace("frame decode rejected: pack was not preloaded (%s)",
+                  movie_dir ? movie_dir : "(null)");
+        return 0;
+    }
+    auto fail = [&](const char *reason, HRESULT hr) {
+        if (!state->video_failure_logged) {
+            fmv_trace("video decode failed for %s frame %u: %s (HRESULT=0x%08lX)",
+                      movie_dir, frame, reason, static_cast<unsigned long>(hr));
+            state->video_failure_logged = true;
+        }
+        return 0;
+    };
 
     ComApartment com;
-    if (!com.ok()) return 0;
+    if (!com.ok()) return fail("COM MTA initialization failed", E_FAIL);
     std::lock_guard<std::mutex> video_guard(state->video_mutex);
     if (!state->video_reader) {
-        if (FAILED(create_source_reader(state->path, true, &state->video_reader)) ||
-            !state->video_reader ||
-            FAILED(select_video_rgb32(state->video_reader, &state->width,
-                                      &state->height, &state->stride))) {
+        HRESULT open_hr = create_source_reader(state->path, true, &state->video_reader);
+        if (SUCCEEDED(open_hr) && state->video_reader)
+            open_hr = select_video_rgb32(state->video_reader, &state->width,
+                                         &state->height, &state->stride);
+        if (FAILED(open_hr) || !state->video_reader) {
             if (state->video_reader) {
                 state->video_reader->Release();
                 state->video_reader = nullptr;
             }
-            return 0;
+            return fail("opening MP4 or selecting H.264 RGB32 stream", FAILED(open_hr) ? open_hr : E_FAIL);
         }
+        fmv_trace("video reader opened for %s (%dx%d RGB32)",
+                  movie_dir, state->width, state->height);
     }
 
     const uint64_t target64 =
         (static_cast<uint64_t>(frame) * 10000000ull * fps_den) / fps_num;
     if (target64 > static_cast<uint64_t>(std::numeric_limits<LONGLONG>::max()))
-        return 0;
+        return fail("target presentation timestamp overflow", E_INVALIDARG);
 
     /* Decode the normal look-ahead ring sequentially. Seeking for every frame
      * would make the Source Reader repeatedly decode the same H.264 GOP.
@@ -359,7 +436,7 @@ int mf_decode_video_frame(const char *movie_dir, uint32_t frame,
         PropVariantClear(&position);
         if (FAILED(hr)) {
             state->video_pts_valid = false;
-            return 0;
+            return fail("seeking MP4 to requested presentation timestamp", hr);
         }
         state->video_pts_valid = false;
     }
@@ -388,17 +465,26 @@ int mf_decode_video_frame(const char *movie_dir, uint32_t frame,
             break;
         }
     }
-    if (!selected) return 0;
+    if (!selected)
+        return fail("no decoded sample reached the requested timestamp before end-of-stream/read limit",
+                    FAILED(hr) ? hr : MF_E_END_OF_STREAM);
 
     IMFMediaBuffer *buffer = nullptr;
     hr = selected->ConvertToContiguousBuffer(&buffer);
     selected->Release();
-    if (FAILED(hr) || !buffer) return 0;
+    if (FAILED(hr) || !buffer) {
+        if (buffer) buffer->Release();
+        return fail("converting decoded sample to a contiguous RGB32 buffer",
+                    FAILED(hr) ? hr : E_FAIL);
+    }
 
     BYTE *source = nullptr;
     DWORD maximum = 0, current = 0;
     hr = buffer->Lock(&source, &maximum, &current);
-    if (FAILED(hr)) { buffer->Release(); return 0; }
+    if (FAILED(hr)) {
+        buffer->Release();
+        return fail("locking decoded RGB32 buffer", hr);
+    }
 
     const uint32_t w = static_cast<uint32_t>(state->width);
     const uint32_t h = static_cast<uint32_t>(state->height);
@@ -426,10 +512,19 @@ int mf_decode_video_frame(const char *movie_dir, uint32_t frame,
 
     buffer->Unlock();
     buffer->Release();
-    if (!output) return 0;
+    if (!output)
+        return fail("decoded RGB32 buffer had invalid dimensions/stride/size or allocation failed",
+                    MF_E_INVALIDMEDIATYPE);
     *rgba = output;
     *width = state->width;
     *height = state->height;
+    if (!state->video_success_logged) {
+        fmv_trace("first MP4 frame decoded: %s frame=%u size=%dx%d target_pts=%lld sample_pts=%lld",
+                  movie_dir, frame, state->width, state->height,
+                  static_cast<long long>(target_pts),
+                  static_cast<long long>(state->last_video_pts_100ns));
+        state->video_success_logged = true;
+    }
     return 1;
 }
 
@@ -498,9 +593,19 @@ std::wstring get_fmv_root() {
 
 void preload_movies() {
     const std::wstring root = get_fmv_root();
-    if (root.empty()) return;
-    std::ifstream list(std::filesystem::path(root) / L"liste.txt");
-    if (!list) return;
+    if (root.empty()) {
+        fmv_trace("preload skipped: PSX_FMV_HD_DIR is empty/disabled or executable path could not be resolved");
+        return;
+    }
+    fmv_trace("preload root: %s", wide_to_utf8(root).c_str());
+    const std::filesystem::path list_path = std::filesystem::path(root) / L"liste.txt";
+    std::ifstream list(list_path);
+    if (!list) {
+        fmv_trace("preload skipped: cannot open liste.txt at %s (GetLastError=%lu)",
+                  wide_to_utf8(list_path.wstring()).c_str(), static_cast<unsigned long>(GetLastError()));
+        return;
+    }
+    fmv_trace("opened pack list: %s", wide_to_utf8(list_path.wstring()).c_str());
 
     std::string line;
     uint32_t prepared = 0;
@@ -520,10 +625,16 @@ void preload_movies() {
         line.erase(0, first);
         if (line.empty() || line[0] == '#' || line == "." || line == ".." ||
             line.find('/') != std::string::npos || line.find('\\') != std::string::npos ||
-            line.find(':') != std::string::npos) continue;
+            line.find(':') != std::string::npos) {
+            fmv_trace("skip invalid pack-list entry: '%s'", line.c_str());
+            continue;
+        }
 
         const std::wstring wide_name = utf8_to_wide(line.c_str());
-        if (wide_name.empty()) continue;
+        if (wide_name.empty()) {
+            fmv_trace("skip non-UTF8 pack-list entry");
+            continue;
+        }
         const std::filesystem::path directory = std::filesystem::path(root) / wide_name;
         FmvHdIndexHeader header{};
         uint32_t audio_sectors = 0;
@@ -553,9 +664,13 @@ void preload_movies() {
         }
         const std::string dir_utf8 = wide_to_utf8(directory.wstring());
         int has_audio = 0;
+        fmv_trace("trying pack '%s' (%s)", line.c_str(),
+                  built_in_indexless ? "built-in indexless STELLA" : "FMVHD003 index");
         if (mf_prepare_movie(dir_utf8.c_str(), &header, audio_sectors, &has_audio)) {
             ++prepared;
             if (built_in_indexless) ++indexless_prepared;
+        } else {
+            fmv_trace("pack preparation rejected: %s", dir_utf8.c_str());
         }
     }
     if (indexless_prepared) {
@@ -571,6 +686,8 @@ void preload_movies() {
         }
     }
     std::fprintf(stdout, "psxrecomp: preloaded %u external FMV MP4 pack(s)\n", prepared);
+    fmv_trace("preload summary: prepared=%u built_in_indexless=%u", prepared,
+              indexless_prepared);
 }
 
 void external_fmv_activate() {
@@ -581,10 +698,13 @@ void external_fmv_activate() {
         mf_decode_audio_sector,
         mf_release_movie
     };
+    fmv_trace("activating external FMV provider");
     if (gpu_fmv_hd_set_external_provider(&provider)) {
+        fmv_trace("external FMV provider registered");
         preload_movies();
     } else {
         std::fprintf(stderr, "psxrecomp: external FMV provider registration failed\n");
+        fmv_trace("external FMV provider registration failed");
     }
 }
 
