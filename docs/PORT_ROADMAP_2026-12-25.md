@@ -266,3 +266,10 @@ Run the original game through all three movie sequences with `PSX_FMV_HD_CAPTURE
 - The Resource ID 4 rows give source end LBAs 69208 / 83008 / 88848, but exact runtime last-sector-at-Stop remains unproven.
 - Caller `a2` values 1372/575 are stored in object `+8` and compared to the `+8` field of an asynchronous record returned by `0x800410AC`; semantics are not yet established. Do not call them frame/sector counts.
 - Detailed trace: `docs/STELLA_XA_RUNTIME_SETLOC_TRACE_2026-12-26.md`. Next: trace async record producer/fields `+8` and `+28`, then exact Stop/next-SetLoc trigger; capture actual runtime last-read LBA in gameplay.
+
+## 2026-12-26 — repeated SetLoc retry generation fix (CI pending)
+
+- Static tracing of Resource-2 `0x8006C244` proves it can reissue the same SetLoc at `0x8006C408` while asynchronous readiness is polled. The EXE wrapper at `0x8003E14C` also retries the lower-level command up to three times when submission returns zero.
+- The previous PR patch treated every SetLoc as a new FMV generation and closed the prior capture, which could split one movie during those retries.
+- New rule: identical absolute SetLoc target preserves the current stream generation; a changed target closes/advances; Stop closes and advances explicitly; SeekL/SeekP continue to close/advance; Pause preserves logical stream identity.
+- Added CD FIFO controller regression for same-target retry, new target, Stop, and same target after Stop. Patch-applicator and cross-platform CI for this change are pending.

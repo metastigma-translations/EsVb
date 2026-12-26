@@ -59,3 +59,13 @@ The Resource ID 4 length units establish the full source extent intervals, but t
 ## Next trace
 
 Trace the asynchronous record producer consumed by `0x80041020 / 0x800410AC`, identify the semantics of record fields `+8` and `+28`, then follow the Resource-2 state machine to the exact Stop/next-SetLoc trigger. Do not substitute XA file length for the actual runtime last-read LBA.
+
+## Repeated SetLoc retry semantics — verified 2026-12-26
+
+Resource-2 does not issue one SetLoc and then leave the CD path. In loader `0x8006C244`, the first SetLoc is at `0x8006C3A8`; if the asynchronous poll at `0x80040E90` has not reached state 1, control loops back and reissues the same SetLoc at `0x8006C408`. The second retry loop polls `0x8006C9F8` and can re-enter the same SetLoc/Sync sequence. Separately, the EXE command wrapper at `0x8003E14C` retries the underlying CD command up to three times when its lower-level command submit returns zero.
+
+The pinned CD controller's `read_continues_current_stream()` also makes the distinction explicit: `ReadN/ReadS` can reuse the active read producer when its next LBA matches the pending SetLoc target; otherwise `start_read_stream()` starts a new producer. A repeated same-target SetLoc by itself is therefore not a sufficient stream-boundary signal.
+
+The FMV patch now advances the presentation generation and closes the previous capture only when a SetLoc changes the absolute target LBA. Repeated same-target SetLoc retries preserve the generation. A real Stop closes the old generation and increments it immediately, so a later SetLoc to the same target still starts in a fresh generation. SeekL/SeekP already close and increment. Pause does not close the logical FMV stream.
+
+A CD FIFO regression now exercises: first SetLoc, repeated same-target SetLoc (no close/no generation change), different-target SetLoc (one close and one generation change), Stop (close and generation advance), and same-target SetLoc after Stop (retains the post-Stop generation). This is a controller-unit regression; it does not replace runtime capture from the actual game.

@@ -415,3 +415,9 @@ Additional lifecycle check: when an exact no-EOF Stop/SetLoc arrives before the 
 - The Resource ID 4 rows give source end LBAs 69208 / 83008 / 88848, but exact runtime last-sector-at-Stop remains unproven.
 - Caller `a2` values 1372/575 are stored in object `+8` and compared to the `+8` field of an asynchronous record returned by `0x800410AC`; semantics are not yet established. Do not call them frame/sector counts.
 - Detailed trace: `docs/STELLA_XA_RUNTIME_SETLOC_TRACE_2026-12-26.md`. Next: trace async record producer/fields `+8` and `+28`, then exact Stop/next-SetLoc trigger; capture actual runtime last-read LBA in gameplay.
+
+## 2026-12-26 — same-target SetLoc retries preserve FMV identity
+
+Resource-2's asynchronous loader can retry SetLoc for the same absolute LBA while polling readiness; the lower-level EXE CD command wrapper also retries command submission. Incrementing the FMV generation on every SetLoc therefore splits a single logical stream. The patch now closes/advances on a changed absolute SetLoc target, preserves identity for repeated same-target SetLoc retries, and advances generation explicitly on Stop. SeekL/SeekP continue to close/advance; Pause preserves stream identity.
+
+The CD FIFO fixture verifies the same-target retry, changed-target boundary, Stop boundary, and same-target SetLoc after Stop. The new test ensures the capture-end callback is issued exactly once for each genuine boundary.
