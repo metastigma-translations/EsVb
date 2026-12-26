@@ -284,7 +284,8 @@ bool decode_audio_track(const std::wstring &path, uint32_t sectors,
     }
 
     decoded.reserve(expected_samples);
-    for (; read_iterations < 100000u; ++read_iterations) {
+    for (; read_iterations < 100000u;) {
+        ++read_iterations;
         DWORD actual_stream = 0, flags = 0;
         LONGLONG timestamp = 0;
         IMFSample *sample = nullptr;
@@ -355,7 +356,7 @@ bool decode_audio_track(const std::wstring &path, uint32_t sectors,
         diagnostics->hr = S_OK;
         diagnostics->decoded_frames = static_cast<size_t>(expected_frames64);
         diagnostics->expected_frames = static_cast<size_t>(expected_frames64);
-        diagnostics->read_iterations = read_iterations + (end_of_stream ? 1u : 0u);
+        diagnostics->read_iterations = read_iterations;
         diagnostics->end_of_stream = end_of_stream;
     }
     return true;
