@@ -243,6 +243,27 @@ class ExternalFmvPatchTests(unittest.TestCase):
         self.assertNotIn("runtime/src/cosim_state.c", MODULE.patch_paths(patch))
         self.assertNotIn("runtime/tests/test_raw_ram_writers.py", patch)
 
+    def test_aac_decode_diagnostics_report_the_exact_failure_stage(self):
+        provider = (ROOT / "runtime/external_fmv_media_foundation.cpp").read_text(encoding="utf-8")
+        for stage in (
+            "open-source-reader",
+            "select-audio-stream",
+            "configure-pcm-output",
+            "ReadSample",
+            "ConvertToContiguousBuffer",
+            "IMFMediaBuffer-Lock",
+            "pcm-block-alignment",
+            "pcm-sample-count-overflow",
+            "short-at-end-of-stream",
+            "short-before-end-of-stream",
+        ):
+            with self.subTest(stage=stage):
+                self.assertIn(f'"{stage}"', provider)
+        self.assertIn("stage=%s HRESULT=0x%08lX", provider)
+        self.assertIn("decoded_frames=%llu expected_frames=%llu", provider)
+        self.assertIn("read_iterations=%u eos=%u", provider)
+        self.assertIn("native XA audio will be used", provider)
+
     def test_fmv_pack_list_parsers_accept_utf8_bom_and_whitespace(self):
         patch = (ROOT / "patches/upstream/psxrecomp-external-fmv.patch").read_text(encoding="utf-8")
         provider = (ROOT / "runtime/external_fmv_media_foundation.cpp").read_text(encoding="utf-8")
