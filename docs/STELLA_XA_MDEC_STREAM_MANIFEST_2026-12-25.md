@@ -81,3 +81,17 @@ Every physical sector in those intervals belongs to one of the two tuples shown.
 The three exact inclusive ranges are the source contract for the opt-in recorder: accept a no-EOF close only when the runtime old-SetLoc start and last physical LBA read match one of these exact ranges, and require exactly the listed number of colour-MDEC scanouts before writing the FMVHD003 index. An early Stop/seek, partial interval, unknown start, or frame-count mismatch must not write an index.
 
 This establishes the source-side ranges and their exact packet/frame counts. It does not yet establish that the game issues those exact SetLoc values at runtime; the recorder must be run in gameplay to verify that final linkage.
+
+## Cross-check against EPICA.BIN Resource ID 4 — 2026-12-26
+
+The same three full physical A/V intervals independently map to Resource ID 4's extent-table records 3, 4, and 5. The 292-record table is at file offset `0x82800`; each record is 8 bytes (`start_unit`, `unknown`, `length_unit`, `unknown`). The first sidecar extent base LBA is `22713` (from the raw XA sector timestamp sequence). The runtime helper at `0x80015578` loads the record's 1-based stored start and computes `base_lba + start_unit - 1`.
+
+| Resource ID 4 row | Stored start unit | Length units | Zero-based sidecar start | Absolute first LBA | Inclusive last LBA |
+|---:|---:|---:|---:|---:|---:|
+| 3 | 32697 | 13800 | 32696 | 55409 | 69208 |
+| 4 | 46497 | 13800 | 46496 | 69209 | 83008 |
+| 5 | 60297 | 5840 | 60296 | 83009 | 88848 |
+
+Formula: `sidecar_start = stored_start_unit - 1`; `absolute_start_lba = 22713 + sidecar_start`; `inclusive_end_lba = absolute_start_lba + length_units - 1`. These rows exactly reproduce the three raw-sector A/V intervals above.
+
+The helper's address and table lookup are confirmed by the executable, and the row values are confirmed by `EPICA.BIN`. However, the caller chain that selects Resource ID 4 rows 3/4/5 for the actual movie playback path is not yet fully established. This cross-check verifies the source extent mapping, not the game's runtime SetLoc calls.
