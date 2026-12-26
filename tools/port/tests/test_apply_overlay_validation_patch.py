@@ -87,7 +87,7 @@ class OverlayPatchApplicationTests(unittest.TestCase):
             EXPECTED_EXTERNAL_FMV_PATCH_SHA256,
         )
         self.assertEqual(
-            hashlib.sha256(normalize_patch_bytes(raw.replace(b"\\n", b"\\r\\n"))).hexdigest(),
+            hashlib.sha256(normalize_patch_bytes(raw.replace(b"\n", b"\r\n"))).hexdigest(),
             EXPECTED_EXTERNAL_FMV_PATCH_SHA256,
         )
 
