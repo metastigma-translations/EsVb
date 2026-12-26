@@ -1888,7 +1888,7 @@ diff --git a/runtime/tests/test_cdrom_sector_fifo.c b/runtime/tests/test_cdrom_s
  #define CHECK(x) do { if (!(x)) { fprintf(stderr, "FAIL line %d: %s\n", __LINE__, #x); exit(1); } } while (0)
  uint32_t i_stat, g_debug_current_func_addr, g_debug_last_store_pc;
  uint64_t s_frame_count, psx_cycle_count;
-@@ -165,6 +191,88 @@
+@@ -165,7 +191,89 @@
          CHECK(cdrom_dma_read() == lba * 0x01010101u);
      }
  }
@@ -1970,7 +1970,7 @@ diff --git a/runtime/tests/test_cdrom_sector_fifo.c b/runtime/tests/test_cdrom_s
 +    CHECK(test_capture_last_ended_generation == second_generation);
 +    CHECK(test_capture_last_ended_start_lba == 69209);
 +    CHECK(test_capture_last_ended_end_lba == 69250);
-
+ 
 +    issue_setloc_lba(69209);
 +    CHECK(cdrom_get_stream_generation() == after_stop_generation);
 +    CHECK(test_capture_stream_end_calls == 2);

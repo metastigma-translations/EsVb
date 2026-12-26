@@ -119,6 +119,14 @@ class ExternalFmvPatchTests(unittest.TestCase):
                 continue
             if current is None:
                 continue
+            if line == "" and (
+                current["old_actual"] < current["old_declared"]
+                or current["new_actual"] < current["new_declared"]
+            ):
+                self.fail(
+                    "unprefixed blank line before hunk counts are complete: "
+                    f"{current['header']}"
+                )
             current["lines"].append(line)
             if line.startswith(" ") or line.startswith("-"):
                 current["old_actual"] += 1
