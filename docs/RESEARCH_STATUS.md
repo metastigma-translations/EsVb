@@ -7803,6 +7803,14 @@ Additional lifecycle check: when an exact no-EOF Stop/SetLoc arrives before the 
 ## 2026-12-26 — async record array origin traced; field semantics remain open
 
 - Revalidated original archive and binaries against the existing source manifest; hashes match. EPICA Resource ID 2 overlay function 0x8006C48C allocates a context; context +0x0C is passed to 0x8003DBF0 with count 0x20. The EXE stores that pointer/count as the base/capacity for a 32-byte-stride table (base + index*0x20).
-- Queue consumer 0x80041020 reads entry +0x08 and +0x1C. EXE writer 0x80041624 writes entry +0x1C from the first four bytes pointed to by global 0x80065D5C (copied through sp+0x28). Exact semantics of both fields are still open; do not call them frame/sector counts or LBA until the upstream writer/data format is proven.
-- Next: find writer(s) of entry +0x08, writer of global pointer 0x80065D5C, then follow this record through 0x800410AC and the Resource-2 Stop/next-SetLoc path. No code patch changed.
+- Queue consumer 0x80041020 reads entry +0x08 and +0x1C. EXE writer 0x80041624 writes entry +0x1C from four bytes read from CD-ROM RDDATA (MMIO address 0x1F801802 via fixed pointer-table entry 0x80061D5C). These four bytes are the raw XA sector header: BCD MSF + mode, not a direct integer LBA. Their decoded MSF values match all six verified STELLA.XA cutscene start/end LBAs. Entry +0x08 remains unresolved.
+- Next: trace how the DMA/source buffer populates entry +0x08, then capture the actual final RDDATA sector consumed at runtime Stop. No code patch changed.
 - Technical trace: docs/STELLA_XA_RUNTIME_SETLOC_TRACE_2026-12-26.md.
+
+
+## 2026-12-26 — corrected queue +0x1C source and matched raw XA headers
+
+- Corrected the prior address typo: 0x80041520 resolves to 0x80061D5C, whose initialized word is 0x1F801802. This is CD-ROM RDDATA (sector data FIFO), not the response FIFO; RESULT is at 0x1F801801.
+- Queue record +0x1C stores four bytes read from RDDATA. The following eight reads discard the XA subheader. In the raw CD-XA layout these bytes are the four-byte BCD MSF + mode sector header after the 12-byte sync field.
+- Independently checked the original STELLA.XA RIFF data chunk (0x2C start, 0x0B4912F0 bytes = 80,501 × 2352) using file base LBA 22,713. The Mode-2 sector header bytes at the exact physical offsets match the computed absolute LBA MSF for all six row3/row4/row5 start/end LBAs. See the detailed six-point table in docs/STELLA_XA_RUNTIME_SETLOC_TRACE_2026-12-26.md.
+- Therefore +0x1C is not an integer LBA or response packet; it carries sector header MSF+mode. This validates the absolute-LBA-to-file-sector mapping at the checked boundaries, but the actual final sector consumed before runtime Stop remains open. Record +0x08 semantics also remain open.

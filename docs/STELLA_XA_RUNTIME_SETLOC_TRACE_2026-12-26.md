@@ -85,13 +85,38 @@ The original archive was re-opened and verified before this trace: Epica Stella 
 ### Confirmed writer for entry +0x1C
 
 - Main EXE code at 0x80041624 writes one 32-bit value into the current entry at +0x1C using the unaligned swl/swr pair.
-- The source value is assembled from stack bytes at sp+0x28..0x2B. Those four bytes were copied at 0x8004151C–0x80041530 from the address held in global pointer 0x80065D5C.
-- This confirms the producer path and byte provenance for +0x1C; it does not yet establish whether those four bytes encode MSF, LBA, a descriptor, or another value. Do not label the field before tracing the writer of 0x80065D5C and the format of its pointed-to buffer.
+- The source value is assembled from stack bytes at sp+0x28..0x2B. Those four bytes were copied at 0x8004151C–0x80041530 from the MMIO address held in the fixed EXE pointer-table entry at 0x80061D5C (initialized value 0x1F801802, CD-ROM RDDATA).
+- This confirms the byte provenance: +0x1C receives four bytes read from CD-ROM RDDATA. The corrected interpretation below identifies them as the raw XA sector header (BCD MSF + mode), not a direct integer LBA.
 
 ### Still open
 
 - Find where entry +0x08 is written/populated and establish its type/units. Current consumers compare it with the overlay object field +0x08; that comparison alone is not semantic proof.
-- Trace the producer of global pointer 0x80065D5C and inspect the pointed-to bytes at the moment this queue path consumes them.
+- The MMIO pointer table is static. Continue by tracing how the DMA/source buffer populates entry +0x08 and capturing the final RDDATA sector consumed at runtime Stop.
 - Follow the same entry through 0x800410AC and the Resource-2 state machine to the precise stream transition/Stop condition. Keep runtime last-read LBA and MDEC final-scanout evidence separate from static source extents.
 
 No FMV runtime patch semantics were changed in this checkpoint.
+
+
+## Correction and confirmed XA sector-header interpretation (2026-12-26)
+
+- The effective MIPS address at 0x80041520/0x80041548 is `lui 0x8006; lw 0x1D5C($reg)` = **0x80061D5C**, not 0x80065D5C. The prior 0x80065D5C label was an address-arithmetic error and is superseded here. In the original PS-X EXE, file offset 0x5255C contains little-endian word 0x1F801802.
+- 0x1F801802 is the PlayStation CD-ROM **RDDATA / sector data FIFO** on reads. The command response FIFO is 0x1F801801. The 4 bytes copied to stack at 0x80041528–0x80041538 therefore come from sector data, not a command response and not a RAM buffer. The following loop at 0x80041550–0x8004155C reads and discards eight more bytes from the same FIFO.
+- The saved 4 bytes are written into the current 0x20-byte record at +0x1C by the `swl/swr` pair at 0x80041624/0x80041628. In CD-XA raw-sector layout this is the 4-byte sector header after the 12-byte sync field: BCD minute, second, frame, and mode. The next eight bytes are the XA subheader. Thus +0x1C is a sector-header MSF+mode value, **not an absolute numeric LBA**. It can be converted to an absolute LBA using the CD MSF convention (75 frames/s and the 150-sector offset), but must not be treated as a direct integer LBA.
+
+### Direct correlation against the original STELLA.XA
+
+- The original STELLA.XA is a RIFF/CDXA wrapper with a 44-byte header; the `data` chunk begins at file offset 0x2C and has size 0x0B4912F0 = 80,501 × 2,352 bytes, with no remainder. Using the already verified file base LBA 22,713, the source sector index is `physical_LBA - 22,713`.
+- The sector header at `data_offset + relative_sector*2352 + 12` matches the BCD MSF+mode encoding of the corresponding physical LBA at every checked cutscene boundary:
+  - row 3 start LBA 55,409, relative sector 32,696: `12 20 59 02`;
+  - row 3 end LBA 69,208, relative sector 46,495: `15 24 58 02`;
+  - row 4 start LBA 69,209, relative sector 46,496: `15 24 59 02`;
+  - row 4 end LBA 83,008, relative sector 60,295: `18 28 58 02`;
+  - row 5 start LBA 83,009, relative sector 60,296: `18 28 59 02`;
+  - row 5 end LBA 88,848, relative sector 66,135: `19 46 48 02`.
+- All six headers equal the independently computed MSF values for those absolute LBAs, including mode byte 0x02. This validates the LBA-to-STELLA.XA sector mapping at the confirmed starts and source extent ends. It does **not** prove which was the last sector actually consumed at runtime before Stop.
+
+### Remaining open point
+
+- The meaning and writer of entry +0x08 remain unresolved. The current consumer compares its halfword with the overlay object field +0x08; that comparison alone is not enough to assign units or semantics. Continue from the DMA/source buffer copied into the 0x20-byte record, and separately capture the actual final RDDATA sector at runtime Stop.
+
+No runtime patch behaviour was changed.

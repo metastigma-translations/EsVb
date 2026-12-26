@@ -11991,10 +11991,15 @@ Additional lifecycle check: when an exact no-EOF Stop/SetLoc arrives before the 
 
 Verified branch checkpoint before this documentation update: 8409e2c238c345b55b8a85924a1982ab519453d8 on feature/external-fmv-mp4; PR #6 remains Draft. The latest Linux/runtime and Windows Media Foundation CI runs on that HEAD both passed; this does not establish in-game FMV capture or full product acceptance.
 
-New confirmed source chain: original archive hashes match the manifest; EPICA Resource ID 2 overlay allocates context 0x80081A18. Its [context+0x0C] buffer is passed to 0x8003DBF0 with element count 0x20. EXE queue code computes entries with stride 0x20. Consumer 0x80041020 reads offsets +0x08 and +0x1C; writer 0x80041624 fills +0x1C from four bytes copied from the pointer in 0x80065D5C.
+New confirmed source chain: original archive hashes match the manifest; EPICA Resource ID 2 overlay allocates context 0x80081A18. Its [context+0x0C] buffer is passed to 0x8003DBF0 with element count 0x20. EXE queue code computes entries with stride 0x20. Consumer 0x80041020 reads offsets +0x08 and +0x1C; writer 0x80041624 fills +0x1C from four bytes read from CD-ROM RDDATA at 0x1F801802 (the fixed MMIO address held in EXE table entry 0x80061D5C). Those bytes are the BCD MSF+mode sector header, verified against the original STELLA.XA at all six cutscene boundary LBAs.
 
-Not established: semantic meaning/units of +0x08 or +0x1C; producer of the pointer at 0x80065D5C; actual runtime last-read LBA at Stop. Keep all labels provisional.
+Not established: meaning/units and writer of +0x08; actual final sector consumed at runtime Stop. Do not treat +0x1C as an integer LBA; decode its BCD MSF header instead.
 
-Next executable actions: (1) xref and trace writes to 0x80065D5C; (2) find all writes to record +0x08 (including CD interrupt/overlay paths); (3) trace the 0x800410AC consumer and Resource-2 state transition to Stop/next SetLoc; (4) update this handoff and research status on the first new confirmed fact, then continue. Do not change runtime code until field semantics are proved. Do not modify main or the accepted 64_POOLFIX baseline.
+Next executable actions: (1) trace where the DMA/source buffer populates record +0x08; (2) trace the 0x800410AC consumer and Resource-2 state transition to Stop/next SetLoc; (3) capture the actual final RDDATA sector at runtime Stop; (4) update this handoff and research status on the first new confirmed fact, then continue. Do not change runtime code until the +0x08 semantics are proved. Do not modify main or the accepted 64_POOLFIX baseline.
 
 See docs/STELLA_XA_RUNTIME_SETLOC_TRACE_2026-12-26.md for exact MIPS addresses and data flow.
+
+
+## Handoff correction — queue +0x1C is raw XA sector MSF+mode
+
+The address previously written as 0x80065D5C was incorrect; the MIPS effective address is 0x80061D5C, and its initialized table word is 0x1F801802 (CD-ROM RDDATA data FIFO). The 4 bytes copied to record +0x1C are the sector header (BCD MSF + mode); the following 8 bytes read are the XA subheader. Checked physical STELLA.XA headers exactly match all six confirmed source boundary LBAs. Do not treat +0x1C as a direct numeric LBA. Entry +0x08 remains unresolved; exact final sector consumed at runtime Stop remains unresolved. Full evidence and six-point boundary comparison are in docs/STELLA_XA_RUNTIME_SETLOC_TRACE_2026-12-26.md.
