@@ -44,3 +44,18 @@ The package README documents the optional external-FMV pack layout:
 
 The local toolchain did not include Vulkan SDK headers/`glslc`; this configuration uses OpenGL as selected in `game.toml`, and Vulkan is not the selected renderer.
 
+
+
+## 2026-12-26 — FMV index-capture instructions corrected
+
+The initial distribution README incorrectly said the user must supply a pre-generated `index.bin` and implied an MP4 from another movie was unsuitable. The current executable already contains the opt-in native-scanout FMVHD003 recorder.
+
+- Run `CAPTURE_FMV_INDEXES.bat`. It creates `fmv_hd\\captured`, sets `PSX_FMV_HD_CAPTURE_DIR`, then launches the normal `START_ESVB.bat`.
+- Let a supported original cutscene finish. The recorder samples the original native frame, builds its 64×64 signature and records delivered guest LBA. It writes `FMVHD003_<SetLoc-start>_<generation>.index.bin` only after complete expected frame count and CD/DMA/MDEC drain.
+- Supported original streams: SetLoc 55409 (1380 frames), 69209 (1380), and 83009 (584). Their full A/V end LBAs are respectively 69208, 83008 and 88848.
+- Copy the appropriate generated capture file into a replacement pack as `index.bin`; place any user-selected H.264/AAC `movie.mp4` beside it. The MP4's picture may be completely different: the index is for recognizing the original game stream, then source frame ordinal selects the replacement MP4 frame.
+- This replaces an existing FMV event only. It does not insert new game events. The video/audio timeline must cover the original stream; invalid/short AAC safely falls back to native XA.
+
+New portable package with corrected Russian instructions and capture helper:
+`EsVb-Windows-x64-FMV-INDEX-CAPTURE.zip`, SHA-256 `ed6afb2fd0da1cf8976432c4a2ad3bc08e084972d6fa9e16d05bd999ad3f18ca`.
+The contained executable is byte-for-byte unchanged from the fully linked binary above.
