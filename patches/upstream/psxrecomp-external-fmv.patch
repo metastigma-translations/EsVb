@@ -256,7 +256,7 @@ diff --git a/runtime/src/gpu_fmv_hd.c b/runtime/src/gpu_fmv_hd.c
          }
          SDL_LockMutex(s_mutex);
          if (!s_stopping && job->movie == movie && job->frame == frame && job->state == 4) {
-@@ -173,5 +173,36 @@ static void load_movie(const char *dir) {
+@@ -173,5 +173,48 @@ static void load_movie(const char *dir) {
      char path[1100];
      snprintf(path, sizeof path, "%s/index.bin", dir);
      uint8_t *b = NULL; size_t len = 0;
@@ -265,31 +265,43 @@ diff --git a/runtime/src/gpu_fmv_hd.c b/runtime/src/gpu_fmv_hd.c
 +        /* Built-in EsVb packs are named by the original SetLoc start LBA.
 +         * Their MDEC source frame ordinal is derived from tagged DMA0 input,
 +         * so no capture/index file is needed beside movie.mp4. */
++        const char *fmv_trace_env = getenv("PSX_FMV_HD_TRACE");
++        const int fmv_trace_on = fmv_trace_env && fmv_trace_env[0] && fmv_trace_env[0] != '0';
 +        const char *leaf = strrchr(dir, '/');
 +        if (!leaf) leaf = strrchr(dir, '\\');
 +        leaf = leaf ? leaf + 1 : dir;
 +        char *end = NULL;
 +        const long parsed = strtol(leaf, &end, 10);
 +        if (!leaf[0] || !end || *end != '\0' ||
-+            parsed <= 0 || parsed > INT_MAX) return;
++            parsed <= 0 || parsed > INT_MAX) {
++            if (fmv_trace_on) fprintf(stderr, "psxrecomp: FMV TRACE GPU skipped non-numeric pack folder: %s\n", dir);
++            return;
++        }
 +        FmvHdIndexHeader built_in;
 +        uint32_t audio_sectors = 0;
 +        if (!gpu_fmv_hd_get_stella_stream_info((int32_t)parsed,
-+                                                &built_in, &audio_sectors))
++                                                &built_in, &audio_sectors)) {
++            if (fmv_trace_on) fprintf(stderr, "psxrecomp: FMV TRACE GPU unsupported built-in SetLoc: %ld (%s)\n", parsed, dir);
 +            return;
++        }
 +        Movie *m = &s_movies[s_nmovies];
 +        memset(m, 0, sizeof(*m));
 +        memcpy(m->dir, dir, dir_len + 1);
 +        m->h = built_in;
 +        m->bound_stream = 1;
 +        m->indexless = 1;
++        int prepared = 0;
 +        if (s_external_provider_enabled && s_external_provider.prepare_movie) {
 +            int has_audio = 0;
-+            m->external_video = s_external_provider.prepare_movie(
++            prepared = s_external_provider.prepare_movie(
 +                m->dir, &m->h, audio_sectors, &has_audio) ? 1 : 0;
++            m->external_video = prepared;
 +            m->external_audio = m->external_video && has_audio && audio_sectors ? 1 : 0;
 +            m->audio_sectors = m->external_audio ? audio_sectors : 0u;
 +        }
++        if (fmv_trace_on) fprintf(stderr,
++            "psxrecomp: FMV TRACE GPU registered SetLoc=%ld folder=%s prepared=%d external_video=%d external_audio=%d movies=%d\n",
++            parsed, dir, prepared, m->external_video, m->external_audio, s_nmovies + 1);
 +        ++s_nmovies;
 +        return;
 +    }
@@ -685,33 +697,76 @@ diff --git a/runtime/src/gpu_fmv_hd.c b/runtime/src/gpu_fmv_hd.c
  static unsigned distance(const uint8_t *a, const uint8_t *b, size_t n) {
      unsigned d = 0;
      for (size_t i = 0; i < n; ++i) d += (unsigned)abs((int)a[i] - (int)b[i]);
-@@ -392,5 +417,23 @@ int gpu_fmv_hd_lookup(const uint32_t *bgra, int src_w, int src_h, int content_w,
+@@ -392,14 +417,54 @@ int gpu_fmv_hd_lookup(const uint32_t *bgra, int src_w, int src_h, int content_w,
              Movie *mv = &s_movies[m];
              if (mv->bound_stream &&
                  (timeline.stream_lba < mv->h.stream_lba_lo ||
-                  timeline.stream_lba > mv->h.stream_lba_hi)) continue;
+                  timeline.stream_lba > mv->h.stream_lba_hi)) {
+                 if (mv->indexless) {
+                     static unsigned trace_range_rejects = 0;
+                     const char *trace_env = getenv("PSX_FMV_HD_TRACE");
+                     if (trace_env && trace_env[0] && trace_env[0] != '0' && trace_range_rejects++ < 16u)
+                         fprintf(stderr, "psxrecomp: FMV TRACE GPU SetLoc range reject folder=%s timeline_lba=%d range=%d..%d\n",
+                             mv->dir, timeline.stream_lba, mv->h.stream_lba_lo, mv->h.stream_lba_hi);
+                 }
+                 continue;
+             }
 +            if (mv->indexless) {
 +                const FmvHdCaptureSource *source = &s_last_present_source;
 +                uint32_t source_frame = 0;
-+                if (!mv->external_video || !s_external_provider_enabled ||
-+                    !source->source_valid ||
-+                    source->stream_lba != mv->h.stream_lba_lo ||
-+                    timeline.stream_lba != mv->h.stream_lba_lo ||
-+                    source->stream_generation != timeline.stream_generation ||
-+                    source->decode_serial != timeline.decode_serial ||
-+                    !gpu_fmv_hd_get_stella_source_frame(
++                unsigned reject_mask = 0u;
++                if (!mv->external_video) reject_mask |= 1u;
++                if (!s_external_provider_enabled) reject_mask |= 2u;
++                if (!source->source_valid) reject_mask |= 4u;
++                if (source->stream_lba != mv->h.stream_lba_lo) reject_mask |= 8u;
++                if (timeline.stream_lba != mv->h.stream_lba_lo) reject_mask |= 16u;
++                if (source->stream_generation != timeline.stream_generation) reject_mask |= 32u;
++                if (source->decode_serial != timeline.decode_serial) reject_mask |= 64u;
++                if (!gpu_fmv_hd_get_stella_source_frame(
 +                        mv->h.stream_lba_lo, source->first_lba,
-+                        source->last_lba, &source_frame))
++                        source->last_lba, &source_frame)) reject_mask |= 128u;
++                if (reject_mask) {
++                    static unsigned trace_source_rejects = 0;
++                    const char *trace_env = getenv("PSX_FMV_HD_TRACE");
++                    if (trace_env && trace_env[0] && trace_env[0] != '0' && trace_source_rejects++ < 24u)
++                        fprintf(stderr,
++                            "psxrecomp: FMV TRACE GPU MDEC source rejected folder=%s mask=0x%X source_valid=%u source_stream=%d timeline_stream=%d source_gen=%llu timeline_gen=%llu source_serial=%u timeline_serial=%u source_lba=%d..%d\n",
++                            mv->dir, reject_mask, source->source_valid, source->stream_lba,
++                            timeline.stream_lba, (unsigned long long)source->stream_generation,
++                            (unsigned long long)timeline.stream_generation,
++                            source->decode_serial, timeline.decode_serial,
++                            source->first_lba, source->last_lba);
 +                    continue;
++                }
++                static int trace_first_external_frame = 0;
++                const char *trace_env = getenv("PSX_FMV_HD_TRACE");
++                if (!trace_first_external_frame && trace_env && trace_env[0] && trace_env[0] != '0') {
++                    fprintf(stderr, "psxrecomp: FMV TRACE GPU selected external frame folder=%s frame=%u source_lba=%d..%d serial=%u\n",
++                        mv->dir, source_frame, source->first_lba, source->last_lba,
++                        source->decode_serial);
++                    trace_first_external_frame = 1;
++                }
 +                best_m = m;
 +                best_f = (int)source_frame;
 +                best_d = 0u;
 +                break;
 +            }
              const size_t n = (size_t)mv->h.sig_w * mv->h.sig_h;
-@@ -263,4 +263,14 @@
+@@ -251,19 +251,36 @@
+     /* Movie folders: liste.txt (one name per line), portable without dirent. */
+     char list[1100];
+     snprintf(list, sizeof list, "%s/liste.txt", root);
+     uint8_t *b = NULL; size_t len = 0;
++    const char *fmv_trace_env = getenv("PSX_FMV_HD_TRACE");
++    const int fmv_trace_on = fmv_trace_env && fmv_trace_env[0] && fmv_trace_env[0] != '0';
+     if (!read_file(list, &b, &len)) {
++        if (fmv_trace_on) fprintf(stderr, "psxrecomp: FMV TRACE GPU cannot read pack list: %s\n", list);
+         return;
+     }
+     char *txt = (char *)realloc(b, len + 1);
+     if (!txt) { free(b); return; }
      txt[len] = 0;
-+    /* Windows editors may write a UTF-8 BOM; ignore it before tokenizing. */
++    /* Accept UTF-8 lists saved by Windows editors. */
 +    if (len >= 3u && (unsigned char)txt[0] == 0xEFu &&
 +        (unsigned char)txt[1] == 0xBBu && (unsigned char)txt[2] == 0xBFu) {
 +        memmove(txt, txt + 3, len - 2u);
@@ -724,7 +779,16 @@ diff --git a/runtime/src/gpu_fmv_hd.c b/runtime/src/gpu_fmv_hd.c
 +            *--line_end = '\0';
          if (!line[0] || line[0] == '#') continue;
          if (strchr(line, '/') || strchr(line, '\\') || strchr(line, ':') ||
-
+             !strcmp(line, ".") || !strcmp(line, "..")) continue;
+         char dir[1100];
+         int dir_len = snprintf(dir, sizeof dir, "%s/%s", root, line);
+         if (dir_len < 0 || (size_t)dir_len >= sizeof dir) continue;
++        const int movies_before = s_nmovies;
+         load_movie(dir);
++        if (fmv_trace_on) fprintf(stderr,
++            "psxrecomp: FMV TRACE GPU pack-list entry='%s' registered=%d total=%d\n",
++            line, s_nmovies > movies_before, s_nmovies);
+     }
 diff --git a/runtime/tests/test_gpu_fmv_hd.cpp b/runtime/tests/test_gpu_fmv_hd.cpp
 --- a/runtime/tests/test_gpu_fmv_hd.cpp
 +++ b/runtime/tests/test_gpu_fmv_hd.cpp
