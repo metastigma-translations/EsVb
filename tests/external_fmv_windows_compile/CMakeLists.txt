@@ -18,7 +18,7 @@ target_link_libraries(external_fmv_windows_compile PRIVATE
 # This is a Windows-runnable test binary, not a game-launch wrapper. Its test
 # synthesizes tagged source frames for all three verified SetLoc ranges and
 # validates the actual FMVHD003 writer/finalization code.
-find_package(SDL3 CONFIG REQUIRED)
+find_package(SDL3 CONFIG REQUIRED COMPONENTS SDL3-static)
 add_executable(fmv_index_writer_test
     ../../psxrecomp/runtime/tests/test_gpu_fmv_hd.cpp
     ../../psxrecomp/runtime/src/gpu_fmv_hd.c)
@@ -26,4 +26,8 @@ target_include_directories(fmv_index_writer_test PRIVATE
     ../../psxrecomp/runtime/include)
 target_compile_definitions(fmv_index_writer_test PRIVATE
     SDL_MAIN_HANDLED PSX_SDL3=1 PSX_FMV_HD_TESTING=1)
-target_link_libraries(fmv_index_writer_test PRIVATE SDL3::SDL3)
+target_link_libraries(fmv_index_writer_test PRIVATE SDL3::SDL3-static)
+if(MINGW)
+    target_link_options(fmv_index_writer_test PRIVATE
+        -static -static-libgcc -static-libstdc++)
+endif()
