@@ -1,8 +1,8 @@
 @echo off
-setlocal
-cd /d "%~dp0"
+setlocal DisableDelayedExpansion
+cd /d "%~dp0" || exit /b 1
 
-rem The recorder requires an existing writable directory before EsVb starts.
+rem Capture all three sources during one uninterrupted game playthrough.
 set "PSX_FMV_HD_CAPTURE_DIR=%~dp0fmv_hd\captured"
 if not exist "%PSX_FMV_HD_CAPTURE_DIR%" mkdir "%PSX_FMV_HD_CAPTURE_DIR%"
 if not exist "%PSX_FMV_HD_CAPTURE_DIR%" (
@@ -12,31 +12,45 @@ if not exist "%PSX_FMV_HD_CAPTURE_DIR%" (
   exit /b 1
 )
 
+set "DISC=%~1"
+if not defined DISC (
+  echo Enter the full CUE path. You may paste it with or without quotes.
+  set /p "DISC=CUE path: "
+)
+rem Remove literal quotes retained by SET /P.
+set "DISC=%DISC:"=%"
+if not defined DISC (
+  echo ERROR: No CUE path was entered.
+  pause
+  exit /b 2
+)
+if not exist "%DISC%" (
+  echo ERROR: CUE file not found:
+  echo "%DISC%"
+  pause
+  exit /b 3
+)
+
 echo.
-echo EsVb will record source indexes for the three supported original cutscenes.
-echo Let each original cutscene finish completely. Do not skip or close the game
-echo before the end of a cutscene, or its index will not be written.
+echo Starting the game directly. The pre-game Recomp launcher is bypassed.
+echo Keep this one playthrough running through the ending sequence.
+echo The third supported stream (SetLoc 83009) occurs at the end of the game.
+echo The first and second indexes are captured earlier; do not restart after them.
 echo.
-echo Captured FMVHD003 files will be saved here:
+echo Capture directory:
 echo "%PSX_FMV_HD_CAPTURE_DIR%"
 echo.
-echo When the game exits, copy the matching FMVHD003_*.index.bin file into
-echo a replacement pack folder as index.bin, then place your own movie.mp4
-echo (H.264 + AAC) beside it.
-echo.
-pause
 
-call "%~dp0START_ESVB.bat" %*
+rem --no-launcher is required: --disc alone opens the graphical Recomp launcher.
+"%~dp0EsVb.exe" --no-launcher --disc "%DISC%"
 set "RC=%ERRORLEVEL%"
 
 echo.
-echo Capture session finished. Check:
+echo EsVb exited with code %RC%.
+echo Check captured indexes in:
 echo "%PSX_FMV_HD_CAPTURE_DIR%"
-echo.
-echo Expected source SetLoc starts:
-echo   55409 = first stream (1380 frames)
-echo   69209 = second stream (1380 frames)
-echo   83009 = third stream (584 frames)
+echo Expected stream starts: 55409, 69209, 83009.
+echo A stream is written only after that complete source cutscene and pipeline drain.
 echo.
 pause
 exit /b %RC%
