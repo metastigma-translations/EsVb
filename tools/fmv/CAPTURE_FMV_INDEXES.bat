@@ -36,7 +36,8 @@ echo Starting the game directly. The pre-game Recomp launcher is bypassed.
 echo This boots the game normally from the selected disc.
 echo Only cutscenes actually reached in this session can be captured.
 echo You do NOT need to finish the game to test the index writer.
-echo Run TEST_FMV_INDEX_WRITER.bat for an offline test of all three ranges.
+echo The separate FMV-INDEX-WRITER-SELFTEST-WINDOWS-X64.zip contains
+echo TEST_FMV_INDEX_WRITER.bat for an offline test of all three ranges.
 echo SetLoc 83009 is a final-game event; this BAT cannot jump to that scene.
 echo.
 echo Capture directory:
