@@ -12062,3 +12062,13 @@ All three indexes are gathered in one uninterrupted story playthrough, not by op
 Do not ask the user to complete the game merely to verify the FMV index dumper. The production-linked runtime test `gpu_fmv_hd_test` already executes synthetic full-length inputs for all three known stream descriptions and validates the written FMVHD003 headers/frame counts/LBA bounds. The CI job passed at commit `13ad8f110f4ce068dff73618794865abe2b0c33a` (run 51948724879); the capture patch blob and BAT were unchanged at current docs-only head `60956b6648a902425baa45726bf8b43c92f5c959`.
 
 Use the capture BAT only when collecting authentic signatures from the original in-game videos. Real integration smoke test: play one accessible early cutscene and check whether a capture file appears. The third/endgame index is required only if the user wants an authentic replacement pack for that stream; obtaining that original data requires reaching the endgame event or using a suitable save. Unit-test success and real-game hook integration are distinct claims.
+
+
+## 2026-12-26 — FMV capture test must not require endgame
+
+- Confirmed the pinned PSXRecomp revision `b55dd44151ba76cc5c2d8ba8ee32cec34e527300` parses both `--no-launcher` and `--disc`; the previous direct-launch claim was not based on an invented CLI flag.
+- Confirmed there is no CLI switch that triggers SetLoc 83009. The SetLoc comes from the game's Resource-2 endgame call path; a cold disc boot begins at game startup and cannot jump to that event.
+- The production-linked `gpu_fmv_hd_test` in the patched PSXRecomp runtime already synthesizes the three verified ranges (55409/1380, 69209/1380, 83009/584). It was previously CI-only and unavailable as a user-run Windows check.
+- Added a Windows test target and an artifact package containing `FMV_INDEX_WRITER_TEST.exe` plus `TEST_FMV_INDEX_WRITER.bat`. It runs the same writer regression without booting the game. It produces no authentic replacement indexes; synthetic test files are deleted by the test.
+- Corrected `CAPTURE_FMV_INDEXES.bat`: no instruction to keep one playthrough open through the ending; it captures only events actually reached and points to the offline writer test.
+- Remaining gates: Windows CI must build/run the new target and upload the ZIP; then the real executable still needs a Windows launch check. Authentic 83009 capture needs an endgame save/state or reaching the original event.
