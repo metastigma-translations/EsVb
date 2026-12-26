@@ -7910,3 +7910,12 @@ Boundary: synthetic runtime test validates recorder/writer mechanics for all thr
 - Corrected package identifier and switched the user-run test target to the package's static SDL3 target to avoid shipping an external `SDL3.dll` dependency.
 - Main capture BAT points to the separate self-test artifact. It no longer implies that the self-test BAT is in the game package.
 - HEAD `594754832b886af27225bb29d441ed87b5a0ba2c`; current Windows/overlay runs at note time: `51951911025` / `51951910997` (not yet complete). No build/pass claim yet.
+
+
+### Windows FMV writer test — C source was excluded from target
+
+- After fixing the MSYS2 package name, Windows test build reached link but failed: unresolved `gpu_fmv_hd_*` functions. Inspecting Ninja output showed only `test_gpu_fmv_hd.cpp.obj` on the link command and no `gpu_fmv_hd.c.obj`.
+- Cause confirmed: the host CMake test project enabled only CXX while the actual writer under test is C.
+- Fixed `project(... LANGUAGES C CXX)` so the production writer is compiled and linked.
+- SDL3 is linked using its static target; package will not require a separate SDL3.dll.
+- Do not mark the Windows self-test as complete until the new workflow compiles, executes, and uploads its archive.
