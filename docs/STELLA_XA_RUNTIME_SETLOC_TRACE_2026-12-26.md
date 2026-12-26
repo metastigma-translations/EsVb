@@ -138,3 +138,18 @@ Do not rename the +0x08 field as frame count, packet count, or sector number unt
 ## +0x08 width and comparison correction (2026-12-26)
 
 The primary consumer at 0x80041064 uses `lw` for the whole 32-bit word at record +0x08, and Resource-2 code at 0x8006C7F8 compares that 32-bit return value with object +0x08 using signed `slt`. The `lhu` at 0x80041674 belongs to a separate auxiliary branch and does not define the primary field width. In the source sectors matching the overlay keys, the four bytes are `3F 02 00 00` (0x0000023F) and `5C 05 00 00` (0x0000055C); the top halfword happens to be zero. Accordingly, describe +0x08 as a 32-bit little-endian payload word, not a 16-bit field. Its higher-level MDEC/movie meaning remains unknown.
+
+
+## Final identification of queue +0x08: PlayStation STR frame number (2026-12-26)
+
+The provisional description of +0x08 as an unidentified payload key is now superseded. Both the original sector bytes and the published PlayStation STR frame-sector layout identify it as the 32-bit little-endian video frame number.
+
+- The DMA3 payload block begins at raw sector offset 0x18, i.e. after the 12-byte CD sync and the 4-byte sector header + 8-byte XA subheader read by PIO. The standard STR chunk header begins at this payload offset.
+- JPSXdec's PlayStation1_STR_format.txt specifies: +0x00 dword magic (usually 0x80010160), +0x04 u16 multiplexed chunk number, +0x06 u16 chunk count, +0x08 u32 frame number (starts at 1), +0x0C u32 demultiplexed frame-data byte length, +0x10/+0x12 u16 width/height, +0x14 u16 MDEC code count, +0x16 u16 constant 0x3800, +0x18 quantization scale, +0x1A version, +0x1C reserved zero. Source: https://github.com/m35/jpsxdec/blob/readme/jpsxdec/PlayStation1_STR_format.txt (lines 2651–2714).
+- FFmpeg's psxstr demuxer independently recognises the 0x80010160 STR magic and the RIFF/CDXA wrapper (0x2C header) and parses the video-chunk fields. Source: https://github.com/FFmpeg/FFmpeg/blob/master/libavformat/psxstr.c (STR_MAGIC and STR demuxer).
+- Direct byte checks in the original STELLA.XA confirm the complete header, not just the dword match. At physical LBA 61,149, the 32-byte payload header is `60010180000009003f020000b80500003001d000c00700380100030000000000`: magic 0x80010160; chunk 0 of 9; frame number 575; frame-data length 1464; dimensions 304×208; MDEC code count 0x07C0; marker 0x3800; quantization scale 1; version 3.
+- At physical LBA 69,119, the header begins `60010180000008005c0500006c0300003001d000e00500380100030000000000`: magic 0x80010160; chunk 0 of 8; frame number 1372; frame-data length 876; dimensions 304×208; MDEC code count 0x05E0; marker 0x3800; quantization scale 1; version 3.
+- Additional matching frame-575 headers were checked at row4 LBA 74,949 and row5 LBA 88,749; frame-1372 headers at row4 LBA 82,919. Their per-sector chunk indices advance while their frame number remains stable across the chunks, exactly as the STR header definition specifies.
+- Therefore EXE `lw record+0x08` reads the STR video frame number. Resource-2 constants 575 and 1372 are specific frame identifiers used to test a decoded/read sector against the target frame while polling the async queue. This is now a confirmed semantic label, not a guess.
+
+Remaining open: capture the last actual RDDATA sector consumed by the running game before Stop/next SetLoc. Static source extent end LBAs and the MDEC-final-scanout close point do not alone prove that the controller consumed the inclusive final source sector. No runtime patch behaviour was changed.

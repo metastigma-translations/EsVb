@@ -12015,3 +12015,10 @@ EXE default path DMA3 copies one 8-word/32-byte CD sector user-data block direct
 ## +0x08 width correction
 
 The primary queue consumer loads +0x08 as a 32-bit word (`lw` at 0x80041064), and the Resource-2 poll compares the full word via signed `slt` at 0x8006C7F8. The `lhu` instruction at 0x80041674 is auxiliary only. The matching sector data words are 0x0000023F and 0x0000055C; do not describe the primary field as 16-bit.
+
+
+## Latest confirmed fact — async queue +0x08 is the STR frame number
+
+The 32-byte DMA3 block is the PlayStation STR frame-sector header plus initial chunk data. Its `+0x08` dword is explicitly the 32-bit little-endian frame number in the STR format. Direct original STELLA.XA examples: LBA 61,149 = STR chunk 0/9, frame 575; LBA 69,119 = chunk 0/8, frame 1372. This explains Resource-2's 575/1372 compare keys. JPSXdec format reference: https://github.com/m35/jpsxdec/blob/readme/jpsxdec/PlayStation1_STR_format.txt (offset table lines 2651–2714); FFmpeg independently recognises STR magic 0x80010160 in libavformat/psxstr.c.
+
+The +0x1C record field remains the raw CD sector header BCD MSF+mode, not numeric LBA. The remaining major runtime proof is the actual last RDDATA sector consumed before Stop/next SetLoc. Do not equate source-file inclusive extent with actual runtime final read without capturing it.
