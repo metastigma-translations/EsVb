@@ -12,12 +12,6 @@ extern "C" int gpu_fmv_hd_get_stella_stream_info(
     if (audio_sector_count) *audio_sector_count = 0;
     return 0;
 }
-extern "C" int gpu_fmv_hd_get_stella_stream_info(
-    int32_t, FmvHdIndexHeader *header, uint32_t *audio_sector_count) {
-    if (header) *header = {};
-    if (audio_sector_count) *audio_sector_count = 0;
-    return 0;
-}
 
 extern "C" int psx_mod_register_activation_plugin(
     const char *, PSXModActivationCallback) { return 1; }
