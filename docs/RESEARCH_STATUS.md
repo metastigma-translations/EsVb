@@ -7867,3 +7867,10 @@ The internal absolute pointer table maps payload offset 0x5000 to runtime 0x8006
 ## 2026-12-26 — CUE launcher quote handling
 
 Confirmed a user-visible launch failure in the FMV capture helper: entering a quoted CUE path at the interactive prompt caused `START_ESVB.bat` to retain the literal quotes and then wrap the path again, resulting in `""path""` and a false file-not-found result. Added the canonical quote-safe launcher template at `tools/fmv/START_ESVB.bat`; it strips quote characters before `if exist` and the `--disc` invocation. Rebuilt the Windows FMV capture package, corrected its root README (which still contained stale instructions claiming indexes were externally generated), verified ZIP CRC and all 43 SHA256 manifest entries, and replaced the Library ZIP. Physical Windows launch and capture of the three real cutscenes are still unverified.
+
+
+## 2026-12-26 — FMV capture must bypass the Recomp pre-game launcher
+
+A user ran `CAPTURE_FMV_INDEXES.bat` and reported that it opened only the graphical Recomp launcher instead of gameplay. Root cause confirmed in the packaged BAT and runtime CLI: capture helper called generic `START_ESVB.bat`, which invoked `EsVb.exe --disc <CUE>`; by design, this shows the pre-game launcher unless `--no-launcher` is set. The runtime CLI explicitly supports `--no-launcher`. Replaced the capture helper so it prompts for the CUE itself, creates the capture directory, and launches `EsVb.exe --no-launcher --disc "<CUE>"` directly. It strips literal quotes from typed paths and no longer calls the generic START BAT.
+
+Corrected workflow for all indexes: one uninterrupted story playthrough. SetLoc 55409 and 69209 streams occur earlier; SetLoc 83009 is the endgame stream after completing the game. Do not exit/restart after the first two; continue to the third stream, then exit after it has fully completed. Rebuilt the Windows ZIP, updated README instructions, and verified ZIP CRC, all 43 manifest hashes, and unchanged EsVb.exe SHA. Static CLI-source inspection confirms the no-launcher option; actual user's Windows direct boot and capture remain unverified.
