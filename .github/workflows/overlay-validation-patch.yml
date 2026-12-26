@@ -62,10 +62,13 @@ jobs:
           python tools/port/apply_overlay_validation_patch.py --target psxrecomp
           cmake -DPSXRECOMP_ROOT="$GITHUB_WORKSPACE/psxrecomp" -P cmake/ApplyExternalFMVPatch.cmake
           python tools/port/apply_external_fmv_patch.py --framework psxrecomp
-          # Re-run both layers in their real CMake order. This exercises the
-          # idempotent overlay-under-FMV path used by a second local configure.
+          # Reproduce the complete EsVb root CMake patch order: controller
+          # diagnostics layer the same main.cpp after the external-FMV patch.
+          cmake -DPSXRECOMP_ROOT="$GITHUB_WORKSPACE/psxrecomp" -P cmake/ApplyControllerInputPatch.cmake
+          # Re-run all three layers exactly as a second local configure does.
           python tools/port/apply_overlay_validation_patch.py --target psxrecomp
           python tools/port/apply_external_fmv_patch.py --framework psxrecomp
+          cmake -DPSXRECOMP_ROOT="$GITHUB_WORKSPACE/psxrecomp" -P cmake/ApplyControllerInputPatch.cmake
           git -C psxrecomp diff --check
           git -C psxrecomp diff --stat
       - name: Download exact pinned libwebp source archive

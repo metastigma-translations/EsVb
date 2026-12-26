@@ -14,6 +14,16 @@ from pathlib import Path
 EXPECTED_FRAMEWORK_REVISION = "b55dd44151ba76cc5c2d8ba8ee32cec34e527300"
 OVERLAY_PATCH_ARCHIVE = Path("patches/upstream/psxrecomp-overlay-validation-fix.patch.gz.b64")
 EXPECTED_OVERLAY_PATCH_SHA256 = "1c359a849c7acb1b4de6767e1e2e70453a82a0973d021cce6dd590ad3bfda0a5"
+EXPECTED_EXTERNAL_FMV_PATCH_SHA256 = "32d1c4ecc0eabef3d7ad4d13aa5a191c7f1acd15fdc74180f8fd7f6b3ce3ff5a"
+CONTROLLER_LAYERED_MAIN_MARKERS = (
+    "gpu_fmv_hd_capture_native_frame(",
+    "mdec_get_last_color_decode_source(",
+    "SDL_JOYSTICK_HIDAPI_FLYDIGI",
+    "gamepad_candidates",
+    "no SDL GameController for slot",
+    "SDL_GameControllerOpen failed for slot",
+    "Player %d source kind=",
+)
 ALLOWED_PATHS = {
     "runtime/include/gpu_fmv_hd.h",
     "runtime/src/gpu_fmv_hd.c",
@@ -83,6 +93,45 @@ def patch_paths(patch_text: str) -> set[str]:
     if unexpected:
         raise RuntimeError(f"Patch touches paths outside the reviewed allow-list: {sorted(unexpected)}")
     return paths
+
+
+def _patch_subset(patch_text: str, selected_paths: set[str]) -> str:
+    """Keep complete unified-diff sections for the selected repository paths."""
+    chunks = re.split(r"(?=^diff --git )", patch_text, flags=re.MULTILINE)
+    selected: list[str] = []
+    for chunk in chunks:
+        match = re.search(r"^diff --git a/(.+?) b/(.+?)$", chunk, flags=re.MULTILINE)
+        if not match:
+            continue
+        old_path, new_path = match.groups()
+        if old_path == new_path and new_path in selected_paths:
+            selected.append(chunk)
+    return "".join(selected)
+
+
+def _fmv_patch_is_applied_with_controller(framework: Path, patch_text: str) -> bool:
+    """Recognize the exact FMV layer after the later controller edit to main.cpp."""
+    if hashlib.sha256(patch_text.encode("utf-8")).hexdigest() != EXPECTED_EXTERNAL_FMV_PATCH_SHA256:
+        return False
+    try:
+        main_text = (framework / "runtime" / "src" / "main.cpp").read_text(encoding="utf-8")
+    except OSError:
+        return False
+    if not all(marker in main_text for marker in CONTROLLER_LAYERED_MAIN_MARKERS):
+        return False
+    paths = patch_paths(patch_text)
+    non_controller_patch = _patch_subset(patch_text, paths - {"runtime/src/main.cpp"})
+    if not non_controller_patch:
+        return False
+    result = subprocess.run(
+        ["git", "-C", str(framework), "apply", "--reverse", "--check", "-"],
+        input=non_controller_patch,
+        text=True,
+        stdout=subprocess.PIPE,
+        stderr=subprocess.PIPE,
+        check=False,
+    )
+    return result.returncode == 0
 
 
 def ensure_xa_external_test_target(framework: Path) -> bool:
@@ -234,7 +283,14 @@ def apply_patch(framework: Path, patch_file: Path) -> str:
         raise RuntimeError(
             f"Wrong PSXRecomp revision: expected {EXPECTED_FRAMEWORK_REVISION}, got {revision}"
         )
-    patch_text = patch_file.read_text(encoding="utf-8")
+    patch_bytes = patch_file.read_bytes()
+    actual_patch_sha256 = hashlib.sha256(patch_bytes).hexdigest()
+    if actual_patch_sha256 != EXPECTED_EXTERNAL_FMV_PATCH_SHA256:
+        raise RuntimeError(
+            "External-FMV patch SHA-256 mismatch: "
+            f"expected {EXPECTED_EXTERNAL_FMV_PATCH_SHA256}, got {actual_patch_sha256}"
+        )
+    patch_text = patch_bytes.decode("utf-8", errors="strict")
     paths = patch_paths(patch_text)
 
     reverse = run_git(framework, "apply", "--reverse", "--check", str(patch_file), check=False)
@@ -243,6 +299,16 @@ def apply_patch(framework: Path, patch_file: Path) -> str:
         ensure_xa_external_test_target(framework)
         run_git(framework, "diff", "--check")
         return "already applied"
+
+    # ApplyControllerInputPatch.cmake is intentionally later in EsVb's root
+    # CMake order and edits this same main.cpp. Accept that exact layered state
+    # only when every other FMV hunk still reverse-checks and all controller
+    # diagnostics plus FMV capture entry points are present.
+    if _fmv_patch_is_applied_with_controller(framework, patch_text):
+        ensure_cosim_fmv_provenance_hook(framework)
+        ensure_xa_external_test_target(framework)
+        run_git(framework, "diff", "--check")
+        return "already applied (controller patch layered)"
 
     dirty_output = run_git(framework, "status", "--porcelain=v1", "--", *sorted(paths)).stdout
     dirty = dirty_output.strip()
