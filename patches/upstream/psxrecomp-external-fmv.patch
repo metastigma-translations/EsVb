@@ -685,7 +685,7 @@ diff --git a/runtime/src/gpu_fmv_hd.c b/runtime/src/gpu_fmv_hd.c
  static unsigned distance(const uint8_t *a, const uint8_t *b, size_t n) {
      unsigned d = 0;
      for (size_t i = 0; i < n; ++i) d += (unsigned)abs((int)a[i] - (int)b[i]);
-@@ -392,5 +417,21 @@ int gpu_fmv_hd_lookup(const uint32_t *bgra, int src_w, int src_h, int content_w,
+@@ -392,5 +417,23 @@ int gpu_fmv_hd_lookup(const uint32_t *bgra, int src_w, int src_h, int content_w,
              Movie *mv = &s_movies[m];
              if (mv->bound_stream &&
                  (timeline.stream_lba < mv->h.stream_lba_lo ||
@@ -695,6 +695,8 @@ diff --git a/runtime/src/gpu_fmv_hd.c b/runtime/src/gpu_fmv_hd.c
 +                uint32_t source_frame = 0;
 +                if (!mv->external_video || !s_external_provider_enabled ||
 +                    !source->source_valid ||
++                    source->stream_lba != mv->h.stream_lba_lo ||
++                    timeline.stream_lba != mv->h.stream_lba_lo ||
 +                    source->stream_generation != timeline.stream_generation ||
 +                    source->decode_serial != timeline.decode_serial ||
 +                    !gpu_fmv_hd_get_stella_source_frame(
