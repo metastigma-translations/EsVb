@@ -270,7 +270,7 @@ diff --git a/runtime/src/gpu_fmv_hd.c b/runtime/src/gpu_fmv_hd.c
 +        leaf = leaf ? leaf + 1 : dir;
 +        char *end = NULL;
 +        const long parsed = strtol(leaf, &end, 10);
-+        if (!leaf[0] || !end || *end != '\\0' ||
++        if (!leaf[0] || !end || *end != '\0' ||
 +            parsed <= 0 || parsed > INT_MAX) return;
 +        FmvHdIndexHeader built_in;
 +        uint32_t audio_sectors = 0;
@@ -754,6 +754,24 @@ diff --git a/runtime/tests/test_gpu_fmv_hd.cpp b/runtime/tests/test_gpu_fmv_hd.c
 +    check(!gpu_fmv_hd_get_stella_source_frame(55409, 55410, 55418, &source_frame) &&
 +          !gpu_fmv_hd_get_stella_source_frame(55409, 69208, 69208, &source_frame),
 +          "invalid MDEC LBA alignment and end-sector-only source do not map");
++    const struct { int32_t start, end; uint32_t frames; } streams[] = {
++        {55409, 69208, 1380u}, {69209, 83008, 1380u}, {83009, 88848, 584u}
++    };
++    bool every_source_frame_maps = true;
++    for (const auto &stream : streams) {
++        for (uint32_t frame = 0; frame < stream.frames; ++frame) {
++            const int32_t first = stream.start + static_cast<int32_t>(frame * 10u);
++            int32_t last = first + 9;
++            if (last >= stream.end) last = stream.end - 1;
++            uint32_t mapped = UINT32_MAX;
++            every_source_frame_maps =
++                every_source_frame_maps &&
++                gpu_fmv_hd_get_stella_source_frame(stream.start, first, last, &mapped) &&
++                mapped == frame;
++        }
++    }
++    check(every_source_frame_maps,
++          "all 3344 original STELLA MDEC frames map from exact source LBA without index.bin");
 +    FmvHdExternalProvider provider{};
 +    provider.struct_size=sizeof(provider);
 +    provider.prepare_movie=test_prepare_movie;
