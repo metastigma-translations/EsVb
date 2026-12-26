@@ -347,7 +347,6 @@ def apply_patch(framework: Path, patch_file: Path) -> str:
         input=patch_bytes,
         stdout=subprocess.PIPE,
         stderr=subprocess.PIPE,
-        text=True,
         check=False,
     )
     if checked.returncode:
