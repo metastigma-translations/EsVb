@@ -296,6 +296,10 @@ class ExternalFmvPatchTests(unittest.TestCase):
         self.assertIn("{ 55409, 69208, 1380u }", gpu)
         self.assertIn("{ 69209, 83008, 1380u }", gpu)
         self.assertIn("{ 83009, 88848, 584u }", gpu)
+        self.assertIn("source->last_lba!=s_capture.expected_end_lba-1", gpu)
+        self.assertIn("s_capture.end_requested=1", gpu)
+        self.assertIn("last MDEC frame with exact SetLoc/end provenance", capture_test)
+        self.assertIn("wrong final MDEC source LBA cannot produce FMVHD003", capture_test)
         self.assertIn("gpu_fmv_hd_capture_abort();", cd)
         self.assertIn("cdrom_fmv_capture_generation_pending", cd)
         cd_test = patch.split("diff --git a/runtime/tests/test_cdrom_sector_fifo.c", 1)[1].split("diff --git ", 1)[0]

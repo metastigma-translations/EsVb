@@ -311,7 +311,7 @@ diff --git a/runtime/src/gpu_fmv_hd.c b/runtime/src/gpu_fmv_hd.c
          free(s_movies[i].sigs);
          free(s_movies[i].frame_lbas);
      }
-@@ -336,6 +507,256 @@
+@@ -336,6 +507,271 @@
      }
  }
  
@@ -545,6 +545,8 @@ diff --git a/runtime/src/gpu_fmv_hd.c b/runtime/src/gpu_fmv_hd.c
 +       source->last_lba<source->first_lba||source->last_lba>source->delivered_lba||
 +       source->last_lba>(1<<30)||!source->decode_serial||!source->consumed_halfwords||
 +       src_w!=s_capture.width||src_h!=s_capture.height){capture_fail();return;}
++    if(s_capture.expected_frames&&s_capture.count==0u&&
++       source->first_lba!=s_capture.stream_lba){capture_fail();return;}
 +    uint8_t current_signature[FMV_CAPTURE_SIG_BYTES];
 +    signature(bgra,src_w,0,0,src_w,src_h,FMV_CAPTURE_SIG_W,FMV_CAPTURE_SIG_H,current_signature);
 +    const uint64_t image_hash=capture_image_hash(bgra,src_w,src_h);
@@ -562,7 +564,20 @@ diff --git a/runtime/src/gpu_fmv_hd.c b/runtime/src/gpu_fmv_hd.c
 +    }
 +    if(s_capture.expected_frames&&s_capture.count>=s_capture.expected_frames){capture_fail();return;}
 +    if(s_capture.state==3)s_capture.state=1;
-+    if(!capture_append(bgra,src_w,src_h,source))capture_fail();
++    if(!capture_append(bgra,src_w,src_h,source)){capture_fail();return;}
++    /* STELLA.XA has no XA EOF flag in these three movies. The final colour
++     * decode is nevertheless an exact boundary: all expected frames arrived
++     * and the final MDEC input byte came from end_lba - 1 (the end LBA is the
++     * final interleaved XA audio sector). Close now; the normal CD/RAM/DMA
++     * drain gate still prevents index writing while old-generation data waits. */
++    if(s_capture.expected_frames&&s_capture.count==s_capture.expected_frames){
++        if(s_capture.expected_end_lba<0||
++           source->last_lba!=s_capture.expected_end_lba-1||
++           source->delivered_lba>s_capture.expected_end_lba){capture_fail();return;}
++        s_capture.end_seen=1;
++        s_capture.end_lba=s_capture.expected_end_lba;
++        s_capture.end_requested=1;
++    }
 +}
 +
  static unsigned distance(const uint8_t *a, const uint8_t *b, size_t n) {
@@ -605,7 +620,7 @@ diff --git a/runtime/tests/test_gpu_fmv_hd.cpp b/runtime/tests/test_gpu_fmv_hd.c
      const auto root=fs::temp_directory_path()/fs::path("psx-fmv-safety-"+
          std::to_string(std::chrono::steady_clock::now().time_since_epoch().count()));
      fs::create_directories(root/"movie/frames");
-@@ -145,8 +169,334 @@
+@@ -145,8 +169,354 @@
      check(lookup() && output.rgba[0]==0,"CD seek generation restarts the same movie frame");
      gpu_fmv_hd_reset_tracking();
      check(lookup() && output.rgba[0]==0,"movie end/skip clears held frame identity");
@@ -731,15 +746,14 @@ diff --git a/runtime/tests/test_gpu_fmv_hd.cpp b/runtime/tests/test_gpu_fmv_hd.c
 +        setenv("PSX_FMV_HD_CAPTURE_DIR",dir.string().c_str(),1);
 +#endif
 +        gpu_fmv_hd_capture_abort();
-+        gpu_fmv_hd_capture_stream_end(stream.generation,stream.start,stream.end);
-+        check(gpu_fmv_hd_capture_needs_drain(),
-+              "pending no-EOF full-stream close participates in CD/RAM drain gate before first scanout");
 +        for(uint32_t frame=0;frame<stream.frames;++frame){
-+            const int32_t first=stream.start+1+(int32_t)frame*10;
-+            const int32_t last=first+7;
-+            const int32_t delivered=first+8;
++            const int32_t first=stream.start+(int32_t)frame*10;
++            const int32_t last=first+8;
++            const int32_t delivered=last+1;
 +            capture_known_frame(known_serial++,stream.start,first,last,delivered,stream.generation);
 +        }
++        check(gpu_fmv_hd_capture_needs_drain(),
++              "last MDEC frame with exact SetLoc/end provenance arms CD/RAM drain without XA EOF or Stop");
 +        gpu_fmv_hd_capture_poll_stream_end(known_serial-1u,1);
 +        const char *suffix=stream_i==0?"0000000000000101":
 +                           stream_i==1?"0000000000000102":"0000000000000103";
@@ -768,12 +782,33 @@ diff --git a/runtime/tests/test_gpu_fmv_hd.cpp b/runtime/tests/test_gpu_fmv_hd.c
 +    setenv("PSX_FMV_HD_CAPTURE_DIR",capture_known_partial_dir.string().c_str(),1);
 +#endif
 +    gpu_fmv_hd_capture_abort();
-+    capture_known_frame(5000,55409,55410,55417,55418,0x104u);
-+    capture_known_frame(5001,55409,55420,55427,55428,0x104u);
-+    gpu_fmv_hd_capture_stream_end(0x104u,55409,55428);
++    capture_known_frame(5000,55409,55409,55417,55418,0x104u);
++    capture_known_frame(5001,55409,55419,55427,55428,0x104u);
++    check(!gpu_fmv_hd_capture_needs_drain(),
++          "partial source stream never arms the final drain gate");
 +    gpu_fmv_hd_capture_poll_stream_end(5001,1);
 +    check(fs::directory_iterator(capture_known_partial_dir)==fs::directory_iterator(),
-+          "partial Stop inside a known STELLA stream cannot write a complete movie index");
++          "partial source stream cannot write a complete movie index");
++
++    const auto capture_bad_terminal_dir=root/"capture-known-bad-terminal";
++    fs::create_directories(capture_bad_terminal_dir);
++#ifdef _WIN32
++    _putenv_s("PSX_FMV_HD_CAPTURE_DIR",capture_bad_terminal_dir.string().c_str());
++#else
++    setenv("PSX_FMV_HD_CAPTURE_DIR",capture_bad_terminal_dir.string().c_str(),1);
++#endif
++    gpu_fmv_hd_capture_abort();
++    uint32_t bad_serial=6000u;
++    for(uint32_t frame=0;frame<1380u;++frame){
++        const int32_t first=55409+(int32_t)frame*10;
++        const int32_t last=frame==1379u?69206:first+8;
++        capture_known_frame(bad_serial++,55409,first,last,last+1,0x105u);
++    }
++    check(!gpu_fmv_hd_capture_needs_drain(),
++          "full frame count with wrong final MDEC source LBA is rejected");
++    gpu_fmv_hd_capture_poll_stream_end(bad_serial-1u,1);
++    check(fs::directory_iterator(capture_bad_terminal_dir)==fs::directory_iterator(),
++          "wrong final MDEC source LBA cannot produce FMVHD003");
 +
 +    const auto capture_overlap_dir=root/"capture-overlap";fs::create_directories(capture_overlap_dir);
 +#ifdef _WIN32
