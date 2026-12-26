@@ -36,3 +36,10 @@ The replacement still has technical constraints:
 - The runtime uses the original game's cutscene event and SetLoc range. This feature replaces existing cutscenes; it does not create a new cutscene event in a scene where the game never starts an FMV stream.
 
 The previous README sentence saying that the user must supply a pre-generated index and that an MP4 from another movie is unsuitable was incorrect. The user supplies the MP4; EsVb generates the source index by capturing the original in-game cutscene.
+
+
+## CUE path quoting correction (2026-12-26)
+
+The packaged interactive launcher originally retained literal quote characters typed at the `CUE path:` prompt. It then surrounded the value with another pair of quotes for `if exist`, producing a doubled-quote path and a false "File not found". The launcher template is now tracked at `tools/fmv/START_ESVB.bat` and removes literal quote characters from the input before testing/launching the CUE. Users may enter the path with or without surrounding quotes. Drag-and-drop command-line arguments remain supported.
+
+The Windows package was rebuilt with the corrected launcher and the root Russian README was corrected to describe automatic index capture. ZIP CRC and all 43 SHA256 manifest entries were verified. This is a package/static validation; actual launch on the user's Windows machine and real cutscene capture remain to be confirmed.
