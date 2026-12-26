@@ -7902,3 +7902,11 @@ Boundary: synthetic runtime test validates recorder/writer mechanics for all thr
 
 **Next action**
 - Inspect the Windows CI run, fix any compile/runtime failures, download and verify the resulting self-test ZIP, then update this status and HANDOFF with the run ID and artifact digest.
+
+
+### CI diagnosis — self-test Windows dependency
+
+- Observed Windows job failure: MSYS2 could not find `mingw-w64-ucrt-x86_64-SDL3`; this was a case error, not a C/C++ compile failure. The actual MSYS2 package is lowercase `mingw-w64-ucrt-x86_64-sdl3`.
+- Corrected package identifier and switched the user-run test target to the package's static SDL3 target to avoid shipping an external `SDL3.dll` dependency.
+- Main capture BAT points to the separate self-test artifact. It no longer implies that the self-test BAT is in the game package.
+- HEAD `594754832b886af27225bb29d441ed87b5a0ba2c`; current Windows/overlay runs at note time: `51951911025` / `51951910997` (not yet complete). No build/pass claim yet.
