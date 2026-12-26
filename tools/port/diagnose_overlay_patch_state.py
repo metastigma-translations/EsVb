@@ -21,6 +21,7 @@ from tools.port.apply_overlay_validation_patch import (
     _patch_subset,
     decode_patch_archive,
     patch_paths,
+    normalize_patch_bytes,
 )
 
 
@@ -61,7 +62,8 @@ def main() -> int:
     external_file = root / EXTERNAL_FMV_PATCH_RELATIVE
     try:
         overlay_patch = decode_patch_archive(overlay_file)
-        external_patch = external_file.read_bytes()
+        raw_external_patch = external_file.read_bytes()
+        external_patch = normalize_patch_bytes(raw_external_patch)
     except Exception as exc:
         print(f"ERROR: cannot read pinned patch inputs: {exc}", file=sys.stderr)
         return 2
@@ -71,9 +73,11 @@ def main() -> int:
     print(f"PSXRecomp HEAD: {head}")
     print(f"Expected PSXRecomp pin: {EXPECTED_FRAMEWORK_COMMIT} ({'MATCH' if head == EXPECTED_FRAMEWORK_COMMIT else 'MISMATCH'})")
     overlay_hash = hashlib.sha256(overlay_patch).hexdigest()
+    external_raw_hash = hashlib.sha256(raw_external_patch).hexdigest()
     external_hash = hashlib.sha256(external_patch).hexdigest()
     print(f"Overlay patch SHA-256: {overlay_hash} ({'MATCH' if overlay_hash == EXPECTED_PATCH_SHA256 else 'MISMATCH'})")
-    print(f"External FMV patch SHA-256: {external_hash} ({'MATCH' if external_hash == EXPECTED_EXTERNAL_FMV_PATCH_SHA256 else 'MISMATCH'})")
+    print(f"External FMV patch SHA-256 (normalised): {external_hash} ({'MATCH' if external_hash == EXPECTED_EXTERNAL_FMV_PATCH_SHA256 else 'MISMATCH'})")
+    print(f"External FMV patch raw SHA-256: {external_raw_hash}")
 
     overlay_paths = patch_paths(overlay_patch)
     external_paths = patch_paths(external_patch)
