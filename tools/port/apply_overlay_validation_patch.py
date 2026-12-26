@@ -111,31 +111,40 @@ def _external_fmv_layer_is_applied(repo: Path, overlay_paths: Set[str]) -> bool:
     # Verify every other FMV hunk exactly, then require the exact FMV and
     # controller markers in main.cpp before accepting that one layered file.
     external_paths = patch_paths(external_patch)
-    external_without_controller = _patch_subset(
-        external_patch, external_paths - {"runtime/src/main.cpp"}
+    # Accept both legitimate intermediate states:
+    #   1) overlay + complete FMV patch, before the controller patch runs;
+    #   2) overlay + FMV + the later controller edit to main.cpp.
+    # The latter makes a full reverse-check fail only for main.cpp, so verify
+    # every other FMV hunk plus all controller markers in that case.
+    external_full_reverse = _git(
+        repo, "apply", "--reverse", "--check", "-", input_bytes=external_patch
     )
-    if not external_without_controller:
-        return False
-    external_reverse = _git(
-        repo, "apply", "--reverse", "--check", "-", input_bytes=external_without_controller
-    )
-    if external_reverse.returncode != 0:
-        return False
-    try:
-        main_text = (repo / "runtime" / "src" / "main.cpp").read_text(encoding="utf-8")
-    except OSError:
-        return False
-    layered_main_markers = (
-        "gpu_fmv_hd_capture_native_frame(",
-        "mdec_get_last_color_decode_source(",
-        'SDL_JOYSTICK_HIDAPI_FLYDIGI',
-        "gamepad_candidates",
-        "no SDL GameController for slot",
-        "SDL_GameControllerOpen failed for slot",
-        "Player %d source kind=",
-    )
-    if not all(marker in main_text for marker in layered_main_markers):
-        return False
+    if external_full_reverse.returncode != 0:
+        external_without_controller = _patch_subset(
+            external_patch, external_paths - {"runtime/src/main.cpp"}
+        )
+        if not external_without_controller:
+            return False
+        external_reverse = _git(
+            repo, "apply", "--reverse", "--check", "-", input_bytes=external_without_controller
+        )
+        if external_reverse.returncode != 0:
+            return False
+        try:
+            main_text = (repo / "runtime" / "src" / "main.cpp").read_text(encoding="utf-8")
+        except OSError:
+            return False
+        layered_main_markers = (
+            "gpu_fmv_hd_capture_native_frame(",
+            "mdec_get_last_color_decode_source(",
+            'SDL_JOYSTICK_HIDAPI_FLYDIGI',
+            "gamepad_candidates",
+            "no SDL GameController for slot",
+            "SDL_GameControllerOpen failed for slot",
+            "Player %d source kind=",
+        )
+        if not all(marker in main_text for marker in layered_main_markers):
+            return False
 
     # The FMV patcher adds these two exact helper hooks after its unified diff.
     try:

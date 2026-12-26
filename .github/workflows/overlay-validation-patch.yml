@@ -62,6 +62,9 @@ jobs:
           python tools/port/apply_overlay_validation_patch.py --target psxrecomp
           cmake -DPSXRECOMP_ROOT="$GITHUB_WORKSPACE/psxrecomp" -P cmake/ApplyExternalFMVPatch.cmake
           python tools/port/apply_external_fmv_patch.py --framework psxrecomp
+          # Validate the intermediate overlay + FMV state before controller
+          # diagnostics modify the FMV-owned main.cpp.
+          python tools/port/apply_overlay_validation_patch.py --target psxrecomp
           # Reproduce the complete EsVb root CMake patch order: controller
           # diagnostics layer the same main.cpp after the external-FMV patch.
           cmake -DPSXRECOMP_ROOT="$GITHUB_WORKSPACE/psxrecomp" -P cmake/ApplyControllerInputPatch.cmake
