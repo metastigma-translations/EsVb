@@ -468,8 +468,8 @@ diff --git a/runtime/src/gpu_fmv_hd.c b/runtime/src/gpu_fmv_hd.c
 +    if(s_capture.state!=1||!s_capture.end_requested||!s_capture.end_seen||
 +       !pipeline_idle||decode_serial!=s_capture.last_decode_serial)return;
 +    const uint64_t generation=s_capture.stream_generation;
-+    if(s_capture.count<2u || (s_capture.expected_frames &&
-+       s_capture.count!=s_capture.expected_frames)){
++    if(s_capture.count<2u)return;
++    if(s_capture.expected_frames && s_capture.count!=s_capture.expected_frames){
 +        capture_clear();capture_clear_pending(generation);return;
 +    }
 +    (void)capture_write_index(s_capture.end_lba);
