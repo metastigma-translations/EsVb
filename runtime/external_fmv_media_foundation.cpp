@@ -533,8 +533,8 @@ void preload_movies() {
              * The pinned STELLA.XA MDEC provenance map replaces index.bin. */
             char *end = nullptr;
             const long start_lba = std::strtol(line.c_str(), &end, 10);
-            if (!end || end == line.c_str() || *end != '\\0' ||
-                start_lba <= 0 || start_lba > INT_MAX ||
+            if (!end || end == line.c_str() || *end != '\0' ||
+                start_lba <= 0 || start_lba > std::numeric_limits<int32_t>::max() ||
                 !gpu_fmv_hd_get_stella_stream_info(
                     static_cast<int32_t>(start_lba), &header, &audio_sectors) ||
                 audio_sectors > kMaxAudioSectors)
