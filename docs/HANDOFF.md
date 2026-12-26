@@ -11952,3 +11952,11 @@ The source-derived `STELLA.XA` manifest is in `docs/STELLA_XA_MDEC_STREAM_MANIFE
 Run the original game through all three movie sequences with `PSX_FMV_HD_CAPTURE_DIR` enabled before emulator memory initialization. For each one, record the actual SetLoc LBA and generation, verify the decoded/scanout-delivered LBA table, confirm old-generation FIFO/ring and RAM provenance drain plus DMA/MDEC idle at the final scanout, and inspect the resulting valid `FMVHD003` index. Then verify user-supplied MP4/AAC replacement playback in gameplay. CI is fully green, but this does not prove that automatic capture/indexing works end-to-end in the game.
 
 **Do not merge PR #6 yet.** Keep it draft until those three real-stream gameplay captures and replacement-playback checks are recorded. `main` and the accepted `64_POOLFIX` baseline remain untouched.
+
+## 2026-12-26 — source-verified STELLA A/V close boundary (implementation added; CI pending)
+
+- Re-read original STELLA.XA raw sectors around all three MDEC sequences. The full A/V intervals are 55409–69208, 69209–83008, and 83009–88848, not only the MDEC-only extents. Exact MDEC/audio sector totals and complete colour-frame counts are recorded in the source manifest.
+- None of the physical sectors in those full ranges carries XA submode EOF bit 0x80; the original streams cannot be closed by waiting only for XA EOF.
+- The external-FMV patch close notification now carries the old SetLoc start LBA and last physical sector read. No-EOF finalization is allowed only for one of the three exact source-derived A/V start/end pairs and requires the complete 1,380 / 1,380 / 584 colour-frame count to reach scanout.
+- Unit coverage was added for all three complete stream descriptors and a partial-stop rejection. The new patch application and cross-platform CI results are pending.
+- This is not a gameplay capture result: actual runtime SetLoc values, final read LBAs, all three generated FMVHD003 files, and MP4/AAC replacement playback remain to be verified in the Windows game.

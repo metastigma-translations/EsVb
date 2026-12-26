@@ -40,7 +40,7 @@ diff --git a/runtime/include/gpu_fmv_hd.h b/runtime/include/gpu_fmv_hd.h
 +void gpu_fmv_hd_capture_native_frame(const uint32_t *bgra, int src_w, int src_h,
 +                                     const FmvHdCaptureSource *source);
 +void gpu_fmv_hd_capture_note_eof(uint64_t stream_generation, int32_t end_lba);
-+void gpu_fmv_hd_capture_stream_end(uint64_t stream_generation, int32_t stream_lba);
++void gpu_fmv_hd_capture_stream_end(uint64_t stream_generation, int32_t stream_lba, int32_t end_lba);
 +void gpu_fmv_hd_capture_poll_stream_end(uint32_t decode_serial, int pipeline_idle);
 +int gpu_fmv_hd_capture_needs_drain(void);
 +uint64_t gpu_fmv_hd_capture_stream_generation(void);
@@ -62,7 +62,7 @@ diff --git a/runtime/src/gpu_fmv_hd.c b/runtime/src/gpu_fmv_hd.c
  } Movie;
  
  typedef struct Slot {
-@@ -78,7 +81,35 @@
+@@ -78,7 +81,55 @@
  static int s_shown_w = 0, s_shown_h = 0;
  static int s_shown_movie = -1, s_shown_frame = -1;
  static uint64_t s_shown_serial = 0;
@@ -86,6 +86,8 @@ diff --git a/runtime/src/gpu_fmv_hd.c b/runtime/src/gpu_fmv_hd.c
 +    uint64_t epoch, stream_generation;
 +    int32_t stream_lba, last_frame_lba, last_consumed_lba;
 +    uint32_t last_decode_serial;
++    uint32_t expected_frames;
++    int32_t expected_end_lba;
 +    int width, height, end_seen, end_requested;
 +    int32_t end_lba;
 +    FmvHdCaptureFrame *frames;
@@ -94,11 +96,29 @@ diff --git a/runtime/src/gpu_fmv_hd.c b/runtime/src/gpu_fmv_hd.c
 +static int s_capture_pending_eof, s_capture_pending_stream_end;
 +static uint64_t s_capture_pending_generation;
 +static int32_t s_capture_pending_end_lba, s_capture_pending_stream_lba;
++static int32_t s_capture_pending_stream_end_lba;
++
++/* Complete A/V ranges and colour-MDEC frame counts parsed from original STELLA.XA. */
++static uint32_t capture_known_stream(int32_t start_lba, int32_t *end_lba) {
++    static const struct { int32_t start, end; uint32_t frames; } streams[] = {
++        { 55409, 69208, 1380u },
++        { 69209, 83008, 1380u },
++        { 83009, 88848, 584u }
++    };
++    for (size_t i = 0; i < sizeof(streams) / sizeof(streams[0]); ++i) {
++        if (streams[i].start == start_lba) {
++            if (end_lba) *end_lba = streams[i].end;
++            return streams[i].frames;
++        }
++    }
++    if (end_lba) *end_lba = -1;
++    return 0u;
++}
 +
  static void reset_tracking(void) {
      s_cur_movie = s_cur_src = s_shown_movie = s_shown_frame = -1;
      s_cur_since = 0;
-@@ -121,17 +152,29 @@
+@@ -121,17 +172,29 @@
          }
          job->state = 4;                    /* in progress */
          const int movie = job->movie, frame = job->frame;
@@ -132,7 +152,7 @@ diff --git a/runtime/src/gpu_fmv_hd.c b/runtime/src/gpu_fmv_hd.c
                  (uint64_t)w * h * 4 <= FMV_DECODE_MAX) {
                  const size_t need = (size_t)w * h * 4;
                  SDL_LockMutex(s_mutex);
-@@ -140,15 +183,36 @@
+@@ -140,15 +203,36 @@
                      reserved = need;
                  }
                  SDL_UnlockMutex(s_mutex);
@@ -175,7 +195,7 @@ diff --git a/runtime/src/gpu_fmv_hd.c b/runtime/src/gpu_fmv_hd.c
          }
          SDL_LockMutex(s_mutex);
          if (!s_stopping && job->movie == movie && job->frame == frame && job->state == 4) {
-@@ -219,6 +283,9 @@
+@@ -219,6 +303,9 @@
      memcpy(m->dir, dir, dir_len + 1);
      m->h = h;
      m->bound_stream = v3;
@@ -185,7 +205,7 @@ diff --git a/runtime/src/gpu_fmv_hd.c b/runtime/src/gpu_fmv_hd.c
      m->sigs = (uint8_t *)malloc((size_t)bytes);
      if (!m->sigs) { free(b); return; }
      memcpy(m->sigs, b + header_bytes, (size_t)bytes);
-@@ -229,6 +296,17 @@
+@@ -229,6 +316,17 @@
      }
      s_index_bytes += (size_t)(bytes + lba_bytes);
      free(b);
@@ -203,7 +223,7 @@ diff --git a/runtime/src/gpu_fmv_hd.c b/runtime/src/gpu_fmv_hd.c
      ++s_nmovies;
  }
  
-@@ -284,7 +362,77 @@
+@@ -284,7 +382,77 @@
      s_enabled = 1;
  }
  
@@ -281,7 +301,7 @@ diff --git a/runtime/src/gpu_fmv_hd.c b/runtime/src/gpu_fmv_hd.c
      s_enabled = 0;
      if (s_mutex) {
          SDL_LockMutex(s_mutex);
-@@ -299,6 +447,9 @@
+@@ -299,6 +467,9 @@
          if (s_ring[i].rgba) stbi_image_free(s_ring[i].rgba);
      }
      for (int i = 0; i < s_nmovies; ++i) {
@@ -291,7 +311,7 @@ diff --git a/runtime/src/gpu_fmv_hd.c b/runtime/src/gpu_fmv_hd.c
          free(s_movies[i].sigs);
          free(s_movies[i].frame_lbas);
      }
-@@ -336,6 +487,219 @@
+@@ -336,6 +507,255 @@
      }
  }
  
@@ -309,6 +329,7 @@ diff --git a/runtime/src/gpu_fmv_hd.c b/runtime/src/gpu_fmv_hd.c
 +    s_capture_pending_generation = 0;
 +    s_capture_pending_end_lba = -1;
 +    s_capture_pending_stream_lba = -1;
++    s_capture_pending_stream_end_lba = -1;
 +}
 +
 +static void capture_fail(void) {
@@ -350,7 +371,9 @@ diff --git a/runtime/src/gpu_fmv_hd.c b/runtime/src/gpu_fmv_hd.c
 +static int capture_write_index(int32_t end_lba) {
 +    if (s_capture.state!=1 || s_capture.count<2u ||
 +        end_lba<s_capture.last_consumed_lba || end_lba<s_capture.stream_lba ||
-+        end_lba>(1<<30)) return 0;
++        end_lba>(1<<30) ||
++        (s_capture.expected_frames && s_capture.count!=s_capture.expected_frames) ||
++        (s_capture.expected_end_lba>=0 && end_lba!=s_capture.expected_end_lba)) return 0;
 +    const uint64_t sig_bytes=(uint64_t)s_capture.count*FMV_CAPTURE_SIG_BYTES;
 +    const uint64_t lba_bytes=(uint64_t)s_capture.count*sizeof(int32_t);
 +    if(sig_bytes+lba_bytes>FMV_FILE_MAX-sizeof(FmvHdIndexHeader)) return 0;
@@ -391,32 +414,51 @@ diff --git a/runtime/src/gpu_fmv_hd.c b/runtime/src/gpu_fmv_hd.c
 +    }
 +}
 +static void capture_clear_pending(uint64_t generation){
-+    if(s_capture_pending_eof&&s_capture_pending_generation==generation){
++    if((s_capture_pending_eof||s_capture_pending_stream_end)&&
++       s_capture_pending_generation==generation){
 +        s_capture_pending_eof=0;s_capture_pending_stream_end=0;
 +        s_capture_pending_generation=0;s_capture_pending_end_lba=-1;
-+        s_capture_pending_stream_lba=-1;
++        s_capture_pending_stream_lba=-1;s_capture_pending_stream_end_lba=-1;
 +    }
 +}
-+void gpu_fmv_hd_capture_stream_end(uint64_t generation,int32_t stream_lba){
-+    if(!generation||stream_lba<0||stream_lba>(1<<30))return;
-+    const int pending=s_capture_pending_eof&&s_capture_pending_generation==generation;
++void gpu_fmv_hd_capture_stream_end(uint64_t generation,int32_t stream_lba,int32_t end_lba){
++    if(!generation||stream_lba<0||stream_lba>(1<<30)||end_lba<0||end_lba>(1<<30))return;
++    int32_t known_end=-1;
++    const uint32_t known_frames=capture_known_stream(stream_lba,&known_end);
++    const int pending_eof=s_capture_pending_eof&&s_capture_pending_generation==generation;
 +    const int matching=(s_capture.state==1||s_capture.state==3)&&
 +                       s_capture.stream_generation==generation;
 +    if(s_capture.state==2&&s_capture.stream_generation==generation){
 +        capture_clear();capture_clear_pending(generation);return;
 +    }
-+    if(matching&&(s_capture.end_seen||pending)){
-+        if(pending&&!s_capture.end_seen){
++    if(matching&&(s_capture.end_seen||pending_eof)){
++        if(pending_eof&&!s_capture.end_seen){
 +            s_capture.end_seen=1;s_capture.end_lba=s_capture_pending_end_lba;
++        }
++        if(known_frames&&end_lba==known_end&&s_capture.stream_lba==stream_lba){
++            s_capture.expected_frames=known_frames;s_capture.expected_end_lba=known_end;
 +        }
 +        s_capture.end_requested=1;return;
 +    }
-+    if(pending){
-+        s_capture_pending_stream_end=1;
-+        s_capture_pending_stream_lba=stream_lba;
++    if(matching){
++        if(known_frames&&end_lba==known_end&&s_capture.stream_lba==stream_lba){
++            s_capture.expected_frames=known_frames;s_capture.expected_end_lba=known_end;
++            s_capture.end_seen=1;s_capture.end_lba=end_lba;s_capture.end_requested=1;return;
++        }
++        /* A partial/unknown Stop or seek must never be treated as a full movie. */
++        capture_fail();return;
++    }
++    if(pending_eof){
++        s_capture_pending_stream_end=1;s_capture_pending_generation=generation;
++        s_capture_pending_stream_lba=stream_lba;s_capture_pending_stream_end_lba=end_lba;
 +        return;
 +    }
-+    if(s_capture.stream_generation==generation)capture_clear();
++    if(known_frames&&end_lba==known_end){
++        s_capture_pending_stream_end=1;s_capture_pending_generation=generation;
++        s_capture_pending_stream_lba=stream_lba;s_capture_pending_stream_end_lba=end_lba;
++        return;
++    }
++    if(s_capture.stream_generation==generation)capture_fail();
 +}
 +void gpu_fmv_hd_capture_poll_stream_end(uint32_t decode_serial,int pipeline_idle){
 +    if(s_capture.state==2){
@@ -424,9 +466,12 @@ diff --git a/runtime/src/gpu_fmv_hd.c b/runtime/src/gpu_fmv_hd.c
 +        capture_clear();capture_clear_pending(generation);return;
 +    }
 +    if(s_capture.state!=1||!s_capture.end_requested||!s_capture.end_seen||
-+       !pipeline_idle||s_capture.count<2u||
-+       decode_serial!=s_capture.last_decode_serial)return;
++       !pipeline_idle||decode_serial!=s_capture.last_decode_serial)return;
 +    const uint64_t generation=s_capture.stream_generation;
++    if(s_capture.count<2u || (s_capture.expected_frames &&
++       s_capture.count!=s_capture.expected_frames)){
++        capture_clear();capture_clear_pending(generation);return;
++    }
 +    (void)capture_write_index(s_capture.end_lba);
 +    capture_clear();capture_clear_pending(generation);
 +}
@@ -436,7 +481,7 @@ diff --git a/runtime/src/gpu_fmv_hd.c b/runtime/src/gpu_fmv_hd.c
 +uint64_t gpu_fmv_hd_capture_stream_generation(void) {
 +    if ((s_capture.state == 1 || s_capture.state == 3) && s_capture.stream_generation)
 +        return s_capture.stream_generation;
-+    if (s_capture_pending_eof) return s_capture_pending_generation;
++    if (s_capture_pending_eof || s_capture_pending_stream_end) return s_capture_pending_generation;
 +    return 0u;
 +}
 +void gpu_fmv_hd_capture_native_frame(const uint32_t *bgra,int src_w,int src_h,
@@ -465,17 +510,27 @@ diff --git a/runtime/src/gpu_fmv_hd.c b/runtime/src/gpu_fmv_hd.c
 +    }
 +    if(!s_capture.state){
 +        int32_t capture_stream_lba=source->stream_lba;
++        int32_t known_end=-1;
++        s_capture.expected_frames=capture_known_stream(capture_stream_lba,&known_end);
++        s_capture.expected_end_lba=known_end;
 +        s_capture.state=3;s_capture.epoch=source->epoch;s_capture.stream_generation=source->stream_generation;
-+        if(s_capture_pending_eof&&s_capture_pending_generation==source->stream_generation){
-+            s_capture.end_seen=1;s_capture.end_lba=s_capture_pending_end_lba;
++        if((s_capture_pending_eof||s_capture_pending_stream_end)&&
++           s_capture_pending_generation==source->stream_generation){
++            if(s_capture_pending_eof){
++                s_capture.end_seen=1;s_capture.end_lba=s_capture_pending_end_lba;
++            }
 +            if(s_capture_pending_stream_end){
 +                capture_stream_lba=s_capture_pending_stream_lba;
++                s_capture.end_seen=1;s_capture.end_lba=s_capture_pending_stream_end_lba;
 +                s_capture.end_requested=1;
++                s_capture.expected_frames=capture_known_stream(capture_stream_lba,&known_end);
++                s_capture.expected_end_lba=known_end;
 +            }
-+        }else if(s_capture_pending_eof&&s_capture_pending_generation!=source->stream_generation){
++        }else if((s_capture_pending_eof||s_capture_pending_stream_end)&&
++                 s_capture_pending_generation!=source->stream_generation){
 +            s_capture_pending_eof=0;s_capture_pending_stream_end=0;
 +            s_capture_pending_generation=0;s_capture_pending_end_lba=-1;
-+            s_capture_pending_stream_lba=-1;
++            s_capture_pending_stream_lba=-1;s_capture_pending_stream_end_lba=-1;
 +        }
 +        s_capture.stream_lba=capture_stream_lba;s_capture.width=src_w;s_capture.height=src_h;
 +        memcpy(s_capture.directory,dir,strlen(dir)+1);
@@ -504,6 +559,7 @@ diff --git a/runtime/src/gpu_fmv_hd.c b/runtime/src/gpu_fmv_hd.c
 +           source->first_lba<=s_capture.last_consumed_lba||
 +           source->delivered_lba<=s_capture.last_frame_lba){capture_fail();return;}
 +    }
++    if(s_capture.expected_frames&&s_capture.count>=s_capture.expected_frames){capture_fail();return;}
 +    if(s_capture.state==3)s_capture.state=1;
 +    if(!capture_append(bgra,src_w,src_h,source))capture_fail();
 +}
@@ -548,7 +604,7 @@ diff --git a/runtime/tests/test_gpu_fmv_hd.cpp b/runtime/tests/test_gpu_fmv_hd.c
      const auto root=fs::temp_directory_path()/fs::path("psx-fmv-safety-"+
          std::to_string(std::chrono::steady_clock::now().time_since_epoch().count()));
      fs::create_directories(root/"movie/frames");
-@@ -145,8 +169,267 @@
+@@ -145,8 +169,332 @@
      check(lookup() && output.rgba[0]==0,"CD seek generation restarts the same movie frame");
      gpu_fmv_hd_reset_tracking();
      check(lookup() && output.rgba[0]==0,"movie end/skip clears held frame identity");
@@ -598,7 +654,7 @@ diff --git a/runtime/tests/test_gpu_fmv_hd.cpp b/runtime/tests/test_gpu_fmv_hd.c
 +    capture_frame(11,108,114,115,0x55u);
 +    capture_frame(12,116,122,123,0x55u);
 +    gpu_fmv_hd_capture_note_eof(0x55u,123);
-+    gpu_fmv_hd_capture_stream_end(0x55u,100);
++    gpu_fmv_hd_capture_stream_end(0x55u,100,123);
 +    gpu_fmv_hd_capture_poll_stream_end(12,1);
 +    const auto captured_index=capture_ok_dir/"FMVHD003_100_0000000000000055.index.bin";
 +    check(fs::exists(captured_index),"complete tagged CD stream writes FMVHD003 index");
@@ -621,7 +677,7 @@ diff --git a/runtime/tests/test_gpu_fmv_hd.cpp b/runtime/tests/test_gpu_fmv_hd.c
 +#endif
 +    capture_frame(20,200,206,207,0x66u);capture_frame(21,199,210,210,0x66u);
 +    capture_frame(22,220,226,227,0x66u); /* failed stream must not restart */
-+    gpu_fmv_hd_capture_note_eof(0x66u,230);gpu_fmv_hd_capture_stream_end(0x66u,200);
++    gpu_fmv_hd_capture_note_eof(0x66u,230);gpu_fmv_hd_capture_stream_end(0x66u,200,230);
 +    check(fs::directory_iterator(capture_bad_dir)==fs::directory_iterator(),
 +          "failed capture cannot resume after a later valid frame");
 +
@@ -634,7 +690,7 @@ diff --git a/runtime/tests/test_gpu_fmv_hd.cpp b/runtime/tests/test_gpu_fmv_hd.c
 +    gpu_fmv_hd_capture_note_eof(0x77u,123); /* XA EOF can precede the first MDEC scanout. */
 +    capture_frame(30,100,106,107,0x77u);
 +    capture_frame(31,108,114,115,0x77u);
-+    gpu_fmv_hd_capture_stream_end(0x77u,100);
++    gpu_fmv_hd_capture_stream_end(0x77u,100,123);
 +    gpu_fmv_hd_capture_poll_stream_end(31,1);
 +    check(fs::exists(capture_early_dir/"FMVHD003_100_0000000000000077.index.bin"),
 +          "EOF received before the first native frame is retained for stream finalization");
@@ -647,9 +703,74 @@ diff --git a/runtime/tests/test_gpu_fmv_hd.cpp b/runtime/tests/test_gpu_fmv_hd.c
 +#endif
 +    capture_frame(40,300,306,307,0x88u);
 +    capture_frame(41,308,314,315,0x88u);
-+    gpu_fmv_hd_capture_stream_end(0x88u,300);
++    gpu_fmv_hd_capture_stream_end(0x88u,300,315);
 +    check(fs::directory_iterator(capture_no_eof_dir)==fs::directory_iterator(),
-+          "stream without XA EOF never writes an FMVHD003 index");
++          "unknown stream without XA EOF never writes an FMVHD003 index");
++
++    auto capture_known_frame=[&](uint32_t serial,int32_t start,int32_t first,
++                                 int32_t last,int32_t delivered,uint64_t gen){
++        FmvHdCaptureSource source{};source.epoch=9;source.stream_generation=gen;
++        source.stream_lba=start;source.delivered_lba=delivered;
++        source.first_lba=first;source.last_lba=last;source.decode_serial=serial;
++        source.consumed_halfwords=256;source.source_valid=1;
++        gpu_fmv_hd_capture_native_frame(native_pixels,64,64,&source);
++    };
++    struct KnownStream { int32_t start,end; uint32_t frames; uint64_t generation; };
++    const KnownStream known_streams[]={{55409,69208,1380u,0x101u},
++                                       {69209,83008,1380u,0x102u},
++                                       {83009,88848,584u,0x103u}};
++    uint32_t known_serial=1000u;
++    for(size_t stream_i=0;stream_i<sizeof(known_streams)/sizeof(known_streams[0]);++stream_i){
++        const KnownStream &stream=known_streams[stream_i];
++        const auto dir=root/("capture-known-"+std::to_string(stream_i));
++        fs::create_directories(dir);
++#ifdef _WIN32
++        _putenv_s("PSX_FMV_HD_CAPTURE_DIR",dir.string().c_str());
++#else
++        setenv("PSX_FMV_HD_CAPTURE_DIR",dir.string().c_str(),1);
++#endif
++        gpu_fmv_hd_capture_abort();
++        for(uint32_t frame=0;frame<stream.frames;++frame){
++            const int32_t first=stream.start+1+(int32_t)frame*10;
++            const int32_t last=first+7;
++            const int32_t delivered=first+8;
++            capture_known_frame(known_serial++,stream.start,first,last,delivered,stream.generation);
++        }
++        gpu_fmv_hd_capture_stream_end(stream.generation,stream.start,stream.end);
++        gpu_fmv_hd_capture_poll_stream_end(known_serial-1u,1);
++        const char *suffix=stream_i==0?"0000000000000101":
++                           stream_i==1?"0000000000000102":"0000000000000103";
++        const auto index_path=dir/("FMVHD003_"+std::to_string(stream.start)+"_"+suffix+".index.bin");
++        check(fs::exists(index_path),"complete source-verified STELLA stream writes without XA EOF");
++        if(fs::exists(index_path)){
++            std::ifstream in(index_path,std::ios::binary);FmvHdIndexHeader h{};
++            in.read(reinterpret_cast<char*>(&h),sizeof(h));
++            check(in.good()&&std::memcmp(h.magic,"FMVHD003",8)==0&&
++                  h.frames==stream.frames&&h.stream_lba_lo==stream.start&&
++                  h.stream_lba_hi==stream.end,
++                  "STELLA FMVHD003 header matches verified full stream interval and frame count");
++            in.seekg((std::streamoff)sizeof(h)+(std::streamoff)stream.frames*64*64+
++                     (std::streamoff)(stream.frames-1u)*sizeof(int32_t),std::ios::beg);
++            int32_t last_index_lba=-1;in.read(reinterpret_cast<char*>(&last_index_lba),sizeof(last_index_lba));
++            check(in.good()&&last_index_lba==stream.end,
++                  "last scanout lookup key reaches final XA sector boundary");
++        }
++    }
++
++    const auto capture_known_partial_dir=root/"capture-known-partial";
++    fs::create_directories(capture_known_partial_dir);
++#ifdef _WIN32
++    _putenv_s("PSX_FMV_HD_CAPTURE_DIR",capture_known_partial_dir.string().c_str());
++#else
++    setenv("PSX_FMV_HD_CAPTURE_DIR",capture_known_partial_dir.string().c_str(),1);
++#endif
++    gpu_fmv_hd_capture_abort();
++    capture_known_frame(5000,55409,55410,55417,55418,0x104u);
++    capture_known_frame(5001,55409,55420,55427,55428,0x104u);
++    gpu_fmv_hd_capture_stream_end(0x104u,55409,55428);
++    gpu_fmv_hd_capture_poll_stream_end(5001,1);
++    check(fs::directory_iterator(capture_known_partial_dir)==fs::directory_iterator(),
++          "partial Stop inside a known STELLA stream cannot write a complete movie index");
 +
 +    const auto capture_overlap_dir=root/"capture-overlap";fs::create_directories(capture_overlap_dir);
 +#ifdef _WIN32
@@ -660,7 +781,7 @@ diff --git a/runtime/tests/test_gpu_fmv_hd.cpp b/runtime/tests/test_gpu_fmv_hd.c
 +    capture_frame(50,400,406,407,0x90u);
 +    capture_frame(51,406,414,415,0x90u); /* one sector is consumed by both decodes */
 +    capture_frame(52,416,422,423,0x90u);
-+    gpu_fmv_hd_capture_note_eof(0x90u,430);gpu_fmv_hd_capture_stream_end(0x90u,400);
++    gpu_fmv_hd_capture_note_eof(0x90u,430);gpu_fmv_hd_capture_stream_end(0x90u,400,430);
 +    gpu_fmv_hd_capture_poll_stream_end(52,1);
 +    check(fs::directory_iterator(capture_overlap_dir)==fs::directory_iterator(),
 +          "overlapping source-sector ranges cannot create an ambiguous frame index");
@@ -675,7 +796,7 @@ diff --git a/runtime/tests/test_gpu_fmv_hd.cpp b/runtime/tests/test_gpu_fmv_hd.c
 +    capture_frame(60,500,506,520,0x91u);
 +    capture_frame(61,508,514,520,0x91u);
 +    capture_frame(62,516,522,523,0x91u);
-+    gpu_fmv_hd_capture_note_eof(0x91u,530);gpu_fmv_hd_capture_stream_end(0x91u,500);
++    gpu_fmv_hd_capture_note_eof(0x91u,530);gpu_fmv_hd_capture_stream_end(0x91u,500,530);
 +    gpu_fmv_hd_capture_poll_stream_end(62,1);
 +    check(fs::directory_iterator(capture_lba_dir)==fs::directory_iterator(),
 +          "non-increasing scanout LBA cannot create an FMVHD003 index");
@@ -692,7 +813,7 @@ diff --git a/runtime/tests/test_gpu_fmv_hd.cpp b/runtime/tests/test_gpu_fmv_hd.c
 +    capture_frame(65,540,546,548,0x92u);
 +    native_pixels[0]^=0x00010101u;
 +    capture_frame(66,548,554,555,0x92u);
-+    gpu_fmv_hd_capture_note_eof(0x92u,560);gpu_fmv_hd_capture_stream_end(0x92u,540);
++    gpu_fmv_hd_capture_note_eof(0x92u,560);gpu_fmv_hd_capture_stream_end(0x92u,540,560);
 +    check(fs::directory_iterator(capture_changed_repeat_dir)==fs::directory_iterator(),
 +          "same MDEC serial with changed scanout pixels aborts capture");
 +
@@ -708,7 +829,7 @@ diff --git a/runtime/tests/test_gpu_fmv_hd.cpp b/runtime/tests/test_gpu_fmv_hd.c
 +    gpu_fmv_hd_capture_native_frame(native_pixels,64,64,&preroll);
 +    capture_frame(70,100,106,107,0x93u);
 +    capture_frame(71,108,114,115,0x93u);
-+    gpu_fmv_hd_capture_note_eof(0x93u,123);gpu_fmv_hd_capture_stream_end(0x93u,100);
++    gpu_fmv_hd_capture_note_eof(0x93u,123);gpu_fmv_hd_capture_stream_end(0x93u,100,123);
 +    gpu_fmv_hd_capture_poll_stream_end(71,1);
 +    check(fs::exists(capture_preroll_dir/"FMVHD003_100_0000000000000093.index.bin"),
 +          "unmapped pre-roll scanout is ignored until the first proven MDEC frame");
@@ -721,7 +842,7 @@ diff --git a/runtime/tests/test_gpu_fmv_hd.cpp b/runtime/tests/test_gpu_fmv_hd.c
 +    setenv("PSX_FMV_HD_CAPTURE_DIR",capture_end_before_frame_dir.string().c_str(),1);
 +#endif
 +    gpu_fmv_hd_capture_note_eof(0x94u,823);
-+    gpu_fmv_hd_capture_stream_end(0x94u,800); /* Stop can precede the first scanout. */
++    gpu_fmv_hd_capture_stream_end(0x94u,800,823); /* Stop can precede the first scanout. */
 +    capture_frame(90,800,806,807,0x94u);
 +    gpu_fmv_hd_capture_poll_stream_end(90,1);
 +    check(fs::directory_iterator(capture_end_before_frame_dir)==fs::directory_iterator(),
@@ -741,7 +862,7 @@ diff --git a/runtime/tests/test_gpu_fmv_hd.cpp b/runtime/tests/test_gpu_fmv_hd.c
 +    capture_frame(100,900,906,907,0x95u);
 +    capture_frame(101,908,914,915,0x95u);
 +    gpu_fmv_hd_capture_note_eof(0x95u,923);
-+    gpu_fmv_hd_capture_stream_end(0x95u,900);
++    gpu_fmv_hd_capture_stream_end(0x95u,900,923);
 +    gpu_fmv_hd_capture_poll_stream_end(102,1); /* Last colour decode is not scanned out yet. */
 +    check(fs::directory_iterator(capture_final_drain_dir)==fs::directory_iterator(),
 +          "stream close waits for the final MDEC decode serial to reach native scanout");
@@ -761,7 +882,7 @@ diff --git a/runtime/tests/test_gpu_fmv_hd.cpp b/runtime/tests/test_gpu_fmv_hd.c
 +    setenv("PSX_FMV_HD_CAPTURE_DIR",capture_late_old_generation_dir.string().c_str(),1);
 +#endif
 +    gpu_fmv_hd_capture_note_eof(0x97u,2015);
-+    gpu_fmv_hd_capture_stream_end(0x97u,2000); /* New SetLoc will replace the live CD start LBA. */
++    gpu_fmv_hd_capture_stream_end(0x97u,2000,2015); /* New SetLoc will replace the live CD start LBA. */
 +    FmvHdCaptureSource old_frame0{};
 +    old_frame0.epoch=9;old_frame0.stream_generation=0x97u;old_frame0.stream_lba=3000;
 +    old_frame0.delivered_lba=2007;old_frame0.first_lba=2000;old_frame0.last_lba=2006;
@@ -786,7 +907,7 @@ diff --git a/runtime/tests/test_gpu_fmv_hd.cpp b/runtime/tests/test_gpu_fmv_hd.c
 +    gpu_fmv_hd_capture_note_eof(0xBBu,623); /* incoming stream ended before its first MDEC scanout */
 +    capture_frame(71,600,606,607,0xBBu);
 +    capture_frame(72,608,614,615,0xBBu);
-+    gpu_fmv_hd_capture_stream_end(0xBBu,600);
++    gpu_fmv_hd_capture_stream_end(0xBBu,600,623);
 +    gpu_fmv_hd_capture_poll_stream_end(72,1);
 +    check(fs::exists(capture_generation_dir/"FMVHD003_100_00000000000000bb.index.bin"),
 +          "pending EOF for new generation survives an old-stream identity change");
@@ -802,7 +923,7 @@ diff --git a/runtime/tests/test_gpu_fmv_hd.cpp b/runtime/tests/test_gpu_fmv_hd.c
 +    gpu_fmv_hd_capture_abort();
 +    capture_frame(80,900,906,907,0x99u);
 +    capture_frame(81,908,914,915,0x99u);
-+    gpu_fmv_hd_capture_stream_end(0x99u,900);
++    gpu_fmv_hd_capture_stream_end(0x99u,900,923);
 +    check(fs::directory_iterator(capture_abort_dir)==fs::directory_iterator(),
 +          "explicit capture abort drops pending EOF for the old stream");
 +
@@ -843,8 +964,8 @@ diff --git a/runtime/tests/test_ps1b109_xa_eof_model.c b/runtime/tests/test_ps1b
 +    capture_note_generation = generation;
 +    capture_note_lba = end_lba;
 +}
-+void gpu_fmv_hd_capture_stream_end(uint64_t generation, int32_t stream_lba) {
-+    (void)generation; (void)stream_lba;
++void gpu_fmv_hd_capture_stream_end(uint64_t generation, int32_t stream_lba, int32_t end_lba) {
++    (void)generation; (void)stream_lba; (void)end_lba;
 +}
 +void gpu_fmv_hd_capture_abort(void) {}
 +uint64_t gpu_fmv_hd_capture_stream_generation(void) { return 0u; }
@@ -1544,7 +1665,7 @@ diff --git a/runtime/src/cdrom.c b/runtime/src/cdrom.c
 @@ -2544,6 +2638,7 @@
              seek_sec = bcd_to_bin(param_fifo[1]);
              seek_sect = bcd_to_bin(param_fifo[2]);
-+            gpu_fmv_hd_capture_stream_end(s_stream_generation, s_setloc_lba);
++            gpu_fmv_hd_capture_stream_end(s_stream_generation, s_setloc_lba, last_sector_lba);
              s_setloc_lba = msf_to_lba(seek_min, seek_sec, seek_sect);
              ++s_stream_generation;
              setloc_pending = 1;
@@ -1553,7 +1674,7 @@ diff --git a/runtime/src/cdrom.c b/runtime/src/cdrom.c
                  * change then waits for the Stop completion IRQ never sees it and
                  * hangs: Tsumu Light's CD library retries Stop forever (~90-frame
                  * timeout) and never advances past its first content load. */
-+        gpu_fmv_hd_capture_stream_end(s_stream_generation, s_setloc_lba);
++        gpu_fmv_hd_capture_stream_end(s_stream_generation, s_setloc_lba, last_sector_lba);
          stop_read_stream();
          stop_cdda_playback();
          xa_reset_decode();
@@ -1561,7 +1682,7 @@ diff --git a/runtime/src/cdrom.c b/runtime/src/cdrom.c
          int lat = seek_complete_delay_cycles();
          response_push(stat_reg);
          set_irq(CDIRQ_ACK);
-+        gpu_fmv_hd_capture_stream_end(s_stream_generation, s_setloc_lba);
++        gpu_fmv_hd_capture_stream_end(s_stream_generation, s_setloc_lba, last_sector_lba);
          ++s_stream_generation;
 @@ -3285,6 +3382,8 @@
      s_source_fifo_rd = 0;
@@ -1702,8 +1823,8 @@ diff --git a/runtime/tests/test_cdrom_sector_fifo.c b/runtime/tests/test_cdrom_s
 +    return 0;
 +}
 +void gpu_fmv_hd_capture_note_eof(uint64_t generation,int32_t end_lba){(void)generation;(void)end_lba;}
-+void gpu_fmv_hd_capture_stream_end(uint64_t generation,int32_t stream_lba){
-+    (void)generation;(void)stream_lba;
++void gpu_fmv_hd_capture_stream_end(uint64_t generation,int32_t stream_lba,int32_t end_lba){
++    (void)generation;(void)stream_lba;(void)end_lba;
 +}
 +static uint64_t test_capture_generation;
 +static int test_capture_abort_count;

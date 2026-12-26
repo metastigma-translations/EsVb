@@ -384,3 +384,15 @@ The source-derived `STELLA.XA` manifest is in `docs/STELLA_XA_MDEC_STREAM_MANIFE
 Run the original game through all three movie sequences with `PSX_FMV_HD_CAPTURE_DIR` enabled before emulator memory initialization. For each one, record the actual SetLoc LBA and generation, verify the decoded/scanout-delivered LBA table, confirm old-generation FIFO/ring and RAM provenance drain plus DMA/MDEC idle at the final scanout, and inspect the resulting valid `FMVHD003` index. Then verify user-supplied MP4/AAC replacement playback in gameplay. CI is fully green, but this does not prove that automatic capture/indexing works end-to-end in the game.
 
 **Do not merge PR #6 yet.** Keep it draft until those three real-stream gameplay captures and replacement-playback checks are recorded. `main` and the accepted `64_POOLFIX` baseline remain untouched.
+
+## 2026-12-26 — no-EOF STELLA stream close and exact-range gate
+
+A direct raw-sector recount of the original STELLA.XA confirms that all sectors in the three complete audiovisual ranges are either MDEC (file=1, channel=1, submode=0x48, coding=0) or XA audio (file=1, channel=1, submode=0x64, coding=1). None carries submode EOF bit 0x80. The inclusive physical ranges and exact colour-frame counts are:
+
+- 55409–69208: 13,800 physical sectors, 12,075 MDEC sectors, 1,725 XA audio sectors, 1,380 frames.
+- 69209–83008: 13,800 physical sectors, 12,075 MDEC sectors, 1,725 XA audio sectors, 1,380 frames.
+- 83009–88848: 5,840 physical sectors, 5,110 MDEC sectors, 730 XA audio sectors, 584 frames.
+
+The recorder close API now carries the old SetLoc start LBA and last physical sector read into the close boundary. A no-EOF close is accepted only when both values exactly match one of those three source-derived ranges. It then requires the exact source frame count to reach native scanout before writing. A partial Stop/seek, unknown stream, or count mismatch fails closed. Generic EOF-based captures remain supported.
+
+The patch tests synthesize all three full stream descriptors without an XA EOF marker (3,344 expected native frames total), check each emitted header and the final scanout LBA, and reject a partial close within the first movie. This remains source-anchored synthetic/runtime-unit validation, not proof that the original game issues those exact SetLoc values or that all three captures have run in gameplay.

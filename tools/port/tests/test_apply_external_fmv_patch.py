@@ -288,8 +288,12 @@ class ExternalFmvPatchTests(unittest.TestCase):
         self.assertEqual(dma.count("psx_fmv_provenance_take_word"), 2)
         cd = patch.split("diff --git a/runtime/src/cdrom.c", 1)[1].split("diff --git ", 1)[0]
         self.assertIn("gpu_fmv_hd_capture_note_eof", cd)
-        self.assertIn("gpu_fmv_hd_capture_stream_end(s_stream_generation, s_setloc_lba)", cd)
-        self.assertEqual(cd.count("gpu_fmv_hd_capture_stream_end(s_stream_generation, s_setloc_lba)"), 3)
+        self.assertIn("gpu_fmv_hd_capture_stream_end(s_stream_generation, s_setloc_lba, last_sector_lba)", cd)
+        self.assertEqual(cd.count("gpu_fmv_hd_capture_stream_end(s_stream_generation, s_setloc_lba, last_sector_lba)"), 3)
+        self.assertIn("capture_known_stream", gpu)
+        self.assertIn("{ 55409, 69208, 1380u }", gpu)
+        self.assertIn("{ 69209, 83008, 1380u }", gpu)
+        self.assertIn("{ 83009, 88848, 584u }", gpu)
         self.assertIn("gpu_fmv_hd_capture_abort();", cd)
         self.assertIn("cdrom_fmv_capture_generation_pending", cd)
         cd_test = patch.split("diff --git a/runtime/tests/test_cdrom_sector_fifo.c", 1)[1].split("diff --git ", 1)[0]

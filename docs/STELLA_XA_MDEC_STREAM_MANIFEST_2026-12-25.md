@@ -64,3 +64,20 @@ These are **MDEC packet-bearing LBA extents** found in the original XA image. Th
 The three packet groups must not be assigned scene names from their order alone. The manifest also does not establish frame rate, presentation timestamps, or audio/video synchronisation. Audio sectors are interleaved separately.
 
 **Acceptance still required:** enable `PSX_FMV_HD_CAPTURE_DIR` before emulator memory initialisation, run the original game through each of the three movie sequences, and verify that each completed capture creates one valid `FMVHD003` index with ordered frame-LBA entries and the correct old-generation drain/final-scanout boundary. Then check each user-supplied MP4/AAC replacement in gameplay. No real-stream runtime capture has been confirmed by this source inventory.
+
+## Full audiovisual stream boundaries — verified 2026-12-26
+
+The three MDEC-only extents above are part of larger, contiguous XA audiovisual ranges. I re-read each physical raw sector in these full intervals from the original archive (44-byte RIFF/CDXA wrapper, 2,352 bytes per sector) and counted its duplicated XA subheader tuple:
+
+| Stream | Full A/V LBA interval (inclusive) | Physical sectors | MDEC sectors (file=1/ch=1/sub=0x48/coding=0) | XA audio sectors (file=1/ch=1/sub=0x64/coding=1) | Complete colour frames |
+|---:|---:|---:|---:|---:|---:|
+| 1 | 55409–69208 | 13,800 | 12,075 | 1,725 | 1,380 |
+| 2 | 69209–83008 | 13,800 | 12,075 | 1,725 | 1,380 |
+| 3 | 83009–88848 | 5,840 | 5,110 | 730 | 584 |
+| **Total** | — | **33,440** | **29,260** | **4,180** | **3,344** |
+
+Every physical sector in those intervals belongs to one of the two tuples shown. No sector in any of the three intervals has XA submode EOF bit 0x80 set. Thus the original movies do not provide an XA EOF interrupt as a reliable close signal. The one-sector gaps between the MDEC-only extents are ordinary audio sectors inside the same A/V sequence, not stream terminators.
+
+The three exact inclusive ranges are the source contract for the opt-in recorder: accept a no-EOF close only when the runtime old-SetLoc start and last physical LBA read match one of these exact ranges, and require exactly the listed number of colour-MDEC scanouts before writing the FMVHD003 index. An early Stop/seek, partial interval, unknown start, or frame-count mismatch must not write an index.
+
+This establishes the source-side ranges and their exact packet/frame counts. It does not yet establish that the game issues those exact SetLoc values at runtime; the recorder must be run in gameplay to verify that final linkage.
