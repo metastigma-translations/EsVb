@@ -33,13 +33,17 @@ bool s_stella_vlc_override_registered = false;
 int stella_vlc_provenance_wrap(CPUState *cpu) {
     if (!cpu) return 0;
 
-    static uint32_t call_count = 0;
-    const uint32_t call_number = ++call_count;
-    const bool trace_call = stella_vlc_trace_enabled() && call_number <= 32u;
+    static uint32_t capture_call_count = 0;
+    static uint32_t passthrough_call_count = 0;
+    const bool capture_enabled = psx_fmv_provenance_capture_enabled() != 0;
+    const uint32_t call_number = capture_enabled
+        ? ++capture_call_count : ++passthrough_call_count;
+    const bool trace_call = stella_vlc_trace_enabled() &&
+        call_number <= (capture_enabled ? 32u : 4u);
     const uint32_t source = cpu->gpr[4];
     const uint32_t destination = cpu->gpr[5];
 
-    if (!psx_fmv_provenance_capture_enabled()) {
+    if (!capture_enabled) {
         func_override_call_original(cpu);
         if (trace_call)
             std::fprintf(stderr,
