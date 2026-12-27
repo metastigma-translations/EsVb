@@ -656,6 +656,50 @@ class ExternalFmvPatchTests(unittest.TestCase):
                 "int main_value = 2;\n",
             )
 
+    def test_replace_patch_layer_default_still_replays_unchanged_sections(self):
+        previous_patch = (
+            "diff --git a/runtime/value.c b/runtime/value.c\n"
+            "--- a/runtime/value.c\n+++ b/runtime/value.c\n"
+            "@@ -1 +1 @@\n-int value = 1;\n+int value = 2;\n"
+            "diff --git a/runtime/shared.c b/runtime/shared.c\n"
+            "--- a/runtime/shared.c\n+++ b/runtime/shared.c\n"
+            "@@ -1 +1,2 @@\n int base = 1;\n+int marker = 1;\n"
+        )
+        current_patch = (
+            "diff --git a/runtime/value.c b/runtime/value.c\n"
+            "--- a/runtime/value.c\n+++ b/runtime/value.c\n"
+            "@@ -1 +1 @@\n-int value = 1;\n+int value = 3;\n"
+            "diff --git a/runtime/shared.c b/runtime/shared.c\n"
+            "--- a/runtime/shared.c\n+++ b/runtime/shared.c\n"
+            "@@ -1 +1,2 @@\n int base = 1;\n+int marker = 1;\n"
+        )
+        with tempfile.TemporaryDirectory() as temporary:
+            repo = Path(temporary)
+            (repo / "runtime").mkdir()
+            value = repo / "runtime/value.c"
+            shared = repo / "runtime/shared.c"
+            value.write_text("int value = 1;\n", encoding="utf-8")
+            shared.write_text("int base = 1;\n", encoding="utf-8")
+            subprocess.run(["git", "-C", str(repo), "init", "-q"], check=True)
+            subprocess.run(["git", "-C", str(repo), "config", "user.name", "EsVb tests"], check=True)
+            subprocess.run(["git", "-C", str(repo), "config", "user.email", "test@example.invalid"], check=True)
+            subprocess.run(["git", "-C", str(repo), "add", "."], check=True)
+            subprocess.run(["git", "-C", str(repo), "commit", "-qm", "base"], check=True)
+            subprocess.run(
+                ["git", "-C", str(repo), "apply", "-"],
+                input=previous_patch, text=True, check=True,
+            )
+
+            # The legacy full-layer mode intentionally also replays unchanged sections.
+            self.assertTrue(MODULE._replace_patch_layer(
+                repo, previous_patch, current_patch
+            ))
+            self.assertEqual(value.read_text(encoding="utf-8"), "int value = 3;\n")
+            self.assertEqual(
+                shared.read_text(encoding="utf-8"),
+                "int base = 1;\nint marker = 1;\n",
+            )
+
     def test_patch_section_revision_classifier_handles_hybrid_exact_stack(self):
         previous_patch = (
             "diff --git a/runtime/src/gpu.c b/runtime/src/gpu.c\n"
