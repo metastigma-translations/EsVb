@@ -1,7 +1,7 @@
 diff --git a/runtime/include/gpu_vk_renderer.h b/runtime/include/gpu_vk_renderer.h
 --- a/runtime/include/gpu_vk_renderer.h
 +++ b/runtime/include/gpu_vk_renderer.h
-@@ -34,6 +34,10 @@
+@@ -34,7 +34,10 @@
  /* Present an ARGB8888 image as a letterboxed quad (24-bit FMV frames and the
   * display-disabled clear). force_4_3 pillarboxes at native 4:3. */
  void vk_renderer_present_cpu(const uint32_t *pixels, int src_w, int src_h,
@@ -15,7 +15,7 @@ diff --git a/runtime/include/gpu_vk_renderer.h b/runtime/include/gpu_vk_renderer
 diff --git a/runtime/src/gpu_vk_renderer.c b/runtime/src/gpu_vk_renderer.c
 --- a/runtime/src/gpu_vk_renderer.c
 +++ b/runtime/src/gpu_vk_renderer.c
-@@ -1,5 +1,6 @@
+@@ -1,4 +1,5 @@
  #include "gpu.h"
 +#include "gpu_fmv_hd.h"
  #include "gpu_render.h"
@@ -29,14 +29,14 @@ diff --git a/runtime/src/gpu_vk_renderer.c b/runtime/src/gpu_vk_renderer.c
  void vk_renderer_present_blank(void){}
  void vk_renderer_sync_cpu(void){}
  void vk_renderer_restage_vram_after_savestate(void){}
-@@ -68,6 +70,8 @@
+@@ -68,4 +70,6 @@
  static int s_aspect_num = 4, s_aspect_den = 3;
 +static uint32_t *s_fmvhd_argb = NULL;
 +static size_t s_fmvhd_argb_capacity = 0;
  
  void vk_renderer_set_display_aspect(int num, int den) {
      if (num <= 0 || den <= 0) { num = 4; den = 3; }
-@@ -1446,7 +1450,11 @@
+@@ -1446,6 +1450,10 @@
  void vk_renderer_shutdown(void) {
      if (!s_dev) return;
      p_vkDeviceWaitIdle(s_dev);
@@ -47,13 +47,13 @@ diff --git a/runtime/src/gpu_vk_renderer.c b/runtime/src/gpu_vk_renderer.c
      pp_destroy_all();
      vk_gpu_sync_internal();   /* reclaim deferred staging before tearing down */
      cpres_cache_free();       /* FMV CPU-present cached image + staging */
-@@ -2055,7 +2063,6 @@
+@@ -2055,5 +2063,4 @@
  void vk_renderer_present_cpu(const uint32_t *pixels, int src_w, int src_h,
                               int linear, int force_4_3) {
 -    (void)force_4_3;
      if (!s_ctx_ok || !pixels || src_w <= 0 || src_h <= 0) { vk_renderer_present_blank(); return; }
      flush_tex_batch(); flush_geometry(); gpu_sync();
-@@ -2100,7 +2107,10 @@
+@@ -2100,5 +2107,8 @@
      VkOffset3D dst[2];
 -    letterbox((int)s_sc_extent.width, (int)s_sc_extent.height, force_4_3 ? 4 : s_aspect_num, force_4_3 ? 3 : s_aspect_den, dst);
 +    const int aspect_num = force_4_3 > 0 ? 4 : (force_4_3 < 0 ? src_w : s_aspect_num);
@@ -98,7 +98,7 @@ diff --git a/runtime/src/gpu_vk_renderer.c b/runtime/src/gpu_vk_renderer.c
  /* GPU-direct native-wide present: blit the displayed buffer's wide surface
   * band straight to the swapchain (no readback), mirroring
   * gl_renderer_present_wide_fbo. Letterbox aspect generalises past 16:9:
-@@ -11581,13 +11581,31 @@
+@@ -11581,24 +11581,37 @@
          if (g_vk_active && !local_viewport_crop) {
              if (di.depth24) {
                  /* 24-bit (FMV): packed RGB lives in the CPU mirror — do NOT
