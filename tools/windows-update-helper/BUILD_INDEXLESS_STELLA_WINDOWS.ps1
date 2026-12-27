@@ -159,7 +159,7 @@ function Resolve-Python([string]$RequestedPath) {
             if ($command -and $command.Source) { $candidates += @{ Path = $command.Source; Prefix = @() } }
         }
         $launcher = Get-Command 'py.exe' -ErrorAction SilentlyContinue | Select-Object -First 1
-        if ($launcher -and $launcher.Source) { $candidates += @{ Path = $launcher.Source; Prefix = @('-3') }
+        if ($launcher -and $launcher.Source) { $candidates += @{ Path = $launcher.Source; Prefix = @('-3') } }
     }
     foreach ($candidate in $candidates) {
         if (-not (Test-Path -LiteralPath $candidate.Path -PathType Leaf)) { continue }
