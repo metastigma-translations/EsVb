@@ -124,3 +124,11 @@ Loader smoke test запускается с PATH, ограниченным GAME 
 Он загружает EXE и проверяет CLI, но не выполняет SDL_Init, создание окна,
 swapchain или игровую сцену. Успешная сборка поэтому не объявляется доказанным
 полноценным запуском; окно и реальный gameplay должны быть проверены отдельно.
+
+## 2026-12-27 — Duplicate [video] table repair
+
+The next launch trace reached `main()` and then failed while parsing the package `game.toml`: TOML reported `[video]` defined twice (lines 28 and 41). This is a configuration-format failure before SDL/window initialization, not a graphics-driver or Vulkan-loader failure.
+
+The helper now merges every repeated top-level `[video]` table into the first one, preserving video keys (the last occurrence wins), forces `offer_vulkan = false` for the OpenGL recovery profile, and validates the resulting file with Python 3.11+ `tomllib` **before** copying the newly built EXE into GAME. The existing config is backed up before normalization. If TOML validation fails, installation stops before replacing the portable EXE.
+
+The four-file replacement package keeps the two BAT files and `extract_iso_file.py` unchanged.
