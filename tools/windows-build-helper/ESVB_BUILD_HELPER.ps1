@@ -1010,7 +1010,7 @@ function Install-BuiltProduct([string]$BuildRoot) {
     $runtimeDllNames = @($runtimeDllNames | Sort-Object -Unique)
     foreach ($name in $runtimeDllNames) {
         if ([IO.Path]::GetFileName($name) -ne $name -or $name -notmatch '(?i)\.dll$') {
-            Fail "Unsafe runtime dependency entry in $runtimeManifest: $name"
+            Fail "Unsafe runtime dependency entry in ${runtimeManifest}: $name"
         }
         $dll = Join-Path $runtimeRoot $name
         if (-not (Test-Path -LiteralPath $dll -PathType Leaf)) {
