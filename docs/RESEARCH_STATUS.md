@@ -8384,3 +8384,38 @@ there without skipping it.
 
 **Validation boundary:** cause reproduced and recorded; source fix, Windows
 pinned-submodule CI, full regression rerun, and product build remain pending.
+
+
+## 2026-12-28 — Windows CRLF patch-input defect fixed; integration now passes on both OSes
+
+The Windows integration failure at `runtime/src/main.cpp:33` was caused by
+text-mode subprocess stdin: Python translated the LF FMV patch to CRLF while
+the exact pinned source fixture was written as LF. The first Windows CI after
+the previous fix had skipped the integration test because it did not check out
+the PSXRecomp submodule, so that green result did not validate the affected
+path. This gap is now closed.
+
+Repair:
+- The fixture's Git wrapper now sends UTF-8 bytes with `text=False` and
+  decodes output only for error reporting. The patch and LF fixture therefore
+  reach Git without Windows newline translation.
+- Windows CI now checks out the PSXRecomp top-level submodule and asserts
+  the exact pin `b55dd44151ba76cc5c2d8ba8ee32cec34e527300`.
+- A static regression prevents removal of the Windows submodule checkout/pin
+  check from this workflow.
+
+**Verified CI:** Actions run
+[52186864022](https://github.com/metastigma-translations/EsVb/actions/runs/52186864022)
+on code commit `629f0c149dfbc6d6f2410ed9b2d790bf18de1088` completed
+**SUCCESS**.
+- Windows: exact pin verified; the pinned FMV → Controller → Vulkan
+  integration test reported `ok`; 75 tests ran, `OK`, no skipped tests;
+  full PowerShell helper parser passed.
+- Linux: 82 tests ran, `OK`, including the same integration fixture; full
+  Overlay → FMV → Controller → Vulkan stack applied and then passed its
+  repeat/idempotence pass; `git diff --check` passed.
+
+The Windows CMake bootstrap ordering fix recorded immediately above is also
+included in this test run. The user's local BAT has not yet been rerun with
+the byte-safe fixture. Full Windows EsVb product configure, compile/link, EXE
+install, and in-game Vulkan FMV playback remain unverified.
