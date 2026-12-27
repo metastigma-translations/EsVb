@@ -1,3 +1,18 @@
+# Active handoff — 2026-12-27: VLC provenance handoff implemented
+
+Current work remains on `feature/external-fmv-mp4`, draft PR #6. Preserve `main` and the accepted Resource0 `64_POOLFIX` baseline. **No full product rebuild or live game test has been run for this change.**
+
+- User supplied the exact launch-shell values: `PSX_INPUT_ROUTE_FILE=`, `PSX_MDEC_SOURCE_MODEL=`, `PSX_CD_DMA_MODEL=`. Both alternate Source-MDEC and Source-CD bypasses are excluded for that run. Do not attribute the zero/zero serial trace to those variables; investigate it separately after the corrected normal-path handoff is tested.
+- Confirmed in the verified original EXE/Resource-2 path: DMA3 writes 2016-byte payloads to STRRBUF; guest VLC transform `0x800703B4` reads that sector and emits a new MDEC packet into the selected ping-pong VLCBUF0/VLCBUF1; DMA0 later reads the selected buffer at `+4`. Existing DMA3 tags are invalidated/lost at this CPU-write transform.
+- Implemented in `runtime/external_fmv_media_foundation.cpp`, commit `a4ced4f44d54c48efded47a71342b24cde2e950a`: a package-gated, 4-word residency-guarded function override at `0x800703B4` calls the original via `func_override_call_original()`, takes/validates all 504 STRRBUF word tags, requires one LBA/generation, reads the generated decode command, derives the exact DMA0 word count from `0x800700A4`, then marks only `$a1+4` through the consumed range. The actual destination pointer handles both ping-pong buffers. The wrapper consumes the raw STRRBUF tags so the ended generation can drain.
+- The hook is registered under `esvb.external-fmv:stella-vlc` with `FO_CREDIT_SELF` and the verified guard words `3C088007 250809E8 3C068007 24C61218`. Indexless source capture only enables when both an indexless MP4 pack and successful hook registration are present. All existing GPU fail-closed checks remain unchanged.
+- Stock prebuffer copy is now excluded for the verified image: the EXE only clears `0x80068498` to zero at `0x80041140`; no non-zero write to that pointer was found in the original EXE or Resource-2. The optional copy routine exists but is not enabled by the stock game path.
+- Full evidence, exact launch values, buffer bounds, command/BCR math, and verification state: [FMV_PROVENANCE_DIAGNOSTIC_2026-12-27.md](FMV_PROVENANCE_DIAGNOSTIC_2026-12-27.md), latest diagnostic commit `3f76dac899197f1aedce0fdf2f716c3385391f78`.
+- **Next:** run a build/test of the plugin + pinned runtime, then one FMV with `PSX_FMV_HD_TRACE=1`. Verify hook calls, uniform 504-word source tags, exact VLCBUF words marked, DMA0 tag consumption, nonzero colour decode serial, and a valid MDEC source range. Do not weaken SetLoc, generation, serial, frame-mapping or GPU validation gates.
+- AAC short-read and missing `fmv_hd/83009/movie.mp4` remain independent issues.
+
+---
+
 # Active handoff — 2026-12-27: VLC transform root cause; alternate MDEC clue
 
 Current work remains on `feature/external-fmv-mp4`, draft PR #6. Preserve `main` and the accepted Resource0 `64_POOLFIX` baseline. Do not run a full Windows product rebuild during diagnosis.
