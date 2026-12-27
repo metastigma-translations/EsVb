@@ -565,13 +565,13 @@ function Ensure-VulkanSdk {
     return $sdk
 }
 
-function Get-VulkanCMakeOption {
-    $sdk = Ensure-VulkanSdk
-    $header = Join-Path $sdk 'Include\vulkan\vulkan.h'
-    $glslc = Join-Path $sdk 'Bin\glslc.exe'
-    if (-not (Test-Path -LiteralPath $header -PathType Leaf) -or -not (Test-Path -LiteralPath $glslc -PathType Leaf)) { Fail 'Vulkan SDK verification failed; refusing to configure a software-stub renderer.' }
-    Write-Ok "Vulkan backend requested ON; SDK headers and glslc are present ($sdk)"
-    return '-DPSX_ENABLE_VULKAN=ON'
+function Get-GraphicsCMakeOption {
+    # Recovery build: Vulkan is deliberately disabled until a real window /
+    # swapchain / GPU-driver test passes on the target machine. This also makes
+    # the pinned runtime force any saved Vulkan renderer choice back to OpenGL
+    # before it creates the SDL window.
+    Write-Ok 'Vulkan disabled for this recovery build; OpenGL remains the only selectable renderer.'
+    return '-DPSX_ENABLE_VULKAN=OFF'
 }
 
 function Ensure-ToolchainAndEmitters {
@@ -658,14 +658,143 @@ function Test-Amd64Pe([string]$Path) {
     finally { $stream.Dispose() }
 }
 
-function Enable-PortableVulkanOffer([string]$ConfigPath) {
-    if (-not (Test-Path -LiteralPath $ConfigPath -PathType Leaf)) { Fail "Cannot expose Vulkan option; game config is missing: $ConfigPath" }
+
+function Get-PeImportedDllNames([string]$Path) {
+    $tool = Join-Path $script:SourceRoot 'toolchain\latest\bin\llvm-objdump.exe'
+    if (-not (Test-Path -LiteralPath $tool -PathType Leaf)) {
+        Fail "Cannot verify PE import closure; llvm-objdump.exe is missing from the pinned toolchain: $tool"
+    }
+    $r = Invoke-NativeCommand -FilePath $tool -Arguments @('-p',$Path) -Quiet
+    if ($r.ExitCode -ne 0) {
+        Fail "llvm-objdump could not read PE imports from $Path (exit $($r.ExitCode)): $(@($r.Output) -join ' ')"
+    }
+    $names = @()
+    foreach ($line in $r.Output) {
+        $item = [string]$line
+        if ($item -match '^\s*DLL Name:\s*(?<name>[^ \t]+)\s*$') {
+            $names += $Matches['name']
+        }
+    }
+    if ($names.Count -eq 0) {
+        Fail "PE import table could not be enumerated for $Path; refusing to assume a static runtime."
+    }
+    return @($names | Sort-Object -Unique)
+}
+
+function Test-IsWindowsSystemDll([string]$Name) {
+    if ($Name -match '^(?i:api-ms-win-|ext-ms-win-|api-ms-onecore-|api-ms-|ext-ms-)') {
+        return $true
+    }
+    $systemRoot = $env:SystemRoot
+    if ([string]::IsNullOrWhiteSpace($systemRoot)) { return $false }
+    foreach ($folder in @('System32','SysWOW64')) {
+        $candidate = Join-Path (Join-Path $systemRoot $folder) $Name
+        if (Test-Path -LiteralPath $candidate -PathType Leaf) { return $true }
+    }
+    return $false
+}
+
+function Find-RuntimeDependencySource([string]$Name, [string]$RuntimeRoot) {
+    $toolchainRoot = Join-Path $script:SourceRoot 'toolchain\latest'
+    $searchDirs = @(
+        $RuntimeRoot,
+        $script:PackageRoot,
+        (Join-Path $toolchainRoot 'bin'),
+        (Join-Path $toolchainRoot 'deps\bin'),
+        (Join-Path $toolchainRoot 'deps'),
+        (Join-Path $script:SourceRoot 'psxrecomp\recompiler\build')
+    )
+    if (-not [string]::IsNullOrWhiteSpace($env:VULKAN_SDK)) {
+        $searchDirs += (Join-Path $env:VULKAN_SDK 'Bin')
+    }
+    foreach ($entry in @($env:PATH -split ';')) {
+        $candidateDir = ([string]$entry).Trim().Trim([char]34)
+        if ($candidateDir) { $searchDirs += $candidateDir }
+    }
+    $uniqueDirs = @($searchDirs | Where-Object { $_ -and (Test-Path -LiteralPath $_ -PathType Container) } | Select-Object -Unique)
+    foreach ($directory in $uniqueDirs) {
+        $candidate = Join-Path $directory $Name
+        if (Test-Path -LiteralPath $candidate -PathType Leaf) {
+            return [IO.Path]::GetFullPath($candidate)
+        }
+    }
+
+    # Package configs can store DLLs under a versioned bin directory rather
+    # than next to SDL3Config.cmake. Search only the pinned toolchain and the
+    # recompiler build tree, not the entire source checkout.
+    $recursiveRoots = @($toolchainRoot,(Join-Path $script:SourceRoot 'psxrecomp\recompiler\build'))
+    foreach ($root in $recursiveRoots) {
+        if (Test-Path -LiteralPath $root -PathType Container) {
+            $found = Get-ChildItem -LiteralPath $root -Filter $Name -File -Recurse -ErrorAction SilentlyContinue | Select-Object -First 1
+            if ($found) { return $found.FullName }
+        }
+    }
+    return $null
+}
+
+function Complete-RuntimeDependencyClosure([string]$RuntimeRoot, [string[]]$InitialNames) {
+    $pending = New-Object 'System.Collections.Generic.Queue[string]'
+    foreach ($name in $InitialNames) {
+        if (-not [string]::IsNullOrWhiteSpace([string]$name)) { $pending.Enqueue(([string]$name).Trim()) }
+    }
+    $seen = New-Object 'System.Collections.Generic.HashSet[string]' ([StringComparer]::OrdinalIgnoreCase)
+    $staged = New-Object System.Collections.ArrayList
+
+    # TARGET_RUNTIME_DLLS is a useful first pass, but imported system packages
+    # can expose an incomplete target graph. Walk the actual PE import tables
+    # as the authority, then close each non-system DLL's transitive imports.
+    foreach ($name in (Get-PeImportedDllNames (Join-Path $RuntimeRoot 'EsVb.exe'))) {
+        $pending.Enqueue($name)
+    }
+
+    while ($pending.Count -gt 0) {
+        $name = $pending.Dequeue()
+        if ([string]::IsNullOrWhiteSpace($name)) { continue }
+        $name = [IO.Path]::GetFileName($name)
+        if ($name -notmatch '(?i)\.dll$') { Fail "Unsafe PE import name in runtime dependency closure: $name" }
+        if (-not $seen.Add($name)) { continue }
+        if (Test-IsWindowsSystemDll $name) { continue }
+
+        $destination = Join-Path $RuntimeRoot $name
+        if (-not (Test-Path -LiteralPath $destination -PathType Leaf)) {
+            $source = Find-RuntimeDependencySource $name $RuntimeRoot
+            if (-not $source) {
+                Fail "Unresolved non-system runtime import '$name'. The EXE cannot be packaged as a portable product; no installed EXE was replaced."
+            }
+            if (-not (Test-Amd64Pe $source)) {
+                Fail "Runtime dependency '$name' is not an AMD64 PE file: $source"
+            }
+            Copy-Item -LiteralPath $source -Destination $destination
+            Write-Ok "Staged imported runtime dependency: $name"
+        } elseif (-not (Test-Amd64Pe $destination)) {
+            Fail "Staged runtime dependency '$name' is not an AMD64 PE file: $destination"
+        }
+
+        [void]$staged.Add($name)
+        foreach ($dependency in (Get-PeImportedDllNames $destination)) {
+            $pending.Enqueue($dependency)
+        }
+    }
+
+    $result = @($staged | Sort-Object -Unique)
+    $manifest = Join-Path $RuntimeRoot 'runtime-dependencies.txt'
+    if ($result.Count -gt 0) {
+        [IO.File]::WriteAllText($manifest,(($result -join [Environment]::NewLine) + [Environment]::NewLine),[Text.Encoding]::ASCII)
+    } else {
+        [IO.File]::WriteAllText($manifest,'',[Text.Encoding]::ASCII)
+    }
+    Write-Ok ("Verified PE runtime dependency closure: " + $(if ($result.Count -gt 0) { $result -join ', ' } else { 'no non-system imported DLLs (static runtime)' }))
+    return $result
+}
+
+function Disable-PortableVulkanOffer([string]$ConfigPath) {
+    if (-not (Test-Path -LiteralPath $ConfigPath -PathType Leaf)) { Fail "Cannot disable the unvalidated Vulkan option; game config is missing: $ConfigPath" }
     $content = [IO.File]::ReadAllText($ConfigPath)
-    $newline = if ($content.Contains("`r`n")) { "`r`n" } else { "`n" }
+    $newline = [Environment]::NewLine
     $header = [regex]::Match($content,'(?im)^\[video\][ \t]*(?:#.*)?$')
     if (-not $header.Success) {
-        if (-not $content.EndsWith("`n") -and -not $content.EndsWith("`r")) { $content += $newline }
-        $content += $newline + '[video]' + $newline + 'offer_vulkan = true' + $newline
+        if (-not $content.EndsWith([string][char]10) -and -not $content.EndsWith([string][char]13)) { $content += $newline }
+        $content += $newline + '[video]' + $newline + 'offer_vulkan = false' + $newline
     } else {
         $offset = $header.Index + $header.Length
         $tail = $content.Substring($offset)
@@ -676,16 +805,16 @@ function Enable-PortableVulkanOffer([string]$ConfigPath) {
         if ($keys.Count -gt 1) { Fail "Multiple [video].offer_vulkan keys found in $ConfigPath; refusing ambiguous config rewrite." }
         if ($keys.Count -eq 1) {
             $section = [regex]::Replace($section,'(?im)^(?<prefix>[ \t]*offer_vulkan[ \t]*=[ \t]*)[^#\r\n]*(?<comment>[ \t]*(?:#.*)?)$',{
-                param($m) $m.Groups['prefix'].Value + 'true' + $m.Groups['comment'].Value
+                param($m) $m.Groups['prefix'].Value + 'false' + $m.Groups['comment'].Value
             },1)
         } else {
-            if (-not $section.EndsWith("`n") -and -not $section.EndsWith("`r")) { $section += $newline }
-            $section += 'offer_vulkan = true' + $newline
+            if (-not $section.EndsWith([string][char]10) -and -not $section.EndsWith([string][char]13)) { $section += $newline }
+            $section += 'offer_vulkan = false' + $newline
         }
         $content = $content.Substring(0,$offset) + $section + $tail.Substring($length)
     }
     [IO.File]::WriteAllText($ConfigPath,$content,[Text.UTF8Encoding]::new($false))
-    Write-Ok 'Vulkan option exposed in game.toml; existing renderer selection and other settings preserved'
+    Write-Ok 'Vulkan option hidden pending real GPU/window validation; saved renderer choices are preserved and fall back to OpenGL in this build.'
 }
 
 function Ensure-FmvHdLayout {
@@ -714,40 +843,45 @@ function Ensure-FmvHdLayout {
     Write-Ok "FMV layout ready: $root\liste.txt + $($ids.Count) subfolders"
 }
 
-function Verify-VulkanBuild([string]$BuildRoot) {
+function Verify-OpenGLRecoveryBuild([string]$BuildRoot) {
     $cache = Join-Path $BuildRoot 'CMakeCache.txt'
-    if (-not (Test-Path -LiteralPath $cache -PathType Leaf)) { Fail "Vulkan verification cannot find CMake cache: $cache" }
-    $enabled = Select-String -LiteralPath $cache -Pattern '^PSX_ENABLE_VULKAN:BOOL=ON$' | Select-Object -First 1
-    if (-not $enabled) { Fail 'CMake cache does not have PSX_ENABLE_VULKAN=ON; refusing to report a Vulkan-capable build.' }
-    $headers = @(Get-ChildItem -LiteralPath $BuildRoot -Filter 'vk_shaders_spv.h' -File -Recurse -ErrorAction SilentlyContinue)
-    if ($headers.Count -ne 1 -or $headers[0].Length -le 0) { Fail "Vulkan SPIR-V embedding did not produce exactly one non-empty vk_shaders_spv.h under $BuildRoot." }
-    Write-Ok "Vulkan backend verified: PSX_ENABLE_VULKAN=ON and embedded SPIR-V generated ($($headers[0].FullName))"
+    if (-not (Test-Path -LiteralPath $cache -PathType Leaf)) { Fail "Graphics verification cannot find CMake cache: $cache" }
+    $disabled = Select-String -LiteralPath $cache -Pattern '^PSX_ENABLE_VULKAN:BOOL=OFF$' | Select-Object -First 1
+    if (-not $disabled) { Fail 'CMake cache does not have PSX_ENABLE_VULKAN=OFF; refusing to install this recovery build.' }
+    Write-Ok 'OpenGL recovery build verified; Vulkan code path and SDL_WINDOW_VULKAN are disabled.'
 }
 
 function Test-PortableExeStartup([string]$Executable, [string]$WorkingDirectory) {
     if (-not (Test-Path -LiteralPath $Executable -PathType Leaf)) {
         Fail "Portable EXE startup test cannot find the executable: $Executable"
     }
+    $savedPath = $env:PATH
     Push-Location -LiteralPath $WorkingDirectory
     try {
-        # The pinned runtime's --help path exits before SDL/window creation. It
-        # still forces Windows to load every imported DLL, catching an EXE that
-        # linked successfully but cannot start from a portable folder.
+        # Only the package folder and Windows system directories are visible.
+        # This prevents the build toolchain / Vulkan SDK / developer PATH from
+        # hiding a missing DLL in the portable package.
+        $env:PATH = @(
+            $WorkingDirectory,
+            (Join-Path $env:SystemRoot 'System32'),
+            $env:SystemRoot
+        ) -join ';'
         $result = Invoke-NativeCommand -FilePath $Executable -Arguments @('--help','--headless') -Quiet
     }
     finally {
+        $env:PATH = $savedPath
         Pop-Location
     }
-    $output = @($result.Output) -join "`n"
+    $output = [string]::Join([Environment]::NewLine,@($result.Output))
     if ($result.ExitCode -ne 0) {
-        Fail "Portable EsVb.exe failed its Windows load/startup smoke test (exit $($result.ExitCode)). The previous installed EXE has not been replaced. Output: $output"
+        Fail "Portable EsVb.exe failed its isolated Windows loader/startup smoke test (exit $($result.ExitCode)). The previous installed EXE has not been replaced. Output: $output"
     }
     foreach ($flag in @('--disc','--renderer','--help')) {
         if (-not $output.Contains($flag)) {
             Fail "Portable EsVb.exe started but --help output is incomplete (missing $flag). Output: $output"
         }
     }
-    Write-Ok 'Portable EsVb.exe startup smoke test passed (--help --headless; Windows loaded the EXE and its DLL dependencies).'
+    Write-Ok 'Portable EsVb.exe passed an isolated Windows loader test with no toolchain/SDK PATH entries.'
 }
 
 function Install-BuiltProduct([string]$BuildRoot) {
@@ -792,11 +926,7 @@ function Install-BuiltProduct([string]$BuildRoot) {
             Fail "Runtime DLL is empty: $dll"
         }
     }
-    if ($runtimeDllNames.Count -gt 0) {
-        Write-Ok ("Runtime DLL dependencies staged: " + ($runtimeDllNames -join ', '))
-    } else {
-        Write-Ok 'Runtime dependency manifest is empty; this build has no imported runtime DLLs (static linkage).'
-    }
+    $runtimeDllNames = @(Complete-RuntimeDependencyClosure -RuntimeRoot $runtimeRoot -InitialNames $runtimeDllNames)
 
     # Test the exact EXE + DLL set that will be installed in an isolated folder.
     # --help exits before touching saves, Mods, FMV assets or BIOS.
@@ -888,7 +1018,7 @@ function Install-BuiltProduct([string]$BuildRoot) {
     } else {
         Write-Ok 'Preserved the existing portable game.toml and its user settings'
     }
-    Enable-PortableVulkanOffer $packageConfig
+    Disable-PortableVulkanOffer $packageConfig
     Ensure-FmvHdLayout
     foreach ($folder in @('assets','bios','overlay_toolchain','licenses')) {
         $from = Join-Path $BuildRoot $folder
@@ -910,7 +1040,8 @@ function Install-BuiltProduct([string]$BuildRoot) {
         'Generated main game C: dispatcher + 37 shards',
         "Static overlay dispatcher: generated/overlays/overlays_static.c",
         "Executable SHA-256: $builtHash",
-        "Runtime DLL dependencies: $(if ($runtimeDllNames.Count -gt 0) { $runtimeDllNames -join ', ' } else { 'none (static linkage)' })",
+        'Graphics backend: OpenGL recovery build (Vulkan disabled pending verified GPU/window tests)',
+        "Runtime DLL dependencies: $(if ($runtimeDllNames.Count -gt 0) { $runtimeDllNames -join ', ' } else { 'none (static runtime)' })",
         "Backup executable: $(if ($backupExe) { Split-Path -Leaf $backupExe } else { 'none (first install)' })",
         "CUE used: $(Split-Path -Leaf $script:DiscPath)",
         "Build CUE normalized under source checkout: $(Split-Path -Leaf $script:BuildDiscPath)",
@@ -973,7 +1104,7 @@ try {
     Generate-OverlayC
 
     Ensure-TccOverlayArchive
-    $vulkanOption = Get-VulkanCMakeOption
+    $graphicsOption = Get-GraphicsCMakeOption
 
     Write-Step 'Configure/reuse the CMake cache and build full Windows EsVb'
     $buildRoot = Join-Path $script:SourceRoot 'build-indexless-win64'
@@ -997,9 +1128,9 @@ try {
     Invoke-Python @($cli,'rebuild','--config',(Join-Path $script:SourceRoot 'game.toml'),
         '--project-root',$script:SourceRoot,'--build-dir',$buildRoot,'--target','esvb-stage-runtime-dependencies',
         '--exe-basename','EsVb',('--disc=' + $script:BuildDiscPath),'--no-pgo',
-        ('--cmake-extra=' + $vulkanOption)) 'Fresh/full Windows product build'
+        ('--cmake-extra=' + $graphicsOption)) 'Fresh/full Windows product build'
 
-    Verify-VulkanBuild $buildRoot
+    Verify-OpenGLRecoveryBuild $buildRoot
     Install-BuiltProduct $buildRoot
     if ($script:BuildDiscRoot -and (Test-Path -LiteralPath $script:BuildDiscRoot -PathType Container)) {
         Remove-Item -LiteralPath $script:BuildDiscRoot -Recurse -Force
