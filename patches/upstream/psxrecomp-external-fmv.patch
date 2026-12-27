@@ -158,15 +158,15 @@ diff --git a/runtime/src/gpu_fmv_hd.c b/runtime/src/gpu_fmv_hd.c
 +    return 1;
 +}
 +
-+/* The game positions the CD reader one sector before the first A/V extent.
-+ * The following sector is the first XA/STR payload sector used for frame
-+ * numbering and audio mapping. Keep these two LBAs distinct. */
++/* The guest may SetLoc the first A/V sector directly or one sector before
++ * it (a CD pre-roll seen in some paths). Both normalize to the same
++ * built-in STELLA stream start. */
 +int gpu_fmv_hd_get_stella_stream_start_from_setloc(int32_t setloc_lba,
 +                                                   int32_t *source_start_lba) {
 +    static const int32_t starts[] = { 55409, 69209, 83009 };
 +    if (!source_start_lba) return 0;
 +    for (size_t i = 0; i < sizeof(starts) / sizeof(starts[0]); ++i) {
-+        if (setloc_lba == starts[i] - 1) {
++        if (setloc_lba == starts[i] || setloc_lba == starts[i] - 1) {
 +            *source_start_lba = starts[i];
 +            return 1;
 +        }
@@ -828,7 +828,7 @@ diff --git a/runtime/src/gpu_fmv_hd.c b/runtime/src/gpu_fmv_hd.c
 diff --git a/runtime/tests/test_gpu_fmv_hd.cpp b/runtime/tests/test_gpu_fmv_hd.cpp
 --- a/runtime/tests/test_gpu_fmv_hd.cpp
 +++ b/runtime/tests/test_gpu_fmv_hd.cpp
-@@ -26,9 +26,113 @@
+@@ -26,9 +26,122 @@
  }
  static void check(bool ok,const char *why) {
      if(!ok){std::cerr<<why<<'\n';++failures;}
@@ -898,6 +898,15 @@ diff --git a/runtime/tests/test_gpu_fmv_hd.cpp b/runtime/tests/test_gpu_fmv_hd.c
 +    check(gpu_fmv_hd_get_stella_stream_start_from_setloc(83008, &source_start_from_setloc) &&
 +          source_start_from_setloc == 83009,
 +          "endgame SetLoc pre-roll maps to the endgame STELLA A/V sector");
++    check(gpu_fmv_hd_get_stella_stream_start_from_setloc(55409, &source_start_from_setloc) &&
++          source_start_from_setloc == 55409,
++          "first SetLoc at the first A/V sector maps directly to that stream");
++    check(gpu_fmv_hd_get_stella_stream_start_from_setloc(69209, &source_start_from_setloc) &&
++          source_start_from_setloc == 69209,
++          "second SetLoc at the first A/V sector maps directly to that stream");
++    check(gpu_fmv_hd_get_stella_stream_start_from_setloc(83009, &source_start_from_setloc) &&
++          source_start_from_setloc == 83009,
++          "endgame SetLoc at the first A/V sector maps directly to that stream");
 +    check(!gpu_fmv_hd_get_stella_stream_start_from_setloc(55407, &source_start_from_setloc),
 +          "unrelated SetLoc does not match a built-in STELLA stream");
 +    check(gpu_fmv_hd_get_stella_source_frame(55409, 55409, 55418, &source_frame) &&
@@ -1308,7 +1317,7 @@ diff --git a/runtime/tests/test_gpu_fmv_hd.cpp b/runtime/tests/test_gpu_fmv_hd.c
 +    FmvHdCaptureSource source{};
 +    source.epoch = 77;
 +    source.stream_generation = 0x5a5au;
-+    source.stream_lba = 55408;
++    source.stream_lba = 55409;
 +    source.delivered_lba = 55418;
 +    source.first_lba = 55409;
 +    source.last_lba = 55417;
@@ -1316,7 +1325,7 @@ diff --git a/runtime/tests/test_gpu_fmv_hd.cpp b/runtime/tests/test_gpu_fmv_hd.c
 +    source.consumed_halfwords = 256u;
 +    source.source_valid = 1u;
 +    gpu_fmv_hd_capture_native_frame(native_pixels, 64, 64, &source);
-+    timeline = {1000, 1, 77, 0x5a5au, 55408, 55418, 9001u};
++    timeline = {1000, 1, 77, 0x5a5au, 55409, 55418, 9001u};
 +    bool no_index_first = false;
 +    for (int i = 0; i < 200 && !no_index_first; ++i) {
 +        no_index_first = lookup() && output.rgba[0] == 0u;
@@ -1324,12 +1333,12 @@ diff --git a/runtime/tests/test_gpu_fmv_hd.cpp b/runtime/tests/test_gpu_fmv_hd.c
 +    }
 +    check(no_index_first,
 +          "native MDEC source LBA selects external MP4 frame zero without index.bin");
-+    source.stream_lba = 69208;
++    source.stream_lba = 69209;
 +    gpu_fmv_hd_capture_native_frame(native_pixels, 64, 64, &source);
 +    gpu_fmv_hd_reset_tracking();
 +    check(!lookup(),
 +          "cross-SetLoc MDEC provenance cannot select the 55409 MP4 pack");
-+    source.stream_lba = 55408;
++    source.stream_lba = 55409;
 +    source.delivered_lba = 55428;
 +    source.first_lba = 55419;
 +    source.last_lba = 55427;
@@ -1347,7 +1356,7 @@ diff --git a/runtime/tests/test_gpu_fmv_hd.cpp b/runtime/tests/test_gpu_fmv_hd.c
 +    check(no_index_second,
 +          "next native MDEC LBA selects external MP4 frame one without index.bin");
 +
-+    source.stream_lba = 69208;
++    source.stream_lba = 69209;
 +    source.delivered_lba = 69218;
 +    source.first_lba = 69209;
 +    source.last_lba = 69217;
@@ -1355,7 +1364,7 @@ diff --git a/runtime/tests/test_gpu_fmv_hd.cpp b/runtime/tests/test_gpu_fmv_hd.c
 +    gpu_fmv_hd_capture_native_frame(native_pixels, 64, 64, &source);
 +    timeline.cycle += 1000u;
 +    timeline.frame++;
-+    timeline.stream_lba = 69208;
++    timeline.stream_lba = 69209;
 +    timeline.delivered_lba = 69218;
 +    timeline.decode_serial = 9003u;
 +    bool no_index_second_stream = false;
@@ -1366,7 +1375,7 @@ diff --git a/runtime/tests/test_gpu_fmv_hd.cpp b/runtime/tests/test_gpu_fmv_hd.c
 +    check(no_index_second_stream,
 +          "second SetLoc selects the first frame from the 69209 MP4 pack without index.bin");
 +
-+    source.stream_lba = 83008;
++    source.stream_lba = 83009;
 +    source.delivered_lba = 88848;
 +    source.first_lba = 88839;
 +    source.last_lba = 88847;
@@ -1374,7 +1383,7 @@ diff --git a/runtime/tests/test_gpu_fmv_hd.cpp b/runtime/tests/test_gpu_fmv_hd.c
 +    gpu_fmv_hd_capture_native_frame(native_pixels, 64, 64, &source);
 +    timeline.cycle += 1000u;
 +    timeline.frame++;
-+    timeline.stream_lba = 83008;
++    timeline.stream_lba = 83009;
 +    timeline.delivered_lba = 88848;
 +    timeline.decode_serial = 9004u;
 +    bool no_index_endgame_last = false;
@@ -1587,7 +1596,7 @@ diff --git a/runtime/src/mdec.c b/runtime/src/mdec.c
  static int ensure_output_capacity(uint32_t bytes) {
      if (bytes <= mdec.output_cap) return 1;
      uint32_t new_cap = mdec.output_cap ? mdec.output_cap : 4096u;
-@@ -658,8 +704,47 @@
+@@ -658,8 +704,55 @@
   * this per display-frame to tell "MDEC is actively producing frames" (FMV)
   * from idle. */
  static volatile uint32_t g_mdec_decode_count = 0;
@@ -1607,11 +1616,19 @@ diff --git a/runtime/src/mdec.c b/runtime/src/mdec.c
 +    s_mdec_last_color_source.consumed_halfwords = consumed_halfwords;
 +    s_mdec_last_color_source.valid = 0;
 +
++    /* STELLA frames are 304x208: exactly 19x13 = 247 macroblocks. The
++     * guest stream may append FE00 alignment halfwords after the final
++     * block. decode_rle_block consumes that tail and reports MDEC_STOP_CR,
++     * even though the entire input and all 247 blocks were decoded. */
++    const int complete_input =
++        mdec.decode_input_pos == mdec.decode_input_end &&
++        (mdec.decode_stop_reason == MDEC_STOP_INPUT_END ||
++         (mdec.decode_stop_reason == MDEC_STOP_CR &&
++          mdec.decode_macroblocks == 247u));
 +    if (s_mdec_input_source_failed || !s_mdec_input_source ||
 +        consumed_halfwords == 0u ||
 +        consumed_halfwords > s_mdec_input_source_cap ||
-+        mdec.decode_stop_reason != MDEC_STOP_INPUT_END ||
-+        mdec.decode_macroblocks == 0u)
++        !complete_input || mdec.decode_macroblocks == 0u)
 +        return;
 +
 +    const MDECInputSourceTag *first = &s_mdec_input_source[0];
@@ -1880,7 +1897,7 @@ diff --git a/runtime/src/main.cpp b/runtime/src/main.cpp
 diff --git a/runtime/tests/test_mdec_mono_packing.c b/runtime/tests/test_mdec_mono_packing.c
 --- a/runtime/tests/test_mdec_mono_packing.c
 +++ b/runtime/tests/test_mdec_mono_packing.c
-@@ -21,8 +21,51 @@
+@@ -21,8 +21,72 @@
      return state.output_size == expected;
  }
  
@@ -1926,19 +1943,41 @@ diff --git a/runtime/tests/test_mdec_mono_packing.c b/runtime/tests/test_mdec_mo
 +          "decreasing source LBA rejects colour provenance");
 +}
 +
++static void test_color_source_terminal_alignment(void) {
++    MDECInputSourceTag tag = { 55409, 0x1122334455667788ull, 1u };
++    MDECDecodeSourceRange result = { -1, -1, 0, 0, 0 };
++    MDECDebugState debug = {};
++    mdec_write(MDEC_STATUS, 0xE0000000u);
++    mdec_write(MDEC_DATA, 0x300005CBu); /* 1,483 DMA words = 2,966 halfwords */
++    for (unsigned i = 0; i < 1482u; ++i)
++        mdec_dma_write_word_with_source(0xFE000000u, &tag);
++    mdec_dma_write_word_with_source(0xFE00FE00u, &tag); /* trailing FE00 alignment */
++    (void)mdec_get_last_color_decode_source(&result);
++    mdec_debug_get_state(&debug);
++    CHECK(debug.decode_macroblocks == 247u &&
++          debug.decode_input_pos == debug.decode_input_end &&
++          debug.decode_stop_reason == 2u,
++          "STELLA frame decodes all 247 macroblocks before terminal FE00 padding");
++    CHECK(result.valid && result.first_lba == 55409 && result.last_lba == 55409 &&
++          result.stream_generation == 0x1122334455667788ull &&
++          result.consumed_halfwords == 2966u,
++          "terminal FE00 padding preserves complete STELLA frame provenance");
++}
++
  int main(void) {
      mdec_init();
 +    const uint32_t color_serial_before = mdec_get_color_decode_count();
      for (unsigned depth = 0; depth < 2; ++depth) {
          for (unsigned sign = 0; sign < 2; ++sign) {
              for (unsigned padding = 0; padding < 2; ++padding) {
-@@ -73,8 +116,14 @@
+@@ -73,8 +116,15 @@
          }
      }
      CHECK((levels & 0x8101u) == 0x8101u, "DC sweep covers low, mid and high output");
 +    CHECK(mdec_get_color_decode_count() == color_serial_before,
 +          "4/8-bit luma-only decodes do not advance the colour video serial");
 +    test_color_source_provenance();
++    test_color_source_terminal_alignment();
      /* Preserve the existing 24-bit output/BUSY boundary control. */
 +    const uint32_t color_serial_before_control = mdec_get_color_decode_count();
      int control = mdec_busy_drain_control();
