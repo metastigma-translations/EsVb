@@ -14,6 +14,7 @@ on:
       - tools/port/tests/test_apply_overlay_validation_patch.py
       - tools/port/tests/test_apply_external_fmv_patch.py
       - tools/port/tests/test_apply_external_fmv_vulkan_patch.py
+      - tools/windows-build-helper/ESVB_BUILD_HELPER.ps1
       - patches/upstream/psxrecomp-overlay-validation-fix.patch.gz.b64
       - patches/upstream/psxrecomp-external-fmv.patch
       - patches/upstream/psxrecomp-external-fmv-vulkan.patch
@@ -31,6 +32,7 @@ on:
       - tools/port/tests/test_apply_overlay_validation_patch.py
       - tools/port/tests/test_apply_external_fmv_patch.py
       - tools/port/tests/test_apply_external_fmv_vulkan_patch.py
+      - tools/windows-build-helper/ESVB_BUILD_HELPER.ps1
       - patches/upstream/psxrecomp-overlay-validation-fix.patch.gz.b64
       - patches/upstream/psxrecomp-external-fmv.patch
       - patches/upstream/psxrecomp-external-fmv-vulkan.patch
