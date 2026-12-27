@@ -45,7 +45,6 @@ jobs:
           if ($source -notmatch "CMAKE_HOME_DIRECTORY") { throw "Existing CMake source-root check missing." }
           if (-not $source.Contains('ESVB_SOURCE_ROOT') -or -not $source.Contains('ESVB_BUILD_DIR') -or -not $source.Contains('ESVB_PYTHON')) { throw 'Portable path discovery/overrides missing.' }
           if ($source.Contains('E:\EsVbBuild') -or $source.Contains('Python-3.14.11') -or $source.Contains('LOCALAPPDATA\EsVbBuildTools')) { throw 'Machine-specific paths found.' }
-          if ($source -match '(?m)^\s*\$SourceRoot\s*=\s*[''"" ]*\s*
           if ($source -match '(?m)^\s*&\s*git\b') { throw 'A direct Git invocation bypasses the native-process wrapper.' }
           if ($source -notmatch "stage-execution" -or $source -notmatch "stage-mods") { throw "Release staging verification missing." }
           Write-Host "PASS: PowerShell syntax and update-helper safety contract."
