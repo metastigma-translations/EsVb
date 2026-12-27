@@ -318,3 +318,11 @@ With `PSX_FMV_HD_TRACE=1`, the runtime now logs successful registration at `0x80
 - propagated a validated range, including the STR header, DMA count halfword, LBA and generation.
 
 This distinguishes "registered but never invoked" from a guest callback that runs and cannot validate the source. It is intentionally bounded to avoid flooding the user's runtime log.
+
+## TRACE_FMV_PLAYBACK.bat CMD parser fix (2026-12-27)
+
+The previous BAT printed `Epica_Stella_(Japan).cue` inside a parenthesized `IF` block. CMD treated the unquoted closing parenthesis in the `echo` text as the end of that block, then stopped at `.cue.` with `Непредвиденное появление: .cue.`.
+
+The corrected BAT removes that prompt and defaults directly to `%~dp0Epica_Stella_(Japan).cue`, i.e. the CUE beside the BAT and `EsVb.exe`. An explicit first command-line argument remains available as an override. The script uses labels rather than parenthesized error blocks, checks the adjacent executable, retains CRLF line endings, and writes the trace to `fmv_hd\\fmv_runtime_trace.log`.
+
+Fix commit: `39b9b07`.
