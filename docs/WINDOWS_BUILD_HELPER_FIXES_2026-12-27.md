@@ -127,3 +127,38 @@ The four-file replacement package keeps the two BAT files and `extract_iso_file.
 
 
 Recovery profile detail: the TOML normalizer also forces `renderer = "opengl"` (along with `offer_vulkan = false`), so the already-installed Vulkan-enabled executable is steered away from Vulkan for the immediate recovery attempt. The original configuration is backed up before repair.
+
+
+## 2026-12-27 — repeat-CMake FMV migration before Controller Input
+
+The user's next Windows configure passed the Overlay guard but stopped in
+`ApplyExternalFMVPatch.cmake`. The external-FMV patcher reported all 31 FMV
+targets as locally modified. This is the next guard in the same patch-stack
+migration, not a CMake compiler failure.
+
+Source inspection identified a layer-order mismatch: the previous FMV patch
+recognizer required the complete Controller Input marker set, even though
+`ApplyControllerInputPatch.cmake` runs only after the external-FMV CMake hook.
+The FMV main-runtime hunk was therefore not accepted in the valid pre-controller
+state, and the exact previous-patch upgrade was never reached.
+
+The feature branch now:
+- verifies the previous FMV `main.cpp` hunk with
+  `git apply --reverse --check` before Controller Input is present;
+- accepts the post-controller state only when the FMV entry points and the
+  complete known Controller Input marker set are present;
+- recognizes an already-installed current indexless FMV layer before
+  Controller Input, while continuing exact reverse-checks for every
+  non-semantic patch section;
+- keeps the existing exact previous-patch SHA, four-file changed-section
+  allow-list, rollback, CoSim hook and XA test-target checks;
+- adds a CI migration scenario that starts from the pinned PSXRecomp revision,
+  applies Overlay plus the archived previous FMV patch, upgrades it before the
+  Controller layer, repeats the configure checks, then applies Controller.
+
+**Current validation boundary:** source changes are committed to
+`feature/external-fmv-mp4`; GitHub Actions has not yet returned a run for the
+latest HEAD. The user's Windows configure has not yet been rerun with this
+specific FMV-patcher correction. Do not clear the PSXRecomp checkout or build
+cache. No local reset, clean, submodule update, CMake-cache deletion, or game
+input modification is part of this repair.
