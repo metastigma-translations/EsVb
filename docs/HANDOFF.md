@@ -12395,3 +12395,38 @@ the exact post-FMV + post-Controller main.cpp state; add an integration test
 for apply/reverse and rerun the patch sequence twice. Do not reset/clean the
 PSXRecomp checkout or delete CMake/Ninja caches. Full Windows configure and
 EXE build remain unverified.
+
+
+## 2026-12-28 — Vulkan-FMV patch blocker closed at patch-stack level
+
+The user's Windows log had passed both Overlay and external FMV + Controller
+recognition and then failed in the Vulkan layer. The cause was confirmed on
+PSXRecomp pin `b55dd44151ba76cc5c2d8ba8ee32cec34e527300`: the Vulkan patch used
+stale file coordinates, and its shutdown hunk did not include the existing
+pinned `if (!s_dev) return;` / `p_vkDeviceWaitIdle(s_dev)` sequence.
+
+The Vulkan patch was rebased to the pin and to the exact post-FMV +
+post-Controller `main.cpp` state. The shutdown hunk now releases FMV state
+safely before the no-device return. The patch digest and a pinned-source
+integration test were updated.
+
+**Verified checkpoint:** feature head at CI run
+[52184513538](https://github.com/metastigma-translations/EsVb/actions/runs/52184513538)
+completed **SUCCESS**:
+- Linux 80 tests passed, including the integration test applying Vulkan after
+  the exact FMV and Controller layers.
+- Linux applied the complete Overlay → FMV → Controller → Vulkan CMake patch
+  order, repeated the same order, saw all layers recognized as already applied,
+  and passed `git diff --check`.
+- Windows 68 tests passed; the integration test was skipped because the
+  lightweight Windows job does not initialize recursive PSXRecomp submodules.
+  The complete PowerShell build helper parser passed.
+
+Patch-stack blocker is closed. **Do not call the full EsVb product build fixed
+yet.** No full Windows CMake configure, C++ compile/link, EXE packaging, or
+in-game Vulkan FMV playback was performed by this CI run.
+
+Next: update source through the ordinary build helper and repeat the user's
+normal Windows configure/build. Preserve the existing PSXRecomp working tree,
+CMake/Ninja cache, generated game C, and original CUE/BIN. No reset/clean or
+cache deletion is required.
