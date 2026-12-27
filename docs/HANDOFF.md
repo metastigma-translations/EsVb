@@ -12369,3 +12369,29 @@ Two regression tests cover mixed old/current classification and selective replac
 ### Follow-up — retain generic patch-layer semantics
 
 A final review limited the new selective-section check to calls that explicitly provide `replace_paths`. The helper's prior full-layer mode intentionally replays unchanged sections and must continue to do so. A third regression test now covers that compatibility path. The current patch test module has 39 test methods (plus seven Vulkan FMV tests in the paired module); 46 is the expected combined test count after the next run, not a result already observed. The new tests remain unexecuted pending CI or the user's next Windows helper run.
+
+
+## 2026-12-28 — next blocker after FMV migration: Vulkan-FMV patch baseline
+
+Latest user Windows configure confirms the previous external-FMV migration
+issue is cleared: the patcher reports
+`already applied (controller patch layered)`. Configure stops at
+`ApplyExternalFMVVulkanPatch.cmake` before compilation.
+
+Confirmed cause on PSXRecomp pin
+`b55dd44151ba76cc5c2d8ba8ee32cec34e527300`:
+- Vulkan renderer include hunk is incorrectly addressed at file line 1, but
+  the pinned file's introductory comment places the includes from line 20.
+- The shutdown hunk does not account for the pinned implementation's existing
+  `if (!s_dev) return;` and `p_vkDeviceWaitIdle(s_dev);` lines.
+- The `main.cpp` hunk uses the old unlayered line coordinate; FMV + Controller
+  insert 47 net lines before its context.
+
+Technical note:
+`docs/EXTERNAL_FMV_VULKAN_PATCH_BASELINE_2026-12-28.md`.
+
+**Next action:** rebase all Vulkan patch hunks against the pinned source and
+the exact post-FMV + post-Controller main.cpp state; add an integration test
+for apply/reverse and rerun the patch sequence twice. Do not reset/clean the
+PSXRecomp checkout or delete CMake/Ninja caches. Full Windows configure and
+EXE build remain unverified.
