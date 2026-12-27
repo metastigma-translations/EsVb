@@ -10,7 +10,7 @@ HELPER = ROOT / "tools" / "windows-build-helper" / "ESVB_BUILD_HELPER.ps1"
 class WindowsBuildBootstrapTests(unittest.TestCase):
     def test_build_bat_calls_source_checkout_helper_directly(self):
         source = BAT.read_text(encoding="utf-8")
-        self.assertIn(r"%~dp0..\\EsVb-indexless-build-src\\tools\\windows-build-helper\\ESVB_BUILD_HELPER.ps1", source)
+        self.assertIn(r"%~dp0..\EsVb-indexless-build-src\tools\windows-build-helper\ESVB_BUILD_HELPER.ps1", source)
         self.assertIn('if not exist "%SOURCE_HELPER%" goto source_missing', source)
         self.assertIn('-File "%SOURCE_HELPER%" -Mode Build', source)
         self.assertIn('Run 01_DOWNLOAD_ESVB_SOURCE_AND_TOOLS.bat first.', source)
