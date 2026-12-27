@@ -1,7 +1,7 @@
 # Active handoff — 2026-12-28: production Vulkan patcher stdin fix in code; validation pending
 
 Current work remains on `feature/external-fmv-mp4`. Latest code commits:
-- Production fix: `629???` — use the actual commit recorded by the branch history below; do not treat source inspection as runtime verification.
+- Production fix: `cb8f2c0aa44a834de7e74eff80ab8f4756a0b17e`.
 - Regression fixture: `ae2e8a255eed5ad42f9ed17bd3fb4662f4edef1b`.
 - Detailed failure evidence: `31af658c5fc9d2d104c904a9a351a758c11b110d`.
 
