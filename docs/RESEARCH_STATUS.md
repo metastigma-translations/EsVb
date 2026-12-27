@@ -8313,3 +8313,39 @@ Technical note:
 
 **Validation boundary:** finding recorded; helper reorder, Windows rerun, CI,
 and full Windows EsVb product build are pending.
+
+
+## 2026-12-28 — Windows patch-test CMake bootstrap ordering fixed
+
+The user's next helper run had one failure among 75 tests:
+`test_patch_applies_to_pinned_runtime_after_fmv_and_controller_layers`
+could not find `cmake` on PATH. The test correctly requires real CMake to run
+the Controller layer; the helper had executed it before activating its
+portable toolchain.
+
+The helper now separates `Ensure-PortableToolchain` from emitter compilation.
+It runs `ensure-toolchain`, resolves the actual CMake bin directory from the
+project `toolchain/.psxrecomp-bin` stamp (with a local `latest/bin` fallback),
+verifies `cmake.exe`, and prepends the directory to the process PATH. The
+pinned-source patch regression suite runs after that setup and before
+`Ensure-PsxRecompEmitters`, generated game-C work, or the final product
+configure. The Controller-layer integration test remains mandatory when the
+recursive PSXRecomp submodule is present.
+
+A new `test_windows_build_bootstrap` regression protects the ordering and
+stamp lookup. It is included in the Windows BAT's local test suite and in both
+CI platforms.
+
+**Verified CI:** Actions run
+[52185466113](https://github.com/metastigma-translations/EsVb/actions/runs/52185466113)
+on code commit `671419feb3156a98b92f82436c34490e640c6fae` completed
+**SUCCESS**. Linux: 81 tests passed; the exact Overlay → FMV → Controller →
+Vulkan CMake patch sequence applied and repeated idempotently; final
+`git diff --check` passed. Windows: 74 tests passed, one submodule-dependent
+fixture skipped in its lightweight checkout, and the complete PowerShell
+helper parser passed.
+
+This closes the **test/bootstrap-ordering defect** at source and CI level.
+It does not confirm the user's local Windows toolchain lookup, full Windows
+EsVb configure/compile/link, EXE install, or in-game Vulkan FMV playback.
+Those remain separate acceptance checks.
