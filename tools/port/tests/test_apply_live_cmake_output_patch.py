@@ -13,52 +13,83 @@ MODULE = importlib.util.module_from_spec(SPEC)
 SPEC.loader.exec_module(MODULE)
 
 
-class LiveCmakeOutputPatchTests(unittest.TestCase):
-    def test_patch_streams_both_configure_and_build_output(self):
-        sample = (
-            "# synthetic pinned CLI\n"
-            + MODULE.ORIGINAL_CONFIGURE
-            + "\n\n"
-            + MODULE.ORIGINAL_BUILD
-            + "\n"
-        )
-        patched, changed = MODULE.patch_source_text(sample)
-        self.assertTrue(changed)
-        self.assertEqual(patched.count("subprocess.Popen("), 2)
-        self.assertNotIn("capture_output=True", patched)
-        self.assertEqual(patched.count("stderr=subprocess.STDOUT"), 2)
-        self.assertEqual(patched.count("for raw in proc.stdout:"), 2)
-        self.assertEqual(patched.count("progress.log(line)"), 2)
-        self.assertIn('combined = "\\n".join(output_lines)', patched)
-        self.assertIn('"still dirty after" in combined', patched)
+SAMPLE_SOURCE = (
+    MODULE.ROOT_LINE + "\n"
+    + "EXIT_OK = 0\n\n"
+    + MODULE.ORIGINAL_EMITTER_CONFIGURE + "\n\n"
+    + MODULE.ORIGINAL_EMITTER_BUILD + "\n\n"
+    + MODULE.ORIGINAL_RUNTIME_CONFIGURE + "\n\n"
+    + MODULE.ORIGINAL_RUNTIME_BUILD + "\n"
+)
 
-    def test_patch_is_idempotent(self):
-        sample = MODULE.ORIGINAL_CONFIGURE + "\n" + MODULE.ORIGINAL_BUILD
-        patched, changed = MODULE.patch_source_text(sample)
+
+class LiveCmakeOutputPatchTests(unittest.TestCase):
+    def test_all_four_cmake_steps_use_one_live_streaming_runner(self):
+        patched, changed = MODULE.transform_source(
+            SAMPLE_SOURCE, Path("C:/portable/EsVb/psxrecomp")
+        )
         self.assertTrue(changed)
-        patched_again, changed_again = MODULE.patch_source_text(patched)
+        self.assertEqual(patched.count("def _run_streamed_process("), 1)
+        self.assertEqual(patched.count("subprocess.Popen("), 1)
+        self.assertEqual(patched.count("_run_streamed_process("), 5)
+        self.assertNotIn("proc = subprocess.run(", patched)
+        self.assertEqual(patched.count("stderr=subprocess.STDOUT"), 1)
+        self.assertEqual(patched.count("progress.log(line)"), 1)
+        self.assertIn("output_lines: list[str] = []", patched)
+        self.assertIn('combined = "\\\\n".join(output_lines)', patched)
+        self.assertIn('"still dirty after" in combined', patched)
+        self.assertIn("ROOT = Path('C:/portable/EsVb/psxrecomp')", patched)
+
+    def test_transform_is_idempotent_for_the_same_framework_root(self):
+        root = Path("C:/portable/EsVb/psxrecomp")
+        patched, changed = MODULE.transform_source(SAMPLE_SOURCE, root)
+        self.assertTrue(changed)
+        patched_again, changed_again = MODULE.transform_source(patched, root)
         self.assertFalse(changed_again)
         self.assertEqual(patched_again, patched)
 
-    def test_patch_preserves_crlf_and_utf8_bom(self):
-        sample = (
-            MODULE.ORIGINAL_CONFIGURE + "\n" + MODULE.ORIGINAL_BUILD
-        ).replace("\n", "\r\n")
-        source = b"\xef\xbb\xbf" + sample.encode("utf-8")
+    def test_patch_file_writes_a_copy_and_preserves_original_bom_and_crlf(self):
         with tempfile.TemporaryDirectory() as temp:
-            path = Path(temp) / "psxrecomp_cli.py"
-            path.write_bytes(source)
-            self.assertTrue(MODULE.patch_file(path))
-            result = path.read_bytes()
-            self.assertTrue(result.startswith(b"\xef\xbb\xbf"))
-            self.assertIn(b"\r\n", result)
-            self.assertNotIn(b"\n", result.replace(b"\r\n", b""))
-            self.assertFalse(MODULE.patch_file(path))
+            root = Path(temp)
+            framework = root / "source" / "psxrecomp"
+            framework.mkdir(parents=True)
+            source_cli = framework / "psxrecomp_cli.py"
+            output_cli = root / "source" / ".cache" / "streamed" / "psxrecomp_cli.py"
+            bom = bytes.fromhex("efbbbf")
+            original = bom + SAMPLE_SOURCE.replace("\n", "\r\n").encode("utf-8")
+            source_cli.write_bytes(original)
 
-    def test_partial_or_unknown_state_is_rejected(self):
-        partial = MODULE.STREAMED_CONFIGURE + "\n" + MODULE.ORIGINAL_BUILD
-        with self.assertRaisesRegex(RuntimeError, "unknown/partial"):
-            MODULE.patch_source_text(partial)
+            self.assertTrue(MODULE.patch_file(source_cli, output_cli, framework))
+            self.assertEqual(source_cli.read_bytes(), original)
+            first = output_cli.read_bytes()
+            self.assertTrue(first.startswith(bom))
+            self.assertIn(b"\r\n", first)
+            self.assertNotIn(b"\n", first.replace(b"\r\n", b""))
+            self.assertIn(b"subprocess.Popen(", first)
+            self.assertFalse(MODULE.patch_file(source_cli, output_cli, framework))
+            self.assertEqual(output_cli.read_bytes(), first)
+
+    def test_unknown_or_partially_patched_source_is_rejected(self):
+        partial = SAMPLE_SOURCE.replace(
+            MODULE.ORIGINAL_RUNTIME_CONFIGURE,
+            MODULE.STREAMED_RUNTIME_CONFIGURE,
+            1,
+        )
+        with self.assertRaisesRegex(RuntimeError, "unknown or partially patched"):
+            MODULE.transform_source(partial, Path("C:/portable/EsVb/psxrecomp"))
+
+    def test_output_inside_framework_is_rejected_without_writing(self):
+        with tempfile.TemporaryDirectory() as temp:
+            framework = Path(temp) / "psxrecomp"
+            framework.mkdir()
+            source_cli = framework / "psxrecomp_cli.py"
+            source_cli.write_text(SAMPLE_SOURCE, encoding="utf-8")
+            with self.assertRaisesRegex(RuntimeError, "outside the pinned"):
+                MODULE.patch_file(
+                    source_cli,
+                    framework / "psxrecomp_cli_streaming.py",
+                    framework,
+                )
 
     def test_patch_is_tied_to_the_known_framework_revision(self):
         self.assertEqual(
