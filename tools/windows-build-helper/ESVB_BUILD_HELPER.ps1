@@ -307,6 +307,31 @@ function Prepare-Source {
     if ($systemHash -ne $script:ExpectedSystemCnfSha) { Fail "SYSTEM.CNF SHA-256 mismatch: $systemHash" }
     Write-Ok "SYSTEM.CNF verified ($systemHash)"
 }
+function Invoke-SourceCheckoutHelper {
+    # The BAT-side script is only a bootstrap. Once Prepare-Source has fast-forwarded
+    # the checkout, always continue with the helper version from that exact checkout.
+    # This prevents a stale GAME\\ESVB_BUILD_HELPER.ps1 from silently overriding
+    # fixes that were already pulled into EsVb-indexless-build-src.
+    $sourceHelper = [IO.Path]::GetFullPath((Join-Path $script:SourceRoot 'tools\\windows-build-helper\\ESVB_BUILD_HELPER.ps1'))
+    if (-not (Test-Path -LiteralPath $sourceHelper -PathType Leaf)) {
+        Fail "Authoritative source-checkout helper is missing: $sourceHelper"
+    }
+    $runningHelper = [IO.Path]::GetFullPath($PSCommandPath)
+    if ($runningHelper.Equals($sourceHelper,[StringComparison]::OrdinalIgnoreCase)) { return }
+
+    Write-Step 'Continue with the helper from the fast-forwarded source checkout'
+    Write-Ok "Authoritative build helper: $sourceHelper"
+    $hostCommand = Get-Command powershell.exe -ErrorAction SilentlyContinue
+    if (-not $hostCommand) { $hostCommand = Get-Command pwsh.exe -ErrorAction SilentlyContinue }
+    if (-not $hostCommand) { Fail 'PowerShell host was not found to start the authoritative source-checkout helper.' }
+    $childArguments = @(
+        '-NoLogo','-NoProfile','-ExecutionPolicy','Bypass','-File',$sourceHelper,
+        '-Mode',$Mode,'-PackageRoot',$script:PackageRoot,'-DiscPath',$script:DiscPath
+    )
+    $child = Invoke-NativeCommand -FilePath $hostCommand.Source -Arguments $childArguments
+    if ($child.ExitCode -ne 0) { exit ([int]$child.ExitCode) }
+    exit 0
+}
 
 function New-BuildDiscMirror {
     # Stage only a tiny CUE shim. BIN files remain in PackageRoot (including
@@ -1205,6 +1230,7 @@ try {
 
     Get-Python
     Prepare-Source
+    Invoke-SourceCheckoutHelper
     Test-FmvRuntimePatches
     Patch-PlayerDiagnosticBounds
     Patch-CompilerWarningNoise

@@ -15,6 +15,15 @@ EsVb — WINDOWS DOWNLOAD + FULL GENERATE/BUILD HELPER
 Распакуй все файлы непосредственно в portable-папку GAME, рядом с тем местом,
 где должен лежать EsVb.exe. Сам EsVb.exe для первой установки не требуется.
 
+ВАЖНО — КАКОЙ HELPER РЕАЛЬНО ЗАПУСКАЕТСЯ
+------------------------------------------
+BAT сначала запускает ESVB_BUILD_HELPER.ps1 рядом с собой как bootstrap. После
+fast-forward этот bootstrap автоматически передаёт выполнение файлу
+EsVb-indexless-build-src\\tools\\windows-build-helper\\ESVB_BUILD_HELPER.ps1
+из только что обновлённого checkout. Именно он является источником актуальной
+логики сборки (включая Vulkan); устаревшая копия в GAME больше не может продолжить
+сборку со старыми параметрами. В логе появляется строка `Authoritative build helper:`.
+
 Рядом с BAT-файлами должны находиться:
   Epica_Stella_(Japan).cue
   все BIN-файлы, перечисленные в FILE-строках CUE
