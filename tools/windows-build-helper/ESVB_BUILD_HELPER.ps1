@@ -644,19 +644,26 @@ function Initialize-PsxRecompStreamingCli {
     Write-Ok 'Prepared external PSXRecomp CLI copy; pinned submodule source remains unchanged.'
 }
 
-function Ensure-ToolchainAndEmitters {
+function Ensure-PortableToolchain {
     Initialize-PsxRecompStreamingCli
     $cli = $script:PsxRecompCli
     if (-not (Test-Path -LiteralPath $cli -PathType Leaf)) { Fail "Streaming PSXRecomp CLI missing: $cli" }
     Write-Step 'Download/resolve cmake-clang-v1 toolchain into the source checkout'
     Invoke-Python @($cli,'ensure-toolchain','--project-root',$script:SourceRoot) 'Toolchain download/resolve'
     $toolchainBin = Join-Path $script:SourceRoot 'toolchain\latest\bin'
-    if (Test-Path -LiteralPath $toolchainBin -PathType Container) {
-        # Process-local only: this lets static overlay compilation find clang
-        # and its companion linker/DLLs without editing the user's PATH.
-        $env:Path = $toolchainBin + ';' + $env:Path
-        Write-Ok "Using project toolchain: $toolchainBin"
+    $cmakeExe = Join-Path $toolchainBin 'cmake.exe'
+    if (-not (Test-Path -LiteralPath $cmakeExe -PathType Leaf)) {
+        Fail "Portable CMake was not found after ensure-toolchain: $cmakeExe"
     }
+    # Process-local only: expose CMake, clang and their companion tools to
+    # regression tests and later build steps without editing the user's PATH.
+    $env:Path = $toolchainBin + ';' + $env:Path
+    Write-Ok "Using project toolchain: $toolchainBin"
+}
+
+function Ensure-PsxRecompEmitters {
+    $cli = $script:PsxRecompCli
+    if (-not (Test-Path -LiteralPath $cli -PathType Leaf)) { Fail "Streaming PSXRecomp CLI missing: $cli" }
     Write-Step 'Build pinned PSXRecomp game and BIOS emitters'
     Invoke-Python @($cli,'ensure-emitters','--project-root',$script:SourceRoot) 'PSXRecomp emitter setup'
 }
@@ -1250,10 +1257,11 @@ try {
     Get-Python
     Prepare-Source
     Invoke-SourceCheckoutHelper
+    Ensure-PortableToolchain
     Test-FmvRuntimePatches
     Patch-PlayerDiagnosticBounds
     Patch-CompilerWarningNoise
-    Ensure-ToolchainAndEmitters
+    Ensure-PsxRecompEmitters
 
     if ($Mode -eq 'Download') {
         Write-Host ''
