@@ -51,6 +51,16 @@ jobs:
       - name: Checkout helper sources
         uses: actions/checkout@v4
 
+      - name: Set up Python for Windows patch regressions
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+
+      - name: Run overlay patch regressions on Windows
+        shell: pwsh
+        run: |
+          python -m unittest tools.port.tests.test_apply_overlay_validation_patch -v
+
       - name: Parse the complete Windows helper without executing it
         shell: pwsh
         run: |
