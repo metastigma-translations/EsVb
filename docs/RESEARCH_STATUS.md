@@ -1,5 +1,37 @@
 # Binary research status — 2026-12-08
 
+## Confirmed original-game VLC transform is where FMV provenance is lost — 2026-12-27
+
+This is a source-level finding from the verified original Japanese executable and Resource-2 overlay.
+
+### Raw CD/DMA3 storage
+
+- Resource-2 init at `0x8006C244` allocates DECENV fields: `+0x0C STRRBUF (0x10000)`, `+0x10 VLCBUF0 (0x14000)`, `+0x14 VLCBUF1 (0x14000)`, `+0x18` ping-pong selector, `+0x1C IMGBUF0`, `+0x20 IMGBUF1`. The NUL-terminated buffer tags at Resource-2 VAs `0x8006BDC4` through `0x8006BDE4` confirm the names.
+- STRRBUF is 32 × 32-byte queue records (`0x400`) followed by 32 × 2016-byte payload slots (`0xFC00`), exactly 64 KiB.
+- EXE `0x80041290` returns the metadata pointer `STRRBUF + slot*32` and data pointer `STRRBUF + 0x400 + slot*2016`.
+- EXE `0x80041A4C–0x80041A98` computes the same data destination into `0x800684A4`; normal path `0x80041B60–0x80041B80` starts DMA3 with 504 words (`0x1F8`) = 2016 bytes. A prebuffer-copy alternative fills the same data slot.
+
+### Guest transform and MDEC DMA0 consumer
+
+- Resource-2 `0x8006C9F8–0x8006CA80` is the STR-to-VLC pump. At `0x8006CA18` it calls `0x8006CA84` to obtain the raw STRRBUF payload pointer; at `0x8006CA2C–0x8006CA44` it toggles selector `DECENV+0x18` and loads the destination pointer from `DECENV+0x10` or `DECENV+0x14`; `0x8006CA48` calls `0x800703B4` with `a0=STRRBUF payload`, `a1=selected VLCBUF0/VLCBUF1`.
+- `0x800703B4` parses the compressed source via loads from `a0` and emits a new MDEC command/run-level stream through ordinary guest `SW`/`SH` stores to `a1`. It also pads the output to the command-defined boundary with `0xFE00` halfwords. It is not a byte copy.
+- Resource-2 `0x8006C518` selects the same current VLCBUF via the ping-pong selector and calls `0x8006FE58` → `0x800700A4`. `0x800700A4` sets DMA0 MADR to selected VLCBUF + 4, configures BCR from the command low-16 word count (32-word blocks), writes the command word to MDEC DATA and starts DMA0.
+- PR #6 marks the normal CD DMA3-written STRRBUF words. The VLC transform's ordinary CPU writes invalidate/never create provenance in the separate VLCBUF0/VLCBUF1 destination. DMA0 later asks `psx_fmv_provenance_take_word()` for tags at those VLCBUF addresses, so it receives invalid tags; MDEC aggregation then rejects the entire source. This explains the user's exact `source_valid=0`, `source_lba=-1..-1` symptom even with matching SetLoc stream/generation.
+- **Both** VLC buffers participate; the current selector ping-pongs between them. Do not hard-code VLCBUF0.
+
+### Implementation boundary
+
+The provenance hook belongs immediately after successful `0x800703B4` return and before DMA0 consumes the selected output buffer. It should:
+1. obtain LBA/generation from the source STRRBUF payload; require the full relevant source block to be consistently tagged;
+2. read the generated MDEC command and derive the exact DMA0 word count from the same BCR rule (32-word blocks; reject or handle non-aligned counts safely);
+3. mark only the selected destination range beginning at `VLCBUF + 4`, for the words actually consumed by DMA0;
+4. leave the existing DMA0 `take_word()`, MDEC aggregation, and GPU fail-closed checks unchanged.
+
+A per-frame blanket tag or whole-VLCBUF mark is wrong: a colour MDEC frame can comprise multiple sector-derived VLC packets and must retain an ordered range of source LBAs across those packets.
+
+Detailed disassembly and offsets: [FMV_PROVENANCE_DIAGNOSTIC_2026-12-27.md](FMV_PROVENANCE_DIAGNOSTIC_2026-12-27.md).
+
+
 ## Conditional source-DMA paths that bypass FMV provenance — 2026-12-27
 
 **Confirmed from pinned PSXRecomp source** (`b55dd44151ba76cc5c2d8ba8ee32cec34e527300`):
