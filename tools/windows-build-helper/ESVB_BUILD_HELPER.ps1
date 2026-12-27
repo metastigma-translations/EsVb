@@ -145,7 +145,7 @@ function Invoke-Python([string[]]$Arguments,[string]$Label='Python command') {
 }
 
 function Test-FmvRuntimePatches {
-    Write-Step 'Run FMV patch safety and exact SetLoc pre-roll regression tests'
+    Write-Step 'Run overlay/FMV patch safety and SetLoc pre-roll regression tests'
     Push-Location $script:SourceRoot
     try {
         Invoke-Python @('-m','unittest',
