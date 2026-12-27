@@ -75,13 +75,14 @@ int stella_vlc_provenance_wrap(CPUState *cpu) {
         source_generation == 0u || !destination_span_ok || !spans_disjoint)
         return 1;
 
-    const uint32_t command = psx_mod_read_word(destination);
-    if ((command >> 29) != 1u) return 1; /* MDEC DECODE command only. */
-
-    /* 0x800700A4 shifts command[15:0] right by five and transfers 32 words
-     * per DMA0 BCR block. Mark only the data words DMA0 will actually read. */
-    const uint32_t command_words = command & 0xFFFFu;
-    const uint32_t dma_words = (command_words >> 5) * 32u;
+    /* VLCBUF starts with the original STR header, not an MDEC command.
+     * Resource-2 reads its first halfword at 0x8006FEBC and passes it to
+     * 0x800700A4. That routine builds DMA0 BCR as
+     * ((header_word_count >> 5) << 16) | 0x20 and MADR as destination + 4.
+     * Reproduce the hardware-visible truncation; do not test MDEC opcode bits. */
+    const uint32_t str_header = psx_mod_read_word(destination);
+    const uint32_t str_header_word_count = str_header & 0xFFFFu;
+    const uint32_t dma_words = (str_header_word_count >> 5) * 32u;
     if (dma_words == 0u || dma_words > kStellaVlcMaxDmaWords) return 1;
 
     const uint32_t payload_address = destination + 4u; /* skip MDEC command */
