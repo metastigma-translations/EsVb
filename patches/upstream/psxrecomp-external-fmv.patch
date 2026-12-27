@@ -751,11 +751,15 @@ diff --git a/runtime/src/gpu_fmv_hd.c b/runtime/src/gpu_fmv_hd.c
 +                if (!mv->external_video) reject_mask |= 1u;
 +                if (!s_external_provider_enabled) reject_mask |= 2u;
 +                if (!source->source_valid) reject_mask |= 4u;
-+                if (source->stream_lba != timeline.stream_lba) reject_mask |= 8u;
 +                int32_t source_stream_start = -1;
++                int32_t timeline_stream_start = -1;
 +                if (!gpu_fmv_hd_get_stella_stream_start_from_setloc(
 +                        source->stream_lba, &source_stream_start) ||
 +                    source_stream_start != mv->h.stream_lba_lo) reject_mask |= 16u;
++                if (!gpu_fmv_hd_get_stella_stream_start_from_setloc(
++                        timeline.stream_lba, &timeline_stream_start) ||
++                    timeline_stream_start != mv->h.stream_lba_lo ||
++                    source_stream_start != timeline_stream_start) reject_mask |= 8u;
 +                if (source->stream_generation != timeline.stream_generation) reject_mask |= 32u;
 +                if (source->decode_serial != timeline.decode_serial) reject_mask |= 64u;
 +                if (!gpu_fmv_hd_get_stella_source_frame(
