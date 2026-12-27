@@ -637,6 +637,76 @@ class ExternalFmvPatchTests(unittest.TestCase):
             gpu, gpu_test.replace("SetLoc 55408 pre-roll", "SetLoc mismatch")
         ))
 
+    def test_fmv_main_layer_is_recognized_before_controller_is_applied(self):
+        with tempfile.TemporaryDirectory() as temporary:
+            framework = Path(temporary)
+            (framework / "runtime/src").mkdir(parents=True)
+            main = framework / "runtime/src/main.cpp"
+            main.write_text(
+                "void main_entry(void) {\\n"
+                "    before();\\n"
+                "    after();\\n"
+                "}\\n",
+                encoding="utf-8",
+            )
+            subprocess.run(["git", "-C", str(framework), "init", "-q"], check=True)
+            subprocess.run(["git", "-C", str(framework), "config", "user.name", "EsVb tests"], check=True)
+            subprocess.run(["git", "-C", str(framework), "config", "user.email", "test@example.invalid"], check=True)
+            subprocess.run(["git", "-C", str(framework), "add", "."], check=True)
+            subprocess.run(["git", "-C", str(framework), "commit", "-qm", "base"], check=True)
+
+            patch = (
+                "diff --git a/runtime/src/main.cpp b/runtime/src/main.cpp\\n"
+                "--- a/runtime/src/main.cpp\\n"
+                "+++ b/runtime/src/main.cpp\\n"
+                "@@ -1,4 +1,6 @@\\n"
+                " void main_entry(void) {\\n"
+                "     before();\\n"
+                "+    gpu_fmv_hd_capture_native_frame();\\n"
+                "+    mdec_get_last_color_decode_source();\\n"
+                "     after();\\n"
+                " }\\n"
+            )
+            subprocess.run(
+                ["git", "-C", str(framework), "apply", "-"],
+                input=patch, text=True, check=True,
+            )
+            self.assertTrue(MODULE._fmv_main_layer_is_applied(
+                framework, patch, main.read_text(encoding="utf-8"),
+                allow_controller_layer=False,
+            ))
+
+            # The later Controller CMake layer changes the same hunk. The
+            # FMV main hunk can no longer reverse-check, so all controller
+            # markers and both FMV entry points must be present.
+            main.write_text(
+                "void main_entry(void) {\\n"
+                "    before();\\n"
+                "    gpu_fmv_hd_capture_native_frame();\\n"
+                "    mdec_get_last_color_decode_source();\\n"
+                "    // SDL_JOYSTICK_HIDAPI_FLYDIGI\\n"
+                "    // gamepad_candidates\\n"
+                "    // no SDL GameController for slot\\n"
+                "    // SDL_GameControllerOpen failed for slot\\n"
+                "    // Player %d source kind=\\n"
+                "    after();\\n"
+                "}\\n",
+                encoding="utf-8",
+            )
+            layered = main.read_text(encoding="utf-8")
+            self.assertTrue(MODULE._fmv_main_layer_is_applied(
+                framework, patch, layered, allow_controller_layer=True
+            ))
+            self.assertFalse(MODULE._fmv_main_layer_is_applied(
+                framework, patch, layered, allow_controller_layer=False
+            ))
+            self.assertFalse(MODULE._fmv_main_layer_is_applied(
+                framework, patch, layered.replace(
+                    "mdec_get_last_color_decode_source();\\n", ""
+                ),
+                allow_controller_layer=True,
+            ))
+
     def test_current_fmv_layer_recognizer_checks_all_but_semantic_indexless_sections(self):
         patch_text = (ROOT / "patches/upstream/psxrecomp-external-fmv.patch").read_text(
             encoding="utf-8"
