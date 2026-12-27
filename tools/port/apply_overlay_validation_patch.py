@@ -344,6 +344,48 @@ def _external_fmv_layer_is_applied(repo: Path, overlay_paths: Set[str]) -> bool:
     return overlay_reverse.returncode == 0
 
 
+def _overlay_layer_is_applied(repo: Path, overlay_paths: Set[str]) -> bool:
+    """Recognize the pinned overlay layer independently of FMV patch completion.
+
+    CMake applies Overlay before External FMV. A previous configure may have
+    completed the overlay layer and then stopped while the FMV helper was
+    installing its separate hook or test target. In that state, rerunning
+    Overlay must be idempotent so the FMV patcher can safely resume.
+    """
+    archive_path = repo.parent / PATCH_ARCHIVE_RELATIVE
+    try:
+        overlay_patch = decode_patch_archive(archive_path)
+        cosim_text = (repo / "runtime/src/cosim_state.c").read_text(encoding="utf-8")
+    except (OSError, PatchError):
+        return False
+
+    overlay_hook = "psx_overlay_ram_write_notify((uint32_t)s_inj_ram_phys, 1u);"
+    fmv_hook = (
+        "psx_fmv_provenance_invalidate_physical_range("
+        "(uint32_t)s_inj_ram_phys, 1u);"
+    )
+    # The Overlay notification is mandatory. The FMV hook is a later,
+    # independently managed layer and may be absent or present exactly once.
+    if cosim_text.count(overlay_hook) != 1 or cosim_text.count(fmv_hook) > 1:
+        return False
+
+    paths = patch_paths(overlay_patch)
+    if not paths or (overlay_paths and paths != overlay_paths):
+        return False
+    # FMV owns the additional CoSim hook. Verify every other overlay hunk
+    # exactly, including files that are also touched by the FMV patch.
+    overlay_without_cosim = _patch_subset(
+        overlay_patch, paths - EXTERNAL_FMV_HELPER_OWNED_PATHS
+    )
+    if not overlay_without_cosim:
+        return False
+    reverse = _git(
+        repo, "apply", "--reverse", "--check", "-",
+        input_bytes=overlay_without_cosim
+    )
+    return reverse.returncode == 0
+
+
 def _changed_paths(repo: Path) -> Set[str]:
     names: Set[str] = set()
     for args in (("diff", "--name-only"), ("diff", "--cached", "--name-only")):
@@ -374,6 +416,8 @@ def apply_patch_bytes(repo: Path, patch: bytes, *,
         return "already applied"
     if _external_fmv_layer_is_applied(repo, touched):
         return "already applied (external FMV layered)"
+    if _overlay_layer_is_applied(repo, touched):
+        return "already applied (overlay layer; FMV patcher may resume)"
 
     overlap = touched.intersection(_changed_paths(repo))
     if overlap:
