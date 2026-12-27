@@ -659,43 +659,85 @@ function Test-Amd64Pe([string]$Path) {
 }
 
 
-function Get-PeImportedDllNames([string]$Path) {
-    $tool = Join-Path $script:SourceRoot 'toolchain\latest\bin\llvm-objdump.exe'
-    if (-not (Test-Path -LiteralPath $tool -PathType Leaf)) {
-        Fail "Cannot verify PE import closure; llvm-objdump.exe is missing from the pinned toolchain: $tool"
-    }
-    $r = Invoke-NativeCommand -FilePath $tool -Arguments @('-p',$Path) -Quiet
-    if ($r.ExitCode -ne 0) {
-        Fail "llvm-objdump could not read PE imports from $Path (exit $($r.ExitCode)): $(@($r.Output) -join ' ')"
-    }
-    $names = @()
-    foreach ($line in $r.Output) {
-        $item = [string]$line
-        if ($item -match '^\s*DLL Name:\s*(?<name>[^ \t]+)\s*$') {
-            $names += $Matches['name']
+
+function Convert-PeRvaToFileOffset([byte[]]$Bytes, [uint32]$Rva, [int]$SectionTableOffset, [int]$SectionCount, [uint32]$SizeOfHeaders) {
+    if ($Rva -lt $SizeOfHeaders) { return [int]$Rva }
+    for ($i = 0; $i -lt $SectionCount; $i++) {
+        $section = $SectionTableOffset + ($i * 40)
+        if ($section -lt 0 -or ($section + 40) -gt $Bytes.Length) { Fail 'Malformed PE section table while resolving an import RVA.' }
+        $virtualSize = [BitConverter]::ToUInt32($Bytes, $section + 8)
+        $virtualAddress = [BitConverter]::ToUInt32($Bytes, $section + 12)
+        $rawSize = [BitConverter]::ToUInt32($Bytes, $section + 16)
+        $rawPointer = [BitConverter]::ToUInt32($Bytes, $section + 20)
+        $extent = [Math]::Max([double]$virtualSize, [double]$rawSize)
+        if ([double]$Rva -ge [double]$virtualAddress -and [double]$Rva -lt ([double]$virtualAddress + $extent)) {
+            $delta = [double]$Rva - [double]$virtualAddress
+            if ($delta -ge $rawSize) { Fail 'PE import RVA points into an uninitialized section range.' }
+            $offset = [double]$rawPointer + $delta
+            if ($offset -lt 0 -or $offset -ge $Bytes.Length) { Fail 'PE import RVA resolves outside the file.' }
+            return [int]$offset
         }
     }
-    if ($names.Count -eq 0) {
-        Fail "PE import table could not be enumerated for $Path; refusing to assume a static runtime."
+    Fail ('PE import RVA 0x{0:X8} does not map to a file section.' -f $Rva)
+}
+
+function Get-PeImportedDllNames([string]$Path) {
+    $bytes = [IO.File]::ReadAllBytes($Path)
+    if ($bytes.Length -lt 0x100) { Fail "PE file is too small to contain headers: $Path" }
+    $peOffset = [BitConverter]::ToInt32($bytes, 0x3c)
+    if ($peOffset -lt 0x40 -or ($peOffset + 24) -gt $bytes.Length) { Fail "Invalid PE header offset: $Path" }
+    if ([BitConverter]::ToUInt32($bytes, $peOffset) -ne 0x00004550) { Fail "Invalid PE signature: $Path" }
+    $sectionCount = [BitConverter]::ToUInt16($bytes, $peOffset + 6)
+    $optionalSize = [BitConverter]::ToUInt16($bytes, $peOffset + 20)
+    $optionalOffset = $peOffset + 24
+    if (($optionalOffset + $optionalSize) -gt $bytes.Length -or $optionalSize -lt 112) { Fail "Invalid PE optional header: $Path" }
+    $magic = [BitConverter]::ToUInt16($bytes, $optionalOffset)
+    if ($magic -eq 0x20b) { $directoryOffset = $optionalOffset + 112 }
+    elseif ($magic -eq 0x10b) { $directoryOffset = $optionalOffset + 96 }
+    else { Fail ('Unsupported PE optional header magic 0x{0:X4}: {1}' -f $magic, $Path) }
+    if (($directoryOffset + 16) -gt ($optionalOffset + $optionalSize)) { Fail "PE data directory is truncated: $Path" }
+    $importRva = [BitConverter]::ToUInt32($bytes, $directoryOffset + 8)
+    $importSize = [BitConverter]::ToUInt32($bytes, $directoryOffset + 12)
+    if ($importRva -eq 0 -or $importSize -eq 0) { return @() }
+    $sizeOfHeaders = [BitConverter]::ToUInt32($bytes, $optionalOffset + 60)
+    $sectionTable = $optionalOffset + $optionalSize
+    $descriptorOffset = Convert-PeRvaToFileOffset $bytes $importRva $sectionTable $sectionCount $sizeOfHeaders
+    $names = New-Object System.Collections.ArrayList
+    $limit = [Math]::Min($bytes.Length, ($descriptorOffset + [int]$importSize + 20))
+    $cursor = $descriptorOffset
+    while (($cursor + 20) -le $limit) {
+        $originalThunk = [BitConverter]::ToUInt32($bytes, $cursor)
+        $timestamp = [BitConverter]::ToUInt32($bytes, $cursor + 4)
+        $forwarder = [BitConverter]::ToUInt32($bytes, $cursor + 8)
+        $nameRva = [BitConverter]::ToUInt32($bytes, $cursor + 12)
+        $firstThunk = [BitConverter]::ToUInt32($bytes, $cursor + 16)
+        if (($originalThunk -bor $timestamp -bor $forwarder -bor $nameRva -bor $firstThunk) -eq 0) { break }
+        if ($nameRva -eq 0) { Fail "Malformed PE import descriptor without a DLL name: $Path" }
+        $nameOffset = Convert-PeRvaToFileOffset $bytes $nameRva $sectionTable $sectionCount $sizeOfHeaders
+        $end = $nameOffset
+        while ($end -lt $bytes.Length -and $bytes[$end] -ne 0) { $end++ }
+        if ($end -ge $bytes.Length) { Fail "Unterminated DLL import name in $Path" }
+        $name = [Text.Encoding]::ASCII.GetString($bytes, $nameOffset, ($end - $nameOffset))
+        if ([string]::IsNullOrWhiteSpace($name) -or $name -notmatch '(?i)\.dll$') { Fail "Invalid PE import name '$name' in $Path" }
+        [void]$names.Add($name)
+        $cursor += 20
     }
     return @($names | Sort-Object -Unique)
 }
 
 function Test-IsWindowsSystemDll([string]$Name) {
-    if ($Name -match '^(?i:api-ms-win-|ext-ms-win-|api-ms-onecore-|api-ms-|ext-ms-)') {
-        return $true
-    }
+    if ($Name -match '^(?i:api-ms-win-|ext-ms-win-|api-ms-onecore-|api-ms-|ext-ms-)') { return $true }
     $systemRoot = $env:SystemRoot
     if ([string]::IsNullOrWhiteSpace($systemRoot)) { return $false }
     foreach ($folder in @('System32','SysWOW64')) {
-        $candidate = Join-Path (Join-Path $systemRoot $folder) $Name
-        if (Test-Path -LiteralPath $candidate -PathType Leaf) { return $true }
+        if (Test-Path -LiteralPath (Join-Path (Join-Path $systemRoot $folder) $Name) -PathType Leaf) { return $true }
     }
     return $false
 }
 
 function Find-RuntimeDependencySource([string]$Name, [string]$RuntimeRoot) {
     $toolchainRoot = Join-Path $script:SourceRoot 'toolchain\latest'
+    $localToolsRoot = Join-Path ([Environment]::GetFolderPath([Environment+SpecialFolder]::LocalApplicationData)) 'EsVbBuildTools'
     $searchDirs = @(
         $RuntimeRoot,
         $script:PackageRoot,
@@ -704,9 +746,7 @@ function Find-RuntimeDependencySource([string]$Name, [string]$RuntimeRoot) {
         (Join-Path $toolchainRoot 'deps'),
         (Join-Path $script:SourceRoot 'psxrecomp\recompiler\build')
     )
-    if (-not [string]::IsNullOrWhiteSpace($env:VULKAN_SDK)) {
-        $searchDirs += (Join-Path $env:VULKAN_SDK 'Bin')
-    }
+    if (-not [string]::IsNullOrWhiteSpace($env:VULKAN_SDK)) { $searchDirs += (Join-Path $env:VULKAN_SDK 'Bin') }
     foreach ($entry in @($env:PATH -split ';')) {
         $candidateDir = ([string]$entry).Trim().Trim([char]34)
         if ($candidateDir) { $searchDirs += $candidateDir }
@@ -715,78 +755,55 @@ function Find-RuntimeDependencySource([string]$Name, [string]$RuntimeRoot) {
     foreach ($directory in $uniqueDirs) {
         $candidate = Join-Path $directory $Name
         if (Test-Path -LiteralPath $candidate -PathType Leaf) {
-            return [IO.Path]::GetFullPath($candidate)
+            if (Test-Amd64Pe $candidate) { return [IO.Path]::GetFullPath($candidate) }
         }
     }
-
-    # Package configs can store DLLs under a versioned bin directory rather
-    # than next to SDL3Config.cmake. Search only the pinned toolchain and the
-    # recompiler build tree, not the entire source checkout.
-    $recursiveRoots = @($toolchainRoot,(Join-Path $script:SourceRoot 'psxrecomp\recompiler\build'))
+    $recursiveRoots = @($toolchainRoot,(Join-Path $script:SourceRoot 'psxrecomp\recompiler\build'),$localToolsRoot)
     foreach ($root in $recursiveRoots) {
         if (Test-Path -LiteralPath $root -PathType Container) {
-            $found = Get-ChildItem -LiteralPath $root -Filter $Name -File -Recurse -ErrorAction SilentlyContinue | Select-Object -First 1
-            if ($found) { return $found.FullName }
+            $found = Get-ChildItem -LiteralPath $root -Filter $Name -File -Recurse -ErrorAction SilentlyContinue
+            foreach ($candidate in $found) {
+                if (Test-Amd64Pe $candidate.FullName) { return $candidate.FullName }
+            }
         }
     }
     return $null
 }
 
 function Complete-RuntimeDependencyClosure([string]$RuntimeRoot, [string[]]$InitialNames) {
-    $pending = New-Object 'System.Collections.Generic.Queue[string]'
-    foreach ($name in $InitialNames) {
-        if (-not [string]::IsNullOrWhiteSpace([string]$name)) { $pending.Enqueue(([string]$name).Trim()) }
-    }
-    $seen = New-Object 'System.Collections.Generic.HashSet[string]' ([StringComparer]::OrdinalIgnoreCase)
+    $pending = New-Object System.Collections.ArrayList
+    foreach ($name in $InitialNames) { if (-not [string]::IsNullOrWhiteSpace([string]$name)) { [void]$pending.Add(([string]$name).Trim()) } }
+    $seen = @{}
     $staged = New-Object System.Collections.ArrayList
-
-    # TARGET_RUNTIME_DLLS is a useful first pass, but imported system packages
-    # can expose an incomplete target graph. Walk the actual PE import tables
-    # as the authority, then close each non-system DLL's transitive imports.
-    foreach ($name in (Get-PeImportedDllNames (Join-Path $RuntimeRoot 'EsVb.exe'))) {
-        $pending.Enqueue($name)
-    }
-
+    foreach ($name in (Get-PeImportedDllNames (Join-Path $RuntimeRoot 'EsVb.exe'))) { [void]$pending.Add($name) }
     while ($pending.Count -gt 0) {
-        $name = $pending.Dequeue()
+        $name = [string]$pending[0]
+        $pending.RemoveAt(0)
         if ([string]::IsNullOrWhiteSpace($name)) { continue }
         $name = [IO.Path]::GetFileName($name)
         if ($name -notmatch '(?i)\.dll$') { Fail "Unsafe PE import name in runtime dependency closure: $name" }
-        if (-not $seen.Add($name)) { continue }
+        if ($seen.ContainsKey($name)) { continue }
+        $seen[$name] = $true
         if (Test-IsWindowsSystemDll $name) { continue }
-
         $destination = Join-Path $RuntimeRoot $name
         if (-not (Test-Path -LiteralPath $destination -PathType Leaf)) {
             $source = Find-RuntimeDependencySource $name $RuntimeRoot
-            if (-not $source) {
-                Fail "Unresolved non-system runtime import '$name'. The EXE cannot be packaged as a portable product; no installed EXE was replaced."
-            }
-            if (-not (Test-Amd64Pe $source)) {
-                Fail "Runtime dependency '$name' is not an AMD64 PE file: $source"
-            }
+            if (-not $source) { Fail "Unresolved non-system runtime import '$name'. The EXE cannot be packaged as a portable product; no installed EXE was replaced." }
+            if (-not (Test-Amd64Pe $source)) { Fail "Runtime dependency '$name' is not an AMD64 PE file: $source" }
             Copy-Item -LiteralPath $source -Destination $destination
             Write-Ok "Staged imported runtime dependency: $name"
-        } elseif (-not (Test-Amd64Pe $destination)) {
-            Fail "Staged runtime dependency '$name' is not an AMD64 PE file: $destination"
-        }
-
+        } elseif (-not (Test-Amd64Pe $destination)) { Fail "Staged runtime dependency '$name' is not an AMD64 PE file: $destination" }
         [void]$staged.Add($name)
-        foreach ($dependency in (Get-PeImportedDllNames $destination)) {
-            $pending.Enqueue($dependency)
-        }
+        foreach ($dependency in (Get-PeImportedDllNames $destination)) { [void]$pending.Add($dependency) }
     }
-
     $result = @($staged | Sort-Object -Unique)
     $manifest = Join-Path $RuntimeRoot 'runtime-dependencies.txt'
     if ($result.Count -gt 0) {
         [IO.File]::WriteAllText($manifest,(($result -join [Environment]::NewLine) + [Environment]::NewLine),[Text.Encoding]::ASCII)
-    } else {
-        [IO.File]::WriteAllText($manifest,'',[Text.Encoding]::ASCII)
-    }
-    Write-Ok ("Verified PE runtime dependency closure: " + $(if ($result.Count -gt 0) { $result -join ', ' } else { 'no non-system imported DLLs (static runtime)' }))
+    } else { [IO.File]::WriteAllText($manifest,'',[Text.Encoding]::ASCII) }
+    Write-Ok ('Verified PE runtime dependency closure: ' + $(if ($result.Count -gt 0) { $result -join ', ' } else { 'no non-system imported DLLs (static runtime)' }))
     return $result
 }
-
 function Disable-PortableVulkanOffer([string]$ConfigPath) {
     if (-not (Test-Path -LiteralPath $ConfigPath -PathType Leaf)) { Fail "Cannot disable the unvalidated Vulkan option; game config is missing: $ConfigPath" }
     $content = [IO.File]::ReadAllText($ConfigPath)
