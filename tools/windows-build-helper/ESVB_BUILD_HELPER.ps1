@@ -152,7 +152,8 @@ function Test-FmvRuntimePatches {
             'tools.port.tests.test_apply_overlay_validation_patch',
             'tools.port.tests.test_apply_external_fmv_patch',
             'tools.port.tests.test_apply_external_fmv_vulkan_patch',
-            '-v') 'Overlay and external-FMV runtime regression tests'
+            'tools.port.tests.test_apply_live_cmake_output_patch',
+            '-v') 'Overlay, external-FMV and live CMake-output regression tests'
     }
     finally { Pop-Location }
     Write-Ok 'Overlay idempotence, external FMV patch layering, OpenGL SetLoc=55408 lookup and Vulkan presentation regressions passed.'
@@ -580,17 +581,36 @@ function Ensure-VulkanSdk {
 }
 
 function Get-GraphicsCMakeOption {
-    # Recovery build: Vulkan is deliberately disabled until a real window /
-    # swapchain / GPU-driver test passes on the target machine. This also makes
-    # the pinned runtime force any saved Vulkan renderer choice back to OpenGL
-    # before it creates the SDL window.
-    Write-Ok 'Vulkan disabled for this recovery build; OpenGL remains the only selectable renderer.'
-    return '-DPSX_ENABLE_VULKAN=OFF'
+    # Build the actual Vulkan renderer; OpenGL remains the runtime default.
+    # SDK installation is per-user and is verified before CMake is configured.
+    $sdk = Ensure-VulkanSdk
+    $glslc = Join-Path $sdk 'Bin\glslc.exe'
+    $header = Join-Path $sdk 'Include\vulkan\vulkan.h'
+    if (-not (Test-Path -LiteralPath $header -PathType Leaf) -or
+        -not (Test-Path -LiteralPath $glslc -PathType Leaf)) {
+        Fail "Verified Vulkan SDK is incomplete: $sdk"
+    }
+    Write-Ok "Building Vulkan-capable renderer with SDK $sdk"
+    return '-DPSX_ENABLE_VULKAN=ON'
+}
+
+function Initialize-PsxRecompStreamingCli {
+    $framework = Join-Path $script:SourceRoot 'psxrecomp'
+    $sourceCli = Join-Path $framework 'psxrecomp_cli.py'
+    $patcher = Join-Path $script:SourceRoot 'tools\port\apply_live_cmake_output_patch.py'
+    $outputCli = Join-Path $script:SourceRoot '.cache\psxrecomp-cli-streaming\psxrecomp_cli.py'
+    if (-not (Test-Path -LiteralPath $sourceCli -PathType Leaf)) { Fail "Pinned PSXRecomp CLI missing: $sourceCli" }
+    if (-not (Test-Path -LiteralPath $patcher -PathType Leaf)) { Fail "CMake live-output patcher missing: $patcher" }
+    Invoke-Python @($patcher,'--framework',$framework,'--output',$outputCli) 'Prepare external streaming PSXRecomp CLI'
+    if (-not (Test-Path -LiteralPath $outputCli -PathType Leaf)) { Fail "Streaming PSXRecomp CLI was not created: $outputCli" }
+    $script:PsxRecompCli = $outputCli
+    Write-Ok 'Prepared external PSXRecomp CLI copy; pinned submodule source remains unchanged.'
 }
 
 function Ensure-ToolchainAndEmitters {
-    $cli = Join-Path $script:SourceRoot 'psxrecomp\psxrecomp_cli.py'
-    if (-not (Test-Path -LiteralPath $cli -PathType Leaf)) { Fail "PSXRecomp CLI missing: $cli" }
+    Initialize-PsxRecompStreamingCli
+    $cli = $script:PsxRecompCli
+    if (-not (Test-Path -LiteralPath $cli -PathType Leaf)) { Fail "Streaming PSXRecomp CLI missing: $cli" }
     Write-Step 'Download/resolve cmake-clang-v1 toolchain into the source checkout'
     Invoke-Python @($cli,'ensure-toolchain','--project-root',$script:SourceRoot) 'Toolchain download/resolve'
     $toolchainBin = Join-Path $script:SourceRoot 'toolchain\latest\bin'
@@ -818,7 +838,7 @@ function Complete-RuntimeDependencyClosure([string]$RuntimeRoot, [string[]]$Init
     Write-Ok ('Verified PE runtime dependency closure: ' + $(if ($result.Count -gt 0) { $result -join ', ' } else { 'no non-system imported DLLs (static runtime)' }))
     return $result
 }
-function Disable-PortableVulkanOffer([string]$ConfigPath) {
+function Normalize-PortableVideoConfig([string]$ConfigPath) {
     if (-not (Test-Path -LiteralPath $ConfigPath -PathType Leaf)) { Fail "Cannot repair portable game config; file is missing: $ConfigPath" }
     $raw = [IO.File]::ReadAllText($ConfigPath)
     $newline = [Environment]::NewLine
@@ -826,7 +846,7 @@ function Disable-PortableVulkanOffer([string]$ConfigPath) {
     if ($lines.Count -gt 0) { $lines[0] = $lines[0].TrimStart([char]0xFEFF) }
 
     # Merge repeated [video] sections produced by previous helper versions.
-    # User settings are preserved; for repeated keys the last value wins.
+    # Preserve the selected renderer; for repeated keys the last value wins.
     $preamble = New-Object System.Collections.ArrayList
     $sections = New-Object System.Collections.ArrayList
     $current = $null
@@ -858,7 +878,7 @@ function Disable-PortableVulkanOffer([string]$ConfigPath) {
             $match = [regex]::Match([string]$line,'^\s*(?<key>[A-Za-z0-9_-]+)\s*=')
             if ($match.Success) {
                 $key = $match.Groups['key'].Value
-                $valueLine = if ($key -ceq 'offer_vulkan') { 'offer_vulkan = false' } else { [string]$line }
+                $valueLine = if ($key -ceq 'offer_vulkan') { 'offer_vulkan = true' } else { [string]$line }
                 if ($keySlots.ContainsKey($key)) {
                     $mergedVideoLines[[int]$keySlots[$key]] = $valueLine
                 } else {
@@ -871,13 +891,11 @@ function Disable-PortableVulkanOffer([string]$ConfigPath) {
         }
     }
     if ($keySlots.ContainsKey('offer_vulkan')) {
-        $mergedVideoLines[[int]$keySlots['offer_vulkan']] = 'offer_vulkan = false'
+        $mergedVideoLines[[int]$keySlots['offer_vulkan']] = 'offer_vulkan = true'
     } else {
-        [void]$mergedVideoLines.Add('offer_vulkan = false')
+        [void]$mergedVideoLines.Add('offer_vulkan = true')
     }
-    if ($keySlots.ContainsKey('renderer')) {
-        $mergedVideoLines[[int]$keySlots['renderer']] = 'renderer = "opengl"'
-    } else {
+    if (-not $keySlots.ContainsKey('renderer')) {
         [void]$mergedVideoLines.Add('renderer = "opengl"')
     }
 
@@ -909,7 +927,7 @@ function Disable-PortableVulkanOffer([string]$ConfigPath) {
     # exact package config before the newly built EXE is copied into GAME.
     $tomlCheck = 'import pathlib,sys,tomllib; tomllib.loads(pathlib.Path(sys.argv[1]).read_text(encoding="utf-8-sig")); print("TOML syntax OK")'
     Invoke-Python @('-c',$tomlCheck,$ConfigPath) 'Portable game.toml syntax verification'
-    Write-Ok 'Portable game.toml repaired: one [video] table; renderer=opengl; offer_vulkan=false; TOML parser validation passed.'
+    Write-Ok 'Portable game.toml repaired: one [video] table; offer_vulkan=true; existing renderer selection preserved; TOML parser validation passed.'
 }
 
 function Ensure-FmvHdLayout {
@@ -938,12 +956,30 @@ function Ensure-FmvHdLayout {
     Write-Ok "FMV layout ready: $root\liste.txt + $($ids.Count) subfolders"
 }
 
-function Verify-OpenGLRecoveryBuild([string]$BuildRoot) {
+function Verify-VulkanBuild([string]$BuildRoot) {
     $cache = Join-Path $BuildRoot 'CMakeCache.txt'
     if (-not (Test-Path -LiteralPath $cache -PathType Leaf)) { Fail "Graphics verification cannot find CMake cache: $cache" }
-    $disabled = Select-String -LiteralPath $cache -Pattern '^PSX_ENABLE_VULKAN:BOOL=OFF$' | Select-Object -First 1
-    if (-not $disabled) { Fail 'CMake cache does not have PSX_ENABLE_VULKAN=OFF; refusing to install this recovery build.' }
-    Write-Ok 'OpenGL recovery build verified; Vulkan code path and SDL_WINDOW_VULKAN are disabled.'
+    $enabled = Select-String -LiteralPath $cache -Pattern '^PSX_ENABLE_VULKAN:BOOL=ON$' | Select-Object -First 1
+    if (-not $enabled) { Fail 'CMake cache does not have PSX_ENABLE_VULKAN=ON; refusing to install a Vulkan-inert build.' }
+
+    $glslcEntry = Select-String -LiteralPath $cache -Pattern '^GLSLC_EXE:[^=]*=.+$' | Select-Object -First 1
+    if (-not $glslcEntry) { Fail 'CMake did not resolve GLSLC_EXE; Vulkan would be compiled as a software stub.' }
+    $glslc = $glslcEntry.Line.Substring($glslcEntry.Line.IndexOf('=') + 1).Trim()
+    if (-not (Test-Path -LiteralPath $glslc -PathType Leaf)) { Fail "CMake-cached glslc does not exist: $glslc" }
+    $probe = Invoke-NativeCommand -FilePath $glslc -Arguments @('--version') -Quiet
+    if ($probe.ExitCode -ne 0) { Fail "CMake-cached glslc failed its version check: $(@($probe.Output) -join ' ')" }
+
+    $shaderHeader = Join-Path $BuildRoot 'psx-runtime_vkgen\vk_shaders_spv.h'
+    if (-not (Test-Path -LiteralPath $shaderHeader -PathType Leaf) -or
+        (Get-Item -LiteralPath $shaderHeader).Length -le 0) {
+        Fail "Embedded Vulkan SPIR-V header is missing or empty: $shaderHeader"
+    }
+    $ninjaFile = Join-Path $BuildRoot 'build.ninja'
+    if (-not (Test-Path -LiteralPath $ninjaFile -PathType Leaf) -or
+        -not (Select-String -LiteralPath $ninjaFile -Pattern 'PSX_HAVE_VULKAN=1' -SimpleMatch | Select-Object -First 1)) {
+        Fail 'Ninja build graph does not compile the runtime with PSX_HAVE_VULKAN=1; refusing to install a software stub.'
+    }
+    Write-Ok 'Vulkan backend verified: PSX_ENABLE_VULKAN=ON, glslc, embedded SPIR-V and PSX_HAVE_VULKAN=1.'
 }
 
 function Test-PortableExeStartup([string]$Executable, [string]$WorkingDirectory) {
@@ -1078,7 +1114,7 @@ function Install-BuiltProduct([string]$BuildRoot) {
     } else {
         Write-Ok 'Preserved user game.toml; duplicate [video] tables will be merged'
     }
-    Disable-PortableVulkanOffer $packageConfig
+    Normalize-PortableVideoConfig $packageConfig
 
     $modsRoot = Join-Path $script:PackageRoot 'mods'
     New-Item -ItemType Directory -Force -Path $modsRoot | Out-Null
@@ -1136,7 +1172,7 @@ function Install-BuiltProduct([string]$BuildRoot) {
         'Generated main game C: dispatcher + 37 shards',
         "Static overlay dispatcher: generated/overlays/overlays_static.c",
         "Executable SHA-256: $builtHash",
-        'Graphics backend: OpenGL recovery build (Vulkan disabled pending verified GPU/window tests)',
+        'Graphics backend: Vulkan-capable build (OpenGL default; user renderer selection preserved)',
         "Runtime DLL dependencies: $(if ($runtimeDllNames.Count -gt 0) { $runtimeDllNames -join ', ' } else { 'none (static runtime)' })",
         "Backup executable: $(if ($backupExe) { Split-Path -Leaf $backupExe } else { 'none (first install)' })",
         "CUE used: $(Split-Path -Leaf $script:DiscPath)",
@@ -1193,7 +1229,8 @@ try {
         '--output',(Join-Path $script:SourceRoot 'seeds\ghidra_funcs.txt')) 'Function seed generation'
 
     Write-Step 'Generate main game C from the original CUE/BIN'
-    $cli = Join-Path $script:SourceRoot 'psxrecomp\psxrecomp_cli.py'
+    $cli = $script:PsxRecompCli
+    if (-not (Test-Path -LiteralPath $cli -PathType Leaf)) { Fail "Streaming PSXRecomp CLI missing: $cli" }
     Write-Ok "PSXRecomp disc argument: $script:BuildDiscPath"
     Invoke-Python @($cli,'generate','--config',(Join-Path $script:SourceRoot 'game.toml'),
         '--project-root',$script:SourceRoot,('--disc=' + $script:BuildDiscPath)) 'Main game C generation'
@@ -1227,7 +1264,7 @@ try {
         '--exe-basename','EsVb',('--disc=' + $script:BuildDiscPath),'--no-pgo',
         ('--cmake-extra=' + $graphicsOption)) 'Fresh/full Windows product build'
 
-    Verify-OpenGLRecoveryBuild $buildRoot
+    Verify-VulkanBuild $buildRoot
     Install-BuiltProduct $buildRoot
     if ($script:BuildDiscRoot -and (Test-Path -LiteralPath $script:BuildDiscRoot -PathType Container)) {
         Remove-Item -LiteralPath $script:BuildDiscRoot -Recurse -Force

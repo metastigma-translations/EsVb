@@ -74,28 +74,36 @@ Git for Windows должен быть установлен и доступен �
     34a721949a2583fdff725312da092fa0f5f1f284b702e6f811c6954714faabb2.
     При проблеме TLS допускается транспортный curl --insecure fallback, но
     архив принимается только при полном совпадении SHA-256;
-  - в recovery-сборке передаёт CMake -DPSX_ENABLE_VULKAN=OFF и записывает
-    offer_vulkan=false. Сохранённый renderer="vulkan" принудительно переводится
-    закреплённым runtime на OpenGL ещё до создания SDL-окна;
-  - не загружает Vulkan SDK в этом recovery-профиле. Возврат Vulkan запрещён,
-    пока не исправлен fallback для SDL_WINDOW_VULKAN и не пройдена отдельная
-    проверка окна, swapchain и реального GPU-драйвера;
+  - проверяет или устанавливает официальный LunarG Vulkan SDK 1.4.370.0 в
+    профиль текущего пользователя; installer принимается только при точном
+    SHA-256 05b984f7279c82b5e4cee9db326ade1f759230fa07a37f5f1f486f158f3a4102;
+  - передаёт CMake -DPSX_ENABLE_VULKAN=ON и останавливается, если после сборки
+    не найдены реальный GLSLC_EXE, сгенерированный vk_shaders_spv.h и
+    PSX_HAVE_VULKAN=1 в Ninja build graph (software stub не устанавливается);
+  - сохраняет выбранный renderer в пользовательском game.toml; если renderer
+    ещё не задан, исходным значением остаётся OpenGL. offer_vulkan выставляется
+    в true, чтобы доступный Vulkan backend оставался выбираемым в меню;
+  - создаёт отдельную потоковую копию PSXRecomp CLI в .cache; исходный pinned
+    submodule не меняется. Строки CMake/Ninja для emitters и runtime выводятся
+    во время выполнения, а не после завершения долгого процесса;
   - собирает полноценный psx-runtime / EsVb.exe, проверяет AMD64 PE и
     Media Foundation imports, проверяет SHA-256 и только после этого
     устанавливает EXE;
   - при обновлении сохраняет backup старого EXE и user game.toml.
 
-VULKAN — ВРЕМЕННО ОТКЛЮЧЁН
----------------------------
-В текущем recovery-профиле Vulkan SDK не требуется и не устанавливается:
-CMake получает PSX_ENABLE_VULKAN=OFF, а portable game.toml получает
-offer_vulkan=false. Даже если пользовательские настройки ранее сохранили
-renderer="vulkan", закреплённый runtime откатывает выбор на OpenGL до
-SDL_CreateWindow, поэтому Vulkan-окно не создаётся.
+VULKAN — BACKEND ВКЛЮЧЁН
+------------------------
+Для Windows helper проверяет или устанавливает официальный LunarG Vulkan SDK
+1.4.370.0 в LocalAppData текущего пользователя. CMake собирает реальный backend
+с PSX_ENABLE_VULKAN=ON; одного флага недостаточно, поэтому перед установкой EXE
+helper дополнительно проверяет glslc, непустой embedded SPIR-V header и
+PSX_HAVE_VULKAN=1 в Ninja build graph. Если любая проверка не пройдена, новый
+EXE не устанавливается.
 
-Ранее подготовленный SDK cache в LocalAppData не удаляется. SDK и Vulkan
-backend можно вернуть только отдельным изменением после исправления
-SDL_WINDOW_VULKAN fallback и проверки реального окна/swapchain/GPU ICD.
+Vulkan загружается runtime через SDL Vulkan loader; SDK нужен на этапе сборки.
+OpenGL остаётся начальным renderer только для новой конфигурации без заданного
+renderer. Нормализация дублирующихся [video] таблиц не принудительно меняет
+уже сохранённый renderer и выставляет offer_vulkan=true.
 БЕЗОПАСНОСТЬ И СОХРАННОСТЬ ДАННЫХ
 -------------------------------
 - Оригинальные CUE/BIN, включая их symlink-структуру, не копируются и не меняются.
@@ -133,6 +141,12 @@ swapchain или игровую сцену. Успешная сборка поэ
 
 The next launch trace reached `main()` and then failed while parsing the package `game.toml`: TOML reported `[video]` defined twice (lines 28 and 41). This is a configuration-format failure before SDL/window initialization, not a graphics-driver or Vulkan-loader failure.
 
-The helper now merges every repeated top-level `[video]` table into the first one, preserving video keys (the last occurrence wins), forces `offer_vulkan = false` for the OpenGL recovery profile, and validates the resulting file with Python 3.11+ `tomllib` **before** copying the newly built EXE into GAME. The existing config is backed up before normalization. If TOML validation fails, installation stops before replacing the portable EXE.
+The helper also creates an external streaming copy of the pinned PSXRecomp CLI in
+the source checkout's .cache directory. It does not patch the tracked submodule,
+so subsequent build runs continue to pass the exact submodule revision checks.
+CMake configure/build output for both emitters and the final runtime is now
+forwarded line-by-line to the BAT window instead of being buffered until exit.
+
+The helper now merges every repeated top-level `[video]` table into the first one, preserving video keys (the last occurrence wins), sets `offer_vulkan = true`, preserves any existing `renderer` selection (adding `renderer = "opengl"` only when absent), and validates the resulting file with Python 3.11+ `tomllib` **before** copying the newly built EXE into GAME. The existing config is backed up before normalization. If TOML validation fails, installation stops before replacing the portable EXE.
 
 The four-file replacement package keeps the two BAT files and `extract_iso_file.py` unchanged.

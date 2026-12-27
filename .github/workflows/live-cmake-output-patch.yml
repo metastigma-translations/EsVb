@@ -1,0 +1,64 @@
+name: EsVb live CMake output patch regression
+on:
+  push:
+    branches: [feature/external-fmv-mp4]
+    paths:
+      - .github/workflows/live-cmake-output-patch.yml
+      - tools/port/apply_live_cmake_output_patch.py
+      - tools/port/tests/test_apply_live_cmake_output_patch.py
+      - tools/windows-build-helper/ESVB_BUILD_HELPER.ps1
+  pull_request:
+    paths:
+      - .github/workflows/live-cmake-output-patch.yml
+      - tools/port/apply_live_cmake_output_patch.py
+      - tools/port/tests/test_apply_live_cmake_output_patch.py
+      - tools/windows-build-helper/ESVB_BUILD_HELPER.ps1
+
+permissions:
+  contents: read
+
+jobs:
+  patcher-regressions:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Checkout EsVb and pinned submodules
+        uses: actions/checkout@v4
+        with:
+          submodules: recursive
+          fetch-depth: 0
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+
+      - name: Verify the exact PSXRecomp pin and all streaming patch regressions
+        shell: bash
+        run: |
+          set -euo pipefail
+          test "$(git -C psxrecomp rev-parse HEAD)" = "b55dd44151ba76cc5c2d8ba8ee32cec34e527300"
+          python -m unittest tools.port.tests.test_apply_live_cmake_output_patch -v
+
+  powershell-syntax:
+    runs-on: windows-latest
+    timeout-minutes: 5
+    steps:
+      - name: Checkout helper sources
+        uses: actions/checkout@v4
+
+      - name: Parse the complete Windows helper without executing it
+        shell: pwsh
+        run: |
+          $tokens = $null
+          $errors = $null
+          [System.Management.Automation.Language.Parser]::ParseFile(
+              (Join-Path $env:GITHUB_WORKSPACE 'tools/windows-build-helper/ESVB_BUILD_HELPER.ps1'),
+              [ref]$tokens,
+              [ref]$errors
+          ) | Out-Null
+          if ($errors.Count -gt 0) {
+              $errors | Format-List -Force
+              exit 1
+          }
+          Write-Host "PowerShell parser accepted ESVB_BUILD_HELPER.ps1"

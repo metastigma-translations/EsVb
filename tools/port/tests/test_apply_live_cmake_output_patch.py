@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import importlib.util
+import subprocess
 import tempfile
 import unittest
 from pathlib import Path
@@ -90,6 +91,25 @@ class LiveCmakeOutputPatchTests(unittest.TestCase):
                     framework / "psxrecomp_cli_streaming.py",
                     framework,
                 )
+
+    def test_actual_pinned_submodule_cli_matches_all_four_anchor_blocks(self):
+        framework = ROOT / "psxrecomp"
+        cli = framework / "psxrecomp_cli.py"
+        self.assertTrue(cli.is_file(), f"missing pinned PSXRecomp CLI: {cli}")
+        revision = subprocess.run(
+            ["git", "-C", str(framework), "rev-parse", "HEAD"],
+            capture_output=True,
+            text=True,
+            check=True,
+        ).stdout.strip()
+        self.assertEqual(revision, MODULE.EXPECTED_FRAMEWORK_REVISION)
+        source = cli.read_text(encoding="utf-8")
+        patched, changed = MODULE.transform_source(source, framework)
+        self.assertTrue(changed)
+        self.assertEqual(patched.count("_run_streamed_process("), 5)
+        self.assertEqual(patched.count("subprocess.Popen("), 1)
+        self.assertIn("ROOT = Path(", patched)
+        self.assertEqual(cli.read_text(encoding="utf-8"), source)
 
     def test_patch_is_tied_to_the_known_framework_revision(self):
         self.assertEqual(
