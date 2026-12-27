@@ -3,8 +3,9 @@ diff --git a/runtime/include/gpu_vk_renderer.h b/runtime/include/gpu_vk_renderer
 +++ b/runtime/include/gpu_vk_renderer.h
 @@ -34,7 +34,10 @@
  /* Present an ARGB8888 image as a letterboxed quad (24-bit FMV frames and the
-  * display-disabled clear). force_4_3 > 0 pins native 4:3, 0 uses configured
-  * aspect, and < 0 uses the supplied image's own aspect ratio. */
+- * display-disabled clear). force_4_3 pillarboxes at native 4:3. */
++ * display-disabled clear). force_4_3 > 0 pins native 4:3, 0 uses configured
++ * aspect, and < 0 uses the supplied image's own aspect ratio. */
  void vk_renderer_present_cpu(const uint32_t *pixels, int src_w, int src_h,
                               int linear, int force_4_3);
 +/* Present an RGBA8 external FMV replacement at the replacement image's own
@@ -39,12 +40,12 @@ diff --git a/runtime/src/gpu_vk_renderer.c b/runtime/src/gpu_vk_renderer.c
      if (num <= 0 || den <= 0) { num = 4; den = 3; }
 @@ -1446,6 +1450,10 @@
  void vk_renderer_shutdown(void) {
-     if (!s_dev) return;
-     p_vkDeviceWaitIdle(s_dev);
 +    gpu_fmv_hd_shutdown();
++    if (s_dev) p_vkDeviceWaitIdle(s_dev);
 +    free(s_fmvhd_argb);
 +    s_fmvhd_argb = NULL;
 +    s_fmvhd_argb_capacity = 0;
++    if (!s_dev) return;
      pp_destroy_all();
      vk_gpu_sync_internal();   /* reclaim deferred staging before tearing down */
      cpres_cache_free();       /* FMV CPU-present cached image + staging */
@@ -62,7 +63,8 @@ diff --git a/runtime/src/gpu_vk_renderer.c b/runtime/src/gpu_vk_renderer.c
 +    letterbox((int)s_sc_extent.width, (int)s_sc_extent.height,
 +              aspect_num, aspect_den, dst);
      /* Short GP1(07h) bands: letterbox inside the 4:3 rect (see GL present). */
-     if (src_h > 0 && src_h < 240) {
+-    if (src_h > 0 && src_h < 240) {
++    if (force_4_3 >= 0 && src_h > 0 && src_h < 240) {
          int box_h = dst[1].y - dst[0].y;
 @@ -2140,6 +2150,34 @@
      perf_snapshot_present();
