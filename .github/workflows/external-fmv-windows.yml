@@ -4,8 +4,11 @@ on:
     paths:
       - CMakeLists.txt
       - cmake/ApplyExternalFMVPatch.cmake
+      - cmake/ApplyExternalFMVVulkanPatch.cmake
       - patches/upstream/psxrecomp-external-fmv.patch
+      - patches/upstream/psxrecomp-external-fmv-vulkan.patch
       - tools/port/apply_external_fmv_patch.py
+      - tools/port/apply_external_fmv_vulkan_patch.py
       - runtime/external_fmv_media_foundation.cpp
       - tests/external_fmv_windows_compile/**
       - mods/preloaded/packages/esvb.presentation.external-fmv/**
@@ -15,8 +18,11 @@ on:
     paths:
       - CMakeLists.txt
       - cmake/ApplyExternalFMVPatch.cmake
+      - cmake/ApplyExternalFMVVulkanPatch.cmake
       - patches/upstream/psxrecomp-external-fmv.patch
+      - patches/upstream/psxrecomp-external-fmv-vulkan.patch
       - tools/port/apply_external_fmv_patch.py
+      - tools/port/apply_external_fmv_vulkan_patch.py
       - runtime/external_fmv_media_foundation.cpp
       - tests/external_fmv_windows_compile/**
       - mods/preloaded/packages/esvb.presentation.external-fmv/**
@@ -46,6 +52,12 @@ jobs:
           python tools/port/apply_external_fmv_patch.py --framework psxrecomp
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           python tools/port/apply_external_fmv_patch.py --framework psxrecomp
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          cmake -DPSXRECOMP_ROOT="$env:GITHUB_WORKSPACE/psxrecomp" -P cmake/ApplyControllerInputPatch.cmake
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          python tools/port/apply_external_fmv_vulkan_patch.py --framework psxrecomp
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          python tools/port/apply_external_fmv_vulkan_patch.py --framework psxrecomp
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           git -C psxrecomp diff --check
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
