@@ -17,12 +17,18 @@ EsVb — WINDOWS DOWNLOAD + FULL GENERATE/BUILD HELPER
 
 ВАЖНО — КАКОЙ HELPER РЕАЛЬНО ЗАПУСКАЕТСЯ
 ------------------------------------------
-BAT сначала запускает ESVB_BUILD_HELPER.ps1 рядом с собой как bootstrap. После
-fast-forward этот bootstrap автоматически передаёт выполнение файлу
-EsVb-indexless-build-src\tools\windows-build-helper\ESVB_BUILD_HELPER.ps1
-из только что обновлённого checkout. Именно он является источником актуальной
-логики сборки (включая Vulkan); устаревшая копия в GAME больше не может продолжить
-сборку со старыми параметрами. В логе появляется строка `Authoritative build helper:`.
+01_DOWNLOAD_ESVB_SOURCE_AND_TOOLS.bat запускает локальный helper как bootstrap.
+После fast-forward он передаёт управление файлу из обновлённого checkout.
+Если Git обновил сам исполняемый PS1 уже после загрузки его кода в PowerShell,
+helper сравнивает SHA-256 файла на диске с SHA-256 при старте и перезапускает
+обновлённую версию.
+
+02_GENERATE_GAME_C_AND_BUILD.bat вообще не запускает локальную копию PS1 из GAME:
+он напрямую запускает
+EsVb-indexless-build-src\tools\windows-build-helper\ESVB_BUILD_HELPER.ps1.
+Если этого файла нет, BAT останавливается и просит сначала выполнить этап 01;
+отката к устаревшему локальному helper нет. В начале лога видны точный путь и
+SHA-256 реально загруженного PS1.
 
 Рядом с BAT-файлами должны находиться:
   Epica_Stella_(Japan).cue
@@ -158,4 +164,4 @@ forwarded line-by-line to the BAT window instead of being buffered until exit.
 
 The helper now merges every repeated top-level `[video]` table into the first one, preserving video keys (the last occurrence wins), sets `offer_vulkan = true`, preserves any existing `renderer` selection (adding `renderer = "opengl"` only when absent), and validates the resulting file with Python 3.11+ `tomllib` **before** copying the newly built EXE into GAME. The existing config is backed up before normalization. If TOML validation fails, installation stops before replacing the portable EXE.
 
-The four-file replacement package keeps the two BAT files and `extract_iso_file.py` unchanged.
+The Windows build BAT now launches the authoritative helper directly from the adjacent source checkout; it no longer falls back to the stale GAME-side PowerShell copy.

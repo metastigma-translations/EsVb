@@ -6,12 +6,16 @@ on:
       - .github/workflows/live-cmake-output-patch.yml
       - tools/port/apply_live_cmake_output_patch.py
       - tools/port/tests/test_apply_live_cmake_output_patch.py
+      - tools/port/tests/test_windows_build_bootstrap.py
+      - tools/windows-build-helper/02_GENERATE_GAME_C_AND_BUILD.bat
       - tools/windows-build-helper/ESVB_BUILD_HELPER.ps1
   pull_request:
     paths:
       - .github/workflows/live-cmake-output-patch.yml
       - tools/port/apply_live_cmake_output_patch.py
       - tools/port/tests/test_apply_live_cmake_output_patch.py
+      - tools/port/tests/test_windows_build_bootstrap.py
+      - tools/windows-build-helper/02_GENERATE_GAME_C_AND_BUILD.bat
       - tools/windows-build-helper/ESVB_BUILD_HELPER.ps1
 
 permissions:
@@ -38,7 +42,7 @@ jobs:
         run: |
           set -euo pipefail
           test "$(git -C psxrecomp rev-parse HEAD)" = "b55dd44151ba76cc5c2d8ba8ee32cec34e527300"
-          python -m unittest tools.port.tests.test_apply_live_cmake_output_patch -v
+          python -m unittest tools.port.tests.test_apply_live_cmake_output_patch tools.port.tests.test_windows_build_bootstrap -v
 
   powershell-syntax:
     runs-on: windows-latest

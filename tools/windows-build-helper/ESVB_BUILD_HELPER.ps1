@@ -308,19 +308,31 @@ function Prepare-Source {
     Write-Ok "SYSTEM.CNF verified ($systemHash)"
 }
 function Invoke-SourceCheckoutHelper {
-    # The BAT-side script is only a bootstrap. Once Prepare-Source has fast-forwarded
-    # the checkout, always continue with the helper version from that exact checkout.
-    # This prevents a stale GAME\ESVB_BUILD_HELPER.ps1 from silently overriding
-    # fixes that were already pulled into EsVb-indexless-build-src.
+    # The BAT-side script is a bootstrap. The source checkout is authoritative.
+    # Compare its on-disk SHA with the SHA captured when this PowerShell process
+    # loaded. Git may have fast-forwarded this very file while the old code was
+    # still resident in memory; path equality alone is not enough.
     $sourceHelper = [IO.Path]::GetFullPath((Join-Path $script:SourceRoot 'tools\windows-build-helper\ESVB_BUILD_HELPER.ps1'))
     if (-not (Test-Path -LiteralPath $sourceHelper -PathType Leaf)) {
         Fail "Authoritative source-checkout helper is missing: $sourceHelper"
     }
-    $runningHelper = [IO.Path]::GetFullPath($PSCommandPath)
-    if ($runningHelper.Equals($sourceHelper,[StringComparison]::OrdinalIgnoreCase)) { return }
+    $sourceHelperHash = Get-Sha256 $sourceHelper
+    $runningHelper = $script:HelperLoadedFrom
+    $sameHelperPath = $runningHelper.Equals($sourceHelper,[StringComparison]::OrdinalIgnoreCase)
 
-    Write-Step 'Continue with the helper from the fast-forwarded source checkout'
+    if ($sameHelperPath -and $sourceHelperHash -eq $script:HelperLoadedSha256) {
+        Write-Ok "Authoritative build helper is current: $sourceHelper"
+        return
+    }
+
+    if ($sameHelperPath) {
+        Write-Step 'Restart helper because fast-forward updated the script already loaded by PowerShell'
+        Write-Ok "Helper SHA-256 changed: loaded=$($script:HelperLoadedSha256); on-disk=$sourceHelperHash"
+    } else {
+        Write-Step 'Continue with the helper from the fast-forwarded source checkout'
+    }
     Write-Ok "Authoritative build helper: $sourceHelper"
+    Write-Ok "Authoritative helper SHA-256: $sourceHelperHash"
     $hostCommand = Get-Command powershell.exe -ErrorAction SilentlyContinue
     if (-not $hostCommand) { $hostCommand = Get-Command pwsh.exe -ErrorAction SilentlyContinue }
     if (-not $hostCommand) { Fail 'PowerShell host was not found to start the authoritative source-checkout helper.' }
@@ -1210,6 +1222,11 @@ function Install-BuiltProduct([string]$BuildRoot) {
 }
 
 try {
+    if ([string]::IsNullOrWhiteSpace($PSCommandPath) -or -not (Test-Path -LiteralPath $PSCommandPath -PathType Leaf)) {
+        Fail 'Cannot identify the exact ESVB_BUILD_HELPER.ps1 file loaded by this PowerShell process.'
+    }
+    $script:HelperLoadedFrom = [IO.Path]::GetFullPath($PSCommandPath)
+    $script:HelperLoadedSha256 = (Get-FileHash -LiteralPath $script:HelperLoadedFrom -Algorithm SHA256).Hash.ToLowerInvariant()
     if ([string]::IsNullOrWhiteSpace($PackageRoot)) { $PackageRoot = $PSScriptRoot }
     $script:PackageRoot = [IO.Path]::GetFullPath($PackageRoot.Trim().Trim([char]'"'))
     if (-not (Test-Path -LiteralPath $script:PackageRoot -PathType Container)) { Fail "Portable package folder does not exist: $script:PackageRoot" }
@@ -1226,6 +1243,8 @@ try {
     Write-Host "Mode          : $Mode"
     Write-Host "Portable root : $script:PackageRoot"
     Write-Host 'Paths         : derived from the BAT location; no machine-specific drive paths'
+    Write-Host "Helper script : $script:HelperLoadedFrom"
+    Write-Host "Helper SHA-256: $script:HelperLoadedSha256"
     Write-Host ''
 
     Get-Python
