@@ -15,6 +15,8 @@ from tools.port.apply_overlay_validation_patch import (
     EXTERNAL_FMV_HELPER_OWNED_PATHS,
     EXTERNAL_FMV_PATCH_RELATIVE,
     EXPECTED_EXTERNAL_FMV_PATCH_SHA256,
+    EXPECTED_PREVIOUS_EXTERNAL_FMV_PATCH_SHA256,
+    PREVIOUS_EXTERNAL_FMV_PATCH_RELATIVE,
     EXPECTED_FRAMEWORK_COMMIT,
     EXPECTED_PATCH_SHA256,
     PATCH_ARCHIVE_RELATIVE,
@@ -60,10 +62,12 @@ def main() -> int:
 
     overlay_file = root / PATCH_ARCHIVE_RELATIVE
     external_file = root / EXTERNAL_FMV_PATCH_RELATIVE
+    previous_external_file = root / PREVIOUS_EXTERNAL_FMV_PATCH_RELATIVE
     try:
         overlay_patch = decode_patch_archive(overlay_file)
         raw_external_patch = external_file.read_bytes()
         external_patch = normalize_patch_bytes(raw_external_patch)
+        previous_external_patch = normalize_patch_bytes(previous_external_file.read_bytes())
     except Exception as exc:
         print(f"ERROR: cannot read pinned patch inputs: {exc}", file=sys.stderr)
         return 2
@@ -78,6 +82,11 @@ def main() -> int:
     print(f"Overlay patch SHA-256: {overlay_hash} ({'MATCH' if overlay_hash == EXPECTED_PATCH_SHA256 else 'MISMATCH'})")
     print(f"External FMV patch SHA-256 (normalised): {external_hash} ({'MATCH' if external_hash == EXPECTED_EXTERNAL_FMV_PATCH_SHA256 else 'MISMATCH'})")
     print(f"External FMV patch raw SHA-256: {external_raw_hash}")
+    previous_external_hash = hashlib.sha256(previous_external_patch).hexdigest()
+    print(
+        f"Previous external-FMV patch SHA-256: {previous_external_hash} "
+        f"({'MATCH' if previous_external_hash == EXPECTED_PREVIOUS_EXTERNAL_FMV_PATCH_SHA256 else 'MISMATCH'})"
+    )
 
     overlay_paths = patch_paths(overlay_patch)
     external_paths = patch_paths(external_patch)
@@ -86,6 +95,11 @@ def main() -> int:
     print("\nReverse checks (PASS means that exact patch layer is present):")
     show_result("overlay/full", reverse_check(repo, overlay_patch))
     show_result("external-FMV/full", reverse_check(repo, external_patch))
+    previous_paths = patch_paths(previous_external_patch)
+    previous_without_main = _patch_subset(
+        previous_external_patch, previous_paths - {"runtime/src/main.cpp"}
+    )
+    show_result("external-FMV/previous-revision", reverse_check(repo, previous_without_main))
     fmv_without_main = _patch_subset(external_patch, external_paths - {"runtime/src/main.cpp"})
     show_result("external-FMV/without-main.cpp", reverse_check(repo, fmv_without_main))
     overlay_only = _patch_subset(overlay_patch, overlay_only_paths)

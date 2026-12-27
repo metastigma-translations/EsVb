@@ -8173,3 +8173,10 @@ The no-index frame/LBA mapping and the Media Foundation provider compile/link pa
 - CI for this trace commit is in progress. No full Windows game rebuild or live rerun has been performed. Next: verify both CI workflows, then use the rebuilt product's existing trace BAT and compare pending-tag drain against MDEC serial/source publication.
 
 - Trace performance guard: the O(RAM words) pending-tag scan runs only on VLC hook calls 1–2; later MDEC snapshots show `pending_sampled=0` and do not rescan RAM.
+
+
+## 2026-12-27 — stale FMV patch revision diagnosed
+
+The user's local diagnostic output proved that the PSXRecomp submodule is pinned correctly and that patch archives have valid current hashes, but the working tree is layered with the previous external-FMV patch revision. The current patch reverse-check fails exactly four files because that previous revision predates direct SetLoc acceptance and terminal FE00 MDEC completion. The overlay non-overlapping reverse-check passes; the CoSim helper hook and XA test target are present. This is a version-migration defect in the repeat-configure applicator, not evidence of arbitrary file corruption or a CMake/Ninja compile failure.
+
+The feature branch now includes an exact-hash legacy patch archive and guarded migration logic. It only upgrades when the old patch reverse-checks exactly, the changed-section set equals the four reviewed files, the stale source signatures match, the runtime/controller/helper markers are present, and the new patch dry-run succeeds after reversal. runtime/src/main.cpp is excluded from migration. Any failed apply/post-check restores the known previous layer. CI is the acceptance gate; do not ask the user to clear the submodule or build cache.

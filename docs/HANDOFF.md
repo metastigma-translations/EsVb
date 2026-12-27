@@ -12301,3 +12301,17 @@ fmv_hd/
 - CI for this trace commit is in progress. No full Windows game rebuild or live rerun has been performed. Next: verify both CI workflows, then use the rebuilt product's existing trace BAT and compare pending-tag drain against MDEC serial/source publication.
 
 - Trace performance guard: the O(RAM words) pending-tag scan runs only on VLC hook calls 1–2; later MDEC snapshots show `pending_sampled=0` and do not rescan RAM.
+
+
+## 2026-12-27 — repeat-CMake stale external-FMV layer migration
+
+The user's read-only diagnostic on the pinned PSXRecomp revision b55dd44151ba76cc5c2d8ba8ee32cec34e527300 established:
+
+- The overlay patch is present in every non-overlapping target; the only overlay full-reverse failure is runtime/src/cosim_state.c, which also contains the later FMV provenance hook.
+- The local PSXRecomp tree contains the previous external-FMV patch revision (32d1c4ec…), while EsVb HEAD d3a5428 pins the updated patch (e0782893…).
+- The old/new FMV patch files have the same 31 target paths. Exactly four sections changed: runtime/src/gpu_fmv_hd.c, runtime/tests/test_gpu_fmv_hd.cpp, runtime/src/mdec.c, and runtime/tests/test_mdec_mono_packing.c. These are the direct-SetLoc and terminal-FE00 corrections.
+- Controller markers, FMV main-runtime markers, the XA cadence test target, and the CoSim provenance hook are present. No reset/clean/build-cache deletion is part of the repair.
+
+A guarded migration was added to the feature branch. It verifies the archived previous patch's SHA-256 and exact reverse-application against the pinned submodule, verifies the old SetLoc/MDEC signatures and current controller/helper markers, then reverses/reapplies the 30 FMV patch paths while excluding runtime/src/main.cpp (which contains the later controller layer and is unchanged between patch revisions). It checks the new layer and rolls back to the previous patch if the current patch cannot be applied or verified. The overlay applicator now recognises this exact legacy stack so CMake can reach the FMV migration step instead of stopping prematurely.
+
+Validation status must be read from the new commit's GitHub Actions. This is a patch-stack/configure repair only; it does not claim a new game EXE or successful in-game FMV playback.

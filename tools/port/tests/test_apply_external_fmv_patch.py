@@ -1,6 +1,8 @@
 from __future__ import annotations
 
+import hashlib
 import importlib.util
+import subprocess
 import tempfile
 import unittest
 from pathlib import Path
@@ -493,6 +495,93 @@ class ExternalFmvPatchTests(unittest.TestCase):
                     (source_dir / "cosim_state.c").write_text(body, encoding="utf-8")
                     with self.assertRaises(RuntimeError):
                         MODULE.ensure_cosim_fmv_provenance_hook(framework)
+
+
+    def test_previous_external_fmv_patch_archive_digest_matches_pin(self):
+        previous = ROOT / MODULE.PREVIOUS_EXTERNAL_FMV_PATCH_RELATIVE
+        raw = previous.read_bytes()
+        self.assertEqual(
+            hashlib.sha256(MODULE.normalize_patch_bytes(raw)).hexdigest(),
+            MODULE.EXPECTED_PREVIOUS_EXTERNAL_FMV_PATCH_SHA256,
+        )
+        previous_paths = MODULE.patch_paths(raw.decode("utf-8"))
+        current_paths = MODULE.patch_paths(
+            (ROOT / "patches/upstream/psxrecomp-external-fmv.patch").read_text(encoding="utf-8")
+        )
+        self.assertEqual(previous_paths, current_paths)
+
+    def test_verified_previous_patch_layer_upgrades_without_touching_excluded_main(self):
+        old_patch = (
+            "diff --git a/runtime/value.c b/runtime/value.c\\n"
+            "--- a/runtime/value.c\\n+++ b/runtime/value.c\\n"
+            "@@ -1 +1 @@\\n-int value = 1;\\n+int value = 2;\\n"
+            "diff --git a/runtime/src/main.cpp b/runtime/src/main.cpp\\n"
+            "--- a/runtime/src/main.cpp\\n+++ b/runtime/src/main.cpp\\n"
+            "@@ -1 +1 @@\\n-int main_value = 1;\\n+int main_value = 2;\\n"
+        )
+        new_patch = (
+            "diff --git a/runtime/value.c b/runtime/value.c\\n"
+            "--- a/runtime/value.c\\n+++ b/runtime/value.c\\n"
+            "@@ -1 +1 @@\\n-int value = 1;\\n+int value = 3;\\n"
+            "diff --git a/runtime/src/main.cpp b/runtime/src/main.cpp\\n"
+            "--- a/runtime/src/main.cpp\\n+++ b/runtime/src/main.cpp\\n"
+            "@@ -1 +1 @@\\n-int main_value = 1;\\n+int main_value = 2;\\n"
+        )
+        with tempfile.TemporaryDirectory() as temporary:
+            repo = Path(temporary)
+            subprocess.run(["git", "-C", str(repo), "init", "-q"], check=True)
+            subprocess.run(["git", "-C", str(repo), "config", "user.name", "EsVb tests"], check=True)
+            subprocess.run(["git", "-C", str(repo), "config", "user.email", "test@example.invalid"], check=True)
+            (repo / "runtime/src").mkdir(parents=True)
+            (repo / "runtime/value.c").write_text("int value = 1;\\n", encoding="utf-8")
+            (repo / "runtime/src/main.cpp").write_text("int main_value = 1;\\n", encoding="utf-8")
+            subprocess.run(["git", "-C", str(repo), "add", "."], check=True)
+            subprocess.run(["git", "-C", str(repo), "commit", "-qm", "base"], check=True)
+            subprocess.run(
+                ["git", "-C", str(repo), "apply", "-"],
+                input=old_patch, text=True, check=True,
+            )
+            self.assertTrue(MODULE._replace_patch_layer(
+                repo, old_patch, new_patch, excluded_paths={"runtime/src/main.cpp"},
+                expected_changed_paths={"runtime/value.c"},
+            ))
+            self.assertEqual((repo / "runtime/value.c").read_text(encoding="utf-8"), "int value = 3;\\n")
+            self.assertEqual((repo / "runtime/src/main.cpp").read_text(encoding="utf-8"), "int main_value = 2;\\n")
+            current_without_main = new_patch.split("diff --git a/runtime/src/main.cpp",1)[0]
+            self.assertEqual(
+                subprocess.run(
+                    ["git", "-C", str(repo), "apply", "--reverse", "--check", "-"],
+                    input=current_without_main,
+                    text=True, stdout=subprocess.PIPE, stderr=subprocess.PIPE,
+                ).returncode,
+                0,
+            )
+
+    def test_previous_patch_upgrade_refuses_a_modified_hunk_without_writing(self):
+        old_patch = (
+            "diff --git a/runtime/value.c b/runtime/value.c\\n"
+            "--- a/runtime/value.c\\n+++ b/runtime/value.c\\n"
+            "@@ -1 +1 @@\\n-int value = 1;\\n+int value = 2;\\n"
+        )
+        new_patch = (
+            "diff --git a/runtime/value.c b/runtime/value.c\\n"
+            "--- a/runtime/value.c\\n+++ b/runtime/value.c\\n"
+            "@@ -1 +1 @@\\n-int value = 1;\\n+int value = 3;\\n"
+        )
+        with tempfile.TemporaryDirectory() as temporary:
+            repo = Path(temporary)
+            subprocess.run(["git", "-C", str(repo), "init", "-q"], check=True)
+            subprocess.run(["git", "-C", str(repo), "config", "user.name", "EsVb tests"], check=True)
+            subprocess.run(["git", "-C", str(repo), "config", "user.email", "test@example.invalid"], check=True)
+            (repo / "runtime").mkdir()
+            (repo / "runtime/value.c").write_text("int value = 1;\\n", encoding="utf-8")
+            subprocess.run(["git", "-C", str(repo), "add", "."], check=True)
+            subprocess.run(["git", "-C", str(repo), "commit", "-qm", "base"], check=True)
+            subprocess.run(["git", "-C", str(repo), "apply", "-"], input=old_patch, text=True, check=True)
+            (repo / "runtime/value.c").write_text("int value = 99;\\n", encoding="utf-8")
+            self.assertFalse(MODULE._replace_patch_layer(repo, old_patch, new_patch))
+            self.assertEqual((repo / "runtime/value.c").read_text(encoding="utf-8"), "int value = 99;\\n")
+
 
 
 if __name__ == "__main__":

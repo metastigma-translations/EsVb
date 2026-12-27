@@ -15,6 +15,16 @@ EXPECTED_FRAMEWORK_REVISION = "b55dd44151ba76cc5c2d8ba8ee32cec34e527300"
 OVERLAY_PATCH_ARCHIVE = Path("patches/upstream/psxrecomp-overlay-validation-fix.patch.gz.b64")
 EXPECTED_OVERLAY_PATCH_SHA256 = "1c359a849c7acb1b4de6767e1e2e70453a82a0973d021cce6dd590ad3bfda0a5"
 EXPECTED_EXTERNAL_FMV_PATCH_SHA256 = "e07828939b6370f68a7a4fd87fcb10994b9fcb92e24c52ce5ba625d601739b16"
+PREVIOUS_EXTERNAL_FMV_PATCH_RELATIVE = Path(
+    "patches/upstream/psxrecomp-external-fmv-previous-32d1c4.patch"
+)
+EXPECTED_PREVIOUS_EXTERNAL_FMV_PATCH_SHA256 = "32d1c4ecc0eabef3d7ad4d13aa5a191c7f1acd15fdc74180f8fd7f6b3ce3ff5a"
+LEGACY_EXTERNAL_FMV_CHANGED_PATHS = {
+    "runtime/src/gpu_fmv_hd.c",
+    "runtime/tests/test_gpu_fmv_hd.cpp",
+    "runtime/src/mdec.c",
+    "runtime/tests/test_mdec_mono_packing.c",
+}
 CONTROLLER_LAYERED_MAIN_MARKERS = (
     "gpu_fmv_hd_capture_native_frame(",
     "mdec_get_last_color_decode_source(",
@@ -283,6 +293,176 @@ def _verified_overlay_overlap(framework: Path, overlap: set[str]) -> bool:
     return reverse.returncode == 0
 
 
+
+def _patch_sections_by_path(patch_text: str) -> dict[str, str]:
+    sections: dict[str, str] = {}
+    for chunk in re.split(r"(?=^diff --git )", normalize_patch_text(patch_text), flags=re.MULTILINE):
+        match = re.search(r"^diff --git a/(.+?) b/(.+?)$", chunk, flags=re.MULTILINE)
+        if match:
+            sections[match.group(1)] = chunk
+    return sections
+
+
+def _git_apply_patch(
+    framework: Path, patch_text: str, *, reverse: bool = False, check: bool = False
+) -> subprocess.CompletedProcess[str]:
+    args = ["git", "-C", str(framework), "apply"]
+    if reverse:
+        args.append("--reverse")
+    if check:
+        args.append("--check")
+    args.append("-")
+    return subprocess.run(
+        args, input=patch_text, text=True,
+        stdout=subprocess.PIPE, stderr=subprocess.PIPE, check=False,
+    )
+
+
+def _replace_patch_layer(
+    framework: Path,
+    previous_patch_text: str,
+    current_patch_text: str,
+    *,
+    excluded_paths: set[str] | None = None,
+    expected_changed_paths: set[str] | None = None,
+) -> bool:
+    """Atomically replace a known patch layer while preserving excluded later layers."""
+    previous_patch_text = normalize_patch_text(previous_patch_text)
+    current_patch_text = normalize_patch_text(current_patch_text)
+    previous_sections = _patch_sections_by_path(previous_patch_text)
+    current_sections = _patch_sections_by_path(current_patch_text)
+    if set(previous_sections) != set(current_sections):
+        return False
+    changed = {
+        path for path in previous_sections
+        if previous_sections[path] != current_sections[path]
+    }
+    if expected_changed_paths is not None and changed != expected_changed_paths:
+        return False
+
+    excluded = excluded_paths or set()
+    selected_paths = set(previous_sections) - excluded
+    previous_subset = _patch_subset(previous_patch_text, selected_paths)
+    current_subset = _patch_subset(current_patch_text, selected_paths)
+    if not previous_subset or not current_subset:
+        return False
+
+    previous_reverse_check = _git_apply_patch(
+        framework, previous_subset, reverse=True, check=True
+    )
+    if previous_reverse_check.returncode != 0:
+        return False
+
+    reversed_previous = _git_apply_patch(framework, previous_subset, reverse=True)
+    if reversed_previous.returncode != 0:
+        detail = (reversed_previous.stderr or reversed_previous.stdout).strip()
+        raise RuntimeError("Could not remove the verified previous FMV patch: " + detail)
+
+    def restore_previous() -> None:
+        restored = _git_apply_patch(framework, previous_subset)
+        if restored.returncode != 0:
+            detail = (restored.stderr or restored.stdout).strip()
+            raise RuntimeError("FMV patch upgrade failed and previous layer rollback failed: " + detail)
+
+    current_check = _git_apply_patch(framework, current_subset, check=True)
+    if current_check.returncode != 0:
+        detail = (current_check.stderr or current_check.stdout).strip()
+        restore_previous()
+        raise RuntimeError(
+            "Current FMV patch does not apply after removing the verified previous layer; "
+            "previous layer was restored: " + detail
+        )
+
+    current_apply = _git_apply_patch(framework, current_subset)
+    if current_apply.returncode != 0:
+        detail = (current_apply.stderr or current_apply.stdout).strip()
+        restore_previous()
+        raise RuntimeError(
+            "Current FMV patch application failed; previous layer was restored: " + detail
+        )
+
+    current_reverse = _git_apply_patch(
+        framework, current_subset, reverse=True, check=True
+    )
+    if current_reverse.returncode != 0:
+        rollback_current = _git_apply_patch(framework, current_subset, reverse=True)
+        if rollback_current.returncode != 0:
+            detail = (rollback_current.stderr or rollback_current.stdout).strip()
+            raise RuntimeError(
+                "Current FMV post-check failed and current-layer rollback failed: " + detail
+            )
+        restore_previous()
+        detail = (current_reverse.stderr or current_reverse.stdout).strip()
+        raise RuntimeError(
+            "Current FMV post-check failed; previous layer was restored: " + detail
+        )
+    return True
+
+
+def upgrade_previous_external_fmv_patch(
+    framework: Path, current_patch_bytes: bytes
+) -> bool:
+    """Upgrade only the exact archived 32d1c4ec FMV layer to the current patch."""
+    previous_path = framework.parent / PREVIOUS_EXTERNAL_FMV_PATCH_RELATIVE
+    if not previous_path.is_file():
+        return False
+    previous_patch = normalize_patch_bytes(previous_path.read_bytes())
+    previous_sha = hashlib.sha256(previous_patch).hexdigest()
+    if previous_sha != EXPECTED_PREVIOUS_EXTERNAL_FMV_PATCH_SHA256:
+        raise RuntimeError(
+            "Archived previous FMV patch SHA-256 mismatch: expected "
+            + EXPECTED_PREVIOUS_EXTERNAL_FMV_PATCH_SHA256 + ", got " + previous_sha
+        )
+
+    try:
+        gpu_text = (framework / "runtime/src/gpu_fmv_hd.c").read_text(encoding="utf-8")
+        mdec_text = (framework / "runtime/src/mdec.c").read_text(encoding="utf-8")
+        gpu_test = (framework / "runtime/tests/test_gpu_fmv_hd.cpp").read_text(encoding="utf-8")
+        mdec_test = (framework / "runtime/tests/test_mdec_mono_packing.c").read_text(encoding="utf-8")
+        main_text = (framework / "runtime/src/main.cpp").read_text(encoding="utf-8")
+        cmake_text = (framework / "runtime/CMakeLists.txt").read_text(encoding="utf-8")
+        cosim_text = (framework / "runtime/src/cosim_state.c").read_text(encoding="utf-8")
+    except OSError:
+        return False
+
+    if "if (setloc_lba == starts[i] - 1)" not in gpu_text:
+        return False
+    if "setloc_lba == starts[i] ||" in gpu_text:
+        return False
+    if "mdec.decode_stop_reason != MDEC_STOP_INPUT_END" not in mdec_text:
+        return False
+    if "test_color_source_terminal_alignment" in mdec_test:
+        return False
+    if "first SetLoc at the first A/V sector maps directly" in gpu_test:
+        return False
+
+    main_markers = (
+        "gpu_fmv_hd_capture_native_frame(",
+        "mdec_get_last_color_decode_source(",
+        "SDL_JOYSTICK_HIDAPI_FLYDIGI",
+        "gamepad_candidates",
+        "no SDL GameController for slot",
+        "SDL_GameControllerOpen failed for slot",
+        "Player %d source kind=",
+    )
+    if not all(marker in main_text for marker in main_markers):
+        return False
+    helper_hook = ("psx_fmv_provenance_invalidate_physical_range("
+                   "(uint32_t)s_inj_ram_phys, 1u);")
+    if "xa_external_audio_cadence_test" not in cmake_text or cosim_text.count(helper_hook) != 1:
+        return False
+
+    previous_text = previous_patch.decode("utf-8", errors="strict")
+    current_text = normalize_patch_bytes(current_patch_bytes).decode("utf-8", errors="strict")
+    return _replace_patch_layer(
+        framework,
+        previous_text,
+        current_text,
+        excluded_paths={"runtime/src/main.cpp"},
+        expected_changed_paths=LEGACY_EXTERNAL_FMV_CHANGED_PATHS,
+    )
+
+
 def apply_patch(framework: Path, patch_file: Path) -> str:
     framework = framework.resolve()
     patch_file = patch_file.resolve()
@@ -325,6 +505,12 @@ def apply_patch(framework: Path, patch_file: Path) -> str:
         ensure_xa_external_test_target(framework)
         run_git(framework, "diff", "--check")
         return "already applied (controller patch layered)"
+
+    if upgrade_previous_external_fmv_patch(framework, patch_bytes):
+        ensure_cosim_fmv_provenance_hook(framework)
+        ensure_xa_external_test_target(framework)
+        run_git(framework, "diff", "--check")
+        return "upgraded previous external-FMV patch revision"
 
     dirty_output = run_git(framework, "status", "--porcelain=v1", "--", *sorted(paths)).stdout
     dirty = dirty_output.strip()

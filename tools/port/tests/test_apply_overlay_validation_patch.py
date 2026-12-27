@@ -6,6 +6,8 @@ from pathlib import Path
 
 from tools.port.apply_overlay_validation_patch import (
     EXPECTED_EXTERNAL_FMV_PATCH_SHA256,
+    EXPECTED_PREVIOUS_EXTERNAL_FMV_PATCH_SHA256,
+    PREVIOUS_EXTERNAL_FMV_PATCH_RELATIVE,
     EXPECTED_PATCH_SHA256,
     EXTERNAL_FMV_PATCH_RELATIVE,
     PATCH_ARCHIVE_RELATIVE,
@@ -106,6 +108,12 @@ class OverlayPatchApplicationTests(unittest.TestCase):
         with self.assertRaisesRegex(PatchError, "unsafe repository path"):
             patch_paths(bad)
 
+
+
+    def test_previous_external_fmv_patch_archive_digest_matches_pin(self):
+        archive = Path(__file__).resolve().parents[3] / PREVIOUS_EXTERNAL_FMV_PATCH_RELATIVE
+        raw = normalize_patch_bytes(archive.read_bytes())
+        self.assertEqual(hashlib.sha256(raw).hexdigest(), EXPECTED_PREVIOUS_EXTERNAL_FMV_PATCH_SHA256)
 
 if __name__ == "__main__":
     unittest.main()
