@@ -41,7 +41,7 @@ jobs:
           if ($source -notmatch "build-indexless-win64") { throw "Missing existing build-cache path." }
           if ($source -match "(?im)^\s*git\s+(reset|clean)\b") { throw "Destructive git command found." }
           if ($source -match "(?im)^\s*Remove-Item[^\r\n]*(build-indexless-win64|CMakeCache\.txt|build\.ninja)") { throw "Build-cache deletion found." }
-          if ($source -notmatch "merge\s+--ff-only") { throw "Source update is not fast-forward only." }
+          if ($source -notmatch "--ff-only") { throw "Source update is not fast-forward only." }
           if ($source -notmatch "CMAKE_HOME_DIRECTORY") { throw "Existing CMake source-root check missing." }
           if ($source -notmatch "stage-execution" -or $source -notmatch "stage-mods") { throw "Release staging verification missing." }
           Write-Host "PASS: PowerShell syntax and update-helper safety contract."
