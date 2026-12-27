@@ -214,7 +214,7 @@ function Resolve-Python([string]$RequestedPath) {
     $version='3.14.11'
     $localAppData=[System.Environment]::GetFolderPath([System.Environment+SpecialFolder]::LocalApplicationData)
     if ([string]::IsNullOrWhiteSpace($localAppData)) { $localAppData=[System.IO.Path]::GetTempPath() }
-    $pythonHome=Join-Path $localAppData 'EsVbBuildTools\Python-3.14.11'
+    $pythonHome=Join-Path $localAppData 'Programs\Python\Python314'
     $pythonExe=Join-Path $pythonHome 'python.exe'
     if (-not (Test-Path -LiteralPath $pythonExe -PathType Leaf)) {
         Write-Info "Python 3.11+ is unavailable. Installing isolated CPython $version for this user."
