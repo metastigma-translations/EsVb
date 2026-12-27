@@ -700,6 +700,79 @@ class ExternalFmvPatchTests(unittest.TestCase):
                 "int base = 1;\nint marker = 1;\n",
             )
 
+    def test_patch_section_hunk_classifier_skips_unchanged_context_and_rolls_back(self):
+        path = "runtime/src/gpu.c"
+        old_patch = (
+            f"diff --git a/{path} b/{path}\n"
+            f"--- a/{path}\n+++ b/{path}\n"
+            "@@ -1,3 +1,3 @@\n"
+            " int before = 0;\n"
+            "-int stable = 0;\n+int stable = 1;\n"
+            " int gap1 = 0;\n"
+            "@@ -6,3 +6,3 @@\n"
+            " int gap4 = 0;\n"
+            "-int changed = 0;\n+int changed = 1;\n"
+            " int after = 0;\n"
+        )
+        current_patch = (
+            f"diff --git a/{path} b/{path}\n"
+            f"--- a/{path}\n+++ b/{path}\n"
+            "@@ -1,3 +1,3 @@\n"
+            " int before = 0;\n"
+            "-int stable = 0;\n+int stable = 1;\n"
+            " int gap1 = 0;\n"
+            "@@ -6,3 +6,3 @@\n"
+            " int gap4 = 0;\n"
+            "-int changed = 0;\n+int changed = 2;\n"
+            " int after = 0;\n"
+        )
+        with tempfile.TemporaryDirectory() as temporary:
+            repo = Path(temporary)
+            source = repo / "runtime/src"
+            source.mkdir(parents=True)
+            gpu = source / "gpu.c"
+            original = (
+                "int before = 0;\n"
+                "int stable = 0;\n"
+                "int gap1 = 0;\n"
+                "int gap2 = 0;\n"
+                "int gap3 = 0;\n"
+                "int gap4 = 0;\n"
+                "int changed = 0;\n"
+                "int after = 0;\n"
+            )
+            gpu.write_text(original, encoding="utf-8")
+            subprocess.run(["git", "-C", str(repo), "init", "-q"], check=True)
+            subprocess.run(["git", "-C", str(repo), "config", "user.name", "EsVb tests"], check=True)
+            subprocess.run(["git", "-C", str(repo), "config", "user.email", "test@example.invalid"], check=True)
+            subprocess.run(["git", "-C", str(repo), "add", "."], check=True)
+            subprocess.run(["git", "-C", str(repo), "commit", "-qm", "base"], check=True)
+            subprocess.run(
+                ["git", "-C", str(repo), "apply", "-"],
+                input=old_patch, text=True, check=True,
+            )
+
+            # The unchanged hunk has local drift. It is not a migration
+            # candidate, but final whole-patch validation must catch it.
+            gpu.write_text(
+                gpu.read_text(encoding="utf-8").replace(
+                    "int stable = 1;", "int stable = 99;"
+                ),
+                encoding="utf-8",
+            )
+            self.assertEqual(
+                MODULE._classify_patch_section_hunks(
+                    repo, old_patch, current_patch, path
+                ),
+                ({1}, set()),
+            )
+            before_migration = gpu.read_text(encoding="utf-8")
+            self.assertFalse(MODULE._replace_patch_hunk_layer(
+                repo, old_patch, current_patch, {path: {1}},
+                post_verify_patch=current_patch,
+            ))
+            self.assertEqual(gpu.read_text(encoding="utf-8"), before_migration)
+
     def test_patch_section_hunk_classifier_migrates_exact_mixed_hunks(self):
         path = "runtime/src/gpu.c"
         old_patch = (

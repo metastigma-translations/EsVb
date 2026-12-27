@@ -568,10 +568,10 @@ def _classify_patch_section_hunks(
         ).returncode == 0
 
         if previous_body == current_body:
-            # This hunk is unchanged between patch revisions; either location-
-            # adjusted form may match, but at least one must match exactly.
-            if not (previous_match or current_match):
-                return None
+            # Unchanged hunks are not migration candidates. Their complete
+            # context is verified by the final whole-patch reverse-check after
+            # replacement, avoiding false negatives from shifted @@ offsets.
+            continue
         elif previous_match and not current_match:
             legacy_hunks.add(index)
         elif current_match and not previous_match:
@@ -588,6 +588,8 @@ def _replace_patch_hunk_layer(
     previous_patch_text: str,
     current_patch_text: str,
     replace_hunks: dict[str, set[int]],
+    *,
+    post_verify_patch: str | None = None,
 ) -> bool:
     """Atomically replace only old hunks proven to belong to the pinned FMV layer."""
     previous_subset = _patch_subset_hunks(previous_patch_text, replace_hunks)
@@ -647,6 +649,22 @@ def _replace_patch_hunk_layer(
         raise RuntimeError(
             "Current FMV hunk post-check failed; previous hunks were restored: " + detail
         )
+    if post_verify_patch is not None:
+        full_reverse = _git_apply_patch(
+            framework, post_verify_patch, reverse=True, check=True
+        )
+        if full_reverse.returncode != 0:
+            rollback_current = _git_apply_patch(
+                framework, current_subset, reverse=True
+            )
+            if rollback_current.returncode != 0:
+                detail = (rollback_current.stderr or rollback_current.stdout).strip()
+                raise RuntimeError(
+                    "Whole-patch FMV verification failed and current-hunk rollback "
+                    "failed: " + detail
+                )
+            restore_previous()
+            return False
     return True
 
 
@@ -842,12 +860,19 @@ def upgrade_previous_external_fmv_patch(
         detail = (stable_reverse.stderr or stable_reverse.stdout).decode("utf-8", errors="replace").strip()
         return reject("unchanged non-overlapping FMV sections failed reverse-check: " + detail)
 
+    # Build the complete expected non-overlapping patch before changing any
+    # hunk. The migrator uses this for a final check and restores legacy hunks
+    # if any unchanged context or unrelated section is not exact.
+    current_non_shared_paths = stable_paths | LEGACY_EXTERNAL_FMV_CHANGED_PATHS
+    current_non_shared_patch = _patch_subset(current_text, current_non_shared_paths)
+
     # Replace only hunks still on the legacy revision. Hunks already matching
     # the current patch remain untouched; unknown or mixed source edits were
     # rejected before this transactional reverse/apply step.
     if legacy_hunks:
         upgraded = _replace_patch_hunk_layer(
-            framework, previous_text, current_text, legacy_hunks
+            framework, previous_text, current_text, legacy_hunks,
+            post_verify_patch=current_non_shared_patch,
         )
         if not upgraded:
             return reject(
@@ -860,8 +885,6 @@ def upgrade_previous_external_fmv_patch(
 
     # Check the new layer across every non-overlapping target. Shared files
     # are verified by the pinned Overlay reverse-check plus FMV added lines.
-    current_non_shared_paths = stable_paths | LEGACY_EXTERNAL_FMV_CHANGED_PATHS
-    current_non_shared_patch = _patch_subset(current_text, current_non_shared_paths)
     current_reverse = _git_apply_patch(
         framework, current_non_shared_patch, reverse=True, check=True
     )
