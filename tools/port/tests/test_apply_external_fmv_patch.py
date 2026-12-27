@@ -71,7 +71,9 @@ class ExternalFmvPatchTests(unittest.TestCase):
         capture_test = patch.split("diff --git a/runtime/tests/test_gpu_fmv_hd.cpp", 1)[1].split("diff --git ", 1)[0]
         self.assertIn("setloc_lba == starts[i] || setloc_lba == starts[i] - 1", gpu)
         self.assertIn("timeline.stream_lba, &source_start_lba", gpu)
-        self.assertIn("source.stream_lba = 55408;", capture_test)
+        self.assertIn("source.stream_lba = 55409;", capture_test)
+        self.assertIn("source_stream_start != timeline_stream_start", gpu)
+        self.assertNotIn("source->stream_lba != timeline.stream_lba", gpu)
         self.assertIn("timeline = {1000, 1, 77, 0x5a5au, 55408, 55418, 9001u};", capture_test)
         self.assertIn("SetLoc 55408 pre-roll selects external MP4 frame zero without index.bin", capture_test)
         self.assertNotIn("SetLoc range reject", gpu)
