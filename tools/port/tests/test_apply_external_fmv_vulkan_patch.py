@@ -101,6 +101,28 @@ class ExternalFmvVulkanPatchTests(unittest.TestCase):
         self.assertIn("cdrom_get_delivered_lba()", main_section)
         self.assertIn("gpu_fmv_hd_reset_tracking()", main_section)
 
+    def test_vulkan_fmv_publishes_mdec_source_before_lookup(self):
+        patch = PATCH_PATH.read_text(encoding="utf-8")
+        main_section = patch.split(
+            "diff --git a/runtime/src/main.cpp b/runtime/src/main.cpp", 1
+        )[1]
+        publish = main_section.index("gpu_fmv_hd_capture_native_frame(sdl_pixel_buf")
+        lookup = main_section.index("gpu_fmv_hd_lookup(sdl_pixel_buf")
+        self.assertLess(
+            publish, lookup,
+            "Vulkan must publish the latest MDEC provenance before shared FMV lookup",
+        )
+        self.assertIn(
+            "mdec_get_last_color_decode_source(&decoded_source)", main_section
+        )
+        self.assertIn(
+            "capture.source_valid = (uint8_t)(source_available && decoded_source.valid)",
+            main_section,
+        )
+        self.assertIn(
+            "capture.decode_serial = mdec_get_color_decode_count()", main_section
+        )
+
     def test_rgba_is_converted_for_vulkan_cpu_present_and_keeps_source_aspect(self):
         patch = PATCH_PATH.read_text(encoding="utf-8")
         vk_section = patch.split(
