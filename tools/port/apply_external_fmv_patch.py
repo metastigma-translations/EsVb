@@ -659,6 +659,18 @@ def upgrade_previous_external_fmv_patch(
         detail = (stable_reverse.stderr or stable_reverse.stdout).decode("utf-8", errors="replace").strip()
         return reject("unchanged non-overlapping FMV sections failed reverse-check: " + detail)
 
+    changed_patch = _patch_subset(previous_text, LEGACY_EXTERNAL_FMV_CHANGED_PATHS)
+    if not changed_patch:
+        return reject("the four expected changed FMV sections are absent from the legacy patch")
+    changed_reverse = _git_apply_patch(
+        framework, changed_patch, reverse=True, check=True
+    )
+    if changed_reverse.returncode != 0:
+        detail = (changed_reverse.stderr or changed_reverse.stdout).strip()
+        return reject(
+            "the four legacy semantic FMV sections failed exact reverse-check: " + detail
+        )
+
     upgraded = _replace_patch_layer(
         framework,
         previous_text,
