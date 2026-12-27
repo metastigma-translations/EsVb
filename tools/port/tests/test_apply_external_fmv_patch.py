@@ -643,10 +643,10 @@ class ExternalFmvPatchTests(unittest.TestCase):
             (framework / "runtime/src").mkdir(parents=True)
             main = framework / "runtime/src/main.cpp"
             main.write_text(
-                "void main_entry(void) {\\n"
-                "    before();\\n"
-                "    after();\\n"
-                "}\\n",
+                "void main_entry(void) {\n"
+                "    before();\n"
+                "    after();\n"
+                "}\n",
                 encoding="utf-8",
             )
             subprocess.run(["git", "-C", str(framework), "init", "-q"], check=True)
@@ -656,16 +656,16 @@ class ExternalFmvPatchTests(unittest.TestCase):
             subprocess.run(["git", "-C", str(framework), "commit", "-qm", "base"], check=True)
 
             patch = (
-                "diff --git a/runtime/src/main.cpp b/runtime/src/main.cpp\\n"
-                "--- a/runtime/src/main.cpp\\n"
-                "+++ b/runtime/src/main.cpp\\n"
-                "@@ -1,4 +1,6 @@\\n"
-                " void main_entry(void) {\\n"
-                "     before();\\n"
-                "+    gpu_fmv_hd_capture_native_frame();\\n"
-                "+    mdec_get_last_color_decode_source();\\n"
-                "     after();\\n"
-                " }\\n"
+                "diff --git a/runtime/src/main.cpp b/runtime/src/main.cpp\n"
+                "--- a/runtime/src/main.cpp\n"
+                "+++ b/runtime/src/main.cpp\n"
+                "@@ -1,4 +1,6 @@\n"
+                " void main_entry(void) {\n"
+                "     before();\n"
+                "+    gpu_fmv_hd_capture_native_frame();\n"
+                "+    mdec_get_last_color_decode_source();\n"
+                "     after();\n"
+                " }\n"
             )
             subprocess.run(
                 ["git", "-C", str(framework), "apply", "-"],
@@ -680,17 +680,17 @@ class ExternalFmvPatchTests(unittest.TestCase):
             # FMV main hunk can no longer reverse-check, so all controller
             # markers and both FMV entry points must be present.
             main.write_text(
-                "void main_entry(void) {\\n"
-                "    before();\\n"
-                "    gpu_fmv_hd_capture_native_frame();\\n"
-                "    mdec_get_last_color_decode_source();\\n"
-                "    // SDL_JOYSTICK_HIDAPI_FLYDIGI\\n"
-                "    // gamepad_candidates\\n"
-                "    // no SDL GameController for slot\\n"
-                "    // SDL_GameControllerOpen failed for slot\\n"
-                "    // Player %d source kind=\\n"
-                "    after();\\n"
-                "}\\n",
+                "void main_entry(void) {\n"
+                "    before();\n"
+                "    gpu_fmv_hd_capture_native_frame();\n"
+                "    mdec_get_last_color_decode_source();\n"
+                "    // SDL_JOYSTICK_HIDAPI_FLYDIGI\n"
+                "    // gamepad_candidates\n"
+                "    // no SDL GameController for slot\n"
+                "    // SDL_GameControllerOpen failed for slot\n"
+                "    // Player %d source kind=\n"
+                "    after();\n"
+                "}\n",
                 encoding="utf-8",
             )
             layered = main.read_text(encoding="utf-8")
@@ -702,7 +702,7 @@ class ExternalFmvPatchTests(unittest.TestCase):
             ))
             self.assertFalse(MODULE._fmv_main_layer_is_applied(
                 framework, patch, layered.replace(
-                    "mdec_get_last_color_decode_source();\\n", ""
+                    "mdec_get_last_color_decode_source();\n", ""
                 ),
                 allow_controller_layer=True,
             ))
