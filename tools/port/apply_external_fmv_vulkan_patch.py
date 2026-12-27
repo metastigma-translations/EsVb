@@ -9,7 +9,7 @@ import sys
 from pathlib import Path
 
 EXPECTED_FRAMEWORK_REVISION = "b55dd44151ba76cc5c2d8ba8ee32cec34e527300"
-EXPECTED_PATCH_SHA256 = "c231b1d73e0cfbeae7fc17f7cee632a514d667b34b73b6e4186a5e7d133136a5"
+EXPECTED_PATCH_SHA256 = "895822b007edc54d7600bde999989e2c19ee3c546617960dcee519a3ad9e211e"
 ALLOWED_PATHS = {
     "runtime/include/gpu_vk_renderer.h",
     "runtime/src/gpu_vk_renderer.c",
