@@ -145,14 +145,24 @@ class ExternalFmvVulkanPatchTests(unittest.TestCase):
                 destination.write_text(source, encoding="utf-8", newline="")
 
             def git(*args: str, input_text: str | None = None):
+                # Do not use text=True for patch stdin: Windows translates LF
+                # to CRLF in TextIOWrapper, while these pinned source fixtures
+                # are deliberately written with exact LF bytes. Git then sees
+                # carriage returns in the patch context and rejects the hunk.
+                patch_input = None
+                if input_text is not None:
+                    normalized = input_text.replace("\\r\\n", "\\n").replace("\\r", "\\n")
+                    patch_input = normalized.encode("utf-8")
                 completed = subprocess.run(
                     ["git", "-C", str(repo), *args],
-                    input=input_text, text=True, encoding="utf-8",
+                    input=patch_input, text=False,
                     stdout=subprocess.PIPE, stderr=subprocess.PIPE, check=False,
                 )
+                stderr = completed.stderr.decode("utf-8", errors="replace")
+                stdout = completed.stdout.decode("utf-8", errors="replace")
                 self.assertEqual(
                     completed.returncode, 0,
-                    f"git {' '.join(args)} failed:\\n{completed.stderr}\\n{completed.stdout}",
+                    f"git {' '.join(args)} failed:\\n{stderr}\\n{stdout}",
                 )
                 return completed
 
