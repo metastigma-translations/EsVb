@@ -1,3 +1,17 @@
+# Active handoff — 2026-12-27: VLC transform root cause; alternate MDEC clue
+
+Current work remains on `feature/external-fmv-mp4`, draft PR #6. Preserve `main` and the accepted Resource0 `64_POOLFIX` baseline. Do not run a full Windows product rebuild during diagnosis.
+
+- Confirmed in the verified original EXE/Resource-2 path: CD DMA3 raw 2016-byte payloads are staged in STRRBUF. Resource-2 then calls guest VLC transform `0x800703B4` with source STRRBUF payload pointer and destination in the active ping-pong VLCBUF0/VLCBUF1. It generates a new MDEC command/run-level stream through CPU stores. The later DMA0 consumes the selected VLCBUF at `+4`. Existing PR tags remain on STRRBUF and are absent from this transformed VLCBUF range; this independently explains `source_valid=0` / LBA -1.
+- Also confirmed an optional prebuffer path: when `0x80068498` is non-zero, EXE `0x80041C8C` copies 504 words from `[0x80068498] + [0x80068488]*0x800 + 0x20` to STRRBUF payload destination `[0x800684A4]`. The preceding 8-word copy handles a 32-byte sector header. `0x80068468` is not the prebuffer pointer; it stores a scalar read from queue/header `+8`. Previous notes assigning the base pointer to `0x80068468` are superseded.
+- The GPU trace's `source_serial` and `timeline_serial` both come from `mdec_get_color_decode_count()`. PR #6 increments that counter only in the normal MDEC `execute_decode()`. A non-empty `PSX_MDEC_SOURCE_MODEL` activates an alternate MDEC route that bypasses `execute_decode()` and explicitly drops tags in `mdec_dma_write_word_with_source()`. Thus zero/zero serial on an actual depth24 frame is a strong clue that Source-MDEC is active (or no normal colour decode has yet occurred); it is not proof without launch environment values.
+- A non-empty `PSX_CD_DMA_MODEL` independently bypasses normal tagged channel-3 reads; the source-CD model uses `cdrom_dma_read_padded()` and writes RAM without the FMV provenance mark.
+- Detailed source disassembly, corrected prebuffer layout, serial wiring, and exact environment checks are saved in [FMV_PROVENANCE_DIAGNOSTIC_2026-12-27.md](FMV_PROVENANCE_DIAGNOSTIC_2026-12-27.md), latest commit `f5afa5d2ffb6024e074964067728e694bc12674b`.
+- **Next:** record `PSX_MDEC_SOURCE_MODEL`, `PSX_CD_DMA_MODEL`, and `PSX_INPUT_ROUTE_FILE` from the exact process-launch shell. If alternate models are empty, add provenance propagation at the optional 504-word prebuffer copy (only when active) and after the VLC transform `0x800703B4`, then add a production-linked ping-pong regression. Preserve all SetLoc/GPU checks.
+- AAC short-read and missing `fmv_hd/83009/movie.mp4` remain independent issues.
+
+---
+
 # Active handoff — 2026-12-27: confirm VLC-transform provenance root cause
 
 Current work remains on `feature/external-fmv-mp4`, draft PR #6. Preserve `main` and the accepted Resource0 `64_POOLFIX` baseline. **Do not run a full Windows product rebuild during this investigation.**
