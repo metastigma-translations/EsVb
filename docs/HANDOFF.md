@@ -12315,3 +12315,43 @@ The user's read-only diagnostic on the pinned PSXRecomp revision b55dd44151ba76c
 A guarded migration was added to the feature branch. It verifies the archived previous patch's SHA-256 and exact reverse-application against the pinned submodule, verifies the old SetLoc/MDEC signatures and current controller/helper markers, then reverses/reapplies the 30 FMV patch paths while excluding runtime/src/main.cpp (which contains the later controller layer and is unchanged between patch revisions). It checks the new layer and rolls back to the previous patch if the current patch cannot be applied or verified. The overlay applicator now recognises this exact legacy stack so CMake can reach the FMV migration step instead of stopping prematurely.
 
 Validation status must be read from the new commit's GitHub Actions. This is a patch-stack/configure repair only; it does not claim a new game EXE or successful in-game FMV playback.
+
+
+## 2026-12-27 — surgical migration of the legacy FMV patch over Overlay
+
+The user's subsequent Windows configure still stopped in
+`ApplyExternalFMVPatch.cmake`, with all 31 FMV patch targets reported dirty.
+The failure was before compilation. Inspection of the pinned patch sets found
+that the previous migration attempted to reverse/reapply all 30 FMV sections
+except `main.cpp`, even though the old and current patches differ in exactly
+four sections and three other files are composite Overlay + FMV targets:
+`runtime/src/memory.c`, `runtime/src/overlay_loader.c`, and
+`runtime/tests/test_psx_ram_runtime_map.c`.
+
+The migration is now surgical:
+- verify the exact pinned Overlay archive and its reverse-check, including the
+  three shared target files (while preserving the shared CoSim hook);
+- verify every nonblank FMV-added line in those three shared files, without
+  reversing or rewriting their composite contents;
+- reverse-check all 23 unchanged, non-overlapping FMV sections;
+- reverse-check and replace only the four reviewed legacy/current semantic
+  sections: `gpu_fmv_hd.c`, `test_gpu_fmv_hd.cpp`, `mdec.c`, and
+  `test_mdec_mono_packing.c`;
+- preserve the later Controller/Vulkan `main.cpp` layer and verify the
+  resulting 27 non-overlapping current FMV sections plus the shared-file
+  additions.
+
+The patcher now includes explicit rejection diagnostics so a failed legacy
+migration reports the failed precondition instead of hiding it behind only the
+generic dirty-target list. Regression tests cover the exact Overlay/FMV shared
+path set from the pinned archive, preservation of an overlaid shared file, and
+replacement of only explicitly reviewed changed sections. The workflow also
+contains a full pinned-submodule migration scenario: Overlay, archived old FMV,
+migration before Controller, repeat configure, then Controller and final
+idempotence checks.
+
+**Checkpoint:** `feature/external-fmv-mp4` head
+`41cd5c9e1c0e8b08e8cf4bc05b43d5a3069b865b` at the time of this note.
+GitHub Actions has not yet returned a run for this latest head. This repair is
+not marked CI-verified or Windows-build-verified. Do not reset/clean the
+PSXRecomp checkout or delete the CMake cache.
