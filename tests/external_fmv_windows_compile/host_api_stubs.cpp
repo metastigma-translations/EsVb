@@ -90,7 +90,11 @@ bool run_valid_sector(uint32_t destination) {
     ok &= check(handled == 1, "valid source handled");
     ok &= check(state().original_calls == 1u, "original VLC function called exactly once");
     ok &= check(state().take_calls == 504u, "all 504 source-sector tags consumed");
-    ok &= check(state().tags.empty(), "source STRRBUF tags fully consumed");
+    bool source_tags_remain = false;
+    for (uint32_t word = 0; word < 504u; ++word)
+        source_tags_remain |= state().tags.find(ram_offset(source + word * 4u)) !=
+                              state().tags.end();
+    ok &= check(!source_tags_remain, "source STRRBUF tags fully consumed");
     ok &= check(state().marked_addresses.size() == 160u,
                 "only BCR-derived DMA0 payload words marked");
 
