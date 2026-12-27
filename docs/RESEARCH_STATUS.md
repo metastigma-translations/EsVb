@@ -1,5 +1,29 @@
 # Binary research status — 2026-12-08
 
+## 2026-12-27: actual launch environment excludes alternate CD/MDEC backends; VLC handoff added
+
+The user recorded the launch-shell values as empty:
+
+- `PSX_INPUT_ROUTE_FILE=`
+- `PSX_MDEC_SOURCE_MODEL=`
+- `PSX_CD_DMA_MODEL=`
+
+Thus the alternate source-MDEC path (which bypasses the normal `execute_decode()` colour serial and declines provenance tags) and alternate source-CD DMA3 path (which bypasses the CD provenance mark) were not enabled for that launch. The `source_serial=0 timeline_serial=0` observation remains unresolved and must not be attributed to either switch without new evidence.
+
+The optional original EXE prebuffer pointer `0x80068498` is cleared at `0x80041140`. Searching the complete original EXE and Resource-2 disassemblies found no non-zero store to that pointer. Its 504-word copy routine exists but is not activated by the verified stock game image; no hook is being added there.
+
+**Implementation added** in `runtime/external_fmv_media_foundation.cpp` (commit `a4ced4f44d54c48efded47a71342b24cde2e950a`):
+- Registers a package-gated function override at Resource-2 `0x800703B4`, guarded by the first four original instruction words and charged `FO_CREDIT_SELF`.
+- Calls the original guest VLC transform once through `func_override_call_original()`; preserves its normal timing/results.
+- Takes all 504 provenance tags from the raw STRRBUF sector payload after the guest transform has consumed it. Requires every word to be valid with one identical LBA and generation. This also clears stale STRRBUF tags from the pending-generation drain count.
+- Reads the generated MDEC command from the actual `$a1` destination, derives the DMA0 count exactly as the game's `0x800700A4` does (command low 16 bits shifted right by five, times 32 words), bounds it to the 0x14000-byte VLCBUF allocation, and marks only the DMA0 input range starting at `$a1+4`.
+- Uses the actual selected output pointer so VLCBUF0 and VLCBUF1 ping-pong are both covered. Invalid/mixed source tags, invalid ranges, or non-DECODE outputs leave the data untagged and all GPU checks fail-closed.
+
+Indexless FMV source tracking is enabled only when the corresponding movie pack was prepared and the guarded VLC hook registered successfully. No Windows product build or runtime test has been run yet. The next verification must prove: hook calls; all 504 input tags consistent; exactly the DMA0 output range marked; tags consumed by DMA0; nonzero colour serial; valid published MDEC source; and external frame mapping accepted without weakening any existing checks.
+
+Detailed evidence and implementation state: [FMV_PROVENANCE_DIAGNOSTIC_2026-12-27.md](FMV_PROVENANCE_DIAGNOSTIC_2026-12-27.md).
+
+
 ## 2026-12-27 refinement: original-game VLC transform, prebuffer copy, and zero decode serial
 
 **Primary confirmed provenance break:** Resource-2 guest function `0x800703B4` transforms each compressed STRRBUF payload into a new MDEC command/run-level stream in alternating VLCBUF0/VLCBUF1. It emits normal guest CPU SW/SH stores. DMA0 later reads the selected VLCBUF at `+4`. The current PR marks CD DMA3 source words in STRRBUF, but no tag transfer exists across this VLC transform, so DMA0 reads untagged words. This accounts for `source_valid=0` / LBA -1 while SetLoc stream/generation still match.
