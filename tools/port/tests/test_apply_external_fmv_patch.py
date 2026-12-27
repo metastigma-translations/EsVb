@@ -700,6 +700,30 @@ class ExternalFmvPatchTests(unittest.TestCase):
                 "int base = 1;\nint marker = 1;\n",
             )
 
+    def test_git_apply_timeout_reports_operation_and_target(self):
+        patch = (
+            "diff --git a/runtime/src/gpu.c b/runtime/src/gpu.c\n"
+            "--- a/runtime/src/gpu.c\n+++ b/runtime/src/gpu.c\n"
+            "@@ -1 +1 @@\n-int value = 0;\n+int value = 1;\n"
+        )
+        with mock.patch.object(
+            MODULE.subprocess,
+            "run",
+            side_effect=subprocess.TimeoutExpired(
+                cmd=["git"], timeout=MODULE.GIT_APPLY_TIMEOUT_SECONDS
+            ),
+        ) as run:
+            with self.assertRaisesRegex(
+                RuntimeError,
+                r"git apply reverse-check exceeded 30 seconds for: runtime/src/gpu.c",
+            ):
+                MODULE._git_apply_patch(
+                    Path("unused"), patch, reverse=True, check=True
+                )
+        self.assertEqual(
+            run.call_args.kwargs["timeout"], MODULE.GIT_APPLY_TIMEOUT_SECONDS
+        )
+
     def test_patch_section_hunk_classifier_skips_unchanged_context_and_rolls_back(self):
         path = "runtime/src/gpu.c"
         old_patch = (
@@ -760,12 +784,17 @@ class ExternalFmvPatchTests(unittest.TestCase):
                 ),
                 encoding="utf-8",
             )
-            self.assertEqual(
-                MODULE._classify_patch_section_hunks(
-                    repo, old_patch, current_patch, path
-                ),
-                ({1}, set()),
-            )
+            with mock.patch.object(
+                MODULE, "_git_apply_patch", wraps=MODULE._git_apply_patch
+            ) as apply_patch:
+                self.assertEqual(
+                    MODULE._classify_patch_section_hunks(
+                        repo, old_patch, current_patch, path
+                    ),
+                    ({1}, set()),
+                )
+                # Only the one changed hunk is probed, against both versions.
+                self.assertEqual(apply_patch.call_count, 2)
             before_migration = gpu.read_text(encoding="utf-8")
             self.assertFalse(MODULE._replace_patch_hunk_layer(
                 repo, old_patch, current_patch, {path: {1}},
