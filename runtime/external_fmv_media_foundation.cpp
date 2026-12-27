@@ -42,18 +42,21 @@ void trace_stella_mdec_boundary(const char *stage, uint32_t call_number,
     source_range.last_lba = -1;
     mdec_debug_get_state(&mdec_state);
     const int source_valid = mdec_get_last_color_decode_source(&source_range);
-    const uint32_t pending_words =
-        source_generation ? psx_fmv_provenance_count_words(source_generation) : 0u;
+    /* count_words walks the full RAM sidecar; sample only the first two
+     * hook calls to keep tracing bounded even on the hot per-sector path. */
+    const bool pending_sampled = source_generation != 0u && call_number <= 2u;
+    const uint32_t pending_words = pending_sampled
+        ? psx_fmv_provenance_count_words(source_generation) : 0u;
 
     std::fprintf(stderr,
         "psxrecomp: FMV TRACE STELLA MDEC stage=%s call=%u src_lba=%d gen=%llu "
-        "pending_tag_words=%u new_words=%u all_serial=%u color_serial=%u "
+        "pending_sampled=%u pending_tag_words=%u new_words=%u all_serial=%u color_serial=%u "
         "command=%08X expected_halfwords=%u input_count=%u busy=%u "
         "stop_reason=%u decode_pos=%u decode_end=%u macroblocks=%u "
         "source_valid=%u source_lba=%d..%d source_gen=%llu source_halfwords=%u\\n",
         stage, call_number, source_lba,
         static_cast<unsigned long long>(source_generation),
-        pending_words, expected_new_words,
+        pending_sampled ? 1u : 0u, pending_words, expected_new_words,
         mdec_get_decode_count(), mdec_get_color_decode_count(),
         mdec_state.command, mdec_state.expected_halfwords, mdec_state.input_count,
         mdec_state.busy, mdec_state.decode_stop_reason,
