@@ -223,3 +223,16 @@ against the previous source revision and do not validate this latest repair.
 No Windows CMake configure, final product build, EXE install, reset/clean,
 cache deletion, or original disc-file modification has been performed as
 part of this change.
+
+
+### Follow-up — preserve the non-hybrid patch replacement path
+
+A final review caught that the new selective-path guard must be limited to
+hybrid migrations. The helper's original full-layer mode intentionally
+reverses and reapplies unchanged sections too; applying the new subset check
+to that mode would reject valid callers. The guard now applies only when an
+explicit `replace_paths` subset is supplied. A third regression test protects
+the original full-layer behavior. The updated test module now contains 39
+FMV patch tests; with the seven Vulkan FMV tests, the expected combined
+selection is 46 tests. This expected count is not a test result: the three new
+tests still await execution by the Windows helper or CI.
