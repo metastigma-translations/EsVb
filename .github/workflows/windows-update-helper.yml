@@ -83,8 +83,9 @@ jobs:
           New-Item -ItemType Directory -Force -Path $root | Out-Null
 
           function Invoke-TestGit([string[]]$Arguments) {
-            & git @Arguments 2>&1 | Out-Host
-            if ($LASTEXITCODE -ne 0) { throw "Git test setup failed: git $($Arguments -join ' ')" }
+            $result = Invoke-NativeCaptured -FilePath "git" -Arguments $Arguments
+            if ($result.Output.Count -gt 0) { $result.Output | Out-Host }
+            if ($result.ExitCode -ne 0) { throw "Git test setup failed: git $($Arguments -join ' ')" }
           }
 
           Invoke-TestGit @("init", "--bare", $origin)
