@@ -1,3 +1,11 @@
+# Active handoff — 2026-12-27: Windows Update Helper 34ed232 recorded
+
+- The four-file helper package, install layout, CUE/BIN placement, existing-cache BAT entry point, fixed local SourceRoot, EXE backup and output verification requirements are recorded in [WINDOWS_UPDATE_HELPER_34ED232.md](WINDOWS_UPDATE_HELPER_34ED232.md).
+- Preserve the existing source checkout/build directory and Ninja cache. No `git reset`, `git clean`, cache deletion, or second source checkout is allowed for this update workflow.
+- **Revision warning:** helper specification names `34ed232`, but Git confirms that current `feature/external-fmv-mp4` HEAD is `e189a1f`, six commits later. The later commits include the repeat-CMake FMV/overlay patch migration and its fixed regression fixtures. The helper target is recorded as supplied; do not call `34ed232` the current branch tip.
+
+---
+
 # Active handoff — 2026-12-27: VLC provenance handoff implemented
 
 Current work remains on `feature/external-fmv-mp4`, draft PR #6. Preserve `main` and the accepted Resource0 `64_POOLFIX` baseline. **No full product rebuild or live game test has been run for this change.**

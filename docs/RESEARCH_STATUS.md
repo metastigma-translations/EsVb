@@ -1,3 +1,13 @@
+## 2026-12-27 — Windows Update Helper 34ed232 recorded
+
+The four-file helper package and exact existing-cache run procedure are saved in [WINDOWS_UPDATE_HELPER_34ED232.md](WINDOWS_UPDATE_HELPER_34ED232.md). The prescribed entry point is `BUILD_ESVB_WITH_EXISTING_CACHE.bat`; CUE and all referenced BIN tracks stay beside the BAT files in the existing `EsVb-Windows-x64` package folder. SourceRoot is `E:\\EsVbBuild\\EsVb-indexless-build-src-fresh`. Reuse the existing Ninja cache and preserve the existing `EsVb.exe` via backup before replacement. Do not reset/clean Git, clear Ninja, remove the build directory, or create another source checkout.
+
+**Revision boundary:** `34ed232` resolves to `34ed232d4bce63a1262c02d7f04a94e93fe05b45`; GitHub confirms the current feature branch HEAD is `e189a1f37325dcf7c7b5218a69b6c9749c493cc2`, six commits ahead. Those later commits include the external-FMV stale-layer migration and its regression-fixture correction. The helper's requested target is documented as supplied, but it is not the current branch tip.
+
+The archive verification and Windows CI PASS are user-reported. The ZIP bytes, SHA-256 and workflow URL/ID were not part of this update, so no independent binary checksum or CI-run claim is made here.
+
+---
+
 # Binary research status — 2026-12-08
 
 ## 2026-12-27: actual launch environment excludes alternate CD/MDEC backends; VLC handoff added
