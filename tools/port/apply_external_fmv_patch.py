@@ -484,6 +484,26 @@ def _git_apply_patch(
     )
 
 
+def _classify_patch_section_revision(
+    framework: Path, previous_patch_text: str, current_patch_text: str, path: str
+) -> str | None:
+    """Return previous/current only when that exact file section reverse-checks uniquely."""
+    previous_section = _patch_subset(previous_patch_text, {path})
+    current_section = _patch_subset(current_patch_text, {path})
+    if not previous_section or not current_section:
+        return None
+    previous_match = _git_apply_patch(
+        framework, previous_section, reverse=True, check=True
+    ).returncode == 0
+    current_match = _git_apply_patch(
+        framework, current_section, reverse=True, check=True
+    ).returncode == 0
+    if previous_match == current_match:
+        # Both true is ambiguous; both false means an unknown/local modification.
+        return None
+    return "previous" if previous_match else "current"
+
+
 def _replace_patch_layer(
     framework: Path,
     previous_patch_text: str,
@@ -491,6 +511,7 @@ def _replace_patch_layer(
     *,
     excluded_paths: set[str] | None = None,
     expected_changed_paths: set[str] | None = None,
+    replace_paths: set[str] | None = None,
 ) -> bool:
     """Atomically replace a known patch layer while preserving excluded later layers."""
     previous_patch_text = normalize_patch_text(previous_patch_text)
@@ -507,14 +528,18 @@ def _replace_patch_layer(
         return False
 
     excluded = excluded_paths or set()
-    if expected_changed_paths is not None:
-        # Replace only the reviewed sections that actually changed. Reversing
-        # unchanged sections can collide with an earlier overlapping patch layer.
+    if replace_paths is not None:
+        # Hybrid migration replaces only files proved to still carry the old section.
+        selected_paths = set(replace_paths)
+    elif expected_changed_paths is not None:
+        # Default migration replaces every reviewed changed section.
         selected_paths = set(expected_changed_paths)
-        if not selected_paths.issubset(set(previous_sections) - excluded):
-            return False
     else:
         selected_paths = set(previous_sections) - excluded
+    if not selected_paths.issubset(changed):
+        return False
+    if not selected_paths.issubset(set(previous_sections) - excluded):
+        return False
     previous_subset = _patch_subset(previous_patch_text, selected_paths)
     current_subset = _patch_subset(current_patch_text, selected_paths)
     if not previous_subset or not current_subset:
@@ -594,26 +619,35 @@ def upgrade_previous_external_fmv_patch(
         )
 
     try:
-        gpu_text = (framework / "runtime/src/gpu_fmv_hd.c").read_text(encoding="utf-8")
-        mdec_text = (framework / "runtime/src/mdec.c").read_text(encoding="utf-8")
-        gpu_test = (framework / "runtime/tests/test_gpu_fmv_hd.cpp").read_text(encoding="utf-8")
-        mdec_test = (framework / "runtime/tests/test_mdec_mono_packing.c").read_text(encoding="utf-8")
         main_text = (framework / "runtime/src/main.cpp").read_text(encoding="utf-8")
         cmake_text = (framework / "runtime/CMakeLists.txt").read_text(encoding="utf-8")
         cosim_text = (framework / "runtime/src/cosim_state.c").read_text(encoding="utf-8")
     except OSError as exc:
         return reject("could not read one or more pinned FMV target files: " + str(exc))
 
-    if "if (setloc_lba == starts[i] - 1)" not in gpu_text:
-        return reject("legacy gpu_fmv_hd.c SetLoc pre-roll signature is missing")
-    if "setloc_lba == starts[i] ||" in gpu_text:
-        return reject("gpu_fmv_hd.c already has the newer direct-SetLoc signature")
-    if "mdec.decode_stop_reason != MDEC_STOP_INPUT_END" not in mdec_text:
-        return reject("legacy mdec.c terminal-stop signature is missing")
-    if "test_color_source_terminal_alignment" in mdec_test:
-        return reject("MDEC test already contains the newer terminal-alignment case")
-    if "first SetLoc at the first A/V sector maps directly" in gpu_test:
-        return reject("GPU test already contains the newer direct-SetLoc cases")
+    previous_paths = patch_paths(previous_text)
+    current_text = normalize_patch_bytes(current_patch_bytes).decode("utf-8", errors="strict")
+    current_patch_paths = patch_paths(current_text)
+    if previous_paths != current_patch_paths:
+        return reject("previous/current FMV patch path sets differ")
+
+    # A previous interrupted configure may leave a hybrid of the pinned old
+    # and current sections. Accept only an exact reverse-check match to one
+    # revision per changed file; never infer ownership from a loose text marker.
+    legacy_paths: set[str] = set()
+    current_revision_paths: set[str] = set()
+    for path in sorted(LEGACY_EXTERNAL_FMV_CHANGED_PATHS):
+        state = _classify_patch_section_revision(
+            framework, previous_text, current_text, path
+        )
+        if state == "previous":
+            legacy_paths.add(path)
+        elif state == "current":
+            current_revision_paths.add(path)
+        else:
+            return reject(
+                path + " does not exactly match either pinned legacy or current FMV section"
+            )
 
     if not _fmv_main_layer_is_applied(
         framework, previous_text, main_text, allow_controller_layer=True
@@ -623,12 +657,6 @@ def upgrade_previous_external_fmv_patch(
                    "(uint32_t)s_inj_ram_phys, 1u);")
     if "xa_external_audio_cadence_test" not in cmake_text or cosim_text.count(helper_hook) != 1:
         return reject("XA cadence target or unique FMV CoSim provenance hook is missing")
-
-    previous_paths = patch_paths(previous_text)
-    current_text = normalize_patch_bytes(current_patch_bytes).decode("utf-8", errors="strict")
-    current_paths = patch_paths(current_text)
-    if previous_paths != current_paths:
-        return reject("previous/current FMV patch path sets differ")
 
     # Overlay and FMV intentionally share these three files. Verify the pinned
     # Overlay layer, then verify every FMV-added line in those files. Leave the
@@ -659,27 +687,22 @@ def upgrade_previous_external_fmv_patch(
         detail = (stable_reverse.stderr or stable_reverse.stdout).decode("utf-8", errors="replace").strip()
         return reject("unchanged non-overlapping FMV sections failed reverse-check: " + detail)
 
-    changed_patch = _patch_subset(previous_text, LEGACY_EXTERNAL_FMV_CHANGED_PATHS)
-    if not changed_patch:
-        return reject("the four expected changed FMV sections are absent from the legacy patch")
-    changed_reverse = _git_apply_patch(
-        framework, changed_patch, reverse=True, check=True
-    )
-    if changed_reverse.returncode != 0:
-        detail = (changed_reverse.stderr or changed_reverse.stdout).strip()
-        return reject(
-            "the four legacy semantic FMV sections failed exact reverse-check: " + detail
+    # Replace only sections that are still on the legacy revision. Sections
+    # already matching the exact current patch are left byte-for-byte untouched.
+    if legacy_paths:
+        upgraded = _replace_patch_layer(
+            framework,
+            previous_text,
+            current_text,
+            excluded_paths={"runtime/src/main.cpp", *OVERLAY_SHARED_FMV_PATHS},
+            expected_changed_paths=LEGACY_EXTERNAL_FMV_CHANGED_PATHS,
+            replace_paths=legacy_paths,
         )
-
-    upgraded = _replace_patch_layer(
-        framework,
-        previous_text,
-        current_text,
-        excluded_paths={"runtime/src/main.cpp", *OVERLAY_SHARED_FMV_PATHS},
-        expected_changed_paths=LEGACY_EXTERNAL_FMV_CHANGED_PATHS,
-    )
-    if not upgraded:
-        return reject("the four changed legacy sections did not pass exact reverse/apply migration")
+        if not upgraded:
+            return reject(
+                "legacy FMV sections " + ", ".join(sorted(legacy_paths))
+                + " did not pass exact reverse/apply migration"
+            )
 
     # Check the new layer across every non-overlapping target. Shared files
     # are verified by the pinned Overlay reverse-check plus FMV added lines.
