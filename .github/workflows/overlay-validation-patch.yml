@@ -64,6 +64,27 @@ jobs:
         run: |
           set -euxo pipefail
           test "$(git -C psxrecomp rev-parse HEAD)" = "b55dd44151ba76cc5c2d8ba8ee32cec34e527300"
+      - name: Reproduce and migrate the previous FMV layer before Controller Input
+        shell: bash
+        run: |
+          set -euxo pipefail
+          legacy="$GITHUB_WORKSPACE/psxrecomp-fmv-legacy"
+          test ! -e "$legacy"
+          git clone --quiet --shared "$GITHUB_WORKSPACE/psxrecomp" "$legacy"
+          cmake -DPSXRECOMP_ROOT="$legacy" -P cmake/ApplyOverlayValidationPatch.cmake
+          git -C "$legacy" apply "$GITHUB_WORKSPACE/patches/upstream/psxrecomp-external-fmv-previous-32d1c4.patch"
+          python -c "from pathlib import Path; from tools.port.apply_external_fmv_patch import ensure_cosim_fmv_provenance_hook, ensure_xa_external_test_target; root=Path(r'$legacy'); ensure_cosim_fmv_provenance_hook(root); ensure_xa_external_test_target(root)"
+          migrated="$(python tools/port/apply_external_fmv_patch.py --framework "$legacy")"
+          printf '%s\\n' "$migrated"
+          [[ "$migrated" == *"upgraded previous external-FMV patch revision"* ]]
+          repeated="$(python tools/port/apply_external_fmv_patch.py --framework "$legacy")"
+          printf '%s\\n' "$repeated"
+          [[ "$repeated" == *"already applied"* ]]
+          cmake -DPSXRECOMP_ROOT="$legacy" -P cmake/ApplyControllerInputPatch.cmake
+          python tools/port/apply_overlay_validation_patch.py --target "$legacy"
+          python tools/port/apply_external_fmv_patch.py --framework "$legacy"
+          git -C "$legacy" diff --check
+          rm -rf "$legacy"
       - name: Apply both runtime patches through EsVb's CMake hooks
         shell: bash
         run: |
