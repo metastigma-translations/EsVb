@@ -759,7 +759,7 @@ def apply_patch(framework: Path, patch_file: Path) -> str:
         if dirty_paths != overlap or not _verified_overlay_overlap(framework, overlap):
             message = "Refusing to overwrite local changes in patch targets: " + dirty
             if migration_diagnostics:
-                message += "\\nPrevious FMV migration rejected: " + " | ".join(migration_diagnostics)
+                message += "\nPrevious FMV migration rejected: " + " | ".join(migration_diagnostics)
             raise RuntimeError(message)
     # This is the decisive file-level check: even a verified overlay-owned
     # overlap is accepted only when every FMV hunk matches the post-overlay file.
