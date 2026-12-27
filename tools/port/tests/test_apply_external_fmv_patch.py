@@ -656,6 +656,126 @@ class ExternalFmvPatchTests(unittest.TestCase):
                 "int main_value = 2;\n",
             )
 
+    def test_patch_section_revision_classifier_handles_hybrid_exact_stack(self):
+        previous_patch = (
+            "diff --git a/runtime/src/gpu.c b/runtime/src/gpu.c\n"
+            "--- a/runtime/src/gpu.c\n+++ b/runtime/src/gpu.c\n"
+            "@@ -1 +1 @@\n-int value = 0;\n+int value = 1;\n"
+            "diff --git a/runtime/src/mdec.c b/runtime/src/mdec.c\n"
+            "--- a/runtime/src/mdec.c\n+++ b/runtime/src/mdec.c\n"
+            "@@ -1 +1 @@\n-int value = 0;\n+int value = 1;\n"
+        )
+        current_patch = (
+            "diff --git a/runtime/src/gpu.c b/runtime/src/gpu.c\n"
+            "--- a/runtime/src/gpu.c\n+++ b/runtime/src/gpu.c\n"
+            "@@ -1 +1 @@\n-int value = 0;\n+int value = 2;\n"
+            "diff --git a/runtime/src/mdec.c b/runtime/src/mdec.c\n"
+            "--- a/runtime/src/mdec.c\n+++ b/runtime/src/mdec.c\n"
+            "@@ -1 +1 @@\n-int value = 0;\n+int value = 2;\n"
+        )
+        with tempfile.TemporaryDirectory() as temporary:
+            repo = Path(temporary)
+            source = repo / "runtime/src"
+            source.mkdir(parents=True)
+            gpu = source / "gpu.c"
+            mdec = source / "mdec.c"
+            gpu.write_text("int value = 0;\n", encoding="utf-8")
+            mdec.write_text("int value = 0;\n", encoding="utf-8")
+            subprocess.run(["git", "-C", str(repo), "init", "-q"], check=True)
+            subprocess.run(["git", "-C", str(repo), "config", "user.name", "EsVb tests"], check=True)
+            subprocess.run(["git", "-C", str(repo), "config", "user.email", "test@example.invalid"], check=True)
+            subprocess.run(["git", "-C", str(repo), "add", "."], check=True)
+            subprocess.run(["git", "-C", str(repo), "commit", "-qm", "base"], check=True)
+            subprocess.run(
+                ["git", "-C", str(repo), "apply", "-"],
+                input=previous_patch, text=True, check=True,
+            )
+
+            # Simulate a prior partial migration: GPU is current, MDEC is legacy.
+            old_gpu = MODULE._patch_subset(previous_patch, {"runtime/src/gpu.c"})
+            new_gpu = MODULE._patch_subset(current_patch, {"runtime/src/gpu.c"})
+            subprocess.run(
+                ["git", "-C", str(repo), "apply", "--reverse", "-"],
+                input=old_gpu, text=True, check=True,
+            )
+            subprocess.run(
+                ["git", "-C", str(repo), "apply", "-"],
+                input=new_gpu, text=True, check=True,
+            )
+            self.assertEqual(
+                MODULE._classify_patch_section_revision(
+                    repo, previous_patch, current_patch, "runtime/src/gpu.c"
+                ),
+                "current",
+            )
+            self.assertEqual(
+                MODULE._classify_patch_section_revision(
+                    repo, previous_patch, current_patch, "runtime/src/mdec.c"
+                ),
+                "previous",
+            )
+
+            mdec.write_text("int value = 99;\n", encoding="utf-8")
+            self.assertIsNone(
+                MODULE._classify_patch_section_revision(
+                    repo, previous_patch, current_patch, "runtime/src/mdec.c"
+                )
+            )
+
+    def test_replace_patch_layer_can_update_only_legacy_subset(self):
+        previous_patch = (
+            "diff --git a/runtime/value.c b/runtime/value.c\n"
+            "--- a/runtime/value.c\n+++ b/runtime/value.c\n"
+            "@@ -1 +1 @@\n-int value = 1;\n+int value = 2;\n"
+            "diff --git a/runtime/value2.c b/runtime/value2.c\n"
+            "--- a/runtime/value2.c\n+++ b/runtime/value2.c\n"
+            "@@ -1 +1 @@\n-int value = 1;\n+int value = 2;\n"
+        )
+        current_patch = (
+            "diff --git a/runtime/value.c b/runtime/value.c\n"
+            "--- a/runtime/value.c\n+++ b/runtime/value.c\n"
+            "@@ -1 +1 @@\n-int value = 1;\n+int value = 3;\n"
+            "diff --git a/runtime/value2.c b/runtime/value2.c\n"
+            "--- a/runtime/value2.c\n+++ b/runtime/value2.c\n"
+            "@@ -1 +1 @@\n-int value = 1;\n+int value = 3;\n"
+        )
+        with tempfile.TemporaryDirectory() as temporary:
+            repo = Path(temporary)
+            (repo / "runtime").mkdir()
+            value = repo / "runtime/value.c"
+            value2 = repo / "runtime/value2.c"
+            value.write_text("int value = 1;\n", encoding="utf-8")
+            value2.write_text("int value = 1;\n", encoding="utf-8")
+            subprocess.run(["git", "-C", str(repo), "init", "-q"], check=True)
+            subprocess.run(["git", "-C", str(repo), "config", "user.name", "EsVb tests"], check=True)
+            subprocess.run(["git", "-C", str(repo), "config", "user.email", "test@example.invalid"], check=True)
+            subprocess.run(["git", "-C", str(repo), "add", "."], check=True)
+            subprocess.run(["git", "-C", str(repo), "commit", "-qm", "base"], check=True)
+            subprocess.run(
+                ["git", "-C", str(repo), "apply", "-"],
+                input=previous_patch, text=True, check=True,
+            )
+
+            # Put value2 on the current revision; only value.c remains legacy.
+            old_value2 = MODULE._patch_subset(previous_patch, {"runtime/value2.c"})
+            new_value2 = MODULE._patch_subset(current_patch, {"runtime/value2.c"})
+            subprocess.run(
+                ["git", "-C", str(repo), "apply", "--reverse", "-"],
+                input=old_value2, text=True, check=True,
+            )
+            subprocess.run(
+                ["git", "-C", str(repo), "apply", "-"],
+                input=new_value2, text=True, check=True,
+            )
+
+            self.assertTrue(MODULE._replace_patch_layer(
+                repo, previous_patch, current_patch,
+                expected_changed_paths={"runtime/value.c", "runtime/value2.c"},
+                replace_paths={"runtime/value.c"},
+            ))
+            self.assertEqual(value.read_text(encoding="utf-8"), "int value = 3;\n")
+            self.assertEqual(value2.read_text(encoding="utf-8"), "int value = 3;\n")
+
     def test_previous_external_fmv_patch_archive_digest_matches_pin(self):
         previous = ROOT / MODULE.PREVIOUS_EXTERNAL_FMV_PATCH_RELATIVE
         raw = previous.read_bytes()
