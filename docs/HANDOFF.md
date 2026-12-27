@@ -1,3 +1,20 @@
+# Active handoff — 2026-12-27: confirm VLC-transform provenance root cause
+
+Current work remains on `feature/external-fmv-mp4`, draft PR #6. Preserve `main` and the accepted Resource0 `64_POOLFIX` baseline. **Do not run a full Windows product rebuild during this investigation.**
+
+- **Confirmed primary root cause in the original Resource-2 MIPS path:** CD DMA3 writes each raw 2016-byte payload block into a STRRBUF ring slot. The title then runs VLC transform routine `0x800703B4`, reading the STRRBUF payload and writing a new MDEC packet via ordinary guest SW/SH stores into one of two alternating VLC buffers.
+- Buffer names/offsets: DECENV `+0x0C=STRRBUF` (64 KiB), `+0x10=VLCBUF0` (0x14000), `+0x14=VLCBUF1` (0x14000), `+0x18` ping-pong selector. STRRBUF first contains 32 × 32-byte queue records, followed by 32 × 2016-byte payload slots.
+- EXE `0x80041290` returns the payload pointer `STRRBUF + 0x400 + slot*2016`; EXE `0x80041A4C–0x80041A98` computes the same DMA3 destination. EXE `0x80041B60–0x80041B80` transfers 504 words (2016 bytes) through DMA3 in the normal path.
+- Resource-2 `0x8006CA10–0x8006CA58` obtains the raw STRRBUF block, toggles the selector, chooses VLCBUF0 or VLCBUF1, and calls `0x800703B4` with source/destination pointers. The transform emits a fresh MDEC command and VLC-expanded halfwords via normal guest CPU stores; it does not propagate host-only provenance.
+- Resource-2 `0x8006C518` selects the same current VLCBUF and calls `0x8006FE58` → `0x800700A4`. DMA0 reads from selected VLCBUF + 4; `0x800700A4` configures BCR from the command length, writes the command to MDEC DATA and starts DMA0.
+- Therefore PR #6's CD DMA3 tags remain in STRRBUF but do not exist on the transformed VLCBUF words that DMA0 actually consumes. This directly explains the user's `source_valid=0` / LBA -1 trace without a SetLoc mismatch. The previous working hypothesis of direct STRRBUF→DMA0 transfer is superseded.
+- **Correction to prior chat descriptions:** the destination is not one fixed buffer. VLCBUF0 and VLCBUF1 are ping-pong outputs; both must be handled. Any prior statement that VLCBUF1 was unused in this path was incorrect.
+- Detailed disassembly, allocation offsets, address formulas and implementation boundary are recorded in [FMV_PROVENANCE_DIAGNOSTIC_2026-12-27.md](FMV_PROVENANCE_DIAGNOSTIC_2026-12-27.md), latest commit `3d791c75ea2a16743a314ed2a3ad140aaabcf731`.
+- **Next:** locate the safest PSXRecomp runtime hook immediately after successful guest call `0x800703B4`; validate that the source STRRBUF block's 2016 bytes belong to one LBA/generation; mark only the exact MDEC DMA0 input range in the selected VLCBUF. Add a ping-pong regression through DMA0/MDEC. Keep all existing SetLoc/GPU checks fail-closed.
+- Alternate source-CD/source-MDEC environment bypasses remain independently possible but are not needed to explain this loss. Record their values if useful. AAC short-read and missing 83009 MP4 remain separate issues.
+
+---
+
 # Active handoff — 2026-12-27: alternate source-DMA provenance bypass identified
 
 Current work remains on `feature/external-fmv-mp4`, draft PR #6. Preserve `main` and the accepted Resource0 `64_POOLFIX` baseline. Do not run a full Windows product rebuild during diagnosis.
