@@ -30,6 +30,7 @@ from tools.port.apply_overlay_validation_patch import (
     _overlay_and_fmv_cosim_hooks_present,
     _external_fmv_layer_is_applied,
     _overlay_layer_is_applied,
+    _external_fmv_main_layer_is_applied,
 )
 
 PATCH = b"""diff --git a/runtime.c b/runtime.c
@@ -159,6 +160,67 @@ class OverlayPatchApplicationTests(unittest.TestCase):
         self.assertFalse(_overlay_and_fmv_cosim_hooks_present(
             overlay_hook + "\n" + overlay_hook + "\n" + fmv_hook
         ))
+
+    def test_previous_fmv_main_hunk_is_recognized_before_controller_layer(self):
+        with tempfile.TemporaryDirectory() as temporary:
+            repo = Path(temporary)
+            (repo / "runtime/src").mkdir(parents=True)
+            OverlayPatchApplicationTests._git_repo(repo)
+            main = repo / "runtime/src/main.cpp"
+            main.write_text(
+                "void main_entry(void) {\\n"
+                "    before();\\n"
+                "    after();\\n"
+                "}\\n",
+                encoding="utf-8",
+            )
+            OverlayPatchApplicationTests._git(repo, "add", ".")
+            OverlayPatchApplicationTests._git(repo, "commit", "-qm", "pinned base")
+
+            patch = (
+                "diff --git a/runtime/src/main.cpp b/runtime/src/main.cpp\\n"
+                "--- a/runtime/src/main.cpp\\n"
+                "+++ b/runtime/src/main.cpp\\n"
+                "@@ -1,4 +1,6 @@\\n"
+                " void main_entry(void) {\\n"
+                "     before();\\n"
+                "+    gpu_fmv_hd_capture_native_frame();\\n"
+                "+    mdec_get_last_color_decode_source();\\n"
+                "     after();\\n"
+                " }\\n"
+            ).encode("utf-8")
+            OverlayPatchApplicationTests._git_apply(repo, patch)
+            self.assertTrue(MODULE._external_fmv_main_layer_is_applied(
+                repo, patch, main.read_text(encoding="utf-8")
+            ))
+
+            # Controller Input is a later CMake layer. Its additions change
+            # this same hunk, so the exact FMV reverse-check no longer matches;
+            # the full controller marker set must then be present.
+            main.write_text(
+                "void main_entry(void) {\\n"
+                "    before();\\n"
+                "    gpu_fmv_hd_capture_native_frame();\\n"
+                "    mdec_get_last_color_decode_source();\\n"
+                "    // SDL_JOYSTICK_HIDAPI_FLYDIGI\\n"
+                "    // gamepad_candidates\\n"
+                "    // no SDL GameController for slot\\n"
+                "    // SDL_GameControllerOpen failed for slot\\n"
+                "    // Player %d source kind=\\n"
+                "    after();\\n"
+                "}\\n",
+                encoding="utf-8",
+            )
+            self.assertTrue(MODULE._external_fmv_main_layer_is_applied(
+                repo, patch, main.read_text(encoding="utf-8")
+            ))
+
+            broken = main.read_text(encoding="utf-8").replace(
+                "mdec_get_last_color_decode_source();\\n", ""
+            )
+            self.assertFalse(MODULE._external_fmv_main_layer_is_applied(
+                repo, patch, broken
+            ))
 
     def test_overlay_layer_is_recognized_with_real_git_reverse_check(self):
         with tempfile.TemporaryDirectory() as temporary:
