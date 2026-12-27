@@ -290,3 +290,20 @@ The wrapper uses the already-supported PSXRecomp `func_override_call_original()`
 Registration is under `esvb.external-fmv:stella-vlc` with `FO_CREDIT_SELF`, and indexless source capture is enabled only after both an indexless pack and successful hook registration are present.
 
 **Verification status:** code and guard values have been checked against the pinned PSXRecomp API and original Resource-2 disassembly. No C++ build, Windows package build, or live game/FM V runtime test has yet been run. The next runtime check must show the VLC hook being called, nonzero marked-word counts, DMA0 consuming those VLCBUF tags, and MDEC publishing a valid colour source. Preserve the existing GPU LBA/generation/serial/frame-range gates.
+
+## VLC wrapper STR-header/BCR correction (2026-12-27)
+
+The live failure was caused by an incorrect assumption in the post-transform wrapper, not by the CD DMA3 source tags or the MDEC halfword aggregation:
+
+- The wrapper previously treated the first dword at VLCBUF as an MDEC command and required `(word >> 29) == 1`.
+- The original Resource-2 path at `0x8006FEBC` actually reads the first **halfword** of VLCBUF with `LHU`; it passes this STR header word count to `0x800700A4`.
+- `0x800700A4` builds DMA0 BCR with block size 32 words and block count `header_word_count >> 5`; DMA0 MADR is `VLCBUF + 4`.
+- The first VLCBUF dword is the STR magic/header `0x80010160`, not an MDEC DECODE opcode. Therefore the former opcode test rejected valid source packets before output provenance could be marked.
+- Corrected wrapper derives `dma_words = (str_header_low16 >> 5) * 32`, checks it against the VLCBUF allocation, and marks exactly that many words starting at `destination + 4`. It still requires a uniform nonzero LBA/generation across all 504 STRRBUF source words and remains fail-closed on missing/mixed tags or invalid bounds.
+- The Windows host regression now models the authentic STR header `0x80010160` and verifies the 352-word DMA0 range for both ping-pong VLCBUF destinations, including the first word beyond the DMA boundary and invalid/zero counts.
+
+Fix commits:
+- `419f87d` — derive VLC output provenance span from the actual STR header/BCR rule.
+- `e900f0f`, `4cc8be2` — align the Windows regression fixture with the original STR header and exact 352-word transfer range.
+
+**Not yet proven:** the correction has not yet been validated in a rebuilt, live Windows game session. Green host/CI checks can prove callback logic and compilation, but not that the live game reaches the guest hook. The next live trace must show the callback hit and a valid colour-MDEC source LBA range. MP4 files contain no audio by design in this test, so keep native XA audio; do not modify AAC handling.
