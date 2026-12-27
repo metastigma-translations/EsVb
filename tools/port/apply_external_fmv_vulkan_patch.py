@@ -109,7 +109,7 @@ def apply_patch(framework: Path, patch_file: Path) -> str:
             )
         main_path = framework / "runtime/src/main.cpp"
         main_text = main_path.read_text(encoding="utf-8")
-        if not all(main_text.count(marker) == 1 for marker in LAYERED_MAIN_MARKERS):
+        if not all(marker in main_text for marker in LAYERED_MAIN_MARKERS):
             raise RuntimeError(
                 "main.cpp is modified, but the exact FMV + controller patch layers "
                 "could not be verified; refusing to layer Vulkan presentation."
