@@ -106,7 +106,7 @@ diff --git a/runtime/src/gpu_vk_renderer.c b/runtime/src/gpu_vk_renderer.c
 diff --git a/runtime/src/main.cpp b/runtime/src/main.cpp
 --- a/runtime/src/main.cpp
 +++ b/runtime/src/main.cpp
-@@ -11625,24 +11625,37 @@
+@@ -11625,24 +11625,53 @@
          if (g_vk_active && !local_viewport_crop) {
              if (di.depth24) {
                  /* 24-bit (FMV): packed RGB lives in the CPU mirror — do NOT
@@ -114,6 +114,22 @@ diff --git a/runtime/src/main.cpp b/runtime/src/main.cpp
                   * (see gpu_depth24_present_row) instead of a per-pixel call
                   * chain — this loop was the FMV present-side cost. */
                  depth24_stage_scanout(&di, sdl_pixel_buf, present_w);
++                MDECDecodeSourceRange decoded_source = { -1, -1, 0, 0, 0 };
++                const int source_available =
++                    mdec_get_last_color_decode_source(&decoded_source);
++                FmvHdCaptureSource capture = {};
++                capture.epoch = s_fmv_timeline_epoch;
++                capture.stream_generation = source_available && decoded_source.valid
++                    ? decoded_source.stream_generation : cdrom_get_stream_generation();
++                capture.stream_lba = cdrom_get_stream_start_lba();
++                capture.delivered_lba = cdrom_get_delivered_lba();
++                capture.first_lba = decoded_source.first_lba;
++                capture.last_lba = decoded_source.last_lba;
++                capture.decode_serial = mdec_get_color_decode_count();
++                capture.consumed_halfwords = decoded_source.consumed_halfwords;
++                capture.source_valid = (uint8_t)(source_available && decoded_source.valid);
++                gpu_fmv_hd_capture_native_frame(sdl_pixel_buf, (int)present_w,
++                                                (int)present_h, &capture);
 -                vk_renderer_present_cpu(sdl_pixel_buf, (int)present_w,
 -                                        (int)present_h,
 -                                        0 /* nearest */, fmv_frame ? 1 : 0);
