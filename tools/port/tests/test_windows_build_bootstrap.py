@@ -27,7 +27,13 @@ class WindowsBuildBootstrapTests(unittest.TestCase):
     def test_portable_toml_validator_accepts_valid_and_rejects_invalid_files(self):
         with tempfile.TemporaryDirectory() as temporary:
             config = Path(temporary) / "game.toml"
-            config.write_text('[video]\\nrenderer = "opengl"\\noffer_vulkan = true\\n', encoding="utf-8")
+            config.write_text(
+                """[video]
+renderer = "opengl"
+offer_vulkan = true
+""",
+                encoding="utf-8",
+            )
             valid = subprocess.run(
                 [sys.executable, str(TOML_VALIDATOR), str(config)],
                 capture_output=True, text=True, check=False,
@@ -35,7 +41,14 @@ class WindowsBuildBootstrapTests(unittest.TestCase):
             self.assertEqual(valid.returncode, 0, valid.stderr)
             self.assertIn("TOML syntax OK", valid.stdout)
 
-            config.write_text('[video]\\nrenderer = "opengl"\\n[video]\\noffer_vulkan = true\\n', encoding="utf-8")
+            config.write_text(
+                """[video]
+renderer = "opengl"
+[video]
+offer_vulkan = true
+""",
+                encoding="utf-8",
+            )
             invalid = subprocess.run(
                 [sys.executable, str(TOML_VALIDATOR), str(config)],
                 capture_output=True, text=True, check=False,
