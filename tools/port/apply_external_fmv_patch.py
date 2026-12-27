@@ -25,6 +25,11 @@ LEGACY_EXTERNAL_FMV_CHANGED_PATHS = {
     "runtime/src/mdec.c",
     "runtime/tests/test_mdec_mono_packing.c",
 }
+OVERLAY_SHARED_FMV_PATHS = {
+    "runtime/src/memory.c",
+    "runtime/src/overlay_loader.c",
+    "runtime/tests/test_psx_ram_runtime_map.c",
+}
 FMV_MAIN_MARKERS = (
     "gpu_fmv_hd_capture_native_frame(",
     "mdec_get_last_color_decode_source(",
@@ -427,6 +432,34 @@ def _verified_overlay_overlap(framework: Path, overlap: set[str]) -> bool:
     return reverse.returncode == 0
 
 
+def _patch_added_lines_present(
+    framework: Path, patch_text: str, selected_paths: set[str]
+) -> bool:
+    """Verify all nonblank added FMV lines in files shared with Overlay."""
+    sections = _patch_sections_by_path(patch_text)
+    for path in selected_paths:
+        section = sections.get(path)
+        target = framework / path
+        if not section or not target.is_file():
+            return False
+        expected = [
+            line[1:]
+            for line in section.splitlines()
+            if line.startswith("+") and not line.startswith("+++") and line[1:].strip()
+        ]
+        actual_lines = target.read_text(encoding="utf-8").splitlines()
+        actual_counts: dict[str, int] = {}
+        for line in actual_lines:
+            actual_counts[line] = actual_counts.get(line, 0) + 1
+        expected_counts: dict[str, int] = {}
+        for line in expected:
+            expected_counts[line] = expected_counts.get(line, 0) + 1
+        if any(actual_counts.get(line, 0) < count
+               for line, count in expected_counts.items()):
+            return False
+    return True
+
+
 def _patch_sections_by_path(patch_text: str) -> dict[str, str]:
     sections: dict[str, str] = {}
     for chunk in re.split(r"(?=^diff --git )", normalize_patch_text(patch_text), flags=re.MULTILINE):
@@ -474,7 +507,14 @@ def _replace_patch_layer(
         return False
 
     excluded = excluded_paths or set()
-    selected_paths = set(previous_sections) - excluded
+    if expected_changed_paths is not None:
+        # Replace only the reviewed sections that actually changed. Reversing
+        # unchanged sections can collide with an earlier overlapping patch layer.
+        selected_paths = set(expected_changed_paths)
+        if not selected_paths.issubset(set(previous_sections) - excluded):
+            return False
+    else:
+        selected_paths = set(previous_sections) - excluded
     previous_subset = _patch_subset(previous_patch_text, selected_paths)
     current_subset = _patch_subset(current_patch_text, selected_paths)
     if not previous_subset or not current_subset:
@@ -579,14 +619,67 @@ def upgrade_previous_external_fmv_patch(
     if "xa_external_audio_cadence_test" not in cmake_text or cosim_text.count(helper_hook) != 1:
         return False
 
+    previous_paths = patch_paths(previous_text)
     current_text = normalize_patch_bytes(current_patch_bytes).decode("utf-8", errors="strict")
-    return _replace_patch_layer(
+    current_paths = patch_paths(current_text)
+    if previous_paths != current_paths:
+        return False
+
+    # Overlay and FMV intentionally share these three files. Verify the pinned
+    # Overlay layer, then verify every FMV-added line in those files. Leave the
+    # composite files untouched during an FMV-only version upgrade.
+    shared_paths = previous_paths & OVERLAY_SHARED_FMV_PATHS
+    if shared_paths != OVERLAY_SHARED_FMV_PATHS:
+        return False
+    if not _verified_overlay_overlap(framework, shared_paths):
+        return False
+    if not _patch_added_lines_present(framework, previous_text, shared_paths):
+        return False
+
+    # Every unchanged non-overlapping FMV section must still match exactly.
+    # The four changed semantic sections are checked/replaced separately.
+    stable_paths = (
+        previous_paths
+        - OVERLAY_SHARED_FMV_PATHS
+        - LEGACY_EXTERNAL_FMV_CHANGED_PATHS
+        - {"runtime/src/main.cpp"}
+    )
+    stable_patch = _patch_subset(previous_text, stable_paths)
+    if not stable_patch:
+        return False
+    stable_reverse = _git_apply_patch(
+        framework, stable_patch, reverse=True, check=True
+    )
+    if stable_reverse.returncode != 0:
+        return False
+
+    upgraded = _replace_patch_layer(
         framework,
         previous_text,
         current_text,
-        excluded_paths={"runtime/src/main.cpp"},
+        excluded_paths={"runtime/src/main.cpp", *OVERLAY_SHARED_FMV_PATHS},
         expected_changed_paths=LEGACY_EXTERNAL_FMV_CHANGED_PATHS,
     )
+    if not upgraded:
+        return False
+
+    # Check the new layer across every non-overlapping target. Shared files
+    # are verified by the pinned Overlay reverse-check plus FMV added lines.
+    current_non_shared_paths = stable_paths | LEGACY_EXTERNAL_FMV_CHANGED_PATHS
+    current_non_shared_patch = _patch_subset(current_text, current_non_shared_paths)
+    current_reverse = _git_apply_patch(
+        framework, current_non_shared_patch, reverse=True, check=True
+    )
+    if current_reverse.returncode != 0:
+        raise RuntimeError(
+            "Current FMV layer post-upgrade verification failed outside the "
+            "shared Overlay files and main.cpp."
+        )
+    if not _patch_added_lines_present(framework, current_text, shared_paths):
+        raise RuntimeError(
+            "Current FMV additions in shared Overlay files failed verification."
+        )
+    return True
 
 
 def apply_patch(framework: Path, patch_file: Path) -> str:
