@@ -33,7 +33,8 @@ struct TestState {
     Registration registration;
     uint32_t take_calls = 0;
     uint32_t original_calls = 0;
-    uint32_t dma_count_halfword = 0x0160u;
+    uint32_t dma_count_halfword = 0x2C60u;
+    uint32_t command_prefix = 0x38000000u;
     bool capture_enabled = true;
 
     TestState() : ram(PSX_MAIN_RAM_RETAIL_BYTES, 0) {}
@@ -73,12 +74,14 @@ bool check(bool condition, const char *name) {
     return condition;
 }
 
-bool run_valid_sector(uint32_t destination) {
+bool run_valid_sector(uint32_t destination, uint32_t dma_count_halfword,
+                      uint32_t expected_words) {
     constexpr uint32_t source = 0x80100000u;
     constexpr int32_t expected_lba = 55409;
     constexpr uint64_t expected_generation = 0x123456789ABCull;
     seed_sector(source, expected_lba, expected_generation);
-    state().dma_count_halfword = 0x0160u;
+    state().dma_count_halfword = dma_count_halfword;
+    state().command_prefix = 0x38000000u;
 
     CPUState cpu{};
     cpu.gpr[4] = source;
@@ -95,14 +98,18 @@ bool run_valid_sector(uint32_t destination) {
         source_tags_remain |= state().tags.find(ram_offset(source + word * 4u)) !=
                               state().tags.end();
     ok &= check(!source_tags_remain, "source STRRBUF tags fully consumed");
-    const uint32_t expected_words = (state().dma_count_halfword >> 5u) * 32u;
-    ok &= check(psx_mod_read_word(destination) == 0x80010160u,
-                "fixture preserves original STR header, not MDEC command");
-    ok &= check(expected_words == 352u, "STR header word count derives 352 DMA0 words");
-    ok &= check(state().marked_addresses.size() == expected_words,
-                "only STR-header/BCR-derived DMA0 payload words marked");
+    const uint32_t derived_words = (state().dma_count_halfword >> 5u) * 32u;
+    const uint32_t expected_command = 0x38000000u | state().dma_count_halfword;
+    ok &= check(psx_mod_read_word(destination) == expected_command,
+                "fixture emits generated MDEC DECODE command");
+    ok &= check((expected_command >> 29u) == 1u,
+                "generated command has MDEC DECODE opcode");
+    ok &= check(derived_words == expected_words,
+                "MDEC command derives exact DMA0 word count");
+    ok &= check(state().marked_addresses.size() == derived_words,
+                "only MDEC-command/BCR-derived DMA0 payload words marked");
 
-    for (uint32_t word = 0; word < expected_words; ++word) {
+    for (uint32_t word = 0; word < derived_words; ++word) {
         const uint32_t expected = destination + 4u + word * 4u;
         ok &= check(state().marked_addresses[word] == expected,
                     "marked range is contiguous from VLCBUF + 4");
@@ -113,8 +120,8 @@ bool run_valid_sector(uint32_t destination) {
                     "marked VLCBUF word retains exact LBA/generation");
     }
     ok &= check(state().tags.find(ram_offset(destination)) == state().tags.end(),
-                "STR header word is not marked");
-    ok &= check(state().tags.find(ram_offset(destination + 4u + expected_words * 4u)) ==
+                "MDEC command word is not marked");
+    ok &= check(state().tags.find(ram_offset(destination + 4u + derived_words * 4u)) ==
                     state().tags.end(),
                 "words beyond DMA0 BCR are not marked");
     return ok;
@@ -122,11 +129,13 @@ bool run_valid_sector(uint32_t destination) {
 
 bool run_rejected_sector(int missing_word, int mixed_word,
                          uint32_t dma_count_halfword, bool capture_enabled,
-                         uint64_t generation = 0x123456789ABCull) {
+                         uint64_t generation = 0x123456789ABCull,
+                         uint32_t command_prefix = 0x38000000u) {
     constexpr uint32_t source = 0x80100000u;
     constexpr uint32_t destination = 0x80110000u;
     seed_sector(source, 55409, generation, missing_word, mixed_word);
     state().dma_count_halfword = dma_count_halfword;
+    state().command_prefix = command_prefix;
     state().capture_enabled = capture_enabled;
 
     CPUState cpu{};
@@ -189,7 +198,8 @@ extern "C" uint32_t psx_mod_read_word(uint32_t address) {
 extern "C" void func_override_call_original(CPUState *cpu) {
     ++state().original_calls;
     if (!cpu) return;
-    ram_write_word(cpu->gpr[5], 0x80010000u | (state().dma_count_halfword & 0xFFFFu));
+    ram_write_word(cpu->gpr[5], state().command_prefix |
+                   (state().dma_count_halfword & 0xFFFFu));
 }
 extern "C" int psx_mod_register_function_override(
     const char *id, uint32_t address, PSXModFunctionOverrideFn callback,
@@ -238,14 +248,16 @@ int main() {
     ok &= check(std::strcmp(registration.id, "esvb.external-fmv:stella-vlc") == 0,
                 "hook is package-gated under the external FMV plugin");
 
-    ok &= run_valid_sector(0x80110000u); /* VLCBUF0 */
-    ok &= run_valid_sector(0x80130000u); /* VLCBUF1 ping-pong */
-    ok &= run_rejected_sector(-1, 200, 0x0160u, true); /* mixed LBA */
-    ok &= run_rejected_sector(100, -1, 0x0160u, true); /* missing word */
-    ok &= run_rejected_sector(-1, -1, 0x0160u, true, 0u); /* invalid zero generation */
+    ok &= run_valid_sector(0x80110000u, 0x2C60u, 11360u); /* VLCBUF0: live 0x38002C60 */
+    ok &= run_valid_sector(0x80130000u, 0x2C80u, 11392u); /* VLCBUF1: live 0x38002C80 */
+    ok &= run_rejected_sector(-1, 200, 0x2C60u, true); /* mixed LBA */
+    ok &= run_rejected_sector(100, -1, 0x2C60u, true); /* missing word */
+    ok &= run_rejected_sector(-1, -1, 0x2C60u, true, 0u); /* invalid zero generation */
     ok &= run_rejected_sector(-1, -1, 0xFFFFu, true); /* BCR range overflow */
-    ok &= run_rejected_sector(-1, -1, 0u, true); /* zero STR MDEC-word count */
-    ok &= run_rejected_sector(-1, -1, 0x0160u, false); /* tracking disabled */
+    ok &= run_rejected_sector(-1, -1, 0u, true); /* zero MDEC DMA count */
+    ok &= run_rejected_sector(-1, -1, 0x2C60u, true, 0x123456789ABCull,
+                              0x40000000u); /* non-DECODE MDEC opcode */
+    ok &= run_rejected_sector(-1, -1, 0x2C60u, false); /* tracking disabled */
 
     if (!ok) return 1;
     std::puts("PASS: STELLA VLC provenance transfer, ping-pong buffers and fail-closed bounds");
