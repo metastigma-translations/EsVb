@@ -15,6 +15,7 @@ EXPECTED_FRAMEWORK_REVISION = "b55dd44151ba76cc5c2d8ba8ee32cec34e527300"
 OVERLAY_PATCH_ARCHIVE = Path("patches/upstream/psxrecomp-overlay-validation-fix.patch.gz.b64")
 EXPECTED_OVERLAY_PATCH_SHA256 = "1c359a849c7acb1b4de6767e1e2e70453a82a0973d021cce6dd590ad3bfda0a5"
 EXPECTED_EXTERNAL_FMV_PATCH_SHA256 = "b8945a69a8ee90cdb107508259a628fe022a7370c805245f58f844a9a51b2c3d"
+GIT_APPLY_TIMEOUT_SECONDS = 30
 PREVIOUS_EXTERNAL_FMV_PATCH_RELATIVE = Path(
     "patches/upstream/psxrecomp-external-fmv-previous-32d1c4.patch"
 )
@@ -188,13 +189,7 @@ def _fmv_main_layer_is_applied(
     main_patch = _patch_subset(patch_text, {"runtime/src/main.cpp"})
     if not main_patch:
         return False
-    reverse = subprocess.run(
-        ["git", "-C", str(framework), "apply", "--reverse", "--check", "-"],
-        input=main_patch.encode("utf-8"),
-        stdout=subprocess.PIPE,
-        stderr=subprocess.PIPE,
-        check=False,
-    )
+    reverse = _git_apply_patch(framework, main_patch, reverse=True, check=True)
     if reverse.returncode == 0:
         # Exact FMV hunk is still present. This is the normal CMake state before
         # ApplyControllerInputPatch.cmake edits the same main.cpp file.
@@ -234,12 +229,8 @@ def _fmv_patch_is_applied_without_controller(framework: Path, patch_text: str) -
     )
     if not non_semantic_patch:
         return False
-    result = subprocess.run(
-        ["git", "-C", str(framework), "apply", "--reverse", "--check", "-"],
-        input=non_semantic_patch.encode("utf-8"),
-        stdout=subprocess.PIPE,
-        stderr=subprocess.PIPE,
-        check=False,
+    result = _git_apply_patch(
+        framework, non_semantic_patch, reverse=True, check=True
     )
     return result.returncode == 0
 
@@ -271,12 +262,8 @@ def _fmv_patch_is_applied_with_controller(framework: Path, patch_text: str) -> b
     )
     if not non_controller_patch:
         return False
-    result = subprocess.run(
-        ["git", "-C", str(framework), "apply", "--reverse", "--check", "-"],
-        input=non_controller_patch.encode("utf-8"),
-        stdout=subprocess.PIPE,
-        stderr=subprocess.PIPE,
-        check=False,
+    result = _git_apply_patch(
+        framework, non_controller_patch, reverse=True, check=True
     )
     return result.returncode == 0
 
@@ -422,12 +409,8 @@ def _verified_overlay_overlap(framework: Path, overlap: set[str]) -> bool:
     )
     if not overlay_without_cosim:
         return False
-    reverse = subprocess.run(
-        ["git", "-C", str(framework), "apply", "--reverse", "--check", "-"],
-        input=overlay_without_cosim.encode("utf-8"),
-        stdout=subprocess.PIPE,
-        stderr=subprocess.PIPE,
-        check=False,
+    reverse = _git_apply_patch(
+        framework, overlay_without_cosim, reverse=True, check=True
     )
     return reverse.returncode == 0
 
@@ -478,10 +461,30 @@ def _git_apply_patch(
     if check:
         args.append("--check")
     args.append("-")
-    return subprocess.run(
-        args, input=patch_text, text=True,
-        stdout=subprocess.PIPE, stderr=subprocess.PIPE, check=False,
+    operation = (
+        "reverse-check" if reverse and check
+        else "reverse-apply" if reverse
+        else "check" if check
+        else "apply"
     )
+    try:
+        return subprocess.run(
+            args, input=patch_text, text=True,
+            stdout=subprocess.PIPE, stderr=subprocess.PIPE, check=False,
+            timeout=GIT_APPLY_TIMEOUT_SECONDS,
+        )
+    except subprocess.TimeoutExpired as exc:
+        targets = []
+        for line in patch_text.splitlines():
+            if line.startswith("diff --git "):
+                fields = line.split()
+                if len(fields) == 4 and fields[2].startswith("a/"):
+                    targets.append(fields[2][2:])
+        target_text = ", ".join(sorted(set(targets))) or "<unknown target>"
+        raise RuntimeError(
+            f"git apply {operation} exceeded {GIT_APPLY_TIMEOUT_SECONDS} seconds "
+            f"for: {target_text}"
+        ) from exc
 
 
 def _classify_patch_section_revision(
@@ -560,6 +563,12 @@ def _classify_patch_section_hunks(
         # removed source line must otherwise be identical for a shared hunk.
         previous_body = "\n".join(previous_hunk.splitlines()[1:])
         current_body = "\n".join(current_hunk.splitlines()[1:])
+        if previous_body == current_body:
+            # Unchanged hunks are not migration candidates. Skip Git entirely
+            # for these entries; their complete context is verified by the
+            # final whole-patch reverse-check after replacement.
+            continue
+
         previous_match = _git_apply_patch(
             framework, previous_preamble + previous_hunk, reverse=True, check=True
         ).returncode == 0
@@ -567,12 +576,7 @@ def _classify_patch_section_hunks(
             framework, current_preamble + current_hunk, reverse=True, check=True
         ).returncode == 0
 
-        if previous_body == current_body:
-            # Unchanged hunks are not migration candidates. Their complete
-            # context is verified by the final whole-patch reverse-check after
-            # replacement, avoiding false negatives from shifted @@ offsets.
-            continue
-        elif previous_match and not current_match:
+        if previous_match and not current_match:
             legacy_hunks.add(index)
         elif current_match and not previous_match:
             current_hunks_found.add(index)
@@ -920,13 +924,7 @@ def apply_patch(framework: Path, patch_file: Path) -> str:
     patch_text = patch_bytes.decode("utf-8", errors="strict")
     paths = patch_paths(patch_text)
 
-    reverse = subprocess.run(
-        ["git", "-C", str(framework), "apply", "--reverse", "--check", "-"],
-        input=patch_bytes,
-        stdout=subprocess.PIPE,
-        stderr=subprocess.PIPE,
-        check=False,
-    )
+    reverse = _git_apply_patch(framework, patch_text, reverse=True, check=True)
     if reverse.returncode == 0:
         ensure_cosim_fmv_provenance_hook(framework)
         ensure_xa_external_test_target(framework)
@@ -975,13 +973,7 @@ def apply_patch(framework: Path, patch_file: Path) -> str:
             raise RuntimeError(message)
     # This is the decisive file-level check: even a verified overlay-owned
     # overlap is accepted only when every FMV hunk matches the post-overlay file.
-    checked = subprocess.run(
-        ["git", "-C", str(framework), "apply", "--check", "-"],
-        input=patch_bytes,
-        stdout=subprocess.PIPE,
-        stderr=subprocess.PIPE,
-        check=False,
-    )
+    checked = _git_apply_patch(framework, patch_text, check=True)
     if checked.returncode:
         detail = (checked.stderr or checked.stdout).decode("utf-8", errors="replace").strip()
         details = [detail]
@@ -1002,23 +994,11 @@ def apply_patch(framework: Path, patch_file: Path) -> str:
                 for line_number in range(3848, min(len(source_lines), 3880) + 1)
             )
         raise RuntimeError("\\n".join(details))
-    applied = subprocess.run(
-        ["git", "-C", str(framework), "apply", "-"],
-        input=patch_bytes,
-        stdout=subprocess.PIPE,
-        stderr=subprocess.PIPE,
-        check=False,
-    )
+    applied = _git_apply_patch(framework, patch_text)
     if applied.returncode:
         detail = (applied.stderr or applied.stdout).decode("utf-8", errors="replace").strip()
         raise RuntimeError(f"git apply failed ({applied.returncode}): {detail}")
-    verified = subprocess.run(
-        ["git", "-C", str(framework), "apply", "--reverse", "--check", "-"],
-        input=patch_bytes,
-        stdout=subprocess.PIPE,
-        stderr=subprocess.PIPE,
-        check=False,
-    )
+    verified = _git_apply_patch(framework, patch_text, reverse=True, check=True)
     if verified.returncode:
         detail = (verified.stderr or verified.stdout).decode("utf-8", errors="replace").strip()
         raise RuntimeError(f"post-apply reverse-check failed ({verified.returncode}): {detail}")
