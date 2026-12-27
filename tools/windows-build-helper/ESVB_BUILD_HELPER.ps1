@@ -310,9 +310,9 @@ function Prepare-Source {
 function Invoke-SourceCheckoutHelper {
     # The BAT-side script is only a bootstrap. Once Prepare-Source has fast-forwarded
     # the checkout, always continue with the helper version from that exact checkout.
-    # This prevents a stale GAME\\ESVB_BUILD_HELPER.ps1 from silently overriding
+    # This prevents a stale GAME\ESVB_BUILD_HELPER.ps1 from silently overriding
     # fixes that were already pulled into EsVb-indexless-build-src.
-    $sourceHelper = [IO.Path]::GetFullPath((Join-Path $script:SourceRoot 'tools\\windows-build-helper\\ESVB_BUILD_HELPER.ps1'))
+    $sourceHelper = [IO.Path]::GetFullPath((Join-Path $script:SourceRoot 'tools\windows-build-helper\ESVB_BUILD_HELPER.ps1'))
     if (-not (Test-Path -LiteralPath $sourceHelper -PathType Leaf)) {
         Fail "Authoritative source-checkout helper is missing: $sourceHelper"
     }

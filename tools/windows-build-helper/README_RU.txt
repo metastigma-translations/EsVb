@@ -19,7 +19,7 @@ EsVb — WINDOWS DOWNLOAD + FULL GENERATE/BUILD HELPER
 ------------------------------------------
 BAT сначала запускает ESVB_BUILD_HELPER.ps1 рядом с собой как bootstrap. После
 fast-forward этот bootstrap автоматически передаёт выполнение файлу
-EsVb-indexless-build-src\\tools\\windows-build-helper\\ESVB_BUILD_HELPER.ps1
+EsVb-indexless-build-src\tools\windows-build-helper\ESVB_BUILD_HELPER.ps1
 из только что обновлённого checkout. Именно он является источником актуальной
 логики сборки (включая Vulkan); устаревшая копия в GAME больше не может продолжить
 сборку со старыми параметрами. В логе появляется строка `Authoritative build helper:`.
