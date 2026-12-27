@@ -656,17 +656,11 @@ def _patch_hybrid_subset_hunks(
                 return ""
 
             if index in changed_indices:
-                new_start = old_start + (1 if old_count == 0 else 0) + line_delta_before
-                old_range = str(old_start) if old_count == 1 else f"{old_start},{old_count}"
-                new_range = str(new_start) if new_count == 1 else f"{new_start},{new_count}"
-                suffix = chosen_lines[0].split("@@", 2)[2].rstrip("\r\n")
-                ending = "\r\n" if chosen_lines[0].endswith("\r\n") else "\n"
-                rebuilt_hunks.append(
-                    f"@@ -{old_range} +{new_range} @@{suffix}{ending}"
-                    + "".join(chosen_body)
-                )
-
-            line_delta_before += new_count - old_count
+                # Keep the source patch's original coordinates. Git apply
+                # resolves offsets using the actual context; synthesizing a
+                # cumulative new_start breaks archived sections whose later
+                # hunk coordinates were intentionally retained across revisions.
+                rebuilt_hunks.append("".join(chosen_lines))
 
         if not rebuilt_hunks:
             return ""
