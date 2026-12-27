@@ -230,9 +230,9 @@ class OverlayPatchApplicationTests(unittest.TestCase):
             self._git_repo(framework)
 
             fixture = framework / "runtime/src/overlay_fixture.c"
-            fixture.write_text("int overlay_fixture = 0;\n", encoding="utf-8")
+            fixture.write_bytes(b"int overlay_fixture = 0;\n")
             cosim = framework / "runtime/src/cosim_state.c"
-            cosim.write_text("void raw_write(void) {\n}\n", encoding="utf-8")
+            cosim.write_bytes(b"void raw_write(void) {\n}\n")
             self._git(framework, "add", ".")
             self._git(framework, "commit", "-qm", "pinned base")
             base = self._git(framework, "rev-parse", "HEAD")
@@ -262,13 +262,12 @@ class OverlayPatchApplicationTests(unittest.TestCase):
             archive.write_bytes(b"synthetic archive; decoder is stubbed for this unit test")
 
             self._git_apply(framework, overlay_patch)
-            cosim.write_text(
+            cosim.write_bytes((
                 "void raw_write(void) {\n"
                 + "    " + overlay_hook + "\n"
                 + "    " + fmv_hook + "\n"
-                + "}\n",
-                encoding="utf-8",
-            )
+                + "}\n"
+            ).encode("utf-8"))
             overlay_paths = patch_paths(overlay_patch)
             digest = hashlib.sha256(overlay_patch).hexdigest()
 
@@ -285,24 +284,22 @@ class OverlayPatchApplicationTests(unittest.TestCase):
 
                 # The overlay hook is mandatory, and neither a duplicate FMV
                 # hook nor an edited overlay-owned file may be accepted.
-                cosim.write_text(
+                cosim.write_bytes((
                     "void raw_write(void) {\n"
                     + "    " + overlay_hook + "\n"
                     + "    " + fmv_hook + "\n"
                     + "    " + fmv_hook + "\n"
-                    + "}\n",
-                    encoding="utf-8",
-                )
+                    + "}\n"
+                ).encode("utf-8"))
                 self.assertFalse(MODULE._overlay_layer_is_applied(framework, overlay_paths))
 
-                cosim.write_text(
+                cosim.write_bytes((
                     "void raw_write(void) {\n"
                     + "    " + overlay_hook + "\n"
                     + "    " + fmv_hook + "\n"
-                    + "}\n",
-                    encoding="utf-8",
-                )
-                fixture.write_text("int overlay_fixture = 7;\n", encoding="utf-8")
+                    + "}\n"
+                ).encode("utf-8"))
+                fixture.write_bytes(b"int overlay_fixture = 7;\n")
                 self.assertFalse(MODULE._overlay_layer_is_applied(framework, overlay_paths))
                 with self.assertRaisesRegex(PatchError, "local changes"):
                     MODULE.apply_patch_bytes(
@@ -327,6 +324,10 @@ class OverlayPatchApplicationTests(unittest.TestCase):
             ("init", "-q"),
             ("config", "user.name", "EsVb patch tests"),
             ("config", "user.email", "test@example.invalid"),
+            # Isolate this temporary fixture from the machine-wide Git
+            # autocrlf setting. The fixture files below are written as LF bytes.
+            ("config", "core.autocrlf", "false"),
+            ("config", "core.eol", "lf"),
         ):
             OverlayPatchApplicationTests._git(framework, *args)
 
