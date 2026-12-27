@@ -668,6 +668,19 @@ class ExternalFmvPatchTests(unittest.TestCase):
             (ROOT / "patches/upstream/psxrecomp-external-fmv.patch").read_text(encoding="utf-8")
         )
         self.assertEqual(previous_paths, current_paths)
+        old_sections = MODULE._patch_sections_by_path(
+            previous.read_text(encoding="utf-8")
+        )
+        current_sections = MODULE._patch_sections_by_path(
+            (ROOT / "patches/upstream/psxrecomp-external-fmv.patch").read_text(
+                encoding="utf-8"
+            )
+        )
+        changed_paths = {
+            path for path in old_sections
+            if old_sections[path] != current_sections[path]
+        }
+        self.assertEqual(changed_paths, MODULE.LEGACY_EXTERNAL_FMV_CHANGED_PATHS)
 
     def test_verified_previous_patch_layer_upgrades_without_touching_excluded_main(self):
         old_patch = (
