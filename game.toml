@@ -27,6 +27,8 @@ overlay_cache = true
 
 [video]
 renderer = "opengl"
+# Build and expose the Vulkan backend in the launcher; keep OpenGL as the safe default.
+offer_vulkan = true
 aspect_ratio = "4:3"
 
 [controller]
