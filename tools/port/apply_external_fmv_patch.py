@@ -504,6 +504,152 @@ def _classify_patch_section_revision(
     return "previous" if previous_match else "current"
 
 
+def _patch_section_hunks(section_text: str) -> tuple[str, list[str]]:
+    """Split one unified-diff file section into its header and ordered hunks."""
+    lines = normalize_patch_text(section_text).splitlines(keepends=True)
+    starts = [i for i, line in enumerate(lines) if line.startswith("@@ ")]
+    if not starts:
+        return "".join(lines), []
+    preamble = "".join(lines[:starts[0]])
+    hunks = [
+        "".join(lines[start:starts[index + 1] if index + 1 < len(starts) else len(lines)])
+        for index, start in enumerate(starts)
+    ]
+    return preamble, hunks
+
+
+def _patch_subset_hunks(
+    patch_text: str, selected_hunks: dict[str, set[int]]
+) -> str:
+    """Build a patch containing only the selected hunks from each named file."""
+    sections = _patch_sections_by_path(normalize_patch_text(patch_text))
+    selected: list[str] = []
+    for path in sorted(selected_hunks):
+        indices = selected_hunks[path]
+        if not indices:
+            continue
+        section = sections.get(path)
+        if section is None:
+            return ""
+        preamble, hunks = _patch_section_hunks(section)
+        if any(index < 0 or index >= len(hunks) for index in indices):
+            return ""
+        selected.append(preamble + "".join(hunks[index] for index in sorted(indices)))
+    return "".join(selected)
+
+
+def _classify_patch_section_hunks(
+    framework: Path, previous_patch_text: str, current_patch_text: str, path: str
+) -> tuple[set[int], set[int]] | None:
+    """Classify each changed hunk only when its exact old or current form matches."""
+    previous_section = _patch_subset(previous_patch_text, {path})
+    current_section = _patch_subset(current_patch_text, {path})
+    if not previous_section or not current_section:
+        return None
+    previous_preamble, previous_hunks = _patch_section_hunks(previous_section)
+    current_preamble, current_hunks = _patch_section_hunks(current_section)
+    if not previous_hunks or len(previous_hunks) != len(current_hunks):
+        return None
+
+    legacy_hunks: set[int] = set()
+    current_hunks_found: set[int] = set()
+    for index, (previous_hunk, current_hunk) in enumerate(
+        zip(previous_hunks, current_hunks)
+    ):
+        # Ignore only the @@ line numbers here. The context and every added or
+        # removed source line must otherwise be identical for a shared hunk.
+        previous_body = "\n".join(previous_hunk.splitlines()[1:])
+        current_body = "\n".join(current_hunk.splitlines()[1:])
+        previous_match = _git_apply_patch(
+            framework, previous_preamble + previous_hunk, reverse=True, check=True
+        ).returncode == 0
+        current_match = _git_apply_patch(
+            framework, current_preamble + current_hunk, reverse=True, check=True
+        ).returncode == 0
+
+        if previous_body == current_body:
+            # This hunk is unchanged between patch revisions; either location-
+            # adjusted form may match, but at least one must match exactly.
+            if not (previous_match or current_match):
+                return None
+        elif previous_match and not current_match:
+            legacy_hunks.add(index)
+        elif current_match and not previous_match:
+            current_hunks_found.add(index)
+        else:
+            # Both matches are ambiguous; neither match means an unknown edit.
+            return None
+
+    return legacy_hunks, current_hunks_found
+
+
+def _replace_patch_hunk_layer(
+    framework: Path,
+    previous_patch_text: str,
+    current_patch_text: str,
+    replace_hunks: dict[str, set[int]],
+) -> bool:
+    """Atomically replace only old hunks proven to belong to the pinned FMV layer."""
+    previous_subset = _patch_subset_hunks(previous_patch_text, replace_hunks)
+    current_subset = _patch_subset_hunks(current_patch_text, replace_hunks)
+    if not previous_subset or not current_subset:
+        return False
+
+    previous_reverse_check = _git_apply_patch(
+        framework, previous_subset, reverse=True, check=True
+    )
+    if previous_reverse_check.returncode != 0:
+        return False
+
+    reversed_previous = _git_apply_patch(framework, previous_subset, reverse=True)
+    if reversed_previous.returncode != 0:
+        detail = (reversed_previous.stderr or reversed_previous.stdout).strip()
+        raise RuntimeError("Could not remove the verified previous FMV hunks: " + detail)
+
+    def restore_previous() -> None:
+        restored = _git_apply_patch(framework, previous_subset)
+        if restored.returncode != 0:
+            detail = (restored.stderr or restored.stdout).strip()
+            raise RuntimeError(
+                "FMV hunk upgrade failed and previous hunks rollback failed: " + detail
+            )
+
+    current_check = _git_apply_patch(framework, current_subset, check=True)
+    if current_check.returncode != 0:
+        detail = (current_check.stderr or current_check.stdout).strip()
+        restore_previous()
+        raise RuntimeError(
+            "Current FMV hunks do not apply after removing the verified previous "
+            "hunks; previous hunks were restored: " + detail
+        )
+
+    current_apply = _git_apply_patch(framework, current_subset)
+    if current_apply.returncode != 0:
+        detail = (current_apply.stderr or current_apply.stdout).strip()
+        restore_previous()
+        raise RuntimeError(
+            "Current FMV hunk application failed; previous hunks were restored: " + detail
+        )
+
+    current_reverse = _git_apply_patch(
+        framework, current_subset, reverse=True, check=True
+    )
+    if current_reverse.returncode != 0:
+        rollback_current = _git_apply_patch(framework, current_subset, reverse=True)
+        if rollback_current.returncode != 0:
+            detail = (rollback_current.stderr or rollback_current.stdout).strip()
+            raise RuntimeError(
+                "Current FMV hunk post-check failed and current-hunk rollback failed: "
+                + detail
+            )
+        restore_previous()
+        detail = (current_reverse.stderr or current_reverse.stdout).strip()
+        raise RuntimeError(
+            "Current FMV hunk post-check failed; previous hunks were restored: " + detail
+        )
+    return True
+
+
 def _replace_patch_layer(
     framework: Path,
     previous_patch_text: str,
@@ -632,23 +778,31 @@ def upgrade_previous_external_fmv_patch(
     if previous_paths != current_patch_paths:
         return reject("previous/current FMV patch path sets differ")
 
-    # A previous interrupted configure may leave a hybrid of the pinned old
-    # and current sections. Accept only an exact reverse-check match to one
-    # revision per changed file; never infer ownership from a loose text marker.
-    legacy_paths: set[str] = set()
-    current_revision_paths: set[str] = set()
+    previous_sections = _patch_sections_by_path(previous_text)
+    current_sections = _patch_sections_by_path(current_text)
+    changed_sections = {
+        path for path in previous_sections
+        if previous_sections[path] != current_sections.get(path)
+    }
+    if changed_sections != LEGACY_EXTERNAL_FMV_CHANGED_PATHS:
+        return reject("previous/current FMV patch revisions differ outside the reviewed semantic files")
+
+    # A previous interrupted configure may leave different hunks of one file
+    # on different pinned revisions. Verify each hunk independently, requiring
+    # an exact old or current reverse-check before any file is written.
+    legacy_hunks: dict[str, set[int]] = {}
     for path in sorted(LEGACY_EXTERNAL_FMV_CHANGED_PATHS):
-        state = _classify_patch_section_revision(
+        classification = _classify_patch_section_hunks(
             framework, previous_text, current_text, path
         )
-        if state == "previous":
-            legacy_paths.add(path)
-        elif state == "current":
-            current_revision_paths.add(path)
-        else:
+        if classification is None:
             return reject(
-                path + " does not exactly match either pinned legacy or current FMV section"
+                path + " contains a hunk that does not exactly match either pinned "
+                "legacy or current FMV section"
             )
+        old_hunks, _current_hunks = classification
+        if old_hunks:
+            legacy_hunks[path] = old_hunks
 
     if not _fmv_main_layer_is_applied(
         framework, previous_text, main_text, allow_controller_layer=True
@@ -688,21 +842,20 @@ def upgrade_previous_external_fmv_patch(
         detail = (stable_reverse.stderr or stable_reverse.stdout).decode("utf-8", errors="replace").strip()
         return reject("unchanged non-overlapping FMV sections failed reverse-check: " + detail)
 
-    # Replace only sections that are still on the legacy revision. Sections
-    # already matching the exact current patch are left byte-for-byte untouched.
-    if legacy_paths:
-        upgraded = _replace_patch_layer(
-            framework,
-            previous_text,
-            current_text,
-            excluded_paths={"runtime/src/main.cpp", *OVERLAY_SHARED_FMV_PATHS},
-            expected_changed_paths=LEGACY_EXTERNAL_FMV_CHANGED_PATHS,
-            replace_paths=legacy_paths,
+    # Replace only hunks still on the legacy revision. Hunks already matching
+    # the current patch remain untouched; unknown or mixed source edits were
+    # rejected before this transactional reverse/apply step.
+    if legacy_hunks:
+        upgraded = _replace_patch_hunk_layer(
+            framework, previous_text, current_text, legacy_hunks
         )
         if not upgraded:
             return reject(
-                "legacy FMV sections " + ", ".join(sorted(legacy_paths))
-                + " did not pass exact reverse/apply migration"
+                "legacy FMV hunks did not pass exact reverse/apply migration: "
+                + ", ".join(
+                    f"{path}[{','.join(map(str, sorted(indices)))}]"
+                    for path, indices in sorted(legacy_hunks.items())
+                )
             )
 
     # Check the new layer across every non-overlapping target. Shared files

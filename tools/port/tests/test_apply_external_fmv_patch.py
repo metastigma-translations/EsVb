@@ -700,6 +700,102 @@ class ExternalFmvPatchTests(unittest.TestCase):
                 "int base = 1;\nint marker = 1;\n",
             )
 
+    def test_patch_section_hunk_classifier_migrates_exact_mixed_hunks(self):
+        path = "runtime/src/gpu.c"
+        old_patch = (
+            f"diff --git a/{path} b/{path}\n"
+            f"--- a/{path}\n+++ b/{path}\n"
+            "@@ -1,3 +1,3 @@\n"
+            " int before = 0;\n"
+            "-int first = 0;\n+int first = 1;\n"
+            " int gap1 = 0;\n"
+            "@@ -6,3 +6,3 @@\n"
+            " int gap4 = 0;\n"
+            "-int second = 0;\n+int second = 1;\n"
+            " int after = 0;\n"
+        )
+        current_patch = (
+            f"diff --git a/{path} b/{path}\n"
+            f"--- a/{path}\n+++ b/{path}\n"
+            "@@ -1,3 +1,3 @@\n"
+            " int before = 0;\n"
+            "-int first = 0;\n+int first = 2;\n"
+            " int gap1 = 0;\n"
+            "@@ -6,3 +6,3 @@\n"
+            " int gap4 = 0;\n"
+            "-int second = 0;\n+int second = 2;\n"
+            " int after = 0;\n"
+        )
+        with tempfile.TemporaryDirectory() as temporary:
+            repo = Path(temporary)
+            source = repo / "runtime/src"
+            source.mkdir(parents=True)
+            gpu = source / "gpu.c"
+            gpu.write_text(
+                "int before = 0;\n"
+                "int first = 0;\n"
+                "int gap1 = 0;\n"
+                "int gap2 = 0;\n"
+                "int gap3 = 0;\n"
+                "int gap4 = 0;\n"
+                "int second = 0;\n"
+                "int after = 0;\n",
+                encoding="utf-8",
+            )
+            subprocess.run(["git", "-C", str(repo), "init", "-q"], check=True)
+            subprocess.run(["git", "-C", str(repo), "config", "user.name", "EsVb tests"], check=True)
+            subprocess.run(["git", "-C", str(repo), "config", "user.email", "test@example.invalid"], check=True)
+            subprocess.run(["git", "-C", str(repo), "add", "."], check=True)
+            subprocess.run(["git", "-C", str(repo), "commit", "-qm", "base"], check=True)
+            subprocess.run(
+                ["git", "-C", str(repo), "apply", "-"],
+                input=old_patch, text=True, check=True,
+            )
+
+            # Simulate an interrupted migration inside one file: first hunk is
+            # current, second hunk still carries the archived previous version.
+            old_first = MODULE._patch_subset_hunks(old_patch, {path: {0}})
+            current_first = MODULE._patch_subset_hunks(current_patch, {path: {0}})
+            subprocess.run(
+                ["git", "-C", str(repo), "apply", "--reverse", "-"],
+                input=old_first, text=True, check=True,
+            )
+            subprocess.run(
+                ["git", "-C", str(repo), "apply", "-"],
+                input=current_first, text=True, check=True,
+            )
+            self.assertEqual(
+                MODULE._classify_patch_section_hunks(
+                    repo, old_patch, current_patch, path
+                ),
+                ({1}, {0}),
+            )
+
+            self.assertTrue(MODULE._replace_patch_hunk_layer(
+                repo, old_patch, current_patch, {path: {1}}
+            ))
+            current_section = MODULE._patch_subset(current_patch, {path})
+            self.assertEqual(
+                MODULE._git_apply_patch(
+                    repo, current_section, reverse=True, check=True
+                ).returncode,
+                0,
+            )
+            self.assertIn("int first = 2;\n", gpu.read_text(encoding="utf-8"))
+            self.assertIn("int second = 2;\n", gpu.read_text(encoding="utf-8"))
+
+            # A local edit inside a patched hunk is neither pinned version.
+            gpu.write_text(
+                gpu.read_text(encoding="utf-8").replace(
+                    "int first = 2;", "int first = 99;"
+                ),
+                encoding="utf-8",
+            )
+            self.assertIsNone(
+                MODULE._classify_patch_section_hunks(
+                    repo, old_patch, current_patch, path
+                )
+            )
     def test_patch_section_revision_classifier_handles_hybrid_exact_stack(self):
         previous_patch = (
             "diff --git a/runtime/src/gpu.c b/runtime/src/gpu.c\n"
