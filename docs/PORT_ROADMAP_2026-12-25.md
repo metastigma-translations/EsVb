@@ -4,80 +4,151 @@
 
 The native Windows x64 port has already been launched successfully by the user. Primary boot/launch is **complete**, not an outstanding task. The work below concerns reverse-engineering coverage, fidelity, replacement-media playback, and product-quality improvements.
 
-The next implementation focus is external prerendered cutscenes. The user's requested runtime target is externally supplied MP4 assets using H.264 video + AAC audio. The user handles media conversion/restoration; this project must implement **runtime playback and game integration**, not add another conversion utility.
+The previous FMV-only focus has not produced a working external movie in EsVb and must no longer block the rest of the port. The immediate priority is a real, game-integrated **16:9 widescreen mode**: the HD texture replacement path already works in the user's setup, but its benefit is limited while the game remains 4:3. Next come wide-format HD resource validation and external high-poly model replacement. External MP4 playback remains required, but is resumed as a bounded one-movie vertical slice rather than an open-ended investigation that monopolizes development.
+
+The reference Remade 0.9.6 is reported by the user to play at least one externally replaced movie; the US-region game has six or more movie sequences. Keep that reference separate from the Japanese EsVb source: the current EsVb archive has three complete candidate A/V extents, whose game-facing event IDs still need proof.
 
 Original game inputs and generated proprietary assets remain outside Git. Public documentation must continue using neutral technical names and must not identify the original commercial title, publisher, disc serial, or original media basename.
 
 ## Priority order
 
-### P0 — External cutscene playback (active workstream)
+### P0 — Native 16:9 widescreen for EsVb (active priority)
 
-**Confirmed source facts**
+**Why this is first**
 
-- The supplied CD-XA sidecar contains three complete STR/MDEC A/V extents in range-table entries 3–5.
-- The sequences contain 1,380, 1,380, and 584 frames respectively, all 304×208.
-- Corresponding interleaved XA audio-sector counts are 1,725, 1,725, and 730. The recurring layout is seven MDEC sectors followed by one XA audio sector.
-- Every declared MDEC frame-sector count and sector offset was accounted for; the three sequences have no detected incomplete frames.
-- Frame numbering restarts at 1 for each extent. These are three distinct candidate movies, but scene names and game-facing IDs are not yet proven.
+The user's HD texture replacements already work in the current setup, but the game still presents a 4:3 playfield. Texture replacement alone does not provide the wide composition the user expects. Stop spending the whole development cycle on FMV until this priority has a playable result.
+
+**Confirmed framework capabilities**
+
+- The pinned PSXRecomp revision already contains a native-wide compositor, separate wide render surfaces, GTE/display-aspect control, and 16:9 presentation paths in the OpenGL and Vulkan renderers.
+- The framework exposes the title/mod-owned aspect controls, including `psx_mod_set_fixed_display_aspect(16, 9)`.
+- Native-wide is not simply stretching a 320-pixel image. It renders and presents a wider game view while preserving a canonical 4:3 path.
+- FMV, BIOS and classified full-2D/menu frames have separate 4:3 presentation policy.
+- 21:9 is not a target for this phase. Establish 16:9 first.
+
+**Current EsVb gap**
+
+- `game.toml` currently selects `aspect_ratio = "4:3"`.
+- EsVb has no title-owned widescreen feature/package and no completed title-specific culling, backdrop-generation, HUD or scene qualification.
+- Merely changing the aspect value or calling the aspect API is not acceptance: game-side object culls and 2D background generators may still limit the visible world.
 
 **Implementation sequence**
 
-1. Trace the original MDEC/CD playback path from PS-X EXE code: hardware MDEC register/DMA setup, stream setup, start/stop/finish callbacks, user skip handling, and the caller that selects each extent. Do not infer event IDs from extent order.
-2. Audit the pinned runtime's video, OpenGL texture, audio callback, and host-event facilities. Select a decoder integration that works in the existing Windows x64 build and can be packaged reproducibly. Avoid shelling out to a desktop media player.
-3. Add a host-side movie service with explicit operations for open/play, pause/resume, stop, completion, skip, and error reporting. Decode MP4 video to the runtime's render surface and route AAC audio through the runtime's audio mixer/output path. Keep audio/video presentation timestamp-driven.
-4. Add an external asset manifest keyed by confirmed game-facing movie/event IDs, not by guessed filenames or array positions. The manifest must keep the original event identity separate from the replacement asset path.
-5. Intercept/bridge only the proven game call sites. Preserve the game's sequencing semantics: wait-for-completion, skip/confirm input, scene transition, and stop/cleanup. Do not show a replacement movie for unrelated BIOS or CD calls.
-6. Add deterministic tests with synthetic MP4 fixtures for decoder startup, audio/video timestamps, pause/resume, skip, stop, missing assets, decode failure, and repeated playback. Then test all three real movie events in-game and compare transitions/audio against the source.
-7. Package the decoder dependencies and external movie directory with the Windows build. Verify clean-machine startup when optional movie assets are absent and when they are present.
+1. Audit the exact pinned framework APIs and renderer support in the EsVb submodule revision. Do not update the framework pin as a shortcut.
+2. Trace EsVb's 3D scene, map/backdrop and actor rendering paths. Identify the game's real screen-X culls, object participation tests, background/parallax generation limits, sprite-tag/anchor functions, and HUD/menu packet paths. Record every address with instruction-word guards and overlay identity; do not copy addresses from Tomba or other games.
+3. Add a title-owned Widescreen feature in the existing Mods system. The first selectable modes are **Original 4:3** and **Widescreen 16:9**. Keep the 4:3 path the default and preserve it as the faithful reference.
+4. Opt EsVb into native-wide 16:9 and widen only proven game-specific culling/generation bounds. Keep character models, sprites, portraits, HUD and text at correct proportions; correct the title's backdrop/parallax coverage rather than stretching a finite 4:3 background.
+5. Validate both OpenGL and Vulkan wide presentation, including window resize, scene transitions, map screens, battle scenes, dialogue, title/menu, and savestate load. Keep internal resolution and PGXP independently configurable.
+6. Compare side-by-side against 4:3 and the original game. Log unresolved edge voids, pop-in and clipping rather than hiding them by stretching or indiscriminately disabling culling.
 
 **Acceptance gates**
 
-- A real game call site is mapped to each source sequence.
-- All three external MP4s play through the port's own window/render/audio path.
-- Audio stays synchronized over the full clip; pause/skip/completion transitions do not hang the game.
-- Missing/bad external assets fail safely and do not corrupt the emulated guest state.
-- No converter or proprietary original media is required at runtime.
+- A real EsVb gameplay scene renders a genuinely wider field of view at 16:9.
+- Characters, ATACs, portraits, text and HUD are not horizontally distorted.
+- Background/parallax layers cover the revealed area without persistent empty edges or missing objects.
+- Map, battle, dialogue, menus and scene transitions remain usable.
+- Original 4:3 remains correct and selectable.
+- OpenGL and Vulkan each pass the title-level visual check; any backend limitation is stated explicitly.
 
-**Explicitly not part of this workstream**
+### P1 — HD texture packs in the widescreen game
 
-- Building a new XA/MDEC decoder for runtime use.
-- Building a conversion/restoration editor; the user supplies the finished MP4s.
-- Guessing scene labels or movie IDs from extent order.
-- Replacing the game's original video triggers with a global "play next movie" heuristic.
+**Current state**
 
-### P1 — BIOS/IRQ/VBlank completion
+- The pinned framework already ships the `psx.enhancement.hd-textures` package and runtime texture replacement/dump implementation.
+- The user reports that texture replacements already work in EsVb. Do not rebuild a second texture-pack system or treat this as an unimplemented feature.
+- Texture replacement and native-wide are separate mechanisms. The existing texture pack must be checked against the new 16:9 scenes and rendering paths.
+
+**Implementation sequence**
+
+1. Preserve the current working texture-pack setup and capture the exact working backend/settings as a regression baseline.
+2. Validate existing replacements after P0: character textures, portraits, maps, ATAC/UI elements and effects must continue matching when wide rendering is enabled.
+3. Use the existing dump workflow to identify missing texture identities only where needed. Keep replacement filenames/keys stable and assets outside generated build output.
+4. Package a title-specific texture pack under the existing writable texture-pack location; do not add user artwork to `mods/bundled` or commit proprietary/source artwork.
+5. Check backend support against the pinned source: the pinned upstream guide documents replacement display as OpenGL-only and Vulkan dumping without displaying replacements. The user's working result takes precedence for the tested build, but record the actual renderer used and resolve any discrepancy before claiming Vulkan HD replacement support.
+
+**Acceptance gates**
+
+- Existing working replacements still display after switching between 4:3 and 16:9.
+- No texture matching regressions in maps, battles, dialogue or menus.
+- Original artwork remains the fallback when a replacement is absent or invalid.
+- Texture replacement does not modify native VRAM/save compatibility or require changing the original disc.
+
+### P2 — External high-poly model replacement
+
+**Goal**
+
+Add genuinely higher-detail external 3D models. Internal Resolution and PGXP are not model replacement: they improve rendering precision/resolution but do not add vertices, topology, detail or new model silhouettes.
+
+**Confirmed framework building blocks / limits**
+
+- The framework provides trusted opt-in native function replacements and host-generated GPU draw packets.
+- These are potential integration primitives, not a finished general-purpose PS1 model loader.
+- No EsVb-specific external mesh/rig/animation replacement pipeline is currently established.
+
+**Implementation sequence**
+
+1. Reverse the original model/actor path for one representative character or ATAC: model data load, vertex/index source, bone/skeleton hierarchy, animation pose, transform, lighting/material setup, texture/CLUT, transparency, depth and draw submission.
+2. Choose one visible, repeatable model as the proof of concept. Do not begin with a global replacement of every actor.
+3. Define an external model asset format/manifest with explicit game/model identity, mesh/material/texture references, skeleton mapping, scale/origin and compatibility/version checks.
+4. Build an in-process asset loader and GPU submission path that can render replacement geometry through the existing renderer backends. Preserve original simulation, collision, targeting, hitboxes, actor state and animation timing.
+5. Map the original skeleton/animation to replacement geometry, or provide an explicit replacement rig/animation mapping. A static mesh that does not follow the original pose is not an acceptable replacement.
+6. Test the prototype in multiple poses, camera distances, lighting conditions, transparency cases, save/load and both 4:3/16:9. Keep an option to fall back to the original model.
+7. Only after one model is accepted, expand to the remaining actors and ATACs.
+
+**Acceptance gates**
+
+- At least one real in-game character/ATAC uses external higher-detail geometry.
+- Animation, pose, scale, facing, lighting, sorting and scene transitions remain correct.
+- Gameplay collision, targeting and battle logic remain native and unchanged.
+- Missing/invalid model assets fall back safely to original geometry.
+- The feature works in 4:3 and 16:9, with explicit backend coverage.
+
+### P3 — External MP4 cutscenes (bounded vertical slice; no longer blocks P0–P2)
+
+**Current diagnosis**
+
+- The previous FMV-only workstream did not produce a working external movie in EsVb. Do not describe the task as implemented or nearly complete.
+- The existing `gpu_fmv_hd` / `FMVHD003` path is a **frame-image replacement** mechanism: it loads numbered JPEG/PNG frames and matches them against native MDEC scanout using signatures, guest timeline and CD LBA. It does **not** by itself decode MP4/H.264 or provide a separate external AAC soundtrack.
+- Its guest-cycle/LBA identity and frame-presenter integration are useful foundations, but they are not the requested external MP4 player.
+- The user reports that Vanguard Bandits Remade 0.9.6 plays at least one external movie; the US-region game has six or more movie sequences. Do not assume the US movie count, event IDs, disc sectors or assets match the Japanese EsVb build.
+- The EsVb source archive contains three complete candidate MDEC/XA A/V extents (1,380 / 1,380 / 584 frames at 304×208). They are not yet proven to be the game's three movie event IDs.
+
+**Implementation sequence — one working movie first**
+
+1. Stop broad reverse-engineering that does not unlock a first end-to-end movie. Identify only the real game-facing start/wait/skip/stop path and exact CD stream identity needed for one candidate sequence.
+2. Build one minimal in-process MP4/H.264 + AAC playback slice inside the EsVb window. Do not launch an external media player. Use the existing guest LBA/cycle timeline as a synchronization reference where it is valid.
+3. Decode video on a worker and publish bounded frames to the existing presentation path. Route AAC through the runtime audio mix path, with playback cursor/state that remains deterministic across pause and savestate/rewind.
+4. Suppress original XA movie audio only for the exact matched movie stream while replacement audio is active. Never mute unrelated XA, SPU voices, BGM or SFX.
+5. Preserve the original game's start, wait-for-completion, skip, stop and transition semantics. Missing/bad replacement media must fall back safely to original playback.
+6. Make one complete candidate movie work first, including audio synchronization and skip/return. Then add the other confirmed EsVb movies one by one using explicit event/LBA mappings.
+7. Keep user-supplied restored MP4 files external to Git. The user handles conversion/restoration; no converter/editor is part of this task.
+
+**Acceptance gates**
+
+- One real EsVb movie event starts and plays a user-supplied MP4 through the port's own window.
+- Video and replacement audio remain synchronized for the full clip.
+- Skip, completion, stop, scene transition, pause and savestate/load do not hang or corrupt the guest.
+- Only the matched movie's original XA audio is suppressed.
+- The other original playback path remains safe as fallback.
+- After the first vertical slice works, expand to the remaining EsVb movie events. Do not keep the entire port roadmap blocked by incomplete mapping of every movie.
+
+### P4 — BIOS / IRQ / VBlank completion
 
 - Trace the top-level BIOS interrupt path that invokes the callback table, including the VBlank slot at 0x80061E20.
 - Close the 0x80042918 callback fan-out and Queue A path end-to-end.
 - Verify timer/frame cadence and asynchronous CD/SPU completion effects in runtime.
 
-### P2 — Dynamic EPICA overlays and native code coverage
+### P5 — Dynamic overlays, audio replacement and port quality
 
-- Instrument native dispatcher hits, interpreter fallback, unresolved indirect targets, and selected overlay variant.
+- Instrument native dispatcher hits, interpreter fallback, unresolved indirect targets and selected overlay variant.
 - Exercise transitions among all four EPICA overlay images sharing guest base 0x8006BDB8.
 - Verify code-cache invalidation after boot RAM reset and savestate restore.
-- Discover remaining indirect call/jump-table roots; direct JAL seeds are not a completeness proof.
-
-### P3 — Modern audio replacement
-
-- Finish mapping XA/VAB selectors and runtime events to game-facing audio identities.
-- Record loop, start/stop/pause, gain, pan, channel, concurrency, and overlap semantics.
+- Finish mapping XA/VAB selectors and runtime events to game-facing audio identities; record loop, start/stop/pause, gain, pan, channel, concurrency and overlap semantics.
 - Use external OGG (record Vorbis vs Opus) or AAC assets. Keep multi-stem playback where simultaneous BGM/voice/SFX are required.
 - Do not implement XA-ADPCM or VAB decoding unless a separate requirement is established.
-
-### P4 — Graphics/resource semantics
-
-- Classify only resources needed by reachable scenes and UI; distinguish unknown from broken.
-- Finish P0/P1/P2 and Resource16/Resource9/Resource10 semantics.
-- Rebuild prerendered content from source evidence and restoration masters; no one-click ESRGAN final assets.
-- Maintain source-resource → restored master → runtime-asset mapping.
-
-### P5 — Port quality and compatibility
-
-- Audit PGXP, Internal Resolution, Mods, Rewind, save/memory-card behavior, and settings migration with repeatable in-game tests.
 - Verify controller hotplug and common Windows gamepad profiles beyond the current device-specific configuration.
 - Fix the one-player debug JSON out-of-bounds access (g_players[1] while PSX_MAX_PLAYERS=1).
-- Add Vulkan only as an optional renderer enhancement; current working build uses OpenGL and Vulkan is not a boot blocker.
+- Keep dialogue Auto/Skip, Undo, Quicksave/Quickload, mouse usability and release/update/repair work behind the core visual deliverables above.
 
 ## Working rules
 
@@ -87,6 +158,8 @@ Original game inputs and generated proprietary assets remain outside Git. Public
 - Keep experiments isolated from the accepted Resource0 64_POOLFIX translation baseline.
 - The user has already launched the port; do not ask for a first boot test again.
 
-## Active next action
+## Active next action — P0 widescreen, not FMV
 
-Start with P0 step 1: locate all PS-X EXE writes/reads to MDEC registers and DMA-channel setup, trace their callers back to movie-selection data, and document the first proven game-facing playback entry point. In parallel, inspect the pinned PSXRecomp host render/audio interfaces before choosing the decoder packaging strategy.
+Resume with EsVb's pinned native-wide 16:9 integration. First inspect the exact pinned PSXRecomp widescreen config/API and renderer gates, then use the existing EsVb executable analysis/generated-C and overlay evidence to locate the first proven world-view cull or backdrop-generation path. Record guarded addresses and overlay identity before patching. Build a title-owned 4:3 / 16:9 feature and qualify one real gameplay scene, then extend to maps, battles, HUD and transitions. Do not change the accepted translation baseline or copy another game's widescreen addresses.
+
+After P0 is visibly functional, validate the already-working HD texture replacements in 16:9. Then begin the one-model external high-poly proof of concept. Resume FMV as P3 with a single complete external MP4 movie vertical slice; the current FMVHD003 image-sequence matcher is not itself an MP4 player. A first working film is the gate before mapping every remaining movie.
