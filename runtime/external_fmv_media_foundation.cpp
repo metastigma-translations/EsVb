@@ -1,3 +1,115 @@
+#include "cpu_state.h"
+#include "func_override.h"
+#include "mod_plugins.h"
+#include "psx_memory.h"
+
+#include <cstdint>
+#include <cstdio>
+
+namespace {
+
+constexpr uint32_t kStellaVlcFunction = 0x800703B4u;
+constexpr uint32_t kStellaVlcInputBytes = 2016u; /* STRRBUF payload per CD sector. */
+constexpr uint32_t kStellaVlcBufferBytes = 0x14000u; /* VLCBUF0 / VLCBUF1 allocation. */
+constexpr uint32_t kStellaVlcMaxDmaWords = (kStellaVlcBufferBytes - 4u) / 4u;
+constexpr uint32_t kStellaVlcGuard[] = {
+    0x3C088007u, /* lui   $t0, 0x8007 */
+    0x250809E8u, /* addiu $t0, $t0, 0x09e8 */
+    0x3C068007u, /* lui   $a2, 0x8007 */
+    0x24C61218u  /* addiu $a2, $a2, 0x1218 */
+};
+
+bool s_stella_vlc_override_registered = false;
+
+int stella_vlc_provenance_wrap(CPUState *cpu) {
+    if (!cpu) return 0;
+
+    const uint32_t source = cpu->gpr[4];
+    const uint32_t destination = cpu->gpr[5];
+
+    if (!psx_fmv_provenance_capture_enabled()) {
+        func_override_call_original(cpu);
+        return 1;
+    }
+
+    uint32_t source_offset = 0;
+    uint32_t destination_offset = 0;
+    const bool source_span_ok = source != 0u && (source & 3u) == 0u &&
+        psx_ram_resolve(source, kStellaVlcInputBytes, &source_offset);
+    const bool destination_span_ok = destination != 0u && (destination & 3u) == 0u &&
+        psx_ram_resolve(destination, kStellaVlcBufferBytes, &destination_offset);
+    const bool spans_disjoint = source_span_ok && destination_span_ok &&
+        (static_cast<uint64_t>(source_offset) + kStellaVlcInputBytes <= destination_offset ||
+         static_cast<uint64_t>(destination_offset) + kStellaVlcBufferBytes <= source_offset);
+
+    func_override_call_original(cpu);
+
+    if (!source_span_ok) return 1;
+
+    int32_t source_lba = -1;
+    uint64_t source_generation = 0;
+    bool have_source_tag = false;
+    bool source_tags_uniform = true;
+
+    /* The transform has consumed this source block. Consume every word's tag
+     * even after a mismatch so STRRBUF cannot keep an ended generation alive. */
+    for (uint32_t offset = 0; offset < kStellaVlcInputBytes; offset += 4u) {
+        int32_t word_lba = -1;
+        uint64_t word_generation = 0;
+        if (!psx_fmv_provenance_take_word(source + offset, &word_lba,
+                                          &word_generation)) {
+            source_tags_uniform = false;
+            continue;
+        }
+        if (!have_source_tag) {
+            source_lba = word_lba;
+            source_generation = word_generation;
+            have_source_tag = true;
+        } else if (word_lba != source_lba ||
+                   word_generation != source_generation) {
+            source_tags_uniform = false;
+        }
+    }
+
+    if (!source_tags_uniform || !have_source_tag || source_lba < 0 ||
+        source_generation == 0u || !destination_span_ok || !spans_disjoint)
+        return 1;
+
+    const uint32_t command = psx_mod_read_word(destination);
+    if ((command >> 29) != 1u) return 1; /* MDEC DECODE command only. */
+
+    /* 0x800700A4 shifts command[15:0] right by five and transfers 32 words
+     * per DMA0 BCR block. Mark only the data words DMA0 will actually read. */
+    const uint32_t command_words = command & 0xFFFFu;
+    const uint32_t dma_words = (command_words >> 5) * 32u;
+    if (dma_words == 0u || dma_words > kStellaVlcMaxDmaWords) return 1;
+
+    const uint32_t payload_address = destination + 4u; /* skip MDEC command */
+    const uint32_t payload_bytes = dma_words * 4u;
+    if (!psx_ram_resolve(payload_address, payload_bytes, nullptr)) return 1;
+
+    for (uint32_t word = 0; word < dma_words; ++word) {
+        psx_fmv_provenance_mark_cdrom_word(
+            payload_address + word * 4u, source_lba, source_generation);
+    }
+    return 1;
+}
+
+void register_stella_vlc_provenance_wrap() {
+    s_stella_vlc_override_registered =
+        psx_mod_register_function_override(
+            "esvb.external-fmv:stella-vlc", kStellaVlcFunction,
+            stella_vlc_provenance_wrap, kStellaVlcGuard,
+            static_cast<int>(sizeof(kStellaVlcGuard) / sizeof(kStellaVlcGuard[0])),
+            FO_CREDIT_SELF) != 0;
+    if (!s_stella_vlc_override_registered) {
+        std::fputs("psxrecomp: guarded STELLA VLC provenance hook registration failed\n",
+                   stderr);
+    }
+}
+
+} // namespace
+
 #ifdef _WIN32
 #define WIN32_LEAN_AND_MEAN
 #ifndef NOMINMAX
@@ -12,8 +124,6 @@
 #include <propvarutil.h>
 
 #include "gpu_fmv_hd.h"
-#include "psx_memory.h"
-#include "mod_plugins.h"
 
 #include <algorithm>
 #include <cstdint>
@@ -768,9 +878,12 @@ void preload_movies() {
         }
     }
     if (indexless_prepared) {
-        /* Mod activation precedes memory_init(). Preserve this request there;
-         * the optional capture writer remains separately gated by its env var. */
-        if (psx_fmv_provenance_capture_set_enabled(1)) {
+        /* The guest VLC wrapper must be registered before the game starts;
+         * otherwise the GPU remains fail-closed on untagged VLCBUF input. */
+        if (!s_stella_vlc_override_registered) {
+            std::fprintf(stderr,
+                "psxrecomp: indexless FMV disabled: STELLA VLC provenance hook is unavailable\n");
+        } else if (psx_fmv_provenance_capture_set_enabled(1)) {
             std::fprintf(stdout,
                 "psxrecomp: enabled CD/MDEC source tracking for %u indexless FMV pack(s)\n",
                 indexless_prepared);
@@ -811,6 +924,7 @@ void external_fmv_reset() {
 } // namespace
 
 PSX_MOD_CONSTRUCTOR(psx_register_external_fmv_plugin) {
+    register_stella_vlc_provenance_wrap();
     (void)psx_mod_register_session_reset_plugin("esvb.external-fmv", external_fmv_reset);
     (void)psx_mod_register_activation_plugin("esvb.external-fmv", external_fmv_activate);
 }
@@ -819,7 +933,6 @@ PSX_MOD_CONSTRUCTOR(psx_register_external_fmv_plugin) {
 /* Keep the shared package's static plugin identity resolvable on non-Windows
  * builds. No external replacement is enabled without Media Foundation. */
 #include "gpu_fmv_hd.h"
-#include "mod_plugins.h"
 
 namespace {
 void external_fmv_activate() {}
@@ -827,6 +940,7 @@ void external_fmv_reset() {}
 }
 
 PSX_MOD_CONSTRUCTOR(psx_register_external_fmv_plugin) {
+    register_stella_vlc_provenance_wrap();
     (void)psx_mod_register_session_reset_plugin("esvb.external-fmv", external_fmv_reset);
     (void)psx_mod_register_activation_plugin("esvb.external-fmv", external_fmv_activate);
 }
