@@ -988,8 +988,11 @@ function Normalize-PortableVideoConfig([string]$ConfigPath) {
 
     # Use Python 3.11+ tomllib (already required by the helper) to validate the
     # exact package config before the newly built EXE is copied into GAME.
-    $tomlCheck = 'import pathlib,sys,tomllib; tomllib.loads(pathlib.Path(sys.argv[1]).read_text(encoding="utf-8-sig")); print("TOML syntax OK")'
-    Invoke-Python @('-c',$tomlCheck,$ConfigPath) 'Portable game.toml syntax verification'
+    $tomlValidator = Join-Path $script:SourceRoot 'tools\windows-build-helper\validate_portable_toml.py'
+    if (-not (Test-Path -LiteralPath $tomlValidator -PathType Leaf)) {
+        Fail "Portable TOML validator is missing: $tomlValidator"
+    }
+    Invoke-Python @($tomlValidator,$ConfigPath) 'Portable game.toml syntax verification'
     Write-Ok 'Portable game.toml repaired: one [video] table; offer_vulkan=true; existing renderer selection preserved; TOML parser validation passed.'
 }
 
