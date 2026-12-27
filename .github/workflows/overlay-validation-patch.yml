@@ -75,10 +75,10 @@ jobs:
           git -C "$legacy" apply "$GITHUB_WORKSPACE/patches/upstream/psxrecomp-external-fmv-previous-32d1c4.patch"
           python -c "from pathlib import Path; from tools.port.apply_external_fmv_patch import ensure_cosim_fmv_provenance_hook, ensure_xa_external_test_target; root=Path(r'$legacy'); ensure_cosim_fmv_provenance_hook(root); ensure_xa_external_test_target(root)"
           migrated="$(python tools/port/apply_external_fmv_patch.py --framework "$legacy")"
-          printf '%s\\n' "$migrated"
+          printf '%s\n' "$migrated"
           [[ "$migrated" == *"upgraded previous external-FMV patch revision"* ]]
           repeated="$(python tools/port/apply_external_fmv_patch.py --framework "$legacy")"
-          printf '%s\\n' "$repeated"
+          printf '%s\n' "$repeated"
           [[ "$repeated" == *"already applied"* ]]
           cmake -DPSXRECOMP_ROOT="$legacy" -P cmake/ApplyControllerInputPatch.cmake
           python tools/port/apply_overlay_validation_patch.py --target "$legacy"
