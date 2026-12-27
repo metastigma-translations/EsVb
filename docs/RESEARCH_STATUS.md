@@ -8248,3 +8248,41 @@ a Vulkan compiler failure. A source-only finding has been recorded in
 `EXTERNAL_FMV_VULKAN_PATCH_BASELINE_2026-12-28.md`. The corrective patch,
 integration regression, CMake idempotence run, and full Windows product build
 remain pending.
+
+
+## 2026-12-28 — Vulkan-FMV patch rebased and repeat-CMake validated
+
+The user's next Windows configure had passed the external-FMV layer and failed
+only when `ApplyExternalFMVVulkanPatch.cmake` tried to apply the archived
+Vulkan patch. The pinned source review identified stale hunk positions plus
+a shutdown hunk that omitted the pinned no-device/device-idle sequence.
+
+Repair:
+- Rebased all nine Vulkan patch hunks onto PSXRecomp
+  `b55dd44151ba76cc5c2d8ba8ee32cec34e527300`.
+- Preserved safe Vulkan shutdown semantics and released the FMV staging buffer
+  before the no-device return.
+- Rebased the main.cpp hunk onto the real output after FMV and Controller
+  CMake layers.
+- Updated the exact patch SHA-256 and added an integration test that sources
+  the target files with `git show <pin>:<path>`, applies the FMV main.cpp
+  section, runs the actual Controller CMake layer, then verifies Vulkan
+  `git apply --check`, apply and reverse-check.
+
+**Validation:** GitHub Actions run
+[52184513538](https://github.com/metastigma-translations/EsVb/actions/runs/52184513538)
+on feature commit `374d46bc5510e716b05f7313460c9cc36a193b26` — overall
+**PASS**.
+
+- Linux: exact recursive PSXRecomp pin; 80 tests; actual integration test
+  against pinned sources; Overlay → FMV → Controller → Vulkan patch sequence
+  applied and repeated; second pass recognized every layer as already applied;
+  final `git diff --check` passed.
+- Windows: 68 tests passed; the submodule-dependent integration fixture was
+  skipped in the intentionally lightweight checkout; complete PowerShell
+  build helper parser passed.
+
+This verifies the patch application/idempotence layer. It does **not** verify
+a complete Windows EsVb EXE build, product packaging, or in-game Vulkan FMV
+playback. The user's next normal Windows configure is still needed to confirm
+the local working tree and CMake cache proceed past this point.
