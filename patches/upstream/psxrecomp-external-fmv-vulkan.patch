@@ -101,6 +101,9 @@ diff --git a/runtime/src/gpu_vk_renderer.c b/runtime/src/gpu_vk_renderer.c
  /* GPU-direct native-wide present: blit the displayed buffer's wide surface
   * band straight to the swapchain (no readback), mirroring
   * gl_renderer_present_wide_fbo. Letterbox aspect generalises past 16:9:
+diff --git a/runtime/src/main.cpp b/runtime/src/main.cpp
+--- a/runtime/src/main.cpp
++++ b/runtime/src/main.cpp
 @@ -11581,24 +11581,37 @@
          if (g_vk_active && !local_viewport_crop) {
              if (di.depth24) {
