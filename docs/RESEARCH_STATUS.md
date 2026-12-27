@@ -1,5 +1,20 @@
 # Binary research status — 2026-12-08
 
+## 2026-12-27 refinement: original-game VLC transform, prebuffer copy, and zero decode serial
+
+**Primary confirmed provenance break:** Resource-2 guest function `0x800703B4` transforms each compressed STRRBUF payload into a new MDEC command/run-level stream in alternating VLCBUF0/VLCBUF1. It emits normal guest CPU SW/SH stores. DMA0 later reads the selected VLCBUF at `+4`. The current PR marks CD DMA3 source words in STRRBUF, but no tag transfer exists across this VLC transform, so DMA0 reads untagged words. This accounts for `source_valid=0` / LBA -1 while SetLoc stream/generation still match.
+
+**Corrected optional prebuffer path:** `0x80068498`, not `0x80068468`, is the prebuffer base pointer. If non-zero, EXE `0x80041B18–0x80041B58` calls `0x80041C8C` to copy 504 words (2016 bytes) from `[0x80068498]+[0x80068488]*0x800+0x20` to the current STRRBUF payload slot `[0x800684A4]`. Each prebuffer sector slot is 0x800 bytes: first 0x20 bytes are the header (copied separately as 8 words at `0x80041594`), then 2016 payload bytes. `0x80068468` is a scalar populated from queue/header `+8`, not a pointer. The optional prebuffer producer and its runtime activity remain open. If active, the 504-word copy needs provenance propagation as well.
+
+**Strong clue from the zero serial in the trace:** the `FmvHdTimeline.decode_serial` passed by `gl_renderer_present()` is the final parameter from main.cpp, changed by PR #6 to `mdec_get_color_decode_count()`. The `FmvHdCaptureSource.decode_serial` is populated from the same counter. That counter increments only in patched normal `execute_decode()`. With non-empty `PSX_MDEC_SOURCE_MODEL`, the alternate Source-MDEC backend bypasses that normal function and the patched `mdec_dma_write_word_with_source()` explicitly drops source tags when `source_mdec_enabled`. Therefore `source_serial=0 timeline_serial=0` on a real depth24 frame is strong evidence for active Source-MDEC (or absence of any normal colour decode yet), not standalone proof.
+
+A non-empty `PSX_CD_DMA_MODEL` is a separate bypass: alternate source-CD DMA3 uses `cdrom_dma_read_padded()` + `psx_write_word()` and never calls the FMV LBA-return/tag API.
+
+**Next discriminator:** read inherited `PSX_MDEC_SOURCE_MODEL`, `PSX_CD_DMA_MODEL`, and `PSX_INPUT_ROUTE_FILE` from the exact process launch shell. Do not silently clear them. If both model variables are empty, add propagation at the optional 504-word prebuffer copy only if `0x80068498` is active, then after the `0x800703B4` VLC transformation, and add an end-to-end ping-pong regression. Preserve all SetLoc/GPU fail-closed checks. No runtime source, build, or test run was performed during this investigation.
+
+Detailed disassembly and exact values are in [FMV_PROVENANCE_DIAGNOSTIC_2026-12-27.md](FMV_PROVENANCE_DIAGNOSTIC_2026-12-27.md).
+
+
 ## Confirmed original-game VLC transform is where FMV provenance is lost — 2026-12-27
 
 This is a source-level finding from the verified original Japanese executable and Resource-2 overlay.
