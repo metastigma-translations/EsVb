@@ -3,6 +3,9 @@ from __future__ import annotations
 import hashlib
 import importlib.util
 import re
+import shutil
+import subprocess
+import tempfile
 import unittest
 from pathlib import Path
 
@@ -111,6 +114,80 @@ class ExternalFmvVulkanPatchTests(unittest.TestCase):
         self.assertNotIn("gpu_gl_renderer.c", patch)
         self.assertNotIn("external_fmv_media_foundation.cpp", patch)
         self.assertNotIn("runtime/src/cdrom.c", patch)
+
+    def test_patch_applies_to_pinned_runtime_after_fmv_and_controller_layers(self):
+        framework = ROOT / "psxrecomp"
+        pin = MODULE.EXPECTED_FRAMEWORK_REVISION
+        revision = subprocess.run(
+            ["git", "-C", str(framework), "rev-parse", "HEAD"],
+            text=True, capture_output=True, check=True,
+        ).stdout.strip()
+        self.assertEqual(revision, pin)
+        cmake = shutil.which("cmake")
+        self.assertIsNotNone(cmake, "CMake is required for the controller-layer fixture")
+
+        target_paths = (
+            "runtime/include/gpu_vk_renderer.h",
+            "runtime/src/gpu_vk_renderer.c",
+            "runtime/src/main.cpp",
+        )
+        with tempfile.TemporaryDirectory() as temporary:
+            repo = Path(temporary)
+            for relative in target_paths:
+                source = subprocess.run(
+                    ["git", "-C", str(framework), "show", f"{pin}:{relative}"],
+                    text=True, encoding="utf-8", capture_output=True, check=True,
+                ).stdout
+                destination = repo / relative
+                destination.parent.mkdir(parents=True, exist_ok=True)
+                destination.write_text(source, encoding="utf-8", newline="")
+
+            def git(*args: str, input_text: str | None = None):
+                completed = subprocess.run(
+                    ["git", "-C", str(repo), *args],
+                    input=input_text, text=True, encoding="utf-8",
+                    stdout=subprocess.PIPE, stderr=subprocess.PIPE, check=False,
+                )
+                self.assertEqual(
+                    completed.returncode, 0,
+                    f"git {' '.join(args)} failed:\\n{completed.stderr}\\n{completed.stdout}",
+                )
+                return completed
+
+            git("init", "-q")
+            git("config", "user.name", "EsVb Vulkan patch regression")
+            git("config", "user.email", "esvb-vulkan-test@example.invalid")
+            git("add", "runtime")
+            git("commit", "-qm", "pinned PSXRecomp source fixtures")
+
+            # Reproduce the exact CMake order for main.cpp: FMV first, then
+            # the title-local Controller layer, then Vulkan presentation.
+            fmv_patch = (ROOT / "patches/upstream/psxrecomp-external-fmv.patch").read_text(
+                encoding="utf-8"
+            )
+            main_start = fmv_patch.index(
+                "diff --git a/runtime/src/main.cpp b/runtime/src/main.cpp"
+            )
+            main_end = fmv_patch.find("\\ndiff --git ", main_start + 1)
+            main_section = fmv_patch[main_start:] if main_end < 0 else fmv_patch[main_start:main_end + 1]
+            git("apply", "-", input_text=main_section)
+
+            controller = subprocess.run(
+                [
+                    cmake, f"-DPSXRECOMP_ROOT={repo}", "-P",
+                    str(ROOT / "cmake/ApplyControllerInputPatch.cmake"),
+                ],
+                text=True, encoding="utf-8", capture_output=True, check=False,
+            )
+            self.assertEqual(
+                controller.returncode, 0,
+                f"Controller CMake layer failed:\\n{controller.stderr}\\n{controller.stdout}",
+            )
+
+            vulkan_patch = PATCH_PATH.read_text(encoding="utf-8")
+            git("apply", "--check", "-", input_text=vulkan_patch)
+            git("apply", "-", input_text=vulkan_patch)
+            git("apply", "--reverse", "--check", "-", input_text=vulkan_patch)
 
 
 if __name__ == "__main__":
