@@ -211,9 +211,9 @@ class OverlayPatchApplicationTests(unittest.TestCase):
             digest = hashlib.sha256(overlay_patch).hexdigest()
 
             with mock.patch.object(MODULE, "decode_patch_archive", return_value=overlay_patch):
-                self.assertTrue(_overlay_layer_is_applied(framework, overlay_paths))
+                self.assertTrue(MODULE._overlay_layer_is_applied(framework, overlay_paths))
                 self.assertEqual(
-                    apply_patch_bytes(
+                    MODULE.apply_patch_bytes(
                         framework, overlay_patch,
                         expected_commit=base,
                         expected_patch_sha256=digest,
@@ -231,7 +231,7 @@ class OverlayPatchApplicationTests(unittest.TestCase):
                     + "}\n",
                     encoding="utf-8",
                 )
-                self.assertFalse(_overlay_layer_is_applied(framework, overlay_paths))
+                self.assertFalse(MODULE._overlay_layer_is_applied(framework, overlay_paths))
 
                 cosim.write_text(
                     "void raw_write(void) {\n"
@@ -241,9 +241,9 @@ class OverlayPatchApplicationTests(unittest.TestCase):
                     encoding="utf-8",
                 )
                 fixture.write_text("int overlay_fixture = 7;\n", encoding="utf-8")
-                self.assertFalse(_overlay_layer_is_applied(framework, overlay_paths))
+                self.assertFalse(MODULE._overlay_layer_is_applied(framework, overlay_paths))
                 with self.assertRaisesRegex(PatchError, "local changes"):
-                    apply_patch_bytes(
+                    MODULE.apply_patch_bytes(
                         framework, overlay_patch,
                         expected_commit=base,
                         expected_patch_sha256=digest,
