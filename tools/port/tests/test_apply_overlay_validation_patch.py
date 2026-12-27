@@ -168,9 +168,9 @@ class OverlayPatchApplicationTests(unittest.TestCase):
             self._git_repo(framework)
 
             fixture = framework / "runtime/src/overlay_fixture.c"
-            fixture.write_text("int overlay_fixture = 0;\\n", encoding="utf-8")
+            fixture.write_text("int overlay_fixture = 0;\n", encoding="utf-8")
             cosim = framework / "runtime/src/cosim_state.c"
-            cosim.write_text("void raw_write(void) {\\n}\\n", encoding="utf-8")
+            cosim.write_text("void raw_write(void) {\n}\n", encoding="utf-8")
             self._git(framework, "add", ".")
             self._git(framework, "commit", "-qm", "pinned base")
             base = self._git(framework, "rev-parse", "HEAD")
@@ -181,19 +181,19 @@ class OverlayPatchApplicationTests(unittest.TestCase):
                 "(uint32_t)s_inj_ram_phys, 1u);"
             )
             overlay_patch = (
-                "diff --git a/runtime/src/overlay_fixture.c b/runtime/src/overlay_fixture.c\\n"
-                "--- a/runtime/src/overlay_fixture.c\\n"
-                "+++ b/runtime/src/overlay_fixture.c\\n"
-                "@@ -1 +1 @@\\n"
-                "-int overlay_fixture = 0;\\n"
-                "+int overlay_fixture = 1;\\n"
-                "diff --git a/runtime/src/cosim_state.c b/runtime/src/cosim_state.c\\n"
-                "--- a/runtime/src/cosim_state.c\\n"
-                "+++ b/runtime/src/cosim_state.c\\n"
-                "@@ -1,2 +1,3 @@\\n"
-                " void raw_write(void) {\\n"
-                "+    psx_overlay_ram_write_notify((uint32_t)s_inj_ram_phys, 1u);\\n"
-                " }\\n"
+                "diff --git a/runtime/src/overlay_fixture.c b/runtime/src/overlay_fixture.c\n"
+                "--- a/runtime/src/overlay_fixture.c\n"
+                "+++ b/runtime/src/overlay_fixture.c\n"
+                "@@ -1 +1 @@\n"
+                "-int overlay_fixture = 0;\n"
+                "+int overlay_fixture = 1;\n"
+                "diff --git a/runtime/src/cosim_state.c b/runtime/src/cosim_state.c\n"
+                "--- a/runtime/src/cosim_state.c\n"
+                "+++ b/runtime/src/cosim_state.c\n"
+                "@@ -1,2 +1,3 @@\n"
+                " void raw_write(void) {\n"
+                "+    psx_overlay_ram_write_notify((uint32_t)s_inj_ram_phys, 1u);\n"
+                " }\n"
             ).encode("utf-8")
             archive = workspace / PATCH_ARCHIVE_RELATIVE
             archive.parent.mkdir(parents=True, exist_ok=True)
@@ -201,10 +201,10 @@ class OverlayPatchApplicationTests(unittest.TestCase):
 
             self._git_apply(framework, overlay_patch)
             cosim.write_text(
-                "void raw_write(void) {\\n"
-                + "    " + overlay_hook + "\\n"
-                + "    " + fmv_hook + "\\n"
-                + "}\\n",
+                "void raw_write(void) {\n"
+                + "    " + overlay_hook + "\n"
+                + "    " + fmv_hook + "\n"
+                + "}\n",
                 encoding="utf-8",
             )
             overlay_paths = patch_paths(overlay_patch)
@@ -224,23 +224,23 @@ class OverlayPatchApplicationTests(unittest.TestCase):
                 # The overlay hook is mandatory, and neither a duplicate FMV
                 # hook nor an edited overlay-owned file may be accepted.
                 cosim.write_text(
-                    "void raw_write(void) {\\n"
-                    + "    " + overlay_hook + "\\n"
-                    + "    " + fmv_hook + "\\n"
-                    + "    " + fmv_hook + "\\n"
-                    + "}\\n",
+                    "void raw_write(void) {\n"
+                    + "    " + overlay_hook + "\n"
+                    + "    " + fmv_hook + "\n"
+                    + "    " + fmv_hook + "\n"
+                    + "}\n",
                     encoding="utf-8",
                 )
                 self.assertFalse(_overlay_layer_is_applied(framework, overlay_paths))
 
                 cosim.write_text(
-                    "void raw_write(void) {\\n"
-                    + "    " + overlay_hook + "\\n"
-                    + "    " + fmv_hook + "\\n"
-                    + "}\\n",
+                    "void raw_write(void) {\n"
+                    + "    " + overlay_hook + "\n"
+                    + "    " + fmv_hook + "\n"
+                    + "}\n",
                     encoding="utf-8",
                 )
-                fixture.write_text("int overlay_fixture = 7;\\n", encoding="utf-8")
+                fixture.write_text("int overlay_fixture = 7;\n", encoding="utf-8")
                 self.assertFalse(_overlay_layer_is_applied(framework, overlay_paths))
                 with self.assertRaisesRegex(PatchError, "local changes"):
                     apply_patch_bytes(
