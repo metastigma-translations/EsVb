@@ -25,15 +25,18 @@ LEGACY_EXTERNAL_FMV_CHANGED_PATHS = {
     "runtime/src/mdec.c",
     "runtime/tests/test_mdec_mono_packing.c",
 }
-CONTROLLER_LAYERED_MAIN_MARKERS = (
+FMV_MAIN_MARKERS = (
     "gpu_fmv_hd_capture_native_frame(",
     "mdec_get_last_color_decode_source(",
+)
+CONTROLLER_ONLY_MAIN_MARKERS = (
     "SDL_JOYSTICK_HIDAPI_FLYDIGI",
     "gamepad_candidates",
     "no SDL GameController for slot",
     "SDL_GameControllerOpen failed for slot",
     "Player %d source kind=",
 )
+CONTROLLER_LAYERED_MAIN_MARKERS = FMV_MAIN_MARKERS + CONTROLLER_ONLY_MAIN_MARKERS
 ALLOWED_PATHS = {
     "runtime/include/gpu_fmv_hd.h",
     "runtime/src/gpu_fmv_hd.c",
@@ -168,6 +171,72 @@ def _overlay_cosim_layer_is_safe_for_fmv_apply(cosim_text: str) -> bool:
     )
     return cosim_text.count(overlay_hook) == 1 and cosim_text.count(fmv_hook) <= 1
 
+
+
+def _fmv_main_layer_is_applied(
+    framework: Path, patch_text: str, main_text: str, *, allow_controller_layer: bool = True
+) -> bool:
+    """Verify the FMV main.cpp hunk before Controller, or recognize its later overlay."""
+    if not all(marker in main_text for marker in FMV_MAIN_MARKERS):
+        return False
+
+    main_patch = _patch_subset(patch_text, {"runtime/src/main.cpp"})
+    if not main_patch:
+        return False
+    reverse = subprocess.run(
+        ["git", "-C", str(framework), "apply", "--reverse", "--check", "-"],
+        input=main_patch.encode("utf-8"),
+        stdout=subprocess.PIPE,
+        stderr=subprocess.PIPE,
+        check=False,
+    )
+    if reverse.returncode == 0:
+        # Exact FMV hunk is still present. This is the normal CMake state before
+        # ApplyControllerInputPatch.cmake edits the same main.cpp file.
+        return True
+    if not allow_controller_layer:
+        return False
+    # After Controller Input modifies main.cpp, the exact FMV hunk no longer
+    # reverse-checks. Accept only the complete known later-layer marker set.
+    return all(marker in main_text for marker in CONTROLLER_ONLY_MAIN_MARKERS)
+
+
+def _fmv_patch_is_applied_without_controller(framework: Path, patch_text: str) -> bool:
+    """Recognize the current indexless FMV patch before Controller Input is layered."""
+    if hashlib.sha256(patch_text.encode("utf-8")).hexdigest() != EXPECTED_EXTERNAL_FMV_PATCH_SHA256:
+        return False
+    try:
+        main_text = (framework / "runtime/src/main.cpp").read_text(encoding="utf-8")
+        gpu_text = (framework / "runtime/src/gpu_fmv_hd.c").read_text(encoding="utf-8")
+        gpu_test_text = (framework / "runtime/tests/test_gpu_fmv_hd.cpp").read_text(encoding="utf-8")
+    except OSError:
+        return False
+    if not _fmv_main_layer_is_applied(
+        framework, patch_text, main_text, allow_controller_layer=False
+    ):
+        return False
+    if not _indexless_fmv_layer_markers_present(gpu_text, gpu_test_text):
+        return False
+
+    paths = patch_paths(patch_text)
+    non_semantic_patch = _patch_subset(
+        patch_text,
+        paths - {
+            "runtime/src/main.cpp",
+            "runtime/src/gpu_fmv_hd.c",
+            "runtime/tests/test_gpu_fmv_hd.cpp",
+        },
+    )
+    if not non_semantic_patch:
+        return False
+    result = subprocess.run(
+        ["git", "-C", str(framework), "apply", "--reverse", "--check", "-"],
+        input=non_semantic_patch.encode("utf-8"),
+        stdout=subprocess.PIPE,
+        stderr=subprocess.PIPE,
+        check=False,
+    )
+    return result.returncode == 0
 
 def _fmv_patch_is_applied_with_controller(framework: Path, patch_text: str) -> bool:
     """Recognize FMV + controller after exact checks of the evolved indexless files."""
@@ -500,16 +569,9 @@ def upgrade_previous_external_fmv_patch(
     if "first SetLoc at the first A/V sector maps directly" in gpu_test:
         return False
 
-    main_markers = (
-        "gpu_fmv_hd_capture_native_frame(",
-        "mdec_get_last_color_decode_source(",
-        "SDL_JOYSTICK_HIDAPI_FLYDIGI",
-        "gamepad_candidates",
-        "no SDL GameController for slot",
-        "SDL_GameControllerOpen failed for slot",
-        "Player %d source kind=",
-    )
-    if not all(marker in main_text for marker in main_markers):
+    if not _fmv_main_layer_is_applied(
+        framework, previous_text, main_text, allow_controller_layer=True
+    ):
         return False
     helper_hook = ("psx_fmv_provenance_invalidate_physical_range("
                    "(uint32_t)s_inj_ram_phys, 1u);")
@@ -517,6 +579,10 @@ def upgrade_previous_external_fmv_patch(
         return False
 
     previous_text = previous_patch.decode("utf-8", errors="strict")
+    if not _fmv_main_layer_is_applied(
+        framework, previous_text, main_text, allow_controller_layer=True
+    ):
+        return False
     current_text = normalize_patch_bytes(current_patch_bytes).decode("utf-8", errors="strict")
     return _replace_patch_layer(
         framework,
@@ -569,6 +635,12 @@ def apply_patch(framework: Path, patch_file: Path) -> str:
         ensure_xa_external_test_target(framework)
         run_git(framework, "diff", "--check")
         return "already applied (controller patch layered)"
+
+    if _fmv_patch_is_applied_without_controller(framework, patch_text):
+        ensure_cosim_fmv_provenance_hook(framework)
+        ensure_xa_external_test_target(framework)
+        run_git(framework, "diff", "--check")
+        return "already applied (indexless FMV before controller)"
 
     if upgrade_previous_external_fmv_patch(framework, patch_bytes):
         ensure_cosim_fmv_provenance_hook(framework)
