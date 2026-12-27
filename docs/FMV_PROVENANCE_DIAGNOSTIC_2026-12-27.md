@@ -376,3 +376,8 @@ Interpretation for the next live trace:
 The Windows compile harness now supplies stubs for the MDEC debug calls. No SetLoc table, LBA range, DMA count rule, MDEC decode behavior, XA path, or GPU fail-closed check was changed by this instrumentation.
 
 **Status:** source changes are committed on `feature/external-fmv-mp4`; Linux/runtime and Windows compile CI are still being checked. The trace requires a rebuilt Windows product to produce live evidence. Do not describe the provenance path as fixed until MDEC publishes a valid colour source and GPU selects an external frame.
+
+
+### Trace cost bound
+
+The full-RAM `psx_fmv_provenance_count_words()` scan is now sampled only on hook calls 1 and 2. Later bounded MDEC snapshots omit the global count (`pending_sampled=0`) to avoid repeated 2 MiB sidecar scans on the sector hot path. The count remains a pipeline-wide value, not a VLCBUF-only count.
