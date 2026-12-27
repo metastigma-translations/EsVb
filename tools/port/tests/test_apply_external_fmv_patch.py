@@ -990,6 +990,98 @@ class ExternalFmvPatchTests(unittest.TestCase):
                     repo, old_patch, current_patch, path
                 )
             )
+    def test_patch_section_hybrid_migration_recalculates_offsets_after_length_change(self):
+        path = "runtime/src/gpu.c"
+        old_patch = (
+            f"diff --git a/{path} b/{path}\n"
+            f"--- a/{path}\n+++ b/{path}\n"
+            "@@ -1,3 +1,4 @@\n"
+            " int before = 0;\n"
+            "-int first = 0;\n+int first = 1;\n"
+            "+int previous_extra = 1;\n"
+            " int gap1 = 0;\n"
+            "@@ -6,3 +7,3 @@\n"
+            " int gap4 = 0;\n"
+            "-int second = 0;\n+int second = 1;\n"
+            " int after = 0;\n"
+        )
+        current_patch = (
+            f"diff --git a/{path} b/{path}\n"
+            f"--- a/{path}\n+++ b/{path}\n"
+            "@@ -1,3 +1,6 @@\n"
+            " int before = 0;\n"
+            "-int first = 0;\n+int first = 2;\n"
+            "+int current_extra_a = 1;\n"
+            "+int current_extra_b = 2;\n"
+            "+int current_extra_c = 3;\n"
+            " int gap1 = 0;\n"
+            "@@ -6,3 +9,3 @@\n"
+            " int gap4 = 0;\n"
+            "-int second = 0;\n+int second = 2;\n"
+            " int after = 0;\n"
+        )
+        with tempfile.TemporaryDirectory() as temporary:
+            repo = Path(temporary)
+            source = repo / "runtime/src"
+            source.mkdir(parents=True)
+            gpu = source / "gpu.c"
+            gpu.write_text(
+                "int before = 0;\n"
+                "int first = 0;\n"
+                "int gap1 = 0;\n"
+                "int gap2 = 0;\n"
+                "int gap3 = 0;\n"
+                "int gap4 = 0;\n"
+                "int second = 0;\n"
+                "int after = 0;\n",
+                encoding="utf-8",
+            )
+            subprocess.run(["git", "-C", str(repo), "init", "-q"], check=True)
+            subprocess.run(["git", "-C", str(repo), "config", "user.name", "EsVb tests"], check=True)
+            subprocess.run(["git", "-C", str(repo), "config", "user.email", "test@example.invalid"], check=True)
+            subprocess.run(["git", "-C", str(repo), "add", "."], check=True)
+            subprocess.run(["git", "-C", str(repo), "commit", "-qm", "base"], check=True)
+            subprocess.run(
+                ["git", "-C", str(repo), "apply", "-"],
+                input=old_patch, text=True, check=True,
+            )
+
+            # Simulate the Windows failure: the first hunk is current and
+            # longer, while the later hunk still carries its legacy body.
+            old_first = MODULE._patch_subset_hunks(old_patch, {path: {0}})
+            current_first = MODULE._patch_subset_hunks(current_patch, {path: {0}})
+            subprocess.run(
+                ["git", "-C", str(repo), "apply", "--reverse", "-"],
+                input=old_first, text=True, check=True,
+            )
+            subprocess.run(
+                ["git", "-C", str(repo), "apply", "-"],
+                input=current_first, text=True, check=True,
+            )
+
+            self.assertEqual(
+                MODULE._classify_patch_section_hunks(
+                    repo, old_patch, current_patch, path
+                ),
+                ({1}, {0}),
+            )
+            self.assertTrue(MODULE._replace_patch_hunk_layer(
+                repo, old_patch, current_patch, {path: {1}},
+                post_verify_patch=current_patch,
+            ))
+            current_section = MODULE._patch_subset(current_patch, {path})
+            self.assertEqual(
+                MODULE._git_apply_patch(
+                    repo, current_section, reverse=True, check=True
+                ).returncode,
+                0,
+            )
+            contents = gpu.read_text(encoding="utf-8")
+            self.assertIn("int first = 2;\n", contents)
+            self.assertIn("int current_extra_c = 3;\n", contents)
+            self.assertIn("int second = 2;\n", contents)
+            self.assertNotIn("previous_extra", contents)
+
     def test_patch_section_revision_classifier_handles_hybrid_exact_stack(self):
         previous_patch = (
             "diff --git a/runtime/src/gpu.c b/runtime/src/gpu.c\n"

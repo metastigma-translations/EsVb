@@ -560,22 +560,138 @@ def _patch_subset_hunks(
     return "".join(selected)
 
 
+def _patch_hybrid_subset_hunks(
+    previous_patch_text: str,
+    current_patch_text: str,
+    selected_hunks: dict[str, tuple[set[int], set[int]]],
+) -> str:
+    """Build changed-hunk patches for a known old/current mixture.
+
+    Hunk bodies are selected independently, while output line positions are
+    recalculated from the selected revision of every preceding hunk. Unchanged
+    hunks contribute their shared line delta but are not included in the patch,
+    so unrelated edits in those regions are not overwritten.
+    """
+    previous_sections = _patch_sections_by_path(previous_patch_text)
+    current_sections = _patch_sections_by_path(current_patch_text)
+    selected: list[str] = []
+
+    for path in sorted(selected_hunks):
+        previous_indices, current_indices = selected_hunks[path]
+        if previous_indices & current_indices:
+            return ""
+        if not previous_indices and not current_indices:
+            continue
+        previous_section = previous_sections.get(path)
+        current_section = current_sections.get(path)
+        if previous_section is None or current_section is None:
+            return ""
+        previous_preamble, previous_file_hunks = _patch_section_hunks(previous_section)
+        current_preamble, current_file_hunks = _patch_section_hunks(current_section)
+        if (
+            previous_preamble != current_preamble
+            or not previous_file_hunks
+            or len(previous_file_hunks) != len(current_file_hunks)
+        ):
+            return ""
+
+        changed_indices = previous_indices | current_indices
+        if any(index < 0 or index >= len(previous_file_hunks) for index in changed_indices):
+            return ""
+
+        rebuilt_hunks: list[str] = []
+        line_delta_before = 0
+        for index, (previous_hunk, current_hunk) in enumerate(
+            zip(previous_file_hunks, current_file_hunks)
+        ):
+            previous_lines = previous_hunk.splitlines(keepends=True)
+            current_lines = current_hunk.splitlines(keepends=True)
+            if not previous_lines or not current_lines:
+                return ""
+
+            previous_header = re.match(
+                r"^@@ -(\d+)(?:,(\d+))? \+(\d+)(?:,(\d+))? @@(.*?)(?:\r?\n)?$",
+                previous_lines[0],
+            )
+            current_header = re.match(
+                r"^@@ -(\d+)(?:,(\d+))? \+(\d+)(?:,(\d+))? @@(.*?)(?:\r?\n)?$",
+                current_lines[0],
+            )
+            if not previous_header or not current_header:
+                return ""
+
+            old_start = int(previous_header.group(1))
+            previous_old_count = int(previous_header.group(2) or "1")
+            current_old_start = int(current_header.group(1))
+            current_old_count = int(current_header.group(2) or "1")
+            if old_start != current_old_start or previous_old_count != current_old_count:
+                return ""
+
+            previous_body = previous_lines[1:]
+            current_body = current_lines[1:]
+            previous_old_side = [
+                line for line in previous_body
+                if line.startswith((" ", "-"))
+            ]
+            current_old_side = [
+                line for line in current_body
+                if line.startswith((" ", "-"))
+            ]
+            if previous_old_side != current_old_side:
+                return ""
+
+            if index in previous_indices:
+                chosen_lines = previous_lines
+            elif index in current_indices:
+                chosen_lines = current_lines
+            else:
+                if previous_body != current_body:
+                    return ""
+                chosen_lines = previous_lines
+
+            chosen_body = chosen_lines[1:]
+            old_count = sum(line.startswith((" ", "-")) for line in chosen_body)
+            new_count = sum(line.startswith((" ", "+")) for line in chosen_body)
+            if old_count != previous_old_count:
+                return ""
+
+            if index in changed_indices:
+                new_start = old_start + (1 if old_count == 0 else 0) + line_delta_before
+                old_range = str(old_start) if old_count == 1 else f"{old_start},{old_count}"
+                new_range = str(new_start) if new_count == 1 else f"{new_start},{new_count}"
+                suffix = chosen_lines[0].split("@@", 2)[2].rstrip("\r\n")
+                ending = "\r\n" if chosen_lines[0].endswith("\r\n") else "\n"
+                rebuilt_hunks.append(
+                    f"@@ -{old_range} +{new_range} @@{suffix}{ending}"
+                    + "".join(chosen_body)
+                )
+
+            line_delta_before += new_count - old_count
+
+        if not rebuilt_hunks:
+            return ""
+        selected.append(previous_preamble + "".join(rebuilt_hunks))
+
+    return "".join(selected)
+
+
 def _classify_patch_section_hunks(
     framework: Path, previous_patch_text: str, current_patch_text: str, path: str
 ) -> tuple[set[int], set[int]] | None:
-    """Classify each changed hunk only when its exact old or current form matches."""
+    """Classify changed hunks using one exact combined probe per old/current mixture."""
     previous_section = _patch_subset(previous_patch_text, {path})
     current_section = _patch_subset(current_patch_text, {path})
     if not previous_section or not current_section:
         return None
     previous_preamble, previous_hunks = _patch_section_hunks(previous_section)
     current_preamble, current_hunks = _patch_section_hunks(current_section)
-    if not previous_hunks or len(previous_hunks) != len(current_hunks):
+    if (
+        previous_preamble != current_preamble
+        or not previous_hunks
+        or len(previous_hunks) != len(current_hunks)
+    ):
         return None
 
-    # Prefer checking a complete file section before checking individual hunks.
-    # Git tracks offsets across hunks when they are applied together; probing a
-    # later hunk alone can fail when an earlier hunk changes the line count.
     changed_hunks = {
         index
         for index, (previous_hunk, current_hunk) in enumerate(
@@ -584,54 +700,38 @@ def _classify_patch_section_hunks(
         if "\n".join(previous_hunk.splitlines()[1:])
         != "\n".join(current_hunk.splitlines()[1:])
     }
-    # A whole-section probe is useful only when every hunk is part of
-    # the revision change. If an unchanged hunk is present, local drift in
-    # that stable region must not suppress exact classification of the
-    # independently changed hunks below.
-    if changed_hunks and len(changed_hunks) == len(previous_hunks):
-        previous_section_match = _git_apply_patch(
-            framework, previous_section, reverse=True, check=True
-        ).returncode == 0
-        current_section_match = _git_apply_patch(
-            framework, current_section, reverse=True, check=True
-        ).returncode == 0
-        if previous_section_match != current_section_match:
-            if previous_section_match:
-                return changed_hunks, set()
-            return set(), changed_hunks
+    if not changed_hunks:
+        return set(), set()
 
-    legacy_hunks: set[int] = set()
-    current_hunks_found: set[int] = set()
-    for index, (previous_hunk, current_hunk) in enumerate(
-        zip(previous_hunks, current_hunks)
-    ):
-        # Ignore only the @@ line numbers here. The context and every added or
-        # removed source line must otherwise be identical for a shared hunk.
-        previous_body = "\n".join(previous_hunk.splitlines()[1:])
-        current_body = "\n".join(current_hunk.splitlines()[1:])
-        if previous_body == current_body:
-            # Unchanged hunks are not migration candidates. Skip Git entirely
-            # for these entries; their complete context is verified by the
-            # final whole-patch reverse-check after replacement.
-            continue
+    # Current reviewed migrations change at most two hunks per semantic file.
+    # Fail closed rather than launching an unbounded combinatorial probe if a
+    # future patch revision unexpectedly expands that surface.
+    if len(changed_hunks) > 6:
+        return None
 
-        previous_match = _git_apply_patch(
-            framework, previous_preamble + previous_hunk, reverse=True, check=True
-        ).returncode == 0
-        current_match = _git_apply_patch(
-            framework, current_preamble + current_hunk, reverse=True, check=True
-        ).returncode == 0
-
-        if previous_match and not current_match:
-            legacy_hunks.add(index)
-        elif current_match and not previous_match:
-            current_hunks_found.add(index)
-        else:
-            # Both matches are ambiguous; neither match means an unknown edit.
+    ordered = sorted(changed_hunks)
+    matches: list[tuple[set[int], set[int]]] = []
+    for mask in range(1 << len(ordered)):
+        previous_indices = {
+            index for bit, index in enumerate(ordered) if not (mask & (1 << bit))
+        }
+        current_indices = changed_hunks - previous_indices
+        candidate = _patch_hybrid_subset_hunks(
+            previous_patch_text,
+            current_patch_text,
+            {path: (previous_indices, current_indices)},
+        )
+        if not candidate:
             return None
+        reverse = _git_apply_patch(
+            framework, candidate, reverse=True, check=True
+        )
+        if reverse.returncode == 0:
+            matches.append((previous_indices, current_indices))
+            if len(matches) > 1:
+                return None
 
-    return legacy_hunks, current_hunks_found
-
+    return matches[0] if len(matches) == 1 else None
 
 def _replace_patch_hunk_layer(
     framework: Path,
@@ -641,82 +741,112 @@ def _replace_patch_hunk_layer(
     *,
     post_verify_patch: str | None = None,
 ) -> bool:
-    """Atomically replace only old hunks proven to belong to the pinned FMV layer."""
-    previous_subset = _patch_subset_hunks(previous_patch_text, replace_hunks)
-    current_subset = _patch_subset_hunks(current_patch_text, replace_hunks)
-    if not previous_subset or not current_subset:
+    """Transactionally replace verified legacy hunks while preserving other edits."""
+    hybrid_parts: list[str] = []
+    current_parts: list[str] = []
+
+    for path, expected_previous_hunks in sorted(replace_hunks.items()):
+        classification = _classify_patch_section_hunks(
+            framework, previous_patch_text, current_patch_text, path
+        )
+        if classification is None:
+            return False
+        previous_indices, current_indices = classification
+        if previous_indices != expected_previous_hunks:
+            return False
+
+        changed_indices = previous_indices | current_indices
+        if not changed_indices:
+            return False
+        hybrid = _patch_hybrid_subset_hunks(
+            previous_patch_text,
+            current_patch_text,
+            {path: (previous_indices, current_indices)},
+        )
+        current = _patch_hybrid_subset_hunks(
+            previous_patch_text,
+            current_patch_text,
+            {path: (set(), changed_indices)},
+        )
+        if not hybrid or not current:
+            return False
+        hybrid_parts.append(hybrid)
+        current_parts.append(current)
+
+    hybrid_subset = "".join(hybrid_parts)
+    current_subset = "".join(current_parts)
+    if not hybrid_subset or not current_subset:
         return False
 
-    previous_reverse_check = _git_apply_patch(
-        framework, previous_subset, reverse=True, check=True
+    hybrid_reverse_check = _git_apply_patch(
+        framework, hybrid_subset, reverse=True, check=True
     )
-    if previous_reverse_check.returncode != 0:
+    if hybrid_reverse_check.returncode != 0:
         return False
 
-    reversed_previous = _git_apply_patch(framework, previous_subset, reverse=True)
-    if reversed_previous.returncode != 0:
-        detail = (reversed_previous.stderr or reversed_previous.stdout).strip()
-        raise RuntimeError("Could not remove the verified previous FMV hunks: " + detail)
+    reversed_hybrid = _git_apply_patch(framework, hybrid_subset, reverse=True)
+    if reversed_hybrid.returncode != 0:
+        detail = (reversed_hybrid.stderr or reversed_hybrid.stdout).strip()
+        raise RuntimeError("Could not remove the verified mixed FMV hunks: " + detail)
 
-    def restore_previous() -> None:
-        restored = _git_apply_patch(framework, previous_subset)
+    def restore_hybrid() -> None:
+        restored = _git_apply_patch(framework, hybrid_subset)
         if restored.returncode != 0:
             detail = (restored.stderr or restored.stdout).strip()
             raise RuntimeError(
-                "FMV hunk upgrade failed and previous hunks rollback failed: " + detail
+                "FMV hunk upgrade failed and the verified mixed hunks could not be restored: "
+                + detail
             )
 
     current_check = _git_apply_patch(framework, current_subset, check=True)
     if current_check.returncode != 0:
         detail = (current_check.stderr or current_check.stdout).strip()
-        restore_previous()
+        restore_hybrid()
         raise RuntimeError(
-            "Current FMV hunks do not apply after removing the verified previous "
-            "hunks; previous hunks were restored: " + detail
+            "Current FMV hunks do not apply after removing the verified mixed hunks; "
+            "the previous mixed hunks were restored: " + detail
         )
 
     current_apply = _git_apply_patch(framework, current_subset)
     if current_apply.returncode != 0:
         detail = (current_apply.stderr or current_apply.stdout).strip()
-        restore_previous()
+        restore_hybrid()
         raise RuntimeError(
-            "Current FMV hunk application failed; previous hunks were restored: " + detail
+            "Current FMV hunk application failed; the previous mixed hunks were restored: "
+            + detail
         )
 
-    current_reverse = _git_apply_patch(
-        framework, current_subset, reverse=True, check=True
-    )
-    if current_reverse.returncode != 0:
-        rollback_current = _git_apply_patch(framework, current_subset, reverse=True)
+    def rollback_current_and_restore() -> None:
+        rollback_current = _git_apply_patch(
+            framework, current_subset, reverse=True
+        )
         if rollback_current.returncode != 0:
             detail = (rollback_current.stderr or rollback_current.stdout).strip()
             raise RuntimeError(
                 "Current FMV hunk post-check failed and current-hunk rollback failed: "
                 + detail
             )
-        restore_previous()
+        restore_hybrid()
+
+    current_reverse = _git_apply_patch(
+        framework, current_subset, reverse=True, check=True
+    )
+    if current_reverse.returncode != 0:
+        rollback_current_and_restore()
         detail = (current_reverse.stderr or current_reverse.stdout).strip()
         raise RuntimeError(
-            "Current FMV hunk post-check failed; previous hunks were restored: " + detail
+            "Current FMV hunk post-check failed; the previous mixed hunks were restored: "
+            + detail
         )
+
     if post_verify_patch is not None:
         full_reverse = _git_apply_patch(
             framework, post_verify_patch, reverse=True, check=True
         )
         if full_reverse.returncode != 0:
-            rollback_current = _git_apply_patch(
-                framework, current_subset, reverse=True
-            )
-            if rollback_current.returncode != 0:
-                detail = (rollback_current.stderr or rollback_current.stdout).strip()
-                raise RuntimeError(
-                    "Whole-patch FMV verification failed and current-hunk rollback "
-                    "failed: " + detail
-                )
-            restore_previous()
+            rollback_current_and_restore()
             return False
     return True
-
 
 def _replace_patch_layer(
     framework: Path,
