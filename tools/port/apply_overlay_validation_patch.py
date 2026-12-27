@@ -28,8 +28,11 @@ LEGACY_EXTERNAL_FMV_CHANGED_PATHS = {
     "runtime/tests/test_mdec_mono_packing.c",
 }
 EXTERNAL_FMV_HELPER_OWNED_PATHS = {
-    "runtime/CMakeLists.txt",
     "runtime/src/cosim_state.c",
+}
+INDEXLESS_FMV_SEMANTIC_PATHS = {
+    "runtime/src/gpu_fmv_hd.c",
+    "runtime/tests/test_gpu_fmv_hd.cpp",
 }
 
 
@@ -112,6 +115,36 @@ def _patch_subset(patch: bytes, selected_paths: Set[str]) -> bytes:
 
 
 
+def _external_fmv_indexless_markers_present(gpu_text: str, gpu_test_text: str) -> bool:
+    """Verify the current indexless STELLA mapper in the two evolved FMV files."""
+    gpu_markers = (
+        "if (setloc_lba == starts[i] || setloc_lba == starts[i] - 1)",
+        "static const int32_t starts[] = { 55409, 69209, 83009 };",
+        "int gpu_fmv_hd_get_stella_source_frame(",
+    )
+    test_markers = (
+        "gpu_fmv_hd_get_stella_source_frame(",
+        "SetLoc 55408 pre-roll selects external MP4 frame zero without index.bin",
+        "83009",
+    )
+    return (
+        all(marker in gpu_text for marker in gpu_markers)
+        and gpu_text.count("gpu_fmv_hd_get_stella_source_frame(") >= 2
+        and all(marker in gpu_test_text for marker in test_markers)
+        and gpu_test_text.count("gpu_fmv_hd_get_stella_source_frame(") >= 4
+    )
+
+
+def _overlay_and_fmv_cosim_hooks_present(cosim_text: str) -> bool:
+    """Require both exact hooks when the overlay and FMV layers share cosim_state.c."""
+    overlay_hook = "psx_overlay_ram_write_notify((uint32_t)s_inj_ram_phys, 1u);"
+    fmv_hook = (
+        "psx_fmv_provenance_invalidate_physical_range("
+        "(uint32_t)s_inj_ram_phys, 1u);"
+    )
+    return cosim_text.count(overlay_hook) == 1 and cosim_text.count(fmv_hook) == 1
+
+
 def _previous_external_fmv_layer_is_applied(repo: Path, overlay_paths: Set[str]) -> bool:
     """Recognize the exact previous FMV patch revision before the CMake upgrade step."""
     previous_path = repo.parent / PREVIOUS_EXTERNAL_FMV_PATCH_RELATIVE
@@ -192,7 +225,8 @@ def _previous_external_fmv_layer_is_applied(repo: Path, overlay_paths: Set[str])
         return False
     helper_hook = ("psx_fmv_provenance_invalidate_physical_range("
                    "(uint32_t)s_inj_ram_phys, 1u);")
-    if "xa_external_audio_cadence_test" not in cmake_text or cosim_text.count(helper_hook) != 1:
+    if ("xa_external_audio_cadence_test" not in cmake_text
+            or not _overlay_and_fmv_cosim_hooks_present(cosim_text)):
         return False
 
     external_paths = set(new_sections)
@@ -213,7 +247,7 @@ def _previous_external_fmv_layer_is_applied(repo: Path, overlay_paths: Set[str])
 
 
 def _external_fmv_layer_is_applied(repo: Path, overlay_paths: Set[str]) -> bool:
-    """Recognize the overlay patch beneath a later, verified external-FMV patch."""
+    """Recognize overlay + current indexless FMV layers with exact checks on all other files."""
     external_path = repo.parent / EXTERNAL_FMV_PATCH_RELATIVE
     if not external_path.is_file():
         return False
@@ -223,30 +257,45 @@ def _external_fmv_layer_is_applied(repo: Path, overlay_paths: Set[str]) -> bool:
         return False
     if hashlib.sha256(external_patch).hexdigest() != EXPECTED_EXTERNAL_FMV_PATCH_SHA256:
         return False
-    # The title-local controller patch runs after the FMV patch and edits
-    # runtime/src/main.cpp, which is also owned by the FMV patch. Therefore a
-    # full reverse-check is expected to fail on a correctly layered checkout.
-    # Verify every other FMV hunk exactly, then require the exact FMV and
-    # controller markers in main.cpp before accepting that one layered file.
+
     external_paths = patch_paths(external_patch)
-    # Accept both legitimate intermediate states:
-    #   1) overlay + complete FMV patch, before the controller patch runs;
-    #   2) overlay + FMV + the later controller edit to main.cpp.
-    # The latter makes a full reverse-check fail only for main.cpp, so verify
-    # every other FMV hunk plus all controller markers in that case.
-    external_full_reverse = _git(
-        repo, "apply", "--reverse", "--check", "-", input_bytes=external_patch
-    )
-    if external_full_reverse.returncode != 0:
+    try:
+        gpu_text = (repo / "runtime/src/gpu_fmv_hd.c").read_text(encoding="utf-8")
+        gpu_test = (repo / "runtime/tests/test_gpu_fmv_hd.cpp").read_text(encoding="utf-8")
+    except OSError:
+        return False
+    if not _external_fmv_indexless_markers_present(gpu_text, gpu_test):
+        # Preserve recognition of the exact archived predecessor so the
+        # external-FMV patcher can perform its separately guarded upgrade.
         if _previous_external_fmv_layer_is_applied(repo, overlay_paths):
             return True
+        return False
+
+    # These two files contain the current indexless SetLoc/frame-map revision.
+    # Their semantic markers are checked above; every other FMV file remains
+    # protected by an exact reverse-check against the pinned unified diff.
+    external_without_indexless = _patch_subset(
+        external_patch, external_paths - INDEXLESS_FMV_SEMANTIC_PATHS
+    )
+    if not external_without_indexless:
+        return False
+    external_reverse = _git(
+        repo, "apply", "--reverse", "--check", "-",
+        input_bytes=external_without_indexless
+    )
+    if external_reverse.returncode != 0:
+        # A later title-local controller patch may overlap main.cpp. Accept
+        # only that additional known layer, after checking every other FMV
+        # hunk and requiring the complete controller marker set.
         external_without_controller = _patch_subset(
-            external_patch, external_paths - {"runtime/src/main.cpp"}
+            external_patch,
+            external_paths - INDEXLESS_FMV_SEMANTIC_PATHS - {"runtime/src/main.cpp"}
         )
         if not external_without_controller:
             return False
         external_reverse = _git(
-            repo, "apply", "--reverse", "--check", "-", input_bytes=external_without_controller
+            repo, "apply", "--reverse", "--check", "-",
+            input_bytes=external_without_controller
         )
         if external_reverse.returncode != 0:
             return False
@@ -257,7 +306,7 @@ def _external_fmv_layer_is_applied(repo: Path, overlay_paths: Set[str]) -> bool:
         layered_main_markers = (
             "gpu_fmv_hd_capture_native_frame(",
             "mdec_get_last_color_decode_source(",
-            'SDL_JOYSTICK_HIDAPI_FLYDIGI',
+            "SDL_JOYSTICK_HIDAPI_FLYDIGI",
             "gamepad_candidates",
             "no SDL GameController for slot",
             "SDL_GameControllerOpen failed for slot",
@@ -266,30 +315,34 @@ def _external_fmv_layer_is_applied(repo: Path, overlay_paths: Set[str]) -> bool:
         if not all(marker in main_text for marker in layered_main_markers):
             return False
 
-    # The FMV patcher adds these two exact helper hooks after its unified diff.
     try:
         cmake_text = (repo / "runtime" / "CMakeLists.txt").read_text(encoding="utf-8")
         cosim_text = (repo / "runtime" / "src" / "cosim_state.c").read_text(encoding="utf-8")
     except OSError:
         return False
-    if "xa_external_audio_cadence_test" not in cmake_text:
-        return False
-    helper_hook = ("psx_fmv_provenance_invalidate_physical_range("
-                   "(uint32_t)s_inj_ram_phys, 1u);")
-    if cosim_text.count(helper_hook) != 1:
+    if ("xa_external_audio_cadence_test" not in cmake_text
+            or not _overlay_and_fmv_cosim_hooks_present(cosim_text)):
         return False
 
-    external_paths = patch_paths(external_patch)
-    overlay_only_paths = overlay_paths - external_paths - EXTERNAL_FMV_HELPER_OWNED_PATHS
+    # CMakeLists.txt is checked here too: the FMV helper's XA test insertion
+    # is outside the pinned overlay hunk and remains reverse-applicable.
+    overlay_only_paths = (
+        overlay_paths - external_paths - EXTERNAL_FMV_HELPER_OWNED_PATHS
+    )
     if not overlay_only_paths:
         return False
     overlay_only_patch = _patch_subset(
-        decode_patch_archive(repo.parent / PATCH_ARCHIVE_RELATIVE), overlay_only_paths
+        decode_patch_archive(repo.parent / PATCH_ARCHIVE_RELATIVE),
+        overlay_only_paths
     )
     if not overlay_only_patch:
         return False
-    overlay_reverse = _git(repo, "apply", "--reverse", "--check", "-", input_bytes=overlay_only_patch)
+    overlay_reverse = _git(
+        repo, "apply", "--reverse", "--check", "-",
+        input_bytes=overlay_only_patch
+    )
     return overlay_reverse.returncode == 0
+
 
 def _changed_paths(repo: Path) -> Set[str]:
     names: Set[str] = set()

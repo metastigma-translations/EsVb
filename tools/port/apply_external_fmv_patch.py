@@ -130,18 +130,71 @@ def _patch_subset(patch_text: str, selected_paths: set[str]) -> str:
     return "".join(selected)
 
 
+def _indexless_fmv_layer_markers_present(gpu_text: str, gpu_test_text: str) -> bool:
+    """Require the current three-stream indexless mapper before skipping its diff sections."""
+    gpu_markers = (
+        "if (setloc_lba == starts[i] || setloc_lba == starts[i] - 1)",
+        "static const int32_t starts[] = { 55409, 69209, 83009 };",
+        "int gpu_fmv_hd_get_stella_source_frame(",
+    )
+    test_markers = (
+        "gpu_fmv_hd_get_stella_source_frame(",
+        "SetLoc 55408 pre-roll selects external MP4 frame zero without index.bin",
+        "83009",
+    )
+    return (
+        all(marker in gpu_text for marker in gpu_markers)
+        and gpu_text.count("gpu_fmv_hd_get_stella_source_frame(") >= 2
+        and all(marker in gpu_test_text for marker in test_markers)
+        and gpu_test_text.count("gpu_fmv_hd_get_stella_source_frame(") >= 4
+    )
+
+
+def _overlay_and_fmv_cosim_hooks_present(cosim_text: str) -> bool:
+    overlay_hook = "psx_overlay_ram_write_notify((uint32_t)s_inj_ram_phys, 1u);"
+    fmv_hook = (
+        "psx_fmv_provenance_invalidate_physical_range("
+        "(uint32_t)s_inj_ram_phys, 1u);"
+    )
+    return cosim_text.count(overlay_hook) == 1 and cosim_text.count(fmv_hook) == 1
+
+
+def _overlay_cosim_layer_is_safe_for_fmv_apply(cosim_text: str) -> bool:
+    """Accept the overlay hook with zero or one later FMV hook, never duplicates."""
+    overlay_hook = "psx_overlay_ram_write_notify((uint32_t)s_inj_ram_phys, 1u);"
+    fmv_hook = (
+        "psx_fmv_provenance_invalidate_physical_range("
+        "(uint32_t)s_inj_ram_phys, 1u);"
+    )
+    return cosim_text.count(overlay_hook) == 1 and cosim_text.count(fmv_hook) <= 1
+
+
 def _fmv_patch_is_applied_with_controller(framework: Path, patch_text: str) -> bool:
-    """Recognize the exact FMV layer after the later controller edit to main.cpp."""
+    """Recognize FMV + controller after exact checks of the evolved indexless files."""
     if hashlib.sha256(patch_text.encode("utf-8")).hexdigest() != EXPECTED_EXTERNAL_FMV_PATCH_SHA256:
         return False
     try:
         main_text = (framework / "runtime" / "src" / "main.cpp").read_text(encoding="utf-8")
+        gpu_text = (framework / "runtime" / "src" / "gpu_fmv_hd.c").read_text(encoding="utf-8")
+        gpu_test_text = (framework / "runtime" / "tests" / "test_gpu_fmv_hd.cpp").read_text(encoding="utf-8")
     except OSError:
         return False
     if not all(marker in main_text for marker in CONTROLLER_LAYERED_MAIN_MARKERS):
         return False
+    if not _indexless_fmv_layer_markers_present(gpu_text, gpu_test_text):
+        return False
+
     paths = patch_paths(patch_text)
-    non_controller_patch = _patch_subset(patch_text, paths - {"runtime/src/main.cpp"})
+    # The two semantic files carry a later, explicitly verified indexless
+    # revision. main.cpp is owned by the later controller layer. Check every
+    # remaining FMV patch section byte-for-byte before accepting the stack.
+    non_controller_patch = _patch_subset(
+        patch_text,
+        paths - {"runtime/src/main.cpp"} - {
+            "runtime/src/gpu_fmv_hd.c",
+            "runtime/tests/test_gpu_fmv_hd.cpp",
+        }
+    )
     if not non_controller_patch:
         return False
     result = subprocess.run(
@@ -262,12 +315,7 @@ def _overlay_patch_paths(patch: bytes) -> set[str]:
 
 
 def _verified_overlay_overlap(framework: Path, overlap: set[str]) -> bool:
-    """Allow only files already modified by EsVb's exact pinned overlay patch.
-
-    A reverse --check proves that the complete pinned overlay patch is present
-    in the submodule. The external FMV patch is then separately --checked
-    against the current post-overlay files before any write is made.
-    """
+    """Verify the pinned overlay layer while allowing only its known FMV hook in cosim."""
     if not overlap:
         return True
     archive = framework.parent / OVERLAY_PATCH_ARCHIVE
@@ -283,15 +331,31 @@ def _verified_overlay_overlap(framework: Path, overlap: set[str]) -> bool:
     overlay_paths = _overlay_patch_paths(patch)
     if not overlap.issubset(overlay_paths):
         return False
+
+    try:
+        cosim_text = (framework / "runtime" / "src" / "cosim_state.c").read_text(encoding="utf-8")
+    except OSError:
+        return False
+    if not _overlay_cosim_layer_is_safe_for_fmv_apply(cosim_text):
+        return False
+
+    # The FMV patcher may append its provenance hook after the overlay's
+    # notification. Exclude only the shared cosim file and reverse-check every
+    # other exact overlay hunk, including runtime/CMakeLists.txt.
+    overlay_without_cosim = _patch_subset(
+        patch.decode("utf-8", errors="strict"),
+        overlay_paths - {"runtime/src/cosim_state.c"},
+    )
+    if not overlay_without_cosim:
+        return False
     reverse = subprocess.run(
         ["git", "-C", str(framework), "apply", "--reverse", "--check", "-"],
-        input=patch,
+        input=overlay_without_cosim.encode("utf-8"),
         stdout=subprocess.PIPE,
         stderr=subprocess.PIPE,
         check=False,
     )
     return reverse.returncode == 0
-
 
 
 def _patch_sections_by_path(patch_text: str) -> dict[str, str]:

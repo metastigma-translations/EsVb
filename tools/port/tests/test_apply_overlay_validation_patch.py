@@ -3,6 +3,7 @@ import subprocess
 import tempfile
 import unittest
 from pathlib import Path
+from unittest import mock
 
 from tools.port.apply_overlay_validation_patch import (
     EXPECTED_EXTERNAL_FMV_PATCH_SHA256,
@@ -17,6 +18,9 @@ from tools.port.apply_overlay_validation_patch import (
     patch_paths,
     normalize_patch_bytes,
     _patch_subset,
+    _external_fmv_indexless_markers_present,
+    _overlay_and_fmv_cosim_hooks_present,
+    _external_fmv_layer_is_applied,
 )
 
 PATCH = b"""diff --git a/runtime.c b/runtime.c
@@ -114,6 +118,83 @@ class OverlayPatchApplicationTests(unittest.TestCase):
         archive = Path(__file__).resolve().parents[3] / PREVIOUS_EXTERNAL_FMV_PATCH_RELATIVE
         raw = normalize_patch_bytes(archive.read_bytes())
         self.assertEqual(hashlib.sha256(raw).hexdigest(), EXPECTED_PREVIOUS_EXTERNAL_FMV_PATCH_SHA256)
+
+
+    def test_indexless_fmv_recognizer_requires_all_three_stream_markers(self):
+        gpu = (
+            "if (setloc_lba == starts[i] || setloc_lba == starts[i] - 1)\n"
+            "static const int32_t starts[] = { 55409, 69209, 83009 };\n"
+            "int gpu_fmv_hd_get_stella_source_frame(\n"
+            "gpu_fmv_hd_get_stella_source_frame(\n"
+        )
+        gpu_test = (
+            "gpu_fmv_hd_get_stella_source_frame(55409, 55409, 55418, &source_frame)\n"
+            "gpu_fmv_hd_get_stella_source_frame(69209, 69209, 69218, &source_frame)\n"
+            "gpu_fmv_hd_get_stella_source_frame(83009, 88839, 88847, &source_frame)\n"
+            "gpu_fmv_hd_get_stella_source_frame(55409, 55410, 55418, &source_frame)\n"
+            "SetLoc 55408 pre-roll selects external MP4 frame zero without index.bin\n"
+        )
+        self.assertTrue(_external_fmv_indexless_markers_present(gpu, gpu_test))
+        self.assertFalse(_external_fmv_indexless_markers_present(
+            gpu.replace("starts[i] - 1", "starts[i] - 2"), gpu_test
+        ))
+        self.assertFalse(_external_fmv_indexless_markers_present(
+            gpu, gpu_test.replace("SetLoc 55408 pre-roll", "SetLoc mismatch")
+        ))
+
+    def test_cosim_layer_recognition_requires_exactly_one_of_both_hooks(self):
+        overlay_hook = "psx_overlay_ram_write_notify((uint32_t)s_inj_ram_phys, 1u);"
+        fmv_hook = "psx_fmv_provenance_invalidate_physical_range((uint32_t)s_inj_ram_phys, 1u);"
+        self.assertTrue(_overlay_and_fmv_cosim_hooks_present(overlay_hook + "\n" + fmv_hook))
+        self.assertFalse(_overlay_and_fmv_cosim_hooks_present(fmv_hook))
+        self.assertFalse(_overlay_and_fmv_cosim_hooks_present(
+            overlay_hook + "\n" + overlay_hook + "\n" + fmv_hook
+        ))
+
+    def test_layered_external_fmv_is_recognized_after_indexless_files_evolve(self):
+        with tempfile.TemporaryDirectory() as temporary:
+            workspace = Path(temporary)
+            framework = workspace / "psxrecomp"
+            (framework / "runtime" / "src").mkdir(parents=True)
+            (framework / "runtime" / "tests").mkdir(parents=True)
+
+            archive_target = workspace / PATCH_ARCHIVE_RELATIVE
+            archive_target.parent.mkdir(parents=True, exist_ok=True)
+            archive_target.write_bytes((ROOT / PATCH_ARCHIVE_RELATIVE).read_bytes())
+            external_target = workspace / EXTERNAL_FMV_PATCH_RELATIVE
+            external_target.parent.mkdir(parents=True, exist_ok=True)
+            external_target.write_bytes((ROOT / EXTERNAL_FMV_PATCH_RELATIVE).read_bytes())
+
+            gpu = (
+                "if (setloc_lba == starts[i] || setloc_lba == starts[i] - 1)\n"
+                "static const int32_t starts[] = { 55409, 69209, 83009 };\n"
+                "int gpu_fmv_hd_get_stella_source_frame(\n"
+                "gpu_fmv_hd_get_stella_source_frame(\n"
+            )
+            gpu_test = (
+                "gpu_fmv_hd_get_stella_source_frame(55409, 55409, 55418, &source_frame)\n"
+                "gpu_fmv_hd_get_stella_source_frame(69209, 69209, 69218, &source_frame)\n"
+                "gpu_fmv_hd_get_stella_source_frame(83009, 88839, 88847, &source_frame)\n"
+                "gpu_fmv_hd_get_stella_source_frame(55409, 55410, 55418, &source_frame)\n"
+                "SetLoc 55408 pre-roll selects external MP4 frame zero without index.bin\n"
+            )
+            (framework / "runtime/src/gpu_fmv_hd.c").write_text(gpu, encoding="utf-8")
+            (framework / "runtime/tests/test_gpu_fmv_hd.cpp").write_text(gpu_test, encoding="utf-8")
+            (framework / "runtime/CMakeLists.txt").write_text(
+                "xa_external_audio_cadence_test\n", encoding="utf-8"
+            )
+            overlay_hook = "psx_overlay_ram_write_notify((uint32_t)s_inj_ram_phys, 1u);"
+            fmv_hook = "psx_fmv_provenance_invalidate_physical_range((uint32_t)s_inj_ram_phys, 1u);"
+            cosim_path = framework / "runtime/src/cosim_state.c"
+            cosim_path.write_text(overlay_hook + "\n" + fmv_hook + "\n", encoding="utf-8")
+
+            overlay_paths = patch_paths(decode_patch_archive(archive_target))
+            completed = subprocess.CompletedProcess([], 0, b"", b"")
+            with mock.patch.object(MODULE, "_git", return_value=completed):
+                self.assertTrue(_external_fmv_layer_is_applied(framework, overlay_paths))
+                cosim_path.write_text(fmv_hook + "\n", encoding="utf-8")
+                self.assertFalse(_external_fmv_layer_is_applied(framework, overlay_paths))
+
 
 if __name__ == "__main__":
     unittest.main()

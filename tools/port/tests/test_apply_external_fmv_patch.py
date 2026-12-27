@@ -6,6 +6,7 @@ import subprocess
 import tempfile
 import unittest
 from pathlib import Path
+from unittest import mock
 
 ROOT = Path(__file__).resolve().parents[3]
 SCRIPT = ROOT / "tools/port/apply_external_fmv_patch.py"
@@ -611,6 +612,69 @@ class ExternalFmvPatchTests(unittest.TestCase):
             self.assertFalse(MODULE._replace_patch_layer(repo, old_patch, new_patch))
             self.assertEqual((repo / "runtime/value.c").read_text(encoding="utf-8"), "int value = 99;\n")
 
+
+
+
+    def test_indexless_fmv_semantic_markers_are_required(self):
+        gpu = (
+            "if (setloc_lba == starts[i] || setloc_lba == starts[i] - 1)\n"
+            "static const int32_t starts[] = { 55409, 69209, 83009 };\n"
+            "int gpu_fmv_hd_get_stella_source_frame(\n"
+            "gpu_fmv_hd_get_stella_source_frame(\n"
+        )
+        gpu_test = (
+            "gpu_fmv_hd_get_stella_source_frame(55409, 55409, 55418, &source_frame)\n"
+            "gpu_fmv_hd_get_stella_source_frame(69209, 69209, 69218, &source_frame)\n"
+            "gpu_fmv_hd_get_stella_source_frame(83009, 88839, 88847, &source_frame)\n"
+            "gpu_fmv_hd_get_stella_source_frame(55409, 55410, 55418, &source_frame)\n"
+            "SetLoc 55408 pre-roll selects external MP4 frame zero without index.bin\n"
+        )
+        self.assertTrue(MODULE._indexless_fmv_layer_markers_present(gpu, gpu_test))
+        self.assertFalse(MODULE._indexless_fmv_layer_markers_present(
+            gpu.replace("starts[i] - 1", "starts[i] - 2"), gpu_test
+        ))
+        self.assertFalse(MODULE._indexless_fmv_layer_markers_present(
+            gpu, gpu_test.replace("SetLoc 55408 pre-roll", "SetLoc mismatch")
+        ))
+
+    def test_current_fmv_layer_recognizer_checks_all_but_semantic_indexless_sections(self):
+        patch_text = (ROOT / "patches/upstream/psxrecomp-external-fmv.patch").read_text(
+            encoding="utf-8"
+        )
+        with tempfile.TemporaryDirectory() as temporary:
+            framework = Path(temporary)
+            (framework / "runtime/src").mkdir(parents=True)
+            (framework / "runtime/tests").mkdir(parents=True)
+            (framework / "runtime/src/main.cpp").write_text(
+                "\n".join(MODULE.CONTROLLER_LAYERED_MAIN_MARKERS), encoding="utf-8"
+            )
+            (framework / "runtime/src/gpu_fmv_hd.c").write_text(
+                "if (setloc_lba == starts[i] || setloc_lba == starts[i] - 1)\n"
+                "static const int32_t starts[] = { 55409, 69209, 83009 };\n"
+                "int gpu_fmv_hd_get_stella_source_frame(\n"
+                "gpu_fmv_hd_get_stella_source_frame(\n",
+                encoding="utf-8",
+            )
+            gpu_test_path = framework / "runtime/tests/test_gpu_fmv_hd.cpp"
+            gpu_test_path.write_text(
+                "gpu_fmv_hd_get_stella_source_frame(55409, 55409, 55418, &source_frame)\n"
+                "gpu_fmv_hd_get_stella_source_frame(69209, 69209, 69218, &source_frame)\n"
+                "gpu_fmv_hd_get_stella_source_frame(83009, 88839, 88847, &source_frame)\n"
+                "gpu_fmv_hd_get_stella_source_frame(55409, 55410, 55418, &source_frame)\n"
+                "SetLoc 55408 pre-roll selects external MP4 frame zero without index.bin\n",
+                encoding="utf-8",
+            )
+            completed = subprocess.CompletedProcess([], 0, b"", b"")
+            with mock.patch.object(MODULE.subprocess, "run", return_value=completed) as run:
+                self.assertTrue(MODULE._fmv_patch_is_applied_with_controller(framework, patch_text))
+                checked_patch = run.call_args.kwargs["input"].decode("utf-8")
+                self.assertNotIn("diff --git a/runtime/src/gpu_fmv_hd.c", checked_patch)
+                self.assertNotIn("diff --git a/runtime/tests/test_gpu_fmv_hd.cpp", checked_patch)
+                self.assertNotIn("diff --git a/runtime/src/main.cpp", checked_patch)
+
+                gpu_test_path.write_text("indexless mapper marker missing\n", encoding="utf-8")
+                self.assertFalse(MODULE._fmv_patch_is_applied_with_controller(framework, patch_text))
+                self.assertEqual(run.call_count, 1)
 
 
 if __name__ == "__main__":
