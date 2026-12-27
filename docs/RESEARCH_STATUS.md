@@ -8224,3 +8224,27 @@ Repair on `feature/external-fmv-mp4`: compare each of the four changed files ind
 ### Follow-up — compatibility of the original full-layer patch helper
 
 The selective subset guard is now restricted to explicit hybrid `replace_paths` calls. Generic full-layer callers retain the original behavior of reversing/reapplying all non-excluded sections, including unchanged sections. Added a focused regression test for that behavior. The FMV patch test module now has 39 test cases; with the seven Vulkan FMV cases the expected combined suite is 46. This is a test inventory only; new tests and Windows configure remain pending.
+
+
+## 2026-12-28 — Vulkan-FMV patch does not match the pinned/layered source
+
+The user's Windows CMake log now passes external-FMV recognition
+(`already applied (controller patch layered)`) and stops only at the
+Vulkan-FMV patch. On the exact PSXRecomp pin
+`b55dd44151ba76cc5c2d8ba8ee32cec34e527300`, source inspection confirmed:
+
+- `gpu_vk_renderer.c` has a 19-line file comment before the first include,
+  while the Vulkan patch's first hunk is addressed at line 1 (the include is
+  at line 20).
+- The pinned `vk_renderer_shutdown()` contains an early no-device return and
+  `p_vkDeviceWaitIdle(s_dev)` before `pp_destroy_all()`; the archived patch
+  hunk omits this existing sequence and needs a semantic rebase.
+- The Vulkan `main.cpp` hunk starts in the base source at line 11578, while
+  the already-applied FMV and Controller layers add a net 47 lines before that
+  location. The Vulkan patch still carries the old coordinate.
+
+This explains the configure failure before compilation. It is not evidence of
+a Vulkan compiler failure. A source-only finding has been recorded in
+`EXTERNAL_FMV_VULKAN_PATCH_BASELINE_2026-12-28.md`. The corrective patch,
+integration regression, CMake idempotence run, and full Windows product build
+remain pending.
