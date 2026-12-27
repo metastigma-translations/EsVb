@@ -4,7 +4,7 @@ The Vulkan path had a confirmed ordering omission: it called the shared indexles
 
 OpenGL already performs that publication. Its return to the native stream is caused by the shared fail-closed lookup returning no candidate when the latest MDEC source metadata is invalid or fails generation/serial/LBA-frame validation. The code review confirms the mechanism but does not identify the exact provenance packet that fails in the user's latest run. Preserve all guards; collect a bounded `PSX_FMV_HD_TRACE=1` log across the first fallback to identify whether the VLC transform handoff, MDEC input aggregation, or frame-window mapping is responsible.
 
-**Verification boundary:** the patch and regression are committed; CI, full Windows rebuild and live playback are still pending.
+**CI verified:** [run 52191240712](https://github.com/metastigma-translations/EsVb/actions/runs/52191240712) SUCCESS; Linux 86 tests including the pinned-runtime layered patch integration, Windows 79 tests, and PowerShell parser success. The provenance-before-lookup regression passed on both jobs. Full Windows product rebuild and live playback remain pending.
 
 ---
 
