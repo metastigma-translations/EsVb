@@ -1,17 +1,13 @@
 import hashlib
-import importlib.util
 import subprocess
 import tempfile
 import unittest
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[3]
-SCRIPT = ROOT / "tools/port/apply_overlay_validation_patch.py"
-SPEC = importlib.util.spec_from_file_location("apply_overlay_validation_patch", SCRIPT)
-assert SPEC and SPEC.loader
-MODULE = importlib.util.module_from_spec(SPEC)
-SPEC.loader.exec_module(MODULE)
 from unittest import mock
+
+from tools.port import apply_overlay_validation_patch as MODULE
 
 from tools.port.apply_overlay_validation_patch import (
     EXPECTED_EXTERNAL_FMV_PATCH_SHA256,
@@ -50,7 +46,9 @@ class OverlayPatchApplicationTests(unittest.TestCase):
         self.git("init", "-q")
         self.git("config", "user.name", "EsVb patch tests")
         self.git("config", "user.email", "test@example.invalid")
-        (self.repo / "runtime.c").write_text("int value = 1;\n", encoding="utf-8")
+        self.git("config", "core.autocrlf", "false")
+        self.git("config", "core.eol", "lf")
+        (self.repo / "runtime.c").write_bytes(b"int value = 1;\n")
         self.git("add", "runtime.c")
         self.git("commit", "-q", "-m", "base")
         self.base = self.git("rev-parse", "HEAD")
@@ -83,7 +81,7 @@ class OverlayPatchApplicationTests(unittest.TestCase):
                 expected_patch_sha256="0" * 64)
 
     def test_overlapping_local_modification_is_rejected(self):
-        (self.repo / "runtime.c").write_text("int value = 7;\n", encoding="utf-8")
+        (self.repo / "runtime.c").write_bytes(b"int value = 7;\n")
         with self.assertRaisesRegex(PatchError, "local changes"):
             apply_patch_bytes(self.repo, PATCH, expected_commit=self.base,
                 expected_patch_sha256=self.digest)
@@ -167,12 +165,11 @@ class OverlayPatchApplicationTests(unittest.TestCase):
             (repo / "runtime/src").mkdir(parents=True)
             OverlayPatchApplicationTests._git_repo(repo)
             main = repo / "runtime/src/main.cpp"
-            main.write_text(
-                "void main_entry(void) {\n"
-                "    before();\n"
-                "    after();\n"
-                "}\n",
-                encoding="utf-8",
+            main.write_bytes(
+                b"void main_entry(void) {\n"
+                b"    before();\n"
+                b"    after();\n"
+                b"}\n"
             )
             OverlayPatchApplicationTests._git(repo, "add", ".")
             OverlayPatchApplicationTests._git(repo, "commit", "-qm", "pinned base")
@@ -197,19 +194,18 @@ class OverlayPatchApplicationTests(unittest.TestCase):
             # Controller Input is a later CMake layer. Its additions change
             # this same hunk, so the exact FMV reverse-check no longer matches;
             # the full controller marker set must then be present.
-            main.write_text(
-                "void main_entry(void) {\n"
-                "    before();\n"
-                "    gpu_fmv_hd_capture_native_frame();\n"
-                "    mdec_get_last_color_decode_source();\n"
-                "    // SDL_JOYSTICK_HIDAPI_FLYDIGI\n"
-                "    // gamepad_candidates\n"
-                "    // no SDL GameController for slot\n"
-                "    // SDL_GameControllerOpen failed for slot\n"
-                "    // Player %d source kind=\n"
-                "    after();\n"
-                "}\n",
-                encoding="utf-8",
+            main.write_bytes(
+                b"void main_entry(void) {\n"
+                b"    before();\n"
+                b"    gpu_fmv_hd_capture_native_frame();\n"
+                b"    mdec_get_last_color_decode_source();\n"
+                b"    // SDL_JOYSTICK_HIDAPI_FLYDIGI\n"
+                b"    // gamepad_candidates\n"
+                b"    // no SDL GameController for slot\n"
+                b"    // SDL_GameControllerOpen failed for slot\n"
+                b"    // Player %d source kind=\n"
+                b"    after();\n"
+                b"}\n"
             )
             self.assertTrue(MODULE._external_fmv_main_layer_is_applied(
                 repo, patch, main.read_text(encoding="utf-8")
