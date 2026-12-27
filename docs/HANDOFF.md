@@ -12354,3 +12354,14 @@ Validation status must be read from the new commit's GitHub Actions. This is a p
 - Helper commit `54b6a33313b98124025f2cc120739699ef9f0ae2` adds `Resolve-GeneratedOverlaySources`: it validates the expected location; if a complete, uniquely identifiable dispatcher + four-shard set exists elsewhere under the same `generated` tree, it copies the set into `generated/overlays`. Original files are retained, and existing destination files are never overwritten if hashes differ. Missing, incomplete or ambiguous sets fail with an explicit diagnostic; no generated C is recreated or downloaded.
 - The Windows helper CI run `52057936417` passed PowerShell parsing/contract checks, the overlay-layout recovery regression (including preservation of originals and clean failure when no set exists), the Windows PowerShell 5.1 Git-stderr regression, and exact four-file ZIP validation. Artifact ID: `17954693772`.
 - This verifies the helper package and migration logic only. It is not a full EsVb product build using the user's private generated C, source input, and Ninja cache.
+
+
+---
+
+# Active handoff — 2026-12-27: restore prior non-fatal missing-static-overlay build behavior
+
+- Library transcript from the prior successful Windows product build was reviewed. It records successful main game-C generation (37 shards + dispatcher), then a CMake warning that `generated/overlays/overlays_static.c` was absent. CMake explicitly continued by linking no static overlays; Ninja completed the remaining link, release staging and packaging, and the script reported `BUILD SUCCESS`.
+- The new cached-build helper had incorrectly made absence of this optional static-overlay dispatcher fatal. Its follow-up "search alternate locations and copy" heuristic was also incorrect and has been removed.
+- Helper commit `7c5f9e8f49a36021f6cbc573a1f54e0a7dcb5eaa` restores the previous behavior: the required main dispatcher + 37 main C shards remain validated; static overlay files are only reported as present/partial/absent. Missing static overlays do not stop the helper. CMake retains its existing behavior and warning; images without static overlay C execute through the dirty-RAM interpreter.
+- No source C files are copied, generated, moved, or deleted by this helper change. No Ninja cache flags are altered to disable required runtime features. User's existing inputs/cache/package remain untouched by the assistant.
+- Windows helper CI now has a regression for the absent optional overlay directory and still covers PowerShell 5.1 native-stderr handling, portable safety contract, and four-file ZIP assembly. CI is the helper regression boundary, not a full local product build.
