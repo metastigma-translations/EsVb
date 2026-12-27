@@ -97,7 +97,7 @@ ORIGINAL_RUNTIME_BUILD = '''    progress.log(" ".join(cmd))
 
 STREAMED_RUNTIME_BUILD = '''    progress.log(" ".join(cmd))
     returncode, output_lines = _run_streamed_process(
-        cmd, cwd=build_dir, progress=progress
+        cmd, progress=progress
     )
     if returncode != 0:
         err = f"cmake --build failed (exit {returncode})"
@@ -113,14 +113,14 @@ STREAMED_RUNTIME_BUILD = '''    progress.log(" ".join(cmd))
 STREAMING_RUNNER = '''def _run_streamed_process(
     command: list[str],
     *,
-    cwd: Path,
+    cwd: Path | None = None,
     progress: ProgressReporter,
 ) -> tuple[int, list[str]]:
     """Run a CMake/Ninja command and forward each output line immediately."""
     output_lines: list[str] = []
     proc = subprocess.Popen(
         command,
-        cwd=str(cwd),
+        cwd=str(cwd) if cwd is not None else None,
         stdout=subprocess.PIPE,
         stderr=subprocess.STDOUT,
         text=True,

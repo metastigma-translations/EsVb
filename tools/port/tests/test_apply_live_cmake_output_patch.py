@@ -36,9 +36,9 @@ class LiveCmakeOutputPatchTests(unittest.TestCase):
         self.assertEqual(patched.count("stderr=subprocess.STDOUT"), 1)
         self.assertEqual(patched.count("progress.log(line)"), 1)
         self.assertIn("output_lines: list[str] = []", patched)
-        self.assertIn('combined = "\\\\n".join(output_lines)', patched)
+        self.assertIn('combined = "\\n".join(output_lines)', patched)
         self.assertIn('"still dirty after" in combined', patched)
-        self.assertIn("ROOT = Path('C:/portable/EsVb/psxrecomp')", patched)
+        self.assertIn("ROOT = Path(" + repr(str(Path("C:/portable/EsVb/psxrecomp").resolve())) + ")", patched)
 
     def test_transform_is_idempotent_for_the_same_framework_root(self):
         root = Path("C:/portable/EsVb/psxrecomp")
