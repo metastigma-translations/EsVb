@@ -540,6 +540,7 @@ def upgrade_previous_external_fmv_patch(
     if not previous_path.is_file():
         return False
     previous_patch = normalize_patch_bytes(previous_path.read_bytes())
+    previous_text = previous_patch.decode("utf-8", errors="strict")
     previous_sha = hashlib.sha256(previous_patch).hexdigest()
     if previous_sha != EXPECTED_PREVIOUS_EXTERNAL_FMV_PATCH_SHA256:
         raise RuntimeError(
@@ -578,11 +579,6 @@ def upgrade_previous_external_fmv_patch(
     if "xa_external_audio_cadence_test" not in cmake_text or cosim_text.count(helper_hook) != 1:
         return False
 
-    previous_text = previous_patch.decode("utf-8", errors="strict")
-    if not _fmv_main_layer_is_applied(
-        framework, previous_text, main_text, allow_controller_layer=True
-    ):
-        return False
     current_text = normalize_patch_bytes(current_patch_bytes).decode("utf-8", errors="strict")
     return _replace_patch_layer(
         framework,
