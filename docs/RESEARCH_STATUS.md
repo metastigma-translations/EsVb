@@ -1,5 +1,19 @@
 # Binary research status — 2026-12-08
 
+## Conditional source-DMA paths that bypass FMV provenance — 2026-12-27
+
+**Confirmed from pinned PSXRecomp source** (`b55dd44151ba76cc5c2d8ba8ee32cec34e527300`):
+
+1. **CD source model:** `dma_source_bus.inc::dsm_reset()` enables `cd_source_model` from non-empty `PSX_CD_DMA_MODEL` (accepted value `octoshock-2.2.2`, requiring `PSX_INPUT_ROUTE_FILE`). Its channel-3 `dsm_device_word()` reads via `cdrom_dma_read_padded()` and writes via `psx_write_word()`, with no LBA-return API or RAM provenance mark. The normal FMV-tagged DMA3 branch is guarded by `!cd_source_model`.
+2. **MDEC source model:** `mdec_source_profile.inc::mdec_source_profile_init()` enables the alternate MDEC from non-empty `PSX_MDEC_SOURCE_MODEL`. When active, source-DMA channel 0 reads with `psx_read_word()` and feeds `mdec_dma_write_word()` without calling `psx_fmv_provenance_take_word()`. The FMV patch's `mdec_dma_write_word_with_source()` also explicitly delegates to untagged `mdec_dma_write_word()` and returns in source-MDEC mode.
+
+Both routes can cause the exact downstream condition `source_valid=0` / LBA -1. They are conditional, not yet established as active for the user's failing launch. The EsVb FMV BATs do not set or clear these variables; child processes inherit values from the parent PowerShell/CMD environment. Existing FMV trace output does not report them.
+
+**Required next discriminator:** record `PSX_CD_DMA_MODEL`, `PSX_MDEC_SOURCE_MODEL`, and `PSX_INPUT_ROUTE_FILE` from the exact process-launch shell. If both model variables are empty, this bypass is excluded and diagnosis must continue on the ordinary CD FIFO → DMA3 → RAM → DMA0 → MDEC path. Do not silently clear variables as a workaround; preserve their observed values. Do not change SetLoc/frame-range logic or weaken GPU validation. No build was run during this source inspection.
+
+Detailed code path and exact PowerShell inspection commands: [FMV_PROVENANCE_DIAGNOSTIC_2026-12-27.md](FMV_PROVENANCE_DIAGNOSTIC_2026-12-27.md).
+
+
 ## External FMV source provenance — 2026-12-27
 
 **Confirmed from user runtime trace:** the external provider registers, the 55409 and 69209 MP4 files are found, and Media Foundation opens both H.264 RGB32 640×480 video streams. GPU rejects the native MDEC source with `mask=0x84`, `source_valid=0`, `source_lba=-1..-1`; source/timeline stream identity and generation match. This is not a SetLoc mismatch.
