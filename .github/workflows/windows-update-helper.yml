@@ -23,74 +23,95 @@ jobs:
     steps:
       - name: Checkout
         uses: actions/checkout@v4
-      - name: Parse PowerShell and verify safety contract
+
+      - name: Parse PowerShell and verify portable safety contract
         shell: pwsh
         run: |
           $ps1 = "tools/windows-update-helper/BUILD_INDEXLESS_STELLA_WINDOWS.ps1"
           $tokens = $null
           $errors = $null
-          [void][System.Management.Automation.Language.Parser]::ParseFile(
+          $ast = [System.Management.Automation.Language.Parser]::ParseFile(
             (Resolve-Path $ps1), [ref]$tokens, [ref]$errors)
           if ($errors.Count -gt 0) {
             $errors | ForEach-Object { Write-Error $_.ToString() }
             throw "PowerShell parser reported errors."
           }
+
           $source = Get-Content -LiteralPath $ps1 -Raw
-          if ($source -notmatch "feature/external-fmv-mp4") { throw "Missing target feature branch." }
-          if ($source -notmatch "e189a1f37325dcf7c7b5218a69b6c9749c493cc2") { throw "Missing patch migration gate." }
-          if ($source -notmatch "build-indexless-win64") { throw "Missing existing build-cache path." }
-          if ($source -match "(?im)^\s*git\s+(reset|clean)\b") { throw "Destructive git command found." }
-          if ($source -match "(?im)^\s*Remove-Item[^\r\n]*(build-indexless-win64|CMakeCache\.txt|build\.ninja)") { throw "Build-cache deletion found." }
-          if ($source -notmatch "--ff-only") { throw "Source update is not fast-forward only." }
-          if ($source -notmatch "CMAKE_HOME_DIRECTORY") { throw "Existing CMake source-root check missing." }
-          if (-not $source.Contains('ESVB_SOURCE_ROOT') -or -not $source.Contains('ESVB_BUILD_DIR') -or -not $source.Contains('ESVB_PYTHON')) { throw 'Portable path discovery/overrides missing.' }
-          if ($source.Contains('E:\EsVbBuild') -or $source.Contains('Python-3.14.11') -or $source.Contains('LOCALAPPDATA\EsVbBuildTools')) { throw 'Machine-specific paths found.' }
-          if ($source -match '(?m)^\s*&\s*git\b') { throw 'A direct Git invocation bypasses the native-process wrapper.' }
-          if ($source -notmatch "stage-execution" -or $source -notmatch "stage-mods") { throw "Release staging verification missing." }
-          Write-Host "PASS: PowerShell syntax and update-helper safety contract."
+          if (-not $source.Contains("feature/external-fmv-mp4")) { throw "Missing target feature branch." }
+          if (-not $source.Contains("e189a1f37325dcf7c7b5218a69b6c9749c493cc2")) { throw "Missing patch migration gate." }
+          if (-not $source.Contains("CMAKE_HOME_DIRECTORY") -or -not $source.Contains("CMakeCache.txt") -or -not $source.Contains("build.ninja")) { throw "Existing CMake/Ninja cache validation missing." }
+          if (-not $source.Contains("ESVB_SOURCE_ROOT") -or -not $source.Contains("ESVB_BUILD_DIR") -or -not $source.Contains("ESVB_PYTHON")) { throw "Portable path overrides missing." }
+          if ($source.Contains("E:\EsVbBuild") -or $source.Contains("Python-3.14.11") -or $source.Contains("LOCALAPPDATA\EsVbBuildTools")) { throw "Machine-specific build paths found." }
+          if ($source -match "(?m)^\s*&\s*git\b") { throw "A direct Git invocation bypasses the native-process wrapper." }
+          if ($source -match "(?im)^\s*git\s+(reset|clean)\b") { throw "Destructive Git command found." }
+          if ($source -match "(?im)^\s*Remove-Item[^\r\n]*(CMakeCache\.txt|build\.ninja)") { throw "Build-cache deletion found." }
+          if (-not $source.Contains("--ff-only")) { throw "Source update is not fast-forward only." }
+          if (-not $source.Contains("stage-execution") -or -not $source.Contains("stage-mods")) { throw "Release staging verification missing." }
+
+          $paramEnd = $source.IndexOf("Set-StrictMode")
+          if ($paramEnd -lt 0) { throw "Script parameter block boundary missing." }
+          $paramBlock = $source.Substring(0, $paramEnd)
+          if (-not $paramBlock.Contains('[string]$SourceRoot = ' + "''")) { throw "SourceRoot must remain an optional user-supplied parameter." }
+          Write-Host "PASS: PowerShell syntax, portable paths and non-destructive helper contract."
+
       - name: Regression-test native stderr handling in Windows PowerShell 5.1
         shell: powershell
         run: |
           if ($PSVersionTable.PSVersion.Major -ne 5) { throw "Expected Windows PowerShell 5.1." }
+
           $ps1 = "tools/windows-update-helper/BUILD_INDEXLESS_STELLA_WINDOWS.ps1"
           $tokens = $null
           $errors = $null
-          $ast = [System.Management.Automation.Language.Parser]::ParseFile((Resolve-Path $ps1), [ref]$tokens, [ref]$errors)
+          $ast = [System.Management.Automation.Language.Parser]::ParseFile(
+            (Resolve-Path $ps1), [ref]$tokens, [ref]$errors)
           if ($errors.Count -gt 0) { throw "PowerShell parser failed." }
+
           foreach ($functionName in @("Invoke-NativeCaptured", "Invoke-Git")) {
-            $node = $ast.Find({ param($item) $item -is [System.Management.Automation.Language.FunctionDefinitionAst] -and $item.Name -eq $functionName }, $true)
+            $node = $ast.Find({
+              param($item)
+              $item -is [System.Management.Automation.Language.FunctionDefinitionAst] -and $item.Name -eq $functionName
+            }, $true)
             if ($null -eq $node) { throw "Missing function: $functionName" }
             . ([scriptblock]::Create($node.Extent.Text))
           }
+
           $root = Join-Path $env:RUNNER_TEMP ("esvb-git-stderr-" + [guid]::NewGuid().ToString("N"))
           $origin = Join-Path $root "origin.git"
+          $seed = Join-Path $root "seed"
           $work = Join-Path $root "work"
           New-Item -ItemType Directory -Force -Path $root | Out-Null
+
           function Invoke-TestGit([string[]]$Arguments) {
             & git @Arguments 2>&1 | Out-Host
-            if ($LASTEXITCODE -ne 0) { throw "Git test setup failed." }
+            if ($LASTEXITCODE -ne 0) { throw "Git test setup failed: git $($Arguments -join ' ')" }
           }
+
           Invoke-TestGit @("init", "--bare", $origin)
+          Invoke-TestGit @("init", $seed)
+          Invoke-TestGit @("-C", $seed, "config", "user.name", "EsVb CI")
+          Invoke-TestGit @("-C", $seed, "config", "user.email", "esvb-ci@example.invalid")
+          Set-Content -LiteralPath (Join-Path $seed "fixture.txt") -Value "native stderr regression"
+          Invoke-TestGit @("-C", $seed, "add", "fixture.txt")
+          Invoke-TestGit @("-C", $seed, "commit", "-m", "fixture")
+          Invoke-TestGit @("-C", $seed, "branch", "-M", "main")
+          Invoke-TestGit @("-C", $seed, "push", $origin, "main")
+
           Invoke-TestGit @("init", $work)
-          Invoke-TestGit @("-C", $work, "config", "user.name", "EsVb CI")
-          Invoke-TestGit @("-C", $work, "config", "user.email", "esvb-ci@example.invalid")
-          Set-Content -LiteralPath (Join-Path $work "fixture.txt") -Value "native stderr regression"
-          Invoke-TestGit @("-C", $work, "add", "fixture.txt")
-          Invoke-TestGit @("-C", $work, "commit", "-m", "fixture")
-          Invoke-TestGit @("-C", $work, "branch", "-M", "main")
           Invoke-TestGit @("-C", $work, "remote", "add", "origin", $origin)
-          Invoke-TestGit @("-C", $work, "push", "-u", "origin", "main")
           $SourceRoot = $work
           $LogPath = Join-Path $root "fetch.log"
           $ErrorActionPreference = "Stop"
           function Write-Info([string]$Message) { Write-Host "[CI] $Message" }
           function Fail([string]$Message) { throw $Message }
+
           [void](Invoke-Git -Arguments @("fetch", "origin", "refs/heads/main:refs/remotes/origin/main") -Label "fetch local test remote")
           if (-not (Test-Path -LiteralPath $LogPath)) { throw "Git output was not logged." }
           $fetchLog = Get-Content -LiteralPath $LogPath -Raw
-          if ($fetchLog -notmatch "(?im)^From ") { throw "Expected successful fetch stderr line was not captured." }
+          if ($fetchLog -notmatch "(?im)^From ") { throw "Expected successful fetch's normal stderr 'From ...' line was not captured." }
           if ($ErrorActionPreference -ne "Stop") { throw "The caller error preference was not restored." }
-          Write-Host "PASS: native Git stderr is captured without terminating Windows PowerShell 5.1."
+          Write-Host "PASS: successful git fetch stderr is captured without terminating Windows PowerShell 5.1."
+
       - name: Build and verify four-file helper ZIP
         shell: pwsh
         run: |
@@ -104,11 +125,13 @@ jobs:
           foreach ($name in $expected) {
             if (-not (Test-Path (Join-Path $root $name))) { throw "Missing helper file: $name" }
           }
+
           $stage = Join-Path $env:RUNNER_TEMP "esvb-helper-package"
           New-Item -ItemType Directory -Force $stage | Out-Null
           foreach ($name in $expected) {
             Copy-Item (Join-Path $root $name) (Join-Path $stage $name)
           }
+
           $zip = Join-Path $PWD "EsVb-Windows-Update-Helper-LATEST.zip"
           Compress-Archive -Path (Join-Path $stage "*") -DestinationPath $zip -Force
           Add-Type -AssemblyName System.IO.Compression.FileSystem
@@ -118,91 +141,11 @@ jobs:
             $wanted = @($expected | Sort-Object)
             if (Compare-Object $actual $wanted) { throw "Helper ZIP does not contain exactly the four expected files." }
           }
-          finally { $archive.Dispose() }
+          finally {
+            $archive.Dispose()
+          }
           Get-FileHash -LiteralPath $zip -Algorithm SHA256 | Format-List
-      - name: Upload helper ZIP
-        uses: actions/upload-artifact@v4
-        with:
-          name: EsVb-Windows-Update-Helper-LATEST
-          path: EsVb-Windows-Update-Helper-LATEST.zip
-          if-no-files-found: error
-          retention-days: 7
-) { throw 'The SourceRoot parameter is being overwritten by a default assignment.' }
-          if ($source -match '(?m)^\s*&\s*git\b') { throw 'A direct Git invocation bypasses the native-process wrapper.' }
-          if ($source -notmatch "stage-execution" -or $source -notmatch "stage-mods") { throw "Release staging verification missing." }
-          Write-Host "PASS: PowerShell syntax and update-helper safety contract."
-      - name: Regression-test native stderr handling in Windows PowerShell 5.1
-        shell: powershell
-        run: |
-          if ($PSVersionTable.PSVersion.Major -ne 5) { throw "Expected Windows PowerShell 5.1." }
-          $ps1 = "tools/windows-update-helper/BUILD_INDEXLESS_STELLA_WINDOWS.ps1"
-          $tokens = $null
-          $errors = $null
-          $ast = [System.Management.Automation.Language.Parser]::ParseFile((Resolve-Path $ps1), [ref]$tokens, [ref]$errors)
-          if ($errors.Count -gt 0) { throw "PowerShell parser failed." }
-          foreach ($functionName in @("Invoke-NativeCaptured", "Invoke-Git")) {
-            $node = $ast.Find({ param($item) $item -is [System.Management.Automation.Language.FunctionDefinitionAst] -and $item.Name -eq $functionName }, $true)
-            if ($null -eq $node) { throw "Missing function: $functionName" }
-            . ([scriptblock]::Create($node.Extent.Text))
-          }
-          $root = Join-Path $env:RUNNER_TEMP ("esvb-git-stderr-" + [guid]::NewGuid().ToString("N"))
-          $origin = Join-Path $root "origin.git"
-          $work = Join-Path $root "work"
-          New-Item -ItemType Directory -Force -Path $root | Out-Null
-          function Invoke-TestGit([string[]]$Arguments) {
-            & git @Arguments 2>&1 | Out-Host
-            if ($LASTEXITCODE -ne 0) { throw "Git test setup failed." }
-          }
-          Invoke-TestGit @("init", "--bare", $origin)
-          Invoke-TestGit @("init", $work)
-          Invoke-TestGit @("-C", $work, "config", "user.name", "EsVb CI")
-          Invoke-TestGit @("-C", $work, "config", "user.email", "esvb-ci@example.invalid")
-          Set-Content -LiteralPath (Join-Path $work "fixture.txt") -Value "native stderr regression"
-          Invoke-TestGit @("-C", $work, "add", "fixture.txt")
-          Invoke-TestGit @("-C", $work, "commit", "-m", "fixture")
-          Invoke-TestGit @("-C", $work, "branch", "-M", "main")
-          Invoke-TestGit @("-C", $work, "remote", "add", "origin", $origin)
-          Invoke-TestGit @("-C", $work, "push", "-u", "origin", "main")
-          $SourceRoot = $work
-          $LogPath = Join-Path $root "fetch.log"
-          $ErrorActionPreference = "Stop"
-          function Write-Info([string]$Message) { Write-Host "[CI] $Message" }
-          function Fail([string]$Message) { throw $Message }
-          [void](Invoke-Git -Arguments @("fetch", "origin", "refs/heads/main:refs/remotes/origin/main") -Label "fetch local test remote")
-          if (-not (Test-Path -LiteralPath $LogPath)) { throw "Git output was not logged." }
-          $fetchLog = Get-Content -LiteralPath $LogPath -Raw
-          if ($fetchLog -notmatch "(?im)^From ") { throw "Expected successful fetch stderr line was not captured." }
-          if ($ErrorActionPreference -ne "Stop") { throw "The caller error preference was not restored." }
-          Write-Host "PASS: native Git stderr is captured without terminating Windows PowerShell 5.1."
-      - name: Build and verify four-file helper ZIP
-        shell: pwsh
-        run: |
-          $root = "tools/windows-update-helper"
-          $expected = @(
-            "BUILD_ESVB_WITH_EXISTING_CACHE.bat",
-            "BUILD_INDEXLESS_STELLA_WINDOWS.bat",
-            "BUILD_INDEXLESS_STELLA_WINDOWS.ps1",
-            "BUILD_HELPER_README_RU.txt"
-          )
-          foreach ($name in $expected) {
-            if (-not (Test-Path (Join-Path $root $name))) { throw "Missing helper file: $name" }
-          }
-          $stage = Join-Path $env:RUNNER_TEMP "esvb-helper-package"
-          New-Item -ItemType Directory -Force $stage | Out-Null
-          foreach ($name in $expected) {
-            Copy-Item (Join-Path $root $name) (Join-Path $stage $name)
-          }
-          $zip = Join-Path $PWD "EsVb-Windows-Update-Helper-LATEST.zip"
-          Compress-Archive -Path (Join-Path $stage "*") -DestinationPath $zip -Force
-          Add-Type -AssemblyName System.IO.Compression.FileSystem
-          $archive = [System.IO.Compression.ZipFile]::OpenRead($zip)
-          try {
-            $actual = @($archive.Entries | ForEach-Object { $_.FullName } | Sort-Object)
-            $wanted = @($expected | Sort-Object)
-            if (Compare-Object $actual $wanted) { throw "Helper ZIP does not contain exactly the four expected files." }
-          }
-          finally { $archive.Dispose() }
-          Get-FileHash -LiteralPath $zip -Algorithm SHA256 | Format-List
+
       - name: Upload helper ZIP
         uses: actions/upload-artifact@v4
         with:
