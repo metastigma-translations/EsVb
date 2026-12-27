@@ -8219,3 +8219,8 @@ User's Windows log: 43 existing FMV/Vulkan regression tests passed; the main C g
 Root cause confirmed from the pinned archives: legacy GPU section contains `if (setloc_lba == starts[i] - 1)`; current GPU section contains `if (setloc_lba == starts[i] || setloc_lba == starts[i] - 1)`. The old migration guard checked the old literal first and returned before distinguishing a current section. It also assumed all four changed semantic files were uniformly old.
 
 Repair on `feature/external-fmv-mp4`: compare each of the four changed files independently with exact `git apply --reverse --check` against the pinned legacy and current sections. Accept only an exclusive match. Replace only the subset proven legacy; leave exact-current files unchanged; reject unknown or ambiguous content. Added tests cover mixed-stack classification and selective replacement. These new tests have not yet been executed. The user's 43-test result applies to the preceding helper revision, not this repair. Current CMake configure, final Windows link, install, and runtime verification remain pending.
+
+
+### Follow-up — compatibility of the original full-layer patch helper
+
+The selective subset guard is now restricted to explicit hybrid `replace_paths` calls. Generic full-layer callers retain the original behavior of reversing/reapplying all non-excluded sections, including unchanged sections. Added a focused regression test for that behavior. The FMV patch test module now has 39 test cases; with the seven Vulkan FMV cases the expected combined suite is 46. This is a test inventory only; new tests and Windows configure remain pending.
