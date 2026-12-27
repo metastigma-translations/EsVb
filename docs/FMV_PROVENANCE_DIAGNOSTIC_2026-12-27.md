@@ -189,3 +189,59 @@ Do not simply tag the whole VLCBUF allocation: use only the words DMA0 will actu
 ### Evidence boundary
 
 The static original-code path, buffer names, allocations, ping-pong selection, transform stores, and DMA0 address/count derivation are confirmed. The next implementation step is to add a narrowly scoped post-transform provenance hook and a production-linked regression that covers STRRBUF tag → VLCBUF output tag → DMA0 take → MDEC published source. The live runtime trace has not yet been rerun with this correction. No runtime source was changed and no build was run.
+
+
+## Refined original EXE prebuffer path and Source-MDEC serial clue — 2026-12-27
+
+### Corrected STRRBUF prebuffer-copy path
+
+The first notes above used the wrong global when describing the prebuffer source. The correct values, checked against the original executable disassembly, are:
+
+- `0x80068498` is the optional prebuffer base pointer tested at EXE `0x80041B0C`. It is cleared during setup at `0x80041140`; a non-zero value selects the prebuffer-copy path.
+- `0x80068468` is **not** the prebuffer pointer. At `0x80041810–0x8004182C`, the game reads the 16-bit field at offset `+8` of the current queue/header record and stores that scalar at `0x80068468`; other logic compares/clears this value. Earlier references identifying `0x80068468` as a buffer base are superseded and incorrect.
+- In the payload copy branch (`0x80041B18–0x80041B58`), the game sets:
+  - destination `$a0 = [0x800684A4]` (the current STRRBUF payload slot);
+  - source `$a1 = [0x80068498] + [0x80068488]*0x800 + 0x20`;
+  - count `$a2 = 0x1F8` words = 504 words = 2016 bytes.
+  It calls `0x80041C8C`, a simple word-copy loop (`lw 0($a1)`, `sw 0($a0)`, increment both pointers by four, repeat count times).
+- The prebuffer slot stride is `0x800` bytes: the preceding call at `0x80041594` copies 8 words (32 bytes) from `base + slot*0x800` into the queue metadata/header destination; the payload copy begins at `+0x20` and is exactly 2016 bytes. Thus each source slot is a 2048-byte sector image split into a 32-byte header and 2016-byte payload.
+- If the optional prebuffer is active, provenance must survive the 504-word `0x80041C8C` copy from the prebuffer payload into STRRBUF. The normal direct-DMA path (when `0x80068498 == 0`) instead writes directly into STRRBUF through DMA3. The code review has not yet established who populates the optional prebuffer base or whether it was active in the user's run; this is a conditional additional break, not required to explain the later VLCBUF loss.
+
+### Why the observed zero serial is a separate high-value clue
+
+The code wiring is direct:
+
+- PR #6 changes the final argument to `gl_renderer_present()` from the old generic `mdec_get_decode_count()` to `mdec_get_color_decode_count()`.
+- `gl_renderer_present()` copies that argument directly into `FmvHdTimeline.decode_serial`.
+- At depth24 scanout, the PR builds `FmvHdCaptureSource.decode_serial` from the same `mdec_get_color_decode_count()` value. The GPU rejection trace's `source_serial` and `timeline_serial` therefore report this exact colour-decode counter.
+- The PR increments `g_mdec_color_decode_count` only inside the normal `execute_decode()` path in `runtime/src/mdec.c`.
+- When `PSX_MDEC_SOURCE_MODEL` activates the alternate source-MDEC backend, `mdec_init()` returns after source-profile initialisation, MDEC writes/DMA are routed to `source_mdec_write()`, and the patched `execute_decode()` is bypassed. The FMV wrapper also explicitly delegates `mdec_dma_write_word_with_source()` to untagged `mdec_dma_write_word()` and returns in this mode. This alternate path consequently does not provide the new provenance or increment the new colour-decode serial.
+
+Therefore `source_serial=0 timeline_serial=0` on an actual depth24 frame is a strong indicator that the alternate Source-MDEC path is active (or, less likely, that no normal colour decode has occurred yet). It is not standalone proof of the environment variable. The exact process-launch values of `PSX_MDEC_SOURCE_MODEL`, `PSX_CD_DMA_MODEL`, and `PSX_INPUT_ROUTE_FILE` still need to be recorded.
+
+### Complete set of provenance-preserving boundaries now identified
+
+For the standard MDEC path, a correct implementation needs to account for every actual copy/transform that lies on this path:
+
+1. Direct CD DMA3 → STRRBUF, already tagged by the current PR patch.
+2. Optional prebuffer payload → STRRBUF via `0x80041C8C` with count 504; copy source tags word-for-word if the prebuffer source is tagged.
+3. STRRBUF → selected VLCBUF0/VLCBUF1 via the guest VLC transformation `0x800703B4`; propagate each sector's single LBA/generation to the exact generated MDEC input-word span, after validating all relevant raw source words.
+4. Selected VLCBUF+4 → DMA0 → MDEC, which can then use the existing halfword tag aggregation unchanged.
+
+The 8-word (`0x20`-byte) prebuffer header copy at `0x80041594` is metadata, not the 2016-byte MDEC payload copy. Do not blanket-tag the whole 0x800-byte sector slot or the whole VLCBUF allocation.
+
+### Recommended next discrimination
+
+Before changing runtime code, capture the inherited environment from the same launch shell:
+
+```powershell
+"PSX_CD_DMA_MODEL=$env:PSX_CD_DMA_MODEL"
+"PSX_MDEC_SOURCE_MODEL=$env:PSX_MDEC_SOURCE_MODEL"
+"PSX_INPUT_ROUTE_FILE=$env:PSX_INPUT_ROUTE_FILE"
+```
+
+- If `PSX_MDEC_SOURCE_MODEL` is non-empty, the zero serial and discarded MDEC source tags have a direct explanation. Integrating provenance requires extending that backend, not merely marking VLCBUF memory.
+- If `PSX_CD_DMA_MODEL` is non-empty, its alternate channel-3 route also bypasses CD LBA tagging.
+- If both are empty, the standard path's proven missing handoffs are the optional prebuffer copy (only if `0x80068498` is active) and the VLC transform.
+
+No runtime source changes, builds, or tests were made during this inspection.
