@@ -381,3 +381,49 @@ The Windows compile harness now supplies stubs for the MDEC debug calls. No SetL
 ### Trace cost bound
 
 The full-RAM `psx_fmv_provenance_count_words()` scan is now sampled only on hook calls 1 and 2. Later bounded MDEC snapshots omit the global count (`pending_sampled=0`) to avoid repeated 2 MiB sidecar scans on the sector hot path. The count remains a pipeline-wide value, not a VLCBUF-only count.
+
+## Live SetLoc and terminal MDEC alignment findings — 2026-12-27
+
+The latest Windows runtime trace resolves two remaining false-rejection boundaries.
+
+### SetLoc identity
+
+The trace reports:
+
+```text
+timeline_lba=55409
+folder=.../55409
+expected_setloc=55408
+source_range=55409..69208
+```
+
+At the pinned PSXRecomp revision `b55dd44151ba76cc5c2d8ba8ee32cec34e527300`, `cdrom_get_stream_start_lba()` returns `s_setloc_lba` directly. The renderer passes that return value into the FMV timeline. Therefore the observed `timeline_lba=55409` is the guest's actual SetLoc target, not a separately adjusted source LBA. The earlier comment that this game always SetLocs one sector before the first A/V extent was too narrow for the live path.
+
+The built-in STELLA mapper now accepts both the exact stream start (`55409`, `69209`, `83009`) and the preceding-sector value (`55408`, `69208`, `83008`), normalizing either recognized value to the same built-in stream start. This is an exact three-value mapping, not a relaxed range check. The GPU regression uses the exact SetLoc values observed in the live game and retains explicit tests for the pre-roll values.
+
+The mismatch messages for `69209` and `83009` while the first stream is active are expected because those are different packs. The mismatch for `55409` was the actual first-stream rejection.
+
+### Complete MDEC frame with trailing FE00 alignment
+
+The live trace repeatedly reports:
+
+```text
+stop_reason=2 decode_pos=22720 decode_end=22720 macroblocks=247
+```
+
+The pinned MDEC enum defines `2` as `MDEC_STOP_CR`. In `decode_rle_block()`, a terminal `0xFE00` alignment word is consumed and treated as “not another block”. When this happens after the full 247 macroblocks of the 304x208 STELLA frame, the decoder has consumed the entire input but leaves the stop reason as CR rather than INPUT_END. The old provenance publisher accepted only INPUT_END and therefore discarded a fully decoded frame.
+
+The provenance publisher now accepts either:
+- normal INPUT_END with `decode_input_pos == decode_input_end`; or
+- terminal CR with the same full-input condition and exactly 247 decoded macroblocks.
+
+All source-tag validity, monotonic-LBA, generation, and exact-consumed-halfword checks remain in place. Partial frames and CR stops before the end of input remain rejected.
+
+A production MDEC regression feeds 1,482 data words representing six RLE blocks for each of 247 macroblocks, followed by one `0xFE00FE00` alignment word. It asserts that the decoder reports 247 macroblocks, consumes the full input with stop reason 2, and still publishes the valid source range.
+
+### Implementation and verification boundary
+
+Commit `afbdcb1a3eb09070a0ee14bdd13cd00c90005caa` updates `patches/upstream/psxrecomp-external-fmv.patch` with both corrections, direct-SetLoc regression cases, and the terminal-alignment MDEC regression.
+
+**Not yet verified:** the updated patch has not yet been applied by CI to a fresh pinned submodule checkout, rebuilt into a Windows `EsVb.exe`, or tested in a new live game session. The next live trace must show the `55409` pack passing the SetLoc filter, repeated `source_valid=1` MDEC publications for 247-macroblock frames, and finally a GPU line selecting an external MP4 frame. Keep the existing source-LBA, generation, serial, and frame-range gates fail-closed.
+
