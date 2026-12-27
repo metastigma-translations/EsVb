@@ -2,6 +2,16 @@
 
 > **Build requirement:** this no-index layout is implemented on PR #6 but is not in the older `EsVb-Windows-x64-FMV-INDEX-CAPTURE-DIRECT-GAME.zip`. That EXE predates the indexless mapper and still requires `index.bin`. Rebuild the full EsVb product from the current feature branch before using the layout below.
 
+## Confirmed SetLoc pre-roll failure found in the 2026-12-26 runtime trace
+
+The supplied OpenGL trace showed that Windows Media Foundation successfully opened both external videos as `640x480 RGB32`, and the packs were registered. They were then rejected during frame lookup because the game's timeline reported `SetLoc=55408`, while the first actual A/V sector is `55409` (range `55409..69208`). The second stream has the same one-sector pre-roll pattern: SetLoc `69208`, first A/V sector `69209`.
+
+This is a CD stream-start identity mismatch, not a missing MP4, a bad `index.bin`, or a Vulkan-only problem. The attached run explicitly selected OpenGL. The corrected mapper normalizes both the exact first A/V sector and its one-sector-earlier game SetLoc to the same built-in stream identity. The production-linked `gpu_fmv_hd_test` now drives the full `gpu_fmv_hd_lookup()` path with both the captured MDEC source tag and presentation timeline set to `55408`, and requires frame zero from the `55409/movie.mp4` pack.
+
+A trace from the corrected runtime should no longer emit the old `GPU SetLoc range reject ... timeline_lba=55408 range=55409..69208` message. If selection still fails, the new diagnostics identify the remaining MDEC provenance gate (source validity, SetLoc identity, stream generation, MDEC colour-decode serial, or source-sector interval). Do not regenerate indexes to work around this particular mismatch.
+
+The same trace reported `AAC unavailable/short/unsupported` for the two loaded movies. That path intentionally falls back to original XA audio; it does not prevent the external video from being presented. The missing AAC replacements therefore need a separate audio-format/duration check after video selection is working.
+
 ## Connect the three original cutscenes without index files
 
 For the three original STELLA.XA cutscenes, the runtime has a built-in source map derived from the original disc. It uses the actual CD → DMA → MDEC source LBA to select the corresponding frame in the replacement MP4.
