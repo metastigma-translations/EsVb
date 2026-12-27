@@ -113,8 +113,8 @@ STREAMED_RUNTIME_BUILD = '''    progress.log(" ".join(cmd))
 STREAMING_RUNNER = '''def _run_streamed_process(
     command: list[str],
     *,
-    cwd: Path | None = None,
     progress: ProgressReporter,
+    cwd: Path | None = None,
 ) -> tuple[int, list[str]]:
     """Run a CMake/Ninja command and forward each output line immediately."""
     output_lines: list[str] = []
