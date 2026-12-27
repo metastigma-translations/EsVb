@@ -720,7 +720,7 @@ diff --git a/runtime/src/gpu_fmv_hd.c b/runtime/src/gpu_fmv_hd.c
  static unsigned distance(const uint8_t *a, const uint8_t *b, size_t n) {
      unsigned d = 0;
      for (size_t i = 0; i < n; ++i) d += (unsigned)abs((int)a[i] - (int)b[i]);
-@@ -392,5 +417,64 @@ int gpu_fmv_hd_lookup(const uint32_t *bgra, int src_w, int src_h, int content_w,
+@@ -392,5 +417,68 @@ int gpu_fmv_hd_lookup(const uint32_t *bgra, int src_w, int src_h, int content_w,
              Movie *mv = &s_movies[m];
 -            if (mv->bound_stream &&
 -                (timeline.stream_lba < mv->h.stream_lba_lo ||
@@ -955,7 +955,7 @@ diff --git a/runtime/tests/test_gpu_fmv_hd.cpp b/runtime/tests/test_gpu_fmv_hd.c
      const auto root=fs::temp_directory_path()/fs::path("psx-fmv-safety-"+
          std::to_string(std::chrono::steady_clock::now().time_since_epoch().count()));
      fs::create_directories(root/"movie/frames");
-@@ -145,8 +169,468 @@
+@@ -145,8 +169,470 @@
      check(lookup() && output.rgba[0]==0,"CD seek generation restarts the same movie frame");
      gpu_fmv_hd_reset_tracking();
      check(lookup() && output.rgba[0]==0,"movie end/skip clears held frame identity");
