@@ -8180,3 +8180,33 @@ The no-index frame/LBA mapping and the Media Foundation provider compile/link pa
 The user's local diagnostic output proved that the PSXRecomp submodule is pinned correctly and that patch archives have valid current hashes, but the working tree is layered with the previous external-FMV patch revision. The current patch reverse-check fails exactly four files because that previous revision predates direct SetLoc acceptance and terminal FE00 MDEC completion. The overlay non-overlapping reverse-check passes; the CoSim helper hook and XA test target are present. This is a version-migration defect in the repeat-configure applicator, not evidence of arbitrary file corruption or a CMake/Ninja compile failure.
 
 The feature branch now includes an exact-hash legacy patch archive and guarded migration logic. It only upgrades when the old patch reverse-checks exactly, the changed-section set equals the four reviewed files, the stale source signatures match, the runtime/controller/helper markers are present, and the new patch dry-run succeeds after reversal. runtime/src/main.cpp is excluded from migration. Any failed apply/post-check restores the known previous layer. CI is the acceptance gate; do not ask the user to clear the submodule or build cache.
+
+
+## 2026-12-27 — FMV legacy migration narrowed to changed hunks
+
+The user's repeated configure log proved that Overlay was now recognized, but
+the FMV patcher still fell through to the generic dirty-target refusal. The
+migration code was inspected rather than treating the dirty paths as an
+instruction to overwrite them.
+
+The old/current FMV patches have the same 31 file paths and exactly four
+different file sections. Three FMV targets are also changed by the pinned
+Overlay patch: `runtime/src/memory.c`,
+`runtime/src/overlay_loader.c`, and
+`runtime/tests/test_psx_ram_runtime_map.c`. Those files carry a composite
+Overlay + FMV state and should not be reversed/reapplied as a whole during a
+four-section FMV update.
+
+The latest feature-branch patch verifies the exact Overlay patch plus all
+nonblank FMV additions in those three files; reverse-checks the 23 unchanged
+non-overlapping FMV sections; and replaces only the four changed semantic
+sections. The later Controller/Vulkan `main.cpp` layer is preserved. The
+patcher also reports the precise failed migration gate if the stack cannot be
+verified. Tests were added for the shared-file set, preservation of the
+composite file, and selective patch replacement; the workflow contains an
+end-to-end migration scenario against the pinned PSXRecomp submodule.
+
+**Validation boundary:** source and regression tests are committed; no
+GitHub Actions result for the latest feature head and no new local Windows
+configure result have been observed yet. Do not declare the build fixed until
+the migration test and the user's configure complete successfully.
