@@ -7,12 +7,16 @@ on:
       - CMakeLists.txt
       - cmake/ApplyOverlayValidationPatch.cmake
       - cmake/ApplyExternalFMVPatch.cmake
+      - cmake/ApplyExternalFMVVulkanPatch.cmake
       - tools/port/apply_overlay_validation_patch.py
       - tools/port/apply_external_fmv_patch.py
+      - tools/port/apply_external_fmv_vulkan_patch.py
       - tools/port/tests/test_apply_overlay_validation_patch.py
       - tools/port/tests/test_apply_external_fmv_patch.py
+      - tools/port/tests/test_apply_external_fmv_vulkan_patch.py
       - patches/upstream/psxrecomp-overlay-validation-fix.patch.gz.b64
       - patches/upstream/psxrecomp-external-fmv.patch
+      - patches/upstream/psxrecomp-external-fmv-vulkan.patch
       - runtime/external_fmv_media_foundation.cpp
   pull_request:
     paths:
@@ -20,12 +24,16 @@ on:
       - CMakeLists.txt
       - cmake/ApplyOverlayValidationPatch.cmake
       - cmake/ApplyExternalFMVPatch.cmake
+      - cmake/ApplyExternalFMVVulkanPatch.cmake
       - tools/port/apply_overlay_validation_patch.py
       - tools/port/apply_external_fmv_patch.py
+      - tools/port/apply_external_fmv_vulkan_patch.py
       - tools/port/tests/test_apply_overlay_validation_patch.py
       - tools/port/tests/test_apply_external_fmv_patch.py
+      - tools/port/tests/test_apply_external_fmv_vulkan_patch.py
       - patches/upstream/psxrecomp-overlay-validation-fix.patch.gz.b64
       - patches/upstream/psxrecomp-external-fmv.patch
+      - patches/upstream/psxrecomp-external-fmv-vulkan.patch
       - runtime/external_fmv_media_foundation.cpp
   workflow_dispatch:
 permissions:
@@ -48,6 +56,7 @@ jobs:
         run: |
           python -m unittest tools.port.tests.test_apply_overlay_validation_patch -v
           python -m unittest tools.port.tests.test_apply_external_fmv_patch -v
+          python -m unittest tools.port.tests.test_apply_external_fmv_vulkan_patch -v
       - name: Confirm the pinned PSXRecomp submodule revision
         shell: bash
         run: |
@@ -68,10 +77,15 @@ jobs:
           # Reproduce the complete EsVb root CMake patch order: controller
           # diagnostics layer the same main.cpp after the external-FMV patch.
           cmake -DPSXRECOMP_ROOT="$GITHUB_WORKSPACE/psxrecomp" -P cmake/ApplyControllerInputPatch.cmake
-          # Re-run all three layers exactly as a second local configure does.
+          # Apply the Vulkan FMV presenter after both layers that edit main.cpp.
+          cmake -DPSXRECOMP_ROOT="$GITHUB_WORKSPACE/psxrecomp" -P cmake/ApplyExternalFMVVulkanPatch.cmake
+          python tools/port/apply_external_fmv_vulkan_patch.py --framework psxrecomp
+          # Re-run the complete stack exactly as a second local configure does.
           python tools/port/apply_overlay_validation_patch.py --target psxrecomp
           python tools/port/apply_external_fmv_patch.py --framework psxrecomp
           cmake -DPSXRECOMP_ROOT="$GITHUB_WORKSPACE/psxrecomp" -P cmake/ApplyControllerInputPatch.cmake
+          cmake -DPSXRECOMP_ROOT="$GITHUB_WORKSPACE/psxrecomp" -P cmake/ApplyExternalFMVVulkanPatch.cmake
+          python tools/port/apply_external_fmv_vulkan_patch.py --framework psxrecomp
           git -C psxrecomp diff --check
           git -C psxrecomp diff --stat
       - name: Download exact pinned libwebp source archive
@@ -98,7 +112,8 @@ jobs:
             libxi-dev libxinerama-dev libxss-dev libxkbcommon-dev \
             libwayland-dev libdecor-0-dev libasound2-dev libpulse-dev \
             libudev-dev libdbus-1-dev libdrm-dev libgbm-dev libxtst-dev \
-            libssl-dev libcurl4-openssl-dev libarchive-dev libbz2-dev liblzma-dev
+            libssl-dev libcurl4-openssl-dev libarchive-dev libbz2-dev liblzma-dev \
+            libvulkan-dev glslc
       - name: Configure complete pinned runtime
         shell: bash
         run: |
@@ -126,6 +141,15 @@ jobs:
         run: |
           set -euxo pipefail
           cmake --build psxrecomp/build-overlay-validation --parallel 2 --target psx-runtime
+      - name: Configure and compile the actual Vulkan renderer
+        shell: bash
+        run: |
+          set -euxo pipefail
+          cmake -S psxrecomp/runtime -B psxrecomp/build-overlay-validation-vulkan -G Ninja \
+            -DCMAKE_BUILD_TYPE=Debug -DBUILD_TESTING=OFF -DPSX_OPENXR=OFF \
+            -DPSX_ENABLE_VULKAN=ON -DPSX_PGXP_VARIANT=OFF \
+            -DPSX_DEBUG_TOOLS=OFF -DPSX_RECOMP_UI=OFF
+          cmake --build psxrecomp/build-overlay-validation-vulkan --parallel 2 --target psx-runtime
       - name: Upload CMake configuration and test logs
         if: always()
         uses: actions/upload-artifact@v4
