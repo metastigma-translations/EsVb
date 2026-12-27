@@ -42,7 +42,7 @@ class WindowsBuildBootstrapTests(unittest.TestCase):
 
     def test_patch_regressions_run_after_portable_cmake_activation(self):
         source = HELPER.read_text(encoding="utf-8-sig")
-        entrypoint = source[source.rfind("\\ntry {\\n"):]
+        entrypoint = source[source.rfind(chr(10) + "try {" + chr(10)):]
         self.assertTrue(entrypoint, "PowerShell helper entrypoint was not found")
         toolchain_call = entrypoint.index("    Ensure-PortableToolchain")
         regression_call = entrypoint.index("    Test-FmvRuntimePatches")
