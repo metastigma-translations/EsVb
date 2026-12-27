@@ -115,3 +115,12 @@ The recovery build therefore:
 The four-file replacement ZIP keeps both BAT files and `extract_iso_file.py` unchanged. The CUE and BIN tracks remain beside the BAT files and are not rewritten. This recovery configuration deliberately disables Vulkan; re-enabling it requires a separate fix for window fallback and a real SDL/window/GPU test.
 
 **Verification boundary:** the helper and ZIP were statically inspected and the ZIP was checked to contain exactly the four root files. PowerShell was not executed under Windows in the authoring environment, and no full SDL/window/gameplay test has been claimed. The helper's `--help --headless` test is a loader check only.
+
+
+## 2026-12-27 — Duplicate [video] table repair
+
+The next launch trace reached `main()` and then failed while parsing the package `game.toml`: TOML reported `[video]` defined twice (lines 28 and 41). This is a configuration-format failure before SDL/window initialization, not a graphics-driver or Vulkan-loader failure.
+
+The helper now merges every repeated top-level `[video]` table into the first one, preserving video keys (the last occurrence wins), forces `offer_vulkan = false` for the OpenGL recovery profile, and validates the resulting file with Python 3.11+ `tomllib` **before** copying the newly built EXE into GAME. The existing config is backed up before normalization. If TOML validation fails, installation stops before replacing the portable EXE.
+
+The four-file replacement package keeps the two BAT files and `extract_iso_file.py` unchanged.
