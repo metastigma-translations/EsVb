@@ -531,13 +531,14 @@ def _replace_patch_layer(
     if replace_paths is not None:
         # Hybrid migration replaces only files proved to still carry the old section.
         selected_paths = set(replace_paths)
+        if not selected_paths.issubset(changed):
+            return False
     elif expected_changed_paths is not None:
         # Default migration replaces every reviewed changed section.
         selected_paths = set(expected_changed_paths)
     else:
+        # Preserve the original full-layer behavior for non-hybrid callers.
         selected_paths = set(previous_sections) - excluded
-    if not selected_paths.issubset(changed):
-        return False
     if not selected_paths.issubset(set(previous_sections) - excluded):
         return False
     previous_subset = _patch_subset(previous_patch_text, selected_paths)
