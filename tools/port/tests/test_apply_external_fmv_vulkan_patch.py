@@ -117,6 +117,8 @@ class ExternalFmvVulkanPatchTests(unittest.TestCase):
 
     def test_patch_applies_to_pinned_runtime_after_fmv_and_controller_layers(self):
         framework = ROOT / "psxrecomp"
+        if not framework.is_dir():
+            self.skipTest("recursive PSXRecomp submodule is not present in this lightweight checkout")
         pin = MODULE.EXPECTED_FRAMEWORK_REVISION
         revision = subprocess.run(
             ["git", "-C", str(framework), "rev-parse", "HEAD"],
