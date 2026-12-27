@@ -724,6 +724,98 @@ class ExternalFmvPatchTests(unittest.TestCase):
             run.call_args.kwargs["timeout"], MODULE.GIT_APPLY_TIMEOUT_SECONDS
         )
 
+    def test_patch_section_hunk_classifier_prefers_exact_complete_file_revision(self):
+        path = "runtime/src/gpu.c"
+        old_patch = (
+            f"diff --git a/{path} b/{path}\\n"
+            f"--- a/{path}\\n+++ b/{path}\\n"
+            "@@ -1,3 +1,5 @@\\n"
+            " int before = 0;\\n"
+            "-int first = 0;\\n"
+            "+int first = 1;\\n"
+            "+int old_helper_a = 0;\\n"
+            "+int old_helper_b = 0;\\n"
+            " int gap1 = 0;\\n"
+            "@@ -6,3 +8,3 @@\\n"
+            " int gap4 = 0;\\n"
+            "-int second = 0;\\n"
+            "+int second = 1;\\n"
+            " int after = 0;\\n"
+        )
+        current_patch = (
+            f"diff --git a/{path} b/{path}\\n"
+            f"--- a/{path}\\n+++ b/{path}\\n"
+            "@@ -1,3 +1,5 @@\\n"
+            " int before = 0;\\n"
+            "-int first = 0;\\n"
+            "+int first = 2;\\n"
+            "+int current_helper_a = 0;\\n"
+            "+int current_helper_b = 0;\\n"
+            " int gap1 = 0;\\n"
+            "@@ -6,3 +8,3 @@\\n"
+            " int gap4 = 0;\\n"
+            "-int second = 0;\\n"
+            "+int second = 2;\\n"
+            " int after = 0;\\n"
+        )
+        with tempfile.TemporaryDirectory() as temporary:
+            repo = Path(temporary)
+            source = repo / "runtime/src"
+            source.mkdir(parents=True)
+            gpu = source / "gpu.c"
+            gpu.write_text(
+                "int before = 0;\\n"
+                "int first = 0;\\n"
+                "int gap1 = 0;\\n"
+                "int gap2 = 0;\\n"
+                "int gap3 = 0;\\n"
+                "int gap4 = 0;\\n"
+                "int second = 0;\\n"
+                "int after = 0;\\n",
+                encoding="utf-8",
+            )
+            subprocess.run(["git", "-C", str(repo), "init", "-q"], check=True)
+            subprocess.run(["git", "-C", str(repo), "config", "user.name", "EsVb tests"], check=True)
+            subprocess.run(["git", "-C", str(repo), "config", "user.email", "test@example.invalid"], check=True)
+            subprocess.run(["git", "-C", str(repo), "add", "."], check=True)
+            subprocess.run(["git", "-C", str(repo), "commit", "-qm", "base"], check=True)
+            subprocess.run(
+                ["git", "-C", str(repo), "apply", "-"],
+                input=old_patch, text=True, check=True,
+            )
+
+            with mock.patch.object(
+                MODULE, "_git_apply_patch", wraps=MODULE._git_apply_patch
+            ) as apply_patch:
+                self.assertEqual(
+                    MODULE._classify_patch_section_hunks(
+                        repo, old_patch, current_patch, path
+                    ),
+                    ({0, 1}, set()),
+                )
+                # The complete two-hunk section is checked as a unit. The
+                # later hunk is not independently probed at a stale offset.
+                self.assertEqual(apply_patch.call_count, 2)
+                self.assertTrue(all(
+                    call.args[1].count("@@ ") == 2
+                    for call in apply_patch.call_args_list
+                ))
+
+            self.assertTrue(MODULE._replace_patch_hunk_layer(
+                repo, old_patch, current_patch, {path: {0, 1}}
+            ))
+            current_section = MODULE._patch_subset(current_patch, {path})
+            self.assertEqual(
+                MODULE._git_apply_patch(
+                    repo, current_section, reverse=True, check=True
+                ).returncode,
+                0,
+            )
+            updated = gpu.read_text(encoding="utf-8")
+            self.assertIn("int first = 2;\\n", updated)
+            self.assertIn("int second = 2;\\n", updated)
+            self.assertIn("int current_helper_a = 0;\\n", updated)
+
     def test_patch_section_hunk_classifier_skips_unchanged_context_and_rolls_back(self):
         path = "runtime/src/gpu.c"
         old_patch = (

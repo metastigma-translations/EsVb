@@ -46,6 +46,11 @@ jobs:
         uses: actions/setup-python@v5
         with:
           python-version: '3.11'
+      - name: Test external-FMV patch migration helpers
+        shell: pwsh
+        run: |
+          python -m unittest tools.port.tests.test_apply_external_fmv_patch
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
       - name: Apply the exact external-FMV runtime patch
         shell: pwsh
         run: |

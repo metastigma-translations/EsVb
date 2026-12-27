@@ -573,6 +573,29 @@ def _classify_patch_section_hunks(
     if not previous_hunks or len(previous_hunks) != len(current_hunks):
         return None
 
+    # Prefer checking a complete file section before checking individual hunks.
+    # Git tracks offsets across hunks when they are applied together; probing a
+    # later hunk alone can fail when an earlier hunk changes the line count.
+    changed_hunks = {
+        index
+        for index, (previous_hunk, current_hunk) in enumerate(
+            zip(previous_hunks, current_hunks)
+        )
+        if "\\n".join(previous_hunk.splitlines()[1:])
+        != "\\n".join(current_hunk.splitlines()[1:])
+    }
+    if changed_hunks:
+        previous_section_match = _git_apply_patch(
+            framework, previous_section, reverse=True, check=True
+        ).returncode == 0
+        current_section_match = _git_apply_patch(
+            framework, current_section, reverse=True, check=True
+        ).returncode == 0
+        if previous_section_match != current_section_match:
+            if previous_section_match:
+                return changed_hunks, set()
+            return set(), changed_hunks
+
     legacy_hunks: set[int] = set()
     current_hunks_found: set[int] = set()
     for index, (previous_hunk, current_hunk) in enumerate(
