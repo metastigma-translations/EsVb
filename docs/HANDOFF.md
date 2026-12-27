@@ -1,3 +1,18 @@
+# Active handoff — 2026-12-27: alternate source-DMA provenance bypass identified
+
+Current work remains on `feature/external-fmv-mp4`, draft PR #6. Preserve `main` and the accepted Resource0 `64_POOLFIX` baseline. Do not run a full Windows product rebuild during diagnosis.
+
+- New source review found two conditional routes that bypass FMV provenance:
+  - If `PSX_CD_DMA_MODEL=octoshock-2.2.2`, the pinned `dma_source_bus.inc` owns CD DMA3 and calls `cdrom_dma_read_padded()` + `psx_write_word()` without `cdrom_dma_read_with_source()` or `psx_fmv_provenance_mark_cdrom_word()`. The normal tagged DMA3 branch is explicitly guarded by `!cd_source_model`.
+  - If `PSX_MDEC_SOURCE_MODEL` is non-empty, the source-MDEC model owns DMA0 and `dsm_device_word()` feeds `mdec_dma_write_word(psx_read_word(ra))`. The external-FMV `mdec_dma_write_word_with_source()` also deliberately falls back to untagged `mdec_dma_write_word()` in source-MDEC mode.
+- Both modes are opt-in environment variables. EsVb's FMV BATs do not set or clear them, so they inherit any values in the launching PowerShell/CMD process.
+- The current GPU trace and uploaded build transcript do not report either variable. It is **not yet confirmed** that one of these modes was active in the failing run. If both are empty, this conditional bypass is excluded and diagnosis must continue on the ordinary path.
+- Detailed code evidence and the exact environment check are saved in [FMV_PROVENANCE_DIAGNOSTIC_2026-12-27.md](FMV_PROVENANCE_DIAGNOSTIC_2026-12-27.md), latest diagnostic-doc commit `3f1d9eaef69a9383a9ed74dc0aa8dc8f8eb2201f`.
+- **Next:** obtain the three inherited launch values (`PSX_CD_DMA_MODEL`, `PSX_MDEC_SOURCE_MODEL`, `PSX_INPUT_ROUTE_FILE`) for the exact failing launch. Do not globally clear them as an unverified workaround. If both model variables are empty, continue with boundary diagnostics in the normal DMA path.
+- Keep the prior conclusion: SetLoc identity/generation match; the actual current failing source range is untrusted. Keep AAC short-read and missing 83009 MP4 as separate issues.
+
+---
+
 # Active handoff — 2026-12-27: localize external-FMV provenance loss
 
 Current work remains on `feature/external-fmv-mp4`, draft PR #6. Do not modify `main` or the accepted Resource0 `64_POOLFIX` baseline. **Do not run a full Windows product rebuild during this diagnostic step.**
