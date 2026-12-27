@@ -651,11 +651,29 @@ function Ensure-PortableToolchain {
     if (-not (Test-Path -LiteralPath $cli -PathType Leaf)) { Fail "Streaming PSXRecomp CLI missing: $cli" }
     Write-Step 'Download/resolve cmake-clang-v1 toolchain into the source checkout'
     Invoke-Python @($cli,'ensure-toolchain','--project-root',$script:SourceRoot) 'Toolchain download/resolve'
-    $toolchainBin = Join-Path $script:SourceRoot 'toolchain\latest\bin'
-    $cmakeExe = Join-Path $toolchainBin 'cmake.exe'
-    if (-not (Test-Path -LiteralPath $cmakeExe -PathType Leaf)) {
-        Fail "Portable CMake was not found after ensure-toolchain: $cmakeExe"
+    $toolchainStamp = Join-Path $script:SourceRoot 'toolchain\.psxrecomp-bin'
+    $toolchainBin = ''
+    if (Test-Path -LiteralPath $toolchainStamp -PathType Leaf) {
+        $toolchainBin = [IO.File]::ReadAllText($toolchainStamp).Trim()
     }
+    $cmakeExe = if ($toolchainBin) { Join-Path $toolchainBin 'cmake.exe' } else { '' }
+
+    # Older/project-local layouts may still expose toolchain/latest directly.
+    if (-not $cmakeExe -or -not (Test-Path -LiteralPath $cmakeExe -PathType Leaf)) {
+        $toolchainBin = Join-Path $script:SourceRoot 'toolchain\latest\bin'
+        $cmakeExe = Join-Path $toolchainBin 'cmake.exe'
+    }
+    if (-not (Test-Path -LiteralPath $cmakeExe -PathType Leaf)) {
+        $cmakeCommand = Get-Command cmake.exe -ErrorAction SilentlyContinue
+        if ($cmakeCommand) {
+            $cmakeExe = $cmakeCommand.Source
+            $toolchainBin = Split-Path -Parent $cmakeExe
+        }
+    }
+    if (-not $toolchainBin -or -not (Test-Path -LiteralPath $cmakeExe -PathType Leaf)) {
+        Fail "Portable CMake was not found after ensure-toolchain (project stamp: $toolchainStamp; expected cmake.exe under the resolved toolchain bin)."
+    }
+
     # Process-local only: expose CMake, clang and their companion tools to
     # regression tests and later build steps without editing the user's PATH.
     $env:Path = $toolchainBin + ';' + $env:Path
