@@ -512,20 +512,20 @@ class ExternalFmvPatchTests(unittest.TestCase):
 
     def test_verified_previous_patch_layer_upgrades_without_touching_excluded_main(self):
         old_patch = (
-            "diff --git a/runtime/value.c b/runtime/value.c\\n"
-            "--- a/runtime/value.c\\n+++ b/runtime/value.c\\n"
-            "@@ -1 +1 @@\\n-int value = 1;\\n+int value = 2;\\n"
-            "diff --git a/runtime/src/main.cpp b/runtime/src/main.cpp\\n"
-            "--- a/runtime/src/main.cpp\\n+++ b/runtime/src/main.cpp\\n"
-            "@@ -1 +1 @@\\n-int main_value = 1;\\n+int main_value = 2;\\n"
+            "diff --git a/runtime/value.c b/runtime/value.c\n"
+            "--- a/runtime/value.c\n+++ b/runtime/value.c\n"
+            "@@ -1 +1 @@\n-int value = 1;\n+int value = 2;\n"
+            "diff --git a/runtime/src/main.cpp b/runtime/src/main.cpp\n"
+            "--- a/runtime/src/main.cpp\n+++ b/runtime/src/main.cpp\n"
+            "@@ -1 +1 @@\n-int main_value = 1;\n+int main_value = 2;\n"
         )
         new_patch = (
-            "diff --git a/runtime/value.c b/runtime/value.c\\n"
-            "--- a/runtime/value.c\\n+++ b/runtime/value.c\\n"
-            "@@ -1 +1 @@\\n-int value = 1;\\n+int value = 3;\\n"
-            "diff --git a/runtime/src/main.cpp b/runtime/src/main.cpp\\n"
-            "--- a/runtime/src/main.cpp\\n+++ b/runtime/src/main.cpp\\n"
-            "@@ -1 +1 @@\\n-int main_value = 1;\\n+int main_value = 2;\\n"
+            "diff --git a/runtime/value.c b/runtime/value.c\n"
+            "--- a/runtime/value.c\n+++ b/runtime/value.c\n"
+            "@@ -1 +1 @@\n-int value = 1;\n+int value = 3;\n"
+            "diff --git a/runtime/src/main.cpp b/runtime/src/main.cpp\n"
+            "--- a/runtime/src/main.cpp\n+++ b/runtime/src/main.cpp\n"
+            "@@ -1 +1 @@\n-int main_value = 1;\n+int main_value = 2;\n"
         )
         with tempfile.TemporaryDirectory() as temporary:
             repo = Path(temporary)
@@ -533,8 +533,8 @@ class ExternalFmvPatchTests(unittest.TestCase):
             subprocess.run(["git", "-C", str(repo), "config", "user.name", "EsVb tests"], check=True)
             subprocess.run(["git", "-C", str(repo), "config", "user.email", "test@example.invalid"], check=True)
             (repo / "runtime/src").mkdir(parents=True)
-            (repo / "runtime/value.c").write_text("int value = 1;\\n", encoding="utf-8")
-            (repo / "runtime/src/main.cpp").write_text("int main_value = 1;\\n", encoding="utf-8")
+            (repo / "runtime/value.c").write_text("int value = 1;\n", encoding="utf-8")
+            (repo / "runtime/src/main.cpp").write_text("int main_value = 1;\n", encoding="utf-8")
             subprocess.run(["git", "-C", str(repo), "add", "."], check=True)
             subprocess.run(["git", "-C", str(repo), "commit", "-qm", "base"], check=True)
             subprocess.run(
@@ -545,8 +545,8 @@ class ExternalFmvPatchTests(unittest.TestCase):
                 repo, old_patch, new_patch, excluded_paths={"runtime/src/main.cpp"},
                 expected_changed_paths={"runtime/value.c"},
             ))
-            self.assertEqual((repo / "runtime/value.c").read_text(encoding="utf-8"), "int value = 3;\\n")
-            self.assertEqual((repo / "runtime/src/main.cpp").read_text(encoding="utf-8"), "int main_value = 2;\\n")
+            self.assertEqual((repo / "runtime/value.c").read_text(encoding="utf-8"), "int value = 3;\n")
+            self.assertEqual((repo / "runtime/src/main.cpp").read_text(encoding="utf-8"), "int main_value = 2;\n")
             current_without_main = new_patch.split("diff --git a/runtime/src/main.cpp",1)[0]
             self.assertEqual(
                 subprocess.run(
@@ -559,14 +559,14 @@ class ExternalFmvPatchTests(unittest.TestCase):
 
     def test_previous_patch_upgrade_refuses_a_modified_hunk_without_writing(self):
         old_patch = (
-            "diff --git a/runtime/value.c b/runtime/value.c\\n"
-            "--- a/runtime/value.c\\n+++ b/runtime/value.c\\n"
-            "@@ -1 +1 @@\\n-int value = 1;\\n+int value = 2;\\n"
+            "diff --git a/runtime/value.c b/runtime/value.c\n"
+            "--- a/runtime/value.c\n+++ b/runtime/value.c\n"
+            "@@ -1 +1 @@\n-int value = 1;\n+int value = 2;\n"
         )
         new_patch = (
-            "diff --git a/runtime/value.c b/runtime/value.c\\n"
-            "--- a/runtime/value.c\\n+++ b/runtime/value.c\\n"
-            "@@ -1 +1 @@\\n-int value = 1;\\n+int value = 3;\\n"
+            "diff --git a/runtime/value.c b/runtime/value.c\n"
+            "--- a/runtime/value.c\n+++ b/runtime/value.c\n"
+            "@@ -1 +1 @@\n-int value = 1;\n+int value = 3;\n"
         )
         with tempfile.TemporaryDirectory() as temporary:
             repo = Path(temporary)
@@ -574,13 +574,13 @@ class ExternalFmvPatchTests(unittest.TestCase):
             subprocess.run(["git", "-C", str(repo), "config", "user.name", "EsVb tests"], check=True)
             subprocess.run(["git", "-C", str(repo), "config", "user.email", "test@example.invalid"], check=True)
             (repo / "runtime").mkdir()
-            (repo / "runtime/value.c").write_text("int value = 1;\\n", encoding="utf-8")
+            (repo / "runtime/value.c").write_text("int value = 1;\n", encoding="utf-8")
             subprocess.run(["git", "-C", str(repo), "add", "."], check=True)
             subprocess.run(["git", "-C", str(repo), "commit", "-qm", "base"], check=True)
             subprocess.run(["git", "-C", str(repo), "apply", "-"], input=old_patch, text=True, check=True)
-            (repo / "runtime/value.c").write_text("int value = 99;\\n", encoding="utf-8")
+            (repo / "runtime/value.c").write_text("int value = 99;\n", encoding="utf-8")
             self.assertFalse(MODULE._replace_patch_layer(repo, old_patch, new_patch))
-            self.assertEqual((repo / "runtime/value.c").read_text(encoding="utf-8"), "int value = 99;\\n")
+            self.assertEqual((repo / "runtime/value.c").read_text(encoding="utf-8"), "int value = 99;\n")
 
 
 
