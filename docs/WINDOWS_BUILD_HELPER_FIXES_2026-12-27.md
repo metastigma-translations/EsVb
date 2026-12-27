@@ -97,3 +97,21 @@ does not claim a full Windows product build or real Vulkan-driver gameplay test.
 - This smoke test verifies Windows loader/startup and CLI dispatch, not
   successful graphics-device creation or full gameplay. Those remain runtime
   validation steps.
+
+
+## 2026-12-27 — Vulkan startup regression recovery
+
+The first Vulkan-enabled portable build was not accepted as a working product. The log showed a successful link, but the prior `--help --headless` check returned before SDL initialization and therefore did not test a window or renderer.
+
+Source inspection of the pinned runtime found an unsafe fallback: selecting renderer value 2 creates the SDL window with `SDL_WINDOW_VULKAN`; if `vk_renderer_init_context` fails, the code switches the GPU facade to software but leaves that Vulkan window flag in place, after which the normal SDL renderer path attempts to create a non-Vulkan renderer on that window. This does not establish that every failed launch has this cause, but it is a confirmed defect in the fallback path.
+
+The recovery build therefore:
+
+- configures `PSX_ENABLE_VULKAN=OFF` and writes `offer_vulkan = false` to the portable `game.toml`;
+- relies on the pinned runtime's compile-time guard to convert a saved Vulkan renderer selection to OpenGL before SDL window creation;
+- parses the actual PE import tables in PowerShell, stages the transitive non-system AMD64 DLL closure, and fails before replacing the installed EXE when an import cannot be resolved;
+- runs the CLI loader test with PATH restricted to the portable folder and Windows system directories, so SDK/toolchain DLLs cannot mask a missing package dependency.
+
+The four-file replacement ZIP keeps both BAT files and `extract_iso_file.py` unchanged. The CUE and BIN tracks remain beside the BAT files and are not rewritten. This recovery configuration deliberately disables Vulkan; re-enabling it requires a separate fix for window fallback and a real SDL/window/GPU test.
+
+**Verification boundary:** the helper and ZIP were statically inspected and the ZIP was checked to contain exactly the four root files. PowerShell was not executed under Windows in the authoring environment, and no full SDL/window/gameplay test has been claimed. The helper's `--help --headless` test is a loader check only.
