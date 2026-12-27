@@ -1,4 +1,7 @@
 from pathlib import Path
+import subprocess
+import sys
+import tempfile
 import unittest
 
 
@@ -6,9 +9,40 @@ ROOT = Path(__file__).resolve().parents[3]
 BAT = ROOT / "tools" / "windows-build-helper" / "02_GENERATE_GAME_C_AND_BUILD.bat"
 HELPER = ROOT / "tools" / "windows-build-helper" / "ESVB_BUILD_HELPER.ps1"
 WORKFLOW = ROOT / ".github" / "workflows" / "live-cmake-output-patch.yml"
+TOML_VALIDATOR = ROOT / "tools" / "windows-build-helper" / "validate_portable_toml.py"
 
 
 class WindowsBuildBootstrapTests(unittest.TestCase):
+
+    def test_portable_toml_validation_uses_a_script_file_not_inline_native_code(self):
+        source = HELPER.read_text(encoding="utf-8-sig")
+        normalize = source.split("function Normalize-PortableVideoConfig", 1)[1].split(
+            "function Ensure-FmvHdLayout", 1
+        )[0]
+        self.assertIn("validate_portable_toml.py", normalize)
+        self.assertIn("Invoke-Python @($tomlValidator,$ConfigPath)", normalize)
+        self.assertNotIn("Invoke-Python @('-c'", normalize)
+        self.assertTrue(TOML_VALIDATOR.is_file())
+
+    def test_portable_toml_validator_accepts_valid_and_rejects_invalid_files(self):
+        with tempfile.TemporaryDirectory() as temporary:
+            config = Path(temporary) / "game.toml"
+            config.write_text('[video]\\nrenderer = "opengl"\\noffer_vulkan = true\\n', encoding="utf-8")
+            valid = subprocess.run(
+                [sys.executable, str(TOML_VALIDATOR), str(config)],
+                capture_output=True, text=True, check=False,
+            )
+            self.assertEqual(valid.returncode, 0, valid.stderr)
+            self.assertIn("TOML syntax OK", valid.stdout)
+
+            config.write_text('[video]\\nrenderer = "opengl"\\n[video]\\noffer_vulkan = true\\n', encoding="utf-8")
+            invalid = subprocess.run(
+                [sys.executable, str(TOML_VALIDATOR), str(config)],
+                capture_output=True, text=True, check=False,
+            )
+            self.assertNotEqual(invalid.returncode, 0)
+            self.assertIn("TOML validation failed", invalid.stderr)
+
     def test_build_bat_calls_source_checkout_helper_directly(self):
         source = BAT.read_text(encoding="utf-8")
         self.assertIn(r"%~dp0..\EsVb-indexless-build-src\tools\windows-build-helper\ESVB_BUILD_HELPER.ps1", source)
