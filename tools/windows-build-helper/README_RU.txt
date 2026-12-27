@@ -70,47 +70,28 @@ Git for Windows должен быть установлен и доступен �
     34a721949a2583fdff725312da092fa0f5f1f284b702e6f811c6954714faabb2.
     При проблеме TLS допускается транспортный curl --insecure fallback, но
     архив принимается только при полном совпадении SHA-256;
-  - проверяет Vulkan SDK, загружает официальный LunarG SDK 1.4.370.0 при
-    необходимости, проверяет SHA-256 установщика и устанавливает его в
-    LocalAppData текущего пользователя через copy_only=1 (без UAC, прав
-    администратора и изменения системного PATH. copy_only может оставить служебную
-    запись installer в реестре. Проверяются
-    Include\vulkan\vulkan.h и Bin\glslc.exe;
-  - передаёт CMake -DPSX_ENABLE_VULKAN=ON и после сборки проверяет cache и
-    наличие непустого vk_shaders_spv.h. Если Vulkan backend не скомпилирован,
-    helper завершится ошибкой, а не назовёт software stub Vulkan-сборкой;
-  - сохраняет текущий renderer в существующем game.toml и включает
-    offer_vulkan=true, чтобы Vulkan можно было выбрать в настройках/launcher.
-    По умолчанию renderer остаётся OpenGL: автоматическое переключение на
-    экспериментальный Vulkan без визуального тестирования не выполняется;
+  - в recovery-сборке передаёт CMake -DPSX_ENABLE_VULKAN=OFF и записывает
+    offer_vulkan=false. Сохранённый renderer="vulkan" принудительно переводится
+    закреплённым runtime на OpenGL ещё до создания SDL-окна;
+  - не загружает Vulkan SDK в этом recovery-профиле. Возврат Vulkan запрещён,
+    пока не исправлен fallback для SDL_WINDOW_VULKAN и не пройдена отдельная
+    проверка окна, swapchain и реального GPU-драйвера;
   - собирает полноценный psx-runtime / EsVb.exe, проверяет AMD64 PE и
     Media Foundation imports, проверяет SHA-256 и только после этого
     устанавливает EXE;
   - при обновлении сохраняет backup старого EXE и user game.toml.
 
-VULKAN SDK
-----------
-Закреплён официальный LunarG Vulkan SDK 1.4.370.0, Windows x64 installer:
-https://sdk.lunarg.com/sdk/download/1.4.370.0/windows/vulkansdk-windows-X64-1.4.370.0.exe
+VULKAN — ВРЕМЕННО ОТКЛЮЧЁН
+---------------------------
+В текущем recovery-профиле Vulkan SDK не требуется и не устанавливается:
+CMake получает PSX_ENABLE_VULKAN=OFF, а portable game.toml получает
+offer_vulkan=false. Даже если пользовательские настройки ранее сохранили
+renderer="vulkan", закреплённый runtime откатывает выбор на OpenGL до
+SDL_CreateWindow, поэтому Vulkan-окно не создаётся.
 
-Ожидаемый SHA-256 установщика:
-05b984f7279c82b5e4cee9db326ade1f759230fa07a37f5f1f486f158f3a4102
-
-Если подходящий SDK уже установлен и содержит headers + glslc, повторная
-установка не выполняется. Если SDK отсутствует, проверенный установщик
-распаковывается в %LOCALAPPDATA%\EsVbBuildTools\VulkanSDK\1.4.370.0 через
-официальный copy_only=1. UAC и права администратора не нужны; системные PATH,
-системный PATH не меняется; copy_only может оставить служебную запись installer в реестре. Переменные VULKAN_SDK и PATH
-задаются только для процесса сборки. SDK installer сохраняется в локальном
-кэше EsVbBuildTools и повторно используется после проверки SHA-256.
-
-Важно: SDK предоставляет headers и инструменты сборки, но не устанавливает
-Vulkan-драйвер GPU. Нужен Vulkan ICD/драйвер от производителя видеокарты.
-Включение Vulkan backend и offer_vulkan не означает, что драйвер GPU на
-конкретном ПК уже проверен или что игра должна запускаться на Vulkan по
-умолчанию. Renderer selection сохраняется; после установки Vulkan доступен
-как выбираемый backend в launcher/settings. OpenGL остаётся исходным default.
-
+Ранее подготовленный SDK cache в LocalAppData не удаляется. SDK и Vulkan
+backend можно вернуть только отдельным изменением после исправления
+SDL_WINDOW_VULKAN fallback и проверки реального окна/swapchain/GPU ICD.
 БЕЗОПАСНОСТЬ И СОХРАННОСТЬ ДАННЫХ
 -------------------------------
 - Оригинальные CUE/BIN, включая их symlink-структуру, не копируются и не меняются.
@@ -130,8 +111,16 @@ Vulkan-драйвер GPU. Нужен Vulkan ICD/драйвер от произ�
 - Все пути вычисляются от расположения BAT. Абсолютные пути конкретного ПК
   к исходникам/диску не зашиты в комплект.
 
-ВАЖНО
------
-Успешная генерация и компиляция подтверждают сборку executable и включение
-Vulkan backend в бинарник, но не заменяют запуск игры и проверку FMV/графики на
-реальном GPU-драйвере. Эти runtime-проверки выполняются отдельно.
+ПРОВЕРКА PORTABLE DLL
+---------------------
+Перед установкой helper читает PE Import Directory у EsVb.exe и у каждой
+найденной DLL, рекурсивно собирает цепочку non-system imports и размещает
+AMD64 DLL рядом с исполняемым файлом. Неразрешённая импортируемая DLL
+останавливает установку до замены существующего EsVb.exe. Проверка не
+полагается только на CMake TARGET_RUNTIME_DLLS и не считает пустой manifest
+доказательством static linkage.
+
+Loader smoke test запускается с PATH, ограниченным GAME и Windows System32.
+Он загружает EXE и проверяет CLI, но не выполняет SDL_Init, создание окна,
+swapchain или игровую сцену. Успешная сборка поэтому не объявляется доказанным
+полноценным запуском; окно и реальный gameplay должны быть проверены отдельно.
