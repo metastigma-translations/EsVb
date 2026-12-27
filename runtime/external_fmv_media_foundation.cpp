@@ -118,16 +118,16 @@ int stella_vlc_provenance_wrap(CPUState *cpu) {
     /* VLCBUF starts with the original STR header, not an MDEC command.
      * Resource-2 reads its first halfword at 0x8006FEBC and passes it to
      * 0x800700A4. That routine builds DMA0 BCR as
-     * ((header_word_count >> 5) << 16) | 0x20 and MADR as destination + 4.
+     * ((dma_count_halfword >> 5) << 16) | 0x20 and MADR as destination + 4.
      * Reproduce the hardware-visible truncation; do not test MDEC opcode bits. */
     const uint32_t str_header = psx_mod_read_word(destination);
-    const uint32_t str_header_word_count = str_header & 0xFFFFu;
-    const uint32_t dma_words = (str_header_word_count >> 5) * 32u;
+    const uint32_t dma_count_halfword = str_header & 0xFFFFu;
+    const uint32_t dma_words = (dma_count_halfword >> 5) * 32u;
     if (dma_words == 0u || dma_words > kStellaVlcMaxDmaWords) {
         if (trace_call)
             std::fprintf(stderr,
                 "psxrecomp: FMV TRACE STELLA VLC reject=bcr header=%08X count=%u dma_words=%u max=%u\n",
-                str_header, str_header_word_count, dma_words, kStellaVlcMaxDmaWords);
+                str_header, dma_count_halfword, dma_words, kStellaVlcMaxDmaWords);
         return 1;
     }
 
@@ -148,7 +148,7 @@ int stella_vlc_provenance_wrap(CPUState *cpu) {
     if (trace_call)
         std::fprintf(stderr,
             "psxrecomp: FMV TRACE STELLA VLC propagated src=%08X dst=%08X header=%08X count=%u words=%u lba=%d gen=%llu\n",
-            source, destination, str_header, str_header_word_count, dma_words,
+            source, destination, str_header, dma_count_halfword, dma_words,
             source_lba, static_cast<unsigned long long>(source_generation));
     return 1;
 }
