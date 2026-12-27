@@ -145,6 +145,37 @@ def _overlay_and_fmv_cosim_hooks_present(cosim_text: str) -> bool:
     return cosim_text.count(overlay_hook) == 1 and cosim_text.count(fmv_hook) == 1
 
 
+
+def _external_fmv_main_layer_is_applied(repo: Path, patch: bytes, main_text: str) -> bool:
+    """Recognize the FMV main.cpp hunk before or after Controller Input is layered."""
+    fmv_markers = (
+        "gpu_fmv_hd_capture_native_frame(",
+        "mdec_get_last_color_decode_source(",
+    )
+    if not all(marker in main_text for marker in fmv_markers):
+        return False
+
+    main_patch = _patch_subset(patch, {"runtime/src/main.cpp"})
+    if not main_patch:
+        return False
+    reverse = _git(
+        repo, "apply", "--reverse", "--check", "-",
+        input_bytes=main_patch,
+    )
+    if reverse.returncode == 0:
+        # Exact previous-FMV main.cpp hunk is still present; Controller Input
+        # has not changed the relevant source region yet.
+        return True
+
+    controller_markers = (
+        "SDL_JOYSTICK_HIDAPI_FLYDIGI",
+        "gamepad_candidates",
+        "no SDL GameController for slot",
+        "SDL_GameControllerOpen failed for slot",
+        "Player %d source kind=",
+    )
+    return all(marker in main_text for marker in controller_markers)
+
 def _previous_external_fmv_layer_is_applied(repo: Path, overlay_paths: Set[str]) -> bool:
     """Recognize the exact previous FMV patch revision before the CMake upgrade step."""
     previous_path = repo.parent / PREVIOUS_EXTERNAL_FMV_PATCH_RELATIVE
@@ -202,16 +233,7 @@ def _previous_external_fmv_layer_is_applied(repo: Path, overlay_paths: Set[str])
     except OSError:
         return False
 
-    main_markers = (
-        "gpu_fmv_hd_capture_native_frame(",
-        "mdec_get_last_color_decode_source(",
-        "SDL_JOYSTICK_HIDAPI_FLYDIGI",
-        "gamepad_candidates",
-        "no SDL GameController for slot",
-        "SDL_GameControllerOpen failed for slot",
-        "Player %d source kind=",
-    )
-    if not all(marker in main_text for marker in main_markers):
+    if not _external_fmv_main_layer_is_applied(repo, previous_patch, main_text):
         return False
     if "if (setloc_lba == starts[i] - 1)" not in gpu_text:
         return False
