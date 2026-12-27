@@ -12525,3 +12525,37 @@ Technical note:
 coverage, fresh CI and user's local Windows configure/build remain pending.
 No reset/clean, submodule reset, CMake/Ninja cache deletion, or original
 CUE/BIN modification.
+
+
+## 2026-12-28 — Windows CRLF integration failure closed; both OSes execute the fixture
+
+The user's Windows run failed applying the FMV main.cpp patch hunk at line 33.
+Confirmed cause: the integration test sent patch stdin through
+`subprocess.run(text=True)`; Python translated the LF patch stream to CRLF,
+while the pinned source fixture was deliberately written as LF. Git could not
+match the context. The prior Windows CI had not detected this because its
+lightweight checkout omitted PSXRecomp and skipped the integration test.
+
+**Repair:** the Git helper now passes UTF-8 bytes with `text=False` and
+decodes output for diagnostics. Windows Actions checks out the PSXRecomp
+submodule, verifies exact pin
+`b55dd44151ba76cc5c2d8ba8ee32cec34e527300`, and runs the integration fixture.
+A Windows bootstrap regression guards the checkout/pin step against removal.
+
+**Verified CI:** run
+[52186864022](https://github.com/metastigma-translations/EsVb/actions/runs/52186864022)
+on code commit `629f0c149dfbc6d6f2410ed9b2d790bf18de1088` completed
+**SUCCESS**:
+- Windows: pinned revision verified; FMV → Controller → Vulkan integration
+  test explicitly `ok`; 75 tests ran and `OK` with no skips; complete
+  PowerShell helper parser passed.
+- Linux: 82 tests ran and `OK`; same pinned-source integration passed;
+  Overlay → FMV → Controller → Vulkan patch stack passed apply and second
+  idempotence pass; `git diff --check` passed.
+
+The CMake bootstrap ordering correction is included in this same code
+checkpoint. The user's next normal Windows BAT run should now get past this
+integration test and proceed to generated-C/product build work. That local run
+is still needed. Do not reset/clean PSXRecomp, clear CMake/Ninja cache, or
+modify original CUE/BIN. Full Windows EsVb compile/link, EXE install, and
+in-game Vulkan FMV playback remain unverified.
