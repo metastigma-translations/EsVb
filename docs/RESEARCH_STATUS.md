@@ -8161,3 +8161,13 @@ The no-index frame/LBA mapping and the Media Foundation provider compile/link pa
 - These are runtime regression and provider compile/self-test results, not a complete proprietary game build or actual in-game MP4 playback proof.
 - Full product build remains on the user's Windows machine with its existing local PS-X EXE, generated game C shards and CUE/BIN. No local paths, media files, or EXE were modified here.
 - Next runtime acceptance after the user's rebuilt product: inspect the new AAC trace stage/HRESULT/decoded frame count for each MP4 and confirm the first external video frame is selected at source MDEC LBA 55409, with XA used only when AAC is not ready.
+
+
+## 2026-12-27 — VLC/DMA0/MDEC boundary trace added
+
+**Code checkpoint:** `0f4d6166e9745c1aa5aa685a658ad3c6cbc4cb31` on `feature/external-fmv-mp4`; PR #6 remains Draft.
+
+- Added bounded `STELLA MDEC` trace at the first 32 VLC wrapper calls. It logs pending per-generation provenance words before and after marking the current VLCBUF DMA0 payload, plus MDEC command, expected/input halfwords, busy/stop state, decode positions, macroblocks, colour serial, and last published source range.
+- Added matching MDEC API stubs to the Windows compile harness.
+- Confirmed in pinned `mdec.c::begin_command()`: MDEC DECODE expects `(command & 0xFFFF) * 2` halfwords. Live `0x38002C60` / 11,360 DMA words therefore expects 22,720 halfwords; `0x38002C80` / 11,392 words expects 22,784. The transfer lengths are internally consistent; live DMA0 consumption remains unverified.
+- CI for this trace commit is in progress. No full Windows game rebuild or live rerun has been performed. Next: verify both CI workflows, then use the rebuilt product's existing trace BAT and compare pending-tag drain against MDEC serial/source publication.
