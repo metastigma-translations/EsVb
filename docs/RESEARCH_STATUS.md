@@ -1,3 +1,13 @@
+## 2026-12-27 — current-branch Windows cached-build helper delivered
+
+The four-file helper package is stored under `tools/windows-update-helper/`; the complete instructions are in [WINDOWS_UPDATE_HELPER_LATEST.md](WINDOWS_UPDATE_HELPER_LATEST.md). Its main entry point `BUILD_ESVB_WITH_EXISTING_CACHE.bat` fetches the current `feature/external-fmv-mp4` remote HEAD (requires the `e189a1f` migration fix or later) and fast-forwards the existing checkout. It reuses `E:\EsVbBuild\EsVb-indexless-build-src-fresh\build-indexless-win64`, re-runs CMake configure and builds `psx-runtime` without clearing or recreating the cache.
+
+The helper validates the pinned recursive submodules, local PS-X EXE SHA, pre-existing 37 main/4 overlay generated C shards, CUE and all referenced tracks beside the BAT files. It checks the new AMD64 GUI EXE and Media Foundation imports, binds the execution sidecar, verifies the bundled mod catalog, backs up the old EXE, updates the portable package and creates a ZIP without the CUE/BIN tracks. It does not run git reset/clean, modify the PSXRecomp submodule, regenerate private game C, or create another source checkout. Helper syntax/package contract is covered by the new Windows CI workflow; an actual local game build still requires running it on the user's existing Windows cache and inputs.
+
+This supersedes the earlier helper record which targeted the historical `34ed232` revision.
+
+---
+
 ## 2026-12-27 — Windows Update Helper 34ed232 recorded
 
 The four-file helper package and exact existing-cache run procedure are saved in [WINDOWS_UPDATE_HELPER_34ED232.md](WINDOWS_UPDATE_HELPER_34ED232.md). The prescribed entry point is `BUILD_ESVB_WITH_EXISTING_CACHE.bat`; CUE and all referenced BIN tracks stay beside the BAT files in the existing `EsVb-Windows-x64` package folder. SourceRoot is `E:\\EsVbBuild\\EsVb-indexless-build-src-fresh`. Reuse the existing Ninja cache and preserve the existing `EsVb.exe` via backup before replacement. Do not reset/clean Git, clear Ninja, remove the build directory, or create another source checkout.

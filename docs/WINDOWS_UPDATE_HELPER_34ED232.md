@@ -1,3 +1,7 @@
+> SUPERSEDED (2026-12-27): This historical note records the helper instructions as originally supplied with revision 34ed232. Do not use it as the current build procedure. The maintained four-file helper targets the latest feature-branch HEAD and reuses the existing Windows Ninja cache. See [WINDOWS_UPDATE_HELPER_LATEST.md](WINDOWS_UPDATE_HELPER_LATEST.md) and `tools/windows-update-helper/`.
+
+---
+
 # EsVb Windows Update Helper — 34ed232
 
 Recorded: 2026-12-27  

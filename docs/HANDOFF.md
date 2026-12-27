@@ -1,3 +1,13 @@
+# Active handoff — 2026-12-27: current-branch Windows cached-build helper delivered
+
+- Four-file helper package and source are maintained under `tools/windows-update-helper/`; usage and guardrails are in [WINDOWS_UPDATE_HELPER_LATEST.md](WINDOWS_UPDATE_HELPER_LATEST.md).
+- Recommended entry point: `BUILD_ESVB_WITH_EXISTING_CACHE.bat`. It fetches the latest `origin/feature/external-fmv-mp4` HEAD at run time, fast-forwards only, then configures/builds the already-existing `build-indexless-win64` Ninja cache.
+- It requires migration fix `e189a1f` or later, preserves the existing recursive PSXRecomp pins, validates original local game inputs/generated C and the CUE/BIN tracks beside the BAT files, then checks the AMD64 Windows GUI EXE, Media Foundation imports, execution sidecar and bundled mod catalog before replacing the packaged EXE and creating the ZIP.
+- No `git reset`, `git clean`, submodule reset/update, build-cache deletion, second source checkout, or generated-C deletion is part of the workflow. Old EXE backup and logs are retained.
+- This supersedes the prior helper note naming only commit `34ed232`; the new helper builds the latest feature-branch HEAD at the time it runs.
+
+---
+
 # Active handoff — 2026-12-27: Windows Update Helper 34ed232 recorded
 
 - The four-file helper package, install layout, CUE/BIN placement, existing-cache BAT entry point, fixed local SourceRoot, EXE backup and output verification requirements are recorded in [WINDOWS_UPDATE_HELPER_34ED232.md](WINDOWS_UPDATE_HELPER_34ED232.md).

@@ -178,3 +178,8 @@ Windows provider compile/link, pinned Linux runtime regressions, and a fresh ful
 - These are runtime regression and provider compile/self-test results, not a complete proprietary game build or actual in-game MP4 playback proof.
 - Full product build remains on the user's Windows machine with its existing local PS-X EXE, generated game C shards and CUE/BIN. No local paths, media files, or EXE were modified here.
 - Next runtime acceptance after the user's rebuilt product: inspect the new AAC trace stage/HRESULT/decoded frame count for each MP4 and confirm the first external video frame is selected at source MDEC LBA 55409, with XA used only when AAC is not ready.
+
+
+## 2026-12-27 — current-branch existing-cache update helper supersedes older helper packages
+
+The latest helper package is now the four-file `EsVb-Windows-Update-Helper-LATEST.zip`, maintained under `tools/windows-update-helper/`. Extract it beside `EsVb.exe`, place `Epica_Stella_(Japan).cue` and every `FILE` track beside the BAT files, then run `BUILD_ESVB_WITH_EXISTING_CACHE.bat`. It fetches the latest `feature/external-fmv-mp4` HEAD at run time (requiring the repeat-configure migration fix `e189a1f` or later) and reuses the already-configured `build-indexless-win64` cache. The older helper package pins a historical commit and is superseded.

@@ -1,0 +1,83 @@
+name: Windows update helper contract
+
+on:
+  pull_request:
+    paths:
+      - "tools/windows-update-helper/**"
+      - "docs/WINDOWS_UPDATE_HELPER_LATEST.md"
+      - ".github/workflows/windows-update-helper.yml"
+  push:
+    branches: [feature/external-fmv-mp4]
+    paths:
+      - "tools/windows-update-helper/**"
+      - "docs/WINDOWS_UPDATE_HELPER_LATEST.md"
+      - ".github/workflows/windows-update-helper.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  helper-contract:
+    runs-on: windows-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+      - name: Parse PowerShell and verify safety contract
+        shell: pwsh
+        run: |
+          $ps1 = "tools/windows-update-helper/BUILD_INDEXLESS_STELLA_WINDOWS.ps1"
+          $tokens = $null
+          $errors = $null
+          [void][System.Management.Automation.Language.Parser]::ParseFile(
+            (Resolve-Path $ps1), [ref]$tokens, [ref]$errors)
+          if ($errors.Count -gt 0) {
+            $errors | ForEach-Object { Write-Error $_.ToString() }
+            throw "PowerShell parser reported errors."
+          }
+          $source = Get-Content -LiteralPath $ps1 -Raw
+          if ($source -notmatch "feature/external-fmv-mp4") { throw "Missing target feature branch." }
+          if ($source -notmatch "e189a1f37325dcf7c7b5218a69b6c9749c493cc2") { throw "Missing patch migration gate." }
+          if ($source -notmatch "build-indexless-win64") { throw "Missing existing build-cache path." }
+          if ($source -match "(?im)^\s*git\s+(reset|clean)\b") { throw "Destructive git command found." }
+          if ($source -match "(?im)^\s*Remove-Item[^\r\n]*(build-indexless-win64|CMakeCache\.txt|build\.ninja)") { throw "Build-cache deletion found." }
+          if ($source -notmatch "merge\s+--ff-only") { throw "Source update is not fast-forward only." }
+          if ($source -notmatch "CMAKE_HOME_DIRECTORY") { throw "Existing CMake source-root check missing." }
+          if ($source -notmatch "stage-execution" -or $source -notmatch "stage-mods") { throw "Release staging verification missing." }
+          Write-Host "PASS: PowerShell syntax and update-helper safety contract."
+      - name: Build and verify four-file helper ZIP
+        shell: pwsh
+        run: |
+          $root = "tools/windows-update-helper"
+          $expected = @(
+            "BUILD_ESVB_WITH_EXISTING_CACHE.bat",
+            "BUILD_INDEXLESS_STELLA_WINDOWS.bat",
+            "BUILD_INDEXLESS_STELLA_WINDOWS.ps1",
+            "BUILD_HELPER_README_RU.txt"
+          )
+          foreach ($name in $expected) {
+            if (-not (Test-Path (Join-Path $root $name))) { throw "Missing helper file: $name" }
+          }
+          $stage = Join-Path $env:RUNNER_TEMP "esvb-helper-package"
+          New-Item -ItemType Directory -Force $stage | Out-Null
+          foreach ($name in $expected) {
+            Copy-Item (Join-Path $root $name) (Join-Path $stage $name)
+          }
+          $zip = Join-Path $PWD "EsVb-Windows-Update-Helper-LATEST.zip"
+          Compress-Archive -Path (Join-Path $stage "*") -DestinationPath $zip -Force
+          Add-Type -AssemblyName System.IO.Compression.FileSystem
+          $archive = [System.IO.Compression.ZipFile]::OpenRead($zip)
+          try {
+            $actual = @($archive.Entries | ForEach-Object { $_.FullName } | Sort-Object)
+            $wanted = @($expected | Sort-Object)
+            if (Compare-Object $actual $wanted) { throw "Helper ZIP does not contain exactly the four expected files." }
+          }
+          finally { $archive.Dispose() }
+          Get-FileHash -LiteralPath $zip -Algorithm SHA256 | Format-List
+      - name: Upload helper ZIP
+        uses: actions/upload-artifact@v4
+        with:
+          name: EsVb-Windows-Update-Helper-LATEST
+          path: EsVb-Windows-Update-Helper-LATEST.zip
+          if-no-files-found: error
+          retention-days: 7
