@@ -1317,7 +1317,9 @@ diff --git a/runtime/tests/test_gpu_fmv_hd.cpp b/runtime/tests/test_gpu_fmv_hd.c
 +    FmvHdCaptureSource source{};
 +    source.epoch = 77;
 +    source.stream_generation = 0x5a5au;
-+    source.stream_lba = 55409;
++    /* The real game SetLoc is one sector before the first A/V payload LBA.
++     * Exercise the exact timeline_lba=55408 case seen in the owner's trace. */
++    source.stream_lba = 55408;
 +    source.delivered_lba = 55418;
 +    source.first_lba = 55409;
 +    source.last_lba = 55417;
@@ -1325,14 +1327,14 @@ diff --git a/runtime/tests/test_gpu_fmv_hd.cpp b/runtime/tests/test_gpu_fmv_hd.c
 +    source.consumed_halfwords = 256u;
 +    source.source_valid = 1u;
 +    gpu_fmv_hd_capture_native_frame(native_pixels, 64, 64, &source);
-+    timeline = {1000, 1, 77, 0x5a5au, 55409, 55418, 9001u};
++    timeline = {1000, 1, 77, 0x5a5au, 55408, 55418, 9001u};
 +    bool no_index_first = false;
 +    for (int i = 0; i < 200 && !no_index_first; ++i) {
 +        no_index_first = lookup() && output.rgba[0] == 0u;
 +        if (!no_index_first) SDL_Delay(2);
 +    }
 +    check(no_index_first,
-+          "native MDEC source LBA selects external MP4 frame zero without index.bin");
++          "SetLoc 55408 pre-roll selects external MP4 frame zero without index.bin");
 +    source.stream_lba = 69209;
 +    gpu_fmv_hd_capture_native_frame(native_pixels, 64, 64, &source);
 +    gpu_fmv_hd_reset_tracking();
