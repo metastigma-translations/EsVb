@@ -4,7 +4,7 @@ The latest user run completed C++ compilation/link, staged the runtime (static, 
 
 Repair: the helper now calls a standalone `tools/windows-build-helper/validate_portable_toml.py` by file path. Tests cover valid TOML, duplicate table rejection and use of the standalone script. Full evidence: [WINDOWS_BUILD_TOML_VALIDATION_QUOTING_2026-12-28.md](WINDOWS_BUILD_TOML_VALIDATION_QUOTING_2026-12-28.md).
 
-The new EXE is in `build-indexless-win64\\EsVb.exe`; install has not yet copied it to GAME. The old package EXE is backed up and was not replaced. **Next:** require Windows CI to pass, then rerun the helper; CMake/Ninja should reuse the just-completed product build.
+The new EXE is in `build-indexless-win64\\EsVb.exe`; install has not yet copied it to GAME. The old package EXE is backed up and was not replaced. **CI verified:** [run 52189738763](https://github.com/metastigma-translations/EsVb/actions/runs/52189738763) completed SUCCESS on `c50d8152783af58e0d7ecc41080c57f2e53cadc4`: Linux 85 tests OK, Windows 78 tests OK, and the complete PowerShell helper parser passed. **Next:** rerun the helper; this fix changes only the install validator/helper/test/docs, not runtime C/C++ sources, so CMake/Ninja should reuse the already linked executable and proceed to installation.
 
 ---
 
