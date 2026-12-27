@@ -33,7 +33,7 @@ struct TestState {
     Registration registration;
     uint32_t take_calls = 0;
     uint32_t original_calls = 0;
-    uint32_t command_words = 160;
+    uint32_t str_header_word_count = 0x0160u;
     bool capture_enabled = true;
 
     TestState() : ram(PSX_MAIN_RAM_RETAIL_BYTES, 0) {}
@@ -78,7 +78,7 @@ bool run_valid_sector(uint32_t destination) {
     constexpr int32_t expected_lba = 55409;
     constexpr uint64_t expected_generation = 0x123456789ABCull;
     seed_sector(source, expected_lba, expected_generation);
-    state().command_words = 160u;
+    state().str_header_word_count = 0x0160u;
 
     CPUState cpu{};
     cpu.gpr[4] = source;
@@ -95,10 +95,14 @@ bool run_valid_sector(uint32_t destination) {
         source_tags_remain |= state().tags.find(ram_offset(source + word * 4u)) !=
                               state().tags.end();
     ok &= check(!source_tags_remain, "source STRRBUF tags fully consumed");
-    ok &= check(state().marked_addresses.size() == 160u,
-                "only BCR-derived DMA0 payload words marked");
+    const uint32_t expected_words = (state().str_header_word_count >> 5u) * 32u;
+    ok &= check(psx_mod_read_word(destination) == 0x80010160u,
+                "fixture preserves original STR header, not MDEC command");
+    ok &= check(expected_words == 352u, "STR header word count derives 352 DMA0 words");
+    ok &= check(state().marked_addresses.size() == expected_words,
+                "only STR-header/BCR-derived DMA0 payload words marked");
 
-    for (uint32_t word = 0; word < 160u; ++word) {
+    for (uint32_t word = 0; word < expected_words; ++word) {
         const uint32_t expected = destination + 4u + word * 4u;
         ok &= check(state().marked_addresses[word] == expected,
                     "marked range is contiguous from VLCBUF + 4");
@@ -117,12 +121,12 @@ bool run_valid_sector(uint32_t destination) {
 }
 
 bool run_rejected_sector(int missing_word, int mixed_word,
-                         uint32_t command_words, bool capture_enabled,
+                         uint32_t str_header_word_count, bool capture_enabled,
                          uint64_t generation = 0x123456789ABCull) {
     constexpr uint32_t source = 0x80100000u;
     constexpr uint32_t destination = 0x80110000u;
     seed_sector(source, 55409, generation, missing_word, mixed_word);
-    state().command_words = command_words;
+    state().str_header_word_count = str_header_word_count;
     state().capture_enabled = capture_enabled;
 
     CPUState cpu{};
@@ -185,7 +189,7 @@ extern "C" uint32_t psx_mod_read_word(uint32_t address) {
 extern "C" void func_override_call_original(CPUState *cpu) {
     ++state().original_calls;
     if (!cpu) return;
-    ram_write_word(cpu->gpr[5], (1u << 29) | (state().command_words & 0xFFFFu));
+    ram_write_word(cpu->gpr[5], 0x80010000u | (state().str_header_word_count & 0xFFFFu));
 }
 extern "C" int psx_mod_register_function_override(
     const char *id, uint32_t address, PSXModFunctionOverrideFn callback,
@@ -236,11 +240,12 @@ int main() {
 
     ok &= run_valid_sector(0x80110000u); /* VLCBUF0 */
     ok &= run_valid_sector(0x80130000u); /* VLCBUF1 ping-pong */
-    ok &= run_rejected_sector(-1, 200, 160u, true); /* mixed LBA */
-    ok &= run_rejected_sector(100, -1, 160u, true); /* missing word */
-    ok &= run_rejected_sector(-1, -1, 160u, true, 0u); /* invalid zero generation */
+    ok &= run_rejected_sector(-1, 200, 0x0160u, true); /* mixed LBA */
+    ok &= run_rejected_sector(100, -1, 0x0160u, true); /* missing word */
+    ok &= run_rejected_sector(-1, -1, 0x0160u, true, 0u); /* invalid zero generation */
     ok &= run_rejected_sector(-1, -1, 0xFFFFu, true); /* BCR range overflow */
-    ok &= run_rejected_sector(-1, -1, 160u, false); /* tracking disabled */
+    ok &= run_rejected_sector(-1, -1, 0u, true); /* zero STR MDEC-word count */
+    ok &= run_rejected_sector(-1, -1, 0x0160u, false); /* tracking disabled */
 
     if (!ok) return 1;
     std::puts("PASS: STELLA VLC provenance transfer, ping-pong buffers and fail-closed bounds");
