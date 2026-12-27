@@ -8171,3 +8171,5 @@ The no-index frame/LBA mapping and the Media Foundation provider compile/link pa
 - Added matching MDEC API stubs to the Windows compile harness.
 - Confirmed in pinned `mdec.c::begin_command()`: MDEC DECODE expects `(command & 0xFFFF) * 2` halfwords. Live `0x38002C60` / 11,360 DMA words therefore expects 22,720 halfwords; `0x38002C80` / 11,392 words expects 22,784. The transfer lengths are internally consistent; live DMA0 consumption remains unverified.
 - CI for this trace commit is in progress. No full Windows game rebuild or live rerun has been performed. Next: verify both CI workflows, then use the rebuilt product's existing trace BAT and compare pending-tag drain against MDEC serial/source publication.
+
+- Trace performance guard: the O(RAM words) pending-tag scan runs only on VLC hook calls 1–2; later MDEC snapshots show `pending_sampled=0` and do not rescan RAM.
