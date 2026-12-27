@@ -149,12 +149,13 @@ function Test-FmvRuntimePatches {
     Push-Location $script:SourceRoot
     try {
         Invoke-Python @('-m','unittest',
+            'tools.port.tests.test_apply_overlay_validation_patch',
             'tools.port.tests.test_apply_external_fmv_patch',
             'tools.port.tests.test_apply_external_fmv_vulkan_patch',
-            '-v') 'External FMV runtime regression tests'
+            '-v') 'Overlay and external-FMV runtime regression tests'
     }
     finally { Pop-Location }
-    Write-Ok 'External FMV patch digests, safe patch layering, OpenGL SetLoc=55408 lookup and Vulkan presentation regressions passed.'
+    Write-Ok 'Overlay idempotence, external FMV patch layering, OpenGL SetLoc=55408 lookup and Vulkan presentation regressions passed.'
 }
 
 function Get-Sha256([string]$Path) {
