@@ -124,3 +124,6 @@ The next launch trace reached `main()` and then failed while parsing the package
 The helper now merges every repeated top-level `[video]` table into the first one, preserving video keys (the last occurrence wins), forces `offer_vulkan = false` for the OpenGL recovery profile, and validates the resulting file with Python 3.11+ `tomllib` **before** copying the newly built EXE into GAME. The existing config is backed up before normalization. If TOML validation fails, installation stops before replacing the portable EXE.
 
 The four-file replacement package keeps the two BAT files and `extract_iso_file.py` unchanged.
+
+
+Recovery profile detail: the TOML normalizer also forces `renderer = "opengl"` (along with `offer_vulkan = false`), so the already-installed Vulkan-enabled executable is steered away from Vulkan for the immediate recovery attempt. The original configuration is backed up before repair.
