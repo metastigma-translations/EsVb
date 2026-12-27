@@ -148,14 +148,23 @@ def _indexless_fmv_layer_markers_present(gpu_text: str, gpu_test_text: str) -> b
     )
     test_markers = (
         "gpu_fmv_hd_get_stella_source_frame(",
-        "SetLoc 55408 pre-roll selects external MP4 frame zero without index.bin",
         "83009",
     )
+    legacy_preroll_test = (
+        "SetLoc 55408 pre-roll selects external MP4 frame zero without index.bin"
+        in gpu_test_text
+    )
+    explicit_preroll_test = all(marker in gpu_test_text for marker in (
+        "gpu_fmv_hd_get_stella_stream_start_from_setloc(55408, &source_start_from_setloc)",
+        "source_start_from_setloc == 55409",
+        "first game SetLoc pre-roll maps to the first STELLA A/V sector",
+    ))
     return (
         all(marker in gpu_text for marker in gpu_markers)
         and gpu_text.count("gpu_fmv_hd_get_stella_source_frame(") >= 2
         and all(marker in gpu_test_text for marker in test_markers)
         and gpu_test_text.count("gpu_fmv_hd_get_stella_source_frame(") >= 4
+        and (legacy_preroll_test or explicit_preroll_test)
     )
 
 
