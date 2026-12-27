@@ -296,10 +296,10 @@ Registration is under `esvb.external-fmv:stella-vlc` with `FO_CREDIT_SELF`, and 
 The live failure was caused by an incorrect assumption in the post-transform wrapper, not by the CD DMA3 source tags or the MDEC halfword aggregation:
 
 - The wrapper previously treated the first dword at VLCBUF as an MDEC command and required `(word >> 29) == 1`.
-- The original Resource-2 path at `0x8006FEBC` actually reads the first **halfword** of VLCBUF with `LHU`; it passes this STR header word count to `0x800700A4`.
+- The original Resource-2 path at `0x8006FEBC` actually reads the first **halfword** of VLCBUF with `LHU`; it passes this STR-header halfword to `0x800700A4` as its DMA count input.
 - `0x800700A4` builds DMA0 BCR with block size 32 words and block count `header_word_count >> 5`; DMA0 MADR is `VLCBUF + 4`.
 - The first VLCBUF dword is the STR magic/header `0x80010160`, not an MDEC DECODE opcode. Therefore the former opcode test rejected valid source packets before output provenance could be marked.
-- Corrected wrapper derives `dma_words = (str_header_low16 >> 5) * 32`, checks it against the VLCBUF allocation, and marks exactly that many words starting at `destination + 4`. It still requires a uniform nonzero LBA/generation across all 504 STRRBUF source words and remains fail-closed on missing/mixed tags or invalid bounds.
+- Corrected wrapper derives `dma_words = (str_header_low16 >> 5) * 32` (the original hardware uses the low 16-bit value directly), checks it against the VLCBUF allocation, and marks exactly that many words starting at `destination + 4`. It still requires a uniform nonzero LBA/generation across all 504 STRRBUF source words and remains fail-closed on missing/mixed tags or invalid bounds.
 - The Windows host regression now models the authentic STR header `0x80010160` and verifies the 352-word DMA0 range for both ping-pong VLCBUF destinations, including the first word beyond the DMA boundary and invalid/zero counts.
 
 Fix commits:
@@ -307,3 +307,14 @@ Fix commits:
 - `e900f0f`, `4cc8be2` — align the Windows regression fixture with the original STR header and exact 352-word transfer range.
 
 **Not yet proven:** the correction has not yet been validated in a rebuilt, live Windows game session. Green host/CI checks can prove callback logic and compilation, but not that the live game reaches the guest hook. The next live trace must show the callback hit and a valid colour-MDEC source LBA range. MP4 files contain no audio by design in this test, so keep native XA audio; do not modify AAC handling.
+
+
+### Bounded live-hook diagnostics
+
+With `PSX_FMV_HD_TRACE=1`, the runtime now logs successful registration at `0x800703B4` and at most the first 32 hook calls. Each call reports the guest source/destination pointers and whether it:
+- rejected an invalid STRRBUF span;
+- rejected source provenance (tagged/missing/mixed word counts, LBA and generation);
+- rejected the STR-derived DMA0 count or payload bounds; or
+- propagated a validated range, including the STR header, word count, LBA and generation.
+
+This distinguishes "registered but never invoked" from a guest callback that runs and cannot validate the source. It is intentionally bounded to avoid flooding the user's runtime log.
