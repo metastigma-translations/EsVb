@@ -573,9 +573,14 @@ def _replace_patch_layer(
 
 
 def upgrade_previous_external_fmv_patch(
-    framework: Path, current_patch_bytes: bytes
+    framework: Path, current_patch_bytes: bytes, *, diagnostics: list[str] | None = None
 ) -> bool:
     """Upgrade only the exact archived 32d1c4ec FMV layer to the current patch."""
+    def reject(reason: str) -> bool:
+        if diagnostics is not None:
+            diagnostics.append(reason)
+        return False
+
     previous_path = framework.parent / PREVIOUS_EXTERNAL_FMV_PATCH_RELATIVE
     if not previous_path.is_file():
         return False
@@ -596,45 +601,45 @@ def upgrade_previous_external_fmv_patch(
         main_text = (framework / "runtime/src/main.cpp").read_text(encoding="utf-8")
         cmake_text = (framework / "runtime/CMakeLists.txt").read_text(encoding="utf-8")
         cosim_text = (framework / "runtime/src/cosim_state.c").read_text(encoding="utf-8")
-    except OSError:
-        return False
+    except OSError as exc:
+        return reject("could not read one or more pinned FMV target files: " + str(exc))
 
     if "if (setloc_lba == starts[i] - 1)" not in gpu_text:
-        return False
+        return reject("legacy gpu_fmv_hd.c SetLoc pre-roll signature is missing")
     if "setloc_lba == starts[i] ||" in gpu_text:
-        return False
+        return reject("gpu_fmv_hd.c already has the newer direct-SetLoc signature")
     if "mdec.decode_stop_reason != MDEC_STOP_INPUT_END" not in mdec_text:
-        return False
+        return reject("legacy mdec.c terminal-stop signature is missing")
     if "test_color_source_terminal_alignment" in mdec_test:
-        return False
+        return reject("MDEC test already contains the newer terminal-alignment case")
     if "first SetLoc at the first A/V sector maps directly" in gpu_test:
-        return False
+        return reject("GPU test already contains the newer direct-SetLoc cases")
 
     if not _fmv_main_layer_is_applied(
         framework, previous_text, main_text, allow_controller_layer=True
     ):
-        return False
+        return reject("FMV main.cpp hunk is not verifiable before/after the Controller layer")
     helper_hook = ("psx_fmv_provenance_invalidate_physical_range("
                    "(uint32_t)s_inj_ram_phys, 1u);")
     if "xa_external_audio_cadence_test" not in cmake_text or cosim_text.count(helper_hook) != 1:
-        return False
+        return reject("XA cadence target or unique FMV CoSim provenance hook is missing")
 
     previous_paths = patch_paths(previous_text)
     current_text = normalize_patch_bytes(current_patch_bytes).decode("utf-8", errors="strict")
     current_paths = patch_paths(current_text)
     if previous_paths != current_paths:
-        return False
+        return reject("previous/current FMV patch path sets differ")
 
     # Overlay and FMV intentionally share these three files. Verify the pinned
     # Overlay layer, then verify every FMV-added line in those files. Leave the
     # composite files untouched during an FMV-only version upgrade.
     shared_paths = previous_paths & OVERLAY_SHARED_FMV_PATHS
     if shared_paths != OVERLAY_SHARED_FMV_PATHS:
-        return False
+        return reject("shared Overlay/FMV path set differs from the reviewed three-file overlap")
     if not _verified_overlay_overlap(framework, shared_paths):
-        return False
+        return reject("pinned Overlay patch did not reverse-check on the shared files")
     if not _patch_added_lines_present(framework, previous_text, shared_paths):
-        return False
+        return reject("one or more FMV additions are missing from a shared Overlay file")
 
     # Every unchanged non-overlapping FMV section must still match exactly.
     # The four changed semantic sections are checked/replaced separately.
@@ -646,12 +651,13 @@ def upgrade_previous_external_fmv_patch(
     )
     stable_patch = _patch_subset(previous_text, stable_paths)
     if not stable_patch:
-        return False
+        return reject("no unchanged non-overlapping FMV sections were available to verify")
     stable_reverse = _git_apply_patch(
         framework, stable_patch, reverse=True, check=True
     )
     if stable_reverse.returncode != 0:
-        return False
+        detail = (stable_reverse.stderr or stable_reverse.stdout).decode("utf-8", errors="replace").strip()
+        return reject("unchanged non-overlapping FMV sections failed reverse-check: " + detail)
 
     upgraded = _replace_patch_layer(
         framework,
@@ -661,7 +667,7 @@ def upgrade_previous_external_fmv_patch(
         expected_changed_paths=LEGACY_EXTERNAL_FMV_CHANGED_PATHS,
     )
     if not upgraded:
-        return False
+        return reject("the four changed legacy sections did not pass exact reverse/apply migration")
 
     # Check the new layer across every non-overlapping target. Shared files
     # are verified by the pinned Overlay reverse-check plus FMV added lines.
@@ -731,7 +737,10 @@ def apply_patch(framework: Path, patch_file: Path) -> str:
         run_git(framework, "diff", "--check")
         return "already applied (indexless FMV before controller)"
 
-    if upgrade_previous_external_fmv_patch(framework, patch_bytes):
+    migration_diagnostics: list[str] = []
+    if upgrade_previous_external_fmv_patch(
+        framework, patch_bytes, diagnostics=migration_diagnostics
+    ):
         ensure_cosim_fmv_provenance_hook(framework)
         ensure_xa_external_test_target(framework)
         run_git(framework, "diff", "--check")
@@ -748,9 +757,10 @@ def apply_patch(framework: Path, patch_file: Path) -> str:
         }
         overlap = dirty_paths & paths
         if dirty_paths != overlap or not _verified_overlay_overlap(framework, overlap):
-            raise RuntimeError(
-                "Refusing to overwrite local changes in patch targets: " + dirty
-            )
+            message = "Refusing to overwrite local changes in patch targets: " + dirty
+            if migration_diagnostics:
+                message += "\\nPrevious FMV migration rejected: " + " | ".join(migration_diagnostics)
+            raise RuntimeError(message)
     # This is the decisive file-level check: even a verified overlay-owned
     # overlap is accepted only when every FMV hunk matches the post-overlay file.
     checked = subprocess.run(
