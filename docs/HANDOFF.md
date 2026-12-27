@@ -12491,3 +12491,37 @@ still needed to confirm the installed toolchain's stamp and CMake path. Do not
 reset/clean PSXRecomp, delete the CMake/Ninja cache, or touch original CUE/BIN.
 Full Windows EsVb configure/compile/link, EXE install, and in-game Vulkan FMV
 playback remain unverified.
+
+
+## 2026-12-28 — Windows CRLF failure in pinned FMV/Vulkan integration test
+
+The latest user Windows run failed when the integration fixture applied the
+FMV `runtime/src/main.cpp` patch section (hunk at line 33), before Controller
+or Vulkan patch application.
+
+Confirmed cause: the fixture writes exact pinned source files as LF, but its
+Git helper passed patch text with `subprocess.run(text=True)`. Python's
+Windows text stdin translated the patch to CRLF, so Git could not match the LF
+context. A minimal independent Git reproduction returns the same error.
+Linux does not translate LF in this way, so its successful integration run did
+not catch the Windows-only issue.
+
+The previous Windows CI used a lightweight checkout with no recursive
+PSXRecomp submodule, which caused this fixture to skip. Therefore its green
+status did not represent a Windows integration pass. This was an invalid
+coverage assumption on my part; do not cite the prior Windows CI pass as
+evidence that this integration path worked there.
+
+**Fix required:** feed `git apply` UTF-8 bytes with `text=False`; keep the
+LF source fixture unchanged. Update Windows CI to check out the top-level
+PSXRecomp submodule, verify pin
+`b55dd44151ba76cc5c2d8ba8ee32cec34e527300`, and execute the same integration
+test rather than skipping it.
+
+Technical note:
+`docs/WINDOWS_GIT_APPLY_CRLF_REGRESSION_2026-12-28.md`.
+
+**Current state:** diagnosis and note committed; code repair, updated Windows
+coverage, fresh CI and user's local Windows configure/build remain pending.
+No reset/clean, submodule reset, CMake/Ninja cache deletion, or original
+CUE/BIN modification.
