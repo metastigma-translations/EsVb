@@ -18,6 +18,7 @@ on:
       - cmake/ApplyExternalFMVVulkanPatch.cmake
       - tools/windows-build-helper/02_GENERATE_GAME_C_AND_BUILD.bat
       - tools/windows-build-helper/ESVB_BUILD_HELPER.ps1
+      - tools/windows-build-helper/validate_portable_toml.py
   pull_request:
     paths:
       - .github/workflows/live-cmake-output-patch.yml
@@ -35,6 +36,7 @@ on:
       - cmake/ApplyExternalFMVVulkanPatch.cmake
       - tools/windows-build-helper/02_GENERATE_GAME_C_AND_BUILD.bat
       - tools/windows-build-helper/ESVB_BUILD_HELPER.ps1
+      - tools/windows-build-helper/validate_portable_toml.py
 
 permissions:
   contents: read
