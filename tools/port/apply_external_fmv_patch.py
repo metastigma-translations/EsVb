@@ -584,7 +584,11 @@ def _classify_patch_section_hunks(
         if "\n".join(previous_hunk.splitlines()[1:])
         != "\n".join(current_hunk.splitlines()[1:])
     }
-    if changed_hunks:
+    # A whole-section probe is useful only when every hunk is part of
+    # the revision change. If an unchanged hunk is present, local drift in
+    # that stable region must not suppress exact classification of the
+    # independently changed hunks below.
+    if changed_hunks and len(changed_hunks) == len(previous_hunks):
         previous_section_match = _git_apply_patch(
             framework, previous_section, reverse=True, check=True
         ).returncode == 0
