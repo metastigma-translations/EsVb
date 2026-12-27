@@ -8286,3 +8286,30 @@ This verifies the patch application/idempotence layer. It does **not** verify
 a complete Windows EsVb EXE build, product packaging, or in-game Vulkan FMV
 playback. The user's next normal Windows configure is still needed to confirm
 the local working tree and CMake cache proceed past this point.
+
+
+## 2026-12-28 — Windows patch regression test runs before portable CMake activation
+
+The user's next Windows helper run failed one of 75 tests:
+`test_patch_applies_to_pinned_runtime_after_fmv_and_controller_layers`
+requires `shutil.which("cmake")`, but CMake was not yet on PATH.
+
+The helper currently runs `Test-FmvRuntimePatches` before
+`Ensure-ToolchainAndEmitters`. The latter resolves the pinned
+`cmake-clang-v1` toolchain and prepends
+`toolchain\\latest\\bin` to the current PowerShell PATH. The toolchain pack
+contains `bin/cmake.exe` and probes it with `cmake --version`; therefore the
+test currently runs before the helper exposes its own CMake executable.
+
+This is a test/bootstrap ordering defect, not a Vulkan patch failure or a
+product compiler error. The planned minimal correction is to move
+`Test-FmvRuntimePatches` immediately after `Ensure-ToolchainAndEmitters`,
+keeping regression tests before generated game-C work and final product
+configuration. The integration test should remain mandatory when the exact
+pinned submodule is present; do not convert this failure into a skip.
+
+Technical note:
+`docs/BUILD_HELPER_PATCH_TEST_ORDER_2026-12-28.md`.
+
+**Validation boundary:** finding recorded; helper reorder, Windows rerun, CI,
+and full Windows EsVb product build are pending.
