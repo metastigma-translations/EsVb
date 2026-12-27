@@ -1,3 +1,24 @@
+# Active handoff — 2026-12-28: production Vulkan patcher stdin fix in code; validation pending
+
+Current work remains on `feature/external-fmv-mp4`. Latest code commits:
+- Production fix: `629???` — use the actual commit recorded by the branch history below; do not treat source inspection as runtime verification.
+- Regression fixture: `ae2e8a255eed5ad42f9ed17bd3fb4662f4edef1b`.
+- Detailed failure evidence: `31af658c5fc9d2d104c904a9a351a758c11b110d`.
+
+## Confirmed build failure and repair state
+
+- User's Windows helper completed the 82-test regression group, generated the 1,316-function main C image and all four EPICA static overlay shards, then failed at CMake configure while applying the Vulkan-FMV hunk to `runtime/src/main.cpp:11625`. Full product build/install did not occur; existing `EsVb.exe` was retained.
+- Confirmed production defect: `tools/port/apply_external_fmv_vulkan_patch.py::run_git()` passed unified-diff input to `subprocess.run(input=input_text, text=True)`. Windows text-mode stdin can translate LF to CRLF while the pinned PSXRecomp source fixture is LF. The integration test previously hid this because it used its own byte-mode Git wrapper rather than the production function.
+- Production `run_git()` has now been changed to encode patch input as UTF-8 bytes, call subprocess with `text=False`, and decode captured output only for diagnostics.
+- The Vulkan integration test now calls `MODULE.run_git()` for the FMV and Vulkan patch applications, and a focused regression asserts the actual subprocess receives UTF-8 bytes with `text=False`, including non-ASCII patch text.
+- **Validation pending:** the code commits above have not yet been verified by the pinned-source test on Windows or by a complete Windows product configure/build. No claim of successful build or installation is made.
+
+## Next action
+
+Run the branch CI with the real pinned PSXRecomp submodule (not a skipped fixture). Require the focused byte-input test and the complete Overlay → FMV → Controller → Vulkan apply/reverse/idempotence test to pass on Windows and Linux. Only then repeat the user's full Windows helper; preserve the CUE/BIN, generated source, Ninja cache and previous executable until the replacement build and package are verified.
+
+---
+
 # Active handoff — 2026-12-27: VLC provenance handoff implemented
 
 Current work remains on `feature/external-fmv-mp4`, draft PR #6. Preserve `main` and the accepted Resource0 `64_POOLFIX` baseline. **No full product rebuild or live game test has been run for this change.**

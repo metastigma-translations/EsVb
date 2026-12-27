@@ -142,3 +142,16 @@ consistent with the reported hunk-only error and the earlier reproduced
 regression. The source fix and Windows re-run are pending. The user's original
 CUE/BIN, generated game C, Ninja cache, and retained EsVb.exe must not be
 cleaned or overwritten during this repair.
+
+
+## 2026-12-28 checkpoint: production Vulkan patcher LF stdin repair in code; validation pending
+
+**Confirmed:** The Windows build's 82-test block passed, main C generation and four EPICA overlay compilations completed, but CMake stopped at the Vulkan presentation patch hunk in `runtime/src/main.cpp:11625`. It did not reach product compilation, linking or install.
+
+**Root cause:** The production `tools/port/apply_external_fmv_vulkan_patch.py::run_git()` used `subprocess.run(input=input_text, text=True)`. Windows can newline-translate the LF unified diff to CRLF on stdin. The integration regression had its own byte-mode subprocess wrapper and therefore did not exercise this production function.
+
+**Code repair now committed:** `run_git()` converts patch strings to UTF-8 bytes, sets `text=False`, and decodes stdout/stderr after process completion. The pinned-runtime integration test now delegates to this production wrapper; a focused unit test checks UTF-8 byte input and disables text translation.
+
+**Status:** source changes and the test are committed on `feature/external-fmv-mp4`; Windows CI, Linux CI and full Windows product build remain **pending**. This is not a verified build. Preserve the existing executable and all build inputs until verification succeeds.
+
+**Next:** run pinned-source CI on both OSes with no skipped Vulkan integration fixture, then re-run the full Windows configure/build only after CI passes.
