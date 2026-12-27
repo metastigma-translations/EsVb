@@ -1,3 +1,150 @@
+# Active handoff — 2026-12-27: VLC provenance handoff implemented
+
+Current work remains on `feature/external-fmv-mp4`, draft PR #6. Preserve `main` and the accepted Resource0 `64_POOLFIX` baseline. **No full product rebuild or live game test has been run for this change.**
+
+- User supplied the exact launch-shell values: `PSX_INPUT_ROUTE_FILE=`, `PSX_MDEC_SOURCE_MODEL=`, `PSX_CD_DMA_MODEL=`. Both alternate Source-MDEC and Source-CD bypasses are excluded for that run. Do not attribute the zero/zero serial trace to those variables; investigate it separately after the corrected normal-path handoff is tested.
+- Confirmed in the verified original EXE/Resource-2 path: DMA3 writes 2016-byte payloads to STRRBUF; guest VLC transform `0x800703B4` reads that sector and emits a new MDEC packet into the selected ping-pong VLCBUF0/VLCBUF1; DMA0 later reads the selected buffer at `+4`. Existing DMA3 tags are invalidated/lost at this CPU-write transform.
+- Implemented in `runtime/external_fmv_media_foundation.cpp`, commit `a4ced4f44d54c48efded47a71342b24cde2e950a`: a package-gated, 4-word residency-guarded function override at `0x800703B4` calls the original via `func_override_call_original()`, takes/validates all 504 STRRBUF word tags, requires one LBA/generation, reads the generated decode command, derives the exact DMA0 word count from `0x800700A4`, then marks only `$a1+4` through the consumed range. The actual destination pointer handles both ping-pong buffers. The wrapper consumes the raw STRRBUF tags so the ended generation can drain.
+- The hook is registered under `esvb.external-fmv:stella-vlc` with `FO_CREDIT_SELF` and the verified guard words `3C088007 250809E8 3C068007 24C61218`. Indexless source capture only enables when both an indexless MP4 pack and successful hook registration are present. All existing GPU fail-closed checks remain unchanged.
+- Stock prebuffer copy is now excluded for the verified image: the EXE only clears `0x80068498` to zero at `0x80041140`; no non-zero write to that pointer was found in the original EXE or Resource-2. The optional copy routine exists but is not enabled by the stock game path.
+- Full evidence, exact launch values, buffer bounds, command/BCR math, and verification state: [FMV_PROVENANCE_DIAGNOSTIC_2026-12-27.md](FMV_PROVENANCE_DIAGNOSTIC_2026-12-27.md), latest diagnostic commit `3f76dac899197f1aedce0fdf2f716c3385391f78`.
+- **Next:** run a build/test of the plugin + pinned runtime, then one FMV with `PSX_FMV_HD_TRACE=1`. Verify hook calls, uniform 504-word source tags, exact VLCBUF words marked, DMA0 tag consumption, nonzero colour decode serial, and a valid MDEC source range. Do not weaken SetLoc, generation, serial, frame-mapping or GPU validation gates.
+- AAC short-read and missing `fmv_hd/83009/movie.mp4` remain independent issues.
+
+---
+
+# Active handoff — 2026-12-27: VLC transform root cause; alternate MDEC clue
+
+Current work remains on `feature/external-fmv-mp4`, draft PR #6. Preserve `main` and the accepted Resource0 `64_POOLFIX` baseline. Do not run a full Windows product rebuild during diagnosis.
+
+- Confirmed in the verified original EXE/Resource-2 path: CD DMA3 raw 2016-byte payloads are staged in STRRBUF. Resource-2 then calls guest VLC transform `0x800703B4` with source STRRBUF payload pointer and destination in the active ping-pong VLCBUF0/VLCBUF1. It generates a new MDEC command/run-level stream through CPU stores. The later DMA0 consumes the selected VLCBUF at `+4`. Existing PR tags remain on STRRBUF and are absent from this transformed VLCBUF range; this independently explains `source_valid=0` / LBA -1.
+- Also confirmed an optional prebuffer path: when `0x80068498` is non-zero, EXE `0x80041C8C` copies 504 words from `[0x80068498] + [0x80068488]*0x800 + 0x20` to STRRBUF payload destination `[0x800684A4]`. The preceding 8-word copy handles a 32-byte sector header. `0x80068468` is not the prebuffer pointer; it stores a scalar read from queue/header `+8`. Previous notes assigning the base pointer to `0x80068468` are superseded.
+- The GPU trace's `source_serial` and `timeline_serial` both come from `mdec_get_color_decode_count()`. PR #6 increments that counter only in the normal MDEC `execute_decode()`. A non-empty `PSX_MDEC_SOURCE_MODEL` activates an alternate MDEC route that bypasses `execute_decode()` and explicitly drops tags in `mdec_dma_write_word_with_source()`. Thus zero/zero serial on an actual depth24 frame is a strong clue that Source-MDEC is active (or no normal colour decode has yet occurred); it is not proof without launch environment values.
+- A non-empty `PSX_CD_DMA_MODEL` independently bypasses normal tagged channel-3 reads; the source-CD model uses `cdrom_dma_read_padded()` and writes RAM without the FMV provenance mark.
+- Detailed source disassembly, corrected prebuffer layout, serial wiring, and exact environment checks are saved in [FMV_PROVENANCE_DIAGNOSTIC_2026-12-27.md](FMV_PROVENANCE_DIAGNOSTIC_2026-12-27.md), latest commit `f5afa5d2ffb6024e074964067728e694bc12674b`.
+- **Next:** record `PSX_MDEC_SOURCE_MODEL`, `PSX_CD_DMA_MODEL`, and `PSX_INPUT_ROUTE_FILE` from the exact process-launch shell. If alternate models are empty, add provenance propagation at the optional 504-word prebuffer copy (only when active) and after the VLC transform `0x800703B4`, then add a production-linked ping-pong regression. Preserve all SetLoc/GPU checks.
+- AAC short-read and missing `fmv_hd/83009/movie.mp4` remain independent issues.
+
+---
+
+# Active handoff — 2026-12-27: confirm VLC-transform provenance root cause
+
+Current work remains on `feature/external-fmv-mp4`, draft PR #6. Preserve `main` and the accepted Resource0 `64_POOLFIX` baseline. **Do not run a full Windows product rebuild during this investigation.**
+
+- **Confirmed primary root cause in the original Resource-2 MIPS path:** CD DMA3 writes each raw 2016-byte payload block into a STRRBUF ring slot. The title then runs VLC transform routine `0x800703B4`, reading the STRRBUF payload and writing a new MDEC packet via ordinary guest SW/SH stores into one of two alternating VLC buffers.
+- Buffer names/offsets: DECENV `+0x0C=STRRBUF` (64 KiB), `+0x10=VLCBUF0` (0x14000), `+0x14=VLCBUF1` (0x14000), `+0x18` ping-pong selector. STRRBUF first contains 32 × 32-byte queue records, followed by 32 × 2016-byte payload slots.
+- EXE `0x80041290` returns the payload pointer `STRRBUF + 0x400 + slot*2016`; EXE `0x80041A4C–0x80041A98` computes the same DMA3 destination. EXE `0x80041B60–0x80041B80` transfers 504 words (2016 bytes) through DMA3 in the normal path.
+- Resource-2 `0x8006CA10–0x8006CA58` obtains the raw STRRBUF block, toggles the selector, chooses VLCBUF0 or VLCBUF1, and calls `0x800703B4` with source/destination pointers. The transform emits a fresh MDEC command and VLC-expanded halfwords via normal guest CPU stores; it does not propagate host-only provenance.
+- Resource-2 `0x8006C518` selects the same current VLCBUF and calls `0x8006FE58` → `0x800700A4`. DMA0 reads from selected VLCBUF + 4; `0x800700A4` configures BCR from the command length, writes the command to MDEC DATA and starts DMA0.
+- Therefore PR #6's CD DMA3 tags remain in STRRBUF but do not exist on the transformed VLCBUF words that DMA0 actually consumes. This directly explains the user's `source_valid=0` / LBA -1 trace without a SetLoc mismatch. The previous working hypothesis of direct STRRBUF→DMA0 transfer is superseded.
+- **Correction to prior chat descriptions:** the destination is not one fixed buffer. VLCBUF0 and VLCBUF1 are ping-pong outputs; both must be handled. Any prior statement that VLCBUF1 was unused in this path was incorrect.
+- Detailed disassembly, allocation offsets, address formulas and implementation boundary are recorded in [FMV_PROVENANCE_DIAGNOSTIC_2026-12-27.md](FMV_PROVENANCE_DIAGNOSTIC_2026-12-27.md), latest commit `3d791c75ea2a16743a314ed2a3ad140aaabcf731`.
+- **Next:** locate the safest PSXRecomp runtime hook immediately after successful guest call `0x800703B4`; validate that the source STRRBUF block's 2016 bytes belong to one LBA/generation; mark only the exact MDEC DMA0 input range in the selected VLCBUF. Add a ping-pong regression through DMA0/MDEC. Keep all existing SetLoc/GPU checks fail-closed.
+- Alternate source-CD/source-MDEC environment bypasses remain independently possible but are not needed to explain this loss. Record their values if useful. AAC short-read and missing 83009 MP4 remain separate issues.
+
+---
+
+# Active handoff — 2026-12-27: alternate source-DMA provenance bypass identified
+
+Current work remains on `feature/external-fmv-mp4`, draft PR #6. Preserve `main` and the accepted Resource0 `64_POOLFIX` baseline. Do not run a full Windows product rebuild during diagnosis.
+
+- New source review found two conditional routes that bypass FMV provenance:
+  - If `PSX_CD_DMA_MODEL=octoshock-2.2.2`, the pinned `dma_source_bus.inc` owns CD DMA3 and calls `cdrom_dma_read_padded()` + `psx_write_word()` without `cdrom_dma_read_with_source()` or `psx_fmv_provenance_mark_cdrom_word()`. The normal tagged DMA3 branch is explicitly guarded by `!cd_source_model`.
+  - If `PSX_MDEC_SOURCE_MODEL` is non-empty, the source-MDEC model owns DMA0 and `dsm_device_word()` feeds `mdec_dma_write_word(psx_read_word(ra))`. The external-FMV `mdec_dma_write_word_with_source()` also deliberately falls back to untagged `mdec_dma_write_word()` in source-MDEC mode.
+- Both modes are opt-in environment variables. EsVb's FMV BATs do not set or clear them, so they inherit any values in the launching PowerShell/CMD process.
+- The current GPU trace and uploaded build transcript do not report either variable. It is **not yet confirmed** that one of these modes was active in the failing run. If both are empty, this conditional bypass is excluded and diagnosis must continue on the ordinary path.
+- Detailed code evidence and the exact environment check are saved in [FMV_PROVENANCE_DIAGNOSTIC_2026-12-27.md](FMV_PROVENANCE_DIAGNOSTIC_2026-12-27.md), latest diagnostic-doc commit `3f1d9eaef69a9383a9ed74dc0aa8dc8f8eb2201f`.
+- **Next:** obtain the three inherited launch values (`PSX_CD_DMA_MODEL`, `PSX_MDEC_SOURCE_MODEL`, `PSX_INPUT_ROUTE_FILE`) for the exact failing launch. Do not globally clear them as an unverified workaround. If both model variables are empty, continue with boundary diagnostics in the normal DMA path.
+- Keep the prior conclusion: SetLoc identity/generation match; the actual current failing source range is untrusted. Keep AAC short-read and missing 83009 MP4 as separate issues.
+
+---
+
+# Active handoff — 2026-12-27: localize external-FMV provenance loss
+
+Current work remains on `feature/external-fmv-mp4`, draft PR #6. Do not modify `main` or the accepted Resource0 `64_POOLFIX` baseline. **Do not run a full Windows product rebuild during this diagnostic step.**
+
+- Fresh user runtime trace proves the external provider and MP4 H.264 video decoder open successfully for streams 55409 and 69209. GPU rejects the MDEC source with `mask=0x84`, `source_valid=0`, `source_lba=-1..-1`, while stream identity and generation match. This excludes SetLoc/generation mismatch as the current cause.
+- Code review confirms the intended path in PR #6: CD sector ring/FIFO LBA tags → `cdrom_dma_read_with_source` → CD DMA3 RAM write and `psx_fmv_provenance_mark_cdrom_word` → DMA0 `psx_fmv_provenance_take_word` → `mdec_dma_write_word_with_source` → halfword aggregation in `mdec_publish_color_source`.
+- CD DMA3 writes the RAM tag after `psx_write_word`; therefore the ordinary write invalidation immediately before the mark is not by itself the cause.
+- Existing tests cover CD FIFO tag delivery and direct MDEC tag aggregation separately. No end-to-end test currently exercises DMA3 → RAM → DMA0 → MDEC. The green tests do not prove this complete runtime path.
+- Durable investigation: [FMV_PROVENANCE_DIAGNOSTIC_2026-12-27.md](FMV_PROVENANCE_DIAGNOSTIC_2026-12-27.md), commit `ed6e851d741ac974ecf3bbdce5552042e08e6543`.
+- **Next:** add bounded, opt-in diagnostics at CD DMA3, RAM tag mark, DMA0 tag take and MDEC aggregation; identify the first boundary that loses provenance; fix only that path; add a production-linked end-to-end regression. Preserve all GPU fail-closed checks and SetLoc/frame-range logic.
+- AAC short decode (`decoded_frames=4002162` vs `expected_frames=8114400`) and missing `fmv_hd/83009/movie.mp4` remain separate follow-ups. Neither explains the current video provenance rejection.
+
+---
+
+# Active handoff — 2026-12-26: FMV index capture is built in
+
+The prior package README was wrong: no external source for `index.bin` is needed. The current Windows EXE contains the FMVHD003 native-frame capture recorder. The corrected user guide is [FMV_INDEX_CAPTURE_GUIDE_2026-12-26.md](FMV_INDEX_CAPTURE_GUIDE_2026-12-26.md), and the package now includes `CAPTURE_FMV_INDEXES.bat`.
+
+- Run `CAPTURE_FMV_INDEXES.bat`; it creates `fmv_hd\\captured`, sets `PSX_FMV_HD_CAPTURE_DIR`, then launches `START_ESVB.bat`.
+- Play the original supported cutscene to completion. The native recorder emits `FMVHD003_<SetLoc-start>_<generation>.index.bin` only after all expected native frames and the source/DMA/MDEC drain checks pass.
+- Current exact source streams: 55409–69208 (1380 frames), 69209–83008 (1380), and 83009–88848 (584).
+- Copy the matching captured index to a pack as `index.bin`; put any H.264/AAC MP4 beside it. Different visual content is supported because the index matches original source frames and then requests replacement frame ordinal. A new FMV event where the game has no source stream is not supported.
+- New package: `EsVb-Windows-x64-FMV-INDEX-CAPTURE.zip`, SHA-256 `ed6afb2fd0da1cf8976432c4a2ad3bc08e084972d6fa9e16d05bd999ad3f18ca`. EXE is unchanged; package CRC and all 43 manifest entries pass.
+- PR #6 remains Draft. Full product build itself was produced from source HEAD `ae1b7f906446e1e95f5bb5f9821af92b4ff3f8ef`; documentation/helper commits do not change that executable.
+- Remaining acceptance: run the capture BAT on Windows with the user's full disc image, confirm each of the three expected index files appears, then test a replacement MP4/AAC for the selected stream.
+
+---
+
+---
+
+# Active handoff — 2026-12-25: deferred FMV stream close and final scanout
+
+Current branch `feature/external-fmv-mp4`, draft PR #6. Latest CI-green code checkpoint: `9bf8ecca6f2ba8d736722d92f53ba4960d5b14b0`. Do not modify `main` or the accepted Resource0 `64_POOLFIX` baseline.
+
+- Capture remains opt-in: set `PSX_FMV_HD_CAPTURE_DIR` before process launch to an existing writable directory. RAM sidecar allocation and per-frame DMA/MDEC debug probes stay off when unset.
+- `FMVHD003` table entries use scanout `delivered_lba`; MDEC `first_lba..last_lba` is retained as provenance evidence. SetLoc/Stop/Seek pass the *old* SetLoc start before changing the live start/generation; late scanout uses the generation carried by `MDECDecodeSourceRange`.
+- Stream-end is deferred. Index commit waits for last captured decode serial == last colour decode serial, DMA0/1/3 inactive, MDEC idle and output FIFO drained. EOF/stream-end received before first proven scanout is retained; epoch restore, rollback and CD reinitialisation abort the capture.
+- Fail-closed tests cover old-generation late scanout, Stop before first scanout, missing final scanout serial, busy DMA/MDEC drain, overlapping source intervals, repeated serial changed pixels and non-monotonic delivered-LBA tables.
+- Exact-head CI: Linux [51840063289](https://github.com/metastigma-translations/EsVb/actions/runs/51840063289) PASS (patch/applicator, configure, production-linked regression build/CTest, standalone runtime link); Windows [51840063354](https://github.com/metastigma-translations/EsVb/actions/runs/51840063354) PASS (patch apply + Media Foundation H.264/AAC compile/link).
+- Remaining next check: old-generation CD FIFO/ring payload and DMA3-staged RAM words can potentially remain after channels report idle. Add a generation-scoped drain check before index commit, then validate on the three real streams. No real-disc capture, full Windows EsVb product relink, or in-game MP4/AAC sync pass is claimed.
+
+---
+
+# Active handoff — 2026-12-25: capture restore-epoch abort refinement
+
+Current branch `feature/external-fmv-mp4`, draft PR #6. Code checkpoint `c74eeed077d6ad5c1121efd438ff329f9820ce84`; `main` and the accepted Resource0 `64_POOLFIX` baseline remain untouched.
+
+- The opt-in FMVHD003 native-scanout recorder is implemented. Set `PSX_FMV_HD_CAPTURE_DIR` before launch to an existing writable directory to allocate the host-only RAM provenance sidecar; unset keeps capture disabled.
+- Frame-table keys are the scanout's `delivered_lba` (the existing lookup key); the MDEC consumed `first_lba..last_lba` interval remains strict provenance evidence. Overlap, missing/untagged source, mixed generation, non-monotonic scanout LBA, changed pixels for a repeated decode serial or missing XA EOF fail closed.
+- Both `psx_frontend_on_savestate_loaded()` and `psx_frontend_on_rb_snap_loaded()` now abort the writer immediately after incrementing `s_fmv_timeline_epoch`, so a pending EOF from the pre-restore timeline cannot close a new capture.
+- Last recorder checkpoint `2a3ef2bd289f40dd04a6331236b8110dde5077af`: Linux run `51836068739` PASS; Windows run `51836068888` PASS. Those jobs predate the current restore-abort refinement.
+- Windows run `51836544391`: PASS (patch reapplication + Media Foundation provider compile/link). Linux run `51836544353`: PASS (patch-applicator, patch application, configure, production-linked regression build/CTest and standalone runtime link). Structural diff check: 19 sections / 82 hunks, no count or offset errors.
+
+**Next:** complete exact-head CI; then rebuild the full Windows EsVb product, capture all three real streams and validate FMVHD003 tables against the real scanout. Separately test in-game MP4/AAC content sync, pause/skip/stop and save/rewind. No real-disc capture or full gameplay pass is claimed yet. User supplies finished MP4; do not build a converter.
+
+---
+
+# Active handoff — 2026-12-25: native FMVHD003 recorder implementation
+
+Current code branch: `feature/external-fmv-mp4`; PR #6 (draft) against `main`. Latest reviewed runtime-patch commit: `2a3ef2bd289f40dd04a6331236b8110dde5077af`. Do not modify `main` or the accepted Resource0 `64_POOLFIX` baseline.
+
+- The CD FIFO → DMA3 → RAM → DMA0 → MDEC provenance path and opt-in native-scanout `FMVHD003` writer are implemented in `patches/upstream/psxrecomp-external-fmv.patch`.
+- Set `PSX_FMV_HD_CAPTURE_DIR` before process launch to an existing writable folder to enable the RAM provenance sidecar. Unset means capture stays disabled and the ordinary DMA fast path remains in use.
+- The recorder runs at guest-side depth24 scanout and writes the scanout's `delivered_lba` to the FMVHD003 frame table (the existing lookup consumes that key). The MDEC consumed source interval is retained for validation. No writer result is accepted without strict serial/order checks, non-overlapping source intervals, identical repeated-image checks and matching XA EOF + stream-end.
+- Pre-roll scanouts with no MDEC provenance are ignored until the first proven frame. Unknown provenance after recording starts, mixed/changed epochs, overlap, non-monotonic delivered LBA, changed pixels under the same decode serial, missing EOF, or incomplete decode aborts capture without writing an index.
+- Patch lint: 19 file sections / 80 hunks; declared hunk counts and new-side offsets are structurally consistent. The previous corrupt EOF hunk headers were repaired.
+- Current-head CI is pending: Linux run `51836068739`, Windows MF compile/link run `51836068888`. Older green runs `51805876053` / `51805875971` validate provenance before the recorder changes only.
+
+**Next:** inspect both current-head CI results and fix failures; then perform the full Windows EsVb product relink, capture/index all three real streams, and verify in-game MP4/AAC sync plus pause/skip/stop/save-restore lifecycle. Do not claim real-disc recorder or full gameplay validation until those tests actually pass. The user supplies finished media; do not build a converter.
+
+---
+
+# Active handoff — 2026-12-25: external MP4 implementation
+
+The active implementation is on branch feature/external-fmv-mp4, based on main after roadmap commit b4c97dde and runtime-interface checkpoint de942fef.
+
+- User supplies the finished MP4 assets; do not build a converter.
+- New FMV runtime patch extends the pinned PSXRecomp MDEC presenter and exact XA-sector delivery path. It does not add a separate window/player.
+- The Windows provider uses Media Foundation H.264/AAC. AAC is decoded to immutable 44.1-kHz stereo PCM at Mod activation, then each delivered XA sector selects one 4,704-frame block by the matching FMVHD003 LBA range and interleave offset.
+- The provider manifest is preloaded and default-enabled; no FMV pack means no effect. Missing AAC keeps native XA; failed MP4 frame decode uses the existing still-frame fallback/native scanout.
+- Pack layout is documented in EXTERNAL_FMV_RUNTIME_INTEGRATION_2026-12-25.md: fmv_hd/liste.txt, and each listed directory contains index.bin (FMVHD003) and movie.mp4.
+- Current branch checkpoint adds an upstream patch, safe patch applicator, CMake hook, runtime provider, package manifest, Linux FMV regression coverage and Windows Media Foundation compile/link workflow.
+- Verification state: no local Windows/Media Foundation compiler is available in this work environment. Do not claim a successful MF build or gameplay playback until the new workflows pass and the full Windows product is rebuilt.
+- Next: review GitHub Actions, fix any compiler/API failures, then rebuild the full-feature EsVb Windows executable and run all three streams. Preserve main and the accepted Resource0 64_POOLFIX baseline.
+
+---
 # Active technical checkpoint — 2026-12-25
 
 ## External cutscene runtime implementation
@@ -11738,3 +11885,433 @@ A direct indexed byte check confirms command start `0x22D` / absolute decoded pa
 - The 96-, 94- and 128-slot variants are rejected for use. The 48/48/48 glyph-staging experiment is withdrawn. Do not continue atlas-layout or scratch-capacity experiments in the normal build path.
 - Keep this exact package/source combination as the baseline. Any future investigation must be separate, opt-in and must never overwrite this working kit.
 - Exact archive audit: ZIP integrity PASS; 60 files; only the two expected root BATs; no nested BAT. The packaged patcher contains `NEW_RING_WORD = 0x24040040` and `NEW_BACKING_COUNTS = (257, 257, 129)`.
+
+
+# Active handoff — 2026-12-25: FMVHD003 automatic-index investigation
+
+Current branch: `feature/external-fmv-mp4`; PR #6 is still draft. The last verified code head before this documentation commit was `26455b0a1fed0440c8f65cf275cb6ea1035e3ed6`. Do not touch `main` or the accepted Resource0 `64_POOLFIX` baseline.
+
+- Latest CI is green: Windows UCRT64 MF compile/link run `51783407870`; Linux pinned runtime validation run `51783407879`. This is not an in-game playback claim.
+- A capture index cannot safely be built by simply sampling `mdec_get_decode_count()` and `cdrom_get_delivered_lba()`: the former includes luma texture-decompression commands; the latter is the most recently buffered CD sector, not proven MDEC-consumed provenance.
+- The next executable task is to trace CD data FIFO/BFRD → CD-ROM DMA3 → guest RAM → MDEC input DMA, and carry exact sector-LBA provenance to completed **colour** MDEC decodes. Add an explicit colour-decode ordinal and stream EOF boundary. Then add opt-in capture which writes FMVHD003 only when all ordering/range invariants hold.
+- Keep the existing pack ABI and fallback behaviour intact. Do not build a media converter; the user supplies MP4 files. No MP4 or original game data belongs in Git.
+- Still open: full Windows EsVb product relink, actual MF decode and A/V sync in game, event IDs/start-stop-skip identity, and automatic index recording.
+
+Detailed evidence and source references are in `docs/EXTERNAL_FMV_RUNTIME_INTEGRATION_2026-12-25.md`.
+
+
+# Active handoff — 2026-12-25: exact CD-to-MDEC provenance
+
+The next implementation point is now narrowed to the transfer chain in pinned PSXRecomp b55dd44151ba76cc5c2d8ba8ee32cec34e527300:
+
+- CD ring slot → s_data_fifo → cdrom_dma_read_internal() (currently no LBA returned with a word).
+- DMA3 calls cdrom_dma_read() per word and writes RAM; one DMA3 operation can span FIFO refills. finish_async_cdrom_transfer() logs SetLoc LBA, not actual per-word sector provenance.
+- DMA0 reads the tagged RAM source address and feeds MDEC. execute_decode() is the deterministic colour-decode completion point.
+
+Implement LBA + stream-generation propagation from FIFO word → RAM address provenance → MDEC input words → completed colour decode. Add colour-only decode ordinal and explicit EOF boundary. Preserve the non-capture fast path. Abort ambiguous frames; do not synthesize an approximate FMVHD003 map. Details and open edge cases are in docs/EXTERNAL_FMV_RUNTIME_INTEGRATION_2026-12-25.md.
+
+
+# Active handoff — 2026-12-25: XA cadence regression and patch installation
+
+- XA correction commit `449e3ab354b598309c47654f24e7af75609537ad`: external AAC substitution preserves `xa_stream_active` and stream identity; only stale ADPCM predictor histories are cleared. Linux and Windows CI passed for this commit.
+- Runtime fixture commit `cb1336fff4d8fe2ec478623123b06c970c3d68f9`: synthetic XA sector test checks provider selection, 4704 PCM frames, and active XA stream identity. Windows patch application/provider compile-link passed; Linux initially failed before configure because the FMV patch overlapped an already-modified CMakeLists.
+- Installer correction head: `851e6f7a2dc133a67fcfdc8c8c076b0fe6987b75`. External FMV patch no longer edits `runtime/CMakeLists.txt`; installer adds the test target idempotently after the unique `gpu_fmv_hd_test` anchor. It refuses missing/ambiguous anchors and malformed partial target blocks.
+- Latest Linux and Windows workflows for `851e6f7` are running; do not claim pass until complete.
+- Still open: exact sector-to-MDEC input provenance for reliable automatic FMVHD003 capture, Windows EsVb product relink, and real in-game A/V playback.
+- Never touch `main` or the accepted `64_POOLFIX` baseline.
+
+
+# Active handoff — 2026-12-25: XA and MDEC milestones verified
+
+Current feature branch head at the start of this documentation update: `cda38bc588e9a3a44a8d1b993725bf72e5c4dc3d`. PR #6 remains draft against `main`.
+
+- Linux workflow run `51787715305`: PASS — exact pinned revision, both patches applied through CMake, full runtime configure, regression target build, CTest 9/9, standalone `psx-runtime` link.
+- Windows workflow run `51787715366`: PASS — UCRT64 Media Foundation provider compile/link.
+- XA fix: external AAC substitution keeps `xa_stream_active` plus file/channel/coding identity; only stale ADPCM predictor history is cleared. `xa_external_audio_cadence_test` checks the real controller delivery path, 4704 stereo PCM frames, and retained stream state.
+- MDEC fix: FMV presenter now receives `mdec_get_color_decode_count()`. The general `mdec_get_decode_count()` remains intact. The mono-packing test proves luma-only 4/8-bit decode does not advance the colour serial; one 24-bit decode advances it once. Direct `mdec.h` include in `main.cpp` is part of the final verified patch.
+- Test CMake registration is inserted by the FMV installer after a unique anchor rather than by a second CMake diff. The workflow now has one runtime link step and one log-upload step.
+
+Next: instrument CD sector FIFO provenance (`LBA + stream_generation`) → CD DMA3 guest RAM word tags → MDEC DMA0 consumption; collect the first/covered sectors for each colour decode and close on XA EOF/stop. Invalidate on non-CD writes/untracked input and abort uncertain/out-of-order/mixed-generation captures. Then add a guarded automatic `FMVHD003` writer.
+
+Still OPEN: complete Windows EsVb product relink, real MP4/AAC presentation in game, A/V sync and pause/skip/end lifecycle, real-disc index validation. Do not claim the MP4 player is playable in-game until these are tested. Do not touch `main` or accepted `64_POOLFIX`.
+
+
+# Active handoff — 2026-12-25: CD sector provenance sidecar (CI pending)
+
+Current implementation is committed on `feature/external-fmv-mp4`; this is still PR #6 draft, never merge to `main` yet.
+
+- `CdSectorBuf` layout/save-state wire is unchanged. Sidecar arrays attach exact LBA + stream-generation to sector-ring slots and the BFRD FIFO.
+- Source-FIFO mode carries the same tags and marks padded bytes beyond the real payload untagged.
+- New optional `cdrom_dma_read_with_source()` returns the tag for a consumed CD DMA word. Legacy read APIs remain unchanged.
+- Savestate restore resets all host-only provenance tags, not FIFO bytes: restored data is valid for gameplay but intentionally untrusted for FMV capture.
+- `cdrom_sector_fifo_test` now covers delayed notification, ring/FIFO refill while a previous FIFO is partially drained, and source-tag invalidation after snapshot restore. Workflow builds and selects the test.
+- Fresh CI is pending for this commit. Do not report the new layer as tested until Linux patch application, CTest and standalone runtime link have passed; Windows patch/provider compile-link must also pass.
+
+Next: propagate per-word tags through DMA3 writes to guest RAM, clear them on every later write path, look up tags when DMA0 reads the MDEC input, and aggregate exact LBA intervals/generation per colour MDEC decode. Unknown, mixed, non-CD, savestate-restored, or out-of-order input invalidates capture. Only after that add the guarded opt-in `FMVHD003` writer and test it against actual game streams.
+
+Existing verified checkpoint before this change: code `cda38bc588e9a3a44a8d1b993725bf72e5c4dc3d`, Linux `51787715305` PASS (CTest 9/9 + `psx-runtime` link), Windows `51787715366` PASS (MF provider compile/link). Those results do not validate the new sidecar change or in-game playback.
+
+
+# Active handoff — 2026-12-25: exact CD→RAM→MDEC provenance
+
+Latest verified code head: `7ff5d3f3e21b6ce9190e0daeb277231b3124fdc3`. PR #6 remains draft against `main`; accepted `64_POOLFIX` and `main` were not changed.
+
+- CI at this head is green: Linux run `51791208459` (pinned patch application, production-linked regressions, CTest, standalone `psx-runtime` link) and Windows run `51791208433` (UCRT64 MF provider compile/link).
+- The CD FIFO sidecar API `cdrom_dma_read_with_source()` is now covered for delayed data-ready notification, continuation after a sector refill, and invalidation after save-state restore. It returns per-word LBA + stream generation; save-state wire layout is unchanged.
+- The patch parser failure from the prior checkpoint was an unprefixed blank separator between hunks in the `test_cdrom_sector_fifo.c` section. That separator is removed in `7ff5d3f`; all 39 hunk counts were revalidated.
+- Next implementation: opt-in RAM sidecar tags for DMA3 destination words; invalidate them on all subsequent RAM writes, including the raw-writer inventory; read tags as DMA0 passes words to MDEC; aggregate only tags for halfwords consumed by a completed colour decode. Existing fast paths must remain unchanged while provenance capture is disabled.
+- MDEC `decode_input_pos` counts consumed 16-bit input words. Store a tag alongside each MDEC input halfword, and accept a source range only when every consumed tag is present, all share one stream generation, and LBA ordering is non-decreasing. Mixed/unknown data, save-state restore, or other writers must invalidate rather than guess.
+- Automatic `FMVHD003` writing is still OPEN. No in-game playback or A/V sync claim is made. Do not add a converter; user supplies MP4 files.
+
+
+# Active handoff — 2026-12-25: CD→DMA3→RAM→DMA0→MDEC provenance complete
+
+Latest verified code checkpoint: `a552219614632e95337a707f7704a98550299ddb`. PR #6 is still draft against `main`. `main` and the accepted `64_POOLFIX` baseline were not changed.
+
+- RAM provenance is opt-in and host-only: per 4-byte slot it stores source LBA, the full 64-bit stream generation, and validity. The arrays are allocated only when capture is enabled and are not serialized.
+- Word/halfword/byte CPU writes and the inventoried raw bulk writers invalidate overlapping tags. The cosim raw-writer hook is installed idempotently after the exact pinned write, while retaining the overlay notifier.
+- DMA3 carries the exact CD FIFO LBA/generation into the destination RAM word. DMA0 reads those tags in both synchronous/asynchronous paths and passes them to MDEC; the existing fast contiguous path is unchanged when capture is disabled.
+- MDEC stores source identity beside each accepted halfword. At colour decode completion it aggregates only `decode_input_pos` consumed halfwords. Any unknown tag, generation change, decreasing LBA, snapshot-restored input, allocation failure, or partial decode rejects provenance.
+- Regression coverage: `psx_ram_runtime_map_test`, `mdec_mono_packing_test`, and `cdrom_sector_fifo_test`.
+- Linux CI [51805876053](https://github.com/metastigma-translations/EsVb/actions/runs/51805876053) PASS: patch application, runtime configure/build, production-linked regressions, CTest and standalone `psx-runtime` link.
+- Windows CI [51805875971](https://github.com/metastigma-translations/EsVb/actions/runs/51805875971) PASS: FMV patch application and Media Foundation provider compile/link.
+
+Next: add an explicit opt-in `FMVHD003` writer consuming the published colour-decode interval, with fail-closed range handling and real-stream validation. No index writer or in-game playback claim is made yet; full product relink, A/V sync, and pause/skip/end remain open.
+
+
+## 2026-12-25 — CD DMA patch application restored (build validation pending)
+
+Code checkpoint: `a70b4d8ae9419bbd5890be0c8991cbda79a5e8a7` on `feature/external-fmv-mp4`; PR #6 remains draft against `main`.
+
+Confirmed on this checkpoint:
+- The external FMV runtime patch applies through the repository CMake hook on Linux (Actions run `51844673622`) and Windows (Actions run `51844673610`). Both reached and passed their patch-application step.
+- The Linux patch-applicator suite reported `Ran 20 tests ... OK`, including unified-diff hunk counts/context and rejection of bare blank separators before hunk headers.
+- The recursive PSXRecomp checkout remained pinned to `b55dd44151ba76cc5c2d8ba8ee32cec34e527300`.
+- The CD DMA wrapper hunk was restored to the previously successful short form; `cdrom_fmv_capture_generation_pending()` is a separate insertion before `cdrom_dma_sector_word_count()`. The resulting `cdrom.c` patch has 20 structurally valid hunks; strict sequential comparison against the pinned source found no context/count/offset mismatches.
+
+Still unverified at this checkpoint:
+- Linux CMake configure, production-linked regression targets, CTest, and standalone runtime link had not yet reported completion.
+- Windows UCRT64 setup / Media Foundation provider compile and link had not yet reported completion.
+- No new claim is made about automatic capture/indexing being complete; the three real FMV streams still require end-to-end validation.
+
+Next: finish both workflow runs, fix any compile/test failures at source, then validate the three real FMV streams before calling indexing complete. Do not merge this draft PR or copy its work into `main` until those gates pass. The accepted `64_POOLFIX` baseline is untouched.
+
+
+## 2026-12-25 — full cross-platform build checkpoint (PASS)
+
+Validated code checkpoint: `a70b4d8ae9419bbd5890be0c8991cbda79a5e8a7`. The current branch tip after the preceding documentation-only commit was `4904e6539ed5a31b2dd5ee47a5d5a869bd9e9cf5`; this update records the completed CI results without changing the tested runtime code.
+
+Completed GitHub Actions results:
+- Linux runtime validation run `51844673622`: success. Patch-applicator tests: 20 passed. Overlay and external FMV patch application: success. CMake configuration: success. Production-linked regression build: success. Runtime CTest: `100% tests passed out of 10`. Standalone `PSXRecomp` executable link: success.
+- Windows Media Foundation run `51844673610`: success. External FMV patch application, MSYS2 UCRT64 setup, and Media Foundation provider compile/link all succeeded.
+- Both jobs verified PSXRecomp pin `b55dd44151ba76cc5c2d8ba8ee32cec34e527300`.
+
+**What this closes:** the previous CD DMA hunk/application blocker, cross-platform patch application, Linux runtime build/test/link, and Windows MF provider compile/link.
+
+**What remains open:** run the three real FMV streams end-to-end. Validate SetLoc stream-generation handoff; old-generation FIFO/ring and RAM provenance drain; MDEC decode/scanout serial agreement; DMA0/DMA1/DMA3 and MDEC idle before finalization; and the actual final `FMVHD003` index write. CI green is not evidence that automatic capture/indexing has completed in gameplay.
+
+PR #6 remains draft against `main`. Do not merge until the real-stream validation is recorded. `main` and the accepted `64_POOLFIX` baseline remain untouched.
+
+
+## 2026-12-25 — source-derived original XA MDEC stream inventory
+
+Parsed the original user-supplied `Epica Stella (Japan).zip` without adding game media to Git. `STELLA.XA` SHA-256 is `ce5e6ee801a40b1fc9c38bc3a53f3d2e84467e49ec1a22f5554bab1fee583c19`; the RIFF/CDXA data contains 80,501 valid raw sectors. Filtering XA `file=1/channel=1/submode=0x48/coding=0` yields exactly 29,260 MDEC packet sectors and three complete packet sequences: LBA 55409–69207 (1,380 frames), 69209–83007 (1,380), and 83009–88847 (584). Every frame has a complete ordered 8/9-fragment set; no missing frame ordinals or malformed fragment groups were found. See `docs/STELLA_XA_MDEC_STREAM_MANIFEST_2026-12-25.md` for hashes, header layout, counts and limitations.
+
+These are source-derived MDEC packet extents, **not proven SetLoc ranges and not runtime FMVHD003 captures**. Still run all three real movies with opt-in capture and compare actual SetLoc/generation, scanout-delivered LBA tables and final drain/write behavior. The newest ring-drain regression assertions in code commit `2cecb7886390c99a0c1a3f4e1de18b039099d074` are awaiting latest Linux CI run `51845635316`; Windows run `51845635324` passed.
+
+
+## 2026-12-25 — full CD drain / ring-overflow checkpoint (cross-platform CI PASS)
+
+**Validated code checkpoint:** `ef0dd285e72d2754c590f9f0596dc33fa1f21fe0` on `feature/external-fmv-mp4`; PR #6 is still open, draft, based on `main`.
+
+### Confirmed implementation
+- The capture-finalization gate is generation-specific. It waits for the old stream's tagged CD FIFO/source-FIFO/sector-ring payload and tagged RAM words to drain, for the last decoded serial to be presented by scanout, and for DMA0/DMA1/DMA3 plus MDEC to become idle before final index writing.
+- If an unread CD ring slot is about to be overwritten and its source generation matches the active FMV capture generation, capture now aborts rather than finalizing an index known to be incomplete.
+- The CD FIFO controller regression verifies that a second sector from the same generation keeps the generation pending after the first sector has been DMA-drained, and that the pending condition clears only after the second sector is drained.
+- The ring-overwrite regression fills the ring without reading; it requires `s_ring_dropped` to increment and the matching capture to abort exactly once. It restores the fixture's `s_int1_lost` diagnostic counter so it does not contaminate later IRQ tests.
+- All 13 standalone tests that directly include `cdrom.c` now provide the no-capture `gpu_fmv_hd_capture_stream_generation()` stub. Applicator allowlist and test allowlist are synchronized; the fixture-stub test checks the complete direct-include set.
+- The diff validator checks unified-hunk counts, leading/trailing context, and separator format. The final patch contains 96 hunks across the allowlisted paths.
+
+### Completed CI evidence on this exact code checkpoint
+- Linux Actions run `51849356133`: success. Patch-applicator suite `Ran 21 tests ... OK`; pinned PSXRecomp revision `b55dd44151ba76cc5c2d8ba8ee32cec34e527300`; both runtime patches applied; production-linked regression targets built; CTest `100% tests passed out of 10`; standalone `PSXRecomp` executable linked successfully.
+- Windows Actions run `51849355935`: success. External-FMV patch applied; MSYS2 UCRT64 configured; Media Foundation provider compiled and linked with the required `mfplat`, `mfreadwrite`, `mfuuid`, and COM libraries.
+
+### Original disc source inventory
+The source-derived `STELLA.XA` manifest is in `docs/STELLA_XA_MDEC_STREAM_MANIFEST_2026-12-25.md`. It identifies three complete MDEC packet-bearing extents: LBA `55409–69207` (1,380 frames), `69209–83007` (1,380 frames), and `83009–88847` (584 frames). These are extents found by parsing the original XA image; **they are not proven SetLoc start/end ranges and are not runtime FMVHD003 captures**.
+
+### Still open — gameplay acceptance
+Run the original game through all three movie sequences with `PSX_FMV_HD_CAPTURE_DIR` enabled before emulator memory initialization. For each one, record the actual SetLoc LBA and generation, verify the decoded/scanout-delivered LBA table, confirm old-generation FIFO/ring and RAM provenance drain plus DMA/MDEC idle at the final scanout, and inspect the resulting valid `FMVHD003` index. Then verify user-supplied MP4/AAC replacement playback in gameplay. CI is fully green, but this does not prove that automatic capture/indexing works end-to-end in the game.
+
+**Do not merge PR #6 yet.** Keep it draft until those three real-stream gameplay captures and replacement-playback checks are recorded. `main` and the accepted `64_POOLFIX` baseline remain untouched.
+
+## 2026-12-26 — source-verified STELLA A/V close boundary (implementation added; CI pending)
+
+- Re-read original STELLA.XA raw sectors around all three MDEC sequences. The full A/V intervals are 55409–69208, 69209–83008, and 83009–88848, not only the MDEC-only extents. Exact MDEC/audio sector totals and complete colour-frame counts are recorded in the source manifest.
+- None of the physical sectors in those full ranges carries XA submode EOF bit 0x80; the original streams cannot be closed by waiting only for XA EOF.
+- The external-FMV patch close notification now carries the old SetLoc start LBA and last physical sector read. No-EOF finalization is allowed only for one of the three exact source-derived A/V start/end pairs and requires the complete 1,380 / 1,380 / 584 colour-frame count to reach scanout.
+- Unit coverage was added for all three complete stream descriptors and a partial-stop rejection. The new patch application and cross-platform CI results are pending.
+- This is not a gameplay capture result: actual runtime SetLoc values, final read LBAs, all three generated FMVHD003 files, and MP4/AAC replacement playback remain to be verified in the Windows game.
+
+Additional lifecycle check: when an exact no-EOF Stop/SetLoc arrives before the first proven scanout, the pending stream generation is now included in the old-generation CD FIFO/ring and RAM provenance drain gate. The first native frame therefore cannot cause the recorder to finalise before queued old-generation bytes have been accounted for.
+
+## 2026-12-26 — PR #6 no-EOF capture close: CI PASS
+
+**Validated feature-branch head:** `6098551f21bedb843faa8fa616281ab1cd07238b`.
+
+- Linux Actions run `51921328787`, job `160529003894`: success. Patch-applicator unit tests `Ran 21 tests ... OK`; pinned PSXRecomp revision `b55dd44151ba76cc5c2d8ba8ee32cec34e527300`; external overlay patch applied; production-linked targets built; CTest `100% tests passed out of 10`; standalone `PSXRecomp` executable linked.
+- Windows Actions run `51921328797`, job `160529004183`: success. MSYS2 UCRT64 provider target compiled and linked against `mfplat`, `mfreadwrite`, `mfuuid`, and COM libraries; `external_fmv_windows_compile.exe` ran successfully.
+- The first implementation commit had one lifecycle regression in the pre-existing EOF-before-first-scanout test. The follow-up retains a pending close through the first scanout and only polls finalization after the final expected frame/serial is presented. The latest Linux rerun passes all 10 selected CTests.
+- `main` remains `de942fefebceb8d07291ef056445d78428206fc9`; PR #6 remains open and draft. These CI runs verify patch application, selected Linux runtime regressions/link, and Windows provider compile/link. They do not verify actual gameplay SetLoc values, all three original streams captured from the game, or MP4/AAC replacement playback.
+
+## 2026-12-26 — actual STELLA SetLoc callers located (stream end still open)
+
+- The original game code now confirms all three starts via Resource-2 callers: `0x8006D234` selects Resource ID 4 row 5; `0x8006DF44` selects row 3 or 4 based on `[s3+0x9A]`. Both call `0x8006C6D0 → 0x8006C244 → 0x800155A4`, then issue CD command `0x02` through `0x8003E14C` (SetLoc).
+- With runtime base LBA 22713 from the EXE's `\\STELLA.XA;1` lookup, the actual starts are row3=55409, row4=69209, row5=83009. This directly validates the starts used by the source-anchored FMV recorder descriptors.
+- The Resource ID 4 rows give source end LBAs 69208 / 83008 / 88848, but exact runtime last-sector-at-Stop remains unproven.
+- Caller `a2` values 1372/575 are stored in object `+8` and compared to the `+8` field of an asynchronous record returned by `0x800410AC`; semantics are not yet established. Do not call them frame/sector counts.
+- Detailed trace: `docs/STELLA_XA_RUNTIME_SETLOC_TRACE_2026-12-26.md`. Next: trace async record producer/fields `+8` and `+28`, then exact Stop/next-SetLoc trigger; capture actual runtime last-read LBA in gameplay.
+
+## 2026-12-26 — repeated SetLoc retry generation fix (CI pending)
+
+- Static tracing of Resource-2 `0x8006C244` proves it can reissue the same SetLoc at `0x8006C408` while asynchronous readiness is polled. The EXE wrapper at `0x8003E14C` also retries the lower-level command up to three times when submission returns zero.
+- The previous PR patch treated every SetLoc as a new FMV generation and closed the prior capture, which could split one movie during those retries.
+- New rule: identical absolute SetLoc target preserves the current stream generation; a changed target closes/advances; Stop closes and advances explicitly; SeekL/SeekP continue to close/advance; Pause preserves logical stream identity.
+- Added CD FIFO controller regression for same-target retry, new target, Stop, and same target after Stop. Patch-applicator and cross-platform CI for this change are pending.
+
+## Current handoff — 2026-12-26: trace the 32-byte async record fields
+
+Verified branch checkpoint before this documentation update: 8409e2c238c345b55b8a85924a1982ab519453d8 on feature/external-fmv-mp4; PR #6 remains Draft. The latest Linux/runtime and Windows Media Foundation CI runs on that HEAD both passed; this does not establish in-game FMV capture or full product acceptance.
+
+New confirmed source chain: original archive hashes match the manifest; EPICA Resource ID 2 overlay allocates context 0x80081A18. Its [context+0x0C] buffer is passed to 0x8003DBF0 with element count 0x20. EXE queue code computes entries with stride 0x20. Consumer 0x80041020 reads offsets +0x08 and +0x1C; writer 0x80041624 fills +0x1C from four bytes read from CD-ROM RDDATA at 0x1F801802 (the fixed MMIO address held in EXE table entry 0x80061D5C). Those bytes are the BCD MSF+mode sector header, verified against the original STELLA.XA at all six cutscene boundary LBAs.
+
+Not established: meaning/units and writer of +0x08; actual final sector consumed at runtime Stop. Do not treat +0x1C as an integer LBA; decode its BCD MSF header instead.
+
+Next executable actions: (1) trace where the DMA/source buffer populates record +0x08; (2) trace the 0x800410AC consumer and Resource-2 state transition to Stop/next SetLoc; (3) capture the actual final RDDATA sector at runtime Stop; (4) update this handoff and research status on the first new confirmed fact, then continue. Do not change runtime code until the +0x08 semantics are proved. Do not modify main or the accepted 64_POOLFIX baseline.
+
+See docs/STELLA_XA_RUNTIME_SETLOC_TRACE_2026-12-26.md for exact MIPS addresses and data flow.
+
+
+## Handoff correction — queue +0x1C is raw XA sector MSF+mode
+
+The address previously written as 0x80065D5C was incorrect; the MIPS effective address is 0x80061D5C, and its initialized table word is 0x1F801802 (CD-ROM RDDATA data FIFO). The 4 bytes copied to record +0x1C are the sector header (BCD MSF + mode); the following 8 bytes read are the XA subheader. Checked physical STELLA.XA headers exactly match all six confirmed source boundary LBAs. Do not treat +0x1C as a direct numeric LBA. Entry +0x08 remains unresolved; exact final sector consumed at runtime Stop remains unresolved. Full evidence and six-point boundary comparison are in docs/STELLA_XA_RUNTIME_SETLOC_TRACE_2026-12-26.md.
+
+
+## 2026-12-26 — queue +0x08 source found; semantic label remains provisional
+
+EXE default path DMA3 copies one 8-word/32-byte CD sector user-data block directly into the current 0x20-byte queue record. The consumer reads record +0x08 as a halfword; this is user-data offset +8 in that block. Resource-2 comparison keys 575 (0x023F) and 1372 (0x055C) exactly match this location in the original STELLA.XA source ranges listed in the technical trace. This is a confirmed payload marker/key, but its higher-level MDEC/movie meaning is not established.
+
++0x1C separately contains BCD MSF+mode from the sector header. The six boundary header checks validate the absolute-LBA-to-file-sector mapping. Remaining open acceptance item: record the actual last RDDATA sector consumed at runtime Stop and trace the semantic identity of the +0x08 marker.
+
+
+## +0x08 width correction
+
+The primary queue consumer loads +0x08 as a 32-bit word (`lw` at 0x80041064); Resource-2's corrected frame-poll body loads its target at 0x800687F8 and compares it via signed `slt` at 0x80068800. The `lhu` instruction at 0x80041674 is auxiliary only. The matching sector data words are 0x0000023F and 0x0000055C; do not describe the primary field as 16-bit.
+
+
+## Latest confirmed fact — async queue +0x08 is the STR frame number
+
+The 32-byte DMA3 block is the PlayStation STR frame-sector header plus initial chunk data. Its `+0x08` dword is explicitly the 32-bit little-endian frame number in the STR format. Direct original STELLA.XA examples: LBA 61,149 = STR chunk 0/9, frame 575; LBA 69,119 = chunk 0/8, frame 1372. This explains Resource-2's 575/1372 compare keys. JPSXdec format reference: https://github.com/m35/jpsxdec/blob/readme/jpsxdec/PlayStation1_STR_format.txt (offset table lines 2651–2714); FFmpeg independently recognises STR magic 0x80010160 in libavformat/psxstr.c.
+
+The +0x1C record field remains the raw CD sector header BCD MSF+mode, not numeric LBA. The remaining major runtime proof is the actual last RDDATA sector consumed before Stop/next SetLoc. Do not equate source-file inclusive extent with actual runtime final read without capturing it.
+
+
+## Resource-2 address-map correction
+
+The Resource-2 payload's internal absolute pointers anchor the payload base at 0x80068000 (e.g. payload +0x5000 is runtime 0x8006D000). The temporary ELF mapping at 0x8006C000 shifted low-offset addresses by +0x4000. Queue setup code is at 0x8006848C, with registration call 0x800685C4; frame-poll target load/compare is at 0x800687F8/0x80068800. The exact entry/caller for the setup body remains unresolved. Do not use prior shifted labels 0x8006C48C/0x8006C5C4/0x8006C7F8 for this low-offset code.
+
+
+## Current handoff — 2026-12-26: CUE launcher fix
+
+The capture launch failure was not an invalid CUE format: the interactive prompt preserved the user's outer quote characters, while `START_ESVB.bat` added another pair when checking the path. The resulting doubled-quote path failed before EsVb.exe started. Canonical corrected template: `tools/fmv/START_ESVB.bat` (strip quotes from the entered value before existence check). The Windows ZIP in Library `/EsVb/EsVb-Windows-x64-FMV-INDEX-CAPTURE.zip` was replaced with a corrected build; standalone replacement is `/EsVb/START_ESVB.bat`. The top-level Russian README was also updated to remove stale "user must provide index" claims. Validation: ZIP CRC passed, 43 manifest hashes passed, EXE SHA unchanged. Remaining user-side step: replace/re-extract the package and retry with the real CUE. Do not claim that Windows launch or actual FMV index generation has passed until confirmed.
+
+
+## Current handoff — 2026-12-26: direct gameplay capture and endgame stream
+
+A user reported that the capture BAT opened only the Recomp launcher UI. Confirmed cause: the capture BAT called generic `START_ESVB.bat`, which invokes `EsVb.exe --disc`; the runtime intentionally presents the pre-game launcher unless `--no-launcher` is supplied. The capture BAT was changed to prompt for CUE and directly invoke `EsVb.exe --no-launcher --disc "<CUE>"` with `PSX_FMV_HD_CAPTURE_DIR` set. It no longer calls START_ESVB.bat. The direct-launch option is verified in runtime `main.cpp`, but physical Windows start is not yet verified.
+
+All three indexes are gathered in one uninterrupted story playthrough, not by opening three runs. First two streams occur earlier; the third (SetLoc 83009, LBA 83009–88848, 584 frames) is in the endgame sequence after completing the game. Continue after the first two and let the third finish before exiting. New package `EsVb-Windows-x64-FMV-INDEX-CAPTURE-DIRECT-GAME.zip`: CRC passed, 43 manifest entries passed, executable bytes unchanged. Documentation is updated; PR #6 head at this handoff checkpoint: 13ad8f110f4ce068dff73618794865abe2b0c33a. Do not claim real Windows gameplay capture until user confirms it.
+
+
+## Handoff correction — no full game completion required to test the dumper
+
+Do not ask the user to complete the game merely to verify the FMV index dumper. The production-linked runtime test `gpu_fmv_hd_test` already executes synthetic full-length inputs for all three known stream descriptions and validates the written FMVHD003 headers/frame counts/LBA bounds. The CI job passed at commit `13ad8f110f4ce068dff73618794865abe2b0c33a` (run 51948724879); the capture patch blob and BAT were unchanged at current docs-only head `60956b6648a902425baa45726bf8b43c92f5c959`.
+
+Use the capture BAT only when collecting authentic signatures from the original in-game videos. Real integration smoke test: play one accessible early cutscene and check whether a capture file appears. The third/endgame index is required only if the user wants an authentic replacement pack for that stream; obtaining that original data requires reaching the endgame event or using a suitable save. Unit-test success and real-game hook integration are distinct claims.
+
+
+## 2026-12-26 — FMV capture test must not require endgame
+
+- Confirmed the pinned PSXRecomp revision `b55dd44151ba76cc5c2d8ba8ee32cec34e527300` parses both `--no-launcher` and `--disc`; the previous direct-launch claim was not based on an invented CLI flag.
+- Confirmed there is no CLI switch that triggers SetLoc 83009. The SetLoc comes from the game's Resource-2 endgame call path; a cold disc boot begins at game startup and cannot jump to that event.
+- The production-linked `gpu_fmv_hd_test` in the patched PSXRecomp runtime already synthesizes the three verified ranges (55409/1380, 69209/1380, 83009/584). It was previously CI-only and unavailable as a user-run Windows check.
+- Added a Windows test target and an artifact package containing `FMV_INDEX_WRITER_TEST.exe` plus `TEST_FMV_INDEX_WRITER.bat`. It runs the same writer regression without booting the game. It produces no authentic replacement indexes; synthetic test files are deleted by the test.
+- Corrected `CAPTURE_FMV_INDEXES.bat`: no instruction to keep one playthrough open through the ending; it captures only events actually reached and points to the offline writer test.
+- Remaining gates: Windows CI must build/run the new target and upload the ZIP; then the real executable still needs a Windows launch check. Authentic 83009 capture needs an endgame save/state or reaching the original event.
+
+
+### Windows self-test packaging correction — verified failure and correction
+
+- The first Windows CI attempt stopped at MSYS2 package installation because the package identifier was written as `mingw-w64-ucrt-x86_64-SDL3`; MSYS2 package names are lowercase and the correct package is `mingw-w64-ucrt-x86_64-sdl3`.
+- Corrected the package name in the workflow.
+- Checked the actual package manifest: it ships `SDL3Config.cmake`, `SDL3staticTargets.cmake` and `libSDL3.a`. The user test target now requires `SDL3-static` and links `SDL3::SDL3-static`, so the test archive does not rely on an unbundled `SDL3.dll`.
+- The capture BAT now explains that the self-test runner comes from the separate `FMV-INDEX-WRITER-SELFTEST-WINDOWS-X64` artifact; it is not falsely assumed to be inside the main game ZIP.
+- Latest branch HEAD: `594754832b886af27225bb29d441ed87b5a0ba2c`. New Windows workflow run: `51951911025`; Linux overlay validation: `51951910997`. Both were still in progress at the time of this note.
+
+
+### Windows FMV writer test linker failure — root cause fixed
+
+- Windows job `51951781027` installed the corrected MSYS2 SDL3 package successfully, compiled the C++ test source, then failed at link with unresolved `gpu_fmv_hd_*` symbols.
+- The link command contained only `test_gpu_fmv_hd.cpp.obj`; the production `gpu_fmv_hd.c` object was absent.
+- Root cause: `tests/external_fmv_windows_compile/CMakeLists.txt` declared `project(... LANGUAGES CXX)`, so CMake had no C compiler enabled for the production C source.
+- Fixed project languages to `C CXX`. Current CMake also links `SDL3::SDL3-static` to avoid a missing runtime SDL3 DLL in the distributed test package.
+- A fresh workflow was explicitly triggered after the CMake change; result must be checked before providing any binary.
+
+
+## 2026-12-26 — Windows self-test built, executed and published
+
+- Successful Windows workflow: run `51952094015`, job `160626046915`, tested code HEAD `f8e829ecf40827b7ef5c21d8cef97f3c903b91a6`.
+- Windows CI compiled both `test_gpu_fmv_hd.cpp` and the production writer `gpu_fmv_hd.c`; link used static SDL3 (`libSDL3.a`) and static MinGW runtime options.
+- The actual Windows test executable ran successfully and printed: `PASS FMV bounds, lifecycle, guest timeline and external audio sectors`.
+- Packaging/upload completed. GitHub artifact ID `17913263458`, name `FMV-INDEX-WRITER-SELFTEST-WINDOWS-X64`, size 3,506,104 bytes, artifact transport SHA-256 `07bb751e4ef4f3fafc553b317b5ea2fedf2b4d2e23b172d0b7c3f8388dd663d6`, expires 2027-01-02.
+- Downloaded and opened the artifact wrapper; verified the inner user ZIP contains exactly `fmv_index_writer_test.exe`, `TEST_FMV_INDEX_WRITER.bat`, and `README.txt`. Inner ZIP integrity test passed; SHA-256 `24388e2cb8df2df3cf0827450db0bed1f23e7ab825eb6be5d96d6221476bd22a`.
+- The offline test verifies three synthetic streams: 55409/1380 frames/end 69208, 69209/1380/end 83008, 83009/584/end 88848. It does not create authentic disc indexes or exercise the live CD→DMA→MDEC→scanout path.
+- Three commits after the tested code HEAD only update `HANDOFF.md`, `RESEARCH_STATUS.md`, and a capture-BAT message/path listing. The Windows target source and test executable are unchanged from the successful run.
+- Authentic 83009 remains an in-game endgame event. No direct `--play-fmv 83009` CLI exists; obtain real stream data using an endgame save/state or implement a dedicated game-state/XA replay harness.
+
+## 2026-12-26 — indexless STELLA MP4 runtime implemented and CI-verified
+
+**Purpose:** remove the user-generated `index.bin` requirement for the three original STELLA cutscenes. This is runtime work, not the standalone writer self-test.
+
+### Implemented
+- The built-in pack names are the actual SetLoc starts: `55409`, `69209`, `83009`.
+- A listed pack folder contains only `movie.mp4`; the external MP4 is prepared by the Windows Media Foundation provider. No `index.bin`, signature extraction, capture BAT, or endgame capture is required.
+- The presenter publishes the most recent consumed colour-MDEC source provenance regardless of whether `PSX_FMV_HD_CAPTURE_DIR` is set.
+- For a verified built-in stream, the source MDEC interval maps directly to MP4 ordinal: `(source_first_lba - SetLoc) / 10`, with alignment, stream-boundary, and source-interval checks. The indexless branch bypasses signature-array access.
+- The indexless movie uses the existing MP4 video worker and the exact XA audio-sector callback. Audio remains keyed by original SetLoc/LBA; failed/missing AAC retains native XA.
+- The signature/FMVHD003 path remains available for custom legacy packs.
+
+### Source evidence
+- Original raw-sector manifest: 3,344 complete frames over A/V spans 55409–69208 (1,380), 69209–83008 (1,380), 83009–88848 (584).
+- For every frame in the three original sequences, first MDEC LBA = SetLoc + 10 × zero-based frame ordinal; packet fragments stay in that ten-sector cell.
+- MP4 presentation rate in the built-in header: 15/2 fps.
+
+### Verified CI on current feature source
+- EsVb head: `c68c6ba4806b480548352e4b78cf5c2b0d69025c`; PR #6 remains Draft; `main` unchanged.
+- Linux runtime run `51965924909`, job `160669546709`: PASS. The patch app-locator tests passed, exact PSXRecomp pin and both runtime patches verified, production-linked runtime regression targets built and ran; CTest reported 10/10 passed including `gpu_fmv_hd_test`; standalone PSX runtime linked.
+- Windows Media Foundation run `51966295627`, job `160670693846`: PASS. Exact runtime patch applied; Media Foundation provider and Windows compile harness compiled/linked; Windows self-test built and the artifact step succeeded.
+- Windows link-harness stub for `gpu_fmv_hd_get_stella_stream_info` is test-only. Production implementation is compiled in the `gpu_fmv_hd.c` test target and linked into the actual game target through the upstream patch.
+
+### Exact user pack layout
+```text
+fmv_hd/
+  liste.txt       # 55409, 69209, 83009 (one per line)
+  55409/movie.mp4
+  69209/movie.mp4
+  83009/movie.mp4
+```
+
+### Not yet delivered / still open
+- The existing full Windows ZIP and its `EsVb.exe` were built from source HEAD `ae1b7f906446e1e95f5bb5f9821af92b4ff3f8ef`; they predate this indexless change. Do not instruct the user to put the no-index pack beside that old EXE.
+- No new full EsVb Windows product EXE has yet been built or packaged from `c68c6ba`. This repo does not contain the generated game-C shards or original PS-X EXE input; those remain in the user's Library/package and must not be added to public Git. The present environment has no Windows cross toolchain. CI green on the runtime harness is not a full game product build or an in-game playback test.
+- Next: build the full product using the user's existing local game input and Windows toolchain without committing that input; then verify the new EXE's embedded Media Foundation provider and exercise one reachable real cutscene plus AAC delivery. Only then publish the replacement game ZIP.
+
+## 2026-12-26 — local Windows full-product build helper prepared
+
+- Helper package: `INDEXLESS-STELLA-WINDOWS-BUILD-HELPER.zip`, SHA-256 `10f8a0ee328a8953253c92b12dfa4de2c5cafda516539de062b62eef6694b849`.
+- Extract its three files directly into the existing `EsVb-Windows-x64` package folder (the folder containing `EsVb.exe` and `inputs/SLPS_014.65`), then run `BUILD_INDEXLESS_STELLA_WINDOWS.bat`.
+- The script checks the packaged PS-X EXE against the expected SHA-256, validates the CUE and every FILE track, clones the current feature branch and recursive pinned submodules, keeps the original game input local/ignored, runs the pinned `psxrecomp_cli.py generate` and `rebuild` commands, verifies an AMD64 PE, stages execution metadata and Mods, updates the local portable folder, and creates `EsVb-Windows-x64-FMV-INDEXLESS.zip` without CUE/BIN disc sources.
+- Default CUE path: `PackageRoot/Epica_Stella_(Japan).cue`; pass `-DiscPath "full path"` to the BAT if it is elsewhere. Requires Git for Windows, Python 3.11+, GitHub access to the EsVb branch/submodules, and a valid CUE with its referenced tracks.
+- This helper is a **local builder**, not a prebuilt product EXE. It has not been executed on the user's Windows machine in this session. The old shipped `EsVb.exe` remains index-dependent until this local full-product build succeeds and is installed.
+- Latest source CI at head `4d27a9fac7b76a13a581f1f9d2b3d1a90428e299`: Linux run `51967056551` PASS (runtime tests/build/link); Windows run `51967056560` PASS (Media Foundation provider compile/link). Neither run builds the complete proprietary game target because the game PS-X EXE input is intentionally absent from public Git.
+
+## 2026-12-26 — FMV fallback diagnostics and cross-platform CI PASS
+
+**Validated runtime source checkpoint:** `d0dd7cbc3a1480e162e5228b574ea566617890c1` on `feature/external-fmv-mp4` (PR #6, draft; `main` unchanged).
+
+- Fixed the unified-diff lookup hunk so it applies to the exact pinned PSXRecomp revision. The GPU lookup instrumentation preserves the original `bound_stream` condition and reports per-gate indexless rejection reasons.
+- Added opt-in `PSX_FMV_HD_TRACE=1` diagnostics to the Windows Media Foundation provider and the pinned GPU FMV loader/lookup. It records pack-list open, MP4 preparation/HRESULT, first decoded frame/failure, GPU pack registration, SetLoc/LBA range rejection, source-provenance rejection mask, and first selected external frame.
+- Linux Actions run `52000707666`, job `160780068682`: **success**. Patch applicator tests passed (7 + 22); both runtime patches applied to pinned PSXRecomp `b55dd44151ba76cc5c2d8ba8ee32cec34e527300`; production-linked runtime regression targets built; CTest **10/10 passed**, including `gpu_fmv_hd_test`; standalone `PSXRecomp` executable linked.
+- Windows Actions run `52000707660`, job `160780068755`: **success**. Exact runtime patch applied; Media Foundation H.264/AAC provider compiled and linked; Windows FMV writer self-test printed `PASS FMV bounds, lifecycle, guest timeline and external audio sectors`; artifact uploaded as `FMV-INDEX-WRITER-SELFTEST-WINDOWS-X64` (artifact ID `17932976150`, SHA-256 `494b5cd88c253c0262b92153080ba55ff15d62f7cf4a85b81991ba9e7d53b499`). This is a standalone synthetic writer test, **not** the full game EXE or proof of in-game MP4 playback.
+- Added `tools/fmv/TRACE_FMV_PLAYBACK.bat`. Beside a rebuilt `EsVb.exe`, it starts directly with `--no-launcher --disc`, enables `PSX_FMV_HD_TRACE=1`, captures output in `fmv_hd/fmv_runtime_trace.log`, then opens the log. Usage is documented in `docs/FMV_INDEX_CAPTURE_GUIDE_2026-12-26.md`.
+- Updated local builder package: `INDEXLESS-STELLA-WINDOWS-BUILD-HELPER-TRACE.zip`, SHA-256 `2096216c9f9233fe4380b7d504fd448d5167b692070acf45d0c16c946b7ef3fd`. It copies the trace BAT into the portable package and verifies that the final ZIP includes it. Reuse the existing local source clone with `-SourceRoot `<existing-local-clone>`` to avoid another clone/build tree.
+
+### Still open — actual product and in-game acceptance
+
+- CI does not contain the user's proprietary PS-X EXE, generated game C shards, CUE or disc tracks, so it cannot produce the complete user-specific `EsVb.exe`.
+- The full Windows product rebuild from the user's local inputs and the in-game MP4/AAC smoke test are still outstanding. Do not treat the self-test ZIP or the existing older `EsVb.exe` as the no-index product build.
+- After the user's local rebuild from this feature branch, run `TRACE_FMV_PLAYBACK.bat` once with a reachable original cutscene. The resulting `fmv_hd/fmv_runtime_trace.log` will show which exact gate still falls back to native disc video.
+
+
+## 2026-12-27 — SetLoc/LBA correction and exact-head CI PASS
+
+**Verified code checkpoint:** `9adc2f7098f4b8c822b5006352fe8ab7650e0048` on `feature/external-fmv-mp4`; PR #6 remains Draft; `main` unchanged.
+
+### Confirmed correction
+- Runtime distinguishes the game's pre-roll SetLoc from the first A/V payload sector: 55408 → 55409, 69208 → 69209, and 83008 → 83009.
+- Frame ordinal calculation remains based on the actual colour-MDEC source LBA, not the pre-roll SetLoc.
+- The GPU regression fixture now uses the real runtime identity values: SetLoc in `source.stream_lba` and `timeline.stream_lba`, while `source.first_lba/last_lba` remain the actual MDEC source interval. This fixes two stale fixture assumptions without weakening source-LBA checks.
+- Three opt-in GPU trace lines use normal newline escapes again.
+
+### CI on exact code head
+- Linux Actions run [52009579835](https://github.com/metastigma-translations/EsVb/actions/runs/52009579835), job [160808551735](https://github.com/metastigma-translations/EsVb/actions/runs/52009579835/job/160808551735): **PASS**. Exact pinned PSXRecomp revision confirmed; patch applicators and CMake hooks passed; production-linked targets built; CTest **10/10 passed**, including `gpu_fmv_hd_test`; standalone `PSXRecomp` executable linked.
+- Windows Actions run [52009579941](https://github.com/metastigma-translations/EsVb/actions/runs/52009579941), job [160808553113](https://github.com/metastigma-translations/EsVb/actions/runs/52009579941/job/160808553113): **PASS**. Exact external-FMV patch applied; Media Foundation provider compiled/linked; Windows self-test printed `PASS FMV bounds, lifecycle, guest timeline and external audio sectors`; artifact ID `17936161421` uploaded. This is a synthetic provider/writer regression, not the full game EXE or an in-game playback test.
+
+### Remaining acceptance gate — local full-product build
+- The public repository intentionally does not contain the user's original PS-X EXE input, generated game-C shards, or local disc/CUE/BIN inputs. The GitHub CI jobs therefore validate runtime integration but cannot produce the complete user-specific Windows product.
+- A prior full-product helper reached the fresh clone's `psxrecomp_cli.py generate` step, but its diagnostic rerun was entered out of order and did not execute. The latest one-line diagnostic command was provided; no output from that command has been received in this checkpoint. Do not claim that product generation/build succeeded.
+- Local inputs and the existing package remain untouched. Do not replace the old EXE until a fresh full build, AMD64 PE verification, execution-manifest binding, and ZIP hash/CRC checks succeed.
+- Next: resume from the existing local fresh source root and retrieve the actual `generate` log/exit code, then continue the same clean build only after generation succeeds. After installing the new EXE, run `tools/fmv/TRACE_FMV_PLAYBACK.bat` on one reachable cutscene and inspect `fmv_hd/fmv_runtime_trace.log` for external-frame selection and AAC sector delivery.
+
+
+## 2026-12-27 — three-stream indexless lookup and AAC diagnostics
+
+**Latest source checkpoint:** `7e5d31f062fefe0c1f990412a25018a3de07da37` on `feature/external-fmv-mp4`; PR #6 remains Draft; `main` unchanged.
+
+### Three-stream GPU lookup regression
+- Expanded the fake-provider `gpu_fmv_hd_test` so it creates all three numbered packs without `index.bin` and drives the real `gpu_fmv_hd_lookup()` path.
+- Confirmed lookup for first frame of SetLoc 55408 → source stream 55409; first frame of SetLoc 69208 → source stream 69209; and final frame 583 of SetLoc 83008 → source stream 83009, using final valid MDEC source sectors 88839–88847 (not the XA end sector 88848).
+- Added per-stream first AAC-sector mapping assertions. The test deliberately contains no `index.bin` for these built-in STELLA folders.
+- Commit `22e01903a0270eb40881aa678fa523c123b34e32`: Linux runtime CI **PASS**, CTest **10/10 passed**, including `gpu_fmv_hd_test`; standalone runtime linked. Windows Media Foundation compile/link and synthetic self-test **PASS**. Linux run [52011697304](https://github.com/metastigma-translations/EsVb/actions/runs/52011697304), Windows run [52011697308](https://github.com/metastigma-translations/EsVb/actions/runs/52011697308).
+
+### AAC failure diagnostics
+- Added precise failure-stage, HRESULT, decoded PCM frame count versus expected frame count, read-iteration count, and end-of-stream state to `PSX_FMV_HD_TRACE=1` output.
+- Distinguishes source-reader open, audio-stream selection, PCM output negotiation, sample read, sample-buffer conversion/lock, block alignment, overflow, and short-at-EOS/short-before-EOS failures.
+- The 44.1 kHz stereo S16 output, 4704 frames per XA sector, audio mapping, short-stream threshold, encoder-padding trim, and native XA fallback are unchanged.
+- Commits `ab084459`, `7f6030f`, `8d259a1`, `7e5d31f`. An intermediate Linux safety-test failure on `8d259a1` was only a diagnostic label mismatch (`iterations` vs `read_iterations`); fixed in `7e5d31f`.
+
+### CI on latest checkpoint
+- Windows run [52012236719](https://github.com/metastigma-translations/EsVb/actions/runs/52012236719): **PASS** for Media Foundation compile/link, runnable FMV self-test package and artifact upload.
+- Linux run [52012236718](https://github.com/metastigma-translations/EsVb/actions/runs/52012236718), job [160817065856](https://github.com/metastigma-translations/EsVb/actions/runs/52012236718/job/160817065856): **PASS** on this AAC-diagnostic checkpoint. Python safety suite, exact PSXRecomp pin, runtime patch application, CMake configuration, production-linked runtime target build, CTest **10/10** (including `gpu_fmv_hd_test`) and standalone `psx-runtime` link all succeeded.
+- Windows run [52012236719](https://github.com/metastigma-translations/EsVb/actions/runs/52012236719), job [160817065492](https://github.com/metastigma-translations/EsVb/actions/runs/52012236719/job/160817065492): **PASS**. Media Foundation provider compiled/linked; synthetic self-test printed `PASS FMV bounds, lifecycle, guest timeline and external audio sectors`; artifact [FMV-INDEX-WRITER-SELFTEST-WINDOWS-X64.zip](https://github.com/metastigma-translations/EsVb/actions/runs/52012236719/artifacts/17936677270) uploaded (artifact ID `17936677270`, SHA-256 `c71e4b8f89f44435e2a83d38224fdc059c7040e28b6e61d926d885852e528daf`). This artifact is a synthetic self-test, not a full EsVb game EXE or proof of in-game playback.
+- Prior three-stream regression run [52011697304](https://github.com/metastigma-translations/EsVb/actions/runs/52011697304) at commit `22e0190` also passed both Linux and Windows checks.
+
+### Acceptance boundary
+- These are runtime regression and provider compile/self-test results, not a complete proprietary game build or actual in-game MP4 playback proof.
+- Full product build remains on the user's Windows machine with its existing local PS-X EXE, generated game C shards and CUE/BIN. No local paths, media files, or EXE were modified here.
+- Next runtime acceptance after the user's rebuilt product: inspect the new AAC trace stage/HRESULT/decoded frame count for each MP4 and confirm the first external video frame is selected at source MDEC LBA 55409, with XA used only when AAC is not ready.
+
+
+## 2026-12-27 — VLC/DMA0/MDEC boundary trace added
+
+**Code checkpoint:** `0f4d6166e9745c1aa5aa685a658ad3c6cbc4cb31` on `feature/external-fmv-mp4`; PR #6 remains Draft.
+
+- Added bounded `STELLA MDEC` trace at the first 32 VLC wrapper calls. It logs pending per-generation provenance words before and after marking the current VLCBUF DMA0 payload, plus MDEC command, expected/input halfwords, busy/stop state, decode positions, macroblocks, colour serial, and last published source range.
+- Added matching MDEC API stubs to the Windows compile harness.
+- Confirmed in pinned `mdec.c::begin_command()`: MDEC DECODE expects `(command & 0xFFFF) * 2` halfwords. Live `0x38002C60` / 11,360 DMA words therefore expects 22,720 halfwords; `0x38002C80` / 11,392 words expects 22,784. The transfer lengths are internally consistent; live DMA0 consumption remains unverified.
+- CI for this trace commit is in progress. No full Windows game rebuild or live rerun has been performed. Next: verify both CI workflows, then use the rebuilt product's existing trace BAT and compare pending-tag drain against MDEC serial/source publication.
+
+- Trace performance guard: the O(RAM words) pending-tag scan runs only on VLC hook calls 1–2; later MDEC snapshots show `pending_sampled=0` and do not rescan RAM.
+
+
+## 2026-12-27 — repeat-CMake stale external-FMV layer migration
+
+The user's read-only diagnostic on the pinned PSXRecomp revision b55dd44151ba76cc5c2d8ba8ee32cec34e527300 established:
+
+- The overlay patch is present in every non-overlapping target; the only overlay full-reverse failure is runtime/src/cosim_state.c, which also contains the later FMV provenance hook.
+- The local PSXRecomp tree contains the previous external-FMV patch revision (32d1c4ec…), while EsVb HEAD d3a5428 pins the updated patch (e0782893…).
+- The old/new FMV patch files have the same 31 target paths. Exactly four sections changed: runtime/src/gpu_fmv_hd.c, runtime/tests/test_gpu_fmv_hd.cpp, runtime/src/mdec.c, and runtime/tests/test_mdec_mono_packing.c. These are the direct-SetLoc and terminal-FE00 corrections.
+- Controller markers, FMV main-runtime markers, the XA cadence test target, and the CoSim provenance hook are present. No reset/clean/build-cache deletion is part of the repair.
+
+A guarded migration was added to the feature branch. It verifies the archived previous patch's SHA-256 and exact reverse-application against the pinned submodule, verifies the old SetLoc/MDEC signatures and current controller/helper markers, then reverses/reapplies the 30 FMV patch paths while excluding runtime/src/main.cpp (which contains the later controller layer and is unchanged between patch revisions). It checks the new layer and rolls back to the previous patch if the current patch cannot be applied or verified. The overlay applicator now recognises this exact legacy stack so CMake can reach the FMV migration step instead of stopping prematurely.
+
+Validation status must be read from the new commit's GitHub Actions. This is a patch-stack/configure repair only; it does not claim a new game EXE or successful in-game FMV playback.

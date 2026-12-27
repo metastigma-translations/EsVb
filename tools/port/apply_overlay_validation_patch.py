@@ -15,6 +15,22 @@ from typing import Iterable, Optional, Set
 EXPECTED_FRAMEWORK_COMMIT = "b55dd44151ba76cc5c2d8ba8ee32cec34e527300"
 EXPECTED_PATCH_SHA256 = "1c359a849c7acb1b4de6767e1e2e70453a82a0973d021cce6dd590ad3bfda0a5"
 PATCH_ARCHIVE_RELATIVE = Path("patches/upstream/psxrecomp-overlay-validation-fix.patch.gz.b64")
+EXTERNAL_FMV_PATCH_RELATIVE = Path("patches/upstream/psxrecomp-external-fmv.patch")
+EXPECTED_EXTERNAL_FMV_PATCH_SHA256 = "e07828939b6370f68a7a4fd87fcb10994b9fcb92e24c52ce5ba625d601739b16"
+PREVIOUS_EXTERNAL_FMV_PATCH_RELATIVE = Path(
+    "patches/upstream/psxrecomp-external-fmv-previous-32d1c4.patch"
+)
+EXPECTED_PREVIOUS_EXTERNAL_FMV_PATCH_SHA256 = "32d1c4ecc0eabef3d7ad4d13aa5a191c7f1acd15fdc74180f8fd7f6b3ce3ff5a"
+LEGACY_EXTERNAL_FMV_CHANGED_PATHS = {
+    "runtime/src/gpu_fmv_hd.c",
+    "runtime/tests/test_gpu_fmv_hd.cpp",
+    "runtime/src/mdec.c",
+    "runtime/tests/test_mdec_mono_packing.c",
+}
+EXTERNAL_FMV_HELPER_OWNED_PATHS = {
+    "runtime/CMakeLists.txt",
+    "runtime/src/cosim_state.c",
+}
 
 
 class PatchError(RuntimeError):
@@ -42,7 +58,7 @@ def _git_text(repo: Path, *args: str) -> str:
 def decode_patch_archive(archive_path: Path, expected_sha256: str = EXPECTED_PATCH_SHA256) -> bytes:
     try:
         encoded = archive_path.read_bytes().strip()
-        patch = gzip.decompress(base64.b64decode(encoded, validate=True))
+        patch = normalize_patch_bytes(gzip.decompress(base64.b64decode(encoded, validate=True)))
     except (OSError, ValueError, EOFError, gzip.BadGzipFile, zlib.error) as exc:
         raise PatchError("cannot decode archived overlay-validation patch: {}".format(exc)) from exc
     actual = hashlib.sha256(patch).hexdigest()
@@ -52,8 +68,14 @@ def decode_patch_archive(archive_path: Path, expected_sha256: str = EXPECTED_PAT
     return patch
 
 
+def normalize_patch_bytes(patch: bytes) -> bytes:
+    """Canonicalize Windows and legacy line endings before hashing/applying patches."""
+    return patch.replace(b"\r\n", b"\n").replace(b"\r", b"\n")
+
+
 def patch_paths(patch: bytes) -> Set[str]:
     """Return safe repository-relative paths named by unified git diff headers."""
+    patch = normalize_patch_bytes(patch)
     paths: Set[str] = set()
     for match in re.finditer(rb"^diff --git a/(.+?) b/(.+?)$", patch, flags=re.MULTILINE):
         for raw in match.groups():
@@ -69,6 +91,205 @@ def patch_paths(patch: bytes) -> Set[str]:
         raise PatchError("archived patch contains no git diff file headers")
     return paths
 
+
+def _patch_subset(patch: bytes, selected_paths: Set[str]) -> bytes:
+    """Keep complete file-diff sections whose path is in selected_paths."""
+    patch = normalize_patch_bytes(patch)
+    chunks = re.split(rb"(?=^diff --git )", patch, flags=re.MULTILINE)
+    selected = []
+    for chunk in chunks:
+        match = re.search(rb"^diff --git a/(.+?) b/(.+?)$", chunk, flags=re.MULTILINE)
+        if not match:
+            continue
+        try:
+            old = match.group(1).decode("utf-8", errors="strict")
+            new = match.group(2).decode("utf-8", errors="strict")
+        except UnicodeDecodeError as exc:
+            raise PatchError("external patch contains a non-UTF-8 path") from exc
+        if old == new and new in selected_paths:
+            selected.append(chunk)
+    return b"".join(selected)
+
+
+
+def _previous_external_fmv_layer_is_applied(repo: Path, overlay_paths: Set[str]) -> bool:
+    """Recognize the exact previous FMV patch revision before the CMake upgrade step."""
+    previous_path = repo.parent / PREVIOUS_EXTERNAL_FMV_PATCH_RELATIVE
+    current_path = repo.parent / EXTERNAL_FMV_PATCH_RELATIVE
+    if not previous_path.is_file() or not current_path.is_file():
+        return False
+    try:
+        previous_patch = normalize_patch_bytes(previous_path.read_bytes())
+        current_patch = normalize_patch_bytes(current_path.read_bytes())
+    except OSError:
+        return False
+    if hashlib.sha256(previous_patch).hexdigest() != EXPECTED_PREVIOUS_EXTERNAL_FMV_PATCH_SHA256:
+        return False
+    if hashlib.sha256(current_patch).hexdigest() != EXPECTED_EXTERNAL_FMV_PATCH_SHA256:
+        return False
+
+    def sections(patch: bytes) -> dict[str, bytes]:
+        result: dict[str, bytes] = {}
+        for chunk in re.split(rb"(?=^diff --git )", patch, flags=re.MULTILINE):
+            match = re.search(rb"^diff --git a/(.+?) b/(.+?)$", chunk, flags=re.MULTILINE)
+            if match:
+                name = match.group(1).decode("utf-8", errors="strict")
+                result[name] = chunk
+        return result
+
+    old_sections = sections(previous_patch)
+    new_sections = sections(current_patch)
+    if set(old_sections) != set(new_sections):
+        return False
+    changed = {name for name in old_sections if old_sections[name] != new_sections[name]}
+    if changed != LEGACY_EXTERNAL_FMV_CHANGED_PATHS:
+        return False
+
+    old_paths = set(old_sections)
+    old_without_main = _patch_subset(
+        previous_patch, old_paths - {"runtime/src/main.cpp"}
+    )
+    if not old_without_main:
+        return False
+    old_reverse = _git(
+        repo, "apply", "--reverse", "--check", "-",
+        input_bytes=old_without_main
+    )
+    if old_reverse.returncode != 0:
+        return False
+
+    try:
+        main_text = (repo / "runtime/src/main.cpp").read_text(encoding="utf-8")
+        gpu_text = (repo / "runtime/src/gpu_fmv_hd.c").read_text(encoding="utf-8")
+        mdec_text = (repo / "runtime/src/mdec.c").read_text(encoding="utf-8")
+        gpu_test = (repo / "runtime/tests/test_gpu_fmv_hd.cpp").read_text(encoding="utf-8")
+        mdec_test = (repo / "runtime/tests/test_mdec_mono_packing.c").read_text(encoding="utf-8")
+        cmake_text = (repo / "runtime/CMakeLists.txt").read_text(encoding="utf-8")
+        cosim_text = (repo / "runtime/src/cosim_state.c").read_text(encoding="utf-8")
+    except OSError:
+        return False
+
+    main_markers = (
+        "gpu_fmv_hd_capture_native_frame(",
+        "mdec_get_last_color_decode_source(",
+        "SDL_JOYSTICK_HIDAPI_FLYDIGI",
+        "gamepad_candidates",
+        "no SDL GameController for slot",
+        "SDL_GameControllerOpen failed for slot",
+        "Player %d source kind=",
+    )
+    if not all(marker in main_text for marker in main_markers):
+        return False
+    if "if (setloc_lba == starts[i] - 1)" not in gpu_text:
+        return False
+    if "setloc_lba == starts[i] ||" in gpu_text:
+        return False
+    if "mdec.decode_stop_reason != MDEC_STOP_INPUT_END" not in mdec_text:
+        return False
+    if "test_color_source_terminal_alignment" in mdec_test:
+        return False
+    if "first SetLoc at the first A/V sector maps directly" in gpu_test:
+        return False
+    helper_hook = ("psx_fmv_provenance_invalidate_physical_range("
+                   "(uint32_t)s_inj_ram_phys, 1u);")
+    if "xa_external_audio_cadence_test" not in cmake_text or cosim_text.count(helper_hook) != 1:
+        return False
+
+    external_paths = set(new_sections)
+    overlay_only_paths = overlay_paths - external_paths - EXTERNAL_FMV_HELPER_OWNED_PATHS
+    if not overlay_only_paths:
+        return False
+    overlay_only_patch = _patch_subset(
+        decode_patch_archive(repo.parent / PATCH_ARCHIVE_RELATIVE),
+        overlay_only_paths
+    )
+    if not overlay_only_patch:
+        return False
+    overlay_reverse = _git(
+        repo, "apply", "--reverse", "--check", "-",
+        input_bytes=overlay_only_patch
+    )
+    return overlay_reverse.returncode == 0
+
+
+def _external_fmv_layer_is_applied(repo: Path, overlay_paths: Set[str]) -> bool:
+    """Recognize the overlay patch beneath a later, verified external-FMV patch."""
+    external_path = repo.parent / EXTERNAL_FMV_PATCH_RELATIVE
+    if not external_path.is_file():
+        return False
+    try:
+        external_patch = normalize_patch_bytes(external_path.read_bytes())
+    except OSError:
+        return False
+    if hashlib.sha256(external_patch).hexdigest() != EXPECTED_EXTERNAL_FMV_PATCH_SHA256:
+        return False
+    # The title-local controller patch runs after the FMV patch and edits
+    # runtime/src/main.cpp, which is also owned by the FMV patch. Therefore a
+    # full reverse-check is expected to fail on a correctly layered checkout.
+    # Verify every other FMV hunk exactly, then require the exact FMV and
+    # controller markers in main.cpp before accepting that one layered file.
+    external_paths = patch_paths(external_patch)
+    # Accept both legitimate intermediate states:
+    #   1) overlay + complete FMV patch, before the controller patch runs;
+    #   2) overlay + FMV + the later controller edit to main.cpp.
+    # The latter makes a full reverse-check fail only for main.cpp, so verify
+    # every other FMV hunk plus all controller markers in that case.
+    external_full_reverse = _git(
+        repo, "apply", "--reverse", "--check", "-", input_bytes=external_patch
+    )
+    if external_full_reverse.returncode != 0:
+        if _previous_external_fmv_layer_is_applied(repo, overlay_paths):
+            return True
+        external_without_controller = _patch_subset(
+            external_patch, external_paths - {"runtime/src/main.cpp"}
+        )
+        if not external_without_controller:
+            return False
+        external_reverse = _git(
+            repo, "apply", "--reverse", "--check", "-", input_bytes=external_without_controller
+        )
+        if external_reverse.returncode != 0:
+            return False
+        try:
+            main_text = (repo / "runtime" / "src" / "main.cpp").read_text(encoding="utf-8")
+        except OSError:
+            return False
+        layered_main_markers = (
+            "gpu_fmv_hd_capture_native_frame(",
+            "mdec_get_last_color_decode_source(",
+            'SDL_JOYSTICK_HIDAPI_FLYDIGI',
+            "gamepad_candidates",
+            "no SDL GameController for slot",
+            "SDL_GameControllerOpen failed for slot",
+            "Player %d source kind=",
+        )
+        if not all(marker in main_text for marker in layered_main_markers):
+            return False
+
+    # The FMV patcher adds these two exact helper hooks after its unified diff.
+    try:
+        cmake_text = (repo / "runtime" / "CMakeLists.txt").read_text(encoding="utf-8")
+        cosim_text = (repo / "runtime" / "src" / "cosim_state.c").read_text(encoding="utf-8")
+    except OSError:
+        return False
+    if "xa_external_audio_cadence_test" not in cmake_text:
+        return False
+    helper_hook = ("psx_fmv_provenance_invalidate_physical_range("
+                   "(uint32_t)s_inj_ram_phys, 1u);")
+    if cosim_text.count(helper_hook) != 1:
+        return False
+
+    external_paths = patch_paths(external_patch)
+    overlay_only_paths = overlay_paths - external_paths - EXTERNAL_FMV_HELPER_OWNED_PATHS
+    if not overlay_only_paths:
+        return False
+    overlay_only_patch = _patch_subset(
+        decode_patch_archive(repo.parent / PATCH_ARCHIVE_RELATIVE), overlay_only_paths
+    )
+    if not overlay_only_patch:
+        return False
+    overlay_reverse = _git(repo, "apply", "--reverse", "--check", "-", input_bytes=overlay_only_patch)
+    return overlay_reverse.returncode == 0
 
 def _changed_paths(repo: Path) -> Set[str]:
     names: Set[str] = set()
@@ -98,6 +319,8 @@ def apply_patch_bytes(repo: Path, patch: bytes, *,
     reverse = _git(repo, "apply", "--reverse", "--check", "-", input_bytes=patch)
     if reverse.returncode == 0:
         return "already applied"
+    if _external_fmv_layer_is_applied(repo, touched):
+        return "already applied (external FMV layered)"
 
     overlap = touched.intersection(_changed_paths(repo))
     if overlap:

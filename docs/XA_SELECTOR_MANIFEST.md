@@ -4542,3 +4542,9 @@ The third `0x80041F10` call in `0x80012D80` is not a passive timer sample on thi
 - Direct 0x800422AC calls exist at 0x80032F7C, 0x80033024, 0x80033178, 0x800331EC, 0x80033378, 0x80033430, 0x80033544, 0x80033784 and 0x80033800; none is in the pre-wait sequence 0x80012D80 → 0x80041F10 → 0x80042088. The 0x80063A10 queue is dispatched after the counter wait.
 - The callback itself may enter GPU code that temporarily masks I_MASK, but it does so from within the already-running IRQ0 wrapper after dispatcher 0x80042918 has incremented 0x80062EE4; the mask is restored before the handler returns.
 - 0x80042088 has a bounded 0x8000-iteration poll. One toggle per refresh and total 34/35 calls are therefore established for normal successful counter waits only. Timeout/late-IRQ fallback is not closed.
+
+## STELLA.XA runtime SetLoc paths — 2026-12-26
+
+The caller trace is recorded in `docs/STELLA_XA_RUNTIME_SETLOC_TRACE_2026-12-26.md`. Resource-2 contains two direct calls to `0x8006C6D0`: `0x8006D234` selects Resource ID 4 row 5, while `0x8006DF44` selects row 3 or row 4 depending on halfword `[s3+0x9A]`. Both paths reach `0x8006C244`, which calls `0x800155A4` to resolve the chosen extent's start LBA and then calls `0x8003E14C` with CD command `0x02` (SetLoc). The actual SetLoc starts are therefore confirmed by game code: row 3 = 55409, row 4 = 69209, row 5 = 83009.
+
+The caller's `a2` values (1372 or 575) are stored in object field `+8` and later compared against asynchronous stream-record field `+8` returned by `0x800410AC`; their semantics remain open. The row lengths give source extent ends 69208, 83008, and 88848, but the caller trace does not yet prove the game reads all the way to those exact last LBAs. Keep actual runtime last-read LBA / Stop validation open.

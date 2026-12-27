@@ -1,0 +1,22 @@
+format_version = 11
+id = "esvb.presentation.external-fmv"
+version = "1.0.0"
+name = "External Cutscenes"
+author = "EsVb project"
+description = "Play user-supplied H.264/AAC MP4 cutscenes through the native FMV path. The three built-in STELLA streams use exact CD/MDEC provenance and need only movie.mp4; custom streams may use an FMVHD003 index."
+resolver = "declarative"
+save_compatibility = "shared"
+
+[[target]]
+game_id = "SLPS-01465"
+
+[[feature]]
+id = "external-fmv"
+name = "External Cutscenes"
+description = "Use the Windows Media Foundation MP4 provider. Built-in STELLA SetLoc streams 55409, 69209 and 83009 map source LBA directly to MP4 frame ordinal; no index.bin is needed. Missing/unsupported MP4s retain original MDEC/XA playback."
+group = "Visual"
+default_enabled = true
+
+[[plugin]]
+feature = "external-fmv"
+id = "esvb.external-fmv"

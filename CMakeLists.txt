@@ -1,4 +1,4 @@
-cmake_minimum_required(VERSION 3.20)
+cmake_minimum_required(VERSION 3.21)
 project(EsVbRecompiled LANGUAGES C CXX)
 
 set(PSXRECOMP_ROOT "${CMAKE_CURRENT_SOURCE_DIR}/psxrecomp" CACHE PATH
@@ -18,8 +18,12 @@ option(RECOMP_UI_ENABLE_MODS "Expose the built-in and title-local Mods catalog" 
 option(PSX_REWIND "Build and expose local rewind support" ON)
 set(PSX_NETPLAY OFF CACHE BOOL "Netplay is not part of this single-player port" FORCE)
 
-include("${CMAKE_CURRENT_SOURCE_DIR}/cmake/ApplyControllerInputPatch.cmake")
+# Apply the shared runtime patches before the title-local controller
+# diagnostics. The FMV patch owns main.cpp too, so applying the controller
+# edit first makes the FMV patcher's overlap guard correctly reject it.
 include("${CMAKE_CURRENT_SOURCE_DIR}/cmake/ApplyOverlayValidationPatch.cmake")
+include("${CMAKE_CURRENT_SOURCE_DIR}/cmake/ApplyExternalFMVPatch.cmake")
+include("${CMAKE_CURRENT_SOURCE_DIR}/cmake/ApplyControllerInputPatch.cmake")
 
 include("${PSXRECOMP_ROOT}/runtime/runtime.cmake")
 
@@ -39,6 +43,19 @@ psxrecomp_add_game_runtime(psx-runtime
     GEN_FULL_GLOB "generated/SLPS_014.65_full_*.c"
 )
 
+# The FMV provider is title-owned code. The runtime patch supplies the stable
+# MDEC/LBA and XA-sector bridge; Windows uses in-process Media Foundation.
+target_sources(psx-runtime PRIVATE
+    "${CMAKE_CURRENT_SOURCE_DIR}/runtime/external_fmv_media_foundation.cpp")
+target_include_directories(psx-runtime PRIVATE
+    "${PSXRECOMP_ROOT}/runtime/include")
+target_compile_features(psx-runtime PRIVATE cxx_std_17)
+find_package(Threads REQUIRED)
+target_link_libraries(psx-runtime PRIVATE Threads::Threads)
+if(WIN32)
+    target_link_libraries(psx-runtime PRIVATE mfplat mfreadwrite mfuuid ole32)
+endif()
+
 foreach(_runtime_config game.toml)
     add_custom_command(TARGET psx-runtime POST_BUILD
         COMMAND ${CMAKE_COMMAND} -E copy_if_different
@@ -46,3 +63,18 @@ foreach(_runtime_config game.toml)
             "$<TARGET_FILE_DIR:psx-runtime>/${_runtime_config}"
         VERBATIM)
 endforeach()
+
+# Build a portable Windows product, not just a linked EXE. A system/toolchain
+# SDL3 package may resolve to SDL3.dll (or another imported shared dependency).
+# TARGET_RUNTIME_DLLS exposes the transitive runtime DLL closure; the custom
+# target always runs, including when Ninja has no C/C++ work to do.
+if(WIN32)
+    add_custom_target(esvb-stage-runtime-dependencies
+        COMMAND "${CMAKE_COMMAND}"
+            "-DPSX_RUNTIME_DIR=$<TARGET_FILE_DIR:psx-runtime>"
+            "-DPSX_RUNTIME_DLLS=$<JOIN:$<TARGET_RUNTIME_DLLS:psx-runtime>,|>"
+            -P "${CMAKE_CURRENT_SOURCE_DIR}/cmake/StageRuntimeDlls.cmake"
+        DEPENDS psx-runtime
+        COMMENT "Stage Windows runtime DLL dependencies beside EsVb.exe"
+        VERBATIM)
+endif()
