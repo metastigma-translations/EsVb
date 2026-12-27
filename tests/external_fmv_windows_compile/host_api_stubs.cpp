@@ -2,6 +2,7 @@
 #include "func_override.h"
 #include "gpu_fmv_hd.h"
 #include "mod_plugins.h"
+#include "mdec.h"
 #include "psx_memory.h"
 
 #include <cstdint>
@@ -158,6 +159,20 @@ bool run_rejected_sector(int missing_word, int mixed_word,
 }
 
 } // namespace
+
+extern "C" uint32_t mdec_get_color_decode_count(void) { return 0u; }
+extern "C" uint32_t mdec_get_decode_count(void) { return 0u; }
+extern "C" void mdec_debug_get_state(MDECDebugState *out) {
+    if (out) std::memset(out, 0, sizeof(*out));
+}
+extern "C" int mdec_get_last_color_decode_source(MDECDecodeSourceRange *out) {
+    if (out) {
+        *out = {};
+        out->first_lba = -1;
+        out->last_lba = -1;
+    }
+    return 0;
+}
 
 extern "C" int gpu_fmv_hd_set_external_provider(const FmvHdExternalProvider *) { return 1; }
 extern "C" void gpu_fmv_hd_set_external_provider_enabled(int) {}
