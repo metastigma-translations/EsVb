@@ -265,16 +265,7 @@ try {
         Write-Check "Using current source revision $headNow (no fetch requested)"
     }
     $SourceHead = Invoke-Git -Arguments @('rev-parse','HEAD') -Label 'Record source revision'
-    if ($UpdateSource) { Update-SourceBranch }
-    else {
-        $branchNow = (& git -C $SourceRoot branch --show-current 2>&1).Trim()
-        if ($branchNow -ne $Branch) { Fail "Current checkout branch is '$branchNow', expected '$Branch'. Run BUILD_ESVB_WITH_EXISTING_CACHE.bat to fetch/update first." }
-        $headNow = (& git -C $SourceRoot rev-parse HEAD 2>&1).Trim()
-        & git -C $SourceRoot merge-base --is-ancestor $MinimumRequiredCommit HEAD
-        if ($LASTEXITCODE -ne 0) { Fail "Current checkout does not contain required migration fix $MinimumRequiredCommit." }
-        Write-Check "Using current source revision $headNow (no fetch requested)"
-    }
-    $SourceHead = (& git -C $SourceRoot rev-parse HEAD 2>&1).Trim()
+
 
     $submoduleChecks = @(
         @{ Path='psxrecomp'; Sha=$ExpectedPsxRecomp },
