@@ -4,7 +4,7 @@ The user confirmed `main.cpp.obj` compiled, `EsVb.exe` linked, runtime dependenc
 
 Install stopped after backing up the old portable executable and normalizing/backing up the user `game.toml`. A PowerShell native-argument quoting issue stripped embedded double quotes from an inline Python `-c` validator, causing a Python syntax error before the new EXE copy step. This does not establish that the TOML file itself is invalid.
 
-Repair in code: invoke standalone `validate_portable_toml.py` by file path; add tests for valid and invalid TOML plus the production helper's invocation; update CI path filters, README and SHA256 manifest. The old portable EXE was not replaced. Full package installation remains pending Windows CI and a successful install-stage run.
+Repair in code: invoke standalone `validate_portable_toml.py` by file path; add tests for valid and invalid TOML plus the production helper's invocation; update CI path filters, README and SHA256 manifest. The old portable EXE was not replaced. The validator fix is CI-verified in [run 52189738763](https://github.com/metastigma-translations/EsVb/actions/runs/52189738763): Linux 85 tests OK, Windows 78 tests OK, both TOML validator cases pass, and the complete PowerShell helper parses successfully. Full package installation remains pending a repeat helper run.
 
 ## 2026-12-28: Windows CMake now passes; runtime compile stops visibly at main.cpp
 
