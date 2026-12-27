@@ -33,7 +33,7 @@ struct TestState {
     Registration registration;
     uint32_t take_calls = 0;
     uint32_t original_calls = 0;
-    uint32_t str_header_word_count = 0x0160u;
+    uint32_t dma_count_halfword = 0x0160u;
     bool capture_enabled = true;
 
     TestState() : ram(PSX_MAIN_RAM_RETAIL_BYTES, 0) {}
@@ -78,7 +78,7 @@ bool run_valid_sector(uint32_t destination) {
     constexpr int32_t expected_lba = 55409;
     constexpr uint64_t expected_generation = 0x123456789ABCull;
     seed_sector(source, expected_lba, expected_generation);
-    state().str_header_word_count = 0x0160u;
+    state().dma_count_halfword = 0x0160u;
 
     CPUState cpu{};
     cpu.gpr[4] = source;
@@ -95,7 +95,7 @@ bool run_valid_sector(uint32_t destination) {
         source_tags_remain |= state().tags.find(ram_offset(source + word * 4u)) !=
                               state().tags.end();
     ok &= check(!source_tags_remain, "source STRRBUF tags fully consumed");
-    const uint32_t expected_words = (state().str_header_word_count >> 5u) * 32u;
+    const uint32_t expected_words = (state().dma_count_halfword >> 5u) * 32u;
     ok &= check(psx_mod_read_word(destination) == 0x80010160u,
                 "fixture preserves original STR header, not MDEC command");
     ok &= check(expected_words == 352u, "STR header word count derives 352 DMA0 words");
@@ -121,12 +121,12 @@ bool run_valid_sector(uint32_t destination) {
 }
 
 bool run_rejected_sector(int missing_word, int mixed_word,
-                         uint32_t str_header_word_count, bool capture_enabled,
+                         uint32_t dma_count_halfword, bool capture_enabled,
                          uint64_t generation = 0x123456789ABCull) {
     constexpr uint32_t source = 0x80100000u;
     constexpr uint32_t destination = 0x80110000u;
     seed_sector(source, 55409, generation, missing_word, mixed_word);
-    state().str_header_word_count = str_header_word_count;
+    state().dma_count_halfword = dma_count_halfword;
     state().capture_enabled = capture_enabled;
 
     CPUState cpu{};
@@ -189,7 +189,7 @@ extern "C" uint32_t psx_mod_read_word(uint32_t address) {
 extern "C" void func_override_call_original(CPUState *cpu) {
     ++state().original_calls;
     if (!cpu) return;
-    ram_write_word(cpu->gpr[5], 0x80010000u | (state().str_header_word_count & 0xFFFFu));
+    ram_write_word(cpu->gpr[5], 0x80010000u | (state().dma_count_halfword & 0xFFFFu));
 }
 extern "C" int psx_mod_register_function_override(
     const char *id, uint32_t address, PSXModFunctionOverrideFn callback,
