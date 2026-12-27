@@ -1373,17 +1373,17 @@ class ExternalFmvPatchTests(unittest.TestCase):
 
     def test_indexless_fmv_semantic_markers_are_required(self):
         gpu = (
-            "if (setloc_lba == starts[i] || setloc_lba == starts[i] - 1)\n"
-            "static const int32_t starts[] = { 55409, 69209, 83009 };\n"
-            "int gpu_fmv_hd_get_stella_source_frame(\n"
-            "gpu_fmv_hd_get_stella_source_frame(\n"
+            "if (setloc_lba == starts[i] || setloc_lba == starts[i] - 1)\\n"
+            "static const int32_t starts[] = { 55409, 69209, 83009 };\\n"
+            "int gpu_fmv_hd_get_stella_source_frame(\\n"
+            "gpu_fmv_hd_get_stella_source_frame(\\n"
         )
         gpu_test = (
-            "gpu_fmv_hd_get_stella_source_frame(55409, 55409, 55418, &source_frame)\n"
-            "gpu_fmv_hd_get_stella_source_frame(69209, 69209, 69218, &source_frame)\n"
-            "gpu_fmv_hd_get_stella_source_frame(83009, 88839, 88847, &source_frame)\n"
-            "gpu_fmv_hd_get_stella_source_frame(55409, 55410, 55418, &source_frame)\n"
-            "SetLoc 55408 pre-roll selects external MP4 frame zero without index.bin\n"
+            "gpu_fmv_hd_get_stella_source_frame(55409, 55409, 55418, &source_frame)\\n"
+            "gpu_fmv_hd_get_stella_source_frame(69209, 69209, 69218, &source_frame)\\n"
+            "gpu_fmv_hd_get_stella_source_frame(83009, 88839, 88847, &source_frame)\\n"
+            "gpu_fmv_hd_get_stella_source_frame(55409, 55410, 55418, &source_frame)\\n"
+            "SetLoc 55408 pre-roll selects external MP4 frame zero without index.bin\\n"
         )
         self.assertTrue(MODULE._indexless_fmv_layer_markers_present(gpu, gpu_test))
         self.assertFalse(MODULE._indexless_fmv_layer_markers_present(
@@ -1391,6 +1391,26 @@ class ExternalFmvPatchTests(unittest.TestCase):
         ))
         self.assertFalse(MODULE._indexless_fmv_layer_markers_present(
             gpu, gpu_test.replace("SetLoc 55408 pre-roll", "SetLoc mismatch")
+        ))
+
+        # Newer STELLA source verifies the SetLoc pre-roll through the explicit
+        # SetLoc-to-source-start API instead of the earlier descriptive marker.
+        evolved_gpu_test = (
+            "gpu_fmv_hd_get_stella_stream_start_from_setloc(55408, &source_start_from_setloc)\\n"
+            "source_start_from_setloc == 55409\\n"
+            "first game SetLoc pre-roll maps to the first STELLA A/V sector\\n"
+            "gpu_fmv_hd_get_stella_source_frame(55409, 55409, 55418, &source_frame)\\n"
+            "gpu_fmv_hd_get_stella_source_frame(69209, 69209, 69218, &source_frame)\\n"
+            "gpu_fmv_hd_get_stella_source_frame(83009, 88839, 88847, &source_frame)\\n"
+            "gpu_fmv_hd_get_stella_source_frame(55409, 55410, 55418, &source_frame)\\n"
+            "83009\\n"
+        )
+        self.assertTrue(MODULE._indexless_fmv_layer_markers_present(gpu, evolved_gpu_test))
+        self.assertFalse(MODULE._indexless_fmv_layer_markers_present(
+            gpu, evolved_gpu_test.replace(
+                "source_start_from_setloc == 55409",
+                "source_start_from_setloc == 55408",
+            )
         ))
 
     def test_fmv_main_layer_is_recognized_before_controller_is_applied(self):
@@ -1483,11 +1503,14 @@ class ExternalFmvPatchTests(unittest.TestCase):
             )
             gpu_test_path = framework / "runtime/tests/test_gpu_fmv_hd.cpp"
             gpu_test_path.write_text(
-                "gpu_fmv_hd_get_stella_source_frame(55409, 55409, 55418, &source_frame)\n"
-                "gpu_fmv_hd_get_stella_source_frame(69209, 69209, 69218, &source_frame)\n"
-                "gpu_fmv_hd_get_stella_source_frame(83009, 88839, 88847, &source_frame)\n"
-                "gpu_fmv_hd_get_stella_source_frame(55409, 55410, 55418, &source_frame)\n"
-                "SetLoc 55408 pre-roll selects external MP4 frame zero without index.bin\n",
+                "gpu_fmv_hd_get_stella_stream_start_from_setloc(55408, &source_start_from_setloc)\\n"
+                "source_start_from_setloc == 55409\\n"
+                "first game SetLoc pre-roll maps to the first STELLA A/V sector\\n"
+                "gpu_fmv_hd_get_stella_source_frame(55409, 55409, 55418, &source_frame)\\n"
+                "gpu_fmv_hd_get_stella_source_frame(69209, 69209, 69218, &source_frame)\\n"
+                "gpu_fmv_hd_get_stella_source_frame(83009, 88839, 88847, &source_frame)\\n"
+                "gpu_fmv_hd_get_stella_source_frame(55409, 55410, 55418, &source_frame)\\n"
+                "83009\\n",
                 encoding="utf-8",
             )
             completed = subprocess.CompletedProcess([], 0, b"", b"")
