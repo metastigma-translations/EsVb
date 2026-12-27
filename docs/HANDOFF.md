@@ -1,3 +1,17 @@
+# Active handoff — 2026-12-28: External FMV OpenGL/Vulkan presentation diagnosis
+
+Current branch: `feature/external-fmv-mp4`.
+
+- **Vulkan no-frame root cause confirmed:** the Vulkan depth-24 branch called the shared `gpu_fmv_hd_lookup()` but bypassed `gpu_fmv_hd_capture_native_frame()`. That function is the only publisher of `s_last_present_source`, which the indexless matcher requires to be valid. This made every Vulkan external-frame candidate fail its MDEC source-validity checks.
+- **Vulkan fix committed:** the Vulkan path now captures the latest `MDECDecodeSourceRange` and publishes the matching `FmvHdCaptureSource` before lookup. The new test asserts that source publication precedes `gpu_fmv_hd_lookup()`. Commits: patch `bd55d4197fd788c74b1d41acd52ce8c53dda4f37`, digest `02a647aec78d5c34fe6a9ce29788d8669f836baf`, regression `4956d5196a25924e0a060aede407466409123b9e`.
+- **OpenGL revert remains a separate live issue:** an invalid MDEC source record causes the shared matcher to reset tracking and return the native frame. The current source review explains the fallback mechanism but does not identify which VLC/MDEC provenance boundary fails after the first few replacement frames. Keep all source-validity, LBA, generation, serial and frame-window gates fail-closed.
+- **Next:** run the updated pinned-runtime Vulkan patch integration and focused regression on Windows/Linux. Then verify Vulkan live playback. For OpenGL, capture `PSX_FMV_HD_TRACE=1` through the first transition back to native video; the bounded VLC/MDEC/GPU rejection records distinguish the exact failing boundary.
+- Detailed evidence and verification boundary: [OPENGL_VULKAN_EXTERNAL_FMV_PRESENTATION_DIAGNOSIS_2026-12-28.md](OPENGL_VULKAN_EXTERNAL_FMV_PRESENTATION_DIAGNOSIS_2026-12-28.md).
+
+**Not yet verified:** CI for the new FMV commits, a fresh full Windows product build, and live playback in either backend.
+
+---
+
 # Active handoff — 2026-12-28: Windows build linked; install blocked by inline Python quoting
 
 The latest user run completed C++ compilation/link, staged the runtime (static, zero non-system DLLs), verified the Vulkan backend and passed the isolated Windows loader test. The installer then backed up the prior `GAME\\EsVb.exe` as `EsVb.exe.backup-20261228-023720-446`, backed up/normalized `game.toml`, and failed before copying the new EXE because Windows PowerShell stripped embedded double quotes from the helper's inline Python `-c` argument. The resulting `SyntaxError` does **not** prove that `game.toml` is invalid.
