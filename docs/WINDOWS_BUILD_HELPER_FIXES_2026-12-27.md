@@ -162,3 +162,30 @@ latest HEAD. The user's Windows configure has not yet been rerun with this
 specific FMV-patcher correction. Do not clear the PSXRecomp checkout or build
 cache. No local reset, clean, submodule update, CMake-cache deletion, or game
 input modification is part of this repair.
+
+
+## 2026-12-27 — preserve shared Overlay/FMV files during legacy migration
+
+The next user log still stopped at the external-FMV CMake hook. Static review
+of the old/new patch archives showed 31 identical target paths and only four
+changed sections. Three other targets are shared with the pinned Overlay layer:
+`runtime/src/memory.c`, `runtime/src/overlay_loader.c`, and
+`runtime/tests/test_psx_ram_runtime_map.c`.
+
+The previous migration implementation tried to reverse/reapply every FMV
+section except `main.cpp`. That unnecessarily treated the three composite
+Overlay + FMV files as standalone FMV-owned files. The migration now validates
+the Overlay archive/reverse-check and the FMV additions in those files without
+rewriting them. It reverse-checks the 23 unchanged non-overlapping sections and
+updates only the four reviewed changed sections. Controller/Vulkan changes in
+`main.cpp` remain untouched.
+
+Additional regression tests check the pinned shared-path intersection,
+preservation of an Overlay line while updating an FMV-only section, and the
+exact four-file migration set. A pinned-submodule integration scenario is
+present in the overlay/FMV GitHub Actions workflow. The patcher now includes
+specific failure reasons when migration preconditions do not match.
+
+**Not yet verified:** no CI result for the latest branch head and no subsequent
+Windows configure output have been observed. Keep the existing PSXRecomp tree,
+generated game C and CMake cache intact; do not use reset/clean as a workaround.
