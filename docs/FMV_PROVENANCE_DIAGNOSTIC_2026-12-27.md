@@ -326,3 +326,19 @@ The previous BAT printed `Epica_Stella_(Japan).cue` inside a parenthesized `IF` 
 The corrected BAT removes that prompt and defaults directly to `%~dp0Epica_Stella_(Japan).cue`, i.e. the CUE beside the BAT and `EsVb.exe`. An explicit first command-line argument remains available as an override. The script uses labels rather than parenthesized error blocks, checks the adjacent executable, retains CRLF line endings, and writes the trace to `fmv_hd\\fmv_runtime_trace.log`.
 
 Fix commit: `39b9b07`.
+
+
+## Corrected VLC output command model — 2026-12-27
+
+The user's live trace contains successful post-transform packets such as:
+
+```text
+header=38002C60 count=11360 words=11360
+header=38002C80 count=11392 words=11392
+```
+
+These values are generated MDEC DECODE commands at the start of VLCBUF, not the original STR header. The earlier 352-word fixture modeled `0x80010160`, which is not the observed post-`0x800703B4` VLCBUF output. That fixture could pass while validating the wrong command interpretation.
+
+The runtime wrapper now reads the generated VLCBUF dword, requires opcode 1 (`MDEC DECODE`), derives DMA0 BCR words from its low 16-bit count using the game's `count >> 5` × 32-word rule, and tags only the payload at VLCBUF + 4. The Windows host regression now exercises the observed `0x38002C60` / 11,360-word and `0x38002C80` / 11,392-word packets on the two ping-pong buffers, plus invalid opcode, zero count, overflow, missing/mixed provenance and capture-disabled cases.
+
+This corrects the command-format assumption and fixture. It does **not** prove that DMA0 consumes the tags or that MDEC publishes a valid colour source. The live trace supplied so far ends after VLC propagation; it contains no post-propagation DMA0/MDEC success record. Do not claim external frame selection until a new runtime trace reports it.
