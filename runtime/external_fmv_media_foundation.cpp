@@ -5,8 +5,17 @@
 
 #include <cstdint>
 #include <cstdio>
+#include <cstdlib>
 
 namespace {
+
+bool stella_vlc_trace_enabled() {
+    static const bool enabled = [] {
+        const char *value = std::getenv("PSX_FMV_HD_TRACE");
+        return value && value[0] != '\0' && value[0] != '0';
+    }();
+    return enabled;
+}
 
 constexpr uint32_t kStellaVlcFunction = 0x800703B4u;
 constexpr uint32_t kStellaVlcInputBytes = 2016u; /* STRRBUF payload per CD sector. */
@@ -24,13 +33,24 @@ bool s_stella_vlc_override_registered = false;
 int stella_vlc_provenance_wrap(CPUState *cpu) {
     if (!cpu) return 0;
 
+    static uint32_t call_count = 0;
+    const uint32_t call_number = ++call_count;
+    const bool trace_call = stella_vlc_trace_enabled() && call_number <= 32u;
     const uint32_t source = cpu->gpr[4];
     const uint32_t destination = cpu->gpr[5];
 
     if (!psx_fmv_provenance_capture_enabled()) {
         func_override_call_original(cpu);
+        if (trace_call)
+            std::fprintf(stderr,
+                "psxrecomp: FMV TRACE STELLA VLC hit=%u capture=0 src=%08X dst=%08X\n",
+                call_number, source, destination);
         return 1;
     }
+    if (trace_call)
+        std::fprintf(stderr,
+            "psxrecomp: FMV TRACE STELLA VLC hit=%u src=%08X dst=%08X capture=1\n",
+            call_number, source, destination);
 
     uint32_t source_offset = 0;
     uint32_t destination_offset = 0;
@@ -44,12 +64,21 @@ int stella_vlc_provenance_wrap(CPUState *cpu) {
 
     func_override_call_original(cpu);
 
-    if (!source_span_ok) return 1;
+    if (!source_span_ok) {
+        if (trace_call)
+            std::fprintf(stderr,
+                "psxrecomp: FMV TRACE STELLA VLC reject=source-span src=%08X\n",
+                source);
+        return 1;
+    }
 
     int32_t source_lba = -1;
     uint64_t source_generation = 0;
     bool have_source_tag = false;
     bool source_tags_uniform = true;
+    uint32_t tagged_words = 0;
+    uint32_t missing_words = 0;
+    uint32_t mixed_words = 0;
 
     /* The transform has consumed this source block. Consume every word's tag
      * even after a mismatch so STRRBUF cannot keep an ended generation alive. */
@@ -59,8 +88,10 @@ int stella_vlc_provenance_wrap(CPUState *cpu) {
         if (!psx_fmv_provenance_take_word(source + offset, &word_lba,
                                           &word_generation)) {
             source_tags_uniform = false;
+            ++missing_words;
             continue;
         }
+        ++tagged_words;
         if (!have_source_tag) {
             source_lba = word_lba;
             source_generation = word_generation;
@@ -68,12 +99,21 @@ int stella_vlc_provenance_wrap(CPUState *cpu) {
         } else if (word_lba != source_lba ||
                    word_generation != source_generation) {
             source_tags_uniform = false;
+            ++mixed_words;
         }
     }
 
     if (!source_tags_uniform || !have_source_tag || source_lba < 0 ||
-        source_generation == 0u || !destination_span_ok || !spans_disjoint)
+        source_generation == 0u || !destination_span_ok || !spans_disjoint) {
+        if (trace_call)
+            std::fprintf(stderr,
+                "psxrecomp: FMV TRACE STELLA VLC reject=source-tags tagged=%u missing=%u mixed=%u uniform=%u have=%u lba=%d gen=%llu dst_ok=%u disjoint=%u\n",
+                tagged_words, missing_words, mixed_words,
+                source_tags_uniform ? 1u : 0u, have_source_tag ? 1u : 0u,
+                source_lba, static_cast<unsigned long long>(source_generation),
+                destination_span_ok ? 1u : 0u, spans_disjoint ? 1u : 0u);
         return 1;
+    }
 
     /* VLCBUF starts with the original STR header, not an MDEC command.
      * Resource-2 reads its first halfword at 0x8006FEBC and passes it to
@@ -83,16 +123,33 @@ int stella_vlc_provenance_wrap(CPUState *cpu) {
     const uint32_t str_header = psx_mod_read_word(destination);
     const uint32_t str_header_word_count = str_header & 0xFFFFu;
     const uint32_t dma_words = (str_header_word_count >> 5) * 32u;
-    if (dma_words == 0u || dma_words > kStellaVlcMaxDmaWords) return 1;
+    if (dma_words == 0u || dma_words > kStellaVlcMaxDmaWords) {
+        if (trace_call)
+            std::fprintf(stderr,
+                "psxrecomp: FMV TRACE STELLA VLC reject=bcr header=%08X count=%u dma_words=%u max=%u\n",
+                str_header, str_header_word_count, dma_words, kStellaVlcMaxDmaWords);
+        return 1;
+    }
 
-    const uint32_t payload_address = destination + 4u; /* skip MDEC command */
+    const uint32_t payload_address = destination + 4u; /* skip STR header word */
     const uint32_t payload_bytes = dma_words * 4u;
-    if (!psx_ram_resolve(payload_address, payload_bytes, nullptr)) return 1;
+    if (!psx_ram_resolve(payload_address, payload_bytes, nullptr)) {
+        if (trace_call)
+            std::fprintf(stderr,
+                "psxrecomp: FMV TRACE STELLA VLC reject=payload-span addr=%08X bytes=%u\n",
+                payload_address, payload_bytes);
+        return 1;
+    }
 
     for (uint32_t word = 0; word < dma_words; ++word) {
         psx_fmv_provenance_mark_cdrom_word(
             payload_address + word * 4u, source_lba, source_generation);
     }
+    if (trace_call)
+        std::fprintf(stderr,
+            "psxrecomp: FMV TRACE STELLA VLC propagated src=%08X dst=%08X header=%08X count=%u words=%u lba=%d gen=%llu\n",
+            source, destination, str_header, str_header_word_count, dma_words,
+            source_lba, static_cast<unsigned long long>(source_generation));
     return 1;
 }
 
@@ -105,6 +162,9 @@ void register_stella_vlc_provenance_wrap() {
             FO_CREDIT_SELF) != 0;
     if (!s_stella_vlc_override_registered) {
         std::fputs("psxrecomp: guarded STELLA VLC provenance hook registration failed\n",
+                   stderr);
+    } else if (stella_vlc_trace_enabled()) {
+        std::fputs("psxrecomp: FMV TRACE STELLA VLC provenance hook registered at 0x800703B4\n",
                    stderr);
     }
 }
