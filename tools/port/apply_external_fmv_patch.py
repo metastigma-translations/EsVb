@@ -703,6 +703,30 @@ def _classify_patch_section_hunks(
     if not changed_hunks:
         return set(), set()
 
+    # With one changed hunk, check only its two exact revisions. Unchanged
+    # regions are deliberately left to the transaction's final whole-patch
+    # verification, which will roll back if those regions have local drift.
+    # This preserves the two-probe path and does not weaken the final guard.
+    if len(changed_hunks) == 1:
+        index = next(iter(changed_hunks))
+        matches: list[tuple[set[int], set[int]]] = []
+        for previous_indices, current_indices in (
+            ({index}, set()),
+            (set(), {index}),
+        ):
+            candidate = _patch_hybrid_subset_hunks(
+                previous_patch_text,
+                current_patch_text,
+                {path: (previous_indices, current_indices)},
+            )
+            if not candidate:
+                return None
+            if _git_apply_patch(
+                framework, candidate, reverse=True, check=True
+            ).returncode == 0:
+                matches.append((previous_indices, current_indices))
+        return matches[0] if len(matches) == 1 else None
+
     # Fast-path complete legacy/current file states. Besides avoiding needless
     # combinatorial probes, this ensures ordinary migrations keep the exact
     # two-check behavior and stable sections remain part of the proof.
