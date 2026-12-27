@@ -677,5 +677,21 @@ class ExternalFmvPatchTests(unittest.TestCase):
                 self.assertEqual(run.call_count, 1)
 
 
+
+    def test_cosim_fmv_layer_helper_accepts_only_zero_or_one_fmv_hook(self):
+        overlay_hook = "psx_overlay_ram_write_notify((uint32_t)s_inj_ram_phys, 1u);"
+        fmv_hook = (
+            "psx_fmv_provenance_invalidate_physical_range("
+            "(uint32_t)s_inj_ram_phys, 1u);"
+        )
+        self.assertTrue(MODULE._overlay_cosim_layer_is_safe_for_fmv_apply(overlay_hook))
+        self.assertTrue(MODULE._overlay_cosim_layer_is_safe_for_fmv_apply(
+            overlay_hook + "\n" + fmv_hook
+        ))
+        self.assertFalse(MODULE._overlay_cosim_layer_is_safe_for_fmv_apply(fmv_hook))
+        self.assertFalse(MODULE._overlay_cosim_layer_is_safe_for_fmv_apply(
+            overlay_hook + "\n" + fmv_hook + "\n" + fmv_hook
+        ))
+
 if __name__ == "__main__":
     unittest.main()
