@@ -12355,3 +12355,12 @@ idempotence checks.
 GitHub Actions has not yet returned a run for this latest head. This repair is
 not marked CI-verified or Windows-build-verified. Do not reset/clean the
 PSXRecomp checkout or delete the CMake cache.
+
+
+## 2026-12-27 — FMV migration guard accepts only exact legacy/current hybrid state
+
+The Windows run on source revision `3c5a54be66936d4a491d69286bbfbc3d63605b6a` passed the 43 then-existing FMV/Vulkan tests, regenerated/verified the main game C, and compiled all four static EPICA overlay shards (4 OK, 0 failed). It stopped at CMake configure in the legacy FMV migration guard, before the final runtime build. The reported reason was `legacy gpu_fmv_hd.c SetLoc pre-roll signature is missing`.
+
+The reason was a guard-order bug, not proof of arbitrary local corruption: the old archive has the standalone SetLoc pre-roll condition, while the current patch expands it to accept both the pre-roll sector and the first A/V sector. The migrator rejected the absence of the old text before checking the new revision. The patcher now exact-reverse-checks each of the four changed files against both pinned patch sections. It accepts exactly one matching revision per file, updates only files still on the legacy section, preserves already-current sections, and rejects files matching neither or both. Unchanged sections, pinned Overlay overlap, shared Overlay/FMV additions, CoSim hook, XA test target, and later main.cpp layer retain their existing checks.
+
+Two regression tests cover mixed old/current classification and selective replacement. These new tests and a fresh Windows configure/build remain unverified. The 43 passing tests in the user's log predate this latest correction. No claim of successful EsVb.exe build/install is made; do not reset/clean PSXRecomp or delete caches as a workaround.

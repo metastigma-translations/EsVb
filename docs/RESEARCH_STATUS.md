@@ -8210,3 +8210,12 @@ end-to-end migration scenario against the pinned PSXRecomp submodule.
 GitHub Actions result for the latest feature head and no new local Windows
 configure result have been observed yet. Do not declare the build fixed until
 the migration test and the user's configure complete successfully.
+
+
+## 2026-12-27 — exact hybrid classification for FMV patch migration
+
+User's Windows log: 43 existing FMV/Vulkan regression tests passed; the main C generation was unchanged/cached; all four static EPICA overlay shards compiled with no failures. The full product build did not reach compilation because CMake configuration rejected the FMV migration with a missing legacy SetLoc text signature.
+
+Root cause confirmed from the pinned archives: legacy GPU section contains `if (setloc_lba == starts[i] - 1)`; current GPU section contains `if (setloc_lba == starts[i] || setloc_lba == starts[i] - 1)`. The old migration guard checked the old literal first and returned before distinguishing a current section. It also assumed all four changed semantic files were uniformly old.
+
+Repair on `feature/external-fmv-mp4`: compare each of the four changed files independently with exact `git apply --reverse --check` against the pinned legacy and current sections. Accept only an exclusive match. Replace only the subset proven legacy; leave exact-current files unchanged; reject unknown or ambiguous content. Added tests cover mixed-stack classification and selective replacement. These new tests have not yet been executed. The user's 43-test result applies to the preceding helper revision, not this repair. Current CMake configure, final Windows link, install, and runtime verification remain pending.
