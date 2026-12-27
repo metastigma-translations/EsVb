@@ -1,0 +1,141 @@
+diff --git a/runtime/include/gpu_vk_renderer.h b/runtime/include/gpu_vk_renderer.h
+--- a/runtime/include/gpu_vk_renderer.h
++++ b/runtime/include/gpu_vk_renderer.h
+@@ -34,6 +34,10 @@
+ /* Present an ARGB8888 image as a letterboxed quad (24-bit FMV frames and the
+  * display-disabled clear). force_4_3 pillarboxes at native 4:3. */
+ void vk_renderer_present_cpu(const uint32_t *pixels, int src_w, int src_h,
+                              int linear, int force_4_3);
++/* Present an RGBA8 external FMV replacement at the replacement image's own
++ * aspect ratio. Returns 1 when the Vulkan path accepted the image. */
++int vk_renderer_present_fmv_hd(const unsigned char *rgba, int width, int height);
+ void vk_renderer_present_blank(void);
+ 
+ /* Sync the GPU VRAM image down into the CPU VRAM mirror (screenshots, debug
+diff --git a/runtime/src/gpu_vk_renderer.c b/runtime/src/gpu_vk_renderer.c
+--- a/runtime/src/gpu_vk_renderer.c
++++ b/runtime/src/gpu_vk_renderer.c
+@@ -1,5 +1,6 @@
+ #include "gpu.h"
++#include "gpu_fmv_hd.h"
+ #include "gpu_render.h"
+ #include "gpu_vk_renderer.h"
+ #include "video_telemetry.h"
+@@ -39,6 +40,7 @@
+ int  vk_renderer_present_vram(int a,int b,int c,int d,int e,int f){(void)a;(void)b;(void)c;(void)d;(void)e;(void)f;return 0;}
+ int  vk_renderer_present_wide(int a,int b,int c,int d){(void)a;(void)b;(void)c;(void)d;return 0;}
+ void vk_renderer_present_cpu(const uint32_t*p,int w,int h,int l,int f){(void)p;(void)w;(void)h;(void)l;(void)f;}
++int  vk_renderer_present_fmv_hd(const unsigned char*p,int w,int h){(void)p;(void)w;(void)h;return 0;}
+ void vk_renderer_present_blank(void){}
+ void vk_renderer_sync_cpu(void){}
+ void vk_renderer_restage_vram_after_savestate(void){}
+@@ -68,6 +70,8 @@
+ static int s_aspect_num = 4, s_aspect_den = 3;
++static uint32_t *s_fmvhd_argb = NULL;
++static size_t s_fmvhd_argb_capacity = 0;
+ 
+ void vk_renderer_set_display_aspect(int num, int den) {
+     if (num <= 0 || den <= 0) { num = 4; den = 3; }
+@@ -1446,7 +1450,11 @@
+ void vk_renderer_shutdown(void) {
+     if (!s_dev) return;
+     p_vkDeviceWaitIdle(s_dev);
++    gpu_fmv_hd_shutdown();
++    free(s_fmvhd_argb);
++    s_fmvhd_argb = NULL;
++    s_fmvhd_argb_capacity = 0;
+     pp_destroy_all();
+     vk_gpu_sync_internal();   /* reclaim deferred staging before tearing down */
+     cpres_cache_free();       /* FMV CPU-present cached image + staging */
+@@ -2055,7 +2063,6 @@
+ void vk_renderer_present_cpu(const uint32_t *pixels, int src_w, int src_h,
+                              int linear, int force_4_3) {
+-    (void)force_4_3;
+     if (!s_ctx_ok || !pixels || src_w <= 0 || src_h <= 0) { vk_renderer_present_blank(); return; }
+     flush_tex_batch(); flush_geometry(); gpu_sync();
+@@ -2100,7 +2107,10 @@
+     VkOffset3D dst[2];
+-    letterbox((int)s_sc_extent.width, (int)s_sc_extent.height, force_4_3 ? 4 : s_aspect_num, force_4_3 ? 3 : s_aspect_den, dst);
++    const int aspect_num = force_4_3 > 0 ? 4 : (force_4_3 < 0 ? src_w : s_aspect_num);
++    const int aspect_den = force_4_3 > 0 ? 3 : (force_4_3 < 0 ? src_h : s_aspect_den);
++    letterbox((int)s_sc_extent.width, (int)s_sc_extent.height,
++              aspect_num, aspect_den, dst);
+     /* Short GP1(07h) bands: letterbox inside the 4:3 rect (see GL present). */
+     if (src_h > 0 && src_h < 240) {
+         int box_h = dst[1].y - dst[0].y;
+@@ -2140,6 +2150,34 @@
+     perf_snapshot_present();
+ }
+ 
++/* The shared FMV decoder publishes RGBA. Vulkan's cached CPU present path
++ * consumes ARGB8888 words (BGRA bytes on little-endian Windows), so convert
++ * into a reusable buffer before uploading. The CPU presenter waits for the
++ * staging copy to finish, making this buffer safe to reuse next frame. */
++int vk_renderer_present_fmv_hd(const unsigned char *rgba, int width, int height) {
++    if (!s_ctx_ok || !rgba || width <= 0 || height <= 0 ||
++        width > 8192 || height > 8192) return 0;
++    const size_t pixels = (size_t)width * (size_t)height;
++    if (pixels > 64u * 1024u * 1024u) return 0;
++    if (pixels > s_fmvhd_argb_capacity) {
++        void *grown = realloc(s_fmvhd_argb, pixels * sizeof(*s_fmvhd_argb));
++        if (!grown) return 0;
++        s_fmvhd_argb = (uint32_t *)grown;
++        s_fmvhd_argb_capacity = pixels;
++    }
++    for (size_t i = 0; i < pixels; ++i) {
++        const unsigned char *src = rgba + i * 4u;
++        s_fmvhd_argb[i] = ((uint32_t)src[3] << 24) |
++                          ((uint32_t)src[0] << 16) |
++                          ((uint32_t)src[1] << 8) |
++                          (uint32_t)src[2];
++    }
++    /* -1 selects the decoded image's own aspect ratio instead of the
++     * configured game aspect or the native 4:3 FMV pillarbox. */
++    vk_renderer_present_cpu(s_fmvhd_argb, width, height, 1, -1);
++    return 1;
++}
++
+ /* GPU-direct native-wide present: blit the displayed buffer's wide surface
+  * band straight to the swapchain (no readback), mirroring
+  * gl_renderer_present_wide_fbo. Letterbox aspect generalises past 16:9:
+@@ -11581,13 +11581,31 @@
+         if (g_vk_active && !local_viewport_crop) {
+             if (di.depth24) {
+                 /* 24-bit (FMV): packed RGB lives in the CPU mirror — do NOT
+                  * sync_cpu (FBO readback clobbers RGB888). Batch per-scanline
+                  * (see gpu_depth24_present_row) instead of a per-pixel call
+                  * chain — this loop was the FMV present-side cost. */
+                 depth24_stage_scanout(&di, sdl_pixel_buf, present_w);
+-                vk_renderer_present_cpu(sdl_pixel_buf, (int)present_w,
+-                                        (int)present_h,
+-                                        0 /* nearest */, fmv_frame ? 1 : 0);
++                FmvHdImage hd{};
++                const FmvHdTimeline timeline = {
++                    psx_cycle_count, s_frame_count, s_fmv_timeline_epoch,
++                    cdrom_get_stream_generation(), cdrom_get_stream_start_lba(),
++                    cdrom_get_delivered_lba(), mdec_get_color_decode_count()
++                };
++                if (!gpu_fmv_hd_lookup(sdl_pixel_buf, (int)present_w,
++                                       (int)present_h, 0, timeline, &hd) ||
++                    !vk_renderer_present_fmv_hd(hd.rgba, hd.w, hd.h)) {
++                    vk_renderer_present_cpu(sdl_pixel_buf, (int)present_w,
++                                            (int)present_h,
++                                            0 /* nearest */, fmv_frame ? 1 : 0);
++                }
+             } else if (placed_frame) {
++                gpu_fmv_hd_reset_tracking();
+                 vk_renderer_sync_cpu();
+                 gpu_display_stage_placed(&di, sdl_pixel_buf);
+                 vk_renderer_present_cpu(sdl_pixel_buf, (int)present_w,
+                                         (int)present_h,
+                                         g_video_aa ? 1 : 0, 1);
+             } else if (wide_present &&
+                        vk_renderer_present_wide((int)di.display_x, (int)di.display_y,
+                                                 (int)h, g_video_aa ? 1 : 0)) {
++                gpu_fmv_hd_reset_tracking();
+                 /* presented wide */
+             } else {
++                gpu_fmv_hd_reset_tracking();
+                 vk_renderer_present_vram((int)di.display_x, (int)di.display_y,
+                                          (int)present_w, (int)h, g_video_aa ? 1 : 0,
+                                          (fmv_frame || nw_pin) ? 1 : 0);
