@@ -78,6 +78,25 @@ function Get-CacheValue([string]$CachePath, [string]$Name) {
     return $match.Matches[0].Groups[1].Value.Trim()
 }
 
+function Assert-WindowsCMakeTarget([string]$SystemName, [string]$HostSystemName) {
+    # CMAKE_SYSTEM_NAME is not necessarily a cache entry for native builds.
+    # An empty value means "use the host platform"; accept that only when the
+    # cached host identity (if present) and the actual running host are Windows.
+    if (-not [string]::IsNullOrWhiteSpace($SystemName)) {
+        if ($SystemName -ne 'Windows') {
+            Fail "Existing cache CMAKE_SYSTEM_NAME is '$SystemName', expected Windows."
+        }
+        return
+    }
+    if (-not [string]::IsNullOrWhiteSpace($HostSystemName) -and $HostSystemName -ne 'Windows') {
+        Fail "Existing cache CMAKE_HOST_SYSTEM_NAME is '$HostSystemName', expected Windows."
+    }
+    if ([System.Environment]::OSVersion.Platform -ne [System.PlatformID]::Win32NT) {
+        Fail 'CMAKE_SYSTEM_NAME is unset and the current host is not Windows; refusing to assume a Windows target.'
+    }
+    Write-Check 'CMAKE_SYSTEM_NAME is unset; using the native Windows host platform.'
+}
+
 function Test-EsVbSourceRoot([string]$Path) {
     if ([string]::IsNullOrWhiteSpace($Path)) { return $false }
     return (Test-Path -LiteralPath (Join-Path $Path '.git')) -and (Test-Path -LiteralPath (Join-Path $Path 'CMakeLists.txt') -PathType Leaf)
@@ -326,10 +345,11 @@ try {
     $generator = Get-CacheValue $cacheFile 'CMAKE_GENERATOR'
     $cacheHome = Get-CacheValue $cacheFile 'CMAKE_HOME_DIRECTORY'
     $systemName = Get-CacheValue $cacheFile 'CMAKE_SYSTEM_NAME'
+    $hostSystemName = Get-CacheValue $cacheFile 'CMAKE_HOST_SYSTEM_NAME'
     $buildType = Get-CacheValue $cacheFile 'CMAKE_BUILD_TYPE'
     if ($generator -ne 'Ninja') { Fail "Existing cache generator is '$generator', expected Ninja." }
     Assert-SamePath $cacheHome $SourceRoot 'CMake cache source root'
-    if ($systemName -ne 'Windows') { Fail "Existing cache CMAKE_SYSTEM_NAME is '$systemName', expected Windows." }
+    Assert-WindowsCMakeTarget -SystemName $systemName -HostSystemName $hostSystemName
     if ($buildType -ne 'Release') { Fail "Existing cache build type is '$buildType', expected Release." }
     $makeProgram = Get-CacheValue $cacheFile 'CMAKE_MAKE_PROGRAM'
     if ([string]::IsNullOrWhiteSpace($makeProgram)) { Fail 'CMAKE_MAKE_PROGRAM is missing from existing cache.' }
