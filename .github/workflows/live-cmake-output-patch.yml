@@ -10,6 +10,7 @@ on:
       - tools/port/apply_overlay_validation_patch.py
       - tools/port/tests/test_apply_overlay_validation_patch.py
       - tools/port/tests/test_apply_external_fmv_patch.py
+      - tools/port/tests/test_apply_external_fmv_vulkan_patch.py
       - tools/port/apply_external_fmv_patch.py
       - tools/port/apply_external_fmv_vulkan_patch.py
       - cmake/ApplyOverlayValidationPatch.cmake
@@ -26,6 +27,7 @@ on:
       - tools/port/apply_overlay_validation_patch.py
       - tools/port/tests/test_apply_overlay_validation_patch.py
       - tools/port/tests/test_apply_external_fmv_patch.py
+      - tools/port/tests/test_apply_external_fmv_vulkan_patch.py
       - tools/port/apply_external_fmv_patch.py
       - tools/port/apply_external_fmv_vulkan_patch.py
       - cmake/ApplyOverlayValidationPatch.cmake
@@ -58,7 +60,7 @@ jobs:
         run: |
           set -euo pipefail
           test "$(git -C psxrecomp rev-parse HEAD)" = "b55dd44151ba76cc5c2d8ba8ee32cec34e527300"
-          python -m unittest tools.port.tests.test_apply_live_cmake_output_patch tools.port.tests.test_windows_build_bootstrap tools.port.tests.test_apply_external_fmv_patch tools.port.tests.test_apply_overlay_validation_patch -v
+          python -m unittest tools.port.tests.test_apply_live_cmake_output_patch tools.port.tests.test_windows_build_bootstrap tools.port.tests.test_apply_external_fmv_patch tools.port.tests.test_apply_external_fmv_vulkan_patch tools.port.tests.test_apply_overlay_validation_patch -v
 
   powershell-syntax:
     runs-on: windows-latest
@@ -75,7 +77,7 @@ jobs:
       - name: Run overlay patch regressions on Windows
         shell: pwsh
         run: |
-          python -m unittest tools.port.tests.test_apply_overlay_validation_patch tools.port.tests.test_apply_external_fmv_patch -v
+          python -m unittest tools.port.tests.test_apply_overlay_validation_patch tools.port.tests.test_apply_external_fmv_patch tools.port.tests.test_apply_external_fmv_vulkan_patch -v
 
       - name: Parse the complete Windows helper without executing it
         shell: pwsh
