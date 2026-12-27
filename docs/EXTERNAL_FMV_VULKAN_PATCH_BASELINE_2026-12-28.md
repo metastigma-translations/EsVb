@@ -69,3 +69,48 @@ pinned GitHub source and the user's CMake error log. The repair, regression
 suite, full Windows configure, and full EsVb.exe build are not yet verified.
 No local PSXRecomp files, CMake cache, generated game C, or CUE/BIN files were
 modified during this audit.
+
+
+## Repair and validation — 2026-12-28
+
+The Vulkan patch was rebased onto the exact source layout and actual layered
+CMake state:
+
+- Corrected the header, renderer include/stub/global hunks and all CPU-presenter
+  hunk coordinates to the real pinned file contexts.
+- Reworked the shutdown hunk to preserve the pinned early-return/device-idle
+  ordering: FMV shutdown and staging-buffer release happen before the
+  no-device return, while `vkDeviceWaitIdle` is called only when `s_dev`
+  exists.
+- Moved the `main.cpp` Vulkan presentation hunk to line 11625, accounting for
+  the +6 net lines from the external-FMV layer and +41 net lines from the
+  Controller layer before the context.
+- Updated the exact Vulkan patch SHA-256 in
+  `tools/port/apply_external_fmv_vulkan_patch.py` to
+  `895822b007edc54d7600bde999989e2c19ee3c546617960dcee519a3ad9e211e`.
+
+Added
+`test_patch_applies_to_pinned_runtime_after_fmv_and_controller_layers`.
+It copies the three target files from the exact PSXRecomp pin into a temporary
+Git repository, applies the FMV main.cpp patch section, runs the actual
+Controller CMake patch, then checks Vulkan patch dry-run, application and
+reverse-check. The Windows lightweight test checkout skips only this
+submodule-dependent integration fixture; Linux runs it with recursive pinned
+submodules.
+
+**Verified CI:** GitHub Actions run
+[52184513538](https://github.com/metastigma-translations/EsVb/actions/runs/52184513538)
+on commit `374d46bc5510e716b05f7313460c9cc36a193b26` completed successfully.
+
+- Linux: exact recursive PSXRecomp pin verified; 80 tests passed; the complete
+  CMake patch sequence (Overlay → FMV → Controller → Vulkan) applied, then the
+  same sequence ran a second time and every layer was recognized as already
+  applied; final `git diff --check` passed.
+- Windows: 68 tests passed; the submodule-dependent integration fixture was
+  skipped because this lightweight checkout has no recursive PSXRecomp
+  submodule; PowerShell parsed the complete build helper successfully.
+
+This closes the **Vulkan patch application/idempotence** blocker. It does not
+prove that the user's full Windows EsVb product configure, C++ compile/link,
+EXE packaging, or in-game Vulkan FMV playback has passed. Those remain separate
+acceptance checks.
