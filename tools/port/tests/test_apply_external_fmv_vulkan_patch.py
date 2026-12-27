@@ -8,6 +8,7 @@ import subprocess
 import tempfile
 import unittest
 from pathlib import Path
+from unittest import mock
 
 ROOT = Path(__file__).resolve().parents[3]
 PATCH_PATH = ROOT / "patches/upstream/psxrecomp-external-fmv-vulkan.patch"
@@ -48,6 +49,18 @@ def parse_hunks(patch: str):
 
 
 class ExternalFmvVulkanPatchTests(unittest.TestCase):
+    def test_run_git_passes_patch_as_utf8_bytes_without_text_translation(self):
+        patch_text = "diff --git a/runtime/é.cpp b/runtime/é.cpp\n+日本語\n"
+        completed = subprocess.CompletedProcess(
+            ["git", "apply", "-"], 0, b"applied\n", b""
+        )
+        with mock.patch.object(MODULE.subprocess, "run", return_value=completed) as run:
+            result = MODULE.run_git(Path("."), "apply", "-", input_text=patch_text)
+        self.assertEqual(run.call_args.kwargs["input"], patch_text.encode("utf-8"))
+        self.assertIs(run.call_args.kwargs["text"], False)
+        self.assertEqual(result.stdout, "applied\n")
+        self.assertEqual(result.stderr, "")
+
     def test_framework_revision_is_pinned(self):
         self.assertEqual(
             MODULE.EXPECTED_FRAMEWORK_REVISION,
@@ -145,25 +158,11 @@ class ExternalFmvVulkanPatchTests(unittest.TestCase):
                 destination.write_text(source, encoding="utf-8", newline="")
 
             def git(*args: str, input_text: str | None = None):
-                # Do not use text=True for patch stdin: Windows translates LF
-                # to CRLF in TextIOWrapper, while these pinned source fixtures
-                # are deliberately written with exact LF bytes. Git then sees
-                # carriage returns in the patch context and rejects the hunk.
-                patch_input = None
-                if input_text is not None:
-                    patch_input = input_text.encode("utf-8")
-                completed = subprocess.run(
-                    ["git", "-C", str(repo), *args],
-                    input=patch_input, text=False,
-                    stdout=subprocess.PIPE, stderr=subprocess.PIPE, check=False,
-                )
-                stderr = completed.stderr.decode("utf-8", errors="replace")
-                stdout = completed.stdout.decode("utf-8", errors="replace")
-                self.assertEqual(
-                    completed.returncode, 0,
-                    f"git {' '.join(args)} failed:\\n{stderr}\\n{stdout}",
-                )
-                return completed
+                # Exercise the exact production Git wrapper used by CMake.
+                try:
+                    return MODULE.run_git(repo, *args, input_text=input_text)
+                except RuntimeError as exc:
+                    self.fail(str(exc))
 
             git("init", "-q")
             git("config", "user.name", "EsVb Vulkan patch regression")
