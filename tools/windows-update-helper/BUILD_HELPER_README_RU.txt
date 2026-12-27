@@ -1,112 +1,93 @@
-EsVb Windows Update Helper — актуальная ветка FMV
-==================================================
+EsVb Windows Build Helper — fresh bootstrap + update
+=======================================================
 
-Этот комплект предназначен для НОВЫХ сборок из актуальной ветки:
-  feature/external-fmv-mp4
+ТРЕБУЕТСЯ ТОЛЬКО ПОРТАТИВНАЯ ПАПКА EsVb-Windows-x64
+-------------------------------------------------
+Поместите эти четыре helper-файла рядом с EsVb.exe.
+Положите Epica_Stella_(Japan).cue и все FILE-треки из CUE рядом с BAT.
 
-Он НЕ закреплён на старом commit 34ed232. Основной BAT сам получает текущий
-origin/feature/external-fmv-mp4 и собирает ровно fetched HEAD. Ветка должна
-содержать исправление миграции патчей e189a1f или более позднее.
+Не требуется заранее иметь отдельный SourceRoot, CMakeCache.txt, build.ninja,
+CMake, Ninja, Clang или Python 3.11+.
 
-В архиве ровно четыре файла:
-  1. BUILD_ESVB_WITH_EXISTING_CACHE.bat
-  2. BUILD_INDEXLESS_STELLA_WINDOWS.bat
-  3. BUILD_INDEXLESS_STELLA_WINDOWS.ps1
-  4. BUILD_HELPER_README_RU.txt
+ЗАПУСК
+------
+Основной запуск:
+  BUILD_ESVB_WITH_EXISTING_CACHE.bat
 
-УСТАНОВКА И ЗАПУСК
-------------------
-1. Распакуйте эти четыре файла прямо поверх предыдущего helper в папке
-   EsVb-Windows-x64 (рядом с EsVb.exe).
-2. Положите Epica_Stella_(Japan).cue рядом с BAT-файлами.
-3. Все файлы, указанные в строках FILE внутри CUE (BIN и другие треки),
-   также должны лежать в этой же папке рядом с BAT.
-4. Дважды щёлкните BUILD_ESVB_WITH_EXISTING_CACHE.bat.
+Он получает актуальную ветку feature/external-fmv-mp4 (fast-forward only),
+а затем выполняет полный bootstrap/build.
 
-Именно BUILD_ESVB_WITH_EXISTING_CACHE.bat является рекомендуемой точкой входа:
-он обновляет существующий checkout на последний commit ветки и затем повторно
-использует прежний Ninja/CMake cache.
+Альтернативный запуск:
+  BUILD_INDEXLESS_STELLA_WINDOWS.bat
 
-BUILD_INDEXLESS_STELLA_WINDOWS.bat — запасной вариант сборки уже обновлённого
-локального checkout без fetch. Используйте его только если SourceRoot уже
-находится на feature/external-fmv-mp4 и содержит актуальный patch-migration fix.
+Если соседний checkout уже существует — использует его без fetch, проверяет
+required migration fix и запускает generate/build. Если checkout отсутствует —
+автоматически клонирует актуальную ветку и pinned submodules.
 
-ПОИСК И НАСТРОЙКА ПУТЕЙ
--------------------------
-Helper не требует конкретной буквы диска, имени каталога или версии Python.
+АВТОМАТИЧЕСКАЯ СТРУКТУРА
+-----------------------
+Рядом с EsVb-Windows-x64 helper создаёт:
+  EsVb-indexless-build-src\
+    .git\
+    psxrecomp\
+    recomp-ui\
+    inputs\
+    generated\
+    build-indexless-win64\
 
-- SourceRoot ищется среди существующих checkout рядом с папкой portable-пакета.
-  Если найдено несколько или ни одного, helper попросит указать существующий
-  checkout (папка с .git и CMakeLists.txt).
-- Ninja cache ищется среди непосредственных подпапок SourceRoot по CMakeCache.txt,
-  build.ninja и CMAKE_HOME_DIRECTORY. При нескольких кандидатах можно выбрать
-  нужный. Если cache не найден, helper попросит путь к уже существующему cache.
-  Новый cache никогда не создаётся.
-- CMake и Ninja берутся из CMakeCache либо PATH; каталоги компиляторов и линкера
-  из cache добавляются в PATH.
-- Python 3.11+ определяется через python.exe/python3.exe или launcher py.exe.
-  При нестандартной установке задайте ESVB_PYTHON / -PythonPath.
+Это отдельный рабочий checkout. Он не помещается внутрь портативного ZIP.
+Все пути вычисляются относительно расположения BAT; буква диска и имя
+родительского каталога не имеют значения.
 
-Для автоматизированного запуска без вопросов можно задать:
-  ESVB_SOURCE_ROOT — путь к существующему checkout;
-  ESVB_BUILD_DIR   — путь к существующему Ninja cache;
-  ESVB_PYTHON      — путь к python.exe либо py.exe.
+ЧТО ДЕЛАЕТ FRESH BUILD
+----------------------
+1. Проверяет Git for Windows.
+2. Если SourceRoot отсутствует — клонирует feature/external-fmv-mp4 вместе
+   со всеми pinned submodules.
+3. При основном запуске обновляет checkout только fast-forward; git reset,
+   git clean, stash и force checkout не выполняются.
+4. Проверяет PSXRecomp / recomp-ui / rbengine pins.
+5. Проверяет локальный inputs\SLPS_014.65, если он имеется в портативной
+   папке. Если его нет, PSXRecomp извлекает boot EXE непосредственно из CUE/BIN.
+6. Находит Python 3.11+. Если его нет, устанавливает из официального
+   подписанного Python Software Foundation installer в user-local каталог.
+7. Запускает psxrecomp_cli.py generate. Он собирает emitters и генерирует
+   игровой C из локального диска.
+8. Запускает psxrecomp_cli.py rebuild. Если cmake-clang-v1 отсутствует,
+   PSXRecomp скачивает toolchain автоматически.
+9. Если build-indexless-win64/CMakeCache.txt отсутствует, CMake создаёт
+   совершенно новый Ninja Release cache. Повторный запуск использует его.
+10. Проверяет PE32+ AMD64, Windows GUI и Media Foundation imports; создаёт
+    резервную копию старого EsVb.exe; обновляет exe, execution sidecar и
+    только mods/bundled. Пользовательские mods/installed и state.toml сохраняются.
+11. Создаёт портативный ZIP без CUE/BIN.
 
-Можно также передать параметры -SourceRoot, -BuildDirectory и -PythonPath.
-Эти значения локальны для пользователя и не задают обязательную структуру проекта.
+STATIC OVERLAYS
+---------------
+Статические EPICA overlay C — optional. Если generated/overlays_static.c
+отсутствует, CMake выдаёт предупреждение и использует dirty-RAM interpreter
+для этих образов. Helper не подменяет отсутствующие overlays фиктивными C-файлами.
 
-СОВМЕСТИМОСТЬ POWERSHELL
--------------------------
-Поддерживается Windows PowerShell 5.1 и PowerShell 7. Успешный вывод
-git fetch из stderr обрабатывается корректно; результат определяется exit code.
-CI содержит отдельный регрессионный тест под Windows PowerShell 5.1.
+НАСТРОЙКИ (НЕ ОБЯЗАТЕЛЬНЫ)
+--------------------------
+ESVB_SOURCE_ROOT — другой путь для source checkout.
+ESVB_BUILD_DIR   — другой путь для build directory.
+ESVB_PYTHON      — конкретный python.exe / py.exe launcher.
 
-ЧТО ДЕЛАЕТ HELPER
------------------
-- Проверяет, что SourceRoot — уже существующий Git checkout.
-- Fetch-ит только feature/external-fmv-mp4 и fast-forward-ит текущую локальную
-  feature-ветку до актуального remote HEAD. Рабочие root-файлы перед этим должны
-  быть чистыми; локальные изменения внутри PSXRecomp submodule не сбрасываются.
-- Проверяет обязательный migration fix e189a1f и точные существующие pins
-  PSXRecomp / recomp-ui / rbengine. Submodule update/reset не выполняется.
-- Проверяет исходный SLPS_014.65 по SHA-256 и наличие dispatcher + 37 main generated-C shards. Static overlay C — необязательные исходники: если их нет, helper не блокирует сборку и оставляет обработку CMake. В таком режиме CMake предупреждает, что static overlays не подключены, и эти образы исполняются через dirty-RAM interpreter. Helper не создаёт и не генерирует закрытые overlay-файлы.
-- Проверяет CUE и наличие каждого FILE-трека в той же папке, где лежат BAT.
-- Проверяет уже существующий CMakeCache.txt/build.ninja, его Ninja generator,
-  Windows target, Release config и точное совпадение CMake source root.
-- Запускает повторный CMake configure в существующем build-indexless-win64,
-  чтобы CMake hooks применили/мигрировали overlay и external-FMV patches.
-- Собирает target psx-runtime; сохраняет параметры компилятора/LTO из cache.
-- Проверяет PE32+ AMD64 / Windows GUI и наличие MFPlat.dll + MFReadWrite.dll.
-- Проверяет build-published EsVb.execution.json и mod catalog, привязывает
-  execution sidecar к новому EXE, резервирует старый EsVb.exe и только после
-  проверок копирует новую версию в портативную папку.
-- Обновляет только mods/bundled; пользовательские mods/installed и state.toml
-  не затрагиваются.
-- Создаёт EsVb-Windows-x64-FMV-INDEXLESS.zip рядом с папкой EsVb-Windows-x64,
-  проверяет содержимое архива и совпадение EXE SHA-256, создаёт .sha256.
-- Сохраняет диагностические логи в _build_helper_logs.
+Также доступны параметры -SourceRoot, -BuildDirectory, -PythonPath, -CueName.
 
-ЧЕГО HELPER НЕ ДЕЛАЕТ
---------------------
-- Не выполняет git reset, git clean, stash, rebase или принудительную замену
-  локальных изменений.
-- Не удаляет и не пересоздаёт build-indexless-win64, CMakeCache.txt, build.ninja
-  или любой другой Ninja cache.
-- Не клонирует второй SourceRoot и не обновляет/сбрасывает PSXRecomp submodule.
-- Не удаляет и не пересоздаёт generated game C.
-- Не удаляет существующий EsVb.exe до успешной сборки и проверки; старый EXE
-  сохраняется как EsVb.exe.backup-ДАТА-ВРЕМЯ.
-- Не включает CUE и файлы из FILE-строк в портативный ZIP.
-- Не конвертирует MP4 и не проверяет реальное воспроизведение ролика в игре.
+БЕЗОПАСНОСТЬ
+------------
+- Cache не скачивается: CMake создаёт его из source + toolchain.
+- Отсутствующий cache — штатный fresh-build сценарий.
+- Существующие cache/source не удаляются.
+- Если checkout не Git и папка не пуста, helper остановится, не очищая её.
+- Если обнаружены пользовательские изменения source root или неправильный
+  submodule pin, helper останавливается и ничего не сбрасывает.
+- Старый EsVb.exe сохраняется как backup; новая версия публикуется только
+  после проверки.
+- CUE и треки не добавляются в выходной ZIP.
 
-ВАЖНО
------
-Если cache отсутствует, CMake source root не совпадает, найдены локальные
-изменения root-файлов, отсутствуют generated-C/submodules/CUE/BIN или проверка
-EXE не пройдена — helper останавливается и сообщает причину. Он не пытается
-«починить» ситуацию удалением кэша или созданием второго дерева исходников.
-
-Логи:
-  EsVb-Windows-x64\_build_helper_logs\
-
-Новая сборка и ZIP появляются только после успешной проверки продукта.
+ЛОГИ
+----
+EsVb-Windows-x64\_build_helper_logs\

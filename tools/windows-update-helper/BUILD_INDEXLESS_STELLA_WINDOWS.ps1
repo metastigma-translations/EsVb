@@ -2,7 +2,7 @@
 param(
     [switch]$UpdateSource,
     [string]$SourceRoot = '',
-    [string]$BuildDirectory = '',
+    [string]$BuildDirectory = 'build-indexless-win64',
     [string]$PythonPath = '',
     [string]$CueName = 'Epica_Stella_(Japan).cue'
 )
@@ -16,8 +16,12 @@ $ExpectedRecompUi = '027080943a8df2a54e3162dce42f722389a8aa29'
 $ExpectedRbengine = '28a2a472986a7d692d0378a22e756b0936413507'
 $ExpectedGameExeSha256 = 'c36a188db515e05cbd86a70b61e787276edfdbcc234e5783dffb7795ba24782a'
 $BuildRoot = ''
-$CMakeExe = ''
+$FreshBuild = $false
 $PythonExe = ''
+$Cli = ''
+$Config = ''
+$ReleaseStage = ''
+$RepoUrl = 'https://github.com/metastigma-translations/EsVb.git'
 $PythonPrefix = @()
 $LogRoot = Join-Path $PackageRoot '_build_helper_logs'
 $TimeTag = Get-Date -Format 'yyyyMMdd-HHmmss'
@@ -121,65 +125,48 @@ function Test-EsVbSourceRoot([string]$Path) {
 
 function Resolve-SourceRoot([string]$RequestedPath) {
     $configured = $RequestedPath
-    if ([string]::IsNullOrWhiteSpace($configured)) { $configured = $env:ESVB_SOURCE_ROOT }
-    if (-not [string]::IsNullOrWhiteSpace($configured)) {
-        $candidate = [System.IO.Path]::GetFullPath($configured.Trim('"'))
-        if (-not (Test-EsVbSourceRoot $candidate)) { Fail "ESVB_SOURCE_ROOT/SourceRoot is not an existing EsVb Git checkout: $candidate" }
-        return $candidate.TrimEnd('\')
+    if ([string]::IsNullOrWhiteSpace($configured) -and -not [string]::IsNullOrWhiteSpace($env:ESVB_SOURCE_ROOT)) {
+        $configured = $env:ESVB_SOURCE_ROOT
     }
-    # Search nearby ancestors and their direct child directories only. No recursive scan, checkout or directory creation.
-    $found = @()
-    $cursor = $PackageRoot
-    for ($depth = 0; $depth -lt 6 -and $cursor; $depth++) {
-        if (Test-EsVbSourceRoot $cursor) { $found += $cursor }
-        foreach ($child in @(Get-ChildItem -LiteralPath $cursor -Directory -Force -ErrorAction SilentlyContinue)) {
-            if (Test-EsVbSourceRoot $child.FullName) { $found += $child.FullName }
+    if ([string]::IsNullOrWhiteSpace($configured)) {
+        # Keep the large source checkout beside the portable game folder, never inside its ZIP.
+        $configured = Join-Path (Split-Path -Parent $PackageRoot) 'EsVb-indexless-build-src'
+    }
+    $candidate = [System.IO.Path]::GetFullPath($configured.Trim('"'))
+    if (Test-Path -LiteralPath $candidate) {
+        if (-not (Test-EsVbSourceRoot $candidate)) {
+            Fail "SourceRoot exists but is not an EsVb Git checkout: $candidate. The helper will not overwrite or delete it."
         }
-        $found = @($found | Select-Object -Unique)
-        if ($found.Count -gt 0) { break }
-        $parentPath = Split-Path -Parent $cursor
-        if ([string]::IsNullOrWhiteSpace($parentPath) -or $parentPath -eq $cursor) { break }
-        $cursor = $parentPath
     }
-    if ($found.Count -eq 1) { Write-Check "Auto-detected existing SourceRoot: $($found[0])"; return ([System.IO.Path]::GetFullPath($found[0])).TrimEnd('\') }
-    if ($found.Count -gt 1) {
-        Write-Host 'Several existing EsVb checkouts were found:' -ForegroundColor Yellow
-        for ($i = 0; $i -lt $found.Count; $i++) { Write-Host "  [$($i + 1)] $($found[$i])" }
-    }
-    $entered = Read-Host 'Enter the full path of the existing EsVb source checkout (.git + CMakeLists.txt)'
-    if (-not (Test-EsVbSourceRoot $entered)) { Fail "The selected SourceRoot is not an existing EsVb Git checkout: $entered. Nothing was created." }
-    return ([System.IO.Path]::GetFullPath($entered)).TrimEnd('\')
+    return $candidate.TrimEnd('\')
 }
 
 function Resolve-BuildRoot([string]$RequestedDirectory,[string]$ResolvedSourceRoot) {
     $configured = $RequestedDirectory
     if ([string]::IsNullOrWhiteSpace($configured)) { $configured = $env:ESVB_BUILD_DIR }
-    if (-not [string]::IsNullOrWhiteSpace($configured)) {
-        if ([System.IO.Path]::IsPathRooted($configured)) { $candidate = [System.IO.Path]::GetFullPath($configured) }
-        else { $candidate = [System.IO.Path]::GetFullPath((Join-Path $ResolvedSourceRoot $configured)) }
-        if (-not (Test-Path -LiteralPath (Join-Path $candidate 'CMakeCache.txt') -PathType Leaf) -or -not (Test-Path -LiteralPath (Join-Path $candidate 'build.ninja') -PathType Leaf)) { Fail "BuildDirectory must point to an existing Ninja cache. It will not be created: $candidate" }
-        return $candidate.TrimEnd('\')
+    if ([string]::IsNullOrWhiteSpace($configured)) { $configured = 'build-indexless-win64' }
+    if ([System.IO.Path]::IsPathRooted($configured)) {
+        $candidate = [System.IO.Path]::GetFullPath($configured)
+    } else {
+        $candidate = [System.IO.Path]::GetFullPath((Join-Path $ResolvedSourceRoot $configured))
     }
-    $candidates = @()
-    foreach ($child in @(Get-ChildItem -LiteralPath $ResolvedSourceRoot -Directory -Force -ErrorAction SilentlyContinue)) {
-        $cache = Join-Path $child.FullName 'CMakeCache.txt'
-        if ((Test-Path -LiteralPath $cache -PathType Leaf) -and (Test-Path -LiteralPath (Join-Path $child.FullName 'build.ninja') -PathType Leaf)) {
-            $generator = Get-CacheValue $cache 'CMAKE_GENERATOR'
-            $cacheHomeDir = Get-CacheValue $cache 'CMAKE_HOME_DIRECTORY'
-            if ($generator -eq 'Ninja' -and [string]::Equals([System.IO.Path]::GetFullPath($cacheHomeDir).TrimEnd('\'),[System.IO.Path]::GetFullPath($ResolvedSourceRoot).TrimEnd('\'),[System.StringComparison]::OrdinalIgnoreCase)) { $candidates += $child.FullName }
+    $cache = Join-Path $candidate 'CMakeCache.txt'
+    if (Test-Path -LiteralPath $cache -PathType Leaf) {
+        $cacheHome = Get-CacheValue $cache 'CMAKE_HOME_DIRECTORY'
+        if (-not [string]::IsNullOrWhiteSpace($cacheHome)) {
+            Assert-SamePath $cacheHome $ResolvedSourceRoot 'Existing CMake cache source root'
         }
+        $generator = Get-CacheValue $cache 'CMAKE_GENERATOR'
+        if (-not [string]::IsNullOrWhiteSpace($generator) -and $generator -ne 'Ninja') {
+            Fail "Build directory contains a '$generator' cache, expected Ninja. Existing cache was left untouched; choose another -BuildDirectory."
+        }
+        $systemName = Get-CacheValue $cache 'CMAKE_SYSTEM_NAME'
+        $hostSystemName = Get-CacheValue $cache 'CMAKE_HOST_SYSTEM_NAME'
+        Assert-WindowsCMakeTarget -SystemName $systemName -HostSystemName $hostSystemName
+        Write-Check "Existing Ninja cache found and will be reused: $candidate"
+    } else {
+        Write-Info "No CMake cache found. A new Ninja Release cache will be configured automatically: $candidate"
     }
-    if ($candidates.Count -eq 1) { Write-Check "Auto-detected existing Ninja cache: $($candidates[0])"; return ([System.IO.Path]::GetFullPath($candidates[0])).TrimEnd('\') }
-    if ($candidates.Count -gt 1) {
-        Write-Host 'Several Ninja caches for this checkout were found:' -ForegroundColor Yellow
-        for ($i = 0; $i -lt $candidates.Count; $i++) { Write-Host "  [$($i + 1)] $($candidates[$i])" }
-        $entered = [System.IO.Path]::GetFullPath((Read-Host 'Enter the full path of the existing cache directory to reuse')).TrimEnd('\')
-        if ($candidates -contains $entered) { return $entered }
-        Fail "Selected cache is not one of the discovered existing caches: $entered"
-    }
-    $entered = Read-Host 'No cache was auto-detected. Enter the full path of an EXISTING Ninja cache (must contain CMakeCache.txt and build.ninja)'
-    $candidate = [System.IO.Path]::GetFullPath($entered)
-    if (-not (Test-Path -LiteralPath (Join-Path $candidate 'CMakeCache.txt') -PathType Leaf) -or -not (Test-Path -LiteralPath (Join-Path $candidate 'build.ninja') -PathType Leaf)) { Fail "Not an existing Ninja cache: $candidate. No directory was created." }
     return $candidate.TrimEnd('\')
 }
 
@@ -187,23 +174,74 @@ function Resolve-Python([string]$RequestedPath) {
     $candidates = @()
     $configured = $RequestedPath
     if ([string]::IsNullOrWhiteSpace($configured)) { $configured = $env:ESVB_PYTHON }
-    if (-not [string]::IsNullOrWhiteSpace($configured)) { $candidates += @{ Path = $configured; Prefix = @() } }
-    else {
-        foreach ($name in @('python.exe','python3.exe')) {
-            $command = Get-Command $name -ErrorAction SilentlyContinue | Select-Object -First 1
-            if ($command -and $command.Source) { $candidates += @{ Path = $command.Source; Prefix = @() } }
-        }
+    if (-not [string]::IsNullOrWhiteSpace($configured)) {
+        $prefix = @()
+        if ([System.IO.Path]::GetFileName($configured) -ieq 'py.exe') { $prefix = @('-3') }
+        $candidates += @{ Path=$configured; Prefix=$prefix }
+    } else {
         $launcher = Get-Command 'py.exe' -ErrorAction SilentlyContinue | Select-Object -First 1
-        if ($launcher -and $launcher.Source) { $candidates += @{ Path = $launcher.Source; Prefix = @('-3') } }
+        if ($launcher -and $launcher.Source) {
+            $listed = Invoke-NativeCaptured -FilePath $launcher.Source -Arguments @('-0p')
+            $versions = @()
+            foreach ($obj in @($listed.Output)) {
+                $line = [string]$obj
+                if ($line -match '^\s*(?:-V:|-)(?<major>\d+)\.(?<minor>\d+)(?:-[^\s]+)?\s') {
+                    $major=[int]$Matches['major']; $minor=[int]$Matches['minor]
+                    if ($major -gt 3 -or ($major -eq 3 -and $minor -ge 11)) {
+                        $versions += [pscustomobject]@{ Major=$major; Minor=$minor }
+                    }
+                }
+            }
+            foreach ($v in @($versions | Sort-Object Major,Minor -Descending)) {
+                $candidates += @{ Path=$launcher.Source; Prefix=@('-{0}.{1}' -f $v.Major,$v.Minor) }
+            }
+        }
+        foreach ($name in @('python.exe','python3.exe')) {
+            $cmd = Get-Command $name -ErrorAction SilentlyContinue | Select-Object -First 1
+            if ($cmd -and $cmd.Source) { $candidates += @{ Path=$cmd.Source; Prefix=@() } }
+        }
     }
     foreach ($candidate in $candidates) {
         if (-not (Test-Path -LiteralPath $candidate.Path -PathType Leaf)) { continue }
-        $probeArgs = @($candidate.Prefix) + @('-c','import sys; print(sys.version_info[0], sys.version_info[1]); raise SystemExit(0 if sys.version_info >= (3, 11) else 1)')
+        $probeArgs = @($candidate.Prefix)+@('-c','import sys; print(sys.version); raise SystemExit(0 if sys.version_info >= (3, 11) else 1)')
         $probe = Invoke-NativeCaptured -FilePath $candidate.Path -Arguments $probeArgs
-        if ($probe.ExitCode -eq 0) { Write-Check "Python found: $($candidate.Path) $($probe.Output -join ' ')"; return [pscustomobject]@{ Path=$candidate.Path; Prefix=[string[]]$candidate.Prefix } }
+        if ($probe.ExitCode -eq 0) {
+            Write-Check "Python found: $($candidate.Path) $($probe.Output -join ' ')"
+            return [pscustomobject]@{ Path=$candidate.Path; Prefix=[string[]]$candidate.Prefix }
+        }
     }
-    Fail 'Python 3.11+ was not found. Install Python or set ESVB_PYTHON to an existing python.exe / py.exe launcher. No Python directory is created.'
+
+    $version='3.14.11'
+    $localAppData=[System.Environment]::GetFolderPath([System.Environment+SpecialFolder]::LocalApplicationData)
+    if ([string]::IsNullOrWhiteSpace($localAppData)) { $localAppData=[System.IO.Path]::GetTempPath() }
+    $pythonHome=Join-Path $localAppData 'EsVbBuildTools\Python-3.14.11'
+    $pythonExe=Join-Path $pythonHome 'python.exe'
+    if (-not (Test-Path -LiteralPath $pythonExe -PathType Leaf)) {
+        Write-Info "Python 3.11+ is unavailable. Installing isolated CPython $version for this user."
+        New-Item -ItemType Directory -Force -Path $pythonHome | Out-Null
+        $installerPath=Join-Path ([System.IO.Path]::GetTempPath()) ('python-'+$version+'-'+[guid]::NewGuid().ToString('N')+'-amd64.exe')
+        $installerUrl="https://www.python.org/ftp/python/$version/python-$version-amd64.exe"
+        try {
+            [Net.ServicePointManager]::SecurityProtocol=[Net.SecurityProtocolType]::Tls12
+            Invoke-WebRequest -Uri $installerUrl -OutFile $installerPath -UseBasicParsing
+            $sig=Get-AuthenticodeSignature -FilePath $installerPath
+            if ($sig.Status -ne 'Valid' -or $sig.SignerCertificate.Subject -notmatch 'Python Software Foundation') {
+                Fail 'Downloaded Python installer does not have a valid Python Software Foundation signature.'
+            }
+            $args=@('/quiet','InstallAllUsers=0','Include_launcher=0','Include_pip=1','Include_test=0','PrependPath=0','Shortcuts=0','AssociateFiles=0',('TargetDir="{0}"' -f $pythonHome))
+            $proc=Start-Process -FilePath $installerPath -ArgumentList $args -Wait -PassThru
+            if ($proc.ExitCode -ne 0 -and $proc.ExitCode -ne 3010) { Fail "Python installer failed with exit code $($proc.ExitCode)." }
+        } finally {
+            if (Test-Path -LiteralPath $installerPath) { Remove-Item -LiteralPath $installerPath -Force -ErrorAction SilentlyContinue }
+        }
+    }
+    if (-not (Test-Path -LiteralPath $pythonExe -PathType Leaf)) { Fail "Python installer did not produce python.exe at $pythonExe" }
+    $probe=Invoke-NativeCaptured -FilePath $pythonExe -Arguments @('-c','import sys; print(sys.version); raise SystemExit(0 if sys.version_info >= (3, 11) else 1)')
+    if ($probe.ExitCode -ne 0) { Fail "Bootstrapped Python failed its version check: $($probe.Output -join ' ')" }
+    Write-Check "Using isolated Python: $pythonExe"
+    return [pscustomobject]@{ Path=$pythonExe; Prefix=[string[]]@() }
 }
+
 function Assert-SamePath([string]$Left, [string]$Right, [string]$What) {
     $a = [System.IO.Path]::GetFullPath($Left).TrimEnd('\')
     $b = [System.IO.Path]::GetFullPath($Right).TrimEnd('\')
@@ -291,113 +329,157 @@ function Update-SourceBranch {
     Write-Check "EsVb source updated to $head"
 }
 
+function Ensure-SourceCheckout {
+    if (Test-EsVbSourceRoot $SourceRoot) { return }
+    if (Test-Path -LiteralPath $SourceRoot) {
+        $children=@(Get-ChildItem -LiteralPath $SourceRoot -Force -ErrorAction SilentlyContinue)
+        if ($children.Count -gt 0) {
+            Fail "SourceRoot exists but is not a Git checkout and is not empty: $SourceRoot. Nothing was deleted."
+        }
+    }
+    if (-not (Get-Command 'git.exe' -ErrorAction SilentlyContinue) -and -not (Get-Command 'git' -ErrorAction SilentlyContinue)) {
+        Fail 'Git for Windows is required to download the EsVb source checkout. Install Git for Windows and rerun.'
+    }
+    $parent=Split-Path -Parent $SourceRoot
+    if (-not (Test-Path -LiteralPath $parent -PathType Container)) { New-Item -ItemType Directory -Force -Path $parent | Out-Null }
+    Write-Info "No source checkout found. Cloning $Branch beside the portable game folder."
+    Invoke-Logged 'git' @('clone','--branch',$Branch,'--single-branch','--recurse-submodules',$RepoUrl,$SourceRoot) 'Clone EsVb source and initialize pinned submodules'
+    if (-not (Test-EsVbSourceRoot $SourceRoot)) { Fail "Git clone did not produce a valid EsVb checkout: $SourceRoot" }
+}
+
 try {
     New-Item -ItemType Directory -Force -Path $LogRoot | Out-Null
     New-Item -ItemType File -Force -Path $LogPath | Out-Null
     Start-Transcript -LiteralPath (Join-Path $LogRoot "Transcript-$TimeTag.txt") -Force | Out-Null
-    $TranscriptStarted = $true
-    $SourceRoot = Resolve-SourceRoot -RequestedPath $SourceRoot
-    $BuildRoot = Resolve-BuildRoot -RequestedDirectory $BuildDirectory -ResolvedSourceRoot $SourceRoot
-    $BuildDirectory = $BuildRoot
+    $TranscriptStarted=$true
+
+    $SourceRoot=Resolve-SourceRoot -RequestedPath $SourceRoot
+    $BuildRoot=Resolve-BuildRoot -RequestedDirectory $BuildDirectory -ResolvedSourceRoot $SourceRoot
+    $BuildDirectory=$BuildRoot
+    Ensure-SourceCheckout
+
     Write-Host ''
-    Write-Host 'EsVb Windows Update Helper' -ForegroundColor White
-    Write-Host "PackageRoot : $PackageRoot"
-    Write-Host "SourceRoot  : $SourceRoot"
-    Write-Host "BuildCache  : $BuildRoot"
-    Write-Host "Branch      : $Branch (latest origin HEAD)"
-    Write-Host 'Safety      : no git reset / git clean / cache deletion / second checkout'
-    Write-Host 'Paths       : detected or supplied locally; no machine-specific path required'
+    Write-Host 'EsVb Windows indexless STELLA build' -ForegroundColor White
+    Write-Host "Portable package : $PackageRoot"
+    Write-Host "Source checkout  : $SourceRoot"
+    Write-Host "Build directory  : $BuildRoot"
+    Write-Host "Branch           : $Branch"
+    Write-Host 'Bootstrap        : clone source if missing; initialize pins; generate game C from CUE'
+    Write-Host 'Build cache      : reuse when present, create fresh Ninja cache when absent'
+    Write-Host 'Safety           : no git reset / git clean / forced checkout / existing cache deletion'
     Write-Host ''
-    if ($UpdateSource) { Update-SourceBranch }
-    else {
-        $branchNow = Invoke-Git -Arguments @('branch','--show-current') -Label 'Read current source branch'
-        if ($branchNow -ne $Branch) { Fail "Current checkout branch is '$branchNow', expected '$Branch'. Run BUILD_ESVB_WITH_EXISTING_CACHE.bat to fetch/update first." }
-        $headNow = Invoke-Git -Arguments @('rev-parse','HEAD') -Label 'Read current source revision'
-        if (-not (Test-GitAncestor -Ancestor $MinimumRequiredCommit -Descendant 'HEAD')) { Fail "Current checkout does not contain required migration fix $MinimumRequiredCommit." }
-        Write-Check "Using current source revision $headNow (no fetch requested)"
+
+    if ($UpdateSource) {
+        Update-SourceBranch
+    } else {
+        $branchNow=Invoke-Git -Arguments @('branch','--show-current') -Label 'Read current source branch'
+        if ($branchNow -ne $Branch) {
+            Fail "Source checkout is on '$branchNow', expected '$Branch'. Run BUILD_ESVB_WITH_EXISTING_CACHE.bat to fast-forward."
+        }
+        $headNow=Invoke-Git -Arguments @('rev-parse','HEAD') -Label 'Read current source revision'
+        if (-not (Test-GitAncestor -Ancestor $MinimumRequiredCommit -Descendant 'HEAD')) {
+            Fail "Source checkout lacks required migration fix $MinimumRequiredCommit. Run BUILD_ESVB_WITH_EXISTING_CACHE.bat."
+        }
+        $dirty=Invoke-Git -Arguments @('-c','diff.ignoreSubmodules=all','status','--porcelain','--untracked-files=no') -Label 'Check EsVb source working tree'
+        if ($dirty) { Fail "EsVb source has tracked local modifications. Nothing was overwritten; inspect them before retrying." }
+        Write-Check "Using source revision $headNow"
     }
-    $SourceHead = Invoke-Git -Arguments @('rev-parse','HEAD') -Label 'Record source revision'
+    $SourceHead=Invoke-Git -Arguments @('rev-parse','HEAD') -Label 'Record source revision'
 
+    $expectedFramework=Invoke-Git -Arguments @('rev-parse','HEAD:psxrecomp') -Label 'Read pinned PSXRecomp gitlink'
+    if ($expectedFramework -ne $ExpectedPsxRecomp) {
+        Fail "EsVb pins PSXRecomp at $expectedFramework, expected $ExpectedPsxRecomp. No submodule checkout was attempted."
+    }
+    $frameworkPath=Join-Path $SourceRoot 'psxrecomp'
+    if (Test-Path -LiteralPath (Join-Path $frameworkPath '.git')) {
+        $actualFramework=Invoke-Git -Arguments @('rev-parse','HEAD') -WorkingDirectory $frameworkPath -Label 'Read current PSXRecomp checkout'
+        if ($actualFramework -ne $ExpectedPsxRecomp) {
+            $frameworkDirty=Invoke-Git -Arguments @('status','--porcelain','--untracked-files=no') -WorkingDirectory $frameworkPath -Label 'Check PSXRecomp before pin initialization'
+            if ($frameworkDirty) {
+                Fail "PSXRecomp has local changes at $actualFramework, not required pin $ExpectedPsxRecomp. Preserving it; no submodule update was attempted."
+            }
+        }
+    }
+    Invoke-Git -Arguments @('submodule','sync','--recursive') -Label 'Synchronize pinned submodule URLs'
+    Invoke-Git -Arguments @('submodule','update','--init','--recursive') -Label 'Initialize missing pinned submodules'
 
-    $submoduleChecks = @(
-        @{ Path='psxrecomp'; Sha=$ExpectedPsxRecomp },
-        @{ Path='recomp-ui'; Sha=$ExpectedRecompUi },
-        @{ Path='psxrecomp\lib\retcomm-rbengine'; Sha=$ExpectedRbengine }
+    $submoduleChecks=@(
+        @{Path='psxrecomp';Sha=$ExpectedPsxRecomp},
+        @{Path='recomp-ui';Sha=$ExpectedRecompUi},
+        @{Path='psxrecomp\lib\retcomm-rbengine';Sha=$ExpectedRbengine}
     )
-    foreach ($item in $submoduleChecks) {
-        $subPath = Join-Path $SourceRoot $item.Path
-        if (-not (Test-Path -LiteralPath $subPath -PathType Container)) { Fail "Required existing submodule is missing: $subPath. This helper will not reinitialize or replace submodules." }
-        $subHead = Invoke-Git -Arguments @('rev-parse','HEAD') -WorkingDirectory $subPath -Label "Read $($item.Path) submodule pin"
-        if ($subHead -ne $item.Sha) { Fail "Submodule pin mismatch at $($item.Path): expected $($item.Sha), found $subHead. No submodule update/reset was attempted." }
+    foreach($item in $submoduleChecks) {
+        $subPath=Join-Path $SourceRoot $item.Path
+        if (-not (Test-Path -LiteralPath $subPath -PathType Container)) { Fail "Pinned submodule is missing: $subPath" }
+        $subHead=Invoke-Git -Arguments @('rev-parse','HEAD') -WorkingDirectory $subPath -Label "Verify $($item.Path) submodule pin"
+        if ($subHead -ne $item.Sha) { Fail "Submodule pin mismatch at $($item.Path): expected $($item.Sha), found $subHead. No reset was attempted." }
         Write-Check "$($item.Path) pin $subHead"
     }
 
-    $gameExeInput = Join-Path $SourceRoot 'inputs\SLPS_014.65'
-    if (-not (Test-Path -LiteralPath $gameExeInput -PathType Leaf)) { Fail "Required local game input is missing: $gameExeInput" }
-    $inputHash = Get-FileSha256 $gameExeInput
-    if ($inputHash -ne $ExpectedGameExeSha256) { Fail "inputs\SLPS_014.65 SHA-256 mismatch: $inputHash. Refusing to build with a different game input." }
-    Write-Check "Local PS-X EXE input SHA-256 $inputHash"
+    $packageBootExe=Join-Path $PackageRoot 'inputs\SLPS_014.65'
+    $gameExeInput=Join-Path $SourceRoot 'inputs\SLPS_014.65'
+    if (Test-Path -LiteralPath $packageBootExe -PathType Leaf) {
+        $packageInputHash=Get-FileSha256 $packageBootExe
+        if ($packageInputHash -ne $ExpectedGameExeSha256) {
+            Fail "Portable inputs\SLPS_014.65 SHA-256 mismatch: $packageInputHash. Refusing an unknown game executable."
+        }
+        if (Test-Path -LiteralPath $gameExeInput -PathType Leaf) {
+            $existingInputHash=Get-FileSha256 $gameExeInput
+            if ($existingInputHash -ne $ExpectedGameExeSha256) { Fail "Source input has unexpected SHA-256 $existingInputHash. It was left untouched." }
+        } else {
+            New-Item -ItemType Directory -Force -Path (Split-Path -Parent $gameExeInput) | Out-Null
+            Copy-Item -LiteralPath $packageBootExe -Destination $gameExeInput
+        }
+        Write-Check "Verified local PS-X EXE input SHA-256 $packageInputHash"
+    } else {
+        Write-Info 'No packaged SLPS_014.65 found; the disc preparation step will extract it from the supplied CUE/BIN.'
+    }
 
-    $generatedDir = Join-Path $SourceRoot 'generated'
-    if (-not (Test-Path -LiteralPath $generatedDir -PathType Container)) { Fail "Generated game-C directory is missing: $generatedDir" }
-    $mainDispatcher = Join-Path $generatedDir 'SLPS_014.65_dispatch.c'
-    $mainShards = @(Get-ChildItem -LiteralPath $generatedDir -Filter 'SLPS_014.65_full_*.c' -File -ErrorAction Stop)
-    if (-not (Test-Path -LiteralPath $mainDispatcher -PathType Leaf) -or $mainShards.Count -ne 37) { Fail "Generated game C is incomplete (expected dispatcher + 37 main shards; found $($mainShards.Count)). This helper does not regenerate or delete generated C." }
-    Write-Check "Generated main game C: dispatcher + $($mainShards.Count) full-C shards"
-    Report-OptionalStaticOverlays -GeneratedDirectory $generatedDir
-
-    $cuePath = Join-Path $PackageRoot $CueName
+    $cuePath=Join-Path $PackageRoot $CueName
     if (-not (Test-Path -LiteralPath $cuePath -PathType Leaf)) { Fail "Place $CueName beside this BAT file: $PackageRoot" }
-    $cueTracks = @(Get-CueTrackFiles $cuePath)
+    $cueTracks=@(Get-CueTrackFiles $cuePath)
     Write-Check "CUE validated; $($cueTracks.Count) FILE track(s) exist beside the BAT files"
 
-    $packageExe = Join-Path $PackageRoot 'EsVb.exe'
-    if (-not (Test-Path -LiteralPath $packageExe -PathType Leaf)) { Fail "Existing package EsVb.exe not found: $packageExe. The helper requires an old EXE to back up before replacement." }
+    $packageExe=Join-Path $PackageRoot 'EsVb.exe'
+    if (-not (Test-Path -LiteralPath $packageExe -PathType Leaf)) { Fail "Portable EsVb.exe not found: $packageExe" }
 
-    $cacheFile = Join-Path $BuildRoot 'CMakeCache.txt'
-    $buildNinja = Join-Path $BuildRoot 'build.ninja'
-    if (-not (Test-Path -LiteralPath $cacheFile -PathType Leaf) -or -not (Test-Path -LiteralPath $buildNinja -PathType Leaf)) {
-        Fail "Existing Ninja cache is missing under $BuildRoot. This helper will not create a fresh build directory or another source checkout."
-    }
-    $generator = Get-CacheValue $cacheFile 'CMAKE_GENERATOR'
-    $cacheHome = Get-CacheValue $cacheFile 'CMAKE_HOME_DIRECTORY'
-    $systemName = Get-CacheValue $cacheFile 'CMAKE_SYSTEM_NAME'
-    $hostSystemName = Get-CacheValue $cacheFile 'CMAKE_HOST_SYSTEM_NAME'
-    $buildType = Get-CacheValue $cacheFile 'CMAKE_BUILD_TYPE'
-    if ($generator -ne 'Ninja') { Fail "Existing cache generator is '$generator', expected Ninja." }
-    Assert-SamePath $cacheHome $SourceRoot 'CMake cache source root'
-    Assert-WindowsCMakeTarget -SystemName $systemName -HostSystemName $hostSystemName
-    if ($buildType -ne 'Release') { Fail "Existing cache build type is '$buildType', expected Release." }
-    $makeProgram = Get-CacheValue $cacheFile 'CMAKE_MAKE_PROGRAM'
-    if ([string]::IsNullOrWhiteSpace($makeProgram)) { Fail 'CMAKE_MAKE_PROGRAM is missing from existing cache.' }
-    if (-not (Test-Path -LiteralPath $makeProgram -PathType Leaf)) {
-        $makeCommand = Get-Command $makeProgram -ErrorAction SilentlyContinue | Select-Object -First 1
-        if (-not $makeCommand -or -not $makeCommand.Source) { Fail "Cached Ninja executable cannot be found: $makeProgram" }
-        $makeProgram = $makeCommand.Source
-    }
-    $cmakeFromCache = Get-CacheValue $cacheFile 'CMAKE_COMMAND'
-    if ($cmakeFromCache -and (Test-Path -LiteralPath $cmakeFromCache -PathType Leaf)) { $CMakeExe = $cmakeFromCache }
-    else {
-        $cmakeCommand = Get-Command 'cmake.exe' -ErrorAction SilentlyContinue | Select-Object -First 1
-        if ($cmakeCommand -and $cmakeCommand.Source) { $CMakeExe = $cmakeCommand.Source }
-    }
-    if (-not $CMakeExe -or -not (Test-Path -LiteralPath $CMakeExe -PathType Leaf)) { Fail 'CMake was not found. Set PATH or install CMake; helper does not download/create a toolchain.' }
-    $pythonInfo = Resolve-Python -RequestedPath $PythonPath
-    $PythonExe = $pythonInfo.Path
-    $PythonPrefix = @($pythonInfo.Prefix)
-    $toolDirectories = @((Split-Path -Parent $CMakeExe),(Split-Path -Parent $makeProgram),(Split-Path -Parent $PythonExe))
-    foreach ($key in @('CMAKE_C_COMPILER','CMAKE_CXX_COMPILER','CMAKE_RC_COMPILER','CMAKE_LINKER','CMAKE_AR','CMAKE_RANLIB','CMAKE_OBJCOPY')) {
-        $tool = Get-CacheValue $cacheFile $key
-        if ($tool -and (Test-Path -LiteralPath $tool -PathType Leaf)) { $toolDirectories += (Split-Path -Parent $tool) }
-    }
-    $toolDirectories = @($toolDirectories | Where-Object { $_ -and (Test-Path -LiteralPath $_ -PathType Container) } | Select-Object -Unique)
-    $env:Path = (($toolDirectories -join ';') + ';' + $env:Path)
-    Write-Check "Existing Ninja Release/Windows cache verified; LTO setting retained: $(Get-CacheValue $cacheFile 'PSX_RUNTIME_IPO')"
-    Write-Check "Using CMake: $CMakeExe"
-    Write-Check "Using Ninja: $makeProgram"
-    Invoke-Logged $CMakeExe @('-S',$SourceRoot,'-B',$BuildRoot) 'Reconfigure existing Ninja cache (preserving all cached compiler/LTO options)'
-    Invoke-Logged $CMakeExe @('--build',$BuildRoot,'--target','psx-runtime','--config','Release','--parallel','2') 'Build full EsVb Windows x64 product'
+    $pythonInfo=Resolve-Python -RequestedPath $PythonPath
+    $PythonExe=$pythonInfo.Path
+    $PythonPrefix=@($pythonInfo.Prefix)
+    $Cli=Join-Path $SourceRoot 'psxrecomp\psxrecomp_cli.py'
+    $Config=Join-Path $SourceRoot 'game.toml'
+    $ReleaseStage=Join-Path $SourceRoot 'psxrecomp\tools\release_stage.py'
+    if (-not (Test-Path -LiteralPath $Cli -PathType Leaf)) { Fail "Pinned PSXRecomp CLI is missing: $Cli" }
+    if (-not (Test-Path -LiteralPath $Config -PathType Leaf)) { Fail "EsVb game.toml is missing: $Config" }
+    if (-not (Test-Path -LiteralPath $ReleaseStage -PathType Leaf)) { Fail "release_stage.py is missing: $ReleaseStage" }
 
+    Write-Step 'Generate main game C from the local disc and build pinned recompiler emitters'
+    Invoke-Logged $PythonExe (@($PythonPrefix)+@($Cli,'generate','--config',$Config,'--project-root',$SourceRoot,'--disc',$cuePath)) 'Generate main game C from CUE/BIN (downloads build toolchain if needed)'
+    if (-not (Test-Path -LiteralPath $gameExeInput -PathType Leaf)) { Fail "Disc generation did not extract the boot EXE: $gameExeInput" }
+    $inputHash=Get-FileSha256 $gameExeInput
+    if ($inputHash -ne $ExpectedGameExeSha256) { Fail "Generated SLPS_014.65 SHA-256 mismatch: $inputHash. The CUE/BIN does not match the pinned game revision." }
+
+    $generatedDir=Join-Path $SourceRoot 'generated'
+    $mainDispatcher=Join-Path $generatedDir 'SLPS_014.65_dispatch.c'
+    $mainShards=@(Get-ChildItem -LiteralPath $generatedDir -Filter 'SLPS_014.65_full_*.c' -File -ErrorAction Stop)
+    if (-not (Test-Path -LiteralPath $mainDispatcher -PathType Leaf) -or $mainShards.Count -ne 37) {
+        Fail "Game C generation is incomplete (expected dispatcher + 37 shards; found $($mainShards.Count))."
+    }
+    Write-Check "Generated main game C: dispatcher + $($mainShards.Count) shards"
+    Report-OptionalStaticOverlays -GeneratedDirectory $generatedDir
+
+    $FreshBuild=-not (Test-Path -LiteralPath (Join-Path $BuildRoot 'CMakeCache.txt') -PathType Leaf)
+    if ($FreshBuild) {
+        Write-Info "No CMake cache exists. PSXRecomp will download cmake-clang-v1 if needed and configure a new Ninja Release build: $BuildRoot"
+    } else {
+        Write-Check "Existing CMake cache found; PSXRecomp will reuse it: $BuildRoot"
+    }
+    Write-Step 'Build complete Windows x64 EsVb product (Release + runtime LTO; PGO disabled)'
+    Invoke-Logged $PythonExe (@($PythonPrefix)+@(
+        $Cli,'rebuild','--config',$Config,'--project-root',$SourceRoot,
+        '--build-dir',$BuildRoot,'--target','psx-runtime','--exe-basename','EsVb',
+        '--disc',$cuePath,'--no-pgo'
+    )) 'Configure and build psx-runtime; a missing Ninja cache is created automatically'
     $candidates = @(
         (Join-Path $BuildRoot 'EsVb.exe'),
         (Join-Path $BuildRoot 'Release\EsVb.exe')
