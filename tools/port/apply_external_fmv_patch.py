@@ -14,7 +14,7 @@ from pathlib import Path
 EXPECTED_FRAMEWORK_REVISION = "b55dd44151ba76cc5c2d8ba8ee32cec34e527300"
 OVERLAY_PATCH_ARCHIVE = Path("patches/upstream/psxrecomp-overlay-validation-fix.patch.gz.b64")
 EXPECTED_OVERLAY_PATCH_SHA256 = "1c359a849c7acb1b4de6767e1e2e70453a82a0973d021cce6dd590ad3bfda0a5"
-EXPECTED_EXTERNAL_FMV_PATCH_SHA256 = "3d3d271e23c94572fab00531fe5b469235c5dd9df0dacf94163f757d5b78bb59"
+EXPECTED_EXTERNAL_FMV_PATCH_SHA256 = "5fb38517c12c9911660579e4cbb1090c2904920cfe4ad02f7af205f6d4b8ed1e"
 PREVIOUS_EXTERNAL_FMV_PATCH_RELATIVE = Path(
     "patches/upstream/psxrecomp-external-fmv-previous-32d1c4.patch"
 )
