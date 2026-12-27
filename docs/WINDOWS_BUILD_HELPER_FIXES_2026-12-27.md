@@ -72,3 +72,28 @@ Executed locally:
 A PowerShell host and a Windows toolchain are not available in the authoring
 container. Therefore the `.ps1` has not been executed here, and this checkpoint
 does not claim a full Windows product build or real Vulkan-driver gameplay test.
+
+## 2026-12-27 — Portable EXE loadability and runtime DLL closure
+
+- The latest Windows build log linked `EsVb.exe` and installed it, but the
+  installer copied only the EXE, execution sidecar, bundled Mods, and selected
+  runtime asset directories. It did not enumerate/copy imported runtime DLLs.
+- The same log reported `using prebuilt/system SDL3`. Depending on the imported
+  SDL3 target selected by the toolchain, this can mean a shared `SDL3.dll`;
+  a successful link does not prove that the DLL is beside the portable EXE.
+- The Windows build now invokes an always-run
+  `esvb-stage-runtime-dependencies` target. It evaluates
+  `$<TARGET_RUNTIME_DLLS:psx-runtime>`, copies non-system runtime DLLs beside
+  the build output, and writes `runtime-dependencies.txt`. An empty manifest
+  is explicit evidence that the selected target has static linkage.
+- The installer validates every manifest entry, backs up conflicting DLLs,
+  installs the DLLs beside `EsVb.exe`, and records the dependency list in
+  `BUILD_SOURCE_REVISION.txt`.
+- Before replacing the existing portable executable, it runs the exact EXE +
+  DLL set from an isolated temporary folder with `--help --headless`. The
+  pinned runtime handles this flag before SDL/window creation, while Windows
+  still has to load the EXE and its imported DLLs. A missing dependency now
+  stops installation before the old EXE is replaced.
+- This smoke test verifies Windows loader/startup and CLI dispatch, not
+  successful graphics-device creation or full gameplay. Those remain runtime
+  validation steps.

@@ -1,4 +1,4 @@
-cmake_minimum_required(VERSION 3.20)
+cmake_minimum_required(VERSION 3.21)
 project(EsVbRecompiled LANGUAGES C CXX)
 
 set(PSXRECOMP_ROOT "${CMAKE_CURRENT_SOURCE_DIR}/psxrecomp" CACHE PATH
@@ -63,3 +63,18 @@ foreach(_runtime_config game.toml)
             "$<TARGET_FILE_DIR:psx-runtime>/${_runtime_config}"
         VERBATIM)
 endforeach()
+
+# Build a portable Windows product, not just a linked EXE. A system/toolchain
+# SDL3 package may resolve to SDL3.dll (or another imported shared dependency).
+# TARGET_RUNTIME_DLLS exposes the transitive runtime DLL closure; the custom
+# target always runs, including when Ninja has no C/C++ work to do.
+if(WIN32)
+    add_custom_target(esvb-stage-runtime-dependencies
+        COMMAND "${CMAKE_COMMAND}"
+            "-DPSX_RUNTIME_DIR=$<TARGET_FILE_DIR:psx-runtime>"
+            "-DPSX_RUNTIME_DLLS=$<JOIN:$<TARGET_RUNTIME_DLLS:psx-runtime>,|>"
+            -P "${CMAKE_CURRENT_SOURCE_DIR}/cmake/StageRuntimeDlls.cmake"
+        DEPENDS psx-runtime
+        COMMENT "Stage Windows runtime DLL dependencies beside EsVb.exe"
+        VERBATIM)
+endif()

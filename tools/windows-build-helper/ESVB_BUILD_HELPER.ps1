@@ -724,6 +724,32 @@ function Verify-VulkanBuild([string]$BuildRoot) {
     Write-Ok "Vulkan backend verified: PSX_ENABLE_VULKAN=ON and embedded SPIR-V generated ($($headers[0].FullName))"
 }
 
+function Test-PortableExeStartup([string]$Executable, [string]$WorkingDirectory) {
+    if (-not (Test-Path -LiteralPath $Executable -PathType Leaf)) {
+        Fail "Portable EXE startup test cannot find the executable: $Executable"
+    }
+    Push-Location -LiteralPath $WorkingDirectory
+    try {
+        # The pinned runtime's --help path exits before SDL/window creation. It
+        # still forces Windows to load every imported DLL, catching an EXE that
+        # linked successfully but cannot start from a portable folder.
+        $result = Invoke-NativeCommand -FilePath $Executable -Arguments @('--help','--headless') -Quiet
+    }
+    finally {
+        Pop-Location
+    }
+    $output = @($result.Output) -join "`n"
+    if ($result.ExitCode -ne 0) {
+        Fail "Portable EsVb.exe failed its Windows load/startup smoke test (exit $($result.ExitCode)). The previous installed EXE has not been replaced. Output: $output"
+    }
+    foreach ($flag in @('--disc','--renderer','--help')) {
+        if (-not $output.Contains($flag)) {
+            Fail "Portable EsVb.exe started but --help output is incomplete (missing $flag). Output: $output"
+        }
+    }
+    Write-Ok 'Portable EsVb.exe startup smoke test passed (--help --headless; Windows loaded the EXE and its DLL dependencies).'
+}
+
 function Install-BuiltProduct([string]$BuildRoot) {
     $builtExe = Join-Path $BuildRoot 'EsVb.exe'
     if (-not (Test-Path -LiteralPath $builtExe -PathType Leaf)) {
@@ -738,8 +764,259 @@ function Install-BuiltProduct([string]$BuildRoot) {
         Fail 'The built executable lacks expected Media Foundation imports MFPlat.dll / MFReadWrite.dll.'
     }
     $builtHash = Get-Sha256 $builtExe
+    $tag = Get-Date -Format 'yyyyMMdd-HHmmss-fff'
 
-    $releaseStage = Join-Path $script:SourceRoot ('build-indexless-release-stage-' + (Get-Date -Format 'yyyyMMdd-HHmmss'))
+    # The CMake staging target writes this manifest beside EsVb.exe every time
+    # it is requested, even when Ninja reports no compilation/link work.
+    $runtimeRoot = Split-Path -Parent $builtExe
+    $runtimeManifest = Join-Path $runtimeRoot 'runtime-dependencies.txt'
+    if (-not (Test-Path -LiteralPath $runtimeManifest -PathType Leaf)) {
+        Fail "Runtime dependency manifest is missing: $runtimeManifest. Refusing to install an EXE whose portable DLL closure was not staged."
+    }
+    $runtimeDllNames = @(
+        Get-Content -LiteralPath $runtimeManifest | ForEach-Object {
+            $name = ([string]$_).Trim()
+            if (-not [string]::IsNullOrWhiteSpace($name)) { $name }
+        }
+    )
+    $runtimeDllNames = @($runtimeDllNames | Sort-Object -Unique)
+    foreach ($name in $runtimeDllNames) {
+        if ([IO.Path]::GetFileName($name) -ne $name -or $name -notmatch '(?i)\.dll    if (Test-Path -LiteralPath $releaseStage) { Fail "Release staging directory already exists: $releaseStage" }
+    $stageTool = Join-Path $script:SourceRoot 'psxrecomp\tools\release_stage.py'
+    Invoke-Python @($stageTool,'stage-execution','--binary',$builtExe) 'Execution-sidecar binding'
+    $sidecar = [IO.Path]::ChangeExtension($builtExe,'.execution.json')
+    if (-not (Test-Path -LiteralPath $sidecar -PathType Leaf)) { Fail "Build sidecar was not produced: $sidecar" }
+    Invoke-Python @($stageTool,'stage-mods','--build-path',$BuildRoot,'--stage',$releaseStage,'--runtime-target','psx-runtime') 'Bundled Mods staging'
+    $stagedBundled = Join-Path $releaseStage 'mods\bundled'
+    if (-not (Test-Path -LiteralPath $stagedBundled -PathType Container)) { Fail 'Verified bundled Mods directory was not staged.' }
+
+    $packageExe = Join-Path $script:PackageRoot 'EsVb.exe'
+    $backupExe = $null
+    if (Test-Path -LiteralPath $packageExe -PathType Leaf) {
+        # Upgrade path: preserve an existing user build before replacing it.
+        $backupExe = Join-Path $script:PackageRoot ("EsVb.exe.backup-$tag")
+        Copy-Item -LiteralPath $packageExe -Destination $backupExe
+        if ((Get-Sha256 $backupExe) -ne (Get-Sha256 $packageExe)) { Fail 'Old EXE backup verification failed; portable EXE not replaced.' }
+        Write-Ok "Existing EsVb.exe backed up as $(Split-Path -Leaf $backupExe)"
+    } else {
+        # First-install path: the user only needs the original CUE/BIN. The
+        # freshly built executable is installed directly into the package.
+        Write-Ok 'No previous EsVb.exe found; installing the first generated build.'
+    }
+
+    # Preserve user configuration, saves, FMV media and installed Mods.
+    foreach ($name in @('EsVb.execution.json','game.toml')) {
+        $existing = Join-Path $script:PackageRoot $name
+        if (Test-Path -LiteralPath $existing -PathType Leaf) {
+            Copy-Item -LiteralPath $existing -Destination (Join-Path $script:PackageRoot ($name + '.backup-' + $tag))
+        }
+    }
+    $modsRoot = Join-Path $script:PackageRoot 'mods'
+    New-Item -ItemType Directory -Force -Path $modsRoot | Out-Null
+    $bundledDest = Join-Path $modsRoot 'bundled'
+    if (Test-Path -LiteralPath $bundledDest -PathType Container) {
+        Move-Item -LiteralPath $bundledDest -Destination (Join-Path $script:PackageRoot ('mods-bundled.backup-' + $tag))
+    }
+    New-Item -ItemType Directory -Force -Path $bundledDest | Out-Null
+    Get-ChildItem -LiteralPath $stagedBundled -Force | Copy-Item -Destination $bundledDest -Recurse -Force
+
+    # Install every non-system runtime DLL resolved by CMake. Preserve a
+    # differing pre-existing DLL before replacing it, just as we do for EXE.
+    foreach ($name in $runtimeDllNames) {
+        $sourceDll = Join-Path $runtimeRoot $name
+        $destinationDll = Join-Path $script:PackageRoot $name
+        $sourceHash = Get-Sha256 $sourceDll
+        if (Test-Path -LiteralPath $destinationDll -PathType Leaf) {
+            if ((Get-Sha256 $destinationDll) -ne $sourceHash) {
+                $dllBackup = Join-Path $script:PackageRoot ($name + '.backup-' + $tag)
+                Copy-Item -LiteralPath $destinationDll -Destination $dllBackup
+                if ((Get-Sha256 $dllBackup) -ne (Get-Sha256 $destinationDll)) {
+                    Fail "Runtime DLL backup verification failed: $destinationDll"
+                }
+                Write-Ok "Existing $name backed up as $(Split-Path -Leaf $dllBackup)"
+                Copy-Item -LiteralPath $sourceDll -Destination $destinationDll -Force
+            }
+        } else {
+            Copy-Item -LiteralPath $sourceDll -Destination $destinationDll
+        }
+        if ((Get-Sha256 $destinationDll) -ne $sourceHash) {
+            Fail "Installed runtime DLL differs from the verified build output: $destinationDll"
+        }
+    }
+    Copy-Item -LiteralPath $runtimeManifest -Destination (Join-Path $script:PackageRoot 'runtime-dependencies.txt') -Force
+    Copy-Item -LiteralPath $builtExe -Destination $packageExe -Force
+    Copy-Item -LiteralPath $sidecar -Destination (Join-Path $script:PackageRoot 'EsVb.execution.json') -Force
+    $packageConfig = Join-Path $script:PackageRoot 'game.toml'
+    if (-not (Test-Path -LiteralPath $packageConfig -PathType Leaf)) {
+        Copy-Item -LiteralPath (Join-Path $script:SourceRoot 'game.toml') -Destination $packageConfig
+    } else {
+        Write-Ok 'Preserved the existing portable game.toml and its user settings'
+    }
+    Enable-PortableVulkanOffer $packageConfig
+    Ensure-FmvHdLayout
+    foreach ($folder in @('assets','bios','overlay_toolchain','licenses')) {
+        $from = Join-Path $BuildRoot $folder
+        if (Test-Path -LiteralPath $from -PathType Container) {
+            $to = Join-Path $script:PackageRoot $folder
+            New-Item -ItemType Directory -Force -Path $to | Out-Null
+            Get-ChildItem -LiteralPath $from -Force | Copy-Item -Destination $to -Recurse -Force
+        }
+    }
+    if ((Get-Sha256 $packageExe) -ne $builtHash) { Fail 'Installed portable EsVb.exe differs from the verified build output.' }
+
+    @(
+        'EsVb Windows x64 fresh generation/build',
+        "EsVb branch: $script:Branch",
+        "EsVb commit: $script:SourceHead",
+        "PSXRecomp pin: $script:ExpectedPsxRecomp",
+        "recomp-ui pin: $script:ExpectedRecompUi",
+        "rbengine pin: $script:ExpectedRbengine",
+        'Generated main game C: dispatcher + 37 shards',
+        "Static overlay dispatcher: generated/overlays/overlays_static.c",
+        "Executable SHA-256: $builtHash",
+        "Runtime DLL dependencies: $(if ($runtimeDllNames.Count -gt 0) { $runtimeDllNames -join ', ' } else { 'none (static linkage)' })",
+        "Backup executable: $(if ($backupExe) { Split-Path -Leaf $backupExe } else { 'none (first install)' })",
+        "CUE used: $(Split-Path -Leaf $script:DiscPath)",
+        "Build CUE normalized under source checkout: $(Split-Path -Leaf $script:BuildDiscPath)",
+        "Build date UTC: $([DateTime]::UtcNow.ToString('yyyy-MM-ddTHH:mm:ssZ'))"
+    ) | Set-Content -LiteralPath (Join-Path $script:PackageRoot 'BUILD_SOURCE_REVISION.txt') -Encoding UTF8
+    Write-Ok "Installed EsVb.exe ($builtHash)"
+    if ($backupExe) { Write-Ok "Old executable backup: $backupExe" }
+    Write-Host 'User saves, FMV media contents, mods/installed, Mods state and original CUE/BIN links remain in place; missing FMV folders are created without overwriting existing files.' -ForegroundColor Yellow
+}
+
+try {
+    if ([string]::IsNullOrWhiteSpace($PackageRoot)) { $PackageRoot = $PSScriptRoot }
+    $script:PackageRoot = [IO.Path]::GetFullPath($PackageRoot.Trim().Trim([char]'"'))
+    if (-not (Test-Path -LiteralPath $script:PackageRoot -PathType Container)) { Fail "Portable package folder does not exist: $script:PackageRoot" }
+    if ($Mode -eq 'Build') { Ensure-FmvHdLayout }
+    $expectedCue = Join-Path $script:PackageRoot 'Epica_Stella_(Japan).cue'
+    if ([string]::IsNullOrWhiteSpace($DiscPath)) { $DiscPath = $expectedCue }
+    $script:DiscPath = [IO.Path]::GetFullPath($DiscPath.Trim().Trim([char]'"'))
+    if ([IO.Path]::GetDirectoryName($script:DiscPath).TrimEnd('\') -ne $script:PackageRoot.TrimEnd('\')) {
+        Fail 'The original CUE must be placed directly beside the BAT files. Absolute paths outside the portable folder are not accepted.'
+    }
+
+    Write-Host ''
+    Write-Host 'EsVb Windows source download / generated-C build helper' -ForegroundColor White
+    Write-Host "Mode          : $Mode"
+    Write-Host "Portable root : $script:PackageRoot"
+    Write-Host 'Paths         : derived from the BAT location; no machine-specific drive paths'
+    Write-Host ''
+
+    Get-Python
+    Prepare-Source
+    Patch-PlayerDiagnosticBounds
+    Patch-CompilerWarningNoise
+    Ensure-ToolchainAndEmitters
+
+    if ($Mode -eq 'Download') {
+        Write-Host ''
+        Write-Host 'DOWNLOAD STAGE COMPLETE' -ForegroundColor Green
+        Write-Host "Source checkout: $script:SourceRoot"
+        Write-Host "Toolchain: $(Join-Path $script:SourceRoot 'toolchain\latest\bin')"
+        Write-Host 'Next: run 02_GENERATE_GAME_C_AND_BUILD.bat.' -ForegroundColor Yellow
+        exit 0
+    }
+
+    Ensure-FmvHdLayout
+    New-BuildDiscMirror
+
+    Write-Step 'Generate verified first-pass function seeds from original EXE + SYSTEM.CNF'
+    $seedTool = Join-Path $script:SourceRoot 'tools\port\generate_seeds.py'
+    Invoke-Python @($seedTool,'--exe',(Join-Path $script:SourceRoot 'inputs\SLPS_014.65'),
+        '--cnf',(Join-Path $script:SourceRoot 'inputs\SYSTEM.CNF'),
+        '--output',(Join-Path $script:SourceRoot 'seeds\ghidra_funcs.txt')) 'Function seed generation'
+
+    Write-Step 'Generate main game C from the original CUE/BIN'
+    $cli = Join-Path $script:SourceRoot 'psxrecomp\psxrecomp_cli.py'
+    Write-Ok "PSXRecomp disc argument: $script:BuildDiscPath"
+    Invoke-Python @($cli,'generate','--config',(Join-Path $script:SourceRoot 'game.toml'),
+        '--project-root',$script:SourceRoot,('--disc=' + $script:BuildDiscPath)) 'Main game C generation'
+    Verify-MainGeneratedC
+    Generate-OverlayC
+
+    Ensure-TccOverlayArchive
+    $vulkanOption = Get-VulkanCMakeOption
+
+    Write-Step 'Configure/reuse the CMake cache and build full Windows EsVb'
+    $buildRoot = Join-Path $script:SourceRoot 'build-indexless-win64'
+    if (Test-Path -LiteralPath $buildRoot -PathType Container) {
+        $oldVkHeaders = @(Get-ChildItem -LiteralPath $buildRoot -Filter 'vk_shaders_spv.h' -File -Recurse -ErrorAction SilentlyContinue)
+        foreach ($oldVkHeader in $oldVkHeaders) {
+            Remove-Item -LiteralPath $oldVkHeader.FullName -Force
+        }
+        if ($oldVkHeaders.Count -gt 0) { Write-Ok 'Removed only the generated SPIR-V header to force shader regeneration; CMake/Ninja cache retained' }
+    }
+    $cache = Join-Path $buildRoot 'CMakeCache.txt'
+    if (Test-Path -LiteralPath $cache -PathType Leaf) {
+        $cacheHome = Select-String -LiteralPath $cache -Pattern '^CMAKE_HOME_DIRECTORY:INTERNAL=' | Select-Object -First 1
+        if ($cacheHome) {
+            $cachedRoot = $cacheHome.Line.Substring('CMAKE_HOME_DIRECTORY:INTERNAL='.Length)
+            if ([IO.Path]::GetFullPath($cachedRoot).TrimEnd('\') -ne $script:SourceRoot.TrimEnd('\')) {
+                Fail "Existing CMake cache belongs to another source tree ($cachedRoot). It was not deleted or modified."
+            }
+        }
+    }
+    Invoke-Python @($cli,'rebuild','--config',(Join-Path $script:SourceRoot 'game.toml'),
+        '--project-root',$script:SourceRoot,'--build-dir',$buildRoot,'--target','esvb-stage-runtime-dependencies',
+        '--exe-basename','EsVb',('--disc=' + $script:BuildDiscPath),'--no-pgo',
+        ('--cmake-extra=' + $vulkanOption)) 'Fresh/full Windows product build'
+
+    Verify-VulkanBuild $buildRoot
+    Install-BuiltProduct $buildRoot
+    if ($script:BuildDiscRoot -and (Test-Path -LiteralPath $script:BuildDiscRoot -PathType Container)) {
+        Remove-Item -LiteralPath $script:BuildDiscRoot -Recurse -Force
+        Write-Ok 'Removed temporary local CUE-only staging; original linked BIN files were not copied or modified'
+    }
+    Write-Host ''
+    Write-Host 'GENERATION AND BUILD SUCCESS' -ForegroundColor Green
+    Write-Host "Source: $script:SourceRoot"
+    Write-Host "Build cache: $buildRoot (created by CMake if it did not exist)"
+    Write-Host "Portable game: $script:PackageRoot\EsVb.exe"
+    Write-Host ''
+}
+catch {
+    Write-Host ''
+    Write-Host "ERROR: $($_.Exception.Message)" -ForegroundColor Red
+    Write-Host 'No git reset/clean, Ninja-cache deletion, submodule reset or original CUE/BIN modification was performed.' -ForegroundColor Yellow
+    exit 1
+}) {
+            Fail "Unsafe runtime dependency entry in $runtimeManifest: $name"
+        }
+        $dll = Join-Path $runtimeRoot $name
+        if (-not (Test-Path -LiteralPath $dll -PathType Leaf)) {
+            Fail "Runtime DLL listed in $runtimeManifest is missing beside the built EXE: $dll"
+        }
+        if ((Get-Item -LiteralPath $dll).Length -le 0) {
+            Fail "Runtime DLL is empty: $dll"
+        }
+    }
+    if ($runtimeDllNames.Count -gt 0) {
+        Write-Ok ("Runtime DLL dependencies staged: " + ($runtimeDllNames -join ', '))
+    } else {
+        Write-Ok 'Runtime dependency manifest is empty; this build has no imported runtime DLLs (static linkage).'
+    }
+
+    # Test the exact EXE + DLL set that will be installed in an isolated folder.
+    # --help exits before touching saves, Mods, FMV assets or BIOS.
+    $smokeRoot = Join-Path $script:PackageRoot ('.esvb-runtime-smoke-' + $tag)
+    try {
+        New-Item -ItemType Directory -Force -Path $smokeRoot | Out-Null
+        $smokeExe = Join-Path $smokeRoot 'EsVb.exe'
+        Copy-Item -LiteralPath $builtExe -Destination $smokeExe
+        foreach ($name in $runtimeDllNames) {
+            Copy-Item -LiteralPath (Join-Path $runtimeRoot $name) -Destination (Join-Path $smokeRoot $name)
+        }
+        Test-PortableExeStartup $smokeExe $smokeRoot
+    }
+    finally {
+        if (Test-Path -LiteralPath $smokeRoot -PathType Container) {
+            Remove-Item -LiteralPath $smokeRoot -Recurse -Force
+        }
+    }
+
+    $releaseStage = Join-Path $script:SourceRoot ('build-indexless-release-stage-' + $tag)
     if (Test-Path -LiteralPath $releaseStage) { Fail "Release staging directory already exists: $releaseStage" }
     $stageTool = Join-Path $script:SourceRoot 'psxrecomp\tools\release_stage.py'
     Invoke-Python @($stageTool,'stage-execution','--binary',$builtExe) 'Execution-sidecar binding'
