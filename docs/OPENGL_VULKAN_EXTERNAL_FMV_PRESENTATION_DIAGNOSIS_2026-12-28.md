@@ -19,7 +19,7 @@ A regression test requires the Vulkan source publication to occur before the sha
 - Patcher digest update: commit `02a647aec78d5c34fe6a9ce29788d8669f836baf`.
 - New regression: commit `4956d5196a25924e0a060aede407466409123b9e`.
 
-**Verification boundary:** this source-level defect is confirmed and the code/test change is committed. CI, full Windows rebuild, and live Vulkan playback have not yet been verified for these new commits.
+**CI verified:** GitHub Actions run [52191240712](https://github.com/metastigma-translations/EsVb/actions/runs/52191240712) completed SUCCESS on commit `4956d5196a25924e0a060aede407466409123b9e`. Linux ran 86 tests, including the pinned-runtime FMV → Controller → Vulkan patch integration; Windows ran 79 tests and accepted the PowerShell helper. The new `test_vulkan_fmv_publishes_mdec_source_before_lookup` passed on both jobs. **Not yet verified:** full Windows product rebuild and live Vulkan playback.
 
 ## OpenGL: why it can revert to the original movie
 
