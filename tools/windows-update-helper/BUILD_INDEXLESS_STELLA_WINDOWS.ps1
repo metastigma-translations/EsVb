@@ -180,71 +180,21 @@ function Get-FileSha256([string]$Path) {
     return (Get-FileHash -LiteralPath $Path -Algorithm SHA256).Hash.ToLowerInvariant()
 }
 
-function Resolve-GeneratedOverlaySources([string]$GeneratedDirectory) {
-    $generatedFull = [System.IO.Path]::GetFullPath($GeneratedDirectory)
-    if (-not (Test-Path -LiteralPath $generatedFull -PathType Container)) {
-        Fail "Generated game-C directory is missing: $generatedFull"
-    }
-
-    $overlayDir = Join-Path $generatedFull 'overlays'
-    $targetDispatcher = Join-Path $overlayDir 'overlays_static.c'
-    $targetShards = @()
-    if (Test-Path -LiteralPath $targetDispatcher -PathType Leaf) {
-        $targetShards = @(Get-ChildItem -LiteralPath $overlayDir -Filter 'overlays_static_*.c' -File -ErrorAction Stop)
-    }
-    if ((Test-Path -LiteralPath $targetDispatcher -PathType Leaf) -and $targetShards.Count -eq 4) {
-        return [pscustomobject]@{ Directory=$overlayDir; Dispatcher=$targetDispatcher; Shards=[string[]]@($targetShards | ForEach-Object { $_.FullName }) }
-    }
-
-    # Some previously prepared private input sets stored the dispatcher and
-    # shards directly under generated (or another generated subfolder). Find
-    # only a complete, uniquely identifiable set and copy it into the exact
-    # path required by CMake. Never move, overwrite, regenerate, or download it.
-    $candidateDispatchers = @(
-        Get-ChildItem -LiteralPath $generatedFull -Filter 'overlays_static.c' -File -Recurse -ErrorAction Stop |
-        Where-Object {
-            -not [string]::Equals(
-                [System.IO.Path]::GetFullPath($_.DirectoryName).TrimEnd('\'),
-                [System.IO.Path]::GetFullPath($overlayDir).TrimEnd('\'),
-                [System.StringComparison]::OrdinalIgnoreCase
-            )
-        }
-    )
-    if ($candidateDispatchers.Count -ne 1) {
-        Fail "Static overlay generated-C set is not in the CMake path '$overlayDir'. Found $($candidateDispatchers.Count) alternate dispatcher(s) under '$generatedFull'; exactly one complete set is required. The helper will not regenerate or download proprietary game C."
-    }
-
-    $candidateDispatcher = $candidateDispatchers[0]
-    $candidateDir = $candidateDispatcher.DirectoryName
-    $candidateShards = @(Get-ChildItem -LiteralPath $candidateDir -Filter 'overlays_static_*.c' -File -ErrorAction Stop)
-    if ($candidateShards.Count -ne 4) {
-        Fail "Alternate overlay set '$candidateDir' is incomplete: expected 4 shard files, found $($candidateShards.Count). No files were changed."
-    }
-
-    if (-not (Test-Path -LiteralPath $overlayDir -PathType Container)) {
-        New-Item -ItemType Directory -Path $overlayDir -Force | Out-Null
-    }
-    $sourceFiles = @($candidateDispatcher) + @($candidateShards)
-    foreach ($sourceFile in $sourceFiles) {
-        $destination = Join-Path $overlayDir $sourceFile.Name
-        if (Test-Path -LiteralPath $destination -PathType Leaf) {
-            $sourceHash = Get-FileSha256 $sourceFile.FullName
-            $destinationHash = Get-FileSha256 $destination
-            if ($sourceHash -ne $destinationHash) {
-                Fail "Refusing to overwrite conflicting generated overlay file '$destination'. Existing source set remains untouched."
-            }
+function Report-OptionalStaticOverlays([string]$GeneratedDirectory) {
+    $overlayDir = Join-Path $GeneratedDirectory 'overlays'
+    $dispatcher = Join-Path $overlayDir 'overlays_static.c'
+    if (Test-Path -LiteralPath $dispatcher -PathType Leaf) {
+        $shards = @(Get-ChildItem -LiteralPath $overlayDir -Filter 'overlays_static_*.c' -File -ErrorAction Stop)
+        if ($shards.Count -eq 4) {
+            Write-Check 'Optional static overlay C set is present (dispatcher + 4 shards).'
         }
         else {
-            Copy-Item -LiteralPath $sourceFile.FullName -Destination $destination -ErrorAction Stop
+            Write-Info "Optional static overlay C set is partial ($($shards.Count) shard(s)); preserving the established build flow and leaving handling to CMake."
         }
     }
-
-    $targetShards = @(Get-ChildItem -LiteralPath $overlayDir -Filter 'overlays_static_*.c' -File -ErrorAction Stop)
-    if (-not (Test-Path -LiteralPath $targetDispatcher -PathType Leaf) -or $targetShards.Count -ne 4) {
-        Fail "Could not assemble the expected static overlay source set under '$overlayDir'."
+    else {
+        Write-Info 'Optional static overlay C set is absent; preserving the established build flow. CMake handles this as a non-fatal warning and builds the game with the dirty-RAM interpreter for those images.'
     }
-    Write-Check "Copied the existing static overlay C set from '$candidateDir' into the CMake-required generated\overlays path (original files retained)."
-    return [pscustomobject]@{ Directory=$overlayDir; Dispatcher=$targetDispatcher; Shards=[string[]]@($targetShards | ForEach-Object { $_.FullName }) }
 }
 
 function Test-Amd64Pe([string]$Path) {
@@ -357,8 +307,8 @@ try {
     $mainDispatcher = Join-Path $generatedDir 'SLPS_014.65_dispatch.c'
     $mainShards = @(Get-ChildItem -LiteralPath $generatedDir -Filter 'SLPS_014.65_full_*.c' -File -ErrorAction Stop)
     if (-not (Test-Path -LiteralPath $mainDispatcher -PathType Leaf) -or $mainShards.Count -ne 37) { Fail "Generated game C is incomplete (expected dispatcher + 37 main shards; found $($mainShards.Count)). This helper does not regenerate or delete generated C." }
-    $overlaySources = Resolve-GeneratedOverlaySources -GeneratedDirectory $generatedDir
-    Write-Check "Generated game C: dispatcher + 37 full-C shards; static overlays: $($overlaySources.Shards.Count) shards at $($overlaySources.Directory)"
+    Write-Check "Generated main game C: dispatcher + $($mainShards.Count) full-C shards"
+    Report-OptionalStaticOverlays -GeneratedDirectory $generatedDir
 
     $cuePath = Join-Path $PackageRoot $CueName
     if (-not (Test-Path -LiteralPath $cuePath -PathType Leaf)) { Fail "Place $CueName beside this BAT file: $PackageRoot" }
