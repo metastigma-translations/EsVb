@@ -87,8 +87,21 @@ jobs:
     runs-on: windows-latest
     timeout-minutes: 5
     steps:
-      - name: Checkout helper sources
+      - name: Checkout helper sources and pinned PSXRecomp fixture
         uses: actions/checkout@v4
+        with:
+          submodules: true
+          fetch-depth: 0
+
+      - name: Verify the exact PSXRecomp pin on Windows
+        shell: pwsh
+        run: |
+          $expected = 'b55dd44151ba76cc5c2d8ba8ee32cec34e527300'
+          $actual = (& git -C psxrecomp rev-parse HEAD | Out-String).Trim()
+          if ($LASTEXITCODE -ne 0 -or $actual -ne $expected) {
+              throw "PSXRecomp pin mismatch: expected $expected, found $actual"
+          }
+          Write-Host "Verified PSXRecomp pin $actual"
 
       - name: Set up Python for Windows patch regressions
         uses: actions/setup-python@v5
