@@ -107,7 +107,12 @@ class LiveCmakeOutputPatchTests(unittest.TestCase):
         patched, changed = MODULE.transform_source(source, framework)
         self.assertTrue(changed)
         self.assertEqual(patched.count("_run_streamed_process("), 5)
-        self.assertEqual(patched.count("subprocess.Popen("), 1)
+        # The pinned CLI already uses Popen for non-CMake workers; this transform
+        # adds one shared streaming runner without changing those existing workers.
+        self.assertEqual(
+            patched.count("subprocess.Popen("),
+            source.count("subprocess.Popen(") + 1,
+        )
         self.assertIn("ROOT = Path(", patched)
         self.assertEqual(cli.read_text(encoding="utf-8"), source)
 
