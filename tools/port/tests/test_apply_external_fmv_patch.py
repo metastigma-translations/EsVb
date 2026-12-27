@@ -65,6 +65,22 @@ class ExternalFmvPatchTests(unittest.TestCase):
         paths = MODULE.patch_paths(patch.read_text(encoding="utf-8"))
         self.assertEqual(paths, MODULE.ALLOWED_PATHS)
 
+    def test_current_patch_digest_matches_both_layer_recognizers(self):
+        patch_path = ROOT / "patches/upstream/psxrecomp-external-fmv.patch"
+        patch_bytes = MODULE.normalize_patch_bytes(patch_path.read_bytes())
+        actual = hashlib.sha256(patch_bytes).hexdigest()
+        self.assertEqual(actual, MODULE.EXPECTED_EXTERNAL_FMV_PATCH_SHA256)
+
+        overlay_script = ROOT / "tools/port/apply_overlay_validation_patch.py"
+        overlay_spec = importlib.util.spec_from_file_location(
+            "apply_overlay_validation_patch_for_digest_test", overlay_script
+        )
+        self.assertIsNotNone(overlay_spec)
+        self.assertIsNotNone(overlay_spec.loader)
+        overlay_module = importlib.util.module_from_spec(overlay_spec)
+        overlay_spec.loader.exec_module(overlay_module)
+        self.assertEqual(actual, overlay_module.EXPECTED_EXTERNAL_FMV_PATCH_SHA256)
+
     def test_indexless_lookup_covers_observed_setloc_pre_roll(self):
         patch = (ROOT / "patches/upstream/psxrecomp-external-fmv.patch").read_text(encoding="utf-8")
         gpu = patch.split("diff --git a/runtime/src/gpu_fmv_hd.c", 1)[1].split("diff --git ", 1)[0]
