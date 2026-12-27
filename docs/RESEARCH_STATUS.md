@@ -1,3 +1,13 @@
+## 2026-12-28: External FMV OpenGL/Vulkan presentation divergence
+
+The Vulkan path had a confirmed ordering omission: it called the shared indexless FMV matcher without first calling `gpu_fmv_hd_capture_native_frame()`. That function publishes the latest MDEC source record into `s_last_present_source`; the indexless matcher rejects a candidate with no valid source record. The Vulkan depth-24 path now publishes `MDECDecodeSourceRange` metadata and the colour decode serial before its lookup. A regression test requires publication-before-lookup. Code, patch digest and test commits are recorded in [OPENGL_VULKAN_EXTERNAL_FMV_PRESENTATION_DIAGNOSIS_2026-12-28.md](OPENGL_VULKAN_EXTERNAL_FMV_PRESENTATION_DIAGNOSIS_2026-12-28.md).
+
+OpenGL already performs that publication. Its return to the native stream is caused by the shared fail-closed lookup returning no candidate when the latest MDEC source metadata is invalid or fails generation/serial/LBA-frame validation. The code review confirms the mechanism but does not identify the exact provenance packet that fails in the user's latest run. Preserve all guards; collect a bounded `PSX_FMV_HD_TRACE=1` log across the first fallback to identify whether the VLC transform handoff, MDEC input aggregation, or frame-window mapping is responsible.
+
+**Verification boundary:** the patch and regression are committed; CI, full Windows rebuild and live playback are still pending.
+
+---
+
 ## 2026-12-28: Windows product linked; install validation command repaired
 
 The user confirmed `main.cpp.obj` compiled, `EsVb.exe` linked, runtime dependency staging completed with zero non-system DLLs, Vulkan verification passed, and isolated Windows loader test passed. The new executable is present in the build output.
