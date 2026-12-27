@@ -727,36 +727,36 @@ class ExternalFmvPatchTests(unittest.TestCase):
     def test_patch_section_hunk_classifier_prefers_exact_complete_file_revision(self):
         path = "runtime/src/gpu.c"
         old_patch = (
-            f"diff --git a/{path} b/{path}\\n"
-            f"--- a/{path}\\n+++ b/{path}\\n"
-            "@@ -1,3 +1,5 @@\\n"
-            " int before = 0;\\n"
-            "-int first = 0;\\n"
-            "+int first = 1;\\n"
-            "+int old_helper_a = 0;\\n"
-            "+int old_helper_b = 0;\\n"
-            " int gap1 = 0;\\n"
-            "@@ -6,3 +8,3 @@\\n"
-            " int gap4 = 0;\\n"
-            "-int second = 0;\\n"
-            "+int second = 1;\\n"
-            " int after = 0;\\n"
+            f"diff --git a/{path} b/{path}\n"
+            f"--- a/{path}\n+++ b/{path}\n"
+            "@@ -1,3 +1,5 @@\n"
+            " int before = 0;\n"
+            "-int first = 0;\n"
+            "+int first = 1;\n"
+            "+int old_helper_a = 0;\n"
+            "+int old_helper_b = 0;\n"
+            " int gap1 = 0;\n"
+            "@@ -6,3 +8,3 @@\n"
+            " int gap4 = 0;\n"
+            "-int second = 0;\n"
+            "+int second = 1;\n"
+            " int after = 0;\n"
         )
         current_patch = (
-            f"diff --git a/{path} b/{path}\\n"
-            f"--- a/{path}\\n+++ b/{path}\\n"
-            "@@ -1,3 +1,5 @@\\n"
-            " int before = 0;\\n"
-            "-int first = 0;\\n"
-            "+int first = 2;\\n"
-            "+int current_helper_a = 0;\\n"
-            "+int current_helper_b = 0;\\n"
-            " int gap1 = 0;\\n"
-            "@@ -6,3 +8,3 @@\\n"
-            " int gap4 = 0;\\n"
-            "-int second = 0;\\n"
-            "+int second = 2;\\n"
-            " int after = 0;\\n"
+            f"diff --git a/{path} b/{path}\n"
+            f"--- a/{path}\n+++ b/{path}\n"
+            "@@ -1,3 +1,5 @@\n"
+            " int before = 0;\n"
+            "-int first = 0;\n"
+            "+int first = 2;\n"
+            "+int current_helper_a = 0;\n"
+            "+int current_helper_b = 0;\n"
+            " int gap1 = 0;\n"
+            "@@ -6,3 +8,3 @@\n"
+            " int gap4 = 0;\n"
+            "-int second = 0;\n"
+            "+int second = 2;\n"
+            " int after = 0;\n"
         )
         with tempfile.TemporaryDirectory() as temporary:
             repo = Path(temporary)
@@ -764,14 +764,14 @@ class ExternalFmvPatchTests(unittest.TestCase):
             source.mkdir(parents=True)
             gpu = source / "gpu.c"
             gpu.write_text(
-                "int before = 0;\\n"
-                "int first = 0;\\n"
-                "int gap1 = 0;\\n"
-                "int gap2 = 0;\\n"
-                "int gap3 = 0;\\n"
-                "int gap4 = 0;\\n"
-                "int second = 0;\\n"
-                "int after = 0;\\n",
+                "int before = 0;\n"
+                "int first = 0;\n"
+                "int gap1 = 0;\n"
+                "int gap2 = 0;\n"
+                "int gap3 = 0;\n"
+                "int gap4 = 0;\n"
+                "int second = 0;\n"
+                "int after = 0;\n",
                 encoding="utf-8",
             )
             subprocess.run(["git", "-C", str(repo), "init", "-q"], check=True)
@@ -812,9 +812,9 @@ class ExternalFmvPatchTests(unittest.TestCase):
                 0,
             )
             updated = gpu.read_text(encoding="utf-8")
-            self.assertIn("int first = 2;\\n", updated)
-            self.assertIn("int second = 2;\\n", updated)
-            self.assertIn("int current_helper_a = 0;\\n", updated)
+            self.assertIn("int first = 2;\n", updated)
+            self.assertIn("int second = 2;\n", updated)
+            self.assertIn("int current_helper_a = 0;\n", updated)
 
     def test_patch_section_hunk_classifier_skips_unchanged_context_and_rolls_back(self):
         path = "runtime/src/gpu.c"

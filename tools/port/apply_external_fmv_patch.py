@@ -581,8 +581,8 @@ def _classify_patch_section_hunks(
         for index, (previous_hunk, current_hunk) in enumerate(
             zip(previous_hunks, current_hunks)
         )
-        if "\\n".join(previous_hunk.splitlines()[1:])
-        != "\\n".join(current_hunk.splitlines()[1:])
+        if "\n".join(previous_hunk.splitlines()[1:])
+        != "\n".join(current_hunk.splitlines()[1:])
     }
     if changed_hunks:
         previous_section_match = _git_apply_patch(
