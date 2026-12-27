@@ -8,7 +8,7 @@ Current branch: `feature/external-fmv-mp4`.
 - **Next:** run the updated pinned-runtime Vulkan patch integration and focused regression on Windows/Linux. Then verify Vulkan live playback. For OpenGL, capture `PSX_FMV_HD_TRACE=1` through the first transition back to native video; the bounded VLC/MDEC/GPU rejection records distinguish the exact failing boundary.
 - Detailed evidence and verification boundary: [OPENGL_VULKAN_EXTERNAL_FMV_PRESENTATION_DIAGNOSIS_2026-12-28.md](OPENGL_VULKAN_EXTERNAL_FMV_PRESENTATION_DIAGNOSIS_2026-12-28.md).
 
-**Not yet verified:** CI for the new FMV commits, a fresh full Windows product build, and live playback in either backend.
+**CI verified:** [run 52191240712](https://github.com/metastigma-translations/EsVb/actions/runs/52191240712) SUCCESS; Linux 86 tests (including pinned-runtime FMV → Controller → Vulkan patch integration), Windows 79 tests and PowerShell parser success. The new provenance-before-lookup regression passed on both jobs. **Still pending:** a fresh full Windows product build and live playback in both backends.
 
 ---
 
