@@ -1,6 +1,7 @@
 #include "cpu_state.h"
 #include "func_override.h"
 #include "mod_plugins.h"
+#include "mdec.h"
 #include "psx_memory.h"
 
 #include <cstdint>
@@ -29,6 +30,40 @@ constexpr uint32_t kStellaVlcGuard[] = {
 };
 
 bool s_stella_vlc_override_registered = false;
+
+void trace_stella_mdec_boundary(const char *stage, uint32_t call_number,
+                                  int32_t source_lba, uint64_t source_generation,
+                                  uint32_t expected_new_words) {
+    if (!stella_vlc_trace_enabled()) return;
+
+    MDECDebugState mdec_state{};
+    MDECDecodeSourceRange source_range{};
+    source_range.first_lba = -1;
+    source_range.last_lba = -1;
+    mdec_debug_get_state(&mdec_state);
+    const int source_valid = mdec_get_last_color_decode_source(&source_range);
+    const uint32_t pending_words =
+        source_generation ? psx_fmv_provenance_count_words(source_generation) : 0u;
+
+    std::fprintf(stderr,
+        "psxrecomp: FMV TRACE STELLA MDEC stage=%s call=%u src_lba=%d gen=%llu "
+        "pending_tag_words=%u new_words=%u all_serial=%u color_serial=%u "
+        "command=%08X expected_halfwords=%u input_count=%u busy=%u "
+        "stop_reason=%u decode_pos=%u decode_end=%u macroblocks=%u "
+        "source_valid=%u source_lba=%d..%d source_gen=%llu source_halfwords=%u\\n",
+        stage, call_number, source_lba,
+        static_cast<unsigned long long>(source_generation),
+        pending_words, expected_new_words,
+        mdec_get_decode_count(), mdec_get_color_decode_count(),
+        mdec_state.command, mdec_state.expected_halfwords, mdec_state.input_count,
+        mdec_state.busy, mdec_state.decode_stop_reason,
+        mdec_state.decode_input_pos, mdec_state.decode_input_end,
+        mdec_state.decode_macroblocks, source_valid,
+        source_range.first_lba, source_range.last_lba,
+        static_cast<unsigned long long>(source_range.stream_generation),
+        source_range.consumed_halfwords);
+    std::fflush(stderr);
+}
 
 int stella_vlc_provenance_wrap(CPUState *cpu) {
     if (!cpu) return 0;
@@ -143,6 +178,13 @@ int stella_vlc_provenance_wrap(CPUState *cpu) {
         return 1;
     }
 
+    /* At this point raw STRRBUF tags are consumed but the current VLCBUF
+     * payload has not yet been tagged. The pending count therefore measures
+     * whether DMA0 drained earlier packets from this generation. */
+    if (trace_call)
+        trace_stella_mdec_boundary("before-current-dma0", call_number,
+                                   source_lba, source_generation, dma_words);
+
     const uint32_t payload_address = destination + 4u; /* MDEC command is excluded from DMA0 payload */
     const uint32_t payload_bytes = dma_words * 4u;
     if (!psx_ram_resolve(payload_address, payload_bytes, nullptr)) {
@@ -157,6 +199,9 @@ int stella_vlc_provenance_wrap(CPUState *cpu) {
         psx_fmv_provenance_mark_cdrom_word(
             payload_address + word * 4u, source_lba, source_generation);
     }
+    if (trace_call)
+        trace_stella_mdec_boundary("after-current-mark", call_number,
+                                   source_lba, source_generation, dma_words);
     if (trace_call)
         std::fprintf(stderr,
             "psxrecomp: FMV TRACE STELLA VLC propagated src=%08X dst=%08X command=%08X count=%u words=%u lba=%d gen=%llu\n",
