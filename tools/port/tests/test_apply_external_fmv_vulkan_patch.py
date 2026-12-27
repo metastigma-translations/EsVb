@@ -168,7 +168,7 @@ class ExternalFmvVulkanPatchTests(unittest.TestCase):
             main_start = fmv_patch.index(
                 "diff --git a/runtime/src/main.cpp b/runtime/src/main.cpp"
             )
-            main_end = fmv_patch.find("\\ndiff --git ", main_start + 1)
+            main_end = fmv_patch.find("\ndiff --git ", main_start + 1)
             main_section = fmv_patch[main_start:] if main_end < 0 else fmv_patch[main_start:main_end + 1]
             git("apply", "-", input_text=main_section)
 
