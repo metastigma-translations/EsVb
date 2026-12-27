@@ -1,3 +1,15 @@
+## 2026-12-28: Windows CMake now passes; runtime compile stops visibly at main.cpp
+
+The user's latest local transcript verifies that all four source patch layers apply and CMake configuration/generation completes. The next command builds `esvb-stage-runtime-dependencies`, which depends on `psx-runtime`; the visible output reaches the real compile of pinned PSXRecomp `runtime/src/main.cpp`.
+
+Confirmed source facts: pinned main.cpp is 25,628 lines / 1,250,722 UTF-8 characters; Release runtime IPO is enabled; the CLI defaults parallelism to `os.cpu_count()` unless `CMAKE_BUILD_PARALLEL_LEVEL` is explicitly set. This run uses 12 jobs.
+
+The stationary Ninja progress line is insufficient to classify a hang. Check compiler CPU-time delta and working set before interrupting. If active, allow the translation unit to finish. If flat across repeated samples, retry using the existing CMake cache and two parallel jobs before changing LTO or source. No CMake cache deletion, source reset, game-C regeneration, or EXE replacement is authorized by this diagnosis.
+
+Detailed evidence and open questions: [WINDOWS_BUILD_RUNTIME_MAIN_CPP_DIAGNOSTIC_2026-12-28.md](WINDOWS_BUILD_RUNTIME_MAIN_CPP_DIAGNOSTIC_2026-12-28.md).
+
+---
+
 
 
 ## 2026-12-28 checkpoint: production Vulkan patcher LF stdin repair CI-verified; local product build pending

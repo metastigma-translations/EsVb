@@ -1,3 +1,16 @@
+# Active handoff — 2026-12-28: Windows runtime compile pause at main.cpp
+
+Current branch: `feature/external-fmv-mp4`. Previous production Vulkan patcher fix remains CI-verified on Windows/Linux at run 52188037144. This new issue is after successful CMake configure and patch application.
+
+- Latest Windows transcript now shows Overlay, External FMV, Controller and Vulkan patch layers accepted; CMake configure/generate succeeds.
+- Build target is `esvb-stage-runtime-dependencies`, which depends on `psx-runtime` via `TARGET_FILE_DIR`/ `TARGET_RUNTIME_DLLS`; it compiles the actual runtime.
+- Last visible Ninja task: `[10/13] ... psxrecomp/runtime/src/main.cpp.obj`. Pinned main.cpp has 25,628 lines / 1,250,722 characters. Release runtime IPO/LTO is enabled; CLI defaults parallelism to `os.cpu_count()`, reported by this run as 12.
+- This is not yet a proven hang: Ninja prints progress as jobs finish. CPU delta/working-set sampling is needed to tell active compilation from resource deadlock.
+- Full evidence and safe next diagnostic are in [WINDOWS_BUILD_RUNTIME_MAIN_CPP_DIAGNOSTIC_2026-12-28.md](WINDOWS_BUILD_RUNTIME_MAIN_CPP_DIAGNOSTIC_2026-12-28.md).
+- **Next:** obtain 8–10 second CPU-time deltas and working set for clang++/ninja/cmake. If clang++ is active, don't interrupt it. If flat across repeated samples, retry on the existing cache with `CMAKE_BUILD_PARALLEL_LEVEL=2`; only consider `--no-lto` if that still stalls. Preserve generated C, Ninja cache, original disc and installed EXE.
+
+---
+
 # Active handoff — 2026-12-28: production Vulkan patcher stdin fix CI-verified; local product build pending
 
 Current work remains on `feature/external-fmv-mp4`. Latest code commits:
