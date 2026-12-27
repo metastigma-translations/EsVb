@@ -12343,3 +12343,14 @@ The user's read-only diagnostic on the pinned PSXRecomp revision b55dd44151ba76c
 A guarded migration was added to the feature branch. It verifies the archived previous patch's SHA-256 and exact reverse-application against the pinned submodule, verifies the old SetLoc/MDEC signatures and current controller/helper markers, then reverses/reapplies the 30 FMV patch paths while excluding runtime/src/main.cpp (which contains the later controller layer and is unchanged between patch revisions). It checks the new layer and rolls back to the previous patch if the current patch cannot be applied or verified. The overlay applicator now recognises this exact legacy stack so CMake can reach the FMV migration step instead of stopping prematurely.
 
 Validation status must be read from the new commit's GitHub Actions. This is a patch-stack/configure repair only; it does not claim a new game EXE or successful in-game FMV playback.
+
+
+---
+
+# Active handoff — 2026-12-27: generated overlay source layout recovery in Windows helper
+
+- The user's Windows run reached generated-C validation and failed because the helper enumerated `generated\\overlays` before checking that the directory existed. The direct `Get-ChildItem` exception obscured the actual missing-layout condition.
+- CMake requires `generated/overlays/overlays_static.c` plus four `overlays_static_*.c` shards. These private generated files are intentionally excluded from Git.
+- Helper commit `54b6a33313b98124025f2cc120739699ef9f0ae2` adds `Resolve-GeneratedOverlaySources`: it validates the expected location; if a complete, uniquely identifiable dispatcher + four-shard set exists elsewhere under the same `generated` tree, it copies the set into `generated/overlays`. Original files are retained, and existing destination files are never overwritten if hashes differ. Missing, incomplete or ambiguous sets fail with an explicit diagnostic; no generated C is recreated or downloaded.
+- The Windows helper CI run `52057936417` passed PowerShell parsing/contract checks, the overlay-layout recovery regression (including preservation of originals and clean failure when no set exists), the Windows PowerShell 5.1 Git-stderr regression, and exact four-file ZIP validation. Artifact ID: `17954693772`.
+- This verifies the helper package and migration logic only. It is not a full EsVb product build using the user's private generated C, source input, and Ninja cache.
