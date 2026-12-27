@@ -861,6 +861,11 @@ function Disable-PortableVulkanOffer([string]$ConfigPath) {
     } else {
         [void]$mergedVideoLines.Add('offer_vulkan = false')
     }
+    if ($keySlots.ContainsKey('renderer')) {
+        $mergedVideoLines[[int]$keySlots['renderer']] = 'renderer = "opengl"'
+    } else {
+        [void]$mergedVideoLines.Add('renderer = "opengl"')
+    }
 
     $output = New-Object System.Collections.ArrayList
     foreach ($line in $preamble) { [void]$output.Add([string]$line) }
@@ -890,7 +895,7 @@ function Disable-PortableVulkanOffer([string]$ConfigPath) {
     # exact package config before the newly built EXE is copied into GAME.
     $tomlCheck = 'import pathlib,sys,tomllib; tomllib.loads(pathlib.Path(sys.argv[1]).read_text(encoding="utf-8-sig")); print("TOML syntax OK")'
     Invoke-Python @('-c',$tomlCheck,$ConfigPath) 'Portable game.toml syntax verification'
-    Write-Ok 'Portable game.toml repaired: exactly one [video] table; offer_vulkan=false; TOML parser validation passed.'
+    Write-Ok 'Portable game.toml repaired: one [video] table; renderer=opengl; offer_vulkan=false; TOML parser validation passed.'
 }
 
 function Ensure-FmvHdLayout {
