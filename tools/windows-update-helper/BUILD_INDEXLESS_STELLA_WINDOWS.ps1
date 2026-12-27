@@ -129,8 +129,8 @@ function Resolve-BuildRoot([string]$RequestedDirectory,[string]$ResolvedSourceRo
         $cache = Join-Path $child.FullName 'CMakeCache.txt'
         if ((Test-Path -LiteralPath $cache -PathType Leaf) -and (Test-Path -LiteralPath (Join-Path $child.FullName 'build.ninja') -PathType Leaf)) {
             $generator = Get-CacheValue $cache 'CMAKE_GENERATOR'
-            $home = Get-CacheValue $cache 'CMAKE_HOME_DIRECTORY'
-            if ($generator -eq 'Ninja' -and [string]::Equals([System.IO.Path]::GetFullPath($home).TrimEnd('\'),[System.IO.Path]::GetFullPath($ResolvedSourceRoot).TrimEnd('\'),[System.StringComparison]::OrdinalIgnoreCase)) { $candidates += $child.FullName }
+            $cacheHomeDir = Get-CacheValue $cache 'CMAKE_HOME_DIRECTORY'
+            if ($generator -eq 'Ninja' -and [string]::Equals([System.IO.Path]::GetFullPath($cacheHomeDir).TrimEnd('\'),[System.IO.Path]::GetFullPath($ResolvedSourceRoot).TrimEnd('\'),[System.StringComparison]::OrdinalIgnoreCase)) { $candidates += $child.FullName }
         }
     }
     if ($candidates.Count -eq 1) { Write-Check "Auto-detected existing Ninja cache: $($candidates[0])"; return ([System.IO.Path]::GetFullPath($candidates[0])).TrimEnd('\') }

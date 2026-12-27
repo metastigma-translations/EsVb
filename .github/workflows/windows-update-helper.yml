@@ -43,6 +43,7 @@ jobs:
           if (-not $source.Contains("CMAKE_HOME_DIRECTORY") -or -not $source.Contains("CMakeCache.txt") -or -not $source.Contains("build.ninja")) { throw "Existing CMake/Ninja cache validation missing." }
           if (-not $source.Contains("ESVB_SOURCE_ROOT") -or -not $source.Contains("ESVB_BUILD_DIR") -or -not $source.Contains("ESVB_PYTHON")) { throw "Portable path overrides missing." }
           if ($source.Contains("E:\EsVbBuild") -or $source.Contains("Python-3.14.11") -or $source.Contains("LOCALAPPDATA\EsVbBuildTools")) { throw "Machine-specific build paths found." }
+          if ($source -match '(?im)^\s*\$home\s*=') { throw 'Do not assign to PowerShell automatic variable $HOME.' }
           if ($source -match "(?m)^\s*&\s*git\b") { throw "A direct Git invocation bypasses the native-process wrapper." }
           if ($source -match "(?im)^\s*git\s+(reset|clean)\b") { throw "Destructive Git command found." }
           if ($source -match "(?im)^\s*Remove-Item[^\r\n]*(CMakeCache\.txt|build\.ninja)") { throw "Build-cache deletion found." }
