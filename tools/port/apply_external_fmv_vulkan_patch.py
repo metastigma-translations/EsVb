@@ -26,13 +26,23 @@ LAYERED_MAIN_MARKERS = (
 
 def run_git(repo: Path, *args: str, input_text: str | None = None,
             check: bool = True) -> subprocess.CompletedProcess[str]:
-    result = subprocess.run(
+    # Git patches are byte streams, not text input. On Windows, text=True
+    # translates LF to CRLF on stdin and makes valid LF patch context fail.
+    # Encode explicitly and decode captured output only for diagnostics.
+    input_bytes = input_text.encode("utf-8") if input_text is not None else None
+    raw = subprocess.run(
         ["git", "-C", str(repo), *args],
-        input=input_text,
-        text=True,
+        input=input_bytes,
+        text=False,
         stdout=subprocess.PIPE,
         stderr=subprocess.PIPE,
         check=False,
+    )
+    result = subprocess.CompletedProcess(
+        raw.args,
+        raw.returncode,
+        raw.stdout.decode("utf-8", errors="replace"),
+        raw.stderr.decode("utf-8", errors="replace"),
     )
     if check and result.returncode:
         detail = (result.stderr or result.stdout).strip()
