@@ -1,3 +1,11 @@
+## 2026-12-28: Windows product linked; install validation command repaired
+
+The user confirmed `main.cpp.obj` compiled, `EsVb.exe` linked, runtime dependency staging completed with zero non-system DLLs, Vulkan verification passed, and isolated Windows loader test passed. The new executable is present in the build output.
+
+Install stopped after backing up the old portable executable and normalizing/backing up the user `game.toml`. A PowerShell native-argument quoting issue stripped embedded double quotes from an inline Python `-c` validator, causing a Python syntax error before the new EXE copy step. This does not establish that the TOML file itself is invalid.
+
+Repair in code: invoke standalone `validate_portable_toml.py` by file path; add tests for valid and invalid TOML plus the production helper's invocation; update CI path filters, README and SHA256 manifest. The old portable EXE was not replaced. Full package installation remains pending Windows CI and a successful install-stage run.
+
 ## 2026-12-28: Windows CMake now passes; runtime compile stops visibly at main.cpp
 
 The user's latest local transcript verifies that all four source patch layers apply and CMake configuration/generation completes. The next command builds `esvb-stage-runtime-dependencies`, which depends on `psx-runtime`; the visible output reaches the real compile of pinned PSXRecomp `runtime/src/main.cpp`.
