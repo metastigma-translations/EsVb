@@ -113,7 +113,7 @@ bool run_valid_sector(uint32_t destination) {
                     "marked VLCBUF word retains exact LBA/generation");
     }
     ok &= check(state().tags.find(ram_offset(destination)) == state().tags.end(),
-                "MDEC command word is not marked");
+                "STR header word is not marked");
     ok &= check(state().tags.find(ram_offset(destination + 4u + expected_words * 4u)) ==
                     state().tags.end(),
                 "words beyond DMA0 BCR are not marked");
