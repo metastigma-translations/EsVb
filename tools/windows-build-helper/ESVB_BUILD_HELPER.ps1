@@ -144,6 +144,19 @@ function Invoke-Python([string[]]$Arguments,[string]$Label='Python command') {
     Invoke-Checked -FilePath $script:PythonExe -Arguments $all -Label $Label | Out-Null
 }
 
+function Test-FmvRuntimePatches {
+    Write-Step 'Run FMV patch safety and exact SetLoc pre-roll regression tests'
+    Push-Location $script:SourceRoot
+    try {
+        Invoke-Python @('-m','unittest',
+            'tools.port.tests.test_apply_external_fmv_patch',
+            'tools.port.tests.test_apply_external_fmv_vulkan_patch',
+            '-v') 'External FMV runtime regression tests'
+    }
+    finally { Pop-Location }
+    Write-Ok 'External FMV patch digests, safe patch layering, OpenGL SetLoc=55408 lookup and Vulkan presentation regressions passed.'
+}
+
 function Get-Sha256([string]$Path) {
     return (Get-FileHash -LiteralPath $Path -Algorithm SHA256).Hash.ToLowerInvariant()
 }
@@ -1155,6 +1168,7 @@ try {
 
     Get-Python
     Prepare-Source
+    Test-FmvRuntimePatches
     Patch-PlayerDiagnosticBounds
     Patch-CompilerWarningNoise
     Ensure-ToolchainAndEmitters
