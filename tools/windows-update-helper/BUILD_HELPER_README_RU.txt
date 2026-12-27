@@ -69,11 +69,7 @@ CI содержит отдельный регрессионный тест по�
   быть чистыми; локальные изменения внутри PSXRecomp submodule не сбрасываются.
 - Проверяет обязательный migration fix e189a1f и точные существующие pins
   PSXRecomp / recomp-ui / rbengine. Submodule update/reset не выполняется.
-- Проверяет исходный SLPS_014.65 по SHA-256 и наличие всех 37 main generated-C
-  shards и четырёх static overlay shards. Если полный overlay-набор уже лежит
-  в другом каталоге внутри generated, helper копирует dispatcher и четыре shard
-  в generated\\overlays, не перемещая и не перезаписывая оригиналы. Если полного
-  набора нет, helper сообщает об этом; генерировать закрытые игровые входы он не пытается.
+- Проверяет исходный SLPS_014.65 по SHA-256 и наличие dispatcher + 37 main generated-C shards. Static overlay C — необязательные исходники: если их нет, helper не блокирует сборку и оставляет обработку CMake. В таком режиме CMake предупреждает, что static overlays не подключены, и эти образы исполняются через dirty-RAM interpreter. Helper не создаёт и не генерирует закрытые overlay-файлы.
 - Проверяет CUE и наличие каждого FILE-трека в той же папке, где лежат BAT.
 - Проверяет уже существующий CMakeCache.txt/build.ninja, его Ninja generator,
   Windows target, Release config и точное совпадение CMake source root.
