@@ -342,3 +342,37 @@ These values are generated MDEC DECODE commands at the start of VLCBUF, not the 
 The runtime wrapper now reads the generated VLCBUF dword, requires opcode 1 (`MDEC DECODE`), derives DMA0 BCR words from its low 16-bit count using the game's `count >> 5` × 32-word rule, and tags only the payload at VLCBUF + 4. The Windows host regression now exercises the observed `0x38002C60` / 11,360-word and `0x38002C80` / 11,392-word packets on the two ping-pong buffers, plus invalid opcode, zero count, overflow, missing/mixed provenance and capture-disabled cases.
 
 This corrects the command-format assumption and fixture. It does **not** prove that DMA0 consumes the tags or that MDEC publishes a valid colour source. The live trace supplied so far ends after VLC propagation; it contains no post-propagation DMA0/MDEC success record. Do not claim external frame selection until a new runtime trace reports it.
+
+
+## DMA0/MDEC boundary instrumentation — 2026-12-27
+
+### Confirmed MDEC command semantics in the pinned implementation
+
+At PSXRecomp pin `b55dd44151ba76cc5c2d8ba8ee32cec34e527300`, `mdec.c::begin_command()` sets `expected_halfwords = (command & 0xFFFF) * 2` for `MDEC_CMD_DECODE`. Therefore the live VLC packets imply:
+
+| VLCBUF command | DMA0 words from the game's BCR rule | MDEC expected halfwords |
+|---|---:|---:|
+| `0x38002C60` | 11,360 | 22,720 |
+| `0x38002C80` | 11,392 | 22,784 |
+
+The BCR-derived DMA0 payload length and MDEC's expected halfword count are consistent: two halfwords per 32-bit DMA word. The pinned `execute_decode()` then parses the collected `mdec.input_count` halfwords and records `decode_input_pos`, `decode_input_end`, `decode_stop_reason`, and `decode_macroblocks`. This is a source-level consistency check, not proof that the live DMA0 path reaches the MDEC FIFO.
+
+### New bounded live trace
+
+The package-gated VLC wrapper now queries the production MDEC debug API at each of its first 32 capture calls. It logs two points after the original VLC transform:
+
+- `stage=before-current-dma0`: the 504 STRRBUF source tags for this packet have been consumed, but the current VLCBUF output range has not yet been marked. `pending_tag_words` therefore counts any prior still-tagged RAM words for the same generation.
+- `stage=after-current-mark`: the current BCR-sized VLCBUF payload has been tagged. The pending count should increase by exactly the logged `new_words`, plus any tags already pending from earlier packets.
+
+Both lines also report all-decode and colour-decode serials, last MDEC command, expected/input halfwords, busy state, decoder stop reason/position/end, macroblock count, and the last published source interval. The pending count is global to the RAM sidecar for that generation, not restricted to VLCBUF; interpret it as a pipeline-wide outstanding-tag count, not a per-buffer count.
+
+Interpretation for the next live trace:
+
+1. If pending tags remain after the previous packet and do not drain before the next VLC call, the break is between VLCBUF marking and DMA0 consumption (or the DMA0 path never runs).
+2. If pending tags drain but colour serial remains zero, inspect whether the DMA0 request reached MDEC and whether a decode command was actually accepted.
+3. If colour serial advances but `source_valid=0`, use stop reason, input position/end, macroblock count, and published source fields to distinguish incomplete colour decode from tag aggregation rejection.
+4. If the range is valid, retain the existing GPU source-LBA/generation/serial checks and continue to external-frame selection.
+
+The Windows compile harness now supplies stubs for the MDEC debug calls. No SetLoc table, LBA range, DMA count rule, MDEC decode behavior, XA path, or GPU fail-closed check was changed by this instrumentation.
+
+**Status:** source changes are committed on `feature/external-fmv-mp4`; Linux/runtime and Windows compile CI are still being checked. The trace requires a rebuilt Windows product to produce live evidence. Do not describe the provenance path as fixed until MDEC publishes a valid colour source and GPU selects an external frame.
