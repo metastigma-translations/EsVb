@@ -107,3 +107,85 @@ Interpretation:
 - If both are empty, this conditional bypass is excluded and diagnosis must continue on the ordinary CD FIFO → DMA3 → RAM → DMA0 → MDEC path.
 
 Do not globally clear or change these variables as a workaround; first record their exact values for the failing launch. Do not weaken the GPU gate. No build or runtime test was run during this source inspection.
+
+
+## Confirmed provenance break in the original Resource-2 MIPS path — 2026-12-27
+
+This is the first source-level explanation that directly accounts for the runtime's missing MDEC source tags. The evidence comes from the original Japanese PS-X EXE plus Resource-2 extracted from the verified original EPICA.BIN, not from assumptions about PSXRecomp internals.
+
+### Buffer layout and DMA3 destination
+
+Resource-2 init at `0x8006C244` creates a DECENV object and allocates these named buffers (the names are present as NUL-terminated strings in the original overlay):
+
+| DECENV offset | Buffer | Size |
+|---:|---|---:|
+| `+0x0C` | `STRRBUF` | `0x10000` bytes |
+| `+0x10` | `VLCBUF0` | `0x14000` bytes |
+| `+0x14` | `VLCBUF1` | `0x14000` bytes |
+| `+0x18` | ping-pong selector | 4 bytes |
+| `+0x1C` | `IMGBUF0` | `0x2D00` bytes |
+| `+0x20` | `IMGBUF1` | `0x2D00` bytes |
+
+The queue initialiser at Resource-2 `0x8006C36C` passes `STRRBUF` and a slot count of `0x20` to EXE `0x8003DBF0`. That function records the base at global `0x800684A8` and the count (32) at `0x800684AC`.
+
+The 64-KiB STRRBUF is laid out as:
+- 32 queue records × 32 bytes = `0x400` bytes at the start;
+- 32 payload slots × 2016 bytes = `0xFC00` bytes after the records;
+- total `0x10000` bytes.
+
+EXE `0x80041290` returns the metadata record at `STRRBUF + slot*32` and the payload pointer at:
+
+```text
+STRRBUF + (32*32) + slot*2016
+= STRRBUF + 0x400 + slot*2016
+```
+
+The DMA3 destination calculation at EXE `0x80041A4C–0x80041A98` independently computes the same payload address and stores it in global `0x800684A4`. The normal path at `0x80041B60–0x80041B80` starts channel 3 with BCR `0x1F8` (504 words = 2016 bytes). The alternate prebuffer path copies 504 words into that same STRRBUF payload slot. Thus the raw per-sector payload block that the Resource-2 VLC routine receives is in STRRBUF, not in either VLCBUF.
+
+### CPU VLC transform destroys the provenance chain
+
+Resource-2 routine `0x8006CA10` calls `0x8006CA84` to obtain the next STRRBUF payload pointer. On success it toggles the selector at DECENV `+0x18`, chooses the corresponding output pointer from DECENV `+0x10` / `+0x14`, and calls:
+
+```text
+0x8006CA48: JAL 0x800703B4
+$a0 = raw payload pointer in STRRBUF
+$a1 = selected output pointer (VLCBUF0 or VLCBUF1)
+```
+
+The selector makes the output **ping-pong** between VLCBUF0 and VLCBUF1. This is why both buffers need provenance handling; it is not a fixed VLCBUF0-only destination.
+
+`0x800703B4` is an actual VLC bitstream transformation, not a byte copy. It reads the compressed STRRBUF payload using loads from `$a0`, then emits a new MDEC command and expanded run/level halfwords through ordinary guest `SW`/`SH` stores to `$a1`. Examples in the original function include:
+- `SW $9, 0($5)` at `0x80070458` (new MDEC command);
+- `SH` output stores at `0x80070548`, `0x80070588`, `0x80070630`, `0x80070650`, `0x80070670`, and `0x80070680`;
+- `0x800706BC` fills the output tail with `0xFE00` halfwords up to the calculated packet boundary.
+
+The boundary is computed from the low 16 bits of the generated command: `destination + 4 + word_count*4`. The transformed command and its VLC payload therefore live in the selected VLCBUF, separate from the source bytes in STRRBUF.
+
+### DMA0 consumes the untagged transformed buffer
+
+The later Resource-2 MDEC path at `0x8006C518` reads the current selector at DECENV `+0x18`, loads the same selected VLCBUF0/VLCBUF1 pointer, and calls `0x8006FE58`.
+
+`0x8006FE58` updates the command flags and calls `0x800700A4`. The latter:
+- sets DMA0 MADR to `selected_VLCBUF + 4`, skipping the command word;
+- derives DMA0 BCR from the command's low-16-bit word count (`count >> 5` blocks of 32 words);
+- writes the command word to MDEC DATA;
+- starts DMA0 with CHCR `0x01000201`.
+
+The ordinary FMV patch correctly tags DMA3-written STRRBUF words. However, the game then transforms those bytes into VLCBUF0/VLCBUF1 using normal CPU stores. The FMV patch's RAM-write hooks invalidate provenance on those CPU stores, and the original game has no FMV provenance propagation operation after the transform. DMA0 consequently calls `psx_fmv_provenance_take_word()` on the selected VLCBUF data range, where no valid tags exist. MDEC sees untagged halfwords and `mdec_publish_color_source()` rejects the source.
+
+**This explains the observed `source_valid=0` and `source_lba=-1..-1` without any SetLoc or generation mismatch.** The CD DMA3 provenance can be correct and still disappear before the MDEC DMA0 input.
+
+### Correct implementation point
+
+The needed propagation boundary is immediately after a successful `0x800703B4` transform and before the subsequent DMA0 consumes the selected VLCBUF:
+
+1. Read the source LBA/generation from the STRRBUF payload pointer supplied in `$a0`. Fail closed unless the source payload's relevant words consistently belong to one LBA and generation.
+2. Read the generated command word at `$a1`; derive the exact DMA0 word count from the command/BCR rule. Verify the count is 32-word aligned (or use the exact BCR-truncated count), and check the destination range is inside the selected VLCBUF.
+3. Mark the **selected** VLCBUF data range beginning at `$a1+4` with that source LBA/generation. The active buffer alternates between VLCBUF0 and VLCBUF1, so use the actual `$a1` pointer rather than hard-coding a buffer.
+4. Let the existing DMA0 `take_word()` and MDEC halfword aggregation run unchanged. Keep all GPU LBA, generation, serial and frame-range checks fail-closed.
+
+Do not simply tag the whole VLCBUF allocation: use only the words DMA0 will actually consume, and invalidate stale metadata outside that range as needed. Do not copy one sector's tag across the entire MDEC frame; successive transformed sector packets may contribute successive LBA intervals to one MDEC decode.
+
+### Evidence boundary
+
+The static original-code path, buffer names, allocations, ping-pong selection, transform stores, and DMA0 address/count derivation are confirmed. The next implementation step is to add a narrowly scoped post-transform provenance hook and a production-linked regression that covers STRRBUF tag → VLCBUF output tag → DMA0 take → MDEC published source. The live runtime trace has not yet been rerun with this correction. No runtime source was changed and no build was run.
