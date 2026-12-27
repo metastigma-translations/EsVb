@@ -88,3 +88,57 @@ the previous Windows CI coverage gap. It still does not constitute a full
 Windows EsVb product configure/compile/link, EXE package/install, or in-game
 Vulkan FMV playback test. The next local helper run should now pass this
 integration test and proceed to the actual build stage.
+
+
+## Second Windows stdin regression: production Vulkan patcher still uses text mode — 2026-12-28
+
+### User-visible failure
+
+The user's Windows build completed the 82-test regression group, generated all
+1,316 main-image functions and all four EPICA overlay shards, then failed at
+CMake configuration when the Vulkan-FMV patch could not apply to
+`runtime/src/main.cpp:11625`. The external FMV and Controller layers had
+already been recognized/applied. No product build or install was performed.
+
+### Confirmed source-level cause
+
+The production entry point is
+`cmake/ApplyExternalFMVVulkanPatch.cmake`, which invokes
+`tools/port/apply_external_fmv_vulkan_patch.py`. Its production
+`run_git()` currently calls `subprocess.run(..., input=input_text, text=True)`.
+On Windows, that text-mode stdin can translate the LF patch stream to CRLF
+before Git reads it, while the pinned source fixture/files are LF.
+
+The integration test does **not** exercise that production stdin path. Its
+local `git()` wrapper separately encodes `input_text` as UTF-8 bytes and
+calls subprocess with `text=False`. Thus the test verifies the safe mechanism
+but does not detect the text-mode defect in `MODULE.run_git()`. The passing
+82-test result is therefore not evidence that the actual CMake Vulkan patcher
+can apply on Windows.
+
+This is distinct from the earlier fixture-wrapper regression recorded above:
+that wrapper was repaired, but the same unsafe text-mode pattern remains in
+the separate production Vulkan patcher.
+
+### Required repair and validation
+
+1. Change the production Vulkan patcher's Git wrapper to send UTF-8 bytes with
+   `text=False`, and decode captured stdout/stderr for existing diagnostics.
+2. Make the integration fixture call the production `MODULE.run_git()`
+   rather than maintaining a second implementation of Git stdin handling.
+   Add a focused unit test asserting that patch input reaches subprocess as
+   bytes with `text=False`.
+3. Re-run the exact 82-test suite on Windows with the pinned PSXRecomp
+   submodule present; require the full Overlay → FMV → Controller → Vulkan
+   patch sequence and reverse/idempotence checks to pass.
+4. Proceed to full CMake configure/build only after those checks pass. Preserve
+   the existing EsVb.exe until a verified replacement is installed.
+
+### Validation boundary
+
+The mismatch between production and test code is confirmed by direct source
+inspection. The exact Windows text-mode conversion is the failure mechanism
+consistent with the reported hunk-only error and the earlier reproduced
+regression. The source fix and Windows re-run are pending. The user's original
+CUE/BIN, generated game C, Ninja cache, and retained EsVb.exe must not be
+cleaned or overwritten during this repair.
