@@ -151,8 +151,7 @@ class ExternalFmvVulkanPatchTests(unittest.TestCase):
                 # carriage returns in the patch context and rejects the hunk.
                 patch_input = None
                 if input_text is not None:
-                    normalized = input_text.replace("\\r\\n", "\\n").replace("\\r", "\\n")
-                    patch_input = normalized.encode("utf-8")
+                    patch_input = input_text.encode("utf-8")
                 completed = subprocess.run(
                     ["git", "-C", str(repo), *args],
                     input=patch_input, text=False,
