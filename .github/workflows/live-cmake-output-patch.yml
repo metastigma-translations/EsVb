@@ -7,6 +7,8 @@ on:
       - tools/port/apply_live_cmake_output_patch.py
       - tools/port/tests/test_apply_live_cmake_output_patch.py
       - tools/port/tests/test_windows_build_bootstrap.py
+      - tools/port/apply_overlay_validation_patch.py
+      - tools/port/tests/test_apply_overlay_validation_patch.py
       - tools/windows-build-helper/02_GENERATE_GAME_C_AND_BUILD.bat
       - tools/windows-build-helper/ESVB_BUILD_HELPER.ps1
   pull_request:
@@ -15,6 +17,8 @@ on:
       - tools/port/apply_live_cmake_output_patch.py
       - tools/port/tests/test_apply_live_cmake_output_patch.py
       - tools/port/tests/test_windows_build_bootstrap.py
+      - tools/port/apply_overlay_validation_patch.py
+      - tools/port/tests/test_apply_overlay_validation_patch.py
       - tools/windows-build-helper/02_GENERATE_GAME_C_AND_BUILD.bat
       - tools/windows-build-helper/ESVB_BUILD_HELPER.ps1
 
