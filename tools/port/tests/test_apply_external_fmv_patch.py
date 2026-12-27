@@ -554,26 +554,26 @@ class ExternalFmvPatchTests(unittest.TestCase):
             target = framework / "runtime/src/memory.c"
             target.parent.mkdir(parents=True)
             target.write_text(
-                "int base = 1;\\n"
-                "int overlay_watch = 1;\\n"
-                "void fmv_provenance(void) {}\\n",
+                "int base = 1;\n"
+                "int overlay_watch = 1;\n"
+                "void fmv_provenance(void) {}\n",
                 encoding="utf-8",
             )
             patch = (
-                "diff --git a/runtime/src/memory.c b/runtime/src/memory.c\\n"
-                "--- a/runtime/src/memory.c\\n"
-                "+++ b/runtime/src/memory.c\\n"
-                "@@ -1 +1,3 @@\\n"
-                " int base = 1;\\n"
-                "+int overlay_watch = 1;\\n"
-                "+void fmv_provenance(void) {}\\n"
+                "diff --git a/runtime/src/memory.c b/runtime/src/memory.c\n"
+                "--- a/runtime/src/memory.c\n"
+                "+++ b/runtime/src/memory.c\n"
+                "@@ -1 +1,3 @@\n"
+                " int base = 1;\n"
+                "+int overlay_watch = 1;\n"
+                "+void fmv_provenance(void) {}\n"
             )
             self.assertTrue(MODULE._patch_added_lines_present(
                 framework, patch, {"runtime/src/memory.c"}
             ))
             target.write_text(
-                "int base = 1;\\n"
-                "int overlay_watch = 1;\\n",
+                "int base = 1;\n"
+                "int overlay_watch = 1;\n",
                 encoding="utf-8",
             )
             self.assertFalse(MODULE._patch_added_lines_present(
@@ -582,40 +582,40 @@ class ExternalFmvPatchTests(unittest.TestCase):
 
     def test_replace_patch_layer_updates_only_reviewed_changed_sections(self):
         old_patch = (
-            "diff --git a/runtime/value.c b/runtime/value.c\\n"
-            "--- a/runtime/value.c\\n+++ b/runtime/value.c\\n"
-            "@@ -1 +1 @@\\n-int value = 1;\\n+int value = 2;\\n"
-            "diff --git a/runtime/shared.c b/runtime/shared.c\\n"
-            "--- a/runtime/shared.c\\n+++ b/runtime/shared.c\\n"
-            "@@ -1,2 +1,3 @@\\n"
-            " int base = 1;\\n"
-            " int overlay_marker = 1;\\n"
-            "+int fmv_marker = 1;\\n"
-            "diff --git a/runtime/src/main.cpp b/runtime/src/main.cpp\\n"
-            "--- a/runtime/src/main.cpp\\n+++ b/runtime/src/main.cpp\\n"
-            "@@ -1 +1 @@\\n-int main_value = 1;\\n+int main_value = 2;\\n"
+            "diff --git a/runtime/value.c b/runtime/value.c\n"
+            "--- a/runtime/value.c\n+++ b/runtime/value.c\n"
+            "@@ -1 +1 @@\n-int value = 1;\n+int value = 2;\n"
+            "diff --git a/runtime/shared.c b/runtime/shared.c\n"
+            "--- a/runtime/shared.c\n+++ b/runtime/shared.c\n"
+            "@@ -1,2 +1,3 @@\n"
+            " int base = 1;\n"
+            " int overlay_marker = 1;\n"
+            "+int fmv_marker = 1;\n"
+            "diff --git a/runtime/src/main.cpp b/runtime/src/main.cpp\n"
+            "--- a/runtime/src/main.cpp\n+++ b/runtime/src/main.cpp\n"
+            "@@ -1 +1 @@\n-int main_value = 1;\n+int main_value = 2;\n"
         )
         new_patch = (
-            "diff --git a/runtime/value.c b/runtime/value.c\\n"
-            "--- a/runtime/value.c\\n+++ b/runtime/value.c\\n"
-            "@@ -1 +1 @@\\n-int value = 1;\\n+int value = 3;\\n"
-            "diff --git a/runtime/shared.c b/runtime/shared.c\\n"
-            "--- a/runtime/shared.c\\n+++ b/runtime/shared.c\\n"
-            "@@ -1,2 +1,3 @@\\n"
-            " int base = 1;\\n"
-            " int overlay_marker = 1;\\n"
-            "+int fmv_marker = 1;\\n"
-            "diff --git a/runtime/src/main.cpp b/runtime/src/main.cpp\\n"
-            "--- a/runtime/src/main.cpp\\n+++ b/runtime/src/main.cpp\\n"
-            "@@ -1 +1 @@\\n-int main_value = 1;\\n+int main_value = 2;\\n"
+            "diff --git a/runtime/value.c b/runtime/value.c\n"
+            "--- a/runtime/value.c\n+++ b/runtime/value.c\n"
+            "@@ -1 +1 @@\n-int value = 1;\n+int value = 3;\n"
+            "diff --git a/runtime/shared.c b/runtime/shared.c\n"
+            "--- a/runtime/shared.c\n+++ b/runtime/shared.c\n"
+            "@@ -1,2 +1,3 @@\n"
+            " int base = 1;\n"
+            " int overlay_marker = 1;\n"
+            "+int fmv_marker = 1;\n"
+            "diff --git a/runtime/src/main.cpp b/runtime/src/main.cpp\n"
+            "--- a/runtime/src/main.cpp\n+++ b/runtime/src/main.cpp\n"
+            "@@ -1 +1 @@\n-int main_value = 1;\n+int main_value = 2;\n"
         )
         with tempfile.TemporaryDirectory() as temporary:
             repo = Path(temporary)
             (repo / "runtime/src").mkdir(parents=True)
             (repo / "runtime").mkdir(exist_ok=True)
-            (repo / "runtime/value.c").write_text("int value = 1;\\n", encoding="utf-8")
-            (repo / "runtime/shared.c").write_text("int base = 1;\\n", encoding="utf-8")
-            (repo / "runtime/src/main.cpp").write_text("int main_value = 1;\\n", encoding="utf-8")
+            (repo / "runtime/value.c").write_text("int value = 1;\n", encoding="utf-8")
+            (repo / "runtime/shared.c").write_text("int base = 1;\n", encoding="utf-8")
+            (repo / "runtime/src/main.cpp").write_text("int main_value = 1;\n", encoding="utf-8")
             subprocess.run(["git", "-C", str(repo), "init", "-q"], check=True)
             subprocess.run(["git", "-C", str(repo), "config", "user.name", "EsVb tests"], check=True)
             subprocess.run(["git", "-C", str(repo), "config", "user.email", "test@example.invalid"], check=True)
@@ -623,11 +623,11 @@ class ExternalFmvPatchTests(unittest.TestCase):
             subprocess.run(["git", "-C", str(repo), "commit", "-qm", "base"], check=True)
 
             overlay_patch = (
-                "diff --git a/runtime/shared.c b/runtime/shared.c\\n"
-                "--- a/runtime/shared.c\\n+++ b/runtime/shared.c\\n"
-                "@@ -1 +1,2 @@\\n"
-                " int base = 1;\\n"
-                "+int overlay_marker = 1;\\n"
+                "diff --git a/runtime/shared.c b/runtime/shared.c\n"
+                "--- a/runtime/shared.c\n+++ b/runtime/shared.c\n"
+                "@@ -1 +1,2 @@\n"
+                " int base = 1;\n"
+                "+int overlay_marker = 1;\n"
             )
             subprocess.run(
                 ["git", "-C", str(repo), "apply", "-"],
@@ -645,15 +645,15 @@ class ExternalFmvPatchTests(unittest.TestCase):
             ))
             self.assertEqual(
                 (repo / "runtime/value.c").read_text(encoding="utf-8"),
-                "int value = 3;\\n",
+                "int value = 3;\n",
             )
             self.assertEqual(
                 (repo / "runtime/shared.c").read_text(encoding="utf-8"),
-                "int base = 1;\\nint overlay_marker = 1;\\nint fmv_marker = 1;\\n",
+                "int base = 1;\nint overlay_marker = 1;\nint fmv_marker = 1;\n",
             )
             self.assertEqual(
                 (repo / "runtime/src/main.cpp").read_text(encoding="utf-8"),
-                "int main_value = 2;\\n",
+                "int main_value = 2;\n",
             )
 
     def test_previous_external_fmv_patch_archive_digest_matches_pin(self):
