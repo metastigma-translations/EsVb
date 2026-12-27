@@ -1323,7 +1323,9 @@ diff --git a/runtime/tests/test_gpu_fmv_hd.cpp b/runtime/tests/test_gpu_fmv_hd.c
 +    source.stream_generation = 0x5a5au;
 +    /* The real game SetLoc is one sector before the first A/V payload LBA.
 +     * Exercise the exact timeline_lba=55408 case seen in the owner's trace. */
-+    source.stream_lba = 55408;
++    /* MDEC provenance may carry the canonical A/V start while the live
++     * presenter timeline still reports the one-sector-earlier SetLoc. */
++    source.stream_lba = 55409;
 +    source.delivered_lba = 55418;
 +    source.first_lba = 55409;
 +    source.last_lba = 55417;
