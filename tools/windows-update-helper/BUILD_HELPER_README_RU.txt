@@ -31,19 +31,35 @@ BUILD_INDEXLESS_STELLA_WINDOWS.bat — запасной вариант сбор�
 локального checkout без fetch. Используйте его только если SourceRoot уже
 находится на feature/external-fmv-mp4 и содержит актуальный patch-migration fix.
 
-ФИКСИРОВАННЫЕ ПУТИ
-------------------
-SourceRoot:
-  E:\EsVbBuild\EsVb-indexless-build-src-fresh
+ПОИСК И НАСТРОЙКА ПУТЕЙ
+-------------------------
+Helper не требует конкретной буквы диска, имени каталога или версии Python.
 
-Existing build cache:
-  E:\EsVbBuild\EsVb-indexless-build-src-fresh\build-indexless-win64
+- SourceRoot ищется среди существующих checkout рядом с папкой portable-пакета.
+  Если найдено несколько или ни одного, helper попросит указать существующий
+  checkout (папка с .git и CMakeLists.txt).
+- Ninja cache ищется среди непосредственных подпапок SourceRoot по CMakeCache.txt,
+  build.ninja и CMAKE_HOME_DIRECTORY. При нескольких кандидатах можно выбрать
+  нужный. Если cache не найден, helper попросит путь к уже существующему cache.
+  Новый cache никогда не создаётся.
+- CMake и Ninja берутся из CMakeCache либо PATH; каталоги компиляторов и линкера
+  из cache добавляются в PATH.
+- Python 3.11+ определяется через python.exe/python3.exe или launcher py.exe.
+  При нестандартной установке задайте ESVB_PYTHON / -PythonPath.
 
-Toolchain:
-  E:\EsVbBuild\EsVb-indexless-build-src-fresh\toolchain\latest\bin
+Для автоматизированного запуска без вопросов можно задать:
+  ESVB_SOURCE_ROOT — путь к существующему checkout;
+  ESVB_BUILD_DIR   — путь к существующему Ninja cache;
+  ESVB_PYTHON      — путь к python.exe либо py.exe.
 
-Python (основной путь):
-  %LOCALAPPDATA%\EsVbBuildTools\Python-3.14.11\python.exe
+Можно также передать параметры -SourceRoot, -BuildDirectory и -PythonPath.
+Эти значения локальны для пользователя и не задают обязательную структуру проекта.
+
+СОВМЕСТИМОСТЬ POWERSHELL
+-------------------------
+Поддерживается Windows PowerShell 5.1 и PowerShell 7. Успешный вывод
+git fetch из stderr обрабатывается корректно; результат определяется exit code.
+CI содержит отдельный регрессионный тест под Windows PowerShell 5.1.
 
 ЧТО ДЕЛАЕТ HELPER
 -----------------

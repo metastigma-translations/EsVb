@@ -17,12 +17,20 @@ Extract/overwrite these four files directly into the existing `EsVb-Windows-x64`
 
 Double-click `BUILD_ESVB_WITH_EXISTING_CACHE.bat`. It fetches the latest remote branch and fast-forwards the existing checkout. `BUILD_INDEXLESS_STELLA_WINDOWS.bat` is the no-fetch alternate and only builds an already-updated local feature checkout.
 
-## Fixed local build paths
+## Portable path discovery
 
-- SourceRoot: `E:\\EsVbBuild\\EsVb-indexless-build-src-fresh`
-- Existing cache: `build-indexless-win64` under SourceRoot
-- Toolchain: `toolchain\\latest\\bin` under SourceRoot
-- Python: `%LOCALAPPDATA%\\EsVbBuildTools\\Python-3.14.11\\python.exe`
+No drive letter, directory name, or Python installation path is hard-coded.
+
+- SourceRoot is detected among existing checkouts near the package folder. If discovery is ambiguous or unsuccessful, the helper prompts for an existing checkout (`.git` + `CMakeLists.txt`).
+- The existing Ninja cache is detected under SourceRoot using `CMakeCache.txt`, `build.ninja`, and `CMAKE_HOME_DIRECTORY`. If several candidates exist, the helper asks which existing cache to reuse. If none is found, it prompts for an existing cache path; it never creates one.
+- CMake and Ninja are resolved from the existing CMake cache or `PATH`; compiler/linker directories recorded in the cache are added to the process `PATH`.
+- Python 3.11+ is discovered as `python.exe`, `python3.exe`, or `py.exe -3`.
+
+For non-interactive use, set `ESVB_SOURCE_ROOT`, `ESVB_BUILD_DIR`, and `ESVB_PYTHON`, or pass `-SourceRoot`, `-BuildDirectory`, and `-PythonPath` to the PowerShell script. These settings are local to each user and are not project directory requirements.
+
+## Windows PowerShell 5.1 native process handling
+
+Native command stdout/stderr is captured with a temporary `ErrorActionPreference=Continue`; the caller preference is restored, and success is determined from the process exit code. This handles Git's successful `fetch` progress on stderr under Windows PowerShell 5.1. The helper CI runs a local-remote fetch regression on Windows PowerShell 5.1.
 
 ## What it checks and builds
 

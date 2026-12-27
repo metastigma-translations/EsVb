@@ -1,3 +1,13 @@
+# Active handoff — 2026-12-27: portable Windows build helper and PS 5.1 native-stderr fix
+
+- The user's Windows run showed the helper failing at `git fetch` because Windows PowerShell 5.1 treated Git's normal successful-fetch stderr progress (`From https://github.com/...`) as a terminating error under `$ErrorActionPreference = 'Stop'`.
+- Reworked `Invoke-NativeCaptured` / `Invoke-Git` so native stdout/stderr are captured while the preference is temporarily `Continue`, the caller's preference is restored, and success is determined from the process exit code. The same wrapper is used for CMake and Python subprocesses.
+- Removed machine-specific `E:\EsVbBuild...` and `%LOCALAPPDATA%` Python paths. `SourceRoot` is auto-detected near the portable package or requested from the user; the existing Ninja cache is discovered from its CMake metadata or selected explicitly. CMake/Ninja are resolved from the cache or PATH, and Python 3.11+ from `python.exe` / `python3.exe` / `py.exe -3`.
+- Added local overrides `ESVB_SOURCE_ROOT`, `ESVB_BUILD_DIR`, `ESVB_PYTHON` and matching PS1 parameters. Missing folders are never created to satisfy a hard-coded layout; SourceRoot and build cache must already exist.
+- Added a Windows PowerShell 5.1 regression test that creates a temporary local bare Git remote and verifies a successful fetch with its normal stderr line does not terminate the helper.
+- Updated both BAT launchers, README, latest helper documentation and this handoff. No change was made to `main`; no user's local source tree, game inputs, EXE, or Ninja cache was accessed. CI acceptance is limited to helper syntax/contract, the PowerShell 5.1 subprocess regression and ZIP contents; it is not a full EsVb product build.
+
+---
 # Active handoff — 2026-12-27: current-branch Windows cached-build helper delivered
 
 - Four-file helper package and source are maintained under `tools/windows-update-helper/`; usage and guardrails are in [WINDOWS_UPDATE_HELPER_LATEST.md](WINDOWS_UPDATE_HELPER_LATEST.md).
