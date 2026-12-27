@@ -117,10 +117,11 @@ bool run_valid_sector(uint32_t destination) {
 }
 
 bool run_rejected_sector(int missing_word, int mixed_word,
-                         uint32_t command_words, bool capture_enabled) {
+                         uint32_t command_words, bool capture_enabled,
+                         uint64_t generation = 0x123456789ABCull) {
     constexpr uint32_t source = 0x80100000u;
     constexpr uint32_t destination = 0x80110000u;
-    seed_sector(source, 55409, 0x123456789ABCull, missing_word, mixed_word);
+    seed_sector(source, 55409, generation, missing_word, mixed_word);
     state().command_words = command_words;
     state().capture_enabled = capture_enabled;
 
@@ -235,9 +236,9 @@ int main() {
 
     ok &= run_valid_sector(0x80110000u); /* VLCBUF0 */
     ok &= run_valid_sector(0x80130000u); /* VLCBUF1 ping-pong */
-    ok &= run_rejected_sector(-1, 200, 160u, true); /* missing word */
     ok &= run_rejected_sector(-1, 200, 160u, true); /* mixed LBA */
-    ok &= run_rejected_sector(100, -1, 160u, true); /* incomplete sector */
+    ok &= run_rejected_sector(100, -1, 160u, true); /* missing word */
+    ok &= run_rejected_sector(-1, -1, 160u, true, 0u); /* invalid zero generation */
     ok &= run_rejected_sector(-1, -1, 0xFFFFu, true); /* BCR range overflow */
     ok &= run_rejected_sector(-1, -1, 160u, false); /* tracking disabled */
 
