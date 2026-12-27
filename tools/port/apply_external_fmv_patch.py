@@ -703,6 +703,24 @@ def _classify_patch_section_hunks(
     if not changed_hunks:
         return set(), set()
 
+    # Fast-path complete legacy/current file states. Besides avoiding needless
+    # combinatorial probes, this ensures ordinary migrations keep the exact
+    # two-check behavior and stable sections remain part of the proof.
+    previous_complete = _git_apply_patch(
+        framework, previous_section, reverse=True, check=True
+    ).returncode == 0
+    current_complete = _git_apply_patch(
+        framework, current_section, reverse=True, check=True
+    ).returncode == 0
+    if previous_complete != current_complete:
+        return (
+            (changed_hunks, set())
+            if previous_complete
+            else (set(), changed_hunks)
+        )
+    if previous_complete and current_complete:
+        return None
+
     # Current reviewed migrations change at most two hunks per semantic file.
     # Fail closed rather than launching an unbounded combinatorial probe if a
     # future patch revision unexpectedly expands that surface.
