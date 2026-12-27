@@ -40,6 +40,22 @@ class WindowsBuildBootstrapTests(unittest.TestCase):
         source = HELPER.read_text(encoding="utf-8-sig")
         self.assertLess(source.index("    Prepare-Source"), source.index("    Invoke-SourceCheckoutHelper"))
 
+    def test_patch_regressions_run_after_portable_cmake_activation(self):
+        source = HELPER.read_text(encoding="utf-8-sig")
+        entrypoint = source[source.rfind("\\ntry {\\n"):]
+        self.assertTrue(entrypoint, "PowerShell helper entrypoint was not found")
+        toolchain_call = entrypoint.index("    Ensure-PortableToolchain")
+        regression_call = entrypoint.index("    Test-FmvRuntimePatches")
+        emitter_call = entrypoint.index("    Ensure-PsxRecompEmitters")
+        self.assertLess(toolchain_call, regression_call)
+        self.assertLess(regression_call, emitter_call)
+
+        toolchain = source.split("function Ensure-PortableToolchain", 1)[1].split(
+            "function Ensure-PsxRecompEmitters", 1
+        )[0]
+        self.assertIn("Join-Path $toolchainBin 'cmake.exe'", toolchain)
+        self.assertIn("$env:Path = $toolchainBin + ';' + $env:Path", toolchain)
+
 
 if __name__ == "__main__":
     unittest.main()
