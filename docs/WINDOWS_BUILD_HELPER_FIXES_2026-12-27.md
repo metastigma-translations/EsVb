@@ -189,3 +189,37 @@ specific failure reasons when migration preconditions do not match.
 **Not yet verified:** no CI result for the latest branch head and no subsequent
 Windows configure output have been observed. Keep the existing PSXRecomp tree,
 generated game C and CMake cache intact; do not use reset/clean as a workaround.
+
+
+## 2026-12-27 — classify mixed legacy/current FMV semantic sections
+
+The user's next Windows build run executed all 43 existing FMV/Vulkan
+regression tests successfully, generated the main game C, and compiled all
+four static EPICA overlay shards. CMake configuration then stopped in the
+FMV migration guard with:
+
+`Previous FMV migration rejected: legacy gpu_fmv_hd.c SetLoc pre-roll signature is missing`
+
+The diagnostic was caused by an incorrect guard order. The archived legacy
+patch contains the standalone condition
+`if (setloc_lba == starts[i] - 1)`, while the current patch replaces it with
+`if (setloc_lba == starts[i] || setloc_lba == starts[i] - 1)`. The migration
+tested for the standalone legacy form first and rejected before it could
+recognize the current form. This did not prove the local file was corrupt.
+
+The migration now classifies each of the four changed semantic files by an
+exact reverse-check against both pinned patch revisions. It accepts a file
+only when exactly one revision matches. Files still on the legacy revision
+are updated selectively; files already on the current revision are not
+rewritten. Files matching neither revision, or ambiguously matching both,
+remain a hard failure. This handles a partially completed earlier migration
+without weakening protection against unrelated local edits.
+
+Two regression tests were added: classification of a hybrid stack containing
+both old and current sections, and selective replacement of only the section
+still on the old revision. These new tests have not yet been executed in the
+user's Windows environment. The 43 passing tests in the supplied log ran
+against the previous source revision and do not validate this latest repair.
+No Windows CMake configure, final product build, EXE install, reset/clean,
+cache deletion, or original disc-file modification has been performed as
+part of this change.
