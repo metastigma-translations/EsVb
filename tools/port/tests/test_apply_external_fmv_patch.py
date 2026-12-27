@@ -990,6 +990,74 @@ class ExternalFmvPatchTests(unittest.TestCase):
                     repo, old_patch, current_patch, path
                 )
             )
+    def test_real_gpu_fmv_archive_migrates_mixed_hunks_with_original_coordinates(self):
+        path = "runtime/tests/test_gpu_fmv_hd.cpp"
+        previous_patch = (
+            ROOT / "patches/upstream/psxrecomp-external-fmv-previous-32d1c4.patch"
+        ).read_text(encoding="utf-8")
+        current_patch = (
+            ROOT / "patches/upstream/psxrecomp-external-fmv.patch"
+        ).read_text(encoding="utf-8")
+        previous_section = MODULE._patch_subset(previous_patch, {path})
+        current_section = MODULE._patch_subset(current_patch, {path})
+        self.assertTrue(previous_section)
+        self.assertTrue(current_section)
+
+        fixture = (
+            ROOT / "tools/port/tests/fixtures/psxrecomp-b55dd44151ba76cc5c2d8ba8ee32cec34e527300-test_gpu_fmv_hd.cpp"
+        )
+        with tempfile.TemporaryDirectory() as temporary:
+            repo = Path(temporary)
+            gpu = repo / path
+            gpu.parent.mkdir(parents=True)
+            gpu.write_text(fixture.read_text(encoding="utf-8"), encoding="utf-8")
+            subprocess.run(["git", "-C", str(repo), "init", "-q"], check=True)
+            subprocess.run(["git", "-C", str(repo), "config", "user.name", "EsVb tests"], check=True)
+            subprocess.run(["git", "-C", str(repo), "config", "user.email", "test@example.invalid"], check=True)
+            subprocess.run(["git", "-C", str(repo), "add", "."], check=True)
+            subprocess.run(["git", "-C", str(repo), "commit", "-qm", "pinned PSXRecomp source"], check=True)
+            subprocess.run(
+                ["git", "-C", str(repo), "apply", "-"],
+                input=previous_section, text=True, check=True,
+            )
+
+            # Reproduce the actual CMake failure: the first hunk is already
+            # current, while the much later second hunk is still archived.
+            previous_first = MODULE._patch_subset_hunks(previous_patch, {path: {0}})
+            current_first = MODULE._patch_subset_hunks(current_patch, {path: {0}})
+            subprocess.run(
+                ["git", "-C", str(repo), "apply", "--reverse", "-"],
+                input=previous_first, text=True, check=True,
+            )
+            subprocess.run(
+                ["git", "-C", str(repo), "apply", "-"],
+                input=current_first, text=True, check=True,
+            )
+
+            self.assertEqual(
+                MODULE._classify_patch_section_hunks(
+                    repo, previous_patch, current_patch, path
+                ),
+                ({1}, {0}),
+            )
+            self.assertTrue(MODULE._replace_patch_hunk_layer(
+                repo, previous_patch, current_patch, {path: {1}},
+                post_verify_patch=current_section,
+            ))
+            self.assertEqual(
+                MODULE._git_apply_patch(
+                    repo, current_section, reverse=True, check=True
+                ).returncode,
+                0,
+            )
+            migrated = gpu.read_text(encoding="utf-8")
+            self.assertIn("external audio sectors", migrated)
+            self.assertIn("endgame SetLoc selects frame 583", migrated)
+            self.assertNotIn(
+                "PASS FMV bounds, lifecycle and guest timeline\\n",
+                migrated,
+            )
+
     def test_patch_section_hybrid_migration_recalculates_offsets_after_length_change(self):
         path = "runtime/src/gpu.c"
         old_patch = (
