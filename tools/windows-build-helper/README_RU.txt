@@ -6,6 +6,7 @@ EsVb — WINDOWS DOWNLOAD + FULL GENERATE/BUILD HELPER
   01_DOWNLOAD_ESVB_SOURCE_AND_TOOLS.bat
   02_GENERATE_GAME_C_AND_BUILD.bat
   ESVB_BUILD_HELPER.ps1
+  validate_portable_toml.py
   extract_iso_file.py
   README_RU.txt
   SHA256SUMS.txt
@@ -162,6 +163,6 @@ so subsequent build runs continue to pass the exact submodule revision checks.
 CMake configure/build output for both emitters and the final runtime is now
 forwarded line-by-line to the BAT window instead of being buffered until exit.
 
-The helper now merges every repeated top-level `[video]` table into the first one, preserving video keys (the last occurrence wins), sets `offer_vulkan = true`, preserves any existing `renderer` selection (adding `renderer = "opengl"` only when absent), and validates the resulting file with Python 3.11+ `tomllib` **before** copying the newly built EXE into GAME. The existing config is backed up before normalization. If TOML validation fails, installation stops before replacing the portable EXE.
+The helper now merges every repeated top-level `[video]` table into the first one, preserving video keys (the last occurrence wins), sets `offer_vulkan = true`, preserves any existing `renderer` selection (adding `renderer = "opengl"` only when absent), and validates the resulting file with Python 3.11+ `tomllib` through the standalone `validate_portable_toml.py` script **before** copying the newly built EXE into GAME. The validator is passed to Python as a file path rather than as inline `python -c` source, avoiding Windows PowerShell native-argument quote stripping. The existing config is backed up before normalization. If TOML validation fails, installation stops before replacing the portable EXE.
 
 The Windows build BAT now launches the authoritative helper directly from the adjacent source checkout; it no longer falls back to the stale GAME-side PowerShell copy.
