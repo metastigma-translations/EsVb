@@ -98,7 +98,7 @@ jobs:
       - name: Run overlay patch regressions on Windows
         shell: pwsh
         run: |
-          python -m unittest tools.port.tests.test_apply_overlay_validation_patch tools.port.tests.test_apply_external_fmv_patch tools.port.tests.test_apply_external_fmv_vulkan_patch -v
+          python -m unittest tools.port.tests.test_apply_overlay_validation_patch tools.port.tests.test_apply_external_fmv_patch tools.port.tests.test_apply_external_fmv_vulkan_patch tools.port.tests.test_windows_build_bootstrap -v
 
       - name: Parse the complete Windows helper without executing it
         shell: pwsh
