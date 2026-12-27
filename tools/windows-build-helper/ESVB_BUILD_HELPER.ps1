@@ -805,33 +805,425 @@ function Complete-RuntimeDependencyClosure([string]$RuntimeRoot, [string[]]$Init
     return $result
 }
 function Disable-PortableVulkanOffer([string]$ConfigPath) {
-    if (-not (Test-Path -LiteralPath $ConfigPath -PathType Leaf)) { Fail "Cannot disable the unvalidated Vulkan option; game config is missing: $ConfigPath" }
-    $content = [IO.File]::ReadAllText($ConfigPath)
+    if (-not (Test-Path -LiteralPath $ConfigPath -PathType Leaf)) { Fail "Cannot repair portable game config; file is missing: $ConfigPath" }
+    $raw = [IO.File]::ReadAllText($ConfigPath)
     $newline = [Environment]::NewLine
-    $header = [regex]::Match($content,'(?im)^\[video\][ \t]*(?:#.*)?$')
-    if (-not $header.Success) {
-        if (-not $content.EndsWith([string][char]10) -and -not $content.EndsWith([string][char]13)) { $content += $newline }
-        $content += $newline + '[video]' + $newline + 'offer_vulkan = false' + $newline
+    $lines = [regex]::Split($raw, "\r\n|\n|\r")
+    if ($lines.Count -gt 0) { $lines[0] = $lines[0].TrimStart([char]0xFEFF) }
+
+    # Merge repeated [video] sections produced by previous helper versions.
+    # User settings are preserved; for repeated keys the last value wins.
+    $preamble = New-Object System.Collections.ArrayList
+    $sections = New-Object System.Collections.ArrayList
+    $current = $null
+    foreach ($line in $lines) {
+        $headerMatch = [regex]::Match($line,'^\s*(?<open>\[{1,2})(?<name>[^\[\]]+)(?<close>\]{1,2})\s*(?:#.*)?
+function Ensure-FmvHdLayout {
+    $root = Join-Path $script:PackageRoot 'fmv_hd'
+    New-Item -ItemType Directory -Force -Path $root | Out-Null
+    $ids = @('55409','69209','83009')
+    foreach ($id in $ids) { New-Item -ItemType Directory -Force -Path (Join-Path $root $id) | Out-Null }
+    $list = Join-Path $root 'liste.txt'
+    if (-not (Test-Path -LiteralPath $list -PathType Leaf)) {
+        [IO.File]::WriteAllLines($list,$ids,[Text.Encoding]::ASCII)
+        Write-Ok 'Created fmv_hd\liste.txt with the three built-in STELLA streams'
     } else {
-        $offset = $header.Index + $header.Length
-        $tail = $content.Substring($offset)
-        $next = [regex]::Match($tail,'(?m)^[ \t]*\[[^\]\r\n]+\][ \t]*(?:#.*)?$')
-        $length = if ($next.Success) { $next.Index } else { $tail.Length }
-        $section = $tail.Substring(0,$length)
-        $keys = [regex]::Matches($section,'(?im)^[ \t]*offer_vulkan[ \t]*=')
-        if ($keys.Count -gt 1) { Fail "Multiple [video].offer_vulkan keys found in $ConfigPath; refusing ambiguous config rewrite." }
-        if ($keys.Count -eq 1) {
-            $section = [regex]::Replace($section,'(?im)^(?<prefix>[ \t]*offer_vulkan[ \t]*=[ \t]*)[^#\r\n]*(?<comment>[ \t]*(?:#.*)?)$',{
-                param($m) $m.Groups['prefix'].Value + 'false' + $m.Groups['comment'].Value
-            },1)
-        } else {
-            if (-not $section.EndsWith([string][char]10) -and -not $section.EndsWith([string][char]13)) { $section += $newline }
-            $section += 'offer_vulkan = false' + $newline
-        }
-        $content = $content.Substring(0,$offset) + $section + $tail.Substring($length)
+        $existingIds = @([IO.File]::ReadAllLines($list) | ForEach-Object { ([string]$_).Trim() } | Where-Object { $_ })
+        $missingIds = @($ids | Where-Object { $existingIds -notcontains $_ })
+        if ($missingIds.Count -gt 0) {
+            [IO.File]::AppendAllLines($list,$missingIds,[Text.Encoding]::ASCII)
+            Write-Ok "Preserved fmv_hd\liste.txt and appended missing built-in entries: $($missingIds -join ', ')"
+        } else { Write-Ok 'Preserved existing fmv_hd\liste.txt with all built-in entries' }
     }
-    [IO.File]::WriteAllText($ConfigPath,$content,[Text.UTF8Encoding]::new($false))
-    Write-Ok 'Vulkan option hidden pending real GPU/window validation; saved renderer choices are preserved and fall back to OpenGL in this build.'
+    $readme = Join-Path $root 'README.txt'
+    if (-not (Test-Path -LiteralPath $readme -PathType Leaf)) {
+        $notes = @('EsVb external FMV directory layout','Keep liste.txt entries as the game LBA / folder names.','Put each replacement video at <LBA>\movie.mp4.','Created folders: 55409, 69209, 83009.','Existing videos and liste.txt are not overwritten by the build helper.')
+        [IO.File]::WriteAllLines($readme,$notes,[Text.Encoding]::UTF8)
+    }
+    foreach ($id in $ids) { if (-not (Test-Path -LiteralPath (Join-Path $root $id) -PathType Container)) { Fail "FMV folder creation failed: $root\$id" } }
+    Write-Ok "FMV layout ready: $root\liste.txt + $($ids.Count) subfolders"
+}
+
+function Verify-OpenGLRecoveryBuild([string]$BuildRoot) {
+    $cache = Join-Path $BuildRoot 'CMakeCache.txt'
+    if (-not (Test-Path -LiteralPath $cache -PathType Leaf)) { Fail "Graphics verification cannot find CMake cache: $cache" }
+    $disabled = Select-String -LiteralPath $cache -Pattern '^PSX_ENABLE_VULKAN:BOOL=OFF$' | Select-Object -First 1
+    if (-not $disabled) { Fail 'CMake cache does not have PSX_ENABLE_VULKAN=OFF; refusing to install this recovery build.' }
+    Write-Ok 'OpenGL recovery build verified; Vulkan code path and SDL_WINDOW_VULKAN are disabled.'
+}
+
+function Test-PortableExeStartup([string]$Executable, [string]$WorkingDirectory) {
+    if (-not (Test-Path -LiteralPath $Executable -PathType Leaf)) {
+        Fail "Portable EXE startup test cannot find the executable: $Executable"
+    }
+    $savedPath = $env:PATH
+    Push-Location -LiteralPath $WorkingDirectory
+    try {
+        # Only the package folder and Windows system directories are visible.
+        # This prevents the build toolchain / Vulkan SDK / developer PATH from
+        # hiding a missing DLL in the portable package.
+        $env:PATH = @(
+            $WorkingDirectory,
+            (Join-Path $env:SystemRoot 'System32'),
+            $env:SystemRoot
+        ) -join ';'
+        $result = Invoke-NativeCommand -FilePath $Executable -Arguments @('--help','--headless') -Quiet
+    }
+    finally {
+        $env:PATH = $savedPath
+        Pop-Location
+    }
+    $output = [string]::Join([Environment]::NewLine,@($result.Output))
+    if ($result.ExitCode -ne 0) {
+        Fail "Portable EsVb.exe failed its isolated Windows loader/startup smoke test (exit $($result.ExitCode)). The previous installed EXE has not been replaced. Output: $output"
+    }
+    foreach ($flag in @('--disc','--renderer','--help')) {
+        if (-not $output.Contains($flag)) {
+            Fail "Portable EsVb.exe started but --help output is incomplete (missing $flag). Output: $output"
+        }
+    }
+    Write-Ok 'Portable EsVb.exe passed an isolated Windows loader test with no toolchain/SDK PATH entries.'
+}
+
+function Install-BuiltProduct([string]$BuildRoot) {
+    $builtExe = Join-Path $BuildRoot 'EsVb.exe'
+    if (-not (Test-Path -LiteralPath $builtExe -PathType Leaf)) {
+        $found = @(Get-ChildItem -LiteralPath $BuildRoot -Filter 'EsVb.exe' -File -Recurse -ErrorAction SilentlyContinue)
+        if ($found.Count -ne 1) { Fail "Cannot identify exactly one EsVb.exe under $BuildRoot (found $($found.Count))." }
+        $builtExe = $found[0].FullName
+    }
+    if (-not (Test-Amd64Pe $builtExe)) { Fail "Build output is not a Windows AMD64 PE executable: $builtExe" }
+    $bytes = [IO.File]::ReadAllBytes($builtExe)
+    $ascii = [Text.Encoding]::ASCII.GetString($bytes).ToLowerInvariant()
+    if (-not $ascii.Contains('mfplat.dll') -or -not $ascii.Contains('mfreadwrite.dll')) {
+        Fail 'The built executable lacks expected Media Foundation imports MFPlat.dll / MFReadWrite.dll.'
+    }
+    $builtHash = Get-Sha256 $builtExe
+    $tag = Get-Date -Format 'yyyyMMdd-HHmmss-fff'
+
+    # The CMake staging target writes this manifest beside EsVb.exe every time
+    # it is requested, even when Ninja reports no compilation/link work.
+    $runtimeRoot = Split-Path -Parent $builtExe
+    $runtimeManifest = Join-Path $runtimeRoot 'runtime-dependencies.txt'
+    if (-not (Test-Path -LiteralPath $runtimeManifest -PathType Leaf)) {
+        Fail "Runtime dependency manifest is missing: $runtimeManifest. Refusing to install an EXE whose portable DLL closure was not staged."
+    }
+    $runtimeDllNames = @(
+        Get-Content -LiteralPath $runtimeManifest | ForEach-Object {
+            $name = ([string]$_).Trim()
+            if (-not [string]::IsNullOrWhiteSpace($name)) { $name }
+        }
+    )
+    $runtimeDllNames = @($runtimeDllNames | Sort-Object -Unique)
+    foreach ($name in $runtimeDllNames) {
+        if ([IO.Path]::GetFileName($name) -ne $name -or $name -notmatch '(?i)\.dll$') {
+            Fail "Unsafe runtime dependency entry in $runtimeManifest: $name"
+        }
+        $dll = Join-Path $runtimeRoot $name
+        if (-not (Test-Path -LiteralPath $dll -PathType Leaf)) {
+            Fail "Runtime DLL listed in $runtimeManifest is missing beside the built EXE: $dll"
+        }
+        if ((Get-Item -LiteralPath $dll).Length -le 0) {
+            Fail "Runtime DLL is empty: $dll"
+        }
+    }
+    $runtimeDllNames = @(Complete-RuntimeDependencyClosure -RuntimeRoot $runtimeRoot -InitialNames $runtimeDllNames)
+
+    # Test the exact EXE + DLL set that will be installed in an isolated folder.
+    # --help exits before touching saves, Mods, FMV assets or BIOS.
+    $smokeRoot = Join-Path $script:PackageRoot ('.esvb-runtime-smoke-' + $tag)
+    try {
+        New-Item -ItemType Directory -Force -Path $smokeRoot | Out-Null
+        $smokeExe = Join-Path $smokeRoot 'EsVb.exe'
+        Copy-Item -LiteralPath $builtExe -Destination $smokeExe
+        foreach ($name in $runtimeDllNames) {
+            Copy-Item -LiteralPath (Join-Path $runtimeRoot $name) -Destination (Join-Path $smokeRoot $name)
+        }
+        Test-PortableExeStartup $smokeExe $smokeRoot
+    }
+    finally {
+        if (Test-Path -LiteralPath $smokeRoot -PathType Container) {
+            Remove-Item -LiteralPath $smokeRoot -Recurse -Force
+        }
+    }
+
+    $releaseStage = Join-Path $script:SourceRoot ('build-indexless-release-stage-' + $tag)
+    if (Test-Path -LiteralPath $releaseStage) { Fail "Release staging directory already exists: $releaseStage" }
+    $stageTool = Join-Path $script:SourceRoot 'psxrecomp\tools\release_stage.py'
+    Invoke-Python @($stageTool,'stage-execution','--binary',$builtExe) 'Execution-sidecar binding'
+    $sidecar = [IO.Path]::ChangeExtension($builtExe,'.execution.json')
+    if (-not (Test-Path -LiteralPath $sidecar -PathType Leaf)) { Fail "Build sidecar was not produced: $sidecar" }
+    Invoke-Python @($stageTool,'stage-mods','--build-path',$BuildRoot,'--stage',$releaseStage,'--runtime-target','psx-runtime') 'Bundled Mods staging'
+    $stagedBundled = Join-Path $releaseStage 'mods\bundled'
+    if (-not (Test-Path -LiteralPath $stagedBundled -PathType Container)) { Fail 'Verified bundled Mods directory was not staged.' }
+
+    $packageExe = Join-Path $script:PackageRoot 'EsVb.exe'
+    $backupExe = $null
+    if (Test-Path -LiteralPath $packageExe -PathType Leaf) {
+        # Upgrade path: preserve an existing user build before replacing it.
+        $backupExe = Join-Path $script:PackageRoot ("EsVb.exe.backup-$tag")
+        Copy-Item -LiteralPath $packageExe -Destination $backupExe
+        if ((Get-Sha256 $backupExe) -ne (Get-Sha256 $packageExe)) { Fail 'Old EXE backup verification failed; portable EXE not replaced.' }
+        Write-Ok "Existing EsVb.exe backed up as $(Split-Path -Leaf $backupExe)"
+    } else {
+        # First-install path: the user only needs the original CUE/BIN. The
+        # freshly built executable is installed directly into the package.
+        Write-Ok 'No previous EsVb.exe found; installing the first generated build.'
+    }
+
+    # Back up and normalize the portable config before replacing the EXE.
+    foreach ($name in @('EsVb.execution.json','game.toml')) {
+        $existing = Join-Path $script:PackageRoot $name
+        if (Test-Path -LiteralPath $existing -PathType Leaf) {
+            Copy-Item -LiteralPath $existing -Destination (Join-Path $script:PackageRoot ($name + '.backup-' + $tag))
+        }
+    }
+    $packageConfig = Join-Path $script:PackageRoot 'game.toml'
+    if (-not (Test-Path -LiteralPath $packageConfig -PathType Leaf)) {
+        Copy-Item -LiteralPath (Join-Path $script:SourceRoot 'game.toml') -Destination $packageConfig
+    } else {
+        Write-Ok 'Preserved user game.toml; duplicate [video] tables will be merged'
+    }
+    Disable-PortableVulkanOffer $packageConfig
+
+    $modsRoot = Join-Path $script:PackageRoot 'mods'
+    New-Item -ItemType Directory -Force -Path $modsRoot | Out-Null
+    $bundledDest = Join-Path $modsRoot 'bundled'
+    if (Test-Path -LiteralPath $bundledDest -PathType Container) {
+        Move-Item -LiteralPath $bundledDest -Destination (Join-Path $script:PackageRoot ('mods-bundled.backup-' + $tag))
+    }
+    New-Item -ItemType Directory -Force -Path $bundledDest | Out-Null
+    Get-ChildItem -LiteralPath $stagedBundled -Force | Copy-Item -Destination $bundledDest -Recurse -Force
+
+    # Install every non-system runtime DLL resolved by CMake. Preserve a
+    # differing pre-existing DLL before replacing it, just as we do for EXE.
+    foreach ($name in $runtimeDllNames) {
+        $sourceDll = Join-Path $runtimeRoot $name
+        $destinationDll = Join-Path $script:PackageRoot $name
+        $sourceHash = Get-Sha256 $sourceDll
+        if (Test-Path -LiteralPath $destinationDll -PathType Leaf) {
+            if ((Get-Sha256 $destinationDll) -ne $sourceHash) {
+                $dllBackup = Join-Path $script:PackageRoot ($name + '.backup-' + $tag)
+                Copy-Item -LiteralPath $destinationDll -Destination $dllBackup
+                if ((Get-Sha256 $dllBackup) -ne (Get-Sha256 $destinationDll)) {
+                    Fail "Runtime DLL backup verification failed: $destinationDll"
+                }
+                Write-Ok "Existing $name backed up as $(Split-Path -Leaf $dllBackup)"
+                Copy-Item -LiteralPath $sourceDll -Destination $destinationDll -Force
+            }
+        } else {
+            Copy-Item -LiteralPath $sourceDll -Destination $destinationDll
+        }
+        if ((Get-Sha256 $destinationDll) -ne $sourceHash) {
+            Fail "Installed runtime DLL differs from the verified build output: $destinationDll"
+        }
+    }
+    Copy-Item -LiteralPath $runtimeManifest -Destination (Join-Path $script:PackageRoot 'runtime-dependencies.txt') -Force
+    Copy-Item -LiteralPath $builtExe -Destination $packageExe -Force
+    Copy-Item -LiteralPath $sidecar -Destination (Join-Path $script:PackageRoot 'EsVb.execution.json') -Force
+    Ensure-FmvHdLayout
+    foreach ($folder in @('assets','bios','overlay_toolchain','licenses')) {
+        $from = Join-Path $BuildRoot $folder
+        if (Test-Path -LiteralPath $from -PathType Container) {
+            $to = Join-Path $script:PackageRoot $folder
+            New-Item -ItemType Directory -Force -Path $to | Out-Null
+            Get-ChildItem -LiteralPath $from -Force | Copy-Item -Destination $to -Recurse -Force
+        }
+    }
+    if ((Get-Sha256 $packageExe) -ne $builtHash) { Fail 'Installed portable EsVb.exe differs from the verified build output.' }
+
+    @(
+        'EsVb Windows x64 fresh generation/build',
+        "EsVb branch: $script:Branch",
+        "EsVb commit: $script:SourceHead",
+        "PSXRecomp pin: $script:ExpectedPsxRecomp",
+        "recomp-ui pin: $script:ExpectedRecompUi",
+        "rbengine pin: $script:ExpectedRbengine",
+        'Generated main game C: dispatcher + 37 shards',
+        "Static overlay dispatcher: generated/overlays/overlays_static.c",
+        "Executable SHA-256: $builtHash",
+        'Graphics backend: OpenGL recovery build (Vulkan disabled pending verified GPU/window tests)',
+        "Runtime DLL dependencies: $(if ($runtimeDllNames.Count -gt 0) { $runtimeDllNames -join ', ' } else { 'none (static runtime)' })",
+        "Backup executable: $(if ($backupExe) { Split-Path -Leaf $backupExe } else { 'none (first install)' })",
+        "CUE used: $(Split-Path -Leaf $script:DiscPath)",
+        "Build CUE normalized under source checkout: $(Split-Path -Leaf $script:BuildDiscPath)",
+        "Build date UTC: $([DateTime]::UtcNow.ToString('yyyy-MM-ddTHH:mm:ssZ'))"
+    ) | Set-Content -LiteralPath (Join-Path $script:PackageRoot 'BUILD_SOURCE_REVISION.txt') -Encoding UTF8
+    Write-Ok "Installed EsVb.exe ($builtHash)"
+    if ($backupExe) { Write-Ok "Old executable backup: $backupExe" }
+    Write-Host 'User saves, FMV media contents, mods/installed, Mods state and original CUE/BIN links remain in place; missing FMV folders are created without overwriting existing files.' -ForegroundColor Yellow
+}
+
+try {
+    if ([string]::IsNullOrWhiteSpace($PackageRoot)) { $PackageRoot = $PSScriptRoot }
+    $script:PackageRoot = [IO.Path]::GetFullPath($PackageRoot.Trim().Trim([char]'"'))
+    if (-not (Test-Path -LiteralPath $script:PackageRoot -PathType Container)) { Fail "Portable package folder does not exist: $script:PackageRoot" }
+    if ($Mode -eq 'Build') { Ensure-FmvHdLayout }
+    $expectedCue = Join-Path $script:PackageRoot 'Epica_Stella_(Japan).cue'
+    if ([string]::IsNullOrWhiteSpace($DiscPath)) { $DiscPath = $expectedCue }
+    $script:DiscPath = [IO.Path]::GetFullPath($DiscPath.Trim().Trim([char]'"'))
+    if ([IO.Path]::GetDirectoryName($script:DiscPath).TrimEnd('\') -ne $script:PackageRoot.TrimEnd('\')) {
+        Fail 'The original CUE must be placed directly beside the BAT files. Absolute paths outside the portable folder are not accepted.'
+    }
+
+    Write-Host ''
+    Write-Host 'EsVb Windows source download / generated-C build helper' -ForegroundColor White
+    Write-Host "Mode          : $Mode"
+    Write-Host "Portable root : $script:PackageRoot"
+    Write-Host 'Paths         : derived from the BAT location; no machine-specific drive paths'
+    Write-Host ''
+
+    Get-Python
+    Prepare-Source
+    Patch-PlayerDiagnosticBounds
+    Patch-CompilerWarningNoise
+    Ensure-ToolchainAndEmitters
+
+    if ($Mode -eq 'Download') {
+        Write-Host ''
+        Write-Host 'DOWNLOAD STAGE COMPLETE' -ForegroundColor Green
+        Write-Host "Source checkout: $script:SourceRoot"
+        Write-Host "Toolchain: $(Join-Path $script:SourceRoot 'toolchain\latest\bin')"
+        Write-Host 'Next: run 02_GENERATE_GAME_C_AND_BUILD.bat.' -ForegroundColor Yellow
+        exit 0
+    }
+
+    Ensure-FmvHdLayout
+    New-BuildDiscMirror
+
+    Write-Step 'Generate verified first-pass function seeds from original EXE + SYSTEM.CNF'
+    $seedTool = Join-Path $script:SourceRoot 'tools\port\generate_seeds.py'
+    Invoke-Python @($seedTool,'--exe',(Join-Path $script:SourceRoot 'inputs\SLPS_014.65'),
+        '--cnf',(Join-Path $script:SourceRoot 'inputs\SYSTEM.CNF'),
+        '--output',(Join-Path $script:SourceRoot 'seeds\ghidra_funcs.txt')) 'Function seed generation'
+
+    Write-Step 'Generate main game C from the original CUE/BIN'
+    $cli = Join-Path $script:SourceRoot 'psxrecomp\psxrecomp_cli.py'
+    Write-Ok "PSXRecomp disc argument: $script:BuildDiscPath"
+    Invoke-Python @($cli,'generate','--config',(Join-Path $script:SourceRoot 'game.toml'),
+        '--project-root',$script:SourceRoot,('--disc=' + $script:BuildDiscPath)) 'Main game C generation'
+    Verify-MainGeneratedC
+    Generate-OverlayC
+
+    Ensure-TccOverlayArchive
+    $graphicsOption = Get-GraphicsCMakeOption
+
+    Write-Step 'Configure/reuse the CMake cache and build full Windows EsVb'
+    $buildRoot = Join-Path $script:SourceRoot 'build-indexless-win64'
+    if (Test-Path -LiteralPath $buildRoot -PathType Container) {
+        $oldVkHeaders = @(Get-ChildItem -LiteralPath $buildRoot -Filter 'vk_shaders_spv.h' -File -Recurse -ErrorAction SilentlyContinue)
+        foreach ($oldVkHeader in $oldVkHeaders) {
+            Remove-Item -LiteralPath $oldVkHeader.FullName -Force
+        }
+        if ($oldVkHeaders.Count -gt 0) { Write-Ok 'Removed only the generated SPIR-V header to force shader regeneration; CMake/Ninja cache retained' }
+    }
+    $cache = Join-Path $buildRoot 'CMakeCache.txt'
+    if (Test-Path -LiteralPath $cache -PathType Leaf) {
+        $cacheHome = Select-String -LiteralPath $cache -Pattern '^CMAKE_HOME_DIRECTORY:INTERNAL=' | Select-Object -First 1
+        if ($cacheHome) {
+            $cachedRoot = $cacheHome.Line.Substring('CMAKE_HOME_DIRECTORY:INTERNAL='.Length)
+            if ([IO.Path]::GetFullPath($cachedRoot).TrimEnd('\') -ne $script:SourceRoot.TrimEnd('\')) {
+                Fail "Existing CMake cache belongs to another source tree ($cachedRoot). It was not deleted or modified."
+            }
+        }
+    }
+    Invoke-Python @($cli,'rebuild','--config',(Join-Path $script:SourceRoot 'game.toml'),
+        '--project-root',$script:SourceRoot,'--build-dir',$buildRoot,'--target','esvb-stage-runtime-dependencies',
+        '--exe-basename','EsVb',('--disc=' + $script:BuildDiscPath),'--no-pgo',
+        ('--cmake-extra=' + $graphicsOption)) 'Fresh/full Windows product build'
+
+    Verify-OpenGLRecoveryBuild $buildRoot
+    Install-BuiltProduct $buildRoot
+    if ($script:BuildDiscRoot -and (Test-Path -LiteralPath $script:BuildDiscRoot -PathType Container)) {
+        Remove-Item -LiteralPath $script:BuildDiscRoot -Recurse -Force
+        Write-Ok 'Removed temporary local CUE-only staging; original linked BIN files were not copied or modified'
+    }
+    Write-Host ''
+    Write-Host 'GENERATION AND BUILD SUCCESS' -ForegroundColor Green
+    Write-Host "Source: $script:SourceRoot"
+    Write-Host "Build cache: $buildRoot (created by CMake if it did not exist)"
+    Write-Host "Portable game: $script:PackageRoot\EsVb.exe"
+    Write-Host ''
+}
+catch {
+    Write-Host ''
+    Write-Host "ERROR: $($_.Exception.Message)" -ForegroundColor Red
+    Write-Host 'No git reset/clean, Ninja-cache deletion, submodule reset or original CUE/BIN modification was performed.' -ForegroundColor Yellow
+    exit 1
+})
+        if ($headerMatch.Success) {
+            if ($current) { [void]$sections.Add($current) }
+            $sectionName = $headerMatch.Groups['name'].Value.Trim().Trim('"')
+            $isVideo = ($headerMatch.Groups['open'].Value -eq '[' -and $headerMatch.Groups['close'].Value -eq ']' -and $sectionName -ceq 'video')
+            $current = [pscustomobject]@{
+                Header = $line
+                Name = $sectionName
+                IsVideo = $isVideo
+                Lines = (New-Object System.Collections.ArrayList)
+            }
+        } elseif ($current) {
+            [void]$current.Lines.Add($line)
+        } else {
+            [void]$preamble.Add($line)
+        }
+    }
+    if ($current) { [void]$sections.Add($current) }
+
+    $videoSections = @($sections | Where-Object { $_.IsVideo })
+    $mergedVideoLines = New-Object System.Collections.ArrayList
+    $keySlots = @{}
+    foreach ($section in $videoSections) {
+        foreach ($line in $section.Lines) {
+            $match = [regex]::Match([string]$line,'^\s*(?<key>[A-Za-z0-9_-]+)\s*=')
+            if ($match.Success) {
+                $key = $match.Groups['key'].Value
+                $valueLine = if ($key -ceq 'offer_vulkan') { 'offer_vulkan = false' } else { [string]$line }
+                if ($keySlots.ContainsKey($key)) {
+                    $mergedVideoLines[[int]$keySlots[$key]] = $valueLine
+                } else {
+                    $keySlots[$key] = $mergedVideoLines.Count
+                    [void]$mergedVideoLines.Add($valueLine)
+                }
+            } else {
+                [void]$mergedVideoLines.Add([string]$line)
+            }
+        }
+    }
+    if ($keySlots.ContainsKey('offer_vulkan')) {
+        $mergedVideoLines[[int]$keySlots['offer_vulkan']] = 'offer_vulkan = false'
+    } else {
+        [void]$mergedVideoLines.Add('offer_vulkan = false')
+    }
+
+    $output = New-Object System.Collections.ArrayList
+    foreach ($line in $preamble) { [void]$output.Add([string]$line) }
+    $videoWritten = $false
+    foreach ($section in $sections) {
+        if ($section.IsVideo) {
+            if (-not $videoWritten) {
+                [void]$output.Add($section.Header)
+                foreach ($line in $mergedVideoLines) { [void]$output.Add([string]$line) }
+                $videoWritten = $true
+            }
+            continue
+        }
+        [void]$output.Add($section.Header)
+        foreach ($line in $section.Lines) { [void]$output.Add([string]$line) }
+    }
+    if (-not $videoWritten) {
+        if ($output.Count -gt 0 -and [string]$output[$output.Count - 1] -ne '') { [void]$output.Add('') }
+        [void]$output.Add('[video]')
+        foreach ($line in $mergedVideoLines) { [void]$output.Add([string]$line) }
+    }
+
+    $normalized = [string]::Join($newline, [string[]]$output.ToArray()) + $newline
+    [IO.File]::WriteAllText($ConfigPath,$normalized,[Text.UTF8Encoding]::new($false))
+
+    # Use Python 3.11+ tomllib (already required by the helper) to validate the
+    # exact package config before the newly built EXE is copied into GAME.
+    $tomlCheck = 'import pathlib,sys,tomllib; tomllib.loads(pathlib.Path(sys.argv[1]).read_text(encoding="utf-8-sig")); print("TOML syntax OK")'
+    Invoke-Python @('-c',$tomlCheck,$ConfigPath) 'Portable game.toml syntax verification'
+    Write-Ok 'Portable game.toml repaired: exactly one [video] table; offer_vulkan=false; TOML parser validation passed.'
 }
 
 function Ensure-FmvHdLayout {
