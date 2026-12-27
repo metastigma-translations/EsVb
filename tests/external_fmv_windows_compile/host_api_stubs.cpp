@@ -203,6 +203,14 @@ extern "C" void psx_fmv_provenance_mark_cdrom_word(
     state().marked_addresses.push_back(address);
     state().tags[ram_offset(address)] = SourceTag{lba, generation};
 }
+extern "C" uint32_t psx_fmv_provenance_count_words(uint64_t generation) {
+    if (generation == 0u) return 0u;
+    uint32_t count = 0u;
+    for (const auto &entry : state().tags) {
+        if (entry.second.generation == generation) ++count;
+    }
+    return count;
+}
 extern "C" uint32_t psx_mod_read_word(uint32_t address) {
     const uint32_t offset = ram_offset(address);
     uint32_t value = 0;
