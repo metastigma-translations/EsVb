@@ -467,6 +467,20 @@ def _git_apply_patch(
         else "check" if check
         else "apply"
     )
+    targets = [
+        fields[2][2:]
+        for line in patch_text.splitlines()
+        if line.startswith("diff --git ")
+        for fields in [line.split()]
+        if len(fields) == 4 and fields[2].startswith("a/")
+    ]
+    print(
+        "[EsVb external FMV] git apply {}: {} (timeout {}s)".format(
+            operation, ", ".join(sorted(set(targets))) or "<unknown target>",
+            GIT_APPLY_TIMEOUT_SECONDS,
+        ),
+        flush=True,
+    )
     try:
         return subprocess.run(
             args, input=patch_text, text=True,
@@ -907,8 +921,10 @@ def upgrade_previous_external_fmv_patch(
 def apply_patch(framework: Path, patch_file: Path) -> str:
     framework = framework.resolve()
     patch_file = patch_file.resolve()
+    print("[EsVb external FMV] starting patch verification", flush=True)
     if not framework.is_dir() or not patch_file.is_file():
         raise RuntimeError("Framework directory or external-FMV patch is missing.")
+    print("[EsVb external FMV] checking pinned PSXRecomp revision", flush=True)
     revision = run_git(framework, "rev-parse", "HEAD").stdout.strip()
     if revision != EXPECTED_FRAMEWORK_REVISION:
         raise RuntimeError(
@@ -923,7 +939,12 @@ def apply_patch(framework: Path, patch_file: Path) -> str:
         )
     patch_text = patch_bytes.decode("utf-8", errors="strict")
     paths = patch_paths(patch_text)
+    print(
+        "[EsVb external FMV] validating patch digest and {} target files".format(len(paths)),
+        flush=True,
+    )
 
+    print("[EsVb external FMV] checking whether the complete current layer is already applied", flush=True)
     reverse = _git_apply_patch(framework, patch_text, reverse=True, check=True)
     if reverse.returncode == 0:
         ensure_cosim_fmv_provenance_hook(framework)
@@ -935,18 +956,21 @@ def apply_patch(framework: Path, patch_file: Path) -> str:
     # CMake order and edits this same main.cpp. Accept that exact layered state
     # only when every other FMV hunk still reverse-checks and all controller
     # diagnostics plus FMV capture entry points are present.
+    print("[EsVb external FMV] checking the FMV + Controller layered state", flush=True)
     if _fmv_patch_is_applied_with_controller(framework, patch_text):
         ensure_cosim_fmv_provenance_hook(framework)
         ensure_xa_external_test_target(framework)
         run_git(framework, "diff", "--check")
         return "already applied (controller patch layered)"
 
+    print("[EsVb external FMV] checking the indexless FMV state", flush=True)
     if _fmv_patch_is_applied_without_controller(framework, patch_text):
         ensure_cosim_fmv_provenance_hook(framework)
         ensure_xa_external_test_target(framework)
         run_git(framework, "diff", "--check")
         return "already applied (indexless FMV before controller)"
 
+    print("[EsVb external FMV] checking for a safely migratable previous FMV layer", flush=True)
     migration_diagnostics: list[str] = []
     if upgrade_previous_external_fmv_patch(
         framework, patch_bytes, diagnostics=migration_diagnostics
@@ -973,6 +997,7 @@ def apply_patch(framework: Path, patch_file: Path) -> str:
             raise RuntimeError(message)
     # This is the decisive file-level check: even a verified overlay-owned
     # overlap is accepted only when every FMV hunk matches the post-overlay file.
+    print("[EsVb external FMV] checking clean patch applicability", flush=True)
     checked = _git_apply_patch(framework, patch_text, check=True)
     if checked.returncode:
         detail = (checked.stderr or checked.stdout).decode("utf-8", errors="replace").strip()
@@ -994,10 +1019,12 @@ def apply_patch(framework: Path, patch_file: Path) -> str:
                 for line_number in range(3848, min(len(source_lines), 3880) + 1)
             )
         raise RuntimeError("\\n".join(details))
+    print("[EsVb external FMV] applying current pinned runtime patch", flush=True)
     applied = _git_apply_patch(framework, patch_text)
     if applied.returncode:
         detail = (applied.stderr or applied.stdout).decode("utf-8", errors="replace").strip()
         raise RuntimeError(f"git apply failed ({applied.returncode}): {detail}")
+    print("[EsVb external FMV] verifying the applied runtime patch", flush=True)
     verified = _git_apply_patch(framework, patch_text, reverse=True, check=True)
     if verified.returncode:
         detail = (verified.stderr or verified.stdout).decode("utf-8", errors="replace").strip()
