@@ -153,7 +153,8 @@ function Test-FmvRuntimePatches {
             'tools.port.tests.test_apply_external_fmv_patch',
             'tools.port.tests.test_apply_external_fmv_vulkan_patch',
             'tools.port.tests.test_apply_live_cmake_output_patch',
-            '-v') 'Overlay, external-FMV and live CMake-output regression tests'
+            'tools.port.tests.test_windows_build_bootstrap',
+            '-v') 'Overlay, external-FMV, CMake-output and Windows bootstrap regression tests'
     }
     finally { Pop-Location }
     Write-Ok 'Overlay idempotence, external FMV patch layering, OpenGL SetLoc=55408 lookup and Vulkan presentation regressions passed.'
