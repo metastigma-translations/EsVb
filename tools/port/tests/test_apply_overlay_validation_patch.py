@@ -1,8 +1,16 @@
 import hashlib
+import importlib.util
 import subprocess
 import tempfile
 import unittest
 from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[3]
+SCRIPT = ROOT / "tools/port/apply_overlay_validation_patch.py"
+SPEC = importlib.util.spec_from_file_location("apply_overlay_validation_patch", SCRIPT)
+assert SPEC and SPEC.loader
+MODULE = importlib.util.module_from_spec(SPEC)
+SPEC.loader.exec_module(MODULE)
 from unittest import mock
 
 from tools.port.apply_overlay_validation_patch import (
@@ -21,6 +29,7 @@ from tools.port.apply_overlay_validation_patch import (
     _external_fmv_indexless_markers_present,
     _overlay_and_fmv_cosim_hooks_present,
     _external_fmv_layer_is_applied,
+    _overlay_layer_is_applied,
 )
 
 PATCH = b"""diff --git a/runtime.c b/runtime.c
@@ -151,49 +160,122 @@ class OverlayPatchApplicationTests(unittest.TestCase):
             overlay_hook + "\n" + overlay_hook + "\n" + fmv_hook
         ))
 
-    def test_layered_external_fmv_is_recognized_after_indexless_files_evolve(self):
+    def test_overlay_layer_is_recognized_with_real_git_reverse_check(self):
         with tempfile.TemporaryDirectory() as temporary:
             workspace = Path(temporary)
             framework = workspace / "psxrecomp"
             (framework / "runtime" / "src").mkdir(parents=True)
-            (framework / "runtime" / "tests").mkdir(parents=True)
+            self._git_repo(framework)
 
-            archive_target = workspace / PATCH_ARCHIVE_RELATIVE
-            archive_target.parent.mkdir(parents=True, exist_ok=True)
-            archive_target.write_bytes((ROOT / PATCH_ARCHIVE_RELATIVE).read_bytes())
-            external_target = workspace / EXTERNAL_FMV_PATCH_RELATIVE
-            external_target.parent.mkdir(parents=True, exist_ok=True)
-            external_target.write_bytes((ROOT / EXTERNAL_FMV_PATCH_RELATIVE).read_bytes())
+            fixture = framework / "runtime/src/overlay_fixture.c"
+            fixture.write_text("int overlay_fixture = 0;\\n", encoding="utf-8")
+            cosim = framework / "runtime/src/cosim_state.c"
+            cosim.write_text("void raw_write(void) {\\n}\\n", encoding="utf-8")
+            self._git(framework, "add", ".")
+            self._git(framework, "commit", "-qm", "pinned base")
+            base = self._git(framework, "rev-parse", "HEAD")
 
-            gpu = (
-                "if (setloc_lba == starts[i] || setloc_lba == starts[i] - 1)\n"
-                "static const int32_t starts[] = { 55409, 69209, 83009 };\n"
-                "int gpu_fmv_hd_get_stella_source_frame(\n"
-                "gpu_fmv_hd_get_stella_source_frame(\n"
-            )
-            gpu_test = (
-                "gpu_fmv_hd_get_stella_source_frame(55409, 55409, 55418, &source_frame)\n"
-                "gpu_fmv_hd_get_stella_source_frame(69209, 69209, 69218, &source_frame)\n"
-                "gpu_fmv_hd_get_stella_source_frame(83009, 88839, 88847, &source_frame)\n"
-                "gpu_fmv_hd_get_stella_source_frame(55409, 55410, 55418, &source_frame)\n"
-                "SetLoc 55408 pre-roll selects external MP4 frame zero without index.bin\n"
-            )
-            (framework / "runtime/src/gpu_fmv_hd.c").write_text(gpu, encoding="utf-8")
-            (framework / "runtime/tests/test_gpu_fmv_hd.cpp").write_text(gpu_test, encoding="utf-8")
-            (framework / "runtime/CMakeLists.txt").write_text(
-                "xa_external_audio_cadence_test\n", encoding="utf-8"
-            )
             overlay_hook = "psx_overlay_ram_write_notify((uint32_t)s_inj_ram_phys, 1u);"
-            fmv_hook = "psx_fmv_provenance_invalidate_physical_range((uint32_t)s_inj_ram_phys, 1u);"
-            cosim_path = framework / "runtime/src/cosim_state.c"
-            cosim_path.write_text(overlay_hook + "\n" + fmv_hook + "\n", encoding="utf-8")
+            fmv_hook = (
+                "psx_fmv_provenance_invalidate_physical_range("
+                "(uint32_t)s_inj_ram_phys, 1u);"
+            )
+            overlay_patch = (
+                "diff --git a/runtime/src/overlay_fixture.c b/runtime/src/overlay_fixture.c\\n"
+                "--- a/runtime/src/overlay_fixture.c\\n"
+                "+++ b/runtime/src/overlay_fixture.c\\n"
+                "@@ -1 +1 @@\\n"
+                "-int overlay_fixture = 0;\\n"
+                "+int overlay_fixture = 1;\\n"
+                "diff --git a/runtime/src/cosim_state.c b/runtime/src/cosim_state.c\\n"
+                "--- a/runtime/src/cosim_state.c\\n"
+                "+++ b/runtime/src/cosim_state.c\\n"
+                "@@ -1,2 +1,3 @@\\n"
+                " void raw_write(void) {\\n"
+                "+    psx_overlay_ram_write_notify((uint32_t)s_inj_ram_phys, 1u);\\n"
+                " }\\n"
+            ).encode("utf-8")
+            archive = workspace / PATCH_ARCHIVE_RELATIVE
+            archive.parent.mkdir(parents=True, exist_ok=True)
+            archive.write_bytes(b"synthetic archive; decoder is stubbed for this unit test")
 
-            overlay_paths = patch_paths(decode_patch_archive(archive_target))
-            completed = subprocess.CompletedProcess([], 0, b"", b"")
-            with mock.patch.object(MODULE, "_git", return_value=completed):
-                self.assertTrue(_external_fmv_layer_is_applied(framework, overlay_paths))
-                cosim_path.write_text(fmv_hook + "\n", encoding="utf-8")
-                self.assertFalse(_external_fmv_layer_is_applied(framework, overlay_paths))
+            self._git_apply(framework, overlay_patch)
+            cosim.write_text(
+                "void raw_write(void) {\\n"
+                + "    " + overlay_hook + "\\n"
+                + "    " + fmv_hook + "\\n"
+                + "}\\n",
+                encoding="utf-8",
+            )
+            overlay_paths = patch_paths(overlay_patch)
+            digest = hashlib.sha256(overlay_patch).hexdigest()
+
+            with mock.patch.object(MODULE, "decode_patch_archive", return_value=overlay_patch):
+                self.assertTrue(_overlay_layer_is_applied(framework, overlay_paths))
+                self.assertEqual(
+                    apply_patch_bytes(
+                        framework, overlay_patch,
+                        expected_commit=base,
+                        expected_patch_sha256=digest,
+                    ),
+                    "already applied (overlay layer; FMV patcher may resume)",
+                )
+
+                # The overlay hook is mandatory, and neither a duplicate FMV
+                # hook nor an edited overlay-owned file may be accepted.
+                cosim.write_text(
+                    "void raw_write(void) {\\n"
+                    + "    " + overlay_hook + "\\n"
+                    + "    " + fmv_hook + "\\n"
+                    + "    " + fmv_hook + "\\n"
+                    + "}\\n",
+                    encoding="utf-8",
+                )
+                self.assertFalse(_overlay_layer_is_applied(framework, overlay_paths))
+
+                cosim.write_text(
+                    "void raw_write(void) {\\n"
+                    + "    " + overlay_hook + "\\n"
+                    + "    " + fmv_hook + "\\n"
+                    + "}\\n",
+                    encoding="utf-8",
+                )
+                fixture.write_text("int overlay_fixture = 7;\\n", encoding="utf-8")
+                self.assertFalse(_overlay_layer_is_applied(framework, overlay_paths))
+                with self.assertRaisesRegex(PatchError, "local changes"):
+                    apply_patch_bytes(
+                        framework, overlay_patch,
+                        expected_commit=base,
+                        expected_patch_sha256=digest,
+                    )
+
+    @staticmethod
+    def _git(framework, *args):
+        result = subprocess.run(
+            ["git", "-C", str(framework), *args],
+            stdout=subprocess.PIPE, stderr=subprocess.PIPE, check=False,
+        )
+        if result.returncode:
+            raise AssertionError(result.stderr.decode("utf-8", "replace"))
+        return result.stdout.decode("utf-8").strip()
+
+    @staticmethod
+    def _git_repo(framework):
+        for args in (
+            ("init", "-q"),
+            ("config", "user.name", "EsVb patch tests"),
+            ("config", "user.email", "test@example.invalid"),
+        ):
+            OverlayPatchApplicationTests._git(framework, *args)
+
+    @staticmethod
+    def _git_apply(framework, patch):
+        result = subprocess.run(
+            ["git", "-C", str(framework), "apply", "-"],
+            input=patch, stdout=subprocess.PIPE, stderr=subprocess.PIPE, check=False,
+        )
+        if result.returncode:
+            raise AssertionError(result.stderr.decode("utf-8", "replace"))
 
 
 if __name__ == "__main__":
