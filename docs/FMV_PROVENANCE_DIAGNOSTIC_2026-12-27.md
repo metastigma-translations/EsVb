@@ -245,3 +245,48 @@ Before changing runtime code, capture the inherited environment from the same la
 - If both are empty, the standard path's proven missing handoffs are the optional prebuffer copy (only if `0x80068498` is active) and the VLC transform.
 
 No runtime source changes, builds, or tests were made during this inspection.
+
+
+## Exact launch environment supplied by the user — 2026-12-27
+
+The PowerShell process used for the failing EsVb run reported:
+
+```text
+PSX_INPUT_ROUTE_FILE=
+PSX_MDEC_SOURCE_MODEL=
+PSX_CD_DMA_MODEL=
+```
+
+This excludes both conditional source-model bypasses for that exact launch:
+- The alternate Source-MDEC implementation was not enabled through `PSX_MDEC_SOURCE_MODEL`.
+- The alternate Source-CD DMA3 implementation was not enabled through `PSX_CD_DMA_MODEL`; the empty route-file value is consistent with that.
+- The zero/zero decode-serial trace is therefore **not explained by either of those environment switches**. Keep it as a separate unresolved observation; do not keep attributing it to Source-MDEC. It may indicate that no ordinary colour decode had incremented the serial at the sampled present, or that the tested executable predates the colour-serial change. The new VLC trace below should establish which stage is reached.
+
+## Stock prebuffer branch is not activated by the verified game image
+
+A complete textual search of the verified original executable disassembly (`slps_full.disasm.txt`) and Resource-2 overlay disassembly found:
+- The global pointer at `0x80068498` is explicitly cleared to zero at EXE `0x80041140`.
+- Other EXE sites only read it to choose the optional prebuffer branch.
+- No non-zero store to `0x80068498` was found in the original EXE or Resource-2 overlay.
+
+Therefore the alternate 504-word prebuffer copy at `0x80041C8C` is present in the code but is not activated by the stock executable/Resource-2 path examined here. It does not need a provenance-copy hook for the current unmodified game. A future mod that writes a non-zero value to `0x80068498` would change this conclusion and must also copy provenance from its prebuffer source.
+
+## Implemented VLC provenance handoff — commit a4ced4f44d54c48efded47a71342b24cde2e950a
+
+The EsVb external-FMV provider now registers a package-gated, residency-guarded function override at guest address `0x800703B4` (Resource-2 VLC transform). The four guard words match the verified overlay bytes:
+
+```text
+3C088007 250809E8 3C068007 24C61218
+```
+
+The wrapper uses the already-supported PSXRecomp `func_override_call_original()` contract, so the original MIPS function executes once and retains its real guest-cycle accounting. After it returns, the wrapper:
+
+1. Saves the actual `$a0` STRRBUF source and `$a1` destination before calling the original. It only tracks the normal 2016-byte source range and a full 0x14000-byte VLCBUF allocation that resolve inside live guest RAM and do not overlap.
+2. Calls `psx_fmv_provenance_take_word()` for all 504 STRRBUF source words. All tags must be valid and agree on exactly one nonnegative LBA and nonzero generation. It consumes all 504 entries even after a mismatch, so raw STRRBUF staging tags do not keep a finished generation alive.
+3. Reads the generated MDEC command from the selected destination after the original transform. It accepts only opcode 1 (MDEC DECODE), derives the channel-0 DMA word count from the exact game rule in `0x800700A4`: `(command & 0xFFFF) >> 5` blocks × 32 words.
+4. Validates the exact output range against the 0x14000-byte buffer and live guest RAM, then marks only `$a1 + 4` through the final DMA0 word with that sector's LBA/generation. The actual `$a1` pointer selects VLCBUF0 or VLCBUF1; neither is hard-coded.
+5. Returns handled after the original body. If tracking is disabled, any source word is missing/mixed, the range is invalid, or the output command is not a valid bounded decode packet, it does not manufacture tags; normal native MDEC playback remains the fallback.
+
+Registration is under `esvb.external-fmv:stella-vlc` with `FO_CREDIT_SELF`, and indexless source capture is enabled only after both an indexless pack and successful hook registration are present.
+
+**Verification status:** code and guard values have been checked against the pinned PSXRecomp API and original Resource-2 disassembly. No C++ build, Windows package build, or live game/FM V runtime test has yet been run. The next runtime check must show the VLC hook being called, nonzero marked-word counts, DMA0 consuming those VLCBUF tags, and MDEC publishing a valid colour source. Preserve the existing GPU LBA/generation/serial/frame-range gates.
