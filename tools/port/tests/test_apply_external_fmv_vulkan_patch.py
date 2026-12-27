@@ -96,6 +96,7 @@ class ExternalFmvVulkanPatchTests(unittest.TestCase):
         self.assertIn("vk_renderer_present_cpu(s_fmvhd_argb, width, height, 1, -1)", vk_section)
         self.assertIn("force_4_3 < 0 ? src_w : s_aspect_num", vk_section)
         self.assertIn("force_4_3 < 0 ? src_h : s_aspect_den", vk_section)
+        self.assertIn("force_4_3 >= 0 && src_h > 0 && src_h < 240", vk_section)
 
     def test_vulkan_shutdown_releases_fmv_worker_and_staging(self):
         patch = PATCH_PATH.read_text(encoding="utf-8")
