@@ -1,6 +1,6 @@
 
 
-## 2026-12-28 checkpoint: production Vulkan patcher LF stdin repair in code; validation pending
+## 2026-12-28 checkpoint: production Vulkan patcher LF stdin repair CI-verified; local product build pending
 
 **Confirmed:** The Windows build's 82-test block passed, main C generation and four EPICA overlay compilations completed, but CMake stopped at the Vulkan presentation patch hunk in `runtime/src/main.cpp:11625`. It did not reach product compilation, linking or install.
 
@@ -8,7 +8,7 @@
 
 **Code repair now committed:** `run_git()` converts patch strings to UTF-8 bytes, sets `text=False`, and decodes stdout/stderr after process completion. The pinned-runtime integration test now delegates to this production wrapper; a focused unit test checks UTF-8 byte input and disables text translation.
 
-**Status:** source changes and the test are committed on `feature/external-fmv-mp4`; Windows CI, Linux CI and full Windows product build remain **pending**. This is not a verified build. Preserve the existing executable and all build inputs until verification succeeds.
+**CI-verified (integration/regression only):** GitHub Actions run [52188037144](https://github.com/metastigma-translations/EsVb/actions/runs/52188037144) completed SUCCESS on commit `ae2e8a255eed5ad42f9ed17bd3fb4662f4edef1b`. Linux ran 83 tests; Windows ran 76 tests. Both verified the exact pinned PSXRecomp revision `b55dd44151ba76cc5c2d8ba8ee32cec34e527300`; the pinned-runtime FMV → Controller → Vulkan integration fixture passed on Windows and Linux. Linux additionally applied the complete Overlay → FMV → Controller → Vulkan CMake sequence and verified repeat-application idempotence. Full Windows product configure/build, EXE package/install and live Vulkan FMV playback remain **unverified**. Preserve the existing executable and all build inputs until verification succeeds.
 
 **Next:** run pinned-source CI on both OSes with no skipped Vulkan integration fixture, then re-run the full Windows configure/build only after CI passes.
 # Binary research status — 2026-12-08
