@@ -60,3 +60,50 @@ Use those diagnostics to fix the specific missing propagation or copy path. Then
 
 - AAC: investigate the Media Foundation audio stream duration and PCM frame-count expectation independently; keep native XA fallback until corrected.
 - Third pack: provide/check `fmv_hd/83009/movie.mp4` independently.
+
+
+## Additional confirmed conditional bypass in the pinned source-DMA implementation
+
+Inspection of the pinned PSXRecomp source at `b55dd44151ba76cc5c2d8ba8ee32cec34e527300` found a second route around the PR's normal DMA hooks. These are **conditional code-path defects**, not yet proven active in the user's failing run.
+
+### Source CD model
+
+`runtime/src/dma_source_bus.inc::dsm_reset()` enables `cd_source_model` whenever `PSX_CD_DMA_MODEL` is non-empty; the supported value is `octoshock-2.2.2` and it also requires `PSX_INPUT_ROUTE_FILE`.
+
+When this model owns channel 3, `dsm_device_word()` performs:
+
+```c
+uint32_t word = cdrom_dma_read_padded();
+psx_write_word(ra, word);
+```
+
+It does not call `cdrom_dma_read_with_source()` and does not call `psx_fmv_provenance_mark_cdrom_word()`. The normal provenance-aware channel-3 loop in `runtime/src/dma.c` is guarded by `!cd_source_model`, so it is bypassed.
+
+### Source MDEC model
+
+`runtime/src/mdec_source_profile.inc::mdec_source_profile_init()` enables the alternate MDEC when `PSX_MDEC_SOURCE_MODEL` is non-empty. Accepted values in this pinned revision are `octoshock-2.3`, `nymashock-1.29.0`, `nymashock-1.32.1`, `octoshock-2.4.2`, and `octoshock-2.6.2`.
+
+When this model owns channel 0, `dma_source_bus.inc::dsm_device_word()` feeds MDEC with `mdec_dma_write_word(psx_read_word(ra))`, not the provenance-aware API. Independently, the FMV patch's `mdec_dma_write_word_with_source()` explicitly delegates to `mdec_dma_write_word()` and returns when `source_mdec_enabled` is true. Therefore the alternate source-MDEC implementation does not publish the new per-halfword provenance.
+
+### Runtime-environment status
+
+The EsVb `START_ESVB.bat`, `CAPTURE_FMV_INDEXES.bat`, and `TRACE_FMV_PLAYBACK.bat` do not set or clear either variable. With their `setlocal` scopes they still inherit values from the parent PowerShell/CMD environment. Thus source-CD or source-MDEC can silently bypass the new FMV provenance chain if either variable was left set by a prior profiling session.
+
+The current GPU trace does not print these model selections, and the uploaded build transcript does not contain their values. **It is not yet established whether either alternate model was active during the failing run.**
+
+### Required discrimination before changing code
+
+Record these values from the exact process-launch shell before launching the game:
+
+```powershell
+"PSX_CD_DMA_MODEL=$env:PSX_CD_DMA_MODEL"
+"PSX_MDEC_SOURCE_MODEL=$env:PSX_MDEC_SOURCE_MODEL"
+"PSX_INPUT_ROUTE_FILE=$env:PSX_INPUT_ROUTE_FILE"
+```
+
+Interpretation:
+- Non-empty `PSX_CD_DMA_MODEL` means the present DMA3 provenance mark is bypassed.
+- Non-empty `PSX_MDEC_SOURCE_MODEL` means the present DMA0/MDEC provenance consumer is bypassed.
+- If both are empty, this conditional bypass is excluded and diagnosis must continue on the ordinary CD FIFO → DMA3 → RAM → DMA0 → MDEC path.
+
+Do not globally clear or change these variables as a workaround; first record their exact values for the failing launch. Do not weaken the GPU gate. No build or runtime test was run during this source inspection.
