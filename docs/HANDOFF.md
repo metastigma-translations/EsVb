@@ -1,3 +1,17 @@
+# Active handoff — 2026-12-27: localize external-FMV provenance loss
+
+Current work remains on `feature/external-fmv-mp4`, draft PR #6. Do not modify `main` or the accepted Resource0 `64_POOLFIX` baseline. **Do not run a full Windows product rebuild during this diagnostic step.**
+
+- Fresh user runtime trace proves the external provider and MP4 H.264 video decoder open successfully for streams 55409 and 69209. GPU rejects the MDEC source with `mask=0x84`, `source_valid=0`, `source_lba=-1..-1`, while stream identity and generation match. This excludes SetLoc/generation mismatch as the current cause.
+- Code review confirms the intended path in PR #6: CD sector ring/FIFO LBA tags → `cdrom_dma_read_with_source` → CD DMA3 RAM write and `psx_fmv_provenance_mark_cdrom_word` → DMA0 `psx_fmv_provenance_take_word` → `mdec_dma_write_word_with_source` → halfword aggregation in `mdec_publish_color_source`.
+- CD DMA3 writes the RAM tag after `psx_write_word`; therefore the ordinary write invalidation immediately before the mark is not by itself the cause.
+- Existing tests cover CD FIFO tag delivery and direct MDEC tag aggregation separately. No end-to-end test currently exercises DMA3 → RAM → DMA0 → MDEC. The green tests do not prove this complete runtime path.
+- Durable investigation: [FMV_PROVENANCE_DIAGNOSTIC_2026-12-27.md](FMV_PROVENANCE_DIAGNOSTIC_2026-12-27.md), commit `ed6e851d741ac974ecf3bbdce5552042e08e6543`.
+- **Next:** add bounded, opt-in diagnostics at CD DMA3, RAM tag mark, DMA0 tag take and MDEC aggregation; identify the first boundary that loses provenance; fix only that path; add a production-linked end-to-end regression. Preserve all GPU fail-closed checks and SetLoc/frame-range logic.
+- AAC short decode (`decoded_frames=4002162` vs `expected_frames=8114400`) and missing `fmv_hd/83009/movie.mp4` remain separate follow-ups. Neither explains the current video provenance rejection.
+
+---
+
 # Active handoff — 2026-12-26: FMV index capture is built in
 
 The prior package README was wrong: no external source for `index.bin` is needed. The current Windows EXE contains the FMVHD003 native-frame capture recorder. The corrected user guide is [FMV_INDEX_CAPTURE_GUIDE_2026-12-26.md](FMV_INDEX_CAPTURE_GUIDE_2026-12-26.md), and the package now includes `CAPTURE_FMV_INDEXES.bat`.
