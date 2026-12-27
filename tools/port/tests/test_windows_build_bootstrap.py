@@ -5,6 +5,7 @@ import unittest
 ROOT = Path(__file__).resolve().parents[3]
 BAT = ROOT / "tools" / "windows-build-helper" / "02_GENERATE_GAME_C_AND_BUILD.bat"
 HELPER = ROOT / "tools" / "windows-build-helper" / "ESVB_BUILD_HELPER.ps1"
+WORKFLOW = ROOT / ".github" / "workflows" / "live-cmake-output-patch.yml"
 
 
 class WindowsBuildBootstrapTests(unittest.TestCase):
@@ -57,6 +58,13 @@ class WindowsBuildBootstrapTests(unittest.TestCase):
         self.assertIn("[IO.File]::ReadAllText($toolchainStamp).Trim()", toolchain)
         self.assertIn("Join-Path $toolchainBin 'cmake.exe'", toolchain)
         self.assertIn("$env:Path = $toolchainBin + ';' + $env:Path", toolchain)
+
+    def test_windows_ci_checks_out_the_exact_pinned_psxrecomp_fixture(self):
+        source = WORKFLOW.read_text(encoding="utf-8")
+        self.assertIn("Checkout helper sources and pinned PSXRecomp fixture", source)
+        self.assertIn("          submodules: true", source)
+        self.assertIn("Verify the exact PSXRecomp pin on Windows", source)
+        self.assertIn("b55dd44151ba76cc5c2d8ba8ee32cec34e527300", source)
 
 
 if __name__ == "__main__":
