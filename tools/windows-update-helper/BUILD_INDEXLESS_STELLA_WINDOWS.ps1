@@ -186,7 +186,7 @@ function Resolve-Python([string]$RequestedPath) {
             foreach ($obj in @($listed.Output)) {
                 $line = [string]$obj
                 if ($line -match '^\s*(?:-V:|-)(?<major>\d+)\.(?<minor>\d+)(?:-[^\s]+)?\s') {
-                    $major=[int]$Matches['major']; $minor=[int]$Matches['minor]
+                    $major=[int]$Matches['major']; $minor=[int]$Matches['minor']
                     if ($major -gt 3 -or ($major -eq 3 -and $minor -ge 11)) {
                         $versions += [pscustomobject]@{ Major=$major; Minor=$minor }
                     }
