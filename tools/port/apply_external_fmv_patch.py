@@ -483,8 +483,13 @@ def _git_apply_patch(
     )
     try:
         return subprocess.run(
-            args, input=patch_text, text=True,
-            stdout=subprocess.PIPE, stderr=subprocess.PIPE, check=False,
+            args,
+            input=patch_text,
+            text=True,
+            encoding="utf-8",
+            stdout=subprocess.PIPE,
+            stderr=subprocess.PIPE,
+            check=False,
             timeout=GIT_APPLY_TIMEOUT_SECONDS,
         )
     except subprocess.TimeoutExpired as exc:

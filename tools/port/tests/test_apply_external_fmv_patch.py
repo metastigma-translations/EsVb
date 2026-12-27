@@ -1272,5 +1272,34 @@ class ExternalFmvPatchTests(unittest.TestCase):
             overlay_hook + "\n" + fmv_hook + "\n" + fmv_hook
         ))
 
+    def test_git_apply_patch_uses_utf8_for_unicode_patch_text(self):
+        patch_text = (
+            "diff --git a/runtime/src/fmv_label.c b/runtime/src/fmv_label.c\\n"
+            "--- a/runtime/src/fmv_label.c\\n"
+            "+++ b/runtime/src/fmv_label.c\\n"
+            "@@ -1 +1 @@\\n"
+            "-int pixel_width = 1;\\n"
+            "+int pixel_width = 1; /* 16 × 9 */\\n"
+        )
+        with tempfile.TemporaryDirectory() as temporary:
+            framework = Path(temporary)
+            completed = subprocess.CompletedProcess(
+                args=["git", "apply", "-"],
+                returncode=0,
+                stdout="",
+                stderr="",
+            )
+            with mock.patch.object(
+                MODULE.subprocess, "run", return_value=completed
+            ) as run:
+                result = MODULE._git_apply_patch(
+                    framework, patch_text, check=True
+                )
+
+        self.assertIs(result, completed)
+        self.assertEqual(run.call_args.kwargs["input"], patch_text)
+        self.assertTrue(run.call_args.kwargs["text"])
+        self.assertEqual(run.call_args.kwargs["encoding"], "utf-8")
+
 if __name__ == "__main__":
     unittest.main()
