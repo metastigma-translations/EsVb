@@ -168,26 +168,26 @@ class OverlayPatchApplicationTests(unittest.TestCase):
             OverlayPatchApplicationTests._git_repo(repo)
             main = repo / "runtime/src/main.cpp"
             main.write_text(
-                "void main_entry(void) {\\n"
-                "    before();\\n"
-                "    after();\\n"
-                "}\\n",
+                "void main_entry(void) {\n"
+                "    before();\n"
+                "    after();\n"
+                "}\n",
                 encoding="utf-8",
             )
             OverlayPatchApplicationTests._git(repo, "add", ".")
             OverlayPatchApplicationTests._git(repo, "commit", "-qm", "pinned base")
 
             patch = (
-                "diff --git a/runtime/src/main.cpp b/runtime/src/main.cpp\\n"
-                "--- a/runtime/src/main.cpp\\n"
-                "+++ b/runtime/src/main.cpp\\n"
-                "@@ -1,4 +1,6 @@\\n"
-                " void main_entry(void) {\\n"
-                "     before();\\n"
-                "+    gpu_fmv_hd_capture_native_frame();\\n"
-                "+    mdec_get_last_color_decode_source();\\n"
-                "     after();\\n"
-                " }\\n"
+                "diff --git a/runtime/src/main.cpp b/runtime/src/main.cpp\n"
+                "--- a/runtime/src/main.cpp\n"
+                "+++ b/runtime/src/main.cpp\n"
+                "@@ -1,4 +1,6 @@\n"
+                " void main_entry(void) {\n"
+                "     before();\n"
+                "+    gpu_fmv_hd_capture_native_frame();\n"
+                "+    mdec_get_last_color_decode_source();\n"
+                "     after();\n"
+                " }\n"
             ).encode("utf-8")
             OverlayPatchApplicationTests._git_apply(repo, patch)
             self.assertTrue(MODULE._external_fmv_main_layer_is_applied(
@@ -198,17 +198,17 @@ class OverlayPatchApplicationTests(unittest.TestCase):
             # this same hunk, so the exact FMV reverse-check no longer matches;
             # the full controller marker set must then be present.
             main.write_text(
-                "void main_entry(void) {\\n"
-                "    before();\\n"
-                "    gpu_fmv_hd_capture_native_frame();\\n"
-                "    mdec_get_last_color_decode_source();\\n"
-                "    // SDL_JOYSTICK_HIDAPI_FLYDIGI\\n"
-                "    // gamepad_candidates\\n"
-                "    // no SDL GameController for slot\\n"
-                "    // SDL_GameControllerOpen failed for slot\\n"
-                "    // Player %d source kind=\\n"
-                "    after();\\n"
-                "}\\n",
+                "void main_entry(void) {\n"
+                "    before();\n"
+                "    gpu_fmv_hd_capture_native_frame();\n"
+                "    mdec_get_last_color_decode_source();\n"
+                "    // SDL_JOYSTICK_HIDAPI_FLYDIGI\n"
+                "    // gamepad_candidates\n"
+                "    // no SDL GameController for slot\n"
+                "    // SDL_GameControllerOpen failed for slot\n"
+                "    // Player %d source kind=\n"
+                "    after();\n"
+                "}\n",
                 encoding="utf-8",
             )
             self.assertTrue(MODULE._external_fmv_main_layer_is_applied(
@@ -216,7 +216,7 @@ class OverlayPatchApplicationTests(unittest.TestCase):
             ))
 
             broken = main.read_text(encoding="utf-8").replace(
-                "mdec_get_last_color_decode_source();\\n", ""
+                "mdec_get_last_color_decode_source();\n", ""
             )
             self.assertFalse(MODULE._external_fmv_main_layer_is_applied(
                 repo, patch, broken
