@@ -12455,3 +12455,39 @@ configure/build.
 fresh test run, CI, full Windows configure/build, EXE install, and runtime
 verification remain pending. Preserve the existing source/submodule state,
 CMake/Ninja cache, generated C, and original CUE/BIN. No reset/clean is needed.
+
+
+## 2026-12-28 — Windows regression CMake bootstrap defect closed
+
+The user's helper run had failed one of 75 tests because the pinned
+FMV/Vulkan integration fixture could not locate CMake. The helper called the
+test suite before adding the portable CMake toolchain to PATH.
+
+**Repair:** split portable toolchain setup from emitter setup. The helper now
+runs `ensure-toolchain`, resolves CMake's actual `bin` folder from
+`toolchain/.psxrecomp-bin` (with the project-local `toolchain/latest/bin`
+fallback), checks `cmake.exe`, and prepends the folder to this PowerShell
+process. It then runs the full regression suite; only after the tests does it
+build the PSXRecomp emitters. No `skipTest` weakening was introduced.
+
+The local BAT suite and Windows CI now include a static regression test for
+this ordering and toolchain-stamp resolution.
+
+**Verified CI:** run
+[52185466113](https://github.com/metastigma-translations/EsVb/actions/runs/52185466113)
+— overall **SUCCESS**:
+- Linux: 81 tests passed, including the exact pinned Vulkan-after-FMV-and-
+  Controller integration fixture. Full Overlay → FMV → Controller → Vulkan
+  CMake patch sequence passed twice; second pass recognized all layers as
+  already applied; `git diff --check` passed.
+- Windows: 74 tests passed, one submodule-dependent fixture skipped because
+  the lightweight job does not checkout recursive PSXRecomp; PowerShell
+  parser accepted the full helper.
+
+**Next:** run the normal Windows build BAT against the fast-forwarded source
+branch. The helper should now expose CMake before starting the 75-test
+regression group (now expanded by the bootstrap checks). That local run is
+still needed to confirm the installed toolchain's stamp and CMake path. Do not
+reset/clean PSXRecomp, delete the CMake/Ninja cache, or touch original CUE/BIN.
+Full Windows EsVb configure/compile/link, EXE install, and in-game Vulkan FMV
+playback remain unverified.
