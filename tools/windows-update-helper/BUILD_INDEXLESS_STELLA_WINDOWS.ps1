@@ -51,9 +51,26 @@ function Invoke-Logged {
     param([Parameter(Mandatory=$true)][string]$FilePath,[Parameter(Mandatory=$true)][string[]]$Arguments,[Parameter(Mandatory=$true)][string]$Label)
     Write-Info $Label
     Write-Host ('> ' + $FilePath + ' ' + ($Arguments -join ' '))
-    $result = Invoke-NativeCaptured -FilePath $FilePath -Arguments $Arguments
-    if ($result.Output.Count -gt 0) { $result.Output | Tee-Object -FilePath $LogPath -Append | Out-Host }
-    if ($result.ExitCode -ne 0) { Fail "$Label failed with exit code $($result.ExitCode). Full output: $LogPath" }
+    Write-Info "Live process output is streamed below and appended to: $LogPath"
+
+    # Do NOT use Invoke-NativeCaptured here: that helper buffers the entire
+    # native process until exit, making long CMake/Ninja operations look hung.
+    # Stream stdout + stderr line-by-line while retaining PS 5.1 compatibility.
+    $previousPreference = $ErrorActionPreference
+    try {
+        $ErrorActionPreference = 'Continue'
+        & $FilePath @Arguments 2>&1 | Tee-Object -FilePath $LogPath -Append | Out-Host
+        $nativeExitCode = $LASTEXITCODE
+    }
+    catch {
+        $nativeExitCode = 1
+        Write-Host "Native process launch/streaming error: $($_.Exception.Message)" -ForegroundColor Red
+    }
+    finally {
+        $ErrorActionPreference = $previousPreference
+    }
+    if ($null -eq $nativeExitCode) { $nativeExitCode = 1 }
+    if ($nativeExitCode -ne 0) { Fail "$Label failed with exit code $nativeExitCode. Full output: $LogPath" }
 }
 
 function Invoke-Git {

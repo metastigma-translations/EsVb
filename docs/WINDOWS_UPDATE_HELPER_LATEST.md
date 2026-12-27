@@ -28,6 +28,10 @@ No drive letter, directory name, or Python installation path is hard-coded.
 
 For non-interactive use, set `ESVB_SOURCE_ROOT`, `ESVB_BUILD_DIR`, and `ESVB_PYTHON`, or pass `-SourceRoot`, `-BuildDirectory`, and `-PythonPath` to the PowerShell script. These settings are local to each user and are not project directory requirements.
 
+## Live build output
+
+CMake configure and Ninja build output is streamed to the console line-by-line while the process runs and is appended to the helper log. Long operations no longer buffer all output until exit, so the console remains active and diagnostic messages appear as CMake/Ninja emits them.
+
 ## Windows PowerShell 5.1 native process handling
 
 Native command stdout/stderr is captured with a temporary `ErrorActionPreference=Continue`; the caller preference is restored, and success is determined from the process exit code. This handles Git's successful `fetch` progress on stderr under Windows PowerShell 5.1. The helper CI runs a local-remote fetch regression on Windows PowerShell 5.1.
