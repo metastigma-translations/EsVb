@@ -1,5 +1,7 @@
 from __future__ import annotations
 
+import base64
+import gzip
 import hashlib
 import importlib.util
 import subprocess
@@ -526,6 +528,133 @@ class ExternalFmvPatchTests(unittest.TestCase):
                     with self.assertRaises(RuntimeError):
                         MODULE.ensure_cosim_fmv_provenance_hook(framework)
 
+
+    def test_shared_overlay_fmv_paths_match_the_pinned_patch_archives(self):
+        previous = (ROOT / "patches/upstream/psxrecomp-external-fmv-previous-32d1c4.patch").read_bytes()
+        previous_paths = MODULE.patch_paths(previous.decode("utf-8"))
+        archive = (ROOT / MODULE.OVERLAY_PATCH_ARCHIVE).read_bytes().strip()
+        overlay = gzip.decompress(base64.b64decode(archive, validate=True))
+        overlay_paths = MODULE._overlay_patch_paths(overlay)
+        self.assertEqual(
+            previous_paths & overlay_paths,
+            MODULE.OVERLAY_SHARED_FMV_PATHS,
+        )
+        self.assertEqual(
+            MODULE.OVERLAY_SHARED_FMV_PATHS,
+            {
+                "runtime/src/memory.c",
+                "runtime/src/overlay_loader.c",
+                "runtime/tests/test_psx_ram_runtime_map.c",
+            },
+        )
+
+    def test_shared_fmv_additions_are_verified_without_removing_overlay_lines(self):
+        with tempfile.TemporaryDirectory() as temporary:
+            framework = Path(temporary)
+            target = framework / "runtime/src/memory.c"
+            target.parent.mkdir(parents=True)
+            target.write_text(
+                "int base = 1;\\n"
+                "int overlay_watch = 1;\\n"
+                "void fmv_provenance(void) {}\\n",
+                encoding="utf-8",
+            )
+            patch = (
+                "diff --git a/runtime/src/memory.c b/runtime/src/memory.c\\n"
+                "--- a/runtime/src/memory.c\\n"
+                "+++ b/runtime/src/memory.c\\n"
+                "@@ -1 +1,3 @@\\n"
+                " int base = 1;\\n"
+                "+int overlay_watch = 1;\\n"
+                "+void fmv_provenance(void) {}\\n"
+            )
+            self.assertTrue(MODULE._patch_added_lines_present(
+                framework, patch, {"runtime/src/memory.c"}
+            ))
+            target.write_text(
+                "int base = 1;\\n"
+                "int overlay_watch = 1;\\n",
+                encoding="utf-8",
+            )
+            self.assertFalse(MODULE._patch_added_lines_present(
+                framework, patch, {"runtime/src/memory.c"}
+            ))
+
+    def test_replace_patch_layer_updates_only_reviewed_changed_sections(self):
+        old_patch = (
+            "diff --git a/runtime/value.c b/runtime/value.c\\n"
+            "--- a/runtime/value.c\\n+++ b/runtime/value.c\\n"
+            "@@ -1 +1 @@\\n-int value = 1;\\n+int value = 2;\\n"
+            "diff --git a/runtime/shared.c b/runtime/shared.c\\n"
+            "--- a/runtime/shared.c\\n+++ b/runtime/shared.c\\n"
+            "@@ -1,2 +1,3 @@\\n"
+            " int base = 1;\\n"
+            " int overlay_marker = 1;\\n"
+            "+int fmv_marker = 1;\\n"
+            "diff --git a/runtime/src/main.cpp b/runtime/src/main.cpp\\n"
+            "--- a/runtime/src/main.cpp\\n+++ b/runtime/src/main.cpp\\n"
+            "@@ -1 +1 @@\\n-int main_value = 1;\\n+int main_value = 2;\\n"
+        )
+        new_patch = (
+            "diff --git a/runtime/value.c b/runtime/value.c\\n"
+            "--- a/runtime/value.c\\n+++ b/runtime/value.c\\n"
+            "@@ -1 +1 @@\\n-int value = 1;\\n+int value = 3;\\n"
+            "diff --git a/runtime/shared.c b/runtime/shared.c\\n"
+            "--- a/runtime/shared.c\\n+++ b/runtime/shared.c\\n"
+            "@@ -1,2 +1,3 @@\\n"
+            " int base = 1;\\n"
+            " int overlay_marker = 1;\\n"
+            "+int fmv_marker = 1;\\n"
+            "diff --git a/runtime/src/main.cpp b/runtime/src/main.cpp\\n"
+            "--- a/runtime/src/main.cpp\\n+++ b/runtime/src/main.cpp\\n"
+            "@@ -1 +1 @@\\n-int main_value = 1;\\n+int main_value = 2;\\n"
+        )
+        with tempfile.TemporaryDirectory() as temporary:
+            repo = Path(temporary)
+            (repo / "runtime/src").mkdir(parents=True)
+            (repo / "runtime").mkdir(exist_ok=True)
+            (repo / "runtime/value.c").write_text("int value = 1;\\n", encoding="utf-8")
+            (repo / "runtime/shared.c").write_text("int base = 1;\\n", encoding="utf-8")
+            (repo / "runtime/src/main.cpp").write_text("int main_value = 1;\\n", encoding="utf-8")
+            subprocess.run(["git", "-C", str(repo), "init", "-q"], check=True)
+            subprocess.run(["git", "-C", str(repo), "config", "user.name", "EsVb tests"], check=True)
+            subprocess.run(["git", "-C", str(repo), "config", "user.email", "test@example.invalid"], check=True)
+            subprocess.run(["git", "-C", str(repo), "add", "."], check=True)
+            subprocess.run(["git", "-C", str(repo), "commit", "-qm", "base"], check=True)
+
+            overlay_patch = (
+                "diff --git a/runtime/shared.c b/runtime/shared.c\\n"
+                "--- a/runtime/shared.c\\n+++ b/runtime/shared.c\\n"
+                "@@ -1 +1,2 @@\\n"
+                " int base = 1;\\n"
+                "+int overlay_marker = 1;\\n"
+            )
+            subprocess.run(
+                ["git", "-C", str(repo), "apply", "-"],
+                input=overlay_patch, text=True, check=True,
+            )
+            subprocess.run(
+                ["git", "-C", str(repo), "apply", "-"],
+                input=old_patch, text=True, check=True,
+            )
+
+            self.assertTrue(MODULE._replace_patch_layer(
+                repo, old_patch, new_patch,
+                excluded_paths={"runtime/src/main.cpp", "runtime/shared.c"},
+                expected_changed_paths={"runtime/value.c"},
+            ))
+            self.assertEqual(
+                (repo / "runtime/value.c").read_text(encoding="utf-8"),
+                "int value = 3;\\n",
+            )
+            self.assertEqual(
+                (repo / "runtime/shared.c").read_text(encoding="utf-8"),
+                "int base = 1;\\nint overlay_marker = 1;\\nint fmv_marker = 1;\\n",
+            )
+            self.assertEqual(
+                (repo / "runtime/src/main.cpp").read_text(encoding="utf-8"),
+                "int main_value = 2;\\n",
+            )
 
     def test_previous_external_fmv_patch_archive_digest_matches_pin(self):
         previous = ROOT / MODULE.PREVIOUS_EXTERNAL_FMV_PATCH_RELATIVE
