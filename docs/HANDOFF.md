@@ -1,3 +1,13 @@
+# Active handoff — 2026-12-28: Windows build linked; install blocked by inline Python quoting
+
+The latest user run completed C++ compilation/link, staged the runtime (static, zero non-system DLLs), verified the Vulkan backend and passed the isolated Windows loader test. The installer then backed up the prior `GAME\\EsVb.exe` as `EsVb.exe.backup-20261228-023720-446`, backed up/normalized `game.toml`, and failed before copying the new EXE because Windows PowerShell stripped embedded double quotes from the helper's inline Python `-c` argument. The resulting `SyntaxError` does **not** prove that `game.toml` is invalid.
+
+Repair: the helper now calls a standalone `tools/windows-build-helper/validate_portable_toml.py` by file path. Tests cover valid TOML, duplicate table rejection and use of the standalone script. Full evidence: [WINDOWS_BUILD_TOML_VALIDATION_QUOTING_2026-12-28.md](WINDOWS_BUILD_TOML_VALIDATION_QUOTING_2026-12-28.md).
+
+The new EXE is in `build-indexless-win64\\EsVb.exe`; install has not yet copied it to GAME. The old package EXE is backed up and was not replaced. **Next:** require Windows CI to pass, then rerun the helper; CMake/Ninja should reuse the just-completed product build.
+
+---
+
 # Active handoff — 2026-12-28: Windows runtime compile pause at main.cpp
 
 Current branch: `feature/external-fmv-mp4`. Previous production Vulkan patcher fix remains CI-verified on Windows/Linux at run 52188037144. This new issue is after successful CMake configure and patch application.
