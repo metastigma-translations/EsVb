@@ -1,5 +1,27 @@
 # Binary research status — 2026-12-08
 
+## External FMV source provenance — 2026-12-27
+
+**Confirmed from user runtime trace:** the external provider registers, the 55409 and 69209 MP4 files are found, and Media Foundation opens both H.264 RGB32 640×480 video streams. GPU rejects the native MDEC source with `mask=0x84`, `source_valid=0`, `source_lba=-1..-1`; source/timeline stream identity and generation match. This is not a SetLoc mismatch.
+
+**Confirmed from PR #6 code review** (head `eb6d2cb2b396082fa4ee8a2f232772e11e6e70d0`):
+- CD delivery stores sector LBA/generation in the sector ring; BFRD copies them to the data FIFO; `cdrom_dma_read_with_source()` returns the tag with each 32-bit word.
+- CD DMA3 writes the data through `psx_write_word()` and then calls `psx_fmv_provenance_mark_cdrom_word()` for that RAM address.
+- DMA0 reads the RAM word and calls `psx_fmv_provenance_take_word()`, then passes the result to `mdec_dma_write_word_with_source()`.
+- MDEC copies each word tag to both halfwords. `mdec_publish_color_source()` fails closed on allocation failure, untagged halfwords, mixed generations, decreasing LBA, or invalid decode completion.
+- Because CD DMA3 applies the provenance mark after `psx_write_word()`, that ordinary write invalidation is not, by itself, sufficient to explain an immediate loss.
+
+**Confirmed test gap:** `test_cdrom_sector_fifo` validates CD FIFO tag delivery and restore invalidation; `test_mdec_mono_packing` injects tags directly into MDEC and validates aggregation. There is no production-linked end-to-end regression covering CD DMA3 → RAM tags → DMA0 → MDEC. Existing green tests therefore do not verify the failing complete path.
+
+**Open:** the exact runtime loss point. The final GPU record cannot distinguish a missing LBA from CD FIFO, an unmarked/wrong RAM address, a DMA0 address/transfer-path mismatch, or MDEC rejection during halfword aggregation.
+
+**Next action:** add bounded `PSX_FMV_HD_TRACE` diagnostics at CD DMA3 return/mark, RAM tag mark, DMA0 take, and MDEC aggregation. Report source LBA/generation, physical RAM word index, valid/invalid counters, first invalid halfword and rejection reason. Then fix the first confirmed broken transition and add a production-linked end-to-end test. Do not change SetLoc tables/range checks, frame mapping, or GPU fail-closed validation. Do not run a full Windows product rebuild during this diagnostic step.
+
+**Separate issues:** AAC decodes 4,002,162 of 8,114,400 expected PCM frames (short-at-end-of-stream); `fmv_hd/83009/movie.mp4` is missing. Track these independently from video provenance.
+
+Detailed evidence and code-path notes: [FMV_PROVENANCE_DIAGNOSTIC_2026-12-27.md](FMV_PROVENANCE_DIAGNOSTIC_2026-12-27.md).
+
+
 ## Mandatory research workflow — immediate save, automatic continuation
 
 **This is the project's operating rule. Do not wait for the end of an analysis block or session to save a discovery. Git is the durable working memory; chat context is not.**
