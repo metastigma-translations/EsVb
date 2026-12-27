@@ -1,7 +1,7 @@
 diff --git a/runtime/include/gpu_vk_renderer.h b/runtime/include/gpu_vk_renderer.h
 --- a/runtime/include/gpu_vk_renderer.h
 +++ b/runtime/include/gpu_vk_renderer.h
-@@ -34,7 +34,10 @@
+@@ -34,7 +34,11 @@
  /* Present an ARGB8888 image as a letterboxed quad (24-bit FMV frames and the
 - * display-disabled clear). force_4_3 pillarboxes at native 4:3. */
 + * display-disabled clear). force_4_3 > 0 pins native 4:3, 0 uses configured
@@ -38,7 +38,7 @@ diff --git a/runtime/src/gpu_vk_renderer.c b/runtime/src/gpu_vk_renderer.c
  
  void vk_renderer_set_display_aspect(int num, int den) {
      if (num <= 0 || den <= 0) { num = 4; den = 3; }
-@@ -1446,6 +1450,10 @@
+@@ -1446,4 +1450,10 @@
  void vk_renderer_shutdown(void) {
 +    gpu_fmv_hd_shutdown();
 +    if (s_dev) p_vkDeviceWaitIdle(s_dev);
