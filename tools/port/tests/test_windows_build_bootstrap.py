@@ -53,6 +53,8 @@ class WindowsBuildBootstrapTests(unittest.TestCase):
         toolchain = source.split("function Ensure-PortableToolchain", 1)[1].split(
             "function Ensure-PsxRecompEmitters", 1
         )[0]
+        self.assertIn("toolchain" + chr(92) + ".psxrecomp-bin", toolchain)
+        self.assertIn("[IO.File]::ReadAllText($toolchainStamp).Trim()", toolchain)
         self.assertIn("Join-Path $toolchainBin 'cmake.exe'", toolchain)
         self.assertIn("$env:Path = $toolchainBin + ';' + $env:Path", toolchain)
 
