@@ -65,6 +65,17 @@ class ExternalFmvPatchTests(unittest.TestCase):
         paths = MODULE.patch_paths(patch.read_text(encoding="utf-8"))
         self.assertEqual(paths, MODULE.ALLOWED_PATHS)
 
+    def test_indexless_lookup_covers_observed_setloc_pre_roll(self):
+        patch = (ROOT / "patches/upstream/psxrecomp-external-fmv.patch").read_text(encoding="utf-8")
+        gpu = patch.split("diff --git a/runtime/src/gpu_fmv_hd.c", 1)[1].split("diff --git ", 1)[0]
+        capture_test = patch.split("diff --git a/runtime/tests/test_gpu_fmv_hd.cpp", 1)[1].split("diff --git ", 1)[0]
+        self.assertIn("setloc_lba == starts[i] || setloc_lba == starts[i] - 1", gpu)
+        self.assertIn("timeline.stream_lba, &source_start_lba", gpu)
+        self.assertIn("source.stream_lba = 55408;", capture_test)
+        self.assertIn("timeline = {1000, 1, 77, 0x5a5au, 55408, 55418, 9001u};", capture_test)
+        self.assertIn("SetLoc 55408 pre-roll selects external MP4 frame zero without index.bin", capture_test)
+        self.assertNotIn("SetLoc range reject", gpu)
+
     def test_patch_paths_and_subsets_accept_windows_crlf(self):
         patch = ROOT / "patches/upstream/psxrecomp-external-fmv.patch"
         windows_text = patch.read_bytes().replace(b"\n", b"\r\n").decode("utf-8")
