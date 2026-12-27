@@ -1241,7 +1241,12 @@ class ExternalFmvPatchTests(unittest.TestCase):
             completed = subprocess.CompletedProcess([], 0, b"", b"")
             with mock.patch.object(MODULE.subprocess, "run", return_value=completed) as run:
                 self.assertTrue(MODULE._fmv_patch_is_applied_with_controller(framework, patch_text))
-                checked_patch = run.call_args.kwargs["input"].decode("utf-8")
+                raw_patch = run.call_args.kwargs["input"]
+                checked_patch = (
+                    raw_patch.decode("utf-8")
+                    if isinstance(raw_patch, bytes)
+                    else raw_patch
+                )
                 self.assertNotIn("diff --git a/runtime/src/gpu_fmv_hd.c", checked_patch)
                 self.assertNotIn("diff --git a/runtime/tests/test_gpu_fmv_hd.cpp", checked_patch)
                 self.assertNotIn("diff --git a/runtime/src/main.cpp", checked_patch)
