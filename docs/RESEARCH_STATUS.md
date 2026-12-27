@@ -8349,3 +8349,38 @@ This closes the **test/bootstrap-ordering defect** at source and CI level.
 It does not confirm the user's local Windows toolchain lookup, full Windows
 EsVb configure/compile/link, EXE install, or in-game Vulkan FMV playback.
 Those remain separate acceptance checks.
+
+
+## 2026-12-28 — Windows-only failure in the pinned FMV/Vulkan integration fixture
+
+The user's next Windows run failed in the integration fixture while applying
+the FMV `main.cpp` patch section, at the first hunk (`runtime/src/main.cpp:33`).
+It failed before the Controller CMake layer or Vulkan presentation patch.
+
+**Confirmed root cause:** the test's local Git wrapper passed patch text through
+`subprocess.run(input=..., text=True)`. On Windows, text-mode stdin converts
+LF to CRLF, while the copied pinned source fixture is deliberately written as
+LF (`newline=""`). Git then sees CR characters in patch context that are not
+present in the fixture. A minimal independent Git reproduction with the same
+LF-file/CRLF-patch pairing returns the same context failure. On Linux, Python
+does not make this newline conversion, which is why the Linux integration
+fixture passed.
+
+**Why CI missed it:** the earlier Windows workflow used a lightweight checkout
+without the PSXRecomp submodule. The submodule-dependent integration fixture
+was skipped there, so the Windows green result did not validate the path that
+failed locally. The earlier Linux CI did run the exact pinned-source
+integration test successfully; that did not cover Windows text-mode stdin
+semantics.
+
+Technical note:
+`docs/WINDOWS_GIT_APPLY_CRLF_REGRESSION_2026-12-28.md`.
+
+**Required correction:** pass patch input to Git as UTF-8 bytes with
+`text=False`, preserving captured output decoding for diagnostics. Enable the
+top-level PSXRecomp submodule in Windows CI, assert the exact pin
+`b55dd44151ba76cc5c2d8ba8ee32cec34e527300`, and run the integration fixture
+there without skipping it.
+
+**Validation boundary:** cause reproduced and recorded; source fix, Windows
+pinned-submodule CI, full regression rerun, and product build remain pending.
