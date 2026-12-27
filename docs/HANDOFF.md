@@ -12430,3 +12430,28 @@ Next: update source through the ordinary build helper and repeat the user's
 normal Windows configure/build. Preserve the existing PSXRecomp working tree,
 CMake/Ninja cache, generated game C, and original CUE/BIN. No reset/clean or
 cache deletion is required.
+
+
+## 2026-12-28 — next blocker: bundled CMake is activated after patch tests
+
+The user's latest Windows run stopped in the pinned FMV/Vulkan integration
+test with `CMake is required for the controller-layer fixture` (75 tests,
+one failure). The test invokes the actual Controller CMake layer and looks up
+`cmake` using Python's PATH search.
+
+Confirmed ordering defect in the helper: `Test-FmvRuntimePatches` is called
+before `Ensure-ToolchainAndEmitters`; the latter activates the project's
+portable `toolchain\\latest\\bin` on the parent PowerShell PATH. The pinned
+toolchain pack explicitly provides `bin/cmake.exe`.
+
+The exact finding and minimal fix are in
+`docs/BUILD_HELPER_PATCH_TEST_ORDER_2026-12-28.md`. Move the regression test
+call to immediately after `Ensure-ToolchainAndEmitters`. Keep the test
+mandatory; do not skip it or replace the CMake script with a Python imitation.
+This still runs the tests before game-C generation and the final product
+configure/build.
+
+**Current validation:** only the diagnosis is confirmed. The helper edit,
+fresh test run, CI, full Windows configure/build, EXE install, and runtime
+verification remain pending. Preserve the existing source/submodule state,
+CMake/Ninja cache, generated C, and original CUE/BIN. No reset/clean is needed.
