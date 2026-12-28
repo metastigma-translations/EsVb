@@ -1138,10 +1138,10 @@ def ensure_external_fmv_ring_buffer(framework: Path) -> bool:
     target = b"#define FMV_RING         128"
     lines = data.splitlines(keepends=True)
     previous_hits = [
-        i for i, line in enumerate(lines) if line.rstrip(b"\\r\\n") in previous
+        i for i, line in enumerate(lines) if line.rstrip(b"\r\n") in previous
     ]
     target_hits = [
-        i for i, line in enumerate(lines) if line.rstrip(b"\\r\\n") == target
+        i for i, line in enumerate(lines) if line.rstrip(b"\r\n") == target
     ]
     if len(target_hits) == 1 and not previous_hits:
         return False
@@ -1150,7 +1150,7 @@ def ensure_external_fmv_ring_buffer(framework: Path) -> bool:
             "Unexpected FMV ring definition; refusing to overwrite the runtime source."
         )
     line = lines[previous_hits[0]]
-    ending = b"\\r\\n" if line.endswith(b"\\r\\n") else b"\\n" if line.endswith(b"\\n") else b""
+    ending = b"\r\n" if line.endswith(b"\r\n") else b"\n" if line.endswith(b"\n") else b""
     lines[previous_hits[0]] = target + ending
     source.write_bytes(b"".join(lines))
     return True
