@@ -76,6 +76,12 @@ jobs:
             mingw-w64-ucrt-x86_64-cmake
             mingw-w64-ucrt-x86_64-ninja
             mingw-w64-ucrt-x86_64-sdl3
+      - name: Compile the patched GPU FMV worker source
+        shell: msys2 {0}
+        run: |
+          cc -std=gnu99 -DPSX_FMV_HD_TESTING=1 -DPSX_SDL3=1 \
+            -Ipsxrecomp/runtime/include $(pkg-config --cflags sdl3) \
+            -fsyntax-only psxrecomp/runtime/src/gpu_fmv_hd.c
       - name: Compile and link Windows Media Foundation provider
         shell: msys2 {0}
         run: |

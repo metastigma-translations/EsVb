@@ -32,6 +32,6 @@ The helper validates every source anchor before writing, preserves LF/CRLF, is i
 
 ## Validation boundary
 
-The focused Python regression must verify slot metadata, FIFO enqueue/dequeue, CRLF and LF preservation, idempotence, safe conversion from the known previous settings, and refusal of unexpected source layouts. Windows/Linux CI must pass before this revision is handed back.
+The focused Python regression verifies slot metadata, FIFO enqueue/dequeue, CRLF and LF preservation, idempotence, safe conversion from the known previous settings, and refusal of unexpected source layouts. Windows CI also performs a syntax-only compile of the exact patched GPU worker C source against SDL3 headers. Windows/Linux CI must pass before this revision is handed back.
 
 This source-level correction is not a claim that live playback is fixed. Acceptance still requires a fresh local EsVb build and confirmation that the same STELLA cutscene passes the previous fallback point with external MP4 still selected.
