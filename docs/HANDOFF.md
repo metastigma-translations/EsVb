@@ -4,7 +4,7 @@ Current branch: `feature/external-fmv-mp4`.
 
 - **FMV 15 FPS is closed:** the user tested the current build in-game and confirmed that the original FMV plays. Do not continue treating the old 2x playback / early native-video fallback as an active defect for this mode.
 - The last FMV-side code checkpoint before controller hotplug work is `3def4a57dbbfd8407f817f5dcd7092cb54bc452a` (`revert(fmv): drop worker and FIFO experiments after CFR playback fix`). The original `FMV_RING=32` capacity remains in place.
-- **Not tested yet:** 30 FPS and 60 FPS playback. These are the next FMV rate-validation targets, not evidence that the accepted 15 FPS path is broken.
+- **Not tested yet:** running the game at 30 FPS and 60 FPS while the source FMV remains 15 FPS. These are runtime frame-rate validation targets, not changes to the MP4's encoded source rate and not evidence that the accepted 15 FPS path is broken.
 - Separate FMV acceptance remains: validate the other two streams, full A/V sync, pause/resume, skip, stop/completion, savestate/restore, and missing/invalid replacement assets.
 - Controller hotplug is now user-confirmed: Vader 4 Pro powered on after the game launched was automatically detected. Current controller monitor is not model-specific, but physical validation with other controller models remains open.
 - Latest controller implementation/test checkpoint: `1152461fc041d003f32b2b43c0495584bac12cce`. Its Windows CI compile fixture passed against SDL 3.4.10; this is not a full EsVb product build.
