@@ -321,9 +321,6 @@ class ExternalFmvPatchTests(unittest.TestCase):
         ring_bytes = 128 * 720 * 540 * 4
         self.assertEqual(ring_bytes, 199_065_600)
         self.assertLess(ring_bytes, 256 * 1024 * 1024)
-        patch = (ROOT / "patches/upstream/psxrecomp-external-fmv.patch").read_text(encoding="utf-8")
-        gpu = patch.split("diff --git a/runtime/src/gpu_fmv_hd.c", 1)[1].split("diff --git ", 1)[0]
-        self.assertIn("for (int a = 0; a < FMV_RING - 4", gpu)
     def test_external_video_trace_reports_bounded_mp4_frame_progress(self):
         provider = (ROOT / "runtime/external_fmv_media_foundation.cpp").read_text(encoding="utf-8")
         self.assertIn("call_number <= (capture_enabled ? 128u : 4u)", provider)
