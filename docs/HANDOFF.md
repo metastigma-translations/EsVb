@@ -1,3 +1,19 @@
+# Active technical checkpoint — 2026-12-28 (expanded report context)
+
+## Portrait / cast / facial-state evidence update
+
+- The latest Select-String -Context 12,12 output has been reviewed and deduplicated. Overlapping context windows caused repeated excerpts; they are not extra string occurrences.
+- New render/resource lead: VB_PORTRAITS at 0x2EA6571 is in the same reported string neighborhood as VB43_PACKETS_ALL, VB43_PACKETS, [Preview43], and vb-unit: no atlas. This is a lead only; string proximity is not an xref.
+- Dialogue/face cluster: VB_PORTRAITS (0x2F4D008), VB_ANIME_FACES (0x2F4D0AA), VB_FACE28_LOG (0x2F4D0FD), and Dialogue (0x2F4D10B) appear near scene/tactical/speech asset paths.
+- Cast telemetry cluster: VB_FACE_LOG (0x2F5340F) and [Cast27] (0x2F53AAE) appear in a region containing assets/next43art/* paths. [Cast27] logs slot, id, cel, view, action, phase, mirror, talk, walk, seq, ticksLeft, slotPhase, x, and y.
+- Expression telemetry cluster: [Workshop] Bastion expression %u (0x2F57163), UTF-16LE VB_BASTION_FACE (0x2F57186), and [Act28] (0x2F5726C) occur close together. [Act28] logs lane, key, glyph, new, choice, blink, and lip.
+- Candidate cast-image path: [Faces43] %d original portraits from the disc, %d different (0x2F876E4) is followed nearby by cast/%02d.png (0x2F87722). This is a useful lookup-path lead, not yet a proven mapping to FaceXX.pack.
+- The generic image decoder has an animated WebP texture images are unsupported diagnostic at 0x30F01A4; the portrait loader has not yet been shown to use this decoder.
+- Full context and evidence boundaries: [FACE_ANIMATION_PIPELINE_RESEARCH_2026-12-28.md](FACE_ANIMATION_PIPELINE_RESEARCH_2026-12-28.md).
+- Working model only: trace Cast27 cast/cel presentation and Act28 expression/face activity separately, then establish whether their identity/state paths converge with VB_PORTRAITS, VB_ANIME_FACES, cast/%02d.png, and FaceXX.pack.
+- Next action: obtain the PE section table from local summary.json; map file offsets to RVAs, then recover code xrefs and containing functions for the string/format/path addresses. Do not infer function ownership from nearby strings.
+
+---
 # Active technical checkpoint — 2026-12-28
 
 ## Portrait and facial-state pipeline — evidence checkpoint
