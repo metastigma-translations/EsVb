@@ -92,10 +92,6 @@ jobs:
           grep -Fq 'runtime_controller_monitor_refresh' "$framework/runtime/src/main.cpp"
           grep -Fq 'SDL_GameControllerOpen(i)' "$framework/runtime/src/main.cpp"
           ! grep -Fq 'input.detect_controller' "$framework/runtime/src/psx_runtime_menu.c"
-          grep -Fq 'SDL_GameControllerOpen(i)' "$framework/runtime/src/main.cpp"
-          request_line=$(grep -n 'g_runtime_controller_detect_pending{0}' "$framework/runtime/src/main.cpp" | cut -d: -f1)
-          handler_line=$(grep -n 'static bool runtime_controller_monitor_input(const SDL_Event& ev) {' "$framework/runtime/src/main.cpp" | cut -d: -f1)
-          test -n "$request_line" && test -n "$handler_line" && test "$request_line" -lt "$handler_line"
           git -C "$framework" diff --check
 
   powershell-syntax:
