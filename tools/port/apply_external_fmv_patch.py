@@ -1126,7 +1126,7 @@ def upgrade_previous_external_fmv_patch(
 
 
 def ensure_external_fmv_ring_buffer(framework: Path) -> bool:
-    """Idempotently expand the pinned FMV decoded-frame ring to 128 slots."""
+    """Idempotently expand the pinned FMV decoded-frame ring to 128 slots, from 32 or 64."""
     source = framework / "runtime" / "src" / "gpu_fmv_hd.c"
     if not source.is_file():
         raise RuntimeError("FMV GPU source is missing; cannot configure the frame ring.")
