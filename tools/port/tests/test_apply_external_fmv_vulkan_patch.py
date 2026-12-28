@@ -261,7 +261,7 @@ class ExternalFmvVulkanPatchTests(unittest.TestCase):
                     RuntimeError, "Refusing to overwrite unverified Vulkan-FMV target changes"
                 ):
                     MODULE.apply_patch(repo, PATCH_PATH)
-            normalize_newlines = lambda data: data.replace(b"\\r\\n", b"\\n")
+            normalize_newlines = lambda data: data.replace(bytes((13, 10)), bytes((10,)))
             self.assertEqual(
                 normalize_newlines(vk_source.read_bytes()),
                 normalize_newlines(pristine_vk_source + local_edit),
