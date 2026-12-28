@@ -316,6 +316,7 @@ struct MovieState {
     bool video_failure_logged = false;
     uint32_t video_request_count = 0;
     uint32_t video_success_count = 0;
+    /* Serializes requests and the Source Reader's seek/read PTS cursor. */
     std::mutex video_mutex;
     IMFSourceReader *video_reader = nullptr;
     bool video_pts_valid = false;
