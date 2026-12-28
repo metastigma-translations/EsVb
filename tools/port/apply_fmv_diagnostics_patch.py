@@ -97,12 +97,7 @@ C_DEBUG_NEW = """int gpu_fmv_hd_debug_json(char *out, size_t cap) {
     uint64_t exact, previous, native_underflows, decode_failures, request_drops, copy_failures;
     int requested, decoding, ready, failed;
     int target_frame = -1;
-    exact = s_exact_frames;
-    previous = s_previous_reuses;
-    native_underflows = s_native_underflows;
-    decode_failures = s_decode_failures;
-    request_drops = s_request_drops;
-    copy_failures = s_present_copy_failures;
+    exact = previous = native_underflows = decode_failures = request_drops = copy_failures = 0;
     requested = decoding = ready = failed = 0;
     if (s_mutex) {
         SDL_LockMutex(s_mutex);
@@ -214,6 +209,7 @@ TEST_PATCHES: List[Tuple[str, str]] = [
         "    for(int i=0;i<200 && debug_value(\"decode_failures\")==decode_before_final;++i){\n"
         "        (void)lookup();SDL_Delay(2);\n"
         "    }\n"
+        "    (void)lookup();\n"
         "    check(debug_value(\"decode_failures\")>decode_before_final,\n"
         "          \"worker decode failures are counted\");\n"
         "    check(debug_value(\"native_underflows\")>native_before,\n"
