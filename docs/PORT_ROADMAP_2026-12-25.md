@@ -1,6 +1,13 @@
 # Native port roadmap — 2026-12-25
 
 ## Goal and current state
+## Current checkpoint — 2026-12-28
+
+- Native boot/launch is complete.
+- Original FMV playback at 15 FPS is user-confirmed working; only 30/60 FPS validation and the separate lifecycle/media acceptance gates remain open.
+- Automatic controller hotplug after game launch is user-confirmed with Vader 4 Pro; compatibility with other physical controllers remains to be tested.
+- Vulkan runtime operation is user-confirmed. OpenGL/Vulkan FMV paths may still have separate validation coverage; do not infer one backend's FMV acceptance from the other.
+
 
 The native Windows x64 port has already been launched successfully by the user. Primary boot/launch is **complete**, not an outstanding task. The work below concerns reverse-engineering coverage, fidelity, replacement-media playback, and product-quality improvements.
 
@@ -10,40 +17,30 @@ Original game inputs and generated proprietary assets remain outside Git. Public
 
 ## Priority order
 
-### P0 — External cutscene playback (active workstream)
+### P0 — External cutscene playback
+
+<badge color="success">15 FPS playback accepted</badge> The user has confirmed that the current build plays the original FMV in-game at its 15 FPS source cadence. The previous roughly 2x playback / early native-video fallback issue is closed for this mode. The last FMV-side code checkpoint before controller work is `3def4a57dbbfd8407f817f5dcd7092cb54bc452a`; the original `FMV_RING=32` queue is retained.
+
+**Remaining P0 validation — do not conflate with the fixed 15 FPS issue**
+
+- **30 FPS:** not yet tested.
+- **60 FPS:** not yet tested.
+- Verify the other two movie streams and full-clip A/V synchronization separately.
+- Verify pause/resume, skip, stop/completion, savestate/restore, and safe behavior when replacement assets are missing or invalid.
+- Keep source-provenance, stream-generation, frame-mapping, and native fallback checks fail-closed.
 
 **Confirmed source facts**
 
-- The supplied CD-XA sidecar contains three complete STR/MDEC A/V extents in range-table entries 3–5.
-- The sequences contain 1,380, 1,380, and 584 frames respectively, all 304×208.
-- Corresponding interleaved XA audio-sector counts are 1,725, 1,725, and 730. The recurring layout is seven MDEC sectors followed by one XA audio sector.
-- Every declared MDEC frame-sector count and sector offset was accounted for; the three sequences have no detected incomplete frames.
-- Frame numbering restarts at 1 for each extent. These are three distinct candidate movies, but scene names and game-facing IDs are not yet proven.
+- Three complete source A/V extents were identified; their MDEC frame counts are 1,380, 1,380, and 584.
+- The MP4 source timeline is approximately 15 FPS; the guest presentation cadence is a separate clock.
+- The Media Foundation provider maps guest frame ordinals onto the MP4 source timeline rather than using guest display cadence as encoded source FPS.
+- The runtime uses the in-process Windows Media Foundation provider; no external desktop media player or converter is required.
 
-**Implementation sequence**
-
-1. Trace the original MDEC/CD playback path from PS-X EXE code: hardware MDEC register/DMA setup, stream setup, start/stop/finish callbacks, user skip handling, and the caller that selects each extent. Do not infer event IDs from extent order.
-2. Audit the pinned runtime's video, OpenGL texture, audio callback, and host-event facilities. Select a decoder integration that works in the existing Windows x64 build and can be packaged reproducibly. Avoid shelling out to a desktop media player.
-3. Add a host-side movie service with explicit operations for open/play, pause/resume, stop, completion, skip, and error reporting. Decode MP4 video to the runtime's render surface and route AAC audio through the runtime's audio mixer/output path. Keep audio/video presentation timestamp-driven.
-4. Add an external asset manifest keyed by confirmed game-facing movie/event IDs, not by guessed filenames or array positions. The manifest must keep the original event identity separate from the replacement asset path.
-5. Intercept/bridge only the proven game call sites. Preserve the game's sequencing semantics: wait-for-completion, skip/confirm input, scene transition, and stop/cleanup. Do not show a replacement movie for unrelated BIOS or CD calls.
-6. Add deterministic tests with synthetic MP4 fixtures for decoder startup, audio/video timestamps, pause/resume, skip, stop, missing assets, decode failure, and repeated playback. Then test all three real movie events in-game and compare transitions/audio against the source.
-7. Package the decoder dependencies and external movie directory with the Windows build. Verify clean-machine startup when optional movie assets are absent and when they are present.
-
-**Acceptance gates**
-
-- A real game call site is mapped to each source sequence.
-- All three external MP4s play through the port's own window/render/audio path.
-- Audio stays synchronized over the full clip; pause/skip/completion transitions do not hang the game.
-- Missing/bad external assets fail safely and do not corrupt the emulated guest state.
-- No converter or proprietary original media is required at runtime.
-
-**Explicitly not part of this workstream**
+**Out of scope**
 
 - Building a new XA/MDEC decoder for runtime use.
-- Building a conversion/restoration editor; the user supplies the finished MP4s.
-- Guessing scene labels or movie IDs from extent order.
-- Replacing the game's original video triggers with a global "play next movie" heuristic.
+- Building a conversion/restoration editor; the user supplies finished media.
+- Guessing game-facing event IDs from extent order or replacing original triggers with a global “play next movie” heuristic.
 
 ### P1 — BIOS/IRQ/VBlank completion
 
@@ -75,9 +72,9 @@ Original game inputs and generated proprietary assets remain outside Git. Public
 ### P5 — Port quality and compatibility
 
 - Audit PGXP, Internal Resolution, Mods, Rewind, save/memory-card behavior, and settings migration with repeatable in-game tests.
-- Verify controller hotplug and common Windows gamepad profiles beyond the current device-specific configuration.
+- **Controller hotplug:** automatic post-launch detection is implemented and the user confirmed it with the Vader 4 Pro powered on after the game started. Other controller models/profiles remain unverified on hardware.
 - Fix the one-player debug JSON out-of-bounds access (g_players[1] while PSX_MAX_PLAYERS=1).
-- Add Vulkan only as an optional renderer enhancement; current working build uses OpenGL and Vulkan is not a boot blocker.
+- **Vulkan:** renderer integration and successful runtime operation have already been confirmed by the user; no longer an outstanding port blocker.
 
 ## Working rules
 
@@ -89,7 +86,7 @@ Original game inputs and generated proprietary assets remain outside Git. Public
 
 ## Active next action
 
-The original MDEC/DMA and host render/audio interface audit has been progressed and the exact CD→DMA3→RAM→DMA0→MDEC provenance bridge plus opt-in native-scanout FMVHD003 writer are now in the feature patch. Continue from the latest recorder checkpoint in EXTERNAL_FMV_RUNTIME_INTEGRATION_2026-12-25.md: verify current-head CI, then rebuild the full Windows product and validate capture/indexing against the three real streams. Game-facing event IDs and in-game A/V/skip/pause/restore lifecycle remain separate open gates.
+Do not reopen the accepted 15 FPS FMV defect. First validate external playback at 30 FPS and 60 FPS, then close the remaining three-stream, A/V-sync, and pause/skip/stop/restore acceptance gates. After that, continue with P1 BIOS/IRQ/VBlank tracing. Preserve the accepted Resource0 64_POOLFIX baseline and the original 32-slot FMV queue.
 
 ## 2026-12-25 — P0 implementation checkpoint
 
