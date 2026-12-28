@@ -111,14 +111,20 @@ def _restore_previous_layer(
 
 
 def _matches_head_text(framework: Path, relative_path: str) -> bool:
-    """Compare a patched text file with HEAD while ignoring CRLF/LF checkout mode."""
-    target = framework / relative_path
-    if not target.is_file():
+    """Compare with HEAD while allowing only CR-at-EOL checkout differences."""
+    exact = run_git(
+        framework, "diff", "--quiet", "HEAD", "--", relative_path,
+        check=False,
+    )
+    if exact.returncode == 0:
+        return True
+    if exact.returncode != 1:
         return False
-    current = target.read_bytes().decode("utf-8", errors="strict")
-    baseline = run_git(framework, "show", f"HEAD:{relative_path}").stdout
-    normalize = lambda value: value.replace(chr(13) + chr(10), chr(10)).replace(chr(13), chr(10))
-    return normalize(current) == normalize(baseline)
+    normalized = run_git(
+        framework, "diff", "--ignore-cr-at-eol", "--quiet", "HEAD", "--",
+        relative_path, check=False,
+    )
+    return normalized.returncode == 0
 
 
 def upgrade_previous_layer(
