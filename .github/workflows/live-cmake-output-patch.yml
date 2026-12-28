@@ -16,7 +16,7 @@ on:
       - patches/upstream/psxrecomp-external-fmv-vulkan-previous.patch
       - cmake/ApplyOverlayValidationPatch.cmake
       - cmake/ApplyExternalFMVPatch.cmake
-      - cmake/ApplyInGameControllerDetectPatch.cmake
+      - cmake/ApplyRuntimeControllerAutoDetectPatch.cmake
       - cmake/ApplyExternalFMVVulkanPatch.cmake
       - tools/windows-build-helper/02_GENERATE_GAME_C_AND_BUILD.bat
       - tools/windows-build-helper/ESVB_BUILD_HELPER.ps1
@@ -35,7 +35,7 @@ on:
       - tools/port/apply_external_fmv_vulkan_patch.py
       - cmake/ApplyOverlayValidationPatch.cmake
       - cmake/ApplyExternalFMVPatch.cmake
-      - cmake/ApplyInGameControllerDetectPatch.cmake
+      - cmake/ApplyRuntimeControllerAutoDetectPatch.cmake
       - cmake/ApplyExternalFMVVulkanPatch.cmake
       - tools/windows-build-helper/02_GENERATE_GAME_C_AND_BUILD.bat
       - tools/windows-build-helper/ESVB_BUILD_HELPER.ps1
@@ -76,7 +76,7 @@ jobs:
           cmake -DPSXRECOMP_ROOT="$framework" -P cmake/ApplyExternalFMVPatch.cmake
           python tools/port/apply_external_fmv_patch.py --framework "$framework"
           cmake -DPSXRECOMP_ROOT="$framework" -P cmake/ApplyControllerInputPatch.cmake
-          cmake -DPSXRECOMP_ROOT="$framework" -P cmake/ApplyInGameControllerDetectPatch.cmake
+          cmake -DPSXRECOMP_ROOT="$framework" -P cmake/ApplyRuntimeControllerAutoDetectPatch.cmake
           cmake -DPSXRECOMP_ROOT="$framework" -P cmake/ApplyExternalFMVVulkanPatch.cmake
           python tools/port/apply_external_fmv_vulkan_patch.py --framework "$framework"
           # Repeat the CMake patch order to model the user's next configure.
@@ -85,17 +85,16 @@ jobs:
           cmake -DPSXRECOMP_ROOT="$framework" -P cmake/ApplyExternalFMVPatch.cmake
           python tools/port/apply_external_fmv_patch.py --framework "$framework"
           cmake -DPSXRECOMP_ROOT="$framework" -P cmake/ApplyControllerInputPatch.cmake
-          cmake -DPSXRECOMP_ROOT="$framework" -P cmake/ApplyInGameControllerDetectPatch.cmake
+          cmake -DPSXRECOMP_ROOT="$framework" -P cmake/ApplyRuntimeControllerAutoDetectPatch.cmake
           cmake -DPSXRECOMP_ROOT="$framework" -P cmake/ApplyExternalFMVVulkanPatch.cmake
           python tools/port/apply_external_fmv_vulkan_patch.py --framework "$framework"
-          grep -Fq 'input.detect_controller' "$framework/runtime/src/psx_runtime_menu.c"
-          grep -Fq 'PSX_MENU_ACTION_DETECT_CONTROLLER' "$framework/runtime/include/psx_runtime_menu.h"
-          grep -Fq 'runtime_controller_detect_event' "$framework/runtime/src/main.cpp"
-          grep -Fq 'settings.p_device[0] = guid' "$framework/runtime/src/main.cpp"
+          grep -Fq 'runtime_controller_monitor_input' "$framework/runtime/src/main.cpp"
+          grep -Fq 'runtime_controller_monitor_refresh' "$framework/runtime/src/main.cpp"
           grep -Fq 'SDL_GameControllerOpen(i)' "$framework/runtime/src/main.cpp"
-          grep -Fq 'runtime_controller_detect_begin();' "$framework/runtime/src/main.cpp"
+          ! grep -Fq 'input.detect_controller' "$framework/runtime/src/psx_runtime_menu.c"
+          grep -Fq 'SDL_GameControllerOpen(i)' "$framework/runtime/src/main.cpp"
           request_line=$(grep -n 'g_runtime_controller_detect_pending{0}' "$framework/runtime/src/main.cpp" | cut -d: -f1)
-          handler_line=$(grep -n 'static bool runtime_controller_detect_event(const SDL_Event& ev) {' "$framework/runtime/src/main.cpp" | cut -d: -f1)
+          handler_line=$(grep -n 'static bool runtime_controller_monitor_input(const SDL_Event& ev) {' "$framework/runtime/src/main.cpp" | cut -d: -f1)
           test -n "$request_line" && test -n "$handler_line" && test "$request_line" -lt "$handler_line"
           git -C "$framework" diff --check
 

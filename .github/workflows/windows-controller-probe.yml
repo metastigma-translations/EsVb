@@ -5,7 +5,7 @@ on:
     paths:
       - "tools/controller-probe/**"
       - "cmake/ApplyControllerInputPatch.cmake"
-      - "cmake/ApplyInGameControllerDetectPatch.cmake"
+      - "cmake/ApplyRuntimeControllerAutoDetectPatch.cmake"
       - "CMakeLists.txt"
       - ".github/workflows/windows-controller-probe.yml"
   workflow_dispatch:
@@ -29,27 +29,21 @@ jobs:
         run: |
           cmake -DPSXRECOMP_ROOT="$PWD/psxrecomp" -P cmake/ApplyControllerInputPatch.cmake
           cmake -DPSXRECOMP_ROOT="$PWD/psxrecomp" -P cmake/ApplyControllerInputPatch.cmake
-          cmake -DPSXRECOMP_ROOT="$PWD/psxrecomp" -P cmake/ApplyInGameControllerDetectPatch.cmake
-          cmake -DPSXRECOMP_ROOT="$PWD/psxrecomp" -P cmake/ApplyInGameControllerDetectPatch.cmake
-          $menu = Get-Content "psxrecomp/runtime/src/psx_runtime_menu.c" -Raw
-          $header = Get-Content "psxrecomp/runtime/include/psx_runtime_menu.h" -Raw
-          $main = Get-Content "psxrecomp/runtime/src/main.cpp" -Raw
-          if ($menu -notmatch 'input.detect_controller') { throw "In-game controller detection action missing" }
-          if ($header -notmatch 'PSX_MENU_ACTION_DETECT_CONTROLLER') { throw "Controller detection action ABI missing" }
-          if ($main -notmatch 'runtime_controller_detect_event') { throw "In-game SDL event detector missing" }
-          if ($main -notmatch 'settings.p_device\[0\] = guid') { throw "Detected GUID persistence missing" }
-          if ($main -notmatch 'SDL_GameControllerOpen\(i\)') { throw "Scanner does not open all SDL controller endpoints" }
-          if ($main -notmatch 'runtime_controller_detect_begin\(\)') { throw "Scanner does not arm endpoint handles" }
-          $requestLine = $main.IndexOf("g_runtime_controller_detect_pending{0}")
-          $handlerLine = $main.IndexOf("static bool runtime_controller_detect_event(const SDL_Event& ev) {")
-          if ($requestLine -lt 0 -or $handlerLine -le $requestLine) { throw "Controller detector is declared before its runtime state" }
+          cmake -DPSXRECOMP_ROOT="$PWD/psxrecomp" -P cmake/ApplyRuntimeControllerAutoDetectPatch.cmake
+          cmake -DPSXRECOMP_ROOT="$PWD/psxrecomp" -P cmake/ApplyRuntimeControllerAutoDetectPatch.cmake
           $source = Get-Content "psxrecomp/runtime/src/main.cpp" -Raw
+          $menu = Get-Content "psxrecomp/runtime/src/psx_runtime_menu.c" -Raw
           if ($source -notmatch 'SDL_JOYSTICK_HIDAPI_FLYDIGI", "0"') { throw "Flydigi XInput override missing" }
           if ($source -notmatch 'gamepad_candidates') { throw "SDL device diagnostics missing" }
           if ($source -notmatch 'SDL_GameControllerOpen failed for slot') { throw "Open failure diagnostic missing" }
           if ($source -notmatch "Player %d source kind=") { throw "P1 resolved assignment diagnostic missing" }
           if ($source -notmatch "SDL GameController candidate index") { throw "SDL candidate identity diagnostic missing" }
-          Write-Host "Pinned PSXRecomp source patch verified"
+          if ($source -notmatch 'runtime_controller_monitor_refresh') { throw "Runtime hotplug monitor missing" }
+          if ($source -notmatch 'SDL_GameControllerOpen\(i\)') { throw "Runtime monitor does not open every endpoint" }
+          if ($source -notmatch 'automatic P1 controller selection') { throw "Automatic endpoint routing diagnostic missing" }
+          if ($source -match 'runtime_controller_detect_event|runtime_controller_detect_begin') { throw "Obsolete menu detector remains" }
+          if ($menu -match 'input.detect_controller') { throw "PS1 menu must not contain a controller chooser" }
+          Write-Host "Pinned PSXRecomp runtime hotplug patch verified"
       - name: Configure pinned SDL 3.4.10 and probe
         run: cmake -S tools/controller-probe -B build/controller-probe -G Ninja -DCMAKE_BUILD_TYPE=Release
       - name: Build Windows x64 probe

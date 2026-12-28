@@ -4,7 +4,7 @@ on:
     paths:
       - CMakeLists.txt
       - cmake/ApplyExternalFMVPatch.cmake
-      - cmake/ApplyInGameControllerDetectPatch.cmake
+      - cmake/ApplyRuntimeControllerAutoDetectPatch.cmake
       - cmake/ApplyExternalFMVVulkanPatch.cmake
       - patches/upstream/psxrecomp-external-fmv.patch
       - patches/upstream/psxrecomp-external-fmv-vulkan.patch
@@ -19,7 +19,7 @@ on:
     paths:
       - CMakeLists.txt
       - cmake/ApplyExternalFMVPatch.cmake
-      - cmake/ApplyInGameControllerDetectPatch.cmake
+      - cmake/ApplyRuntimeControllerAutoDetectPatch.cmake
       - cmake/ApplyExternalFMVVulkanPatch.cmake
       - patches/upstream/psxrecomp-external-fmv.patch
       - patches/upstream/psxrecomp-external-fmv-vulkan.patch
@@ -62,11 +62,14 @@ jobs:
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           cmake -DPSXRECOMP_ROOT="$env:GITHUB_WORKSPACE/psxrecomp" -P cmake/ApplyControllerInputPatch.cmake
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
-          cmake -DPSXRECOMP_ROOT="$env:GITHUB_WORKSPACE/psxrecomp" -P cmake/ApplyInGameControllerDetectPatch.cmake
+          cmake -DPSXRECOMP_ROOT="$env:GITHUB_WORKSPACE/psxrecomp" -P cmake/ApplyRuntimeControllerAutoDetectPatch.cmake
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           $main = Get-Content "psxrecomp/runtime/src/main.cpp" -Raw
-          if ($main.IndexOf("g_runtime_controller_detect_pending{0}") -ge $main.IndexOf("static bool runtime_controller_detect_event(const SDL_Event& ev) {")) { throw "Controller detector declaration order is invalid" }
-          if ($main -notmatch 'SDL_GameControllerOpen\(i\)') { throw "Controller detector does not open all live endpoints" }
+          if ($main -notmatch 'runtime_controller_monitor_refresh') { throw "Runtime controller monitor missing" }
+          if ($main -notmatch 'SDL_GameControllerOpen\(i\)') { throw "Runtime monitor must open all live endpoints" }
+          if ($main -match 'runtime_controller_detect_event|runtime_controller_detect_begin') { throw "Obsolete menu detector remains" }
+          $menu = Get-Content "psxrecomp/runtime/src/psx_runtime_menu.c" -Raw
+          if ($menu -match 'input.detect_controller') { throw "PS1 menu was modified with a controller chooser" }
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           python tools/port/apply_external_fmv_vulkan_patch.py --framework psxrecomp
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
