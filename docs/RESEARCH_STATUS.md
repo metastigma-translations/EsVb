@@ -1,3 +1,9 @@
+## 2026-12-28: STELLA MP4 guest timeline corrected from 15/2 to 15/1
+
+The earlier 15/2 header used 75 sectors/s (single speed). The STELLA playback timeline is 2x CD speed: 150 sectors/s. With ten physical sectors per MDEC frame, the correct guest cadence is 15 fps. The built-in header now uses `fps_num=15, fps_den=1`; Media Foundation therefore targets one source-frame interval every 66.667 ms instead of 133.333 ms. This keeps the original MDEC frame ordinal and LBA mapping while correcting only the guest-time conversion.
+
+The MP4 container's own frame rate is not substituted for the guest cadence. A 30 fps MP4 is sampled against the game's 15 fps frame timeline. No queue, worker, presentation, AAC/XA, provenance, or native-fallback behavior changed. The runtime patch's own STELLA self-test and Python patch-integrity regression now require 15/1. This supersedes the older 15/2 note later in this file. CI and actual playback with the user's Windows product are pending for this new commit.
+
 ## 2026-12-28: External FMV fallback after initial frames — current evidence
 
 The latest Vulkan runtime trace confirms initial external video selection, not a complete playback fix. VLC provenance propagation succeeds for its first 32 calls; MDEC colour-source provenance becomes valid from decode serial 1 and source LBA advances in ten-sector steps. GPU selects external frame 0 and Media Foundation decodes the first MP4 frame. Initial GPU mask 0x84 belongs to serial 0 before the first colour decode. Other-pack SetLoc mismatches and AAC audio-stream failure are independent of the active 55409 video stream; native XA audio is used.

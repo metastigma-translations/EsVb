@@ -1,3 +1,15 @@
+# Active handoff — 2026-12-28: STELLA external MP4 timeline corrected to 15 fps
+
+Current branch: `feature/external-fmv-mp4`.
+
+- Corrected the built-in STELLA guest cadence from 15/2 (7.5 fps) to 15/1 (15 fps). The previous value used the 75 sectors/s single-speed assumption; the STELLA stream uses the 150 sectors/s double-speed timeline, with ten physical sectors per MDEC frame.
+- Media Foundation's existing timestamp formula now advances target PTS by 66.667 ms per source frame instead of 133.333 ms. The frame ordinal and LBA mapping remain unchanged.
+- The MP4 container rate is not used as the game's clock. For a 30 fps replacement, the source-frame requests remain on the 15 fps guest timeline.
+- Changed only the built-in header rate, its pinned-runtime self-test assertion, patch SHA pins, and regression/documentation. No changes to worker count, ring buffer, Media Foundation read/seek implementation, audio, provenance guards, or native fallback.
+- **Validation boundary:** source patch and regression test updated; CI has not yet run for this commit. Full EsVb Windows rebuild and real MP4 playback remain unverified.
+
+---
+
 # Active handoff — 2026-12-28: FMV fallback trace extended beyond initial frames
 
 Current branch: `feature/external-fmv-mp4`.
