@@ -156,11 +156,12 @@ TEST_PATCHES: List[Tuple[str, str]] = [
         "    if(!ok){std::cerr<<why<<'\\n';++failures;}\n"
         "}\n"
         "static uint64_t debug_value(const char *key) {\n"
-        "    char json[2048], field[96];\n"
+        "    char json[2048];\n"
         "    gpu_fmv_hd_debug_json(json,sizeof json);\n"
-        "    std::snprintf(field,sizeof field,\\"%s\\":",key);\n"
-        "    const char *value=std::strstr(json,field);\n"
-        "    return value?std::strtoull(value+std::strlen(field),nullptr,10):0;\n"
+        "    const char *value=std::strstr(json,key);\n"
+        "    if(!value) return 0;\n"
+        "    value=std::strchr(value,':');\n"
+        "    return value?std::strtoull(value+1,nullptr,10):0;\n"
         "}\n",
     ),
     (
