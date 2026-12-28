@@ -140,10 +140,9 @@ diff --git a/runtime/src/gpu_fmv_hd.c b/runtime/src/gpu_fmv_hd.c
 +    header->sig_w = FMV_CAPTURE_SIG_W;
 +    header->sig_h = FMV_CAPTURE_SIG_H;
 +    header->sub = 1u;
-+    /* STELLA is read at 2x CD speed: 150 sectors/s / 10 physical
-+     * sectors per MDEC frame = 15 fps on the original guest timeline. */
++    /* Restore the previous 15/2 (7.5 fps) guest presentation rate for A/B playback. */
 +    header->fps_num = 15u;
-+    header->fps_den = 1u;
++    header->fps_den = 2u;
 +    header->src_w = 304u;
 +    header->src_h = 208u;
 +    header->disp_w = 320u;
@@ -882,7 +881,7 @@ diff --git a/runtime/tests/test_gpu_fmv_hd.cpp b/runtime/tests/test_gpu_fmv_hd.c
 +    uint32_t stella_audio = 0, source_frame = UINT32_MAX;
 +    check(gpu_fmv_hd_get_stella_stream_info(55409, &stella, &stella_audio) &&
 +          stella.frames == 1380u && stella.stream_lba_hi == 69208 &&
-+          stella_audio == 1725u && stella.fps_num == 15u && stella.fps_den == 1u,
++          stella_audio == 1725u && stella.fps_num == 15u && stella.fps_den == 2u,
 +          "built-in first STELLA stream needs no index.bin");
 +    check(gpu_fmv_hd_get_stella_stream_info(69209, &stella, &stella_audio) &&
 +          stella.frames == 1380u && stella.stream_lba_hi == 83008 &&

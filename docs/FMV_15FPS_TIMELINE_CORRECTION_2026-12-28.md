@@ -1,27 +1,27 @@
-# STELLA MP4 timeline experiment — superseded pending measured duration (2026-12-28)
+# STELLA MP4 guest timeline — restore 15/2 for A/B playback (2026-12-28)
 
-## Status
+## Requested test change
 
-The earlier 15/1 (15 fps) change is **not accepted as a verified timing correction**. The user reports that the external MP4 plays at roughly 2x speed and returns to the original disc video around the middle of the cutscene. The same early transition had already occurred during the preceding slideshow, so this is not explained by the frame-ring capacity alone.
+The user reported that the 15/1 (15 fps) experiment played the external video at roughly 2x speed and returned to the original disc video around the middle. At the user's request, the built-in STELLA header is now restored to:
 
-## Mapping currently in source
+- `fps_num = 15`
+- `fps_den = 2`
+- Guest presentation cadence: **7.5 fps** (one source-frame interval every 133.333 ms).
 
-The indexless STELLA mapper assigns one MP4 frame ordinal to each ten-sector MDEC source range:
+This is an A/B test, not a claim that the problem is solved. The earlier slideshow also returned to native video around the middle, so the queue capacity is a separate issue.
+
+## Unchanged mapping and decoder
+
+The indexless STELLA mapper still assigns one external MP4 frame ordinal to each ten-sector MDEC LBA range:
 
 `source_frame = (source_first_lba - stream_start_lba) / 10`.
 
-Media Foundation then selects a sample at:
+Media Foundation still calculates:
 
 `target_pts = frame_ordinal × 10,000,000 × fps_den / fps_num`.
 
-The previous note treated 150 physical sectors/s as proven guest playback cadence and concluded 15 fps. That assumption is not established by the available runtime evidence and must not be used to justify another blind rate change.
+The MP4 duration/EOF diagnostics remain enabled. Frame/LBA mapping, queue capacity (32), worker count, audio handling, provenance validation, and native fallback are unchanged.
 
-## Early fallback path
+## Validation boundary
 
-The provider currently checks that `movie.mp4` opens and can be converted to RGB32, but does not compare its presentation duration with the duration implied by the guest frame count and rate. When Media Foundation reaches EOS before a requested target timestamp, the provider returns failure and the renderer displays the original MDEC frame.
-
-A diagnostic-only update now reports both durations at preload and reports requested target timestamp, MP4 duration, and last decoded sample timestamp on the first video decode failure. This should distinguish a replacement file that is too short from a guest-rate or decode/queue problem.
-
-## Scope and validation boundary
-
-The diagnostic update does not change the guest FPS, frame/LBA mapping, Media Foundation target-PTS formula, frame queue, worker count, audio path, provenance checks, or native fallback. CI must pass before this diagnostic build is considered ready. The runtime issue remains open until the emitted MP4 duration and first failing frame are inspected.
+The runtime patch and its self-test now require 15/2, and both patcher SHA pins are updated. CI must pass before this test build is treated as ready. The user must verify the same cutscene to determine whether playback speed and the early native-video transition change.

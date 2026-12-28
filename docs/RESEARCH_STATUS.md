@@ -10,19 +10,17 @@ A diagnostic-only update records both the MP4 presentation duration and the expe
 
 Correction to the immediately preceding rollback note: the original pinned runtime uses `FMV_RING=32`. Commit `0013ede1` raised it to 64, and commit `aa1091b5` raised it again to 128. Therefore 64 is not the original baseline.
 
-The patch helper now restores both 64 and 128 to the original 32-slot definition, leaves an already-pristine 32-slot submodule untouched, preserves LF/CRLF and rejects unknown values. The `FMV_RING - 4` prefetch window returns to 28 frames. The 15/1 STELLA timing experiment remains in source but is not accepted: the user reports approximately 2x playback and an early return to native video. The queue rollback does not resolve that separate symptom.
+The patch helper now restores both 64 and 128 to the original 32-slot definition, leaves an already-pristine 32-slot submodule untouched, preserves LF/CRLF and rejects unknown values. The `FMV_RING - 4` prefetch window returns to 28 frames. The STELLA FPS header is now back at 15/2 (7.5 fps) for an explicit user A/B playback check; the prior 15/1 build was reported to run at roughly 2x and switch to native video around halfway. Result not yet verified.
 
 A focused test and Windows CI are required before treating the source change as verified. A full EsVb rebuild and live FMV playback are still needed to verify the slideshow regression is actually gone.
 
 ---
 
-## 2026-12-28: STELLA 15 fps timeline experiment — not validated
+## 2026-12-28: STELLA rate restored to 15/2 for A/B playback
 
-The prior change replaced 15/2 (7.5 fps) with 15/1 (15 fps), assuming the STELLA data was consumed at 150 physical sectors/s. The user then reported approximately 2x external-video playback and a return to native video around the middle of the scene; the same early transition had also occurred during the earlier slideshow. This disproves the claim that the 15/1 change had been validated, but does not by itself establish the correct replacement rate.
+The earlier 15/1 (15 fps) setting was reported by the user to play at approximately 2x and switch back to native video around the middle. At the user's request, the built-in STELLA header has now been returned to `fps_num=15, fps_den=2` (7.5 fps) for a direct A/B playback check.
 
-The frame mapper still maps each ten-sector MDEC source range to one frame ordinal, while Media Foundation converts that ordinal to a target presentation timestamp using the built-in FPS. The current preload path validates that MP4 opens as RGB32 but does not compare the MP4 presentation duration with the duration implied by the guest frame count and rate. On end-of-stream, decode returns failure and the renderer falls back to native MDEC video.
-
-A diagnostic-only change now queries `MF_PD_DURATION` from the Media Foundation source reader and logs it beside the expected guest-stream duration. The first video decode failure also logs the requested frame, target timestamp, media duration, and last selected sample timestamp. Do not guess a new FPS or weaken provenance/fallback guards until that data distinguishes a short replacement file from a rate or decode/queue issue.
+This is a test change, not a claim that the timing is now correct. The frame/LBA mapping, Media Foundation PTS formula, duration/EOF diagnostics, frame queue, audio path, provenance checks, and native fallback are unchanged. The user can compare the same cutscene and revert this rate change independently if necessary.
 
 ## 2026-12-28: External FMV fallback after initial frames — current evidence
 

@@ -16,7 +16,7 @@ EXPECTED_FRAMEWORK_COMMIT = "b55dd44151ba76cc5c2d8ba8ee32cec34e527300"
 EXPECTED_PATCH_SHA256 = "1c359a849c7acb1b4de6767e1e2e70453a82a0973d021cce6dd590ad3bfda0a5"
 PATCH_ARCHIVE_RELATIVE = Path("patches/upstream/psxrecomp-overlay-validation-fix.patch.gz.b64")
 EXTERNAL_FMV_PATCH_RELATIVE = Path("patches/upstream/psxrecomp-external-fmv.patch")
-EXPECTED_EXTERNAL_FMV_PATCH_SHA256 = "374e339f4db74bf2f752fb7925369e0aa7c3e2e8ec33c3ff4d52a3bd6a36e36b"
+EXPECTED_EXTERNAL_FMV_PATCH_SHA256 = "1d4c6b806850b3560bcea3c5690feafca2c05929b6086128293721534951dbbd"
 PREVIOUS_EXTERNAL_FMV_PATCH_RELATIVE = Path(
     "patches/upstream/psxrecomp-external-fmv-previous-32d1c4.patch"
 )

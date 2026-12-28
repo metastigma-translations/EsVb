@@ -97,15 +97,15 @@ class ExternalFmvPatchTests(unittest.TestCase):
         self.assertIn("SetLoc 55408 pre-roll selects external MP4 frame zero without index.bin", capture_test)
         self.assertNotIn("SetLoc range reject", gpu)
 
-    def test_stella_indexless_mp4_uses_15fps_guest_timeline(self):
+    def test_stella_indexless_mp4_uses_15_over_2_guest_timeline(self):
         patch = (ROOT / "patches/upstream/psxrecomp-external-fmv.patch").read_text(encoding="utf-8")
         gpu = patch.split("diff --git a/runtime/src/gpu_fmv_hd.c", 1)[1].split("diff --git ", 1)[0]
         capture_test = patch.split("diff --git a/runtime/tests/test_gpu_fmv_hd.cpp", 1)[1].split("diff --git ", 1)[0]
-        self.assertIn("150 sectors/s / 10 physical", gpu)
+        self.assertIn("Restore the previous 15/2 (7.5 fps)", gpu)
         self.assertIn("header->fps_num = 15u;", gpu)
-        self.assertIn("header->fps_den = 1u;", gpu)
-        self.assertIn("stella.fps_num == 15u && stella.fps_den == 1u", capture_test)
-        self.assertNotIn("15/2 fps", gpu)
+        self.assertIn("header->fps_den = 2u;", gpu)
+        self.assertIn("stella.fps_num == 15u && stella.fps_den == 2u", capture_test)
+        self.assertNotIn("header->fps_den = 1u;", gpu)
 
     def test_external_fmv_trace_reports_mp4_duration_and_eof_target(self):
         provider = (ROOT / "runtime/external_fmv_media_foundation.cpp").read_text(encoding="utf-8")

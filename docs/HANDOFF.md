@@ -4,20 +4,17 @@ Current branch: `feature/external-fmv-mp4`.
 
 - Correction to the previous rollback commit `ce8920c`: 64 is **not** the original capacity. Pinned PSXRecomp starts at `FMV_RING=32`; commit `0013ede1` raised it to 64 and `aa1091b5` raised it again to 128.
 - The correct rollback target is 32. The build helper now downgrades both 64-slot and 128-slot patched submodules to 32, leaves a pristine 32-slot source untouched, preserves line endings, and refuses unknown values.
-- The prefetch loop requests `FMV_RING - 4`, so this restores the original 28-frame lookahead. STELLA timing remains unresolved: the 15/1 experiment is associated with the user's reported ~2x playback and early switch back to native video. The queue rollback does not address this separate issue.
+- The prefetch loop requests `FMV_RING - 4`, so this restores the original 28-frame lookahead. STELLA rate has now been switched back to 15/2 (7.5 fps) for the user's A/B playback check. The previous 15/1 build played at roughly 2x and switched to native video around the middle; this retest is not yet confirmed as a fix.
 - CI and product validation remain separate gates; no claim that real cutscene playback is fixed until the full Windows build and in-game result are verified.
 
 ---
 
-# Historical handoff — 2026-12-28: 15 fps timeline experiment (not accepted)
+# Historical handoff — 2026-12-28: 15 fps timeline experiment (superseded)
 
-Current branch: `feature/external-fmv-mp4`.
-
-- A prior change replaced the built-in STELLA rate 15/2 (7.5 fps) with 15/1 (15 fps), based on a 150-sector/s assumption.
-- The user reports that the replacement now appears to run at roughly 2x speed and returns to the original disc video around the middle. The same premature transition was also observed during the earlier slideshow, so the queue size is not its cause.
-- Do not treat 15/1 as verified or change it to another rate by guesswork. The current provider accepts any MP4 duration after only checking that Media Foundation can open an RGB32 video stream.
-- A diagnostic update now logs the MP4 presentation duration beside the duration implied by the guest frame count/rate, and logs requested target time, MP4 duration, and last sample time on the first decode failure.
-- **Validation boundary:** this commit is diagnostic only. It does not alter guest FPS, LBA-to-frame mapping, decode scheduling, or fallback policy. The MP4 duration and actual runtime frame cadence still need to be compared using the trace.
+- The earlier 15/1 experiment was associated with the user's report of roughly 2x playback and an early switch to native video.
+- The built-in STELLA header has now been switched back to 15/2 (7.5 fps) at the user's request for an A/B playback test.
+- The duration/EOF diagnostics remain enabled. This change does not alter the 32-slot queue, frame-to-LBA mapping, Media Foundation decoding, or fallback/provenance checks.
+- The user will verify playback; if the timing is still wrong, the one-line FPS change can be reverted independently.
 
 # Active handoff — 2026-12-28: FMV fallback trace extended beyond initial frames
 

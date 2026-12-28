@@ -2,7 +2,7 @@
 
 ## Timeline and early-EOF status
 
-The prior 15/1 (15 fps) timeline change is not accepted as verified. The user reports approximately 2x external playback and an early switch back to native video around the middle of the scene. The same early switch occurred during the previous slideshow, so changing the ring size alone cannot solve it.
+The prior 15/1 (15 fps) setting was reported to play at approximately 2x and switch back to native video around the middle. The header is now restored to 15/2 (7.5 fps) for a user A/B test. The same early switch occurred during the previous slideshow, so changing the ring size alone cannot solve it.
 
 The frame index is derived from the exact ten-sector MDEC LBA window. Media Foundation converts that index to a target presentation timestamp using the built-in guest FPS. Preload currently checks only that the MP4 opens as RGB32; it does not compare MP4 duration with the duration implied by the guest frame count/rate. When the source reader reaches EOS before the next target timestamp, the provider fails the frame request and the renderer uses native MDEC video.
 
