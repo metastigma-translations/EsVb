@@ -92,3 +92,25 @@ prove the full EsVb product configure, compile/link, packaging, or in-game
 Vulkan FMV playback. The user's normal Windows BAT run is still required.
 No reset/clean, CMake/Ninja cache deletion, submodule reset, or original
 CUE/BIN modification is part of this repair.
+
+## Downloader BAT stale-helper selection — 2026-12-28
+
+A Windows run fast-forwarded the adjacent source checkout from
+`7c73a6a` to `eb2228be`, but then ran the old 59-test FMV-only sequence and
+failed because `shutil.which("cmake")` could not find CMake. The Git fetch and
+fast-forward had succeeded; the remaining defect was helper selection.
+
+The downloader BAT always launched `ESVB_BUILD_HELPER.ps1` beside itself.
+That portable copy can predate the authoritative script in
+`EsVb-indexless-build-src`, so its already-loaded code cannot perform the
+source-helper handoff added to the current checkout.
+
+The downloader BAT now prefers
+`..\EsVb-indexless-build-src\tools\windows-build-helper\ESVB_BUILD_HELPER.ps1`
+whenever that file exists. The adjacent packaged helper is retained only as
+the first-run bootstrap fallback when no source checkout exists. The build BAT
+already used the authoritative source-checkout helper. A Windows bootstrap
+regression test now guards both selection and the fallback boundary.
+
+This fix does not change FMV queue behavior, FPS/timebase, audio paths,
+worker count, memory limit, CMake/Ninja cache, submodules, or game-disc files.

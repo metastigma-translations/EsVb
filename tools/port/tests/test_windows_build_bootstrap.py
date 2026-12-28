@@ -6,6 +6,7 @@ import unittest
 
 
 ROOT = Path(__file__).resolve().parents[3]
+DOWNLOAD_BAT = ROOT / "tools" / "windows-build-helper" / "01_DOWNLOAD_ESVB_SOURCE_AND_TOOLS.bat"
 BAT = ROOT / "tools" / "windows-build-helper" / "02_GENERATE_GAME_C_AND_BUILD.bat"
 HELPER = ROOT / "tools" / "windows-build-helper" / "ESVB_BUILD_HELPER.ps1"
 WORKFLOW = ROOT / ".github" / "workflows" / "live-cmake-output-patch.yml"
@@ -55,6 +56,18 @@ offer_vulkan = true
             )
             self.assertNotEqual(invalid.returncode, 0)
             self.assertIn("TOML validation failed", invalid.stderr)
+
+    def test_download_bat_prefers_source_checkout_helper_and_only_uses_bundle_as_bootstrap(self):
+        source = DOWNLOAD_BAT.read_text(encoding="utf-8")
+        self.assertIn(r'set "SOURCE_HELPER=%~dp0..\\EsVb-indexless-build-src\\tools\\windows-build-helper\\ESVB_BUILD_HELPER.ps1"', source)
+        self.assertIn('if exist "%SOURCE_HELPER%" goto source_helper', source)
+        self.assertIn('set "HELPER=%SOURCE_HELPER%"', source)
+        self.assertIn('set "HELPER=%~dp0ESVB_BUILD_HELPER.ps1"', source)
+        self.assertIn('if not exist "%HELPER%" goto helper_missing', source)
+        self.assertIn('-File "%HELPER%" -Mode Download', source)
+        self.assertNotIn('-File "%~dp0ESVB_BUILD_HELPER.ps1" -Mode Download', source)
+        self.assertLess(source.index('if exist "%SOURCE_HELPER%" goto source_helper'), source.index('set "HELPER=%~dp0ESVB_BUILD_HELPER.ps1"'))
+        self.assertLess(source.index('set "HELPER=%SOURCE_HELPER%"'), source.index('-File "%HELPER%" -Mode Download'))
 
     def test_build_bat_calls_source_checkout_helper_directly(self):
         source = BAT.read_text(encoding="utf-8")
