@@ -1126,25 +1126,32 @@ def upgrade_previous_external_fmv_patch(
 
 
 def ensure_external_fmv_ring_buffer(framework: Path) -> bool:
-    """Idempotently expand only the pinned FMV decoded-frame ring from 32 to 64 slots."""
+    """Idempotently expand the pinned FMV decoded-frame ring to 128 slots."""
     source = framework / "runtime" / "src" / "gpu_fmv_hd.c"
     if not source.is_file():
         raise RuntimeError("FMV GPU source is missing; cannot configure the frame ring.")
     data = source.read_bytes()
-    old = b"#define FMV_RING         32"
-    new = b"#define FMV_RING         64"
+    previous = {
+        b"#define FMV_RING         32",
+        b"#define FMV_RING         64",
+    }
+    target = b"#define FMV_RING         128"
     lines = data.splitlines(keepends=True)
-    old_hits = [i for i, line in enumerate(lines) if line.rstrip(b"\r\n") == old]
-    new_hits = [i for i, line in enumerate(lines) if line.rstrip(b"\r\n") == new]
-    if len(new_hits) == 1 and not old_hits:
+    previous_hits = [
+        i for i, line in enumerate(lines) if line.rstrip(b"\\r\\n") in previous
+    ]
+    target_hits = [
+        i for i, line in enumerate(lines) if line.rstrip(b"\\r\\n") == target
+    ]
+    if len(target_hits) == 1 and not previous_hits:
         return False
-    if len(old_hits) != 1 or new_hits:
+    if len(previous_hits) != 1 or target_hits:
         raise RuntimeError(
             "Unexpected FMV ring definition; refusing to overwrite the runtime source."
         )
-    line = lines[old_hits[0]]
-    ending = b"\r\n" if line.endswith(b"\r\n") else b"\n" if line.endswith(b"\n") else b""
-    lines[old_hits[0]] = new + ending
+    line = lines[previous_hits[0]]
+    ending = b"\\r\\n" if line.endswith(b"\\r\\n") else b"\\n" if line.endswith(b"\\n") else b""
+    lines[previous_hits[0]] = target + ending
     source.write_bytes(b"".join(lines))
     return True
 
