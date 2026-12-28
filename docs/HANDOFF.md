@@ -12659,3 +12659,14 @@ integration test and proceed to generated-C/product build work. That local run
 is still needed. Do not reset/clean PSXRecomp, clear CMake/Ninja cache, or
 modify original CUE/BIN. Full Windows EsVb compile/link, EXE install, and
 in-game Vulkan FMV playback remain unverified.
+
+## 2026-12-28 — external-FMV patch hunk-count regression
+
+The Windows bootstrap regression run (92 tests) exposed one malformed unified-diff
+header in `patches/upstream/psxrecomp-external-fmv.patch`: hunk
+`@@ -78,7 +81,122 @@` contained 121 new-side lines. Corrected it to
+`@@ -78,7 +81,121 @@`. Runtime code and the 15/2 A/B playback timeline are unchanged.
+The external-FMV patch SHA-256 is now `043e19c0ec029447040a74add7f494ab8b92dff106fe6a27c8a2b8da22cfe090` in both patch helpers.
+Static recount of every hunk in the edited patch reports no count mismatches.
+The original failing Windows run is not retroactively green; rerun the 92-test
+bootstrap suite and complete GitHub Actions validation before closing this regression.

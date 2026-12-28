@@ -74,7 +74,7 @@ diff --git a/runtime/src/gpu_fmv_hd.c b/runtime/src/gpu_fmv_hd.c
  } Movie;
  
  typedef struct Slot {
-@@ -78,7 +81,122 @@
+@@ -78,7 +81,121 @@
  static int s_shown_w = 0, s_shown_h = 0;
  static int s_shown_movie = -1, s_shown_frame = -1;
  static uint64_t s_shown_serial = 0;
