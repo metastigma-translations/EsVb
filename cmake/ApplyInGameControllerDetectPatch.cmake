@@ -115,7 +115,7 @@ void psx_runtime_menu_set_status(const char *text) {
         snprintf(s_status, sizeof s_status, "%s", text);
         recomp_runtime_ui_set_status(s_ui, s_status);
     } else {
-        s_status[0] = '\0';
+        s_status[0] = 0;
         recomp_runtime_ui_set_status(s_ui, NULL);
     }
 }
@@ -164,19 +164,84 @@ static bool drain_host_events() {
 ]=] "main host-event forward declaration")
 
     _patch_once(_main [=[static int runtime_menu_setting_set(void*, int setting, int value) {
-]=] [=[static bool runtime_controller_detect_event(const SDL_Event& ev) {
+]=] [=[struct RuntimeControllerDetectHandle {
+    SDL_GameController *handle = nullptr;
+    SDL_JoystickID instance = -1;
+    char guid[40] = {0};
+    char name[128] = {0};
+};
+static std::vector<RuntimeControllerDetectHandle> g_runtime_controller_detect_handles;
+
+static void runtime_controller_detect_close_handles(void) {
+    for (auto &candidate : g_runtime_controller_detect_handles) {
+        if (candidate.handle) SDL_GameControllerClose(candidate.handle);
+    }
+    g_runtime_controller_detect_handles.clear();
+}
+
+static void runtime_controller_detect_begin(void) {
+    if (!g_runtime_controller_detect_pending.load()) {
+        runtime_controller_detect_close_handles();
+        return;
+    }
+    if (!psx_runtime_menu_is_open() || psx_netplay_active()) {
+        g_runtime_controller_detect_pending.store(0);
+        runtime_controller_detect_close_handles();
+        return;
+    }
+    if (!g_runtime_controller_detect_handles.empty()) return;
+
+    const int count = SDL_NumJoysticks();
+    for (int i = 0; i < count; ++i) {
+        if (!SDL_IsGameController(i)) continue;
+        RuntimeControllerDetectHandle candidate;
+        candidate.instance = SDL_JoystickGetDeviceInstanceID(i);
+        if (candidate.instance < 0) continue;
+        candidate.handle = SDL_GameControllerOpen(i);
+        if (!candidate.handle) continue;
+        SDL_JoystickGUID device_guid = SDL_JoystickGetDeviceGUID(i);
+        SDL_JoystickGetGUIDString(device_guid, candidate.guid,
+                                  (int)sizeof(candidate.guid));
+        if (!candidate.guid[0]) {
+            SDL_GameControllerClose(candidate.handle);
+            continue;
+        }
+        const char *name = SDL_GameControllerName(candidate.handle);
+        std::snprintf(candidate.name, sizeof(candidate.name), "%s",
+                      name ? name : "Gamepad");
+        g_runtime_controller_detect_handles.push_back(candidate);
+    }
+    if (g_runtime_controller_detect_handles.empty()) {
+        g_runtime_controller_detect_pending.store(0);
+        psx_runtime_menu_set_status("No mapped gamepad is available to detect.");
+    } else {
+        std::fprintf(stdout,
+            "psxrecomp input: in-game controller detection armed for %zu SDL endpoints\n",
+            g_runtime_controller_detect_handles.size());
+    }
+}
+
+static bool runtime_controller_detect_event(const SDL_Event& ev) {
     if (!g_runtime_controller_detect_pending.load()) return false;
     if (!psx_runtime_menu_is_open()) {
         g_runtime_controller_detect_pending.store(0);
+        runtime_controller_detect_close_handles();
         return false;
     }
     if (psx_netplay_active()) {
         g_runtime_controller_detect_pending.store(0);
+        runtime_controller_detect_close_handles();
         psx_runtime_menu_set_status("Controller detection was cancelled by netplay.");
         return false;
     }
+    if (ev.type == SDL_CONTROLLERDEVICEADDED ||
+        ev.type == SDL_CONTROLLERDEVICEREMOVED) {
+        runtime_controller_detect_close_handles();
+        runtime_controller_detect_begin();
+        return false;
+    }
 
-    SDL_JoystickID instance = 0;
+    SDL_JoystickID instance = -1;
     bool pressed = false;
 #if defined(PSX_SDL3)
     if (ev.type == SDL_EVENT_GAMEPAD_BUTTON_DOWN) {
@@ -197,34 +262,22 @@ static bool drain_host_events() {
         pressed = true;
     }
 #endif
-    if (!pressed) return false;
+    if (!pressed || instance < 0) return false;
 
-    int candidate = -1;
-    const int count = SDL_NumJoysticks();
-    for (int i = 0; i < count; ++i) {
-        if (!SDL_IsGameController(i)) continue;
-        if (SDL_JoystickGetDeviceInstanceID(i) == instance) {
-            candidate = i;
+    const RuntimeControllerDetectHandle *found = nullptr;
+    for (const auto &candidate : g_runtime_controller_detect_handles) {
+        if (candidate.instance == instance) {
+            found = &candidate;
             break;
         }
     }
-    if (candidate < 0) return false;
+    if (!found) return false;
 
-    SDL_JoystickGUID device_guid = SDL_JoystickGetDeviceGUID(candidate);
     char guid[40] = {0};
-    SDL_JoystickGetGUIDString(device_guid, guid, (int)sizeof(guid));
-    if (!guid[0]) return false;
-
-    SDL_GameController* probe = SDL_GameControllerOpen(candidate);
-    if (!probe) {
-        g_runtime_controller_detect_pending.store(0);
-        psx_runtime_menu_set_status("The detected controller could not be opened.");
-        return true;
-    }
     char name[128] = {0};
-    const char* reported_name = SDL_GameControllerName(probe);
-    std::snprintf(name, sizeof(name), "%s", reported_name ? reported_name : "Gamepad");
-    SDL_GameControllerClose(probe);
+    std::snprintf(guid, sizeof(guid), "%s", found->guid);
+    std::snprintf(name, sizeof(name), "%s", found->name);
+    runtime_controller_detect_close_handles();
 
     PlayerInput& player = g_players[0];
     const int previous_kind = player.kind;
@@ -284,9 +337,15 @@ static bool drain_host_events() {
     return true;
 }
 
-
 static int runtime_menu_setting_set(void*, int setting, int value) {
 ]=] "controller detection implementation after runtime declarations")
+
+    _patch_once(_main [=[static bool drain_host_events() {
+    SDL_Event ev;
+]=] [=[static bool drain_host_events() {
+    runtime_controller_detect_begin();
+    SDL_Event ev;
+]=] "main host-event detection begin")
 
     _patch_once(_main [=[        /* In-game overlay provider sees events first (host_overlay.h P3). */
         if (psx_host_input_sink_dispatch(&ev)) continue;]=] [=[        if (runtime_controller_detect_event(ev)) continue;
