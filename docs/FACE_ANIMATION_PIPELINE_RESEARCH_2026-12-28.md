@@ -141,6 +141,37 @@ The six larger intervals therefore share a four-byte prefix but have different l
 
 The inventory file `made.json` lists paths `Portraits/Face00.pack` through `Portraits/Face49.pack`. That inventory is a path list only; it does not describe the internal records or prove that all 50 payloads have identical layout.
 
+## 2026-12-28 — direct inspection of Face00.pack block 0
+
+Re-read the available 6,092-byte resource directly and rechecked its SHA-256: `9f92c7e6bf4fe4165c124240911918eb0368bf613fe345b1adfe16616d97aae3`.
+
+### Confirmed byte layout
+
+- The eight little-endian 16-bit offsets are `0x0010, 0x0050, 0x0424, 0x0834, 0x0BEC, 0x1020, 0x13EC, 0x17CC`.
+- All eight offsets are 4-byte aligned. The first interval is exactly 64 bytes and consists of 32 little-endian 16-bit words.
+- Those 32 words contain 28 distinct values; the repeated values are `0x0460` (twice), `0x3400` (twice), and `0x0400` (three times).
+- Interpreted as 15-bit PS1-style RGB555 (`R` in bits 0–4, `G` in bits 5–9, `B` in bits 10–14), the values form a visually coherent colour ramp/table: light neutral and warm skin-like tones, darker red/brown and green tones, and a few very dark blue/near-black values. No word has bit 15 set.
+- This materially strengthens the hypothesis that the 64-byte interval is a colour lookup table/CLUT-like structure. It is still **not confirmed**: no loader xref, rendering use, or independent second resource has yet established that interpretation. Do not yet label it a proven palette in format documentation.
+
+### Confirmed payload observations
+
+- The six following intervals have sizes `980, 1040, 952, 1076, 972, 992` bytes; all sizes are multiples of four.
+- Each begins with the identical four bytes `05 80 07 00`.
+- Direct trials of zlib, gzip, bzip2, xz/lzma and raw DEFLATE at candidate starts within the first 16 bytes produced no successful decode. This only rules out those tested wrappers/streams at those offsets; it does not rule out LZ4, Zstandard, a custom codec, encryption, or an untested framing scheme.
+- The common prefix and high entropy remain unexplained. Do not infer frame count, image dimensions, expression count, or codec from these observations.
+
+### Evidence status
+
+- **Confirmed:** a 32-word/64-byte table-like interval; 28 distinct 16-bit values; RGB555 interpretation produces plausible coherent colours; six aligned payload intervals with a shared four-byte prefix.
+- **Inferred:** the first interval is likely a palette/CLUT or colour table.
+- **Open:** exact colour packing/orientation and alpha semantics; who consumes the table; meaning of `05 80 07 00`; payload codec and record type; whether the six payloads represent frames, parts, expressions, or something else.
+
+### Next
+
+1. Continue with the PE section table and code cross-references; the actual `summary.json` output is not currently present in the accessible Library.
+2. Get the local `summary.json` section rows (or the executable itself) so the relevant report offsets can be mapped to section/RVA/VA.
+3. Obtain at least one more individual Face package before treating the Face00 layout as a family-wide invariant.
+
 ## Evidence boundaries
 
 ### Confirmed
