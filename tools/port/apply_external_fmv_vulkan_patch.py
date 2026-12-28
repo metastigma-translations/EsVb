@@ -110,6 +110,17 @@ def _restore_previous_layer(
         )
 
 
+def _matches_head_text(framework: Path, relative_path: str) -> bool:
+    """Compare a patched text file with HEAD while ignoring CRLF/LF checkout mode."""
+    target = framework / relative_path
+    if not target.is_file():
+        return False
+    current = target.read_bytes().decode("utf-8", errors="strict")
+    baseline = run_git(framework, "show", f"HEAD:{relative_path}").stdout
+    normalize = lambda value: value.replace("\\r\\n", "\\n").replace("\\r", "\\n")
+    return normalize(current) == normalize(baseline)
+
+
 def upgrade_previous_layer(
     framework: Path, previous_patch: str, current_patch: str,
 ) -> bool:
@@ -125,12 +136,15 @@ def upgrade_previous_layer(
     # be pristine; main.cpp must still contain the independently applied FMV
     # and Controller layers. This rejects unrelated edits in any target file.
     run_git(framework, "apply", "--reverse", "-", input_text=previous_patch)
-    renderer_status = run_git(
-        framework, "status", "--porcelain=v1", "--untracked-files=no", "--",
-        "runtime/include/gpu_vk_renderer.h", "runtime/src/gpu_vk_renderer.c",
-    ).stdout.strip()
+    renderer_residuals = [
+        path for path in (
+            "runtime/include/gpu_vk_renderer.h",
+            "runtime/src/gpu_vk_renderer.c",
+        )
+        if not _matches_head_text(framework, path)
+    ]
     main_text = (framework / "runtime/src/main.cpp").read_text(encoding="utf-8")
-    if renderer_status or not all(
+    if renderer_residuals or not all(
         marker in main_text for marker in LAYERED_MAIN_MARKERS
     ):
         _restore_previous_layer(
