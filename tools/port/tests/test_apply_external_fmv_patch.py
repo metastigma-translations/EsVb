@@ -294,11 +294,11 @@ class ExternalFmvPatchTests(unittest.TestCase):
                     source = framework / "runtime" / "src" / "gpu_fmv_hd.c"
                     source.parent.mkdir(parents=True)
                     original = (
-                        b"#define FMV_MAX_MOVIES   16\\r\\n"
+                        b"#define FMV_MAX_MOVIES   16\r\n"
                         + f"#define FMV_RING         {previous_slots}".encode("ascii")
-                        + b"\\r\\n"
-                        + b"#define FMV_WORKERS      6\\r\\n"
-                        + b"#define FMV_DECODE_MAX   (256u * 1024u * 1024u)\\r\\n"
+                        + b"\r\n"
+                        + b"#define FMV_WORKERS      6\r\n"
+                        + b"#define FMV_DECODE_MAX   (256u * 1024u * 1024u)\r\n"
                     )
                     source.write_bytes(original)
                     self.assertTrue(MODULE.ensure_external_fmv_ring_buffer(framework))
@@ -307,7 +307,7 @@ class ExternalFmvPatchTests(unittest.TestCase):
                         b"#define FMV_RING         128",
                     )
                     self.assertEqual(source.read_bytes(), expected)
-                    self.assertIn(b"#define FMV_WORKERS      6\\r\\n", expected)
+                    self.assertIn(b"#define FMV_WORKERS      6\r\n", expected)
                     self.assertFalse(MODULE.ensure_external_fmv_ring_buffer(framework))
                     self.assertEqual(source.read_bytes(), expected)
 
