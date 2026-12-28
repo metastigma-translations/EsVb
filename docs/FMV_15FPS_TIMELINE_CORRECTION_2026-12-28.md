@@ -1,37 +1,38 @@
-# STELLA MP4 guest timeline — restore 15/2 for A/B playback (2026-12-28)
+# STELLA MP4 source timeline and guest display cadence — 2026-12-28
 
-## Requested test change
+## Confirmed source facts
 
-The user reported that the 15/1 (15 fps) experiment played the external video at roughly 2x speed and returned to the original disc video around the middle. At the user's request, the built-in STELLA header is now restored to:
+The first built-in movie (55409) contains 1,380 MP4 video frames. MediaInfo reports AVC at 15.000 FPS (VFR range 14.927–15.148) and a duration of about 92 seconds. The original game stream also contains 1,380 MDEC frames, but presents those frames at the 15/2 (7.5 FPS) guest cadence.
 
-- `fps_num = 15`
-- `fps_den = 2`
-- Guest presentation cadence: **7.5 fps** (one source-frame interval every 133.333 ms).
+These are two different clocks:
 
-This is an A/B test, not a claim that the problem is solved. The earlier slideshow also returned to native video around the middle, so the queue capacity is a separate issue.
+- Encoded MP4 source cadence: approximately 15 frames per second, or 66.7 ms per frame.
+- Guest presentation cadence: 7.5 frames per second, or 133.3 ms per MDEC frame.
 
-## Unchanged mapping and decoder
+The MP4 is not missing half of its video. Its ~92-second source timeline is correct for 1,380 frames at 15 FPS. The game takes about 184 seconds to present those same 1,380 frame ordinals because each decoded MP4 image is held for one guest frame interval.
 
-The indexless STELLA mapper still assigns one external MP4 frame ordinal to each ten-sector MDEC LBA range:
+## Confirmed old mapping defect
 
-`source_frame = (source_first_lba - stream_start_lba) / 10`.
+The previous provider calculated MP4 target PTS directly from the index's guest FPS:
 
-Media Foundation still calculates:
+target_pts = frame_ordinal × 10,000,000 × fps_den / fps_num
 
-`target_pts = frame_ordinal × 10,000,000 × fps_den / fps_num`.
+For the STELLA header 15/2 this advanced the MP4 reader by 133.3 ms per ordinal, even though the MP4 source advances by about 66.7 ms per encoded frame. The reader therefore consumed the source at twice the intended rate and reached the end around guest frame 690, halfway through the 1,380-frame stream.
 
-The MP4 duration/EOF diagnostics remain enabled. Frame/LBA mapping, queue capacity (32), worker count, audio handling, provenance validation, and native fallback are unchanged.
+Do not change the guest header away from 15/2 to compensate. It describes the game's display cadence; it is not the MP4's encoded frame rate. Retiming the MP4 container to 7.5 FPS is also not a valid workaround.
+
+## Additional seek defect found in the trace
+
+The provider also accepted the first sample satisfying only sample_time >= target_pts. The trace shows requests where the target was around 4.1 seconds but the selected sample timestamp was 12.466 seconds, followed by many requests returning that same timestamp. A frame many seconds later than requested was incorrectly counted as a successful decode.
+
+The updated provider derives target PTS from the MP4's probed first-sample timestamp, presentation duration, and expected frame count. It flushes queued samples before seeking, rejects a seek result more than two source-frame intervals (with a 100 ms floor) after the requested timestamp, and reopens/decodes sequentially from the beginning instead of presenting a grossly late sample.
+
+## Startup AAC preflight
+
+The previous preload decoded 4,060,022 AAC output frames while the XA source span required 8,114,400 frames, then discarded the short AAC track and used native XA. The provider now compares the audio presentation duration with the duration required by the XA sector count before decoding PCM. A track more than one XA sector shorter is rejected immediately and native XA is retained.
+
+This avoids the known unnecessary full-track decode. The trace has no wall-clock stage timings, so the exact contribution of this work to the user's initial visible delay is not measured.
 
 ## Validation boundary
 
-The runtime patch and its self-test now require 15/2, and both patcher SHA pins are updated. CI must pass before this test build is treated as ready. The user must verify the same cutscene to determine whether playback speed and the early native-video transition change.
-
-## User playback result — 2026-12-28
-
-The user tested the built-in 15/2 setting in the same cutscene. Playback remained visibly accelerated and there was a delay before the external picture appeared. Changing the MP4 container's declared frame rate to 7.5 fps produced a slideshow rather than correcting playback. Therefore 15/2 is **not validated as the source cadence**, and container retiming is not an accepted workaround. Do not infer the correct guest cadence from either result.
-
-The header FPS affects only the provider's frame-ordinal-to-PTS calculation:
-
-`target_pts = frame_ordinal * 10,000,000 * fps_den / fps_num`.
-
-It does not pace the guest's MDEC frame requests or renderer presentation cadence. The next diagnosis must compare consecutive guest frame ordinals/LBAs with the provider's `target_pts` and selected MP4 `sample_pts`, while separately locating the startup wait. Keep the 15/2 setting as an explicitly failed A/B experiment until the trace identifies the correct mapping; do not make another speculative FPS change.
+The source changes are not considered ready for the user's playback retest until the Windows Media Foundation CI compile/link and regression checks pass. The 15/2 guest header, original 32-slot queue, provenance checks, and native-video fallback policy remain unchanged.

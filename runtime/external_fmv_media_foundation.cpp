@@ -312,6 +312,9 @@ struct MovieState {
     int height = 0;
     LONG stride = 0;
     LONGLONG video_duration_100ns = 0;
+    LONGLONG video_first_sample_pts_100ns = 0;
+    LONGLONG video_frame_step_100ns = 0;
+    uint32_t expected_video_frames = 0;
     std::vector<int16_t> audio;
     bool audio_ready = false;
     bool video_failure_logged = false;
@@ -424,27 +427,68 @@ HRESULT select_video_rgb32(IMFSourceReader *reader, int *width,
     return hr;
 }
 
+bool get_presentation_duration(IMFSourceReader *reader, LONGLONG *duration_100ns) {
+    if (!reader || !duration_100ns) return false;
+    *duration_100ns = 0;
+    PROPVARIANT duration;
+    PropVariantInit(&duration);
+    const HRESULT hr = reader->GetPresentationAttribute(
+        MF_SOURCE_READER_MEDIASOURCE, MF_PD_DURATION, &duration);
+    if (SUCCEEDED(hr)) {
+        if (duration.vt == VT_UI8 &&
+            duration.uhVal.QuadPart <=
+                static_cast<ULONGLONG>(std::numeric_limits<LONGLONG>::max())) {
+            *duration_100ns = static_cast<LONGLONG>(duration.uhVal.QuadPart);
+        } else if (duration.vt == VT_I8 && duration.hVal.QuadPart >= 0) {
+            *duration_100ns = duration.hVal.QuadPart;
+        }
+    }
+    PropVariantClear(&duration);
+    return SUCCEEDED(hr) && *duration_100ns > 0;
+}
+
+HRESULT open_video_reader(MovieState &state) {
+    if (state.video_reader) {
+        state.video_reader->Release();
+        state.video_reader = nullptr;
+    }
+    state.video_pts_valid = false;
+    HRESULT hr = create_source_reader(state.path, true, &state.video_reader);
+    if (SUCCEEDED(hr) && state.video_reader)
+        hr = select_video_rgb32(state.video_reader, &state.width,
+                                &state.height, &state.stride);
+    if (FAILED(hr) || !state.video_reader) {
+        if (state.video_reader) {
+            state.video_reader->Release();
+            state.video_reader = nullptr;
+        }
+        return FAILED(hr) ? hr : E_FAIL;
+    }
+    return S_OK;
+}
+
 HRESULT probe_video(const std::wstring &path, int *width, int *height, LONG *stride,
-                     LONGLONG *duration_100ns) {
+                    LONGLONG *duration_100ns, LONGLONG *first_sample_pts_100ns) {
     if (duration_100ns) *duration_100ns = 0;
+    if (first_sample_pts_100ns) *first_sample_pts_100ns = 0;
     IMFSourceReader *reader = nullptr;
     HRESULT hr = create_source_reader(path, true, &reader);
     if (SUCCEEDED(hr)) hr = select_video_rgb32(reader, width, height, stride);
-    if (SUCCEEDED(hr) && duration_100ns) {
-        PROPVARIANT duration;
-        PropVariantInit(&duration);
-        const HRESULT duration_hr = reader->GetPresentationAttribute(
-            MF_SOURCE_READER_MEDIASOURCE, MF_PD_DURATION, &duration);
-        if (SUCCEEDED(duration_hr)) {
-            if (duration.vt == VT_UI8 &&
-                duration.uhVal.QuadPart <=
-                    static_cast<ULONGLONG>(std::numeric_limits<LONGLONG>::max())) {
-                *duration_100ns = static_cast<LONGLONG>(duration.uhVal.QuadPart);
-            } else if (duration.vt == VT_I8 && duration.hVal.QuadPart >= 0) {
-                *duration_100ns = duration.hVal.QuadPart;
-            }
+    if (SUCCEEDED(hr)) {
+        LONGLONG duration = 0;
+        if (get_presentation_duration(reader, &duration) && duration_100ns)
+            *duration_100ns = duration;
+        if (first_sample_pts_100ns) {
+            DWORD actual_stream = 0, flags = 0;
+            LONGLONG first_pts = 0;
+            IMFSample *sample = nullptr;
+            const HRESULT first_hr = reader->ReadSample(
+                MF_SOURCE_READER_FIRST_VIDEO_STREAM, 0,
+                &actual_stream, &flags, &first_pts, &sample);
+            if (SUCCEEDED(first_hr) && sample && first_pts >= 0)
+                *first_sample_pts_100ns = first_pts;
+            if (sample) sample->Release();
         }
-        PropVariantClear(&duration);
     }
     if (reader) reader->Release();
     return hr;
@@ -457,6 +501,8 @@ struct AudioDecodeDiagnostics {
     size_t expected_frames = 0;
     uint32_t read_iterations = 0;
     bool end_of_stream = false;
+    LONGLONG source_duration_100ns = 0;
+    LONGLONG expected_duration_100ns = 0;
 };
 
 bool decode_audio_track(const std::wstring &path, uint32_t sectors,
@@ -484,6 +530,9 @@ bool decode_audio_track(const std::wstring &path, uint32_t sectors,
     uint32_t read_iterations = 0;
     bool end_of_stream = false;
     const char *failure_stage = "open-source-reader";
+    const uint64_t expected_duration_100ns =
+        (expected_frames64 * 10000000ull) / 44100ull;
+    LONGLONG source_duration_100ns = 0;
 
     auto record_failure = [&](const char *stage, HRESULT failure_hr) {
         if (diagnostics) {
@@ -493,6 +542,9 @@ bool decode_audio_track(const std::wstring &path, uint32_t sectors,
             diagnostics->expected_frames = static_cast<size_t>(expected_frames64);
             diagnostics->read_iterations = read_iterations;
             diagnostics->end_of_stream = end_of_stream;
+            diagnostics->source_duration_100ns = source_duration_100ns;
+            diagnostics->expected_duration_100ns =
+                static_cast<LONGLONG>(expected_duration_100ns);
         }
     };
 
@@ -511,6 +563,19 @@ bool decode_audio_track(const std::wstring &path, uint32_t sectors,
     if (FAILED(hr)) {
         reader->Release();
         record_failure(failure_stage, hr);
+        return false;
+    }
+
+    failure_stage = "probe-audio-duration";
+    const bool have_source_duration =
+        get_presentation_duration(reader, &source_duration_100ns);
+    const uint64_t one_xa_sector_100ns =
+        (static_cast<uint64_t>(kAudioFramesPerXaSector) * 10000000ull) / 44100ull;
+    if (have_source_duration &&
+        static_cast<uint64_t>(source_duration_100ns) + one_xa_sector_100ns <
+            expected_duration_100ns) {
+        reader->Release();
+        record_failure("short-presentation-duration", MF_E_END_OF_STREAM);
         return false;
     }
 
@@ -668,11 +733,20 @@ int mf_prepare_movie(const char *movie_dir, const FmvHdIndexHeader *index,
     }
 
     const HRESULT probe_hr = probe_video(state->path, &state->width, &state->height,
-                                         &state->stride, &state->video_duration_100ns);
+                                         &state->stride, &state->video_duration_100ns,
+                                         &state->video_first_sample_pts_100ns);
     if (FAILED(probe_hr)) {
         fmv_trace("prepare rejected: Media Foundation cannot open/select H.264 RGB32 video in %s (HRESULT=0x%08lX)",
                   movie_dir, static_cast<unsigned long>(probe_hr));
         return 0;
+    }
+
+    state->expected_video_frames = index->frames;
+    if (state->expected_video_frames &&
+        state->video_duration_100ns > state->video_first_sample_pts_100ns) {
+        state->video_frame_step_100ns =
+            (state->video_duration_100ns - state->video_first_sample_pts_100ns) /
+            static_cast<LONGLONG>(state->expected_video_frames);
     }
 
     uint64_t guest_fps_num = index->fps_num ? index->fps_num : 15u;
@@ -686,12 +760,15 @@ int mf_prepare_movie(const char *movie_dir, const FmvHdIndexHeader *index,
             expected_video_duration_100ns = (frame_ticks * guest_fps_den) / guest_fps_num;
     }
     fmv_trace("video timing pack=%s frames=%u guest_fps=%llu/%llu "
-              "expected_ms=%llu mp4_duration_ms=%llu",
+              "guest_display_ms=%llu mp4_duration_ms=%llu mp4_first_sample_ms=%llu "
+              "mp4_source_frame_step_ms=%llu",
               movie_dir, index->frames,
               static_cast<unsigned long long>(guest_fps_num),
               static_cast<unsigned long long>(guest_fps_den),
               static_cast<unsigned long long>(expected_video_duration_100ns / 10000ull),
-              static_cast<unsigned long long>(state->video_duration_100ns / 10000ull));
+              static_cast<unsigned long long>(state->video_duration_100ns / 10000ull),
+              static_cast<unsigned long long>(state->video_first_sample_pts_100ns / 10000ull),
+              static_cast<unsigned long long>(state->video_frame_step_100ns / 10000ull));
 
     state->expected_audio_sectors = audio_sectors;
     if (audio_sectors) {
@@ -700,14 +777,17 @@ int mf_prepare_movie(const char *movie_dir, const FmvHdIndexHeader *index,
                                                  &state->audio, &audio_diagnostics);
         if (!state->audio_ready) {
             fmv_trace("AAC unavailable in %s for %u XA sectors; stage=%s HRESULT=0x%08lX "
-                      "decoded_frames=%llu expected_frames=%llu read_iterations=%u eos=%u; "
+                      "decoded_frames=%llu expected_frames=%llu read_iterations=%u eos=%u "
+                      "source_duration_ms=%llu expected_duration_ms=%llu; "
                       "native XA audio will be used",
                       movie_dir, audio_sectors, audio_diagnostics.stage,
                       static_cast<unsigned long>(audio_diagnostics.hr),
                       static_cast<unsigned long long>(audio_diagnostics.decoded_frames),
                       static_cast<unsigned long long>(audio_diagnostics.expected_frames),
                       audio_diagnostics.read_iterations,
-                      audio_diagnostics.end_of_stream ? 1u : 0u);
+                      audio_diagnostics.end_of_stream ? 1u : 0u,
+                      static_cast<unsigned long long>(audio_diagnostics.source_duration_100ns / 10000ull),
+                      static_cast<unsigned long long>(audio_diagnostics.expected_duration_100ns / 10000ull));
         }
     }
 
@@ -744,71 +824,109 @@ int mf_decode_video_frame(const char *movie_dir, uint32_t frame,
     }
     std::lock_guard<std::mutex> video_guard(state->video_mutex);
     const uint32_t request_ordinal = ++state->video_request_count;
+
+    uint64_t target64 = 0;
+    bool source_ordinal_mapping = false;
     auto fail = [&](const char *reason, HRESULT hr) {
         if (!state->video_failure_logged) {
-            const uint64_t target_ms =
-                (static_cast<uint64_t>(frame) * 10000000ull * fps_den) /
-                fps_num / 10000ull;
             fmv_trace("video decode failed request=%u for %s frame=%u "
-                      "target_ms=%llu mp4_duration_ms=%llu last_sample_ms=%llu: "
-                      "%s (HRESULT=0x%08lX)",
+                      "target_ms=%llu mp4_duration_ms=%llu last_sample_ms=%llu "
+                      "mapping=%s: %s (HRESULT=0x%08lX)",
                       request_ordinal, movie_dir, frame,
-                      static_cast<unsigned long long>(target_ms),
+                      static_cast<unsigned long long>(target64 / 10000ull),
                       static_cast<unsigned long long>(state->video_duration_100ns / 10000ull),
                       static_cast<unsigned long long>(state->last_video_pts_100ns / 10000ull),
+                      source_ordinal_mapping ? "source-ordinal" : "guest-rate-fallback",
                       reason, static_cast<unsigned long>(hr));
             state->video_failure_logged = true;
         }
         return 0;
     };
 
-    ComApartment com;
-    if (!com.ok()) return fail("COM MTA initialization failed", E_FAIL);
-    if (!state->video_reader) {
-        HRESULT open_hr = create_source_reader(state->path, true, &state->video_reader);
-        if (SUCCEEDED(open_hr) && state->video_reader)
-            open_hr = select_video_rgb32(state->video_reader, &state->width,
-                                         &state->height, &state->stride);
-        if (FAILED(open_hr) || !state->video_reader) {
-            if (state->video_reader) {
-                state->video_reader->Release();
-                state->video_reader = nullptr;
-            }
-            return fail("opening MP4 or selecting H.264 RGB32 stream", FAILED(open_hr) ? open_hr : E_FAIL);
-        }
-        fmv_trace("video reader opened for %s (%dx%d RGB32)",
-                  movie_dir, state->width, state->height);
+    if (state->expected_video_frames &&
+        state->video_duration_100ns > state->video_first_sample_pts_100ns) {
+        if (frame >= state->expected_video_frames)
+            return fail("requested frame ordinal is outside the prepared MP4 frame count",
+                        E_INVALIDARG);
+        /* Index FPS is guest presentation cadence, not MP4 decode cadence.
+         * Each MDEC ordinal maps to one MP4 frame; use the MP4 source timeline. */
+        const uint64_t first_pts =
+            static_cast<uint64_t>(state->video_first_sample_pts_100ns);
+        const uint64_t source_span = static_cast<uint64_t>(
+            state->video_duration_100ns - state->video_first_sample_pts_100ns);
+        const uint64_t frame_count = state->expected_video_frames;
+        const uint64_t quotient = source_span / frame_count;
+        const uint64_t remainder = source_span % frame_count;
+        const uint64_t offset =
+            static_cast<uint64_t>(frame) * quotient +
+            (static_cast<uint64_t>(frame) * remainder) / frame_count;
+        if (first_pts > std::numeric_limits<uint64_t>::max() - offset)
+            return fail("source-frame presentation timestamp overflow", E_INVALIDARG);
+        target64 = first_pts + offset;
+        source_ordinal_mapping = true;
+    } else {
+        /* Retain the generic-index path if source duration/frame count is
+         * unavailable. Built-in indexless STELLA always uses source ordinals. */
+        const uint64_t frame_ticks = static_cast<uint64_t>(frame) * 10000000ull;
+        if (frame_ticks > std::numeric_limits<uint64_t>::max() / fps_den)
+            return fail("target presentation timestamp overflow", E_INVALIDARG);
+        target64 = (frame_ticks * fps_den) / fps_num;
     }
-
-    const uint64_t target64 =
-        (static_cast<uint64_t>(frame) * 10000000ull * fps_den) / fps_num;
     if (target64 > static_cast<uint64_t>(std::numeric_limits<LONGLONG>::max()))
         return fail("target presentation timestamp overflow", E_INVALIDARG);
-
-    /* Decode the normal look-ahead ring sequentially. Seeking for every frame
-     * would make the Source Reader repeatedly decode the same H.264 GOP.
-     * Reposition only when the worker requests an older frame or a large jump. */
-    constexpr LONGLONG kMaxSequentialGap100ns = 2ll * 10000000ll;
     const LONGLONG target_pts = static_cast<LONGLONG>(target64);
-    const bool need_seek = !state->video_pts_valid ||
-        target_pts <= state->last_video_pts_100ns ||
-        target_pts - state->last_video_pts_100ns > kMaxSequentialGap100ns;
+
+    ComApartment com;
+    if (!com.ok()) return fail("COM MTA initialization failed", E_FAIL);
+
+    const bool opened_fresh = state->video_reader == nullptr;
+    if (opened_fresh) {
+        const HRESULT open_hr = open_video_reader(*state);
+        if (FAILED(open_hr))
+            return fail("opening MP4 or selecting H.264 RGB32 stream", open_hr);
+        fmv_trace("video reader opened for %s (%dx%d RGB32) first_sample_pts=%lld "
+                  "source_duration=%lld source_frames=%u",
+                  movie_dir, state->width, state->height,
+                  static_cast<long long>(state->video_first_sample_pts_100ns),
+                  static_cast<long long>(state->video_duration_100ns),
+                  state->expected_video_frames);
+    }
+
+    /* Decode look-ahead sequentially. For a backwards request or a large jump,
+     * flush queued samples before repositioning the synchronous Source Reader. */
+    constexpr LONGLONG kMaxSequentialGap100ns = 2ll * 10000000ll;
+    const bool need_seek = !opened_fresh &&
+        (!state->video_pts_valid ||
+         target_pts <= state->last_video_pts_100ns ||
+         target_pts - state->last_video_pts_100ns > kMaxSequentialGap100ns);
     HRESULT hr = S_OK;
     if (need_seek) {
-        PROPVARIANT position;
-        PropVariantInit(&position);
-        position.vt = VT_I8;
-        position.hVal.QuadPart = target_pts;
-        hr = state->video_reader->SetCurrentPosition(GUID_NULL, position);
-        PropVariantClear(&position);
+        hr = state->video_reader->Flush(MF_SOURCE_READER_FIRST_VIDEO_STREAM);
+        if (SUCCEEDED(hr)) {
+            PROPVARIANT position;
+            PropVariantInit(&position);
+            position.vt = VT_I8;
+            position.hVal.QuadPart = target_pts;
+            hr = state->video_reader->SetCurrentPosition(GUID_NULL, position);
+            PropVariantClear(&position);
+        }
         if (FAILED(hr)) {
             state->video_pts_valid = false;
-            return fail("seeking MP4 to requested presentation timestamp", hr);
+            return fail("flushing or seeking MP4 to requested presentation timestamp", hr);
         }
         state->video_pts_valid = false;
     }
 
+    LONGLONG frame_step = state->video_frame_step_100ns;
+    if (frame_step <= 0)
+        frame_step = static_cast<LONGLONG>(
+            (10000000ull * static_cast<uint64_t>(fps_den)) / fps_num);
+    if (frame_step <= 0) frame_step = 666667ll;
+    const LONGLONG max_sample_lateness =
+        std::max<LONGLONG>(2ll * frame_step, 1000000ll);
+
     IMFSample *selected = nullptr;
+    bool seek_overshoot = false;
     for (uint32_t attempt = 0; attempt < 4096u; ++attempt) {
         DWORD actual_stream = 0, flags = 0;
         LONGLONG sample_time = 0;
@@ -821,6 +939,12 @@ int mf_decode_video_frame(const char *movie_dir, uint32_t frame,
             break;
         }
         if (sample && sample_time >= target_pts) {
+            if (sample_time - target_pts > max_sample_lateness) {
+                sample->Release();
+                state->video_pts_valid = false;
+                seek_overshoot = true;
+                break;
+            }
             selected = sample;
             state->last_video_pts_100ns = sample_time;
             state->video_pts_valid = true;
@@ -832,8 +956,50 @@ int mf_decode_video_frame(const char *movie_dir, uint32_t frame,
             break;
         }
     }
+
+    bool sequential_recovery = false;
+    if (!selected && seek_overshoot) {
+        /* Do not accept a seek result many seconds after the requested frame.
+         * Reopen at the start and walk sequentially to the requested timestamp. */
+        hr = open_video_reader(*state);
+        if (FAILED(hr))
+            return fail("reopening MP4 after an inaccurate seek", hr);
+        sequential_recovery = true;
+        for (uint32_t attempt = 0; attempt < 4096u; ++attempt) {
+            DWORD actual_stream = 0, flags = 0;
+            LONGLONG sample_time = 0;
+            IMFSample *sample = nullptr;
+            hr = state->video_reader->ReadSample(MF_SOURCE_READER_FIRST_VIDEO_STREAM, 0,
+                &actual_stream, &flags, &sample_time, &sample);
+            if (FAILED(hr)) {
+                if (sample) sample->Release();
+                state->video_pts_valid = false;
+                break;
+            }
+            if (sample && sample_time >= target_pts) {
+                if (sample_time - target_pts <= max_sample_lateness) {
+                    selected = sample;
+                    state->last_video_pts_100ns = sample_time;
+                    state->video_pts_valid = true;
+                    break;
+                }
+                sample->Release();
+                state->video_pts_valid = false;
+                break;
+            }
+            if (sample) sample->Release();
+            if (flags & MF_SOURCE_READERF_ENDOFSTREAM) {
+                state->video_pts_valid = false;
+                break;
+            }
+        }
+        fmv_trace("video seek recovery request=%u frame=%u target_pts=%lld recovered=%u",
+                  request_ordinal, frame, static_cast<long long>(target_pts),
+                  selected ? 1u : 0u);
+    }
+
     if (!selected)
-        return fail("no decoded sample reached the requested timestamp before end-of-stream/read limit",
+        return fail("no decoded sample close to the requested timestamp before end-of-stream/read limit",
                     FAILED(hr) ? hr : MF_E_END_OF_STREAM);
 
     IMFMediaBuffer *buffer = nullptr;
@@ -888,12 +1054,13 @@ int mf_decode_video_frame(const char *movie_dir, uint32_t frame,
     const uint32_t success_ordinal = ++state->video_success_count;
     if (success_ordinal <= 128u) {
         fmv_trace("video frame decoded request=%u success=%u frame=%u size=%dx%d "
-                  "target_pts=%lld sample_pts=%lld delta_pts=%lld seek=%u",
+                  "target_pts=%lld sample_pts=%lld delta_pts=%lld seek=%u recovery=%u mapping=%s",
                   request_ordinal, success_ordinal, frame, state->width, state->height,
                   static_cast<long long>(target_pts),
                   static_cast<long long>(state->last_video_pts_100ns),
                   static_cast<long long>(state->last_video_pts_100ns - target_pts),
-                  need_seek ? 1u : 0u);
+                  need_seek ? 1u : 0u, sequential_recovery ? 1u : 0u,
+                  source_ordinal_mapping ? "source-ordinal" : "guest-rate-fallback");
     }
     return 1;
 }

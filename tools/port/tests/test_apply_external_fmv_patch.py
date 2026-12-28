@@ -107,13 +107,32 @@ class ExternalFmvPatchTests(unittest.TestCase):
         self.assertIn("stella.fps_num == 15u && stella.fps_den == 2u", capture_test)
         self.assertNotIn("header->fps_den = 1u;", gpu)
 
-    def test_external_fmv_trace_reports_mp4_duration_and_eof_target(self):
+    def test_external_fmv_trace_reports_source_and_guest_timing(self):
         provider = (ROOT / "runtime/external_fmv_media_foundation.cpp").read_text(encoding="utf-8")
         self.assertIn("GetPresentationAttribute(", provider)
         self.assertIn("MF_SOURCE_READER_MEDIASOURCE, MF_PD_DURATION", provider)
-        self.assertIn("video timing pack=%s frames=%u guest_fps=", provider)
-        self.assertIn("expected_ms=%llu mp4_duration_ms=%llu", provider)
+        self.assertIn("guest_display_ms=%llu mp4_duration_ms=%llu", provider)
+        self.assertIn("mp4_first_sample_ms=%llu", provider)
         self.assertIn("target_ms=%llu mp4_duration_ms=%llu last_sample_ms=%llu", provider)
+        self.assertIn("source_duration_ms=%llu expected_duration_ms=%llu", provider)
+
+    def test_stella_mp4_pts_use_source_frame_ordinals_not_guest_fps(self):
+        provider = (ROOT / "runtime/external_fmv_media_foundation.cpp").read_text(encoding="utf-8")
+        self.assertIn("state->expected_video_frames = index->frames;", provider)
+        self.assertIn("state->video_first_sample_pts_100ns", provider)
+        self.assertIn("source_span / frame_count", provider)
+        self.assertIn("mapping=%s", provider)
+        self.assertIn("max_sample_lateness", provider)
+        self.assertIn("sample_time - target_pts > max_sample_lateness", provider)
+        self.assertIn("Flush(MF_SOURCE_READER_FIRST_VIDEO_STREAM)", provider)
+        self.assertIn("video seek recovery", provider)
+
+    def test_short_aac_is_rejected_before_full_decode(self):
+        provider = (ROOT / "runtime/external_fmv_media_foundation.cpp").read_text(encoding="utf-8")
+        self.assertIn('record_failure("short-presentation-duration", MF_E_END_OF_STREAM)', provider)
+        preflight = provider.index('record_failure("short-presentation-duration"')
+        decode_loop = provider.index("for (; read_iterations < 100000u;")
+        self.assertLess(preflight, decode_loop)
 
     def test_patch_paths_and_subsets_accept_windows_crlf(self):
         patch = ROOT / "patches/upstream/psxrecomp-external-fmv.patch"
