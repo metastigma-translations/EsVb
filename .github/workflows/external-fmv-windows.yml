@@ -4,6 +4,7 @@ on:
     paths:
       - CMakeLists.txt
       - cmake/ApplyExternalFMVPatch.cmake
+      - cmake/ApplyInGameControllerDetectPatch.cmake
       - cmake/ApplyExternalFMVVulkanPatch.cmake
       - patches/upstream/psxrecomp-external-fmv.patch
       - patches/upstream/psxrecomp-external-fmv-vulkan.patch
@@ -18,6 +19,7 @@ on:
     paths:
       - CMakeLists.txt
       - cmake/ApplyExternalFMVPatch.cmake
+      - cmake/ApplyInGameControllerDetectPatch.cmake
       - cmake/ApplyExternalFMVVulkanPatch.cmake
       - patches/upstream/psxrecomp-external-fmv.patch
       - patches/upstream/psxrecomp-external-fmv-vulkan.patch
@@ -59,6 +61,9 @@ jobs:
           python tools/port/apply_external_fmv_patch.py --framework psxrecomp
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           cmake -DPSXRECOMP_ROOT="$env:GITHUB_WORKSPACE/psxrecomp" -P cmake/ApplyControllerInputPatch.cmake
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          cmake -DPSXRECOMP_ROOT="$env:GITHUB_WORKSPACE/psxrecomp" -P cmake/ApplyInGameControllerDetectPatch.cmake
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           python tools/port/apply_external_fmv_vulkan_patch.py --framework psxrecomp
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }

@@ -24,6 +24,7 @@ set(PSX_NETPLAY OFF CACHE BOOL "Netplay is not part of this single-player port" 
 include("${CMAKE_CURRENT_SOURCE_DIR}/cmake/ApplyOverlayValidationPatch.cmake")
 include("${CMAKE_CURRENT_SOURCE_DIR}/cmake/ApplyExternalFMVPatch.cmake")
 include("${CMAKE_CURRENT_SOURCE_DIR}/cmake/ApplyControllerInputPatch.cmake")
+include("${CMAKE_CURRENT_SOURCE_DIR}/cmake/ApplyInGameControllerDetectPatch.cmake")
 # The Vulkan FMV layer is last because it extends the already layered main.cpp
 # while adding the same external movie lookup to Vulkan's 24-bit presenter.
 include("${CMAKE_CURRENT_SOURCE_DIR}/cmake/ApplyExternalFMVVulkanPatch.cmake")
