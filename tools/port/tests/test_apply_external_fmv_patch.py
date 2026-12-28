@@ -286,8 +286,29 @@ class ExternalFmvPatchTests(unittest.TestCase):
         self.assertNotIn("runtime/src/cosim_state.c", MODULE.patch_paths(patch))
         self.assertNotIn("runtime/tests/test_raw_ram_writers.py", patch)
 
-    def test_external_video_trace_reports_bounded_mp4_frame_progress(self):
-        provider = (ROOT / "runtime/external_fmv_media_foundation.cpp").read_text(encoding="utf-8")
+    def test_external_fmv_ring_buffer_expansion_is_isolated_and_idempotent(self):
+        with tempfile.TemporaryDirectory() as temporary:
+            framework = Path(temporary)
+            source = framework / "runtime" / "src" / "gpu_fmv_hd.c"
+            source.parent.mkdir(parents=True)
+            original = (
+                b"#define FMV_MAX_MOVIES   16\r\n"
+                b"#define FMV_RING         32\r\n"
+                b"#define FMV_WORKERS      6\r\n"
+                b"#define FMV_DECODE_MAX   (256u * 1024u * 1024u)\r\n"
+            )
+            source.write_bytes(original)
+            self.assertTrue(MODULE.ensure_external_fmv_ring_buffer(framework))
+            expected = original.replace(b"#define FMV_RING         32", b"#define FMV_RING         64")
+            self.assertEqual(source.read_bytes(), expected)
+            self.assertFalse(MODULE.ensure_external_fmv_ring_buffer(framework))
+            self.assertEqual(source.read_bytes(), expected)
+
+            source.write_bytes(expected.replace(b"#define FMV_RING         64", b"#define FMV_RING         48"))
+            with self.assertRaisesRegex(RuntimeError, "Unexpected FMV ring definition"):
+                MODULE.ensure_external_fmv_ring_buffer(framework)
+
+    def test_external_video_trace_reports_bounded_mp4_frame_progress(self):        provider = (ROOT / "runtime/external_fmv_media_foundation.cpp").read_text(encoding="utf-8")
         self.assertIn("call_number <= (capture_enabled ? 128u : 4u)", provider)
         self.assertIn("uint32_t video_request_count = 0;", provider)
         self.assertIn("uint32_t video_success_count = 0;", provider)

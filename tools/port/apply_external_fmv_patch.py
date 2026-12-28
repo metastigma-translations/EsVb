@@ -1125,6 +1125,29 @@ def upgrade_previous_external_fmv_patch(
     return True
 
 
+def ensure_external_fmv_ring_buffer(framework: Path) -> bool:
+    """Expand only the pinned FMV decoded-frame ring from 32 to 64 slots."""
+    source = framework / "runtime" / "src" / "gpu_fmv_hd.c"
+    if not source.is_file():
+        raise RuntimeError("FMV GPU source is missing; cannot configure the frame ring.")
+    data = source.read_bytes()
+    old = b"#define FMV_RING         32"
+    new = b"#define FMV_RING         64"
+    lines = data.splitlines(keepends=True)
+    old_hits = [i for i, line in enumerate(lines) if line.rstrip(b"\r\n") == old]
+    new_hits = [i for i, line in enumerate(lines) if line.rstrip(b"\r\n") == new]
+    if len(new_hits) == 1 and not old_hits:
+        return False
+    if len(old_hits) != 1 or new_hits:
+        raise RuntimeError(
+            "Unexpected FMV ring definition; refusing to overwrite the runtime source."
+        )
+    line = lines[old_hits[0]]
+    ending = b"\r\n" if line.endswith(b"\r\n") else b"\n" if line.endswith(b"\n") else b""
+    lines[old_hits[0]] = new + ending
+    source.write_bytes(b"".join(lines))
+    return True
+
 def apply_patch(framework: Path, patch_file: Path) -> str:
     framework = framework.resolve()
     patch_file = patch_file.resolve()
@@ -1154,6 +1177,7 @@ def apply_patch(framework: Path, patch_file: Path) -> str:
     print("[EsVb external FMV] checking whether the complete current layer is already applied", flush=True)
     reverse = _git_apply_patch(framework, patch_text, reverse=True, check=True)
     if reverse.returncode == 0:
+        ensure_external_fmv_ring_buffer(framework)
         ensure_cosim_fmv_provenance_hook(framework)
         ensure_xa_external_test_target(framework)
         run_git(framework, "diff", "--check")
@@ -1165,6 +1189,7 @@ def apply_patch(framework: Path, patch_file: Path) -> str:
     # diagnostics plus FMV capture entry points are present.
     print("[EsVb external FMV] checking the FMV + Controller layered state", flush=True)
     if _fmv_patch_is_applied_with_controller(framework, patch_text):
+        ensure_external_fmv_ring_buffer(framework)
         ensure_cosim_fmv_provenance_hook(framework)
         ensure_xa_external_test_target(framework)
         run_git(framework, "diff", "--check")
@@ -1172,6 +1197,7 @@ def apply_patch(framework: Path, patch_file: Path) -> str:
 
     print("[EsVb external FMV] checking the indexless FMV state", flush=True)
     if _fmv_patch_is_applied_without_controller(framework, patch_text):
+        ensure_external_fmv_ring_buffer(framework)
         ensure_cosim_fmv_provenance_hook(framework)
         ensure_xa_external_test_target(framework)
         run_git(framework, "diff", "--check")
@@ -1182,6 +1208,7 @@ def apply_patch(framework: Path, patch_file: Path) -> str:
     if upgrade_previous_external_fmv_patch(
         framework, patch_bytes, diagnostics=migration_diagnostics
     ):
+        ensure_external_fmv_ring_buffer(framework)
         ensure_cosim_fmv_provenance_hook(framework)
         ensure_xa_external_test_target(framework)
         run_git(framework, "diff", "--check")
@@ -1236,6 +1263,7 @@ def apply_patch(framework: Path, patch_file: Path) -> str:
     if verified.returncode:
         detail = (verified.stderr or verified.stdout).decode("utf-8", errors="replace").strip()
         raise RuntimeError(f"post-apply reverse-check failed ({verified.returncode}): {detail}")
+    ensure_external_fmv_ring_buffer(framework)
     ensure_cosim_fmv_provenance_hook(framework)
     ensure_xa_external_test_target(framework)
     run_git(framework, "diff", "--check")
