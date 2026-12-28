@@ -92,6 +92,9 @@ jobs:
           grep -Fq 'PSX_MENU_ACTION_DETECT_CONTROLLER' "$framework/runtime/include/psx_runtime_menu.h"
           grep -Fq 'runtime_controller_detect_event' "$framework/runtime/src/main.cpp"
           grep -Fq 'settings.p_device[0] = guid' "$framework/runtime/src/main.cpp"
+          request_line=$(grep -n 'g_runtime_controller_detect_pending{0}' "$framework/runtime/src/main.cpp" | cut -d: -f1)
+          handler_line=$(grep -n 'static bool runtime_controller_detect_event(const SDL_Event& ev) {' "$framework/runtime/src/main.cpp" | cut -d: -f1)
+          test -n "$request_line" && test -n "$handler_line" && test "$request_line" -lt "$handler_line"
           git -C "$framework" diff --check
 
   powershell-syntax:

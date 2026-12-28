@@ -64,6 +64,8 @@ jobs:
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           cmake -DPSXRECOMP_ROOT="$env:GITHUB_WORKSPACE/psxrecomp" -P cmake/ApplyInGameControllerDetectPatch.cmake
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          $main = Get-Content "psxrecomp/runtime/src/main.cpp" -Raw
+          if ($main.IndexOf("g_runtime_controller_detect_pending{0}") -ge $main.IndexOf("static bool runtime_controller_detect_event(const SDL_Event& ev) {")) { throw "Controller detector declaration order is invalid" }
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           python tools/port/apply_external_fmv_vulkan_patch.py --framework psxrecomp
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }

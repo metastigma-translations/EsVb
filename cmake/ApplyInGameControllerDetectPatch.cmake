@@ -159,6 +159,11 @@ static int runtime_menu_window_width(void) {
 ]=] "runtime menu setting enabled")
 
     _patch_once(_main [=[static bool drain_host_events() {
+]=] [=[static bool runtime_controller_detect_event(const SDL_Event& ev);
+static bool drain_host_events() {
+]=] "main host-event forward declaration")
+
+    _patch_once(_main [=[static int runtime_menu_setting_set(void*, int setting, int value) {
 ]=] [=[static bool runtime_controller_detect_event(const SDL_Event& ev) {
     if (!g_runtime_controller_detect_pending.load()) return false;
     if (!psx_runtime_menu_is_open()) {
@@ -279,8 +284,9 @@ static int runtime_menu_window_width(void) {
     return true;
 }
 
-static bool drain_host_events() {
-]=] "main host-event loop")
+
+static int runtime_menu_setting_set(void*, int setting, int value) {
+]=] "controller detection implementation after runtime declarations")
 
     _patch_once(_main [=[        /* In-game overlay provider sees events first (host_overlay.h P3). */
         if (psx_host_input_sink_dispatch(&ev)) continue;]=] [=[        if (runtime_controller_detect_event(ev)) continue;

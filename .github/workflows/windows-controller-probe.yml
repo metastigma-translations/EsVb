@@ -38,6 +38,9 @@ jobs:
           if ($header -notmatch 'PSX_MENU_ACTION_DETECT_CONTROLLER') { throw "Controller detection action ABI missing" }
           if ($main -notmatch 'runtime_controller_detect_event') { throw "In-game SDL event detector missing" }
           if ($main -notmatch 'settings.p_device\[0\] = guid') { throw "Detected GUID persistence missing" }
+          $requestLine = $main.IndexOf("g_runtime_controller_detect_pending{0}")
+          $handlerLine = $main.IndexOf("static bool runtime_controller_detect_event(const SDL_Event& ev) {")
+          if ($requestLine -lt 0 -or $handlerLine -le $requestLine) { throw "Controller detector is declared before its runtime state" }
           $source = Get-Content "psxrecomp/runtime/src/main.cpp" -Raw
           if ($source -notmatch 'SDL_JOYSTICK_HIDAPI_FLYDIGI", "0"') { throw "Flydigi XInput override missing" }
           if ($source -notmatch 'gamepad_candidates') { throw "SDL device diagnostics missing" }
