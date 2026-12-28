@@ -136,6 +136,13 @@ Provide high-definition character portraits without reducing them to static one-
 - Missing or invalid HD data falls back to the original portrait without affecting dialogue progression.
 - Character/dialogue mapping remains correct through scene transitions and save/load.
 
+**Current evidence checkpoint (2026-12-28)**
+
+- The contextual string scan adds a VB43_PACKETS / [Preview43] / atlas lead near VB_PORTRAITS, and a candidate cast/%02d.png path near the [Faces43] original-portrait counter.
+- [Cast27] exposes cast-slot/cel/action/phase/talk/walk/sequence/tick/position fields. [Act28] separately exposes lane/key/glyph/choice plus blink and lip, near the Bastion expression/face labels.
+- Treat these as separate telemetry candidates until PE xrefs show which functions own them. The generic texture decoder rejects animated WebP, but its connection to the portrait loader is not established.
+- The active P0 16:9 priority is unchanged; this remains a separate P2b research track. See [FACE_ANIMATION_PIPELINE_RESEARCH_2026-12-28.md](FACE_ANIMATION_PIPELINE_RESEARCH_2026-12-28.md).
+
 ### P3 — External MP4 cutscenes (bounded vertical slice; no longer blocks P0–P2)
 
 **Current diagnosis**
