@@ -1,3 +1,14 @@
+# Active handoff — 2026-12-28: restore original 32-slot external-FMV queue
+
+Current branch: `feature/external-fmv-mp4`.
+
+- Correction to the previous rollback commit `ce8920c`: 64 is **not** the original capacity. Pinned PSXRecomp starts at `FMV_RING=32`; commit `0013ede1` raised it to 64 and `aa1091b5` raised it again to 128.
+- The correct rollback target is 32. The build helper now downgrades both 64-slot and 128-slot patched submodules to 32, leaves a pristine 32-slot source untouched, preserves line endings, and refuses unknown values.
+- The prefetch loop requests `FMV_RING - 4`, so this restores the original 28-frame lookahead. The separate STELLA 15 fps timeline correction is retained.
+- CI and product validation remain separate gates; no claim that real cutscene playback is fixed until the full Windows build and in-game result are verified.
+
+---
+
 # Active handoff — 2026-12-28: STELLA external MP4 timeline corrected to 15 fps
 
 Current branch: `feature/external-fmv-mp4`.

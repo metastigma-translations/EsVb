@@ -1126,16 +1126,16 @@ def upgrade_previous_external_fmv_patch(
 
 
 def ensure_external_fmv_ring_buffer(framework: Path) -> bool:
-    """Keep the pinned FMV decoded-frame ring at 64 slots."""
+    """Restore the pinned FMV decoded-frame ring to its original 32 slots."""
     source = framework / "runtime" / "src" / "gpu_fmv_hd.c"
     if not source.is_file():
         raise RuntimeError("FMV GPU source is missing; cannot configure the frame ring.")
     data = source.read_bytes()
     previous = {
-        b"#define FMV_RING         32",
+        b"#define FMV_RING         64",
         b"#define FMV_RING         128",
     }
-    target = b"#define FMV_RING         64"
+    target = b"#define FMV_RING         32"
     lines = data.splitlines(keepends=True)
     previous_hits = [
         i for i, line in enumerate(lines) if line.rstrip(b"\r\n") in previous

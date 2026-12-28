@@ -296,8 +296,8 @@ class ExternalFmvPatchTests(unittest.TestCase):
         self.assertNotIn("runtime/src/cosim_state.c", MODULE.patch_paths(patch))
         self.assertNotIn("runtime/tests/test_raw_ram_writers.py", patch)
 
-    def test_external_fmv_ring_buffer_is_capped_at_64_and_idempotent(self):
-        for previous_slots in (32, 128):
+    def test_external_fmv_ring_buffer_restores_stock_32_and_is_idempotent(self):
+        for previous_slots in (64, 128):
             with self.subTest(previous_slots=previous_slots):
                 with tempfile.TemporaryDirectory() as temporary:
                     framework = Path(temporary)
@@ -314,7 +314,7 @@ class ExternalFmvPatchTests(unittest.TestCase):
                     self.assertTrue(MODULE.ensure_external_fmv_ring_buffer(framework))
                     expected = original.replace(
                         f"#define FMV_RING         {previous_slots}".encode("ascii"),
-                        b"#define FMV_RING         64",
+                        b"#define FMV_RING         32",
                     )
                     self.assertEqual(source.read_bytes(), expected)
                     self.assertIn(b"#define FMV_WORKERS      6\r\n", expected)
@@ -322,14 +322,27 @@ class ExternalFmvPatchTests(unittest.TestCase):
                     self.assertEqual(source.read_bytes(), expected)
 
                     source.write_bytes(expected.replace(
-                        b"#define FMV_RING         64",
+                        b"#define FMV_RING         32",
                         b"#define FMV_RING         96",
                     ))
                     with self.assertRaisesRegex(RuntimeError, "Unexpected FMV ring definition"):
                         MODULE.ensure_external_fmv_ring_buffer(framework)
 
-        ring_bytes = 64 * 720 * 540 * 4
-        self.assertEqual(ring_bytes, 99_532_800)
+        with tempfile.TemporaryDirectory() as temporary:
+            framework = Path(temporary)
+            source = framework / "runtime" / "src" / "gpu_fmv_hd.c"
+            source.parent.mkdir(parents=True)
+            original = (
+                b"#define FMV_MAX_MOVIES   16\r\n"
+                b"#define FMV_RING         32\r\n"
+                b"#define FMV_WORKERS      6\r\n"
+            )
+            source.write_bytes(original)
+            self.assertFalse(MODULE.ensure_external_fmv_ring_buffer(framework))
+            self.assertEqual(source.read_bytes(), original)
+
+        ring_bytes = 32 * 720 * 540 * 4
+        self.assertEqual(ring_bytes, 49_766_400)
         self.assertLess(ring_bytes, 256 * 1024 * 1024)
     def test_external_video_trace_reports_bounded_mp4_frame_progress(self):
         provider = (ROOT / "runtime/external_fmv_media_foundation.cpp").read_text(encoding="utf-8")

@@ -1,3 +1,13 @@
+## 2026-12-28: Correct FMV rollback target — restore original 32 slots
+
+Correction to the immediately preceding rollback note: the original pinned runtime uses `FMV_RING=32`. Commit `0013ede1` raised it to 64, and commit `aa1091b5` raised it again to 128. Therefore 64 is not the original baseline.
+
+The patch helper now restores both 64 and 128 to the original 32-slot definition, leaves an already-pristine 32-slot submodule untouched, preserves LF/CRLF and rejects unknown values. The `FMV_RING - 4` prefetch window returns to 28 frames. The independent STELLA 15 fps correction remains in place.
+
+A focused test and Windows CI are required before treating the source change as verified. A full EsVb rebuild and live FMV playback are still needed to verify the slideshow regression is actually gone.
+
+---
+
 ## 2026-12-28: STELLA MP4 guest timeline corrected from 15/2 to 15/1
 
 The earlier 15/2 header used 75 sectors/s (single speed). The STELLA playback timeline is 2x CD speed: 150 sectors/s. With ten physical sectors per MDEC frame, the correct guest cadence is 15 fps. The built-in header now uses `fps_num=15, fps_den=1`; Media Foundation therefore targets one source-frame interval every 66.667 ms instead of 133.333 ms. This keeps the original MDEC frame ordinal and LBA mapping while correcting only the guest-time conversion.
