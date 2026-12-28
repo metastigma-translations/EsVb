@@ -46,6 +46,72 @@ Other relevant strings:
 
 These establish that the executable has distinct portrait/face identifiers, expression-related diagnostics, counters referring to original portraits, and dialogue-adjacent face diagnostics. They do not independently establish the full settings/UI flow or the exact mapping between portrait records and dialogue commands.
 
+## 2026-12-28 — expanded string-cluster context
+
+The user supplied the surrounding output from a Select-String scan with 12 lines of context on each side. The windows overlap, so repeated printed excerpts are not additional occurrences. The notes below deduplicate the visible strings and preserve the report's file offsets.
+
+### Cluster A — portrait/render packet and preview labels
+
+- 0x2EA6571: VB_PORTRAITS.
+- Nearby labels in the same reported string region: 0x2EA6915 VB43_PACKETS_ALL, 0x2EA6962 VB43_PACKETS, and 0x2EA6A39 [Preview43] mark %d not found: frame %u ... tone %u.
+- 0x2EA6D14: vb-unit: no atlas.
+
+This gives a concrete lead between portrait-related naming and a packet/preview/atlas vocabulary. Proximity in a strings report is not a code cross-reference; it does not yet prove that these labels are consumed by the same function or that the packet records contain portraits.
+
+### Cluster B — dialogue, face identifiers, and scene assets
+
+- 0x2F4D008 VB_PORTRAITS, 0x2F4D0AA VB_ANIME_FACES, and 0x2F4D0FD VB_FACE28_LOG occur in one reported neighborhood.
+- 0x2F4D10B is the literal Dialogue.
+- Nearby asset names include tactical_walk.png, tactical.png, empty-speech, and several assets/story26-*.png / assets/next43art/*.jpg paths.
+
+This is evidence that the string region contains both face-related identifiers and dialogue/scene asset names. It does not by itself establish which assets are portraits, which are backdrops, or how the dialogue renderer selects them.
+
+### Cluster C — face logging and cast-state telemetry
+
+- 0x2F5340F: VB_FACE_LOG.
+- The same reported neighborhood contains several assets/next43art/* paths and 0x2F53AAE [Cast27].
+
+The complete [Cast27] format is:
+
+    [Cast27] f=%u slot=%d id=%08x cel=%08x view=%d action=%d phase=%d mirror=%d talk=%d walk=%d seq=%d ticksLeft=%d slotPhase=%d x=%d y=%d
+
+The field names make this a strong candidate for per-frame/per-slot cast presentation telemetry: it exposes an identity, cel/view, action/phase, mirror, talk/walk, sequence/tick state, and coordinates. Exact field meanings, update cadence, and whether this state drives a portrait, a map/battle actor, or both remain open.
+
+### Cluster D — expression/face-state telemetry and cast image path
+
+- 0x2F57163: [Workshop] Bastion expression %u.
+- 0x2F57186: UTF-16LE VB_BASTION_FACE.
+- 0x2F5726C: [Act28] f=%u lane=%d key=%08x n=%d glyph=%d new=%d choice=%d blink=%u lip=%u.
+- Nearby strings: 0x2F5757A Eink/%02d.png and 0x2F57925 [Box43] picture letters %d faces %d asks.
+- Later, 0x2F876E4 [Faces43] %d original portraits from the disc, %d different is followed nearby by 0x2F87722 cast/%02d.png.
+
+The [Act28] fields explicitly include blink and lip, alongside lane/key/glyph/choice fields. The adjacent Bastion expression label makes an expression-related path a plausible interpretation, but only xrefs and runtime observations can establish ownership. The literal cast/%02d.png is a useful candidate path for cast imagery; its exact relation to the [Faces43] counter and the FaceXX.pack records is not yet proven. [Box43] is only a counter format at this stage; do not assume it is a portrait-selection UI.
+
+### Cluster E — image-decoder boundary
+
+- 0x30EFA54 VB_ANIME_FACES and 0x30EFB3C VB_PORTRAITS are followed by generic texture-image validation messages.
+- One nearby decoder diagnostic is 0x30F01A4 animated WebP texture images are unsupported.
+
+This confirms a generic image-decoding path rejects animated WebP. It does not yet prove that the portrait/face loader uses that decoder. Do not select animated WebP as the external portrait animation format until the actual loader and its accepted formats have been traced.
+
+### Updated working model — still provisional
+
+The contextual scan now suggests at least two observable state/reporting areas worth tracing separately:
+
+1. Cast/cel presentation state: [Cast27], with slot/identity/cel/action/phase/talk/walk/sequence/tick/position fields, in the same string neighborhood as VB_FACE_LOG and scene-asset paths.
+2. Expression/face activity: [Act28], with lane/key/glyph/choice plus blink and lip, near the Bastion expression/face labels.
+
+Portrait/resource presentation has a further lead in VB_PORTRAITS, VB_ANIME_FACES, VB43_PACKETS, preview/atlas labels, [Faces43], and the cast/%02d.png path. These areas may be connected, but the strings alone do not prove a single shared animation system, a shared record format, or a direct FaceXX.pack mapping.
+
+A nearby string %u model %d faces %u triangles %u at 0x2F4CF66 is explicitly model/triangle-oriented context; its word faces must not be conflated with character portraits without further evidence.
+
+## Next analysis update
+
+1. Read the PE section table from the local triage summary.json and convert each relevant file offset to its containing section and RVA. Keep file offsets, RVAs, and VAs distinct.
+2. Recover xrefs to VB_PORTRAITS, VB_ANIME_FACES, VB_FACE_LOG, VB_FACE28_LOG, [Cast27], [Act28], [Faces43], and the cast/%02d.png path. Group xrefs by containing function rather than by string proximity.
+3. Trace the value producers for Cast27's cel/action/phase/seq/ticksLeft and Act28's blink/lip; determine whether the update clocks and identity keys converge.
+4. Trace the file-open/resource-lookup path for cast/%02d.png and FaceXX.pack; establish whether these are independent assets or alternate stages of one lookup.
+5. Keep the current binary-format boundary: no claim that the six large Face00.pack intervals are frames, expressions, or tracks until their schema is decoded.
 ## Confirmed — small resource container
 
 The available `Face00.pack` has:
