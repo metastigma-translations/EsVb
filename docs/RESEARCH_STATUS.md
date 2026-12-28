@@ -7473,3 +7473,12 @@ Build a standalone Windows x64 diagnostic executable against the exact SDL 3.4.1
 - **Inferred implementation:** retain the existing FMVHD003/LBA/signature binding; add an in-process MP4 H.264 frame provider and AAC PCM provider. A separate playback window or external player is not the target.
 - **Open:** Media Foundation availability in the actual LLVM-MinGW toolchain, exact movie trigger/skip/stop callers, robust XA suppression activation, and audio cursor reconciliation after restoring a save/rewind timeline.
 - No original EXE/EPICA/XA, generated game C, or user MP4 assets were changed or added to Git.
+
+## 2026-12-28 — Portrait and facial-state pipeline: first binary evidence saved
+
+- Detailed neutral record: [FACE_ANIMATION_PIPELINE_RESEARCH_2026-12-28.md](FACE_ANIMATION_PIPELINE_RESEARCH_2026-12-28.md).
+- **Confirmed executable strings:** `VB_PORTRAITS` at file offsets `0x2EA6571`, `0x2F4D008`, `0x30EFB3C`; `VB_ANIME_FACES` at `0x2F4D0AA`, `0x30EFA54`; `VB_FACE28_LOG` at `0x2F4D0FD`; `VB_FACE_LOG` at `0x2F5340F`; UTF-16LE `VB_BASTION_FACE` at `0x2F57186`; `Dialogue` at `0x2F4D10B`.
+- **Confirmed telemetry formats:** `[Act28]` at `0x2F5726C` includes the named fields `blink` and `lip`; `[Cast27]` at `0x2F53AAE` includes `cel`, `action`, `phase`, `mirror`, `talk`, `walk`, `seq`, `ticksLeft`, and `slotPhase`. `[Faces43]` logs counts for original portraits and distinct variants; `[Workshop]` logs a Bastion expression value; `[Box43]` logs picture-letter/face/ask counts.
+- **Confirmed resource container:** `Face00.pack` size 6,092 bytes; SHA-256 `9f92c7e6bf4fe4165c124240911918eb0368bf613fe345b1adfe16616d97aae3`. Eight little-endian offsets `0x10, 0x50, 0x424, 0x834, 0xBEC, 0x1020, 0x13EC, 0x17CC` delimit seven intervals. The first is 64 bytes; the following six are 980/1040/952/1076/972/992 bytes and all begin `05 80 07 00`.
+- **Not confirmed:** semantic meaning of the first 64-byte interval; meaning of the common prefix; whether the six large intervals are frames, expressions, animation tracks, or other records; exact meanings of the diagnostic fields; runtime timing and dialogue mapping.
+- **Next:** map report file offsets through the PE section table to RVAs, recover cross-references and emitter functions for `[Act28]` / `[Cast27]`, then decode the resource schema. No executable or proprietary source archive was committed.

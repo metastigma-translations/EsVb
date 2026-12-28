@@ -6,7 +6,7 @@ The native Windows x64 port has already been launched successfully by the user. 
 
 The previous FMV-only focus has not produced a working external movie in EsVb and must no longer block the rest of the port. The immediate priority is a real, game-integrated **16:9 widescreen mode**: the HD texture replacement path already works in the user's setup, but its benefit is limited while the game remains 4:3. Next come wide-format HD resource validation and external high-poly model replacement. External MP4 playback remains required, but is resumed as a bounded one-movie vertical slice rather than an open-ended investigation that monopolizes development.
 
-The reference Remade 0.9.6 is reported by the user to play at least one externally replaced movie; the US-region game has six or more movie sequences. Keep that reference separate from the Japanese EsVb source: the current EsVb archive has three complete candidate A/V extents, whose game-facing event IDs still need proof.
+A separate comparison build is reported by the user to play at least one externally replaced movie. Its regional executable/media mapping is not interchangeable with this source build. Keep those observations separate: this archive has three complete candidate A/V extents, whose game-facing event IDs still need proof.
 
 Original game inputs and generated proprietary assets remain outside Git. Public documentation must continue using neutral technical names and must not identify the original commercial title, publisher, disc serial, or original media basename.
 
@@ -103,6 +103,39 @@ Add genuinely higher-detail external 3D models. Internal Resolution and PGXP are
 - Missing/invalid model assets fall back safely to original geometry.
 - The feature works in 4:3 and 16:9, with explicit backend coverage.
 
+### P2b — HD character portraits with facial animation
+
+**Goal**
+
+Provide high-definition character portraits without reducing them to static one-image replacements. The feature must preserve the visible facial animation and expression changes associated with dialogue.
+
+**Requirements**
+
+- Preserve the original character/portrait/dialogue mapping.
+- Provide an explicit **Original** / **HD** portrait-category switch. The original category remains available as a faithful fallback.
+- HD portraits must support the animation actually used by the source data, including any confirmed expression, blink, and lip-related updates.
+- Keep dialogue speaker selection, expression changes, animation timing, and scene transitions synchronized with the game's state.
+- A static portrait per character is not an acceptable final result.
+- Do not select a frame-strip, layered-part, skeletal, or other animation representation until the source record format and runtime update path are established.
+
+**Implementation sequence**
+
+1. Continue the bounded binary analysis recorded in [FACE_ANIMATION_PIPELINE_RESEARCH_2026-12-28.md](FACE_ANIMATION_PIPELINE_RESEARCH_2026-12-28.md): map executable string references to code, decode the small resource records, and identify the runtime update cadence.
+2. Recover the mapping from original portrait IDs and dialogue speaker/expression commands to the enhanced portrait records.
+3. Determine whether animation is represented as frame sequences, layers/parts, skeletal data, timed state records, or another structure. Base the decision on observed data and runtime code.
+4. Define an external HD portrait manifest/package with stable character IDs, original-resource mapping, animation state data, timing, and safe fallback behavior.
+5. Implement a single dialogue portrait as a vertical slice, including at least one real expression transition and the animation behavior confirmed by the source.
+6. Add the Original/HD category switch and verify it across dialogue entry/exit, speaker changes, repeated lines, save/load, and scene transitions.
+7. Expand to the remaining mapped characters only after the single-character vertical slice is stable.
+
+**Acceptance gates**
+
+- A real dialogue portrait displays HD artwork and animates; it is not a static replacement.
+- Expression, blink/lip updates (where present in the source), speaker changes, and timing stay synchronized with dialogue.
+- The Original/HD category switch reliably selects the corresponding portrait path.
+- Missing or invalid HD data falls back to the original portrait without affecting dialogue progression.
+- Character/dialogue mapping remains correct through scene transitions and save/load.
+
 ### P3 — External MP4 cutscenes (bounded vertical slice; no longer blocks P0–P2)
 
 **Current diagnosis**
@@ -110,7 +143,7 @@ Add genuinely higher-detail external 3D models. Internal Resolution and PGXP are
 - The previous FMV-only workstream did not produce a working external movie in EsVb. Do not describe the task as implemented or nearly complete.
 - The existing `gpu_fmv_hd` / `FMVHD003` path is a **frame-image replacement** mechanism: it loads numbered JPEG/PNG frames and matches them against native MDEC scanout using signatures, guest timeline and CD LBA. It does **not** by itself decode MP4/H.264 or provide a separate external AAC soundtrack.
 - Its guest-cycle/LBA identity and frame-presenter integration are useful foundations, but they are not the requested external MP4 player.
-- The user reports that Vanguard Bandits Remade 0.9.6 plays at least one external movie; the US-region game has six or more movie sequences. Do not assume the US movie count, event IDs, disc sectors or assets match the Japanese EsVb build.
+- A separate comparison build is reported to play at least one external movie, but that report does not prove that its event IDs, sector mapping, sequence count or assets match this build. Do not transfer those identifiers without direct evidence.
 - The EsVb source archive contains three complete candidate MDEC/XA A/V extents (1,380 / 1,380 / 584 frames at 304×208). They are not yet proven to be the game's three movie event IDs.
 
 **Implementation sequence — one working movie first**

@@ -1,3 +1,16 @@
+# Active technical checkpoint — 2026-12-28
+
+## Portrait and facial-state pipeline — evidence checkpoint
+
+- Neutral technical record: [FACE_ANIMATION_PIPELINE_RESEARCH_2026-12-28.md](FACE_ANIMATION_PIPELINE_RESEARCH_2026-12-28.md).
+- Static executable triage found distinct identifiers `VB_PORTRAITS` and `VB_ANIME_FACES`, plus `VB_FACE_LOG`, `VB_FACE28_LOG`, and a character-specific face label. The `[Act28]` format logs `blink` and `lip`; `[Cast27]` logs `cel`, `action`, `phase`, `talk`, `walk`, `seq`, and `ticksLeft`.
+- `Face00.pack` is 6,092 bytes (SHA-256 `9f92c7e6bf4fe4165c124240911918eb0368bf613fe345b1adfe16616d97aae3`). Its first 16 bytes are eight little-endian offsets delimiting one 64-byte interval and six larger intervals, each beginning `05 80 07 00`.
+- **Boundary:** log labels and binary layout are confirmed; field semantics, code xrefs, record schema, and animation timing are still open. Do not call the six intervals six frames or expressions.
+- This is a separate P2b research/feature track. The current P0 16:9 integration priority remains unchanged.
+- **Next executable action:** use the PE section table in the local triage report to map the file offsets to RVAs, then locate cross-references to the face/portrait strings and recover the functions that emit `[Act28]` and `[Cast27]`.
+
+---
+
 # Active technical checkpoint — 2026-12-25
 
 ## External cutscene runtime implementation
