@@ -73,13 +73,69 @@ driven by a controlled worker and publish bounded frames to the same selection
 path. MP4 PTS must be retained for diagnostics and mapped explicitly to source
 frame identity; host wall-clock time must not become the playback clock.
 
+## Implemented diagnostic instrumentation — 2026-12-28
+
+The diagnostic instrumentation is now implemented through
+`tools/port/apply_fmv_diagnostics_patch.py`. The EsVb root CMake build applies
+it through `cmake/ApplyFmvDiagnosticsPatch.cmake` before including the pinned
+runtime project. The patcher refuses a different PSXRecomp revision, refuses
+overlapping local changes to its two target files, and is idempotent.
+
+The runtime debug JSON now reports these cumulative counters:
+
+- `exact_ready`: the requested external slot was ready;
+- `previous_reuses`: the requested slot was not ready and an older decoded
+  slot was selected;
+- `native_underflows`: no usable external slot was available, so the caller
+  must keep the native MDEC image;
+- `decode_failures`: a worker could not read/decode an external frame;
+- `request_drops`: a new worker request could not claim a ring slot;
+- `copy_failures`: the presenter could not allocate its held-frame copy.
+
+It also reports the current slot counts (`queue_requested`,
+`queue_decoding`, `queue_ready`, `queue_failed`) and `target_frame`.
+The original `misses` statistic remains the native signature/LBA recognition
+miss counter; it must not be interpreted as a complete external-frame
+underflow count.
+
+### Verification
+
+GitHub Actions workflow
+[`EsVb external FMV queue diagnostics`](https://github.com/metastigma-translations/EsVb/actions/runs/52223812420)
+completed successfully on 2026-12-28:
+
+- exact recursive submodules checked out; pinned PSXRecomp revision verified;
+- patcher passed Python syntax validation, applied successfully, and passed
+  its second idempotence run;
+- `git diff --check` passed;
+- standalone pinned runtime CMake configure succeeded;
+- `gpu_fmv_hd_test` compiled and linked;
+- CTest: `1/1` passed, `100% tests passed`, total test time 0.09 seconds.
+
+The FMV regression now asserts exact-slot readiness, a failed requested frame
+falling back to the previous decoded image, and a failed first frame causing a
+counted native underflow with a failed queue slot. Existing malformed-index,
+worker lifecycle, guest-clock, seek/LBA mapping, state-load and rollback tests
+remain in the same test executable.
+
+### Remaining limits
+
+- **Not implemented:** the FFmpeg MP4/H.264 + AAC backend. The currently
+  compiled worker still reads numbered JPEG/PNG frames.
+- **Not yet runtime-measured:** real-game underflow rates with the user's MP4
+  clip, and a same-asset Media Foundation versus FFmpeg comparison.
+- `request_drops` and `copy_failures` are exposed in telemetry but are not
+  specifically forced by this regression test.
+- No FPS, ring depth, worker count, guest-clock mapping, or MDEC presenter
+  policy was changed by this patch.
+- This FMV work remains separate from the roadmap's active P0 widescreen task.
+
 ## Status
 
-- **Confirmed:** the pinned image worker, slot states, LBA/signature recognition,
-  fallback-to-previous-frame behaviour, and uncounted native fallback on an
-  empty/not-ready external slot.
-- **Not implemented:** the additional diagnostic counters and FFmpeg backend.
-- **Next FMV action:** instrument and test the fallback categories first. Do
-  not claim that a decoder replacement fixes the stutter until the underflow
-  counters show the change.
-- This FMV work remains separate from the roadmap's active P0 widescreen task.
+- **Confirmed:** recognition misses and queue underflows are now instrumented
+  as separate categories and the focused runtime regression passes.
+- **Next FMV action:** collect these counters during the actual problematic
+  EsVb movie and classify whether it is decode failure, queue starvation,
+  request saturation, or signature/LBA recognition loss. Only then add FFmpeg
+  as a second backend behind the same guest-timeline presenter and compare it
+  against the current image worker.
