@@ -1190,12 +1190,18 @@ def ensure_external_fmv_ring_buffer(framework: Path) -> bool:
     def replace_unique(
         current: bytes, old: bytes, new: bytes, label: str
     ) -> tuple[bytes, bool]:
-        old_count = current.count(old)
         new_count = current.count(new)
+        if new_count == 1:
+            remainder = current.replace(new, b"", 1)
+            if old not in remainder:
+                return current, False
+            raise RuntimeError(
+                "Unexpected FMV worker queue " + label
+                + "; both transformed and legacy source anchors are present."
+            )
+        old_count = current.count(old)
         if old_count == 1 and new_count == 0:
             return current.replace(old, new, 1), True
-        if old_count == 0 and new_count == 1:
-            return current, False
         raise RuntimeError(
             "Unexpected FMV worker queue " + label
             + "; refusing to rewrite the runtime source."

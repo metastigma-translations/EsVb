@@ -7,7 +7,7 @@ The latest user trace, fmv_runtime_trace(2).log, changes the earlier diagnosis:
 - MDEC source provenance is rejected on the first startup packet, then is valid from the second DMA call onward. Later calls preserve a progressive LBA/serial sequence.
 - The provider successfully decodes the first 128 requests in source-ordinal order (frames 0–127).
 - The trace then records repeated seek-recovery operations. The visible recovery-target sequence is non-monotonic: request 498 targets frame 1071, request 500 targets frame 669, then requests 501–503 target frames 1127, 1126 and 1218.
-- Request 504 fails on frame 1275 at 85,079 ms. The last sample observed by the provider is 81,333 ms, while the logged MP4 presentation duration is 92,063 ms. That duration comes from the Media Foundation media-source presentation attribute; it does not prove that the selected video stream has a sample at every time through the end.
+- Request 504 fails on frame 1275 at 85,079 ms. The last selected/accepted sample reported by the provider is 81,333 ms, while the logged MP4 presentation duration is 92,063 ms. The 81,333 ms diagnostic is the provider's last selected frame timestamp, not necessarily the last sample read from Media Foundation: the provider updates that field only when it accepts a sample for output. The 92,063 ms duration comes from the Media Foundation media-source presentation attribute; it does not prove that the selected video stream has a sample at every time through the end.
 
 ## Corrected source-level cause
 

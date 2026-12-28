@@ -9,9 +9,9 @@
 
 ## What the latest trace establishes
 
-The new fmv_runtime_trace(2).log shows valid MDEC source provenance after the first startup packet, and successful MP4 decoding for the first 128 requests. The later trace contains repeated seek recovery and a non-monotonic recovery-target sequence: request 498/frame 1071, request 500/frame 669, then frames 1127, 1126 and 1218. Request 504/frame 1275 fails at target 85,079 ms after the last sample observed at 81,333 ms, despite a logged media-source presentation duration of 92,063 ms.
+The new fmv_runtime_trace(2).log shows valid MDEC source provenance after the first startup packet, and successful MP4 decoding for the first 128 requests. The later trace contains repeated seek recovery and a non-monotonic recovery-target sequence: request 498/frame 1071, request 500/frame 669, then frames 1127, 1126 and 1218. Request 504/frame 1275 fails at target 85,079 ms after the last selected sample timestamp recorded at 81,333 ms, despite a logged media-source presentation duration of 92,063 ms.
 
-That 92,063 ms value is the Media Foundation media-source presentation duration. It does not by itself prove the selected video stream has a sample at every time through the end. The final EOS may be a consequence of earlier out-of-order seeks/recovery; the log is not enough to distinguish that from an MP4 video-track duration mismatch.
+The provider's last_sample_ms diagnostic records the last selected frame timestamp; it is not updated for every sample read during an unsuccessful seek. The 92,063 ms value is the Media Foundation media-source presentation duration. Neither value alone proves the selected video stream's exact final-sample timestamp. The final EOS may be a consequence of earlier out-of-order seeks/recovery; the log is not enough to distinguish that from an MP4 video-track duration mismatch.
 
 ## Why one worker was not enough
 
