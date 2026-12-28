@@ -1,3 +1,15 @@
+## 2026-12-28: Windows CMake safe upgrade of prior Vulkan-FMV layer
+
+The user-provided CMake failure showed `M` on all three Vulkan patch targets because the submodule had the previous Vulkan-FMV patch installed. The current patch revision changes the `main.cpp` hunk to publish MDEC source provenance before Vulkan lookup, so the current patch reverse-check cannot recognize the older layer.
+
+The exact previous patch is now archived and SHA-pinned. The patcher safely upgrades it only after whole-patch reverse verification, removal of only that old patch, renderer-file comparison against pinned `HEAD` with CRLF/LF differences normalized, and verification of the independent FMV + Controller markers. Any extra renderer code edit causes rollback and refusal. Regression test covers both the refusal/preservation case and successful old-to-current upgrade.
+
+**CI verified on the exact code tree:** [run 52192813267](https://github.com/metastigma-translations/EsVb/actions/runs/52192813267) SUCCESS; Linux 87 tests including complete layered runtime patch/repeat-configure, Windows 80 tests and PowerShell parser success.
+
+**Not yet verified:** fresh user Windows CMake configure, product build, package install and installed EXE hash. Preserve the existing CMake/Ninja cache and generated C/overlay outputs. Full details: [WINDOWS_BUILD_VULKAN_PATCH_LAYER_UPDATE_2026-12-28.md](WINDOWS_BUILD_VULKAN_PATCH_LAYER_UPDATE_2026-12-28.md).
+
+---
+
 ## 2026-12-28: External FMV OpenGL/Vulkan presentation divergence
 
 The Vulkan path had a confirmed ordering omission: it called the shared indexless FMV matcher without first calling `gpu_fmv_hd_capture_native_frame()`. That function publishes the latest MDEC source record into `s_last_present_source`; the indexless matcher rejects a candidate with no valid source record. The Vulkan depth-24 path now publishes `MDECDecodeSourceRange` metadata and the colour decode serial before its lookup. A regression test requires publication-before-lookup. Code, patch digest and test commits are recorded in [OPENGL_VULKAN_EXTERNAL_FMV_PRESENTATION_DIAGNOSIS_2026-12-28.md](OPENGL_VULKAN_EXTERNAL_FMV_PRESENTATION_DIAGNOSIS_2026-12-28.md).
