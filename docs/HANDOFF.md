@@ -1,3 +1,16 @@
+# Active handoff — 2026-12-28: Windows CMake now safely upgrades the prior Vulkan-FMV patch
+
+Current branch: `feature/external-fmv-mp4`. Current code HEAD before this documentation commit: `332e1d1cddb354f9da3428ae406f8ecacb4d9e5f`.
+
+- User's latest Windows CMake configure failed because the pinned PSXRecomp submodule already contained the previous Vulkan-FMV layer on all three allow-listed targets. The current patch revision changed the Vulkan `main.cpp` hunk, so the current patch reverse-check could not recognize the already-installed old layer.
+- Archived the exact previous Vulkan patch with pinned SHA-256 `895822b007edc54d7600bde999989e2c19ee3c546617960dcee519a3ad9e211e`. The patcher now reverse-checks that exact archive, removes only that version, verifies the two renderer targets against pinned HEAD (ignoring only CRLF/LF differences), confirms FMV + Controller markers remain in `main.cpp`, then applies and verifies the current patch.
+- Safety regression: an unrelated local renderer edit makes the patcher refuse and restore the old layer; it must not overwrite that edit. The same integration test then verifies successful upgrade when only the exact old layer remains.
+- **CI verified on this code tree:** [run 52192813267](https://github.com/metastigma-translations/EsVb/actions/runs/52192813267) SUCCESS. Linux 87 tests (including full Overlay → FMV → Controller → Vulkan apply/repeat-configure); Windows 80 tests; PowerShell parser success.
+- **Still pending:** user reruns the same Windows BAT/helper. The just-shared failure stopped during CMake configure before a fresh product build/install. Preserve the existing CMake/Ninja cache and generated outputs. Do not claim installation until the helper confirms it and the installed EXE hash matches the new build.
+- Details: [WINDOWS_BUILD_VULKAN_PATCH_LAYER_UPDATE_2026-12-28.md](WINDOWS_BUILD_VULKAN_PATCH_LAYER_UPDATE_2026-12-28.md).
+
+---
+
 # Active handoff — 2026-12-28: External FMV OpenGL/Vulkan presentation diagnosis
 
 Current branch: `feature/external-fmv-mp4`.
