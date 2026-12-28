@@ -33,6 +33,12 @@ The previous preload decoded 4,060,022 AAC output frames while the XA source spa
 
 This avoids the known unnecessary full-track decode. The trace has no wall-clock stage timings, so the exact contribution of this work to the user's initial visible delay is not measured.
 
+## Runtime acceptance status — 2026-12-28
+
+**Closed for the original 15 FPS playback mode:** the user has now tested the build in-game and confirmed that the movie plays. The previously reported accelerated playback / premature return to native video is no longer an open issue for this 15 FPS path. The last FMV-side code checkpoint before controller hotplug work is commit `3def4a57dbbfd8407f817f5dcd7092cb54bc452a` (`revert(fmv): drop worker and FIFO experiments after CFR playback fix`); the subsequent controller work did not reopen or change the FMV timeline.
+
+**Still open:** playback at **30 FPS** and **60 FPS** has not been tested. Do not treat 15 FPS acceptance as proof for those modes. Broader acceptance items (other movie streams, full A/V sync, and pause/skip/stop/restore lifecycle) remain separate unless independently verified.
+
 ## Validation boundary
 
-The source changes are not considered ready for the user's playback retest until the Windows Media Foundation CI compile/link and regression checks pass. The 15/2 guest header, original 32-slot queue, provenance checks, and native-video fallback policy remain unchanged.
+The source-level mapping and provider corrections are retained. The user's in-game result now closes the original 15 FPS playback issue; the remaining validation scope is explicitly limited to 30/60 FPS and the separate stream/lifecycle acceptance items above.
