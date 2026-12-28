@@ -67,6 +67,20 @@ class ExternalFmvVulkanPatchTests(unittest.TestCase):
             "b55dd44151ba76cc5c2d8ba8ee32cec34e527300",
         )
 
+    def test_archived_previous_patch_digest(self):
+        previous_path = PATCH_PATH.with_name(
+            "psxrecomp-external-fmv-vulkan-previous.patch"
+        )
+        raw = previous_path.read_bytes().replace(b"\\r\\n", b"\\n").replace(b"\\r", b"\\n")
+        self.assertEqual(
+            hashlib.sha256(raw).hexdigest(),
+            MODULE.PREVIOUS_PATCH_SHA256,
+        )
+        self.assertEqual(
+            MODULE.patch_paths(raw.decode("utf-8")),
+            MODULE.ALLOWED_PATHS,
+        )
+
     def test_patch_digest_and_allow_list(self):
         raw = PATCH_PATH.read_bytes().replace(b"\r\n", b"\n").replace(b"\r", b"\n")
         self.assertEqual(hashlib.sha256(raw).hexdigest(),
