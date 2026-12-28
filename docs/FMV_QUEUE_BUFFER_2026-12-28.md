@@ -16,9 +16,21 @@ Source inspection identifies additional scaling cost: `gpu_fmv_hd_lookup()` hold
 
 ## Rollback
 
-The build helper now restores the original `FMV_RING=32`. It converts either previous patched value (64 or 128) back to 32, preserves LF/CRLF, is idempotent when already at 32, and refuses unknown capacities. Lookahead returns to at most 28 frames.
+The build helper restores the original `FMV_RING=32` and configures `FMV_WORKERS=1` for the indexless MP4 path. It converts either previous ring value (64 or 128) back to 32, converts the pinned six-worker setting to one, preserves LF/CRLF, is idempotent, and refuses unknown values. Lookahead remains at most 28 frames.
 
-The STELLA guest-timeline metadata was not changed by this queue rollback. The separate ~2x playback / early fallback symptom remains open. Worker count, Media Foundation decoding, timestamps, source provenance validation, audio selection, and native-frame fallback are unchanged by this rollback.
+The STELLA guest-timeline metadata, Media Foundation timing, provenance checks, audio selection, and native-frame fallback policy are unchanged. The single worker is a separate ordering correction for the stateful MP4 Source Reader, described below.
+
+## Confirmed MP4 worker-order defect and correction
+
+The new runtime trace reports an initially successful MP4 presentation, then repeated Media Foundation seek recoveries. Early calls include request 1/frame 0, request 2/frame 1, request 3/frame 7, and later request 25/frame 5, request 26/frame 4, and request 28/frame 2. Near the user's reported transition it records more non-monotonic targets: requests 453/473/477/481/485/487 target frames 452/457/482/455/484/551. No `video decode failed` event appears in this trace.
+
+The pinned GPU implementation starts six workers. Each worker removes a pending frame job under the ring mutex, releases that mutex, and then calls the provider. The Media Foundation provider has one stateful Source Reader per movie and protects it with one `video_mutex`. Six workers can therefore reach that mutex in a different order from the queue order. The trace's out-of-order frame requests are consistent with that race; backward or large jumps force `Flush/SetCurrentPosition`, and an overshooting seek forces a full reopen plus sequential recovery.
+
+The GPU ring requests up to 28 frames ahead, but when the exact frame is unavailable it can reuse only a small number of previous frames before returning the original native MDEC image. Repeated seeks can consequently starve the ready-frame ring and cause native fallback without any H.264 decode failure or visible frame shuffling beforehand.
+
+The build helper now limits the FMV worker pool to one. This preserves the 32-slot ring and its 28-frame lookahead while ensuring the single Source Reader receives frame jobs in queue order. It does not make the worker pool a frame-rate setting: the MP4 source is 15 FPS and the guest presents its 1,380 frame ordinals at 7.5 FPS, leaving decode headroom when requests stay sequential.
+
+**Evidence boundary:** the six-worker/single-Source-Reader race is confirmed by source inspection and matches the observed trace pattern. The code correction still requires patcher/Windows CI and a new full local EsVb build plus live playback before it is accepted as fixing the reported transition.
 
 ## Validation boundary
 

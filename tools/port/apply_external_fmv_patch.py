@@ -1126,34 +1126,67 @@ def upgrade_previous_external_fmv_patch(
 
 
 def ensure_external_fmv_ring_buffer(framework: Path) -> bool:
-    """Restore the pinned FMV decoded-frame ring to its original 32 slots."""
+    """Restore the 32-slot queue and serialize the stateful MP4 source reader."""
     source = framework / "runtime" / "src" / "gpu_fmv_hd.c"
     if not source.is_file():
-        raise RuntimeError("FMV GPU source is missing; cannot configure the frame ring.")
-    data = source.read_bytes()
-    previous = {
+        raise RuntimeError("FMV GPU source is missing; cannot configure the frame queue.")
+    lines = source.read_bytes().splitlines(keepends=True)
+
+    ring_previous = {
         b"#define FMV_RING         64",
         b"#define FMV_RING         128",
     }
-    target = b"#define FMV_RING         32"
-    lines = data.splitlines(keepends=True)
-    previous_hits = [
-        i for i, line in enumerate(lines) if line.rstrip(b"\r\n") in previous
+    ring_target = b"#define FMV_RING         32"
+    worker_previous = b"#define FMV_WORKERS      6"
+    worker_target = b"#define FMV_WORKERS      1"
+
+    ring_old_hits = [
+        i for i, line in enumerate(lines)
+        if line.rstrip(b"\r\n") in ring_previous
     ]
-    target_hits = [
-        i for i, line in enumerate(lines) if line.rstrip(b"\r\n") == target
+    ring_target_hits = [
+        i for i, line in enumerate(lines)
+        if line.rstrip(b"\r\n") == ring_target
     ]
-    if len(target_hits) == 1 and not previous_hits:
-        return False
-    if len(previous_hits) != 1 or target_hits:
+    if len(ring_old_hits) + len(ring_target_hits) != 1:
         raise RuntimeError(
             "Unexpected FMV ring definition; refusing to overwrite the runtime source."
         )
-    line = lines[previous_hits[0]]
-    ending = b"\r\n" if line.endswith(b"\r\n") else b"\n" if line.endswith(b"\n") else b""
-    lines[previous_hits[0]] = target + ending
-    source.write_bytes(b"".join(lines))
-    return True
+
+    worker_old_hits = [
+        i for i, line in enumerate(lines)
+        if line.rstrip(b"\r\n") == worker_previous
+    ]
+    worker_target_hits = [
+        i for i, line in enumerate(lines)
+        if line.rstrip(b"\r\n") == worker_target
+    ]
+    if len(worker_old_hits) + len(worker_target_hits) != 1:
+        raise RuntimeError(
+            "Unexpected FMV worker definition; refusing to overwrite the runtime source."
+        )
+
+    changed = False
+    replacements = (
+        (ring_old_hits, ring_target),
+        (worker_old_hits, worker_target),
+    )
+    for hits, target in replacements:
+        if not hits:
+            continue
+        index = hits[0]
+        line = lines[index]
+        ending = (
+            b"\r\n" if line.endswith(b"\r\n")
+            else b"\n" if line.endswith(b"\n")
+            else b""
+        )
+        lines[index] = target + ending
+        changed = True
+
+    if changed:
+        source.write_bytes(b"".join(lines))
+    return changed
 
 def apply_patch(framework: Path, patch_file: Path) -> str:
     framework = framework.resolve()

@@ -323,7 +323,7 @@ class ExternalFmvPatchTests(unittest.TestCase):
         self.assertNotIn("runtime/src/cosim_state.c", MODULE.patch_paths(patch))
         self.assertNotIn("runtime/tests/test_raw_ram_writers.py", patch)
 
-    def test_external_fmv_ring_buffer_restores_stock_32_and_is_idempotent(self):
+    def test_external_fmv_ring_buffer_and_source_reader_worker_are_safe(self):
         for previous_slots in (64, 128):
             with self.subTest(previous_slots=previous_slots):
                 with tempfile.TemporaryDirectory() as temporary:
@@ -342,9 +342,12 @@ class ExternalFmvPatchTests(unittest.TestCase):
                     expected = original.replace(
                         f"#define FMV_RING         {previous_slots}".encode("ascii"),
                         b"#define FMV_RING         32",
+                    ).replace(
+                        b"#define FMV_WORKERS      6",
+                        b"#define FMV_WORKERS      1",
                     )
                     self.assertEqual(source.read_bytes(), expected)
-                    self.assertIn(b"#define FMV_WORKERS      6\r\n", expected)
+                    self.assertIn(b"#define FMV_WORKERS      1\r\n", expected)
                     self.assertFalse(MODULE.ensure_external_fmv_ring_buffer(framework))
                     self.assertEqual(source.read_bytes(), expected)
 
@@ -359,14 +362,32 @@ class ExternalFmvPatchTests(unittest.TestCase):
             framework = Path(temporary)
             source = framework / "runtime" / "src" / "gpu_fmv_hd.c"
             source.parent.mkdir(parents=True)
-            original = (
+            stock_workers = (
                 b"#define FMV_MAX_MOVIES   16\r\n"
                 b"#define FMV_RING         32\r\n"
                 b"#define FMV_WORKERS      6\r\n"
             )
-            source.write_bytes(original)
+            source.write_bytes(stock_workers)
+            self.assertTrue(MODULE.ensure_external_fmv_ring_buffer(framework))
+            expected = stock_workers.replace(
+                b"#define FMV_WORKERS      6",
+                b"#define FMV_WORKERS      1",
+            )
+            self.assertEqual(source.read_bytes(), expected)
             self.assertFalse(MODULE.ensure_external_fmv_ring_buffer(framework))
-            self.assertEqual(source.read_bytes(), original)
+            self.assertEqual(source.read_bytes(), expected)
+
+            bad_workers = expected.replace(
+                b"#define FMV_WORKERS      1",
+                b"#define FMV_WORKERS      4",
+            )
+            source.write_bytes(bad_workers)
+            with self.assertRaisesRegex(RuntimeError, "Unexpected FMV worker definition"):
+                MODULE.ensure_external_fmv_ring_buffer(framework)
+
+        ring_bytes = 32 * 720 * 540 * 4
+        self.assertEqual(ring_bytes, 49_766_400)
+        self.assertLess(ring_bytes, 256 * 1024 * 1024)
 
         ring_bytes = 32 * 720 * 540 * 4
         self.assertEqual(ring_bytes, 49_766_400)
