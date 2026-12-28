@@ -1,31 +1,27 @@
-# STELLA external MP4 guest timeline correction — 2026-12-28
+# STELLA MP4 timeline experiment — superseded pending measured duration (2026-12-28)
 
-## Confirmed source timing
+## Status
 
-The original STELLA MDEC extents contain ten physical CD sectors per source frame. The CD-ROM double-speed rate is 150 sectors/s, so the guest video cadence is:
+The earlier 15/1 (15 fps) change is **not accepted as a verified timing correction**. The user reports that the external MP4 plays at roughly 2x speed and returns to the original disc video around the middle of the cutscene. The same early transition had already occurred during the preceding slideshow, so this is not explained by the frame-ring capacity alone.
 
-`150 sectors/s ÷ 10 sectors/frame = 15 frames/s`.
+## Mapping currently in source
 
-The former built-in header used 15/2 (7.5 fps), which corresponds to 75 sectors/s (single speed). That was the wrong timeline for this stream.
+The indexless STELLA mapper assigns one MP4 frame ordinal to each ten-sector MDEC source range:
 
-## Corrected timestamp mapping
+`source_frame = (source_first_lba - stream_start_lba) / 10`.
 
-The provider's existing Media Foundation formula is:
+Media Foundation then selects a sample at:
 
 `target_pts = frame_ordinal × 10,000,000 × fps_den / fps_num`.
 
-- Old 15/2: 133.333 ms per source frame.
-- Correct 15/1: 66.667 ms per source frame.
+The previous note treated 150 physical sectors/s as proven guest playback cadence and concluded 15 fps. That assumption is not established by the available runtime evidence and must not be used to justify another blind rate change.
 
-The game's source frame ordinal stays unchanged. MP4 container FPS is not the guest clock: a 30 fps replacement MP4 is sampled at the 15 fps guest cadence.
+## Early fallback path
 
-## Change and scope
+The provider currently checks that `movie.mp4` opens and can be converted to RGB32, but does not compare its presentation duration with the duration implied by the guest frame count and rate. When Media Foundation reaches EOS before a requested target timestamp, the provider returns failure and the renderer displays the original MDEC frame.
 
-- Built-in STELLA metadata now declares `fps_num=15`, `fps_den=1`.
-- The pinned-runtime STELLA test and Python patch integrity test assert the corrected ratio.
-- The external-FMV patch hash pins are updated.
-- No changes to the LBA/frame mapping, source provenance validation, Media Foundation seek/read implementation, frame queue, worker count, buffer size, audio replacement, or native fallback.
+A diagnostic-only update now reports both durations at preload and reports requested target timestamp, MP4 duration, and last decoded sample timestamp on the first video decode failure. This should distinguish a replacement file that is too short from a guest-rate or decode/queue problem.
 
-## Validation boundary
+## Scope and validation boundary
 
-Source edits and test assertions are committed on `feature/external-fmv-mp4`. CI must pass before treating the code as ready. Full Windows EsVb product rebuild and in-game MP4 playback are still unverified.
+The diagnostic update does not change the guest FPS, frame/LBA mapping, Media Foundation target-PTS formula, frame queue, worker count, audio path, provenance checks, or native fallback. CI must pass before this diagnostic build is considered ready. The runtime issue remains open until the emitted MP4 duration and first failing frame are inspected.

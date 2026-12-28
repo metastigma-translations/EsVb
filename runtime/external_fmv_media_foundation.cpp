@@ -311,6 +311,7 @@ struct MovieState {
     int width = 0;
     int height = 0;
     LONG stride = 0;
+    LONGLONG video_duration_100ns = 0;
     std::vector<int16_t> audio;
     bool audio_ready = false;
     bool video_failure_logged = false;
@@ -423,10 +424,28 @@ HRESULT select_video_rgb32(IMFSourceReader *reader, int *width,
     return hr;
 }
 
-HRESULT probe_video(const std::wstring &path, int *width, int *height, LONG *stride) {
+HRESULT probe_video(const std::wstring &path, int *width, int *height, LONG *stride,
+                     LONGLONG *duration_100ns) {
+    if (duration_100ns) *duration_100ns = 0;
     IMFSourceReader *reader = nullptr;
     HRESULT hr = create_source_reader(path, true, &reader);
     if (SUCCEEDED(hr)) hr = select_video_rgb32(reader, width, height, stride);
+    if (SUCCEEDED(hr) && duration_100ns) {
+        PROPVARIANT duration;
+        PropVariantInit(&duration);
+        const HRESULT duration_hr = reader->GetPresentationAttribute(
+            MF_SOURCE_READER_MEDIASOURCE, MF_PD_DURATION, &duration);
+        if (SUCCEEDED(duration_hr)) {
+            if (duration.vt == VT_UI8 &&
+                duration.uhVal.QuadPart <=
+                    static_cast<ULONGLONG>(std::numeric_limits<LONGLONG>::max())) {
+                *duration_100ns = static_cast<LONGLONG>(duration.uhVal.QuadPart);
+            } else if (duration.vt == VT_I8 && duration.hVal.QuadPart >= 0) {
+                *duration_100ns = duration.hVal.QuadPart;
+            }
+        }
+        PropVariantClear(&duration);
+    }
     if (reader) reader->Release();
     return hr;
 }
@@ -649,12 +668,30 @@ int mf_prepare_movie(const char *movie_dir, const FmvHdIndexHeader *index,
     }
 
     const HRESULT probe_hr = probe_video(state->path, &state->width, &state->height,
-                                         &state->stride);
+                                         &state->stride, &state->video_duration_100ns);
     if (FAILED(probe_hr)) {
         fmv_trace("prepare rejected: Media Foundation cannot open/select H.264 RGB32 video in %s (HRESULT=0x%08lX)",
                   movie_dir, static_cast<unsigned long>(probe_hr));
         return 0;
     }
+
+    uint64_t guest_fps_num = index->fps_num ? index->fps_num : 15u;
+    const uint64_t guest_sub = index->sub ? index->sub : 1u;
+    guest_fps_num *= guest_sub;
+    const uint64_t guest_fps_den = index->fps_den ? index->fps_den : 1u;
+    uint64_t expected_video_duration_100ns = 0;
+    if (index->frames && guest_fps_num) {
+        const uint64_t frame_ticks = static_cast<uint64_t>(index->frames) * 10000000ull;
+        if (frame_ticks <= std::numeric_limits<uint64_t>::max() / guest_fps_den)
+            expected_video_duration_100ns = (frame_ticks * guest_fps_den) / guest_fps_num;
+    }
+    fmv_trace("video timing pack=%s frames=%u guest_fps=%llu/%llu "
+              "expected_ms=%llu mp4_duration_ms=%llu",
+              movie_dir, index->frames,
+              static_cast<unsigned long long>(guest_fps_num),
+              static_cast<unsigned long long>(guest_fps_den),
+              static_cast<unsigned long long>(expected_video_duration_100ns / 10000ull),
+              static_cast<unsigned long long>(state->video_duration_100ns / 10000ull));
 
     state->expected_audio_sectors = audio_sectors;
     if (audio_sectors) {
@@ -709,9 +746,17 @@ int mf_decode_video_frame(const char *movie_dir, uint32_t frame,
     const uint32_t request_ordinal = ++state->video_request_count;
     auto fail = [&](const char *reason, HRESULT hr) {
         if (!state->video_failure_logged) {
-            fmv_trace("video decode failed request=%u for %s frame %u: %s (HRESULT=0x%08lX)",
-                      request_ordinal, movie_dir, frame, reason,
-                      static_cast<unsigned long>(hr));
+            const uint64_t target_ms =
+                (static_cast<uint64_t>(frame) * 10000000ull * fps_den) /
+                fps_num / 10000ull;
+            fmv_trace("video decode failed request=%u for %s frame=%u "
+                      "target_ms=%llu mp4_duration_ms=%llu last_sample_ms=%llu: "
+                      "%s (HRESULT=0x%08lX)",
+                      request_ordinal, movie_dir, frame,
+                      static_cast<unsigned long long>(target_ms),
+                      static_cast<unsigned long long>(state->video_duration_100ns / 10000ull),
+                      static_cast<unsigned long long>(state->last_video_pts_100ns / 10000ull),
+                      reason, static_cast<unsigned long>(hr));
             state->video_failure_logged = true;
         }
         return 0;

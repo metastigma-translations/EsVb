@@ -18,7 +18,7 @@ Source inspection identifies additional scaling cost: `gpu_fmv_hd_lookup()` hold
 
 The build helper now restores the original `FMV_RING=32`. It converts either previous patched value (64 or 128) back to 32, preserves LF/CRLF, is idempotent when already at 32, and refuses unknown capacities. Lookahead returns to at most 28 frames.
 
-The independent STELLA guest-timeline correction to 15 fps is retained. Worker count, Media Foundation decoding, timestamps, source provenance validation, audio selection, and native-frame fallback are unchanged by this rollback.
+The STELLA guest-timeline metadata was not changed by this queue rollback. The separate ~2x playback / early fallback symptom remains open. Worker count, Media Foundation decoding, timestamps, source provenance validation, audio selection, and native-frame fallback are unchanged by this rollback.
 
 ## Validation boundary
 

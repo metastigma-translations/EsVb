@@ -107,6 +107,14 @@ class ExternalFmvPatchTests(unittest.TestCase):
         self.assertIn("stella.fps_num == 15u && stella.fps_den == 1u", capture_test)
         self.assertNotIn("15/2 fps", gpu)
 
+    def test_external_fmv_trace_reports_mp4_duration_and_eof_target(self):
+        provider = (ROOT / "runtime/external_fmv_media_foundation.cpp").read_text(encoding="utf-8")
+        self.assertIn("GetPresentationAttribute(", provider)
+        self.assertIn("MF_SOURCE_READER_MEDIASOURCE, MF_PD_DURATION", provider)
+        self.assertIn("video timing pack=%s frames=%u guest_fps=", provider)
+        self.assertIn("expected_ms=%llu mp4_duration_ms=%llu", provider)
+        self.assertIn("target_ms=%llu mp4_duration_ms=%llu last_sample_ms=%llu", provider)
+
     def test_patch_paths_and_subsets_accept_windows_crlf(self):
         patch = ROOT / "patches/upstream/psxrecomp-external-fmv.patch"
         windows_text = patch.read_bytes().replace(b"\n", b"\r\n").decode("utf-8")

@@ -1,18 +1,28 @@
+## 2026-12-28: External FMV early-EOF / 2x playback — duration diagnosis
+
+The user's report is consistent across the earlier slideshow and current faster playback: external video returns to native MDEC video roughly halfway through the scene. The 32-slot queue rollback is independent and cannot explain the repeated early end boundary. Current code uses the MDEC LBA-derived frame ordinal and a guest-FPS-derived Media Foundation target timestamp, but preload does not validate MP4 duration. The decoder returns failure at EOS, which makes the renderer display the native frame.
+
+A diagnostic-only update records both the MP4 presentation duration and the expected stream duration, then reports target time, MP4 duration, and last decoded sample when the first request fails. It deliberately leaves guest FPS and fallback behavior unchanged until the trace identifies the mismatch.
+
+---
+
 ## 2026-12-28: Correct FMV rollback target — restore original 32 slots
 
 Correction to the immediately preceding rollback note: the original pinned runtime uses `FMV_RING=32`. Commit `0013ede1` raised it to 64, and commit `aa1091b5` raised it again to 128. Therefore 64 is not the original baseline.
 
-The patch helper now restores both 64 and 128 to the original 32-slot definition, leaves an already-pristine 32-slot submodule untouched, preserves LF/CRLF and rejects unknown values. The `FMV_RING - 4` prefetch window returns to 28 frames. The independent STELLA 15 fps correction remains in place.
+The patch helper now restores both 64 and 128 to the original 32-slot definition, leaves an already-pristine 32-slot submodule untouched, preserves LF/CRLF and rejects unknown values. The `FMV_RING - 4` prefetch window returns to 28 frames. The 15/1 STELLA timing experiment remains in source but is not accepted: the user reports approximately 2x playback and an early return to native video. The queue rollback does not resolve that separate symptom.
 
 A focused test and Windows CI are required before treating the source change as verified. A full EsVb rebuild and live FMV playback are still needed to verify the slideshow regression is actually gone.
 
 ---
 
-## 2026-12-28: STELLA MP4 guest timeline corrected from 15/2 to 15/1
+## 2026-12-28: STELLA 15 fps timeline experiment — not validated
 
-The earlier 15/2 header used 75 sectors/s (single speed). The STELLA playback timeline is 2x CD speed: 150 sectors/s. With ten physical sectors per MDEC frame, the correct guest cadence is 15 fps. The built-in header now uses `fps_num=15, fps_den=1`; Media Foundation therefore targets one source-frame interval every 66.667 ms instead of 133.333 ms. This keeps the original MDEC frame ordinal and LBA mapping while correcting only the guest-time conversion.
+The prior change replaced 15/2 (7.5 fps) with 15/1 (15 fps), assuming the STELLA data was consumed at 150 physical sectors/s. The user then reported approximately 2x external-video playback and a return to native video around the middle of the scene; the same early transition had also occurred during the earlier slideshow. This disproves the claim that the 15/1 change had been validated, but does not by itself establish the correct replacement rate.
 
-The MP4 container's own frame rate is not substituted for the guest cadence. A 30 fps MP4 is sampled against the game's 15 fps frame timeline. No queue, worker, presentation, AAC/XA, provenance, or native-fallback behavior changed. The runtime patch's own STELLA self-test and Python patch-integrity regression now require 15/1. This supersedes the older 15/2 note later in this file. CI and actual playback with the user's Windows product are pending for this new commit.
+The frame mapper still maps each ten-sector MDEC source range to one frame ordinal, while Media Foundation converts that ordinal to a target presentation timestamp using the built-in FPS. The current preload path validates that MP4 opens as RGB32 but does not compare the MP4 presentation duration with the duration implied by the guest frame count and rate. On end-of-stream, decode returns failure and the renderer falls back to native MDEC video.
+
+A diagnostic-only change now queries `MF_PD_DURATION` from the Media Foundation source reader and logs it beside the expected guest-stream duration. The first video decode failure also logs the requested frame, target timestamp, media duration, and last selected sample timestamp. Do not guess a new FPS or weaken provenance/fallback guards until that data distinguishes a short replacement file from a rate or decode/queue issue.
 
 ## 2026-12-28: External FMV fallback after initial frames — current evidence
 
