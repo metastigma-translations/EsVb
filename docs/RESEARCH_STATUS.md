@@ -8515,3 +8515,13 @@ The external-FMV patch SHA-256 is now `043e19c0ec029447040a74add7f494ab8b92dff10
 Static recount of every hunk in the edited patch reports no count mismatches.
 The original failing Windows run is not retroactively green; rerun the 92-test
 bootstrap suite and complete GitHub Actions validation before closing this regression.
+
+## User playback result — 2026-12-28
+
+The user tested the built-in 15/2 setting in the same cutscene. Playback remained visibly accelerated and there was a delay before the external picture appeared. Changing the MP4 container's declared frame rate to 7.5 fps produced a slideshow rather than correcting playback. Therefore 15/2 is **not validated as the source cadence**, and container retiming is not an accepted workaround. Do not infer the correct guest cadence from either result.
+
+The header FPS affects only the provider's frame-ordinal-to-PTS calculation:
+
+`target_pts = frame_ordinal * 10,000,000 * fps_den / fps_num`.
+
+It does not pace the guest's MDEC frame requests or renderer presentation cadence. The next diagnosis must compare consecutive guest frame ordinals/LBAs with the provider's `target_pts` and selected MP4 `sample_pts`, while separately locating the startup wait. Keep the 15/2 setting as an explicitly failed A/B experiment until the trace identifies the correct mapping; do not make another speculative FPS change.

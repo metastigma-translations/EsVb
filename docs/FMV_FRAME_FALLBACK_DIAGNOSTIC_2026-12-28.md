@@ -22,3 +22,13 @@ The previous trace was bounded too early: the VLC/MDEC log stopped at 32 calls; 
 The VLC/MDEC trace now covers 128 calls. The Media Foundation provider logs its first 128 successful decode requests with request ordinal, requested frame index, target PTS, selected sample PTS, PTS delta and seek decision. Its first failure also includes the request ordinal. A regression test pins the bounded diagnostic behavior.
 
 This change does not alter source validation, frame mapping, timing, fallback policy, or Vulkan presentation. The precise post-start failure remains open until the extended trace shows whether MDEC provenance continues and whether MP4 frame requests are decoded in order.
+
+## User playback result — 2026-12-28
+
+The user tested the built-in 15/2 setting in the same cutscene. Playback remained visibly accelerated and there was a delay before the external picture appeared. Changing the MP4 container's declared frame rate to 7.5 fps produced a slideshow rather than correcting playback. Therefore 15/2 is **not validated as the source cadence**, and container retiming is not an accepted workaround. Do not infer the correct guest cadence from either result.
+
+The header FPS affects only the provider's frame-ordinal-to-PTS calculation:
+
+`target_pts = frame_ordinal * 10,000,000 * fps_den / fps_num`.
+
+It does not pace the guest's MDEC frame requests or renderer presentation cadence. The next diagnosis must compare consecutive guest frame ordinals/LBAs with the provider's `target_pts` and selected MP4 `sample_pts`, while separately locating the startup wait. Keep the 15/2 setting as an explicitly failed A/B experiment until the trace identifies the correct mapping; do not make another speculative FPS change.
