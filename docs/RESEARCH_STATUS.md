@@ -4,7 +4,7 @@
 
 The final FMV-side code checkpoint before the controller hotplug work is `3def4a57dbbfd8407f817f5dcd7092cb54bc452a` (`revert(fmv): drop worker and FIFO experiments after CFR playback fix`). The stock `FMV_RING=32` queue is retained. The later controller commits are separate input work and do not reopen this FMV issue.
 
-**Open validation:** 30 FPS and 60 FPS playback have not been tested. Separate acceptance gates for the other movie streams, full audio/video synchronization, and pause/skip/stop/restore lifecycle must not be conflated with the now-closed 15 FPS playback defect.
+**Open validation:** the game runtime has not yet been tested at 30 FPS or 60 FPS while playing the 15 FPS source FMV. Separate acceptance gates for the other movie streams, full audio/video synchronization, and pause/skip/stop/restore lifecycle must not be conflated with the now-closed original 15 FPS playback defect.
 
 The older early-EOF, 2x, and 7.5 FPS A/B entries below are retained as historical diagnosis; their unresolved wording is superseded by this runtime acceptance checkpoint.
 
