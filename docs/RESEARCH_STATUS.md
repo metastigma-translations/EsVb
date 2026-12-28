@@ -7482,3 +7482,16 @@ Build a standalone Windows x64 diagnostic executable against the exact SDL 3.4.1
 - **Confirmed resource container:** `Face00.pack` size 6,092 bytes; SHA-256 `9f92c7e6bf4fe4165c124240911918eb0368bf613fe345b1adfe16616d97aae3`. Eight little-endian offsets `0x10, 0x50, 0x424, 0x834, 0xBEC, 0x1020, 0x13EC, 0x17CC` delimit seven intervals. The first is 64 bytes; the following six are 980/1040/952/1076/972/992 bytes and all begin `05 80 07 00`.
 - **Not confirmed:** semantic meaning of the first 64-byte interval; meaning of the common prefix; whether the six large intervals are frames, expressions, animation tracks, or other records; exact meanings of the diagnostic fields; runtime timing and dialogue mapping.
 - **Next:** map report file offsets through the PE section table to RVAs, recover cross-references and emitter functions for `[Act28]` / `[Cast27]`, then decode the resource schema. No executable or proprietary source archive was committed.
+
+
+## 2026-12-28 — expanded report context
+
+- Reviewed and deduplicated the user's Select-String -Context 12,12 output. Repeated excerpts come from overlapping context windows, not additional matches.
+- VB_PORTRAITS at 0x2EA6571 appears in a reported neighborhood with VB43_PACKETS_ALL, VB43_PACKETS, [Preview43], and vb-unit: no atlas.
+- The 0x2F4D008 cluster contains VB_PORTRAITS, VB_ANIME_FACES, VB_FACE28_LOG, Dialogue, and tactical/speech/scene asset paths.
+- VB_FACE_LOG (0x2F5340F) and [Cast27] (0x2F53AAE) share a reported neighborhood. [Cast27] logs cast slot/identity/cel/view/action/phase/mirror/talk/walk/sequence/tick/position values; exact semantics are open.
+- [Workshop] Bastion expression %u (0x2F57163), UTF-16LE VB_BASTION_FACE (0x2F57186), and [Act28] (0x2F5726C) occur nearby. [Act28] explicitly logs lane/key/glyph/new/choice/blink/lip fields.
+- [Faces43] (0x2F876E4) is followed nearby by cast/%02d.png (0x2F87722), a candidate cast-image lookup path whose relation to FaceXX.pack is not proven.
+- The generic image decoder reports animated WebP as unsupported at 0x30F01A4; it is unknown whether the portrait loader uses that decoder.
+- Working model: trace [Cast27] cast/cel presentation state and [Act28] expression/face activity independently, then prove or reject their relationship to VB_PORTRAITS, VB_ANIME_FACES, the cast PNG path, and the packed face resources through code xrefs.
+- Detailed context: [FACE_ANIMATION_PIPELINE_RESEARCH_2026-12-28.md](FACE_ANIMATION_PIPELINE_RESEARCH_2026-12-28.md). Next: parse PE sections from local summary.json, convert file offsets to RVAs, and recover the containing functions/xrefs.
