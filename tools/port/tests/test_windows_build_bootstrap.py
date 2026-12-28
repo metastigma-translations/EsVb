@@ -59,7 +59,7 @@ offer_vulkan = true
 
     def test_download_bat_prefers_source_checkout_helper_and_only_uses_bundle_as_bootstrap(self):
         source = DOWNLOAD_BAT.read_text(encoding="utf-8")
-        self.assertIn(r'set "SOURCE_HELPER=%~dp0..\\EsVb-indexless-build-src\\tools\\windows-build-helper\\ESVB_BUILD_HELPER.ps1"', source)
+        self.assertIn(r'set "SOURCE_HELPER=%~dp0..\EsVb-indexless-build-src\tools\windows-build-helper\ESVB_BUILD_HELPER.ps1"', source)
         self.assertIn('if exist "%SOURCE_HELPER%" goto source_helper', source)
         self.assertIn('set "HELPER=%SOURCE_HELPER%"', source)
         self.assertIn('set "HELPER=%~dp0ESVB_BUILD_HELPER.ps1"', source)
