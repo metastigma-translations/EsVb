@@ -1,3 +1,11 @@
+# Active technical checkpoint — 2026-12-28 (PE address mapping)
+
+- User supplied the PE section table and verified mappings for 21 string/path/diagnostic offsets. All 21 resolve into `.rdata`; none is overlay.
+- ImageBase is `0x140000000`. High-priority target mappings: `[Cast27]` file `0x2F53AAE` → RVA `0x02F54CAE` / VA `0x142F54CAE`; `[Act28]` file `0x2F5726C` → RVA `0x02F5846C` / VA `0x142F5846C`; `[Faces43]` file `0x2F876E4` → RVA `0x02F888E4` / VA `0x142F888E4`; `cast/%02d.png` file `0x2F87722` → RVA `0x02F88922` / VA `0x142F88922`.
+- Full 21-entry mapping and section dimensions are in [FACE_ANIMATION_PIPELINE_RESEARCH_2026-12-28.md](FACE_ANIMATION_PIPELINE_RESEARCH_2026-12-28.md).
+- **Next executable analysis:** read-only x86-64 xref scan of `.text` against the string RVAs, plus pointer-table references in mapped data. Decode/validate candidate instructions; do not treat byte-pattern hits alone as confirmed xrefs.
+
+---
 # Active technical checkpoint — 2026-12-28 (Face00 block inspection)
 
 ## Newly confirmed resource observations
