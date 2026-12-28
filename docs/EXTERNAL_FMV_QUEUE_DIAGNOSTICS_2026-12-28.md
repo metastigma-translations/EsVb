@@ -120,6 +120,13 @@ remain in the same test executable.
 
 ### Remaining limits
 
+- **Renderer scope:** at the pinned PSXRecomp revision, the actual
+  `gpu_fmv_hd_lookup()` call is in `gpu_gl_renderer.c`; no equivalent call is
+  present in `gpu_vk_renderer.c`. The existing debug-server `fmv_hd`
+  command delegates to `gl_renderer_fmv_hd_debug_json()`. These counters
+  therefore cover the OpenGL image-presenter route only. They do **not** prove
+  anything about a Vulkan-side MP4 provider or a local EsVb patch that is not
+  present in the pinned public tree.
 - **Not implemented:** the FFmpeg MP4/H.264 + AAC backend. The currently
   compiled worker still reads numbered JPEG/PNG frames.
 - **Not yet runtime-measured:** real-game underflow rates with the user's MP4
@@ -134,8 +141,9 @@ remain in the same test executable.
 
 - **Confirmed:** recognition misses and queue underflows are now instrumented
   as separate categories and the focused runtime regression passes.
-- **Next FMV action:** collect these counters during the actual problematic
-  EsVb movie and classify whether it is decode failure, queue starvation,
-  request saturation, or signature/LBA recognition loss. Only then add FFmpeg
-  as a second backend behind the same guest-timeline presenter and compare it
-  against the current image worker.
+- **Next FMV action:** first identify which renderer/provider actually
+  handles the user's current MP4 path. If it is the pinned OpenGL image
+  presenter, collect `fmv_hd` counters during the problematic movie. If it is
+  Vulkan or a separate local Media Foundation patch, instrument that exact
+  provider instead; do not treat the OpenGL counters above as evidence for it.
+  Then compare MF and FFmpeg behind the same guest-timeline presenter.
