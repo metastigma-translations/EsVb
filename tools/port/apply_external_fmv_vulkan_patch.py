@@ -226,7 +226,7 @@ def apply_patch(framework: Path, patch_file: Path) -> str:
     if dirty_paths == ALLOWED_PATHS:
         previous_file = patch_file.with_name(PREVIOUS_PATCH_FILENAME)
         if previous_file.is_file():
-            previous_bytes = previous_file.read_bytes().replace(b"\\r\\n", b"\\n").replace(b"\\r", b"\\n")
+            previous_bytes = previous_file.read_bytes().replace(b"\r\n", b"\n").replace(b"\r", b"\n")
             previous_sha = hashlib.sha256(previous_bytes).hexdigest()
             if previous_sha == PREVIOUS_PATCH_SHA256:
                 previous_patch = previous_bytes.decode("utf-8", errors="strict")
