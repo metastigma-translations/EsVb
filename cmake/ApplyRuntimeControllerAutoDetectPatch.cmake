@@ -184,8 +184,8 @@ static void runtime_controller_monitor_input(const SDL_Event& ev) {
 #endif
     if (!input_seen || instance < 0) return;
 
-    const RuntimeControllerMonitorEntry *found = nullptr;
-    for (const auto &entry : g_runtime_controller_monitor_entries) {
+    RuntimeControllerMonitorEntry *found = nullptr;
+    for (auto &entry : g_runtime_controller_monitor_entries) {
         if (entry.instance == instance) {
             found = &entry;
             break;
@@ -195,10 +195,15 @@ static void runtime_controller_monitor_input(const SDL_Event& ev) {
 
     char detected_guid[40] = {};
     std::snprintf(detected_guid, sizeof(detected_guid), "%s", found->guid);
-    runtime_controller_monitor_close();
+    SDL_GameController *detected_handle = found->handle;
 
     PlayerInput& player = g_players[0];
-    if (player.kind == 2 && player.instance == instance) return;
+    if (player.kind == 2 && player.instance == instance) {
+        runtime_controller_monitor_close();
+        return;
+    }
+    found->handle = nullptr;
+    runtime_controller_monitor_close();
 
     const int previous_kind = player.kind;
     const int previous_mode = player.mode;
@@ -215,7 +220,14 @@ static void runtime_controller_monitor_input(const SDL_Event& ev) {
 
     close_player(player);
     set_player_device(player, detected_guid, previous_mode);
-    player.preferred_instance = instance;
+    player.handle = detected_handle;
+    SDL_Joystick *detected_joy = SDL_GameControllerGetJoystick(player.handle);
+    player.instance = detected_joy ? SDL_JoystickInstanceID(detected_joy) : instance;
+    player.preferred_instance = player.instance;
+    const char *detected_name = SDL_GameControllerName(player.handle);
+    player.steering_wheel = psx_controller_name_is_wheel(detected_name);
+    player.rumble_known = false;
+    player.rumble_warned = false;
     refresh_player_devices();
     if (!player.handle || player.instance != instance) {
         close_player(player);

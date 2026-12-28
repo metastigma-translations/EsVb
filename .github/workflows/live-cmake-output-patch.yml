@@ -91,6 +91,8 @@ jobs:
           grep -Fq 'runtime_controller_monitor_input' "$framework/runtime/src/main.cpp"
           grep -Fq 'runtime_controller_monitor_refresh' "$framework/runtime/src/main.cpp"
           grep -Fq 'SDL_GameControllerOpen(i)' "$framework/runtime/src/main.cpp"
+          grep -Fq 'player.handle = detected_handle' "$framework/runtime/src/main.cpp"
+          grep -Fq 'player.instance = detected_joy' "$framework/runtime/src/main.cpp"
           ! grep -Fq 'input.detect_controller' "$framework/runtime/src/psx_runtime_menu.c"
           git -C "$framework" diff --check
 

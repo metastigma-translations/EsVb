@@ -40,6 +40,8 @@ jobs:
           if ($source -notmatch "SDL GameController candidate index") { throw "SDL candidate identity diagnostic missing" }
           if ($source -notmatch 'runtime_controller_monitor_refresh') { throw "Runtime hotplug monitor missing" }
           if ($source -notmatch 'SDL_GameControllerOpen\(i\)') { throw "Runtime monitor does not open every endpoint" }
+          if ($source -notmatch 'player.handle = detected_handle') { throw "Detected SDL handle is not transferred to Player 1" }
+          if ($source -notmatch 'player.instance = detected_joy') { throw "Detected endpoint instance is not retained" }
           if ($source -notmatch 'automatic P1 controller selection') { throw "Automatic endpoint routing diagnostic missing" }
           if ($source -match 'runtime_controller_detect_event|runtime_controller_detect_begin') { throw "Obsolete menu detector remains" }
           if ($menu -match 'input.detect_controller') { throw "PS1 menu must not contain a controller chooser" }

@@ -67,6 +67,7 @@ jobs:
           $main = Get-Content "psxrecomp/runtime/src/main.cpp" -Raw
           if ($main -notmatch 'runtime_controller_monitor_refresh') { throw "Runtime controller monitor missing" }
           if ($main -notmatch 'SDL_GameControllerOpen\(i\)') { throw "Runtime monitor must open all live endpoints" }
+          if ($main -notmatch 'player.handle = detected_handle') { throw "Detected SDL handle must transfer to Player 1" }
           if ($main -match 'runtime_controller_detect_event|runtime_controller_detect_begin') { throw "Obsolete menu detector remains" }
           $menu = Get-Content "psxrecomp/runtime/src/psx_runtime_menu.c" -Raw
           if ($menu -match 'input.detect_controller') { throw "PS1 menu was modified with a controller chooser" }
