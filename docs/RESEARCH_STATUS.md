@@ -1,3 +1,15 @@
+## 2026-12-28: Original 15 FPS FMV playback accepted; higher rates remain open
+
+**User-confirmed runtime result:** the current EsVb build now plays the original FMV at its 15 FPS source cadence in-game. The earlier approximately 2x playback / premature switch to native video issue is **closed for this 15 FPS mode**. Do not keep reporting it as the active FMV blocker.
+
+The final FMV-side code checkpoint before the controller hotplug work is `3def4a57dbbfd8407f817f5dcd7092cb54bc452a` (`revert(fmv): drop worker and FIFO experiments after CFR playback fix`). The stock `FMV_RING=32` queue is retained. The later controller commits are separate input work and do not reopen this FMV issue.
+
+**Open validation:** 30 FPS and 60 FPS playback have not been tested. Separate acceptance gates for the other movie streams, full audio/video synchronization, and pause/skip/stop/restore lifecycle must not be conflated with the now-closed 15 FPS playback defect.
+
+The older early-EOF, 2x, and 7.5 FPS A/B entries below are retained as historical diagnosis; their unresolved wording is superseded by this runtime acceptance checkpoint.
+
+---
+
 ## 2026-12-28: External FMV early-EOF / 2x playback — duration diagnosis
 
 The user's report is consistent across the earlier slideshow and current faster playback: external video returns to native MDEC video roughly halfway through the scene. The 32-slot queue rollback is independent and cannot explain the repeated early end boundary. Current code uses the MDEC LBA-derived frame ordinal and a guest-FPS-derived Media Foundation target timestamp, but preload does not validate MP4 duration. The decoder returns failure at EOS, which makes the renderer display the native frame.
