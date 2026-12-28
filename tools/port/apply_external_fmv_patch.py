@@ -1126,11 +1126,14 @@ def upgrade_previous_external_fmv_patch(
 
 
 def ensure_external_fmv_ring_buffer(framework: Path) -> bool:
-    """Restore the 32-slot queue and serialize the stateful MP4 source reader."""
+    """Keep the original 32-slot ring and make the single MP4 worker dequeue FIFO jobs."""
     source = framework / "runtime" / "src" / "gpu_fmv_hd.c"
     if not source.is_file():
         raise RuntimeError("FMV GPU source is missing; cannot configure the frame queue.")
-    lines = source.read_bytes().splitlines(keepends=True)
+
+    data = source.read_bytes()
+    newline = b"\r\n" if b"\r\n" in data else b"\n"
+    lines = data.splitlines(keepends=True)
 
     ring_previous = {
         b"#define FMV_RING         64",
@@ -1167,11 +1170,10 @@ def ensure_external_fmv_ring_buffer(framework: Path) -> bool:
         )
 
     changed = False
-    replacements = (
+    for hits, target in (
         (ring_old_hits, ring_target),
         (worker_old_hits, worker_target),
-    )
-    for hits, target in replacements:
+    ):
         if not hits:
             continue
         index = hits[0]
@@ -1183,9 +1185,69 @@ def ensure_external_fmv_ring_buffer(framework: Path) -> bool:
         )
         lines[index] = target + ending
         changed = True
+    data = b"".join(lines)
+
+    def replace_unique(
+        current: bytes, old: bytes, new: bytes, label: str
+    ) -> tuple[bytes, bool]:
+        old_count = current.count(old)
+        new_count = current.count(new)
+        if old_count == 1 and new_count == 0:
+            return current.replace(old, new, 1), True
+        if old_count == 0 and new_count == 1:
+            return current, False
+        raise RuntimeError(
+            "Unexpected FMV worker queue " + label
+            + "; refusing to rewrite the runtime source."
+        )
+
+    transformations = (
+        (
+            b"    uint64_t used;" + newline + b"    size_t bytes;",
+            b"    uint64_t used;" + newline
+            + b"    uint64_t queue_order;" + newline + b"    size_t bytes;",
+            "slot metadata",
+        ),
+        (
+            b"static uint64_t s_clock = 0;",
+            b"static uint64_t s_clock = 0;" + newline
+            + b"static uint64_t s_queue_clock = 0;",
+            "queue clock",
+        ),
+        (
+            b"            for (int i = 0; i < FMV_RING; ++i)" + newline
+            + b"                if (s_ring[i].state == 1) { job = &s_ring[i]; break; }",
+            b"            uint64_t oldest_queue_order = 0;" + newline
+            + b"            for (int i = 0; i < FMV_RING; ++i) {" + newline
+            + b"                Slot *candidate = &s_ring[i];" + newline
+            + b"                if (candidate->state == 1 &&" + newline
+            + b"                    (!job || candidate->queue_order < oldest_queue_order)) {" + newline
+            + b"                    job = candidate;" + newline
+            + b"                    oldest_queue_order = candidate->queue_order;" + newline
+            + b"                }" + newline
+            + b"            }",
+            "FIFO dequeue",
+        ),
+        (
+            b"    s->movie = movie; s->frame = frame; s->state = 1; s->used = ++s_clock;"
+            + newline + b"    SDL_CondSignal(s_cond);",
+            b"    s->movie = movie; s->frame = frame; s->state = 1; s->used = ++s_clock;"
+            + newline + b"    s->queue_order = ++s_queue_clock;"
+            + newline + b"    SDL_CondSignal(s_cond);",
+            "enqueue sequence",
+        ),
+        (
+            b"    s_cur_since = s_shown_serial = s_clock = 0;",
+            b"    s_cur_since = s_shown_serial = s_clock = s_queue_clock = 0;",
+            "queue clock reset",
+        ),
+    )
+    for old, new, label in transformations:
+        data, was_changed = replace_unique(data, old, new, label)
+        changed = changed or was_changed
 
     if changed:
-        source.write_bytes(b"".join(lines))
+        source.write_bytes(data)
     return changed
 
 def apply_patch(framework: Path, patch_file: Path) -> str:
