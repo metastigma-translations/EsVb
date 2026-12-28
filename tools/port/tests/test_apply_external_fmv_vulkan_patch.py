@@ -213,7 +213,7 @@ class ExternalFmvVulkanPatchTests(unittest.TestCase):
             )
             self.assertEqual(
                 controller.returncode, 0,
-                f"Controller CMake layer failed:\\n{controller.stderr}\\n{controller.stdout}",
+                f"Controller CMake layer failed:\n{controller.stderr}\n{controller.stdout}",
             )
 
             previous_patch_path = PATCH_PATH.with_name(
@@ -228,7 +228,7 @@ class ExternalFmvVulkanPatchTests(unittest.TestCase):
             # survive rollback of the archived layer byte-for-byte.
             vk_source = repo / "runtime/src/gpu_vk_renderer.c"
             pristine_vk_source = vk_source.read_bytes()
-            local_edit = b"\\n/* unverified local Vulkan edit */\\n"
+            local_edit = b"\n/* unverified local Vulkan edit */\n"
             vk_source.write_bytes(pristine_vk_source + local_edit)
 
             real_run_git = MODULE.run_git
@@ -236,7 +236,7 @@ class ExternalFmvVulkanPatchTests(unittest.TestCase):
             def pinned_run_git(framework_path, *args, input_text=None, check=True):
                 if args == ("rev-parse", "HEAD"):
                     return subprocess.CompletedProcess(
-                        ["git", "rev-parse", "HEAD"], 0, pin + "\\n", ""
+                        ["git", "rev-parse", "HEAD"], 0, pin + "\n", ""
                     )
                 return real_run_git(
                     framework_path, *args, input_text=input_text, check=check
