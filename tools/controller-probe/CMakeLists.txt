@@ -1,5 +1,5 @@
 cmake_minimum_required(VERSION 3.24)
-project(esvb_controller_probe LANGUAGES C)
+project(esvb_controller_probe LANGUAGES C CXX)
 
 include(FetchContent)
 set(SDL_SHARED OFF CACHE BOOL "" FORCE)
@@ -21,3 +21,17 @@ FetchContent_MakeAvailable(SDL3)
 
 add_executable(esvb_controller_probe main.c)
 target_link_libraries(esvb_controller_probe PRIVATE SDL3::SDL3-static)
+
+if(DEFINED RUNTIME_MONITOR_COMPILE_SOURCE)
+    if(NOT EXISTS "${RUNTIME_MONITOR_COMPILE_SOURCE}")
+        message(FATAL_ERROR "Runtime monitor compile fixture is missing: ${RUNTIME_MONITOR_COMPILE_SOURCE}")
+    endif()
+    if(NOT DEFINED PSXRECOMP_ROOT OR NOT EXISTS "${PSXRECOMP_ROOT}/runtime/include/psx_sdl.h")
+        message(FATAL_ERROR "PSXRECOMP_ROOT must point to the pinned runtime source")
+    endif()
+    add_executable(esvb_runtime_monitor_compile "${RUNTIME_MONITOR_COMPILE_SOURCE}")
+    target_include_directories(esvb_runtime_monitor_compile PRIVATE
+        "${PSXRECOMP_ROOT}/runtime/include")
+    target_link_libraries(esvb_runtime_monitor_compile PRIVATE SDL3::SDL3-static)
+    target_compile_features(esvb_runtime_monitor_compile PRIVATE cxx_std_17)
+endif()

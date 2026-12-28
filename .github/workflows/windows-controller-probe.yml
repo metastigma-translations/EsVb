@@ -4,6 +4,8 @@ on:
   push:
     paths:
       - "tools/controller-probe/**"
+      - "tools/controller-probe/CMakeLists.txt"
+      - "tools/controller-probe/prepare_runtime_monitor_compile.py"
       - "cmake/ApplyControllerInputPatch.cmake"
       - "cmake/ApplyRuntimeControllerAutoDetectPatch.cmake"
       - "CMakeLists.txt"
@@ -46,8 +48,11 @@ jobs:
           if ($source -match 'runtime_controller_detect_event|runtime_controller_detect_begin') { throw "Obsolete menu detector remains" }
           if ($menu -match 'input.detect_controller') { throw "PS1 menu must not contain a controller chooser" }
           Write-Host "Pinned PSXRecomp runtime hotplug patch verified"
+      - name: Generate exact runtime controller monitor compile fixture
+        shell: pwsh
+        run: python tools/controller-probe/prepare_runtime_monitor_compile.py --source psxrecomp/runtime/src/main.cpp --output build/controller-probe/runtime_controller_monitor_compile.cpp
       - name: Configure pinned SDL 3.4.10 and probe
-        run: cmake -S tools/controller-probe -B build/controller-probe -G Ninja -DCMAKE_BUILD_TYPE=Release
+        run: cmake -S tools/controller-probe -B build/controller-probe -G Ninja -DCMAKE_BUILD_TYPE=Release -DPSXRECOMP_ROOT="$PWD/psxrecomp" -DRUNTIME_MONITOR_COMPILE_SOURCE="$PWD/build/controller-probe/runtime_controller_monitor_compile.cpp"
       - name: Build Windows x64 probe
         run: cmake --build build/controller-probe --config Release --parallel
       - name: Verify PE architecture
