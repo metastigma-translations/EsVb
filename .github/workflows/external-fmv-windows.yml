@@ -14,7 +14,7 @@ on:
       - mods/preloaded/packages/esvb.presentation.external-fmv/**
       - .github/workflows/external-fmv-windows.yml
   push:
-    branches: [main]
+    branches: [main, feature/external-fmv-mp4]
     paths:
       - CMakeLists.txt
       - cmake/ApplyExternalFMVPatch.cmake
