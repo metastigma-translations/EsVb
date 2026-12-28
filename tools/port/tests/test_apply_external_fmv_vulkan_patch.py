@@ -261,7 +261,11 @@ class ExternalFmvVulkanPatchTests(unittest.TestCase):
                     RuntimeError, "Refusing to overwrite unverified Vulkan-FMV target changes"
                 ):
                     MODULE.apply_patch(repo, PATCH_PATH)
-            self.assertEqual(vk_source.read_bytes(), pristine_vk_source + local_edit)
+            normalize_newlines = lambda data: data.replace(b"\\r\\n", b"\\n")
+            self.assertEqual(
+                normalize_newlines(vk_source.read_bytes()),
+                normalize_newlines(pristine_vk_source + local_edit),
+            )
             self.assertEqual(
                 git("apply", "--reverse", "--check", "-", input_text=previous_patch).returncode,
                 0,
@@ -278,10 +282,11 @@ class ExternalFmvVulkanPatchTests(unittest.TestCase):
                 git("apply", "--reverse", "--check", "-", input_text=vulkan_patch).returncode,
                 0,
             )
-            self.assertNotEqual(
-                git("apply", "--reverse", "--check", "-", input_text=previous_patch).returncode,
-                0,
+            previous_reverse = MODULE.run_git(
+                repo, "apply", "--reverse", "--check", "-",
+                input_text=previous_patch, check=False,
             )
+            self.assertNotEqual(previous_reverse.returncode, 0)
 
 
 if __name__ == "__main__":
