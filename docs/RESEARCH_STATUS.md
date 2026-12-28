@@ -7505,3 +7505,11 @@ Build a standalone Windows x64 diagnostic executable against the exact SDL 3.4.1
 - Standard zlib/gzip/bzip2/xz/raw-DEFLATE attempts at offsets 0–15 yielded no successful decode; this does not exclude other/custom codecs or encryption.
 - Do not label the six intervals frames/expressions/tracks, and do not call the first table a confirmed palette until xrefs or another sample establish its role.
 - Next: retrieve local PE section data from `summary.json`, convert the relevant file offsets to RVAs, and recover the actual consumer/emitter functions. The `summary.json` output is not present in the accessible Library at this checkpoint.
+
+## 2026-12-28 — PE address mapping confirmed from user output
+
+- Parsed the user's supplied section table: `.text` begins at RVA `0x1000` / raw `0x400`; `.rdata` begins at RVA `0x02B40000` / raw `0x02B3EE00`; ImageBase `0x140000000`.
+- All 21 targeted string/path/format-string offsets map into `.rdata` (full table in `docs/FACE_ANIMATION_PIPELINE_RESEARCH_2026-12-28.md`).
+- High-priority mappings: `[Cast27]` RVA `0x02F54CAE`, `[Act28]` RVA `0x02F5846C`, `[Faces43]` RVA `0x02F888E4`, `cast/%02d.png` RVA `0x02F88922`.
+- This confirms address translation and section membership, not code references or function ownership.
+- Next: read-only AMD64 xref scan of `.text` and pointer-table scan of mapped data; verify each candidate with a decoder before recording it as a true xref.
