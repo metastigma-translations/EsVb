@@ -1,11 +1,14 @@
-# Active handoff — 2026-12-28: restore original 32-slot external-FMV queue
+# Active handoff — 2026-12-28: 15 FPS FMV accepted; continue with higher-rate validation
 
 Current branch: `feature/external-fmv-mp4`.
 
-- Correction to the previous rollback commit `ce8920c`: 64 is **not** the original capacity. Pinned PSXRecomp starts at `FMV_RING=32`; commit `0013ede1` raised it to 64 and `aa1091b5` raised it again to 128.
-- The correct rollback target is 32. The build helper now downgrades both 64-slot and 128-slot patched submodules to 32, leaves a pristine 32-slot source untouched, preserves line endings, and refuses unknown values.
-- The prefetch loop requests `FMV_RING - 4`, so this restores the original 28-frame lookahead. STELLA rate has now been switched back to 15/2 (7.5 fps) for the user's A/B playback check. The previous 15/1 build played at roughly 2x and switched to native video around the middle; this retest is not yet confirmed as a fix.
-- CI and product validation remain separate gates; no claim that real cutscene playback is fixed until the full Windows build and in-game result are verified.
+- **FMV 15 FPS is closed:** the user tested the current build in-game and confirmed that the original FMV plays. Do not continue treating the old 2x playback / early native-video fallback as an active defect for this mode.
+- The last FMV-side code checkpoint before controller hotplug work is `3def4a57dbbfd8407f817f5dcd7092cb54bc452a` (`revert(fmv): drop worker and FIFO experiments after CFR playback fix`). The original `FMV_RING=32` capacity remains in place.
+- **Not tested yet:** 30 FPS and 60 FPS playback. These are the next FMV rate-validation targets, not evidence that the accepted 15 FPS path is broken.
+- Separate FMV acceptance remains: validate the other two streams, full A/V sync, pause/resume, skip, stop/completion, savestate/restore, and missing/invalid replacement assets.
+- Controller hotplug is now user-confirmed: Vader 4 Pro powered on after the game launched was automatically detected. Current controller monitor is not model-specific, but physical validation with other controller models remains open.
+- Latest controller implementation/test checkpoint: `1152461fc041d003f32b2b43c0495584bac12cce`. Its Windows CI compile fixture passed against SDL 3.4.10; this is not a full EsVb product build.
+- **Next:** validate 30 FPS and 60 FPS without changing the accepted 15 FPS baseline; then continue P1 BIOS/IRQ/VBlank tracing. Keep product build, CI fixture, and hardware acceptance as separate evidence levels.
 
 ---
 
