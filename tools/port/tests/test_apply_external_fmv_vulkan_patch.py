@@ -216,10 +216,58 @@ class ExternalFmvVulkanPatchTests(unittest.TestCase):
                 f"Controller CMake layer failed:\\n{controller.stderr}\\n{controller.stdout}",
             )
 
+            previous_patch_path = PATCH_PATH.with_name(
+                "psxrecomp-external-fmv-vulkan-previous.patch"
+            )
+            previous_patch = previous_patch_path.read_text(encoding="utf-8")
+            git("apply", "--check", "-", input_text=previous_patch)
+            git("apply", "-", input_text=previous_patch)
+            git("apply", "--reverse", "--check", "-", input_text=previous_patch)
+
+            # An unrelated edit in a renderer target must block upgrade and
+            # survive rollback of the archived layer byte-for-byte.
+            vk_source = repo / "runtime/src/gpu_vk_renderer.c"
+            pristine_vk_source = vk_source.read_bytes()
+            local_edit = b"\\n/* unverified local Vulkan edit */\\n"
+            vk_source.write_bytes(pristine_vk_source + local_edit)
+
+            real_run_git = MODULE.run_git
+
+            def pinned_run_git(framework_path, *args, input_text=None, check=True):
+                if args == ("rev-parse", "HEAD"):
+                    return subprocess.CompletedProcess(
+                        ["git", "rev-parse", "HEAD"], 0, pin + "\\n", ""
+                    )
+                return real_run_git(
+                    framework_path, *args, input_text=input_text, check=check
+                )
+
+            with mock.patch.object(MODULE, "run_git", side_effect=pinned_run_git):
+                with self.assertRaisesRegex(
+                    RuntimeError, "Refusing to overwrite unverified Vulkan-FMV target changes"
+                ):
+                    MODULE.apply_patch(repo, PATCH_PATH)
+            self.assertEqual(vk_source.read_bytes(), pristine_vk_source + local_edit)
+            self.assertEqual(
+                git("apply", "--reverse", "--check", "-", input_text=previous_patch).returncode,
+                0,
+            )
+
+            # With only the exact archived layer present, the production
+            # patcher must replace it with the current source-publication fix.
+            vk_source.write_bytes(pristine_vk_source)
+            with mock.patch.object(MODULE, "run_git", side_effect=pinned_run_git):
+                result = MODULE.apply_patch(repo, PATCH_PATH)
+            self.assertEqual(result, "upgraded previous version")
             vulkan_patch = PATCH_PATH.read_text(encoding="utf-8")
-            git("apply", "--check", "-", input_text=vulkan_patch)
-            git("apply", "-", input_text=vulkan_patch)
-            git("apply", "--reverse", "--check", "-", input_text=vulkan_patch)
+            self.assertEqual(
+                git("apply", "--reverse", "--check", "-", input_text=vulkan_patch).returncode,
+                0,
+            )
+            self.assertNotEqual(
+                git("apply", "--reverse", "--check", "-", input_text=previous_patch).returncode,
+                0,
+            )
 
 
 if __name__ == "__main__":
