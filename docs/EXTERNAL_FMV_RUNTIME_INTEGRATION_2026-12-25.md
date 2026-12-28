@@ -59,8 +59,14 @@ decoded frame or return the native MDEC frame. Neither outcome increments
 The exact slot state machine, fallback branches, and required separate counters
 are documented in
 [`EXTERNAL_FMV_QUEUE_DIAGNOSTICS_2026-12-28.md`](EXTERNAL_FMV_QUEUE_DIAGNOSTICS_2026-12-28.md).
-Until exact-frame readiness, previous-frame reuse, native underflow, decode
-failure, and queue saturation are measured independently, an MF-versus-FFmpeg
-comparison would not isolate decoder performance.
+The diagnostic-only runtime instrumentation is now implemented and its
+focused synthetic regression passes; see
+[`EXTERNAL_FMV_QUEUE_DIAGNOSTICS_2026-12-28.md`](EXTERNAL_FMV_QUEUE_DIAGNOSTICS_2026-12-28.md).
+The counters have **not yet been collected during the user's real EsVb movie
+playback**, so the actual stutter cause remains open. An MF-versus-FFmpeg
+comparison is still premature until those live counters show whether the
+problem is frame decode latency, queue starvation, failed frame files, dropped
+requests, or native signature/LBA recognition.
 
-No decoder or runtime code was changed in this diagnostic checkpoint.
+No MP4 decoder/backend or replacement AAC path was changed in this checkpoint;
+the code change is limited to observability of the existing JPEG/PNG presenter.
