@@ -4,14 +4,14 @@
 ## Current checkpoint — 2026-12-28
 
 - Native boot/launch is complete.
-- Original FMV playback at 15 FPS is user-confirmed working; only 30/60 FPS validation and the separate lifecycle/media acceptance gates remain open.
+- Original FMV playback at its 15 FPS source cadence is user-confirmed working; tests with the game runtime configured for 30/60 FPS and the separate lifecycle/media acceptance gates remain open.
 - Automatic controller hotplug after game launch is user-confirmed with Vader 4 Pro; compatibility with other physical controllers remains to be tested.
 - Vulkan runtime operation is user-confirmed. OpenGL/Vulkan FMV paths may still have separate validation coverage; do not infer one backend's FMV acceptance from the other.
 
 
 The native Windows x64 port has already been launched successfully by the user. Primary boot/launch is **complete**, not an outstanding task. The work below concerns reverse-engineering coverage, fidelity, replacement-media playback, and product-quality improvements.
 
-The next implementation focus is external prerendered cutscenes. The user's requested runtime target is externally supplied MP4 assets using H.264 video + AAC audio. The user handles media conversion/restoration; this project must implement **runtime playback and game integration**, not add another conversion utility.
+The external prerendered-cutscene path is implemented and original 15 FPS FMV playback is user-accepted. The remaining work is higher game-runtime frame-rate validation and lifecycle/media coverage. The requested runtime target is externally supplied MP4 assets using H.264 video + AAC audio. The user handles media conversion/restoration; this project implements **runtime playback and game integration**, not another conversion utility.
 
 Original game inputs and generated proprietary assets remain outside Git. Public documentation must continue using neutral technical names and must not identify the original commercial title, publisher, disc serial, or original media basename.
 
@@ -19,12 +19,12 @@ Original game inputs and generated proprietary assets remain outside Git. Public
 
 ### P0 — External cutscene playback
 
-<badge color="success">15 FPS playback accepted</badge> The user has confirmed that the current build plays the original FMV in-game at its 15 FPS source cadence. The previous roughly 2x playback / early native-video fallback issue is closed for this mode. The last FMV-side code checkpoint before controller work is `3def4a57dbbfd8407f817f5dcd7092cb54bc452a`; the original `FMV_RING=32` queue is retained.
+**Status: original 15 FPS FMV playback accepted.** The user has confirmed that the current build plays the original FMV in-game at its 15 FPS source cadence. The previous roughly 2x playback / early native-video fallback issue is closed for this mode. The last FMV-side code checkpoint before controller work is `3def4a57dbbfd8407f817f5dcd7092cb54bc452a`; the original `FMV_RING=32` queue is retained.
 
 **Remaining P0 validation — do not conflate with the fixed 15 FPS issue**
 
-- **30 FPS:** not yet tested.
-- **60 FPS:** not yet tested.
+- **Game runtime at 30 FPS while playing the 15 FPS FMV:** not yet tested.
+- **Game runtime at 60 FPS while playing the 15 FPS FMV:** not yet tested.
 - Verify the other two movie streams and full-clip A/V synchronization separately.
 - Verify pause/resume, skip, stop/completion, savestate/restore, and safe behavior when replacement assets are missing or invalid.
 - Keep source-provenance, stream-generation, frame-mapping, and native fallback checks fail-closed.
