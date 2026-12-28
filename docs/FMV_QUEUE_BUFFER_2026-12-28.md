@@ -20,5 +20,5 @@ Worker count (6), memory ceiling (256 MiB), timestamps/FPS metadata, `sub`, Medi
 
 ## Validation boundary
 
-The regression covers both 32→128 and 64→128, CRLF preservation, idempotence, rejection of an unexpected value, the 124-frame prefetch expression, and the 720×540 RGBA memory bound. Repository CI and Windows provider compile must pass before treating the code change as ready. The user's full EsVb executable and actual playback still require separate verification.
+The regression covers both 32→128 and 64→128, CRLF preservation, idempotence, rejection of an unexpected value, and the 720×540 RGBA memory bound. The existing prefetch loop is unchanged and derives its 124-frame request window from `FMV_RING - 4`. Repository CI and Windows provider compile must pass before treating the code change as ready. The user's full EsVb executable and actual playback still require separate verification.
 
