@@ -37,7 +37,7 @@ This avoids the known unnecessary full-track decode. The trace has no wall-clock
 
 **Closed for the original 15 FPS playback mode:** the user has now tested the build in-game and confirmed that the movie plays. The previously reported accelerated playback / premature return to native video is no longer an open issue for this 15 FPS path. The last FMV-side code checkpoint before controller hotplug work is commit `3def4a57dbbfd8407f817f5dcd7092cb54bc452a` (`revert(fmv): drop worker and FIFO experiments after CFR playback fix`); the subsequent controller work did not reopen or change the FMV timeline.
 
-**Still open:** playback at **30 FPS** and **60 FPS** has not been tested. Do not treat 15 FPS acceptance as proof for those modes. Broader acceptance items (other movie streams, full A/V sync, and pause/skip/stop/restore lifecycle) remain separate unless independently verified.
+**Still open:** the game runtime has not yet been tested at **30 FPS** or **60 FPS** while playing the 15 FPS source FMV. These are runtime frame-rate modes, not a change to the MP4's encoded source cadence. Do not treat the 15 FPS acceptance as proof for those modes. Broader acceptance items (other movie streams, full A/V sync, and pause/skip/stop/restore lifecycle) remain separate unless independently verified.
 
 ## Validation boundary
 
