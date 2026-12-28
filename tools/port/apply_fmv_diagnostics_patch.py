@@ -204,7 +204,7 @@ TEST_PATCHES: List[Tuple[str, str]] = [
         "    fs::remove_all(root);",
         "    gpu_fmv_hd_shutdown();\n"
         "    { std::ofstream broken(root/\\"movie/frames/000000.png\\",std::ios::binary|std::ios::trunc);\n"
-        "      broken<<\\"not an image\\";
+        "      broken<<\\"not an image\\n\\";\n"
         "    }\n"
         "    index(header);\n"
         "    timeline={2000,2,5,5,0,0,5};\n"
