@@ -1,3 +1,14 @@
+# Active handoff — 2026-12-28: FMV fallback trace extended beyond initial frames
+
+Current branch: `feature/external-fmv-mp4`.
+
+- The user's Vulkan trace proves the initial pipeline reaches real external presentation: VLC provenance hook registered; calls 1–32 propagate their MDEC input provenance; MDEC colour-source provenance is valid from serial 1 onward with source LBAs advancing by ten; GPU selects external frame 0; Media Foundation decodes the first MP4 frame.
+- The initial `mask=0x84` GPU rejection is from serial 0 before the first colour MDEC decode and is expected at startup. The `SetLoc mismatch` lines for 69209/83009 while 55409 is active are expected stream filtering.
+- AAC `0xC00D36B3` is an audio-track selection failure only; the runtime explicitly falls back to original XA audio and the video pack remains prepared.
+- The supplied log cannot show the later fallback boundary: VLC/MDEC tracing stopped after 32 calls, GPU source-rejection logging exhausted its 24-record budget on pre-decode scanouts, and MP4 success logging recorded only the first frame.
+- Expanded the bounded VLC/MDEC trace to 128 calls. Media Foundation now logs the first 128 successful frame requests with request order, requested frame, target/sample PTS, PTS delta, and whether the reader sought; the first decode failure includes its request ordinal. This is diagnostic only and does not change source matching, video timing, fallback policy, or presentation.
+- A deterministic cause for the post-start fallback is **not yet proven**. The next trace will distinguish continuing MDEC provenance from MP4 decode/order starvation. Do not relax LBA, generation, serial, or frame-mapping validation.
+
 # Active handoff — 2026-12-28: Windows CMake now safely upgrades the prior Vulkan-FMV patch
 
 Current branch: `feature/external-fmv-mp4`. Current code HEAD before this documentation commit: `332e1d1cddb354f9da3428ae406f8ecacb4d9e5f`.

@@ -286,6 +286,16 @@ class ExternalFmvPatchTests(unittest.TestCase):
         self.assertNotIn("runtime/src/cosim_state.c", MODULE.patch_paths(patch))
         self.assertNotIn("runtime/tests/test_raw_ram_writers.py", patch)
 
+    def test_external_video_trace_reports_bounded_mp4_frame_progress(self):
+        provider = (ROOT / "runtime/external_fmv_media_foundation.cpp").read_text(encoding="utf-8")
+        self.assertIn("call_number <= (capture_enabled ? 128u : 4u)", provider)
+        self.assertIn("uint32_t video_request_count = 0;", provider)
+        self.assertIn("uint32_t video_success_count = 0;", provider)
+        self.assertIn("video decode failed request=%u", provider)
+        self.assertIn("video frame decoded request=%u success=%u frame=%u", provider)
+        self.assertIn("if (success_ordinal <= 128u)", provider)
+        self.assertIn("delta_pts=%lld seek=%u", provider)
+
     def test_aac_decode_diagnostics_report_the_exact_failure_stage(self):
         provider = (ROOT / "runtime/external_fmv_media_foundation.cpp").read_text(encoding="utf-8")
         for stage in (

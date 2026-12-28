@@ -1,3 +1,9 @@
+## 2026-12-28: External FMV fallback after initial frames — current evidence
+
+The latest Vulkan runtime trace confirms initial external video selection, not a complete playback fix. VLC provenance propagation succeeds for its first 32 calls; MDEC colour-source provenance becomes valid from decode serial 1 and source LBA advances in ten-sector steps. GPU selects external frame 0 and Media Foundation decodes the first MP4 frame. Initial GPU mask 0x84 belongs to serial 0 before the first colour decode. Other-pack SetLoc mismatches and AAC audio-stream failure are independent of the active 55409 video stream; native XA audio is used.
+
+The former trace was insufficient to diagnose the later switch back: MDEC tracing stopped at 32 calls, GPU rejection logging was consumed by initial pre-decode scanouts, and Media Foundation logged only its first successful frame. Diagnostic tracing now covers 128 VLC/MDEC calls and the first 128 MP4 decode successes, including request sequence, frame index, target/sample PTS, delta and seek state. The change is observational only; no source validation or fallback condition was weakened. The precise post-start rejection boundary remains open pending this trace.
+
 ## 2026-12-28: Windows CMake safe upgrade of prior Vulkan-FMV layer
 
 The user-provided CMake failure showed `M` on all three Vulkan patch targets because the submodule had the previous Vulkan-FMV patch installed. The current patch revision changes the `main.cpp` hunk to publish MDEC source provenance before Vulkan lookup, so the current patch reverse-check cannot recognize the older layer.

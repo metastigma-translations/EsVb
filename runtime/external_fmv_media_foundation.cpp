@@ -77,7 +77,7 @@ int stella_vlc_provenance_wrap(CPUState *cpu) {
     const uint32_t call_number = capture_enabled
         ? ++capture_call_count : ++passthrough_call_count;
     const bool trace_call = stella_vlc_trace_enabled() &&
-        call_number <= (capture_enabled ? 32u : 4u);
+        call_number <= (capture_enabled ? 128u : 4u);
     const uint32_t source = cpu->gpr[4];
     const uint32_t destination = cpu->gpr[5];
 
@@ -314,7 +314,8 @@ struct MovieState {
     std::vector<int16_t> audio;
     bool audio_ready = false;
     bool video_failure_logged = false;
-    bool video_success_logged = false;
+    uint32_t video_request_count = 0;
+    uint32_t video_success_count = 0;
     std::mutex video_mutex;
     IMFSourceReader *video_reader = nullptr;
     bool video_pts_valid = false;
@@ -704,10 +705,12 @@ int mf_decode_video_frame(const char *movie_dir, uint32_t frame,
         return 0;
     }
     std::lock_guard<std::mutex> video_guard(state->video_mutex);
+    const uint32_t request_ordinal = ++state->video_request_count;
     auto fail = [&](const char *reason, HRESULT hr) {
         if (!state->video_failure_logged) {
-            fmv_trace("video decode failed for %s frame %u: %s (HRESULT=0x%08lX)",
-                      movie_dir, frame, reason, static_cast<unsigned long>(hr));
+            fmv_trace("video decode failed request=%u for %s frame %u: %s (HRESULT=0x%08lX)",
+                      request_ordinal, movie_dir, frame, reason,
+                      static_cast<unsigned long>(hr));
             state->video_failure_logged = true;
         }
         return 0;
@@ -836,12 +839,15 @@ int mf_decode_video_frame(const char *movie_dir, uint32_t frame,
     *rgba = output;
     *width = state->width;
     *height = state->height;
-    if (!state->video_success_logged) {
-        fmv_trace("first MP4 frame decoded: %s frame=%u size=%dx%d target_pts=%lld sample_pts=%lld",
-                  movie_dir, frame, state->width, state->height,
+    const uint32_t success_ordinal = ++state->video_success_count;
+    if (success_ordinal <= 128u) {
+        fmv_trace("video frame decoded request=%u success=%u frame=%u size=%dx%d "
+                  "target_pts=%lld sample_pts=%lld delta_pts=%lld seek=%u",
+                  request_ordinal, success_ordinal, frame, state->width, state->height,
                   static_cast<long long>(target_pts),
-                  static_cast<long long>(state->last_video_pts_100ns));
-        state->video_success_logged = true;
+                  static_cast<long long>(state->last_video_pts_100ns),
+                  static_cast<long long>(state->last_video_pts_100ns - target_pts),
+                  need_seek ? 1u : 0u);
     }
     return 1;
 }
