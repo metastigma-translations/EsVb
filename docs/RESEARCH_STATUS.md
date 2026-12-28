@@ -7495,3 +7495,13 @@ Build a standalone Windows x64 diagnostic executable against the exact SDL 3.4.1
 - The generic image decoder reports animated WebP as unsupported at 0x30F01A4; it is unknown whether the portrait loader uses that decoder.
 - Working model: trace [Cast27] cast/cel presentation state and [Act28] expression/face activity independently, then prove or reject their relationship to VB_PORTRAITS, VB_ANIME_FACES, the cast PNG path, and the packed face resources through code xrefs.
 - Detailed context: [FACE_ANIMATION_PIPELINE_RESEARCH_2026-12-28.md](FACE_ANIMATION_PIPELINE_RESEARCH_2026-12-28.md). Next: parse PE sections from local summary.json, convert file offsets to RVAs, and recover the containing functions/xrefs.
+
+
+## 2026-12-28 — direct Face00 block inspection
+
+- Rechecked Face00.pack directly; size 6,092 bytes and SHA-256 unchanged.
+- First interval `0x10–0x50`: exactly 64 bytes / 32 little-endian words; 28 distinct values. PS1-style RGB555 interpretation forms a coherent colour table. **Strong but unproven** palette/CLUT hypothesis; exact consumer and semantics remain open.
+- Six later intervals: 980/1040/952/1076/972/992 bytes, each 4-byte aligned and sharing prefix `05 80 07 00`.
+- Standard zlib/gzip/bzip2/xz/raw-DEFLATE attempts at offsets 0–15 yielded no successful decode; this does not exclude other/custom codecs or encryption.
+- Do not label the six intervals frames/expressions/tracks, and do not call the first table a confirmed palette until xrefs or another sample establish its role.
+- Next: retrieve local PE section data from `summary.json`, convert the relevant file offsets to RVAs, and recover the actual consumer/emitter functions. The `summary.json` output is not present in the accessible Library at this checkpoint.
