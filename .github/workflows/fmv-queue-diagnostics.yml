@@ -1,0 +1,92 @@
+name: EsVb external FMV queue diagnostics
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - .github/workflows/fmv-queue-diagnostics.yml
+      - CMakeLists.txt
+      - cmake/ApplyFmvDiagnosticsPatch.cmake
+      - tools/port/apply_fmv_diagnostics_patch.py
+  pull_request:
+    paths:
+      - .github/workflows/fmv-queue-diagnostics.yml
+      - CMakeLists.txt
+      - cmake/ApplyFmvDiagnosticsPatch.cmake
+      - tools/port/apply_fmv_diagnostics_patch.py
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  fmvd-queue-regression:
+    runs-on: ubuntu-latest
+    timeout-minutes: 35
+    steps:
+      - name: Checkout EsVb and exact recursive submodules
+        uses: actions/checkout@v4
+        with:
+          submodules: recursive
+          fetch-depth: 0
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+
+      - name: Check patcher syntax
+        run: python -m py_compile tools/port/apply_fmv_diagnostics_patch.py
+
+      - name: Apply exact-pin FMV diagnostics and verify idempotence
+        shell: bash
+        run: |
+          set -euxo pipefail
+          test "$(git -C psxrecomp rev-parse HEAD)" = "b55dd44151ba76cc5c2d8ba8ee32cec34e527300"
+          python tools/port/apply_fmv_diagnostics_patch.py --target psxrecomp
+          python tools/port/apply_fmv_diagnostics_patch.py --target psxrecomp
+          git -C psxrecomp diff --check
+          git -C psxrecomp diff --stat
+
+      - name: Install native runtime test dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends \
+            build-essential cmake ninja-build pkg-config python3 \
+            zlib1g-dev libzstd-dev libpng-dev libjpeg-dev \
+            libsdl2-dev libgl1-mesa-dev libegl1-mesa-dev \
+            libx11-dev libxext-dev libxrandr-dev libxcursor-dev \
+            libxi-dev libxinerama-dev libxss-dev libxkbcommon-dev \
+            libwayland-dev libdecor-0-dev libasound2-dev libpulse-dev \
+            libudev-dev libdbus-1-dev libdrm-dev libgbm-dev libxtst-dev \
+            libssl-dev libcurl4-openssl-dev libarchive-dev libbz2-dev liblzma-dev
+
+      - name: Configure pinned PSXRecomp runtime tests
+        shell: bash
+        run: |
+          set -euxo pipefail
+          cmake -S psxrecomp/runtime -B psxrecomp/build-fmv-queue -G Ninja \
+            -DCMAKE_BUILD_TYPE=Debug \
+            -DBUILD_TESTING=ON \
+            -DPSX_OPENXR=OFF \
+            -DPSX_ENABLE_VULKAN=OFF \
+            -DPSX_PGXP_VARIANT=OFF \
+            -DPSX_DEBUG_TOOLS=OFF \
+            -DPSX_RECOMP_UI=OFF
+
+      - name: Build the instrumented FMV presenter test
+        run: cmake --build psxrecomp/build-fmv-queue --parallel 2 --target gpu_fmv_hd_test
+
+      - name: Run FMV queue and fallback regression
+        run: ctest --test-dir psxrecomp/build-fmv-queue --output-on-failure -R '^gpu_fmv_hd_test$'
+
+      - name: Upload FMV regression evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: esvb-fmv-queue-regression
+          path: |
+            psxrecomp/build-fmv-queue/CMakeCache.txt
+            psxrecomp/build-fmv-queue/Testing/Temporary/LastTest.log
+          if-no-files-found: warn
+          retention-days: 7
