@@ -46,3 +46,21 @@ Implement native playback of user-supplied external MP4 (H.264 video + AAC audio
 - **Inferred design:** extend this existing path for MP4 instead of adding a second player/window.
 - **Open:** Media Foundation compile/link support in the actual LLVM-MinGW toolchain; exact game-side clip start/stop/skip caller identities; precise XA suppression/session handoff; MP4 audio cursor state under savestate/rewind.
 - No source code, original game inputs, or user media assets have been modified or committed in this checkpoint.
+
+## Diagnostic correction — 2026-12-28
+
+The pinned `gpu_fmv_hd` implementation has an uncounted fallback path that
+must be measured before changing decoder backends. Recognition misses increment
+the existing `misses` statistic, but a recognised source frame whose external
+image slot is still requested/in progress/failed can either reuse an older
+decoded frame or return the native MDEC frame. Neither outcome increments
+`misses`.
+
+The exact slot state machine, fallback branches, and required separate counters
+are documented in
+[`EXTERNAL_FMV_QUEUE_DIAGNOSTICS_2026-12-28.md`](EXTERNAL_FMV_QUEUE_DIAGNOSTICS_2026-12-28.md).
+Until exact-frame readiness, previous-frame reuse, native underflow, decode
+failure, and queue saturation are measured independently, an MF-versus-FFmpeg
+comparison would not isolate decoder performance.
+
+No decoder or runtime code was changed in this diagnostic checkpoint.
