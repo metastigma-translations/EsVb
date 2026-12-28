@@ -323,110 +323,54 @@ class ExternalFmvPatchTests(unittest.TestCase):
         self.assertNotIn("runtime/src/cosim_state.c", MODULE.patch_paths(patch))
         self.assertNotIn("runtime/tests/test_raw_ram_writers.py", patch)
 
-    def test_external_fmv_ring_buffer_and_source_reader_worker_are_safe(self):
-        def stock_source(previous_slots: int, newline: bytes = b"\r\n") -> bytes:
-            lines = [
-                b"#define FMV_RING         " + str(previous_slots).encode("ascii"),
-                b"#define FMV_WORKERS      6",
-                b"typedef struct Slot {",
-                b"    uint64_t used;",
-                b"    size_t bytes;",
-                b"} Slot;",
-                b"static uint64_t s_clock = 0;",
-                b"static int worker(void *arg) {",
-                b"    for (;;) {",
-                b"        SDL_LockMutex(s_mutex);",
-                b"        Slot *job = NULL;",
-                b"        while (!job) {",
-                b"            if (s_stopping) { SDL_UnlockMutex(s_mutex); return 0; }",
-                b"            for (int i = 0; i < FMV_RING; ++i)",
-                b"                if (s_ring[i].state == 1) { job = &s_ring[i]; break; }",
-                b"            if (!job) SDL_CondWait(s_cond, s_mutex);",
-                b"        }",
-                b"    }",
-                b"}",
-                b"static Slot *slot_for(int movie, int frame, int request) {",
-                b"    s->movie = movie; s->frame = frame; s->state = 1; s->used = ++s_clock;",
-                b"    SDL_CondSignal(s_cond);",
-                b"    return s;",
-                b"}",
-                b"static void reset_queue(void) {",
-                b"    s_cur_since = s_shown_serial = s_clock = 0;",
-                b"}",
-            ]
-            return newline.join(lines) + newline
-
+    def test_external_fmv_ring_buffer_restores_stock_32_and_is_idempotent(self):
         for previous_slots in (64, 128):
-            for newline in (b"\n", b"\r\n"):
-                with self.subTest(previous_slots=previous_slots, newline=newline):
-                    with tempfile.TemporaryDirectory() as temporary:
-                        framework = Path(temporary)
-                        source = framework / "runtime" / "src" / "gpu_fmv_hd.c"
-                        source.parent.mkdir(parents=True)
-                        source.write_bytes(stock_source(previous_slots, newline))
+            with self.subTest(previous_slots=previous_slots):
+                with tempfile.TemporaryDirectory() as temporary:
+                    framework = Path(temporary)
+                    source = framework / "runtime" / "src" / "gpu_fmv_hd.c"
+                    source.parent.mkdir(parents=True)
+                    original = (
+                        b"#define FMV_MAX_MOVIES   16\r\n"
+                        + f"#define FMV_RING         {previous_slots}".encode("ascii")
+                        + b"\r\n"
+                        + b"#define FMV_WORKERS      6\r\n"
+                        + b"#define FMV_DECODE_MAX   (256u * 1024u * 1024u)\r\n"
+                    )
+                    source.write_bytes(original)
+                    self.assertTrue(MODULE.ensure_external_fmv_ring_buffer(framework))
+                    expected = original.replace(
+                        f"#define FMV_RING         {previous_slots}".encode("ascii"),
+                        b"#define FMV_RING         32",
+                    )
+                    self.assertEqual(source.read_bytes(), expected)
+                    self.assertIn(b"#define FMV_WORKERS      6\r\n", expected)
+                    self.assertFalse(MODULE.ensure_external_fmv_ring_buffer(framework))
+                    self.assertEqual(source.read_bytes(), expected)
 
-                        self.assertTrue(MODULE.ensure_external_fmv_ring_buffer(framework))
-                        configured = source.read_bytes()
-                        self.assertIn(b"#define FMV_RING         32" + newline, configured)
-                        self.assertIn(b"#define FMV_WORKERS      1" + newline, configured)
-                        self.assertIn(b"    uint64_t queue_order;" + newline, configured)
-                        self.assertIn(b"static uint64_t s_queue_clock = 0;" + newline, configured)
-                        self.assertIn(b"candidate->queue_order < oldest_queue_order", configured)
-                        self.assertIn(b"s->queue_order = ++s_queue_clock;" + newline, configured)
-                        self.assertIn(b"s_clock = s_queue_clock = 0;", configured)
-                        self.assertNotIn(
-                            b"                if (s_ring[i].state == 1) "
-                            b"{ job = &s_ring[i]; break; }",
-                            configured,
-                        )
-                        self.assertFalse(MODULE.ensure_external_fmv_ring_buffer(framework))
-                        self.assertEqual(source.read_bytes(), configured)
-
-                        bad_ring = configured.replace(
-                            b"#define FMV_RING         32",
-                            b"#define FMV_RING         96",
-                            1,
-                        )
-                        source.write_bytes(bad_ring)
-                        with self.assertRaisesRegex(RuntimeError, "Unexpected FMV ring definition"):
-                            MODULE.ensure_external_fmv_ring_buffer(framework)
-
-                        bad_workers = configured.replace(
-                            b"#define FMV_WORKERS      1",
-                            b"#define FMV_WORKERS      4",
-                            1,
-                        )
-                        source.write_bytes(bad_workers)
-                        with self.assertRaisesRegex(RuntimeError, "Unexpected FMV worker definition"):
-                            MODULE.ensure_external_fmv_ring_buffer(framework)
-
-                        bad_scheduler = configured.replace(
-                            b"candidate->queue_order",
-                            b"candidate->wrong_order",
-                            1,
-                        )
-                        source.write_bytes(bad_scheduler)
-                        with self.assertRaisesRegex(
-                            RuntimeError, "Unexpected FMV worker queue FIFO dequeue"
-                        ):
-                            MODULE.ensure_external_fmv_ring_buffer(framework)
+                    source.write_bytes(expected.replace(
+                        b"#define FMV_RING         32",
+                        b"#define FMV_RING         96",
+                    ))
+                    with self.assertRaisesRegex(RuntimeError, "Unexpected FMV ring definition"):
+                        MODULE.ensure_external_fmv_ring_buffer(framework)
 
         with tempfile.TemporaryDirectory() as temporary:
             framework = Path(temporary)
             source = framework / "runtime" / "src" / "gpu_fmv_hd.c"
             source.parent.mkdir(parents=True)
-            source.write_bytes(stock_source(32))
-            self.assertTrue(MODULE.ensure_external_fmv_ring_buffer(framework))
-            configured = source.read_bytes()
-            self.assertIn(b"#define FMV_RING         32\r\n", configured)
-            self.assertIn(b"#define FMV_WORKERS      1\r\n", configured)
+            original = (
+                b"#define FMV_MAX_MOVIES   16\r\n"
+                b"#define FMV_RING         32\r\n"
+                b"#define FMV_WORKERS      6\r\n"
+            )
+            source.write_bytes(original)
             self.assertFalse(MODULE.ensure_external_fmv_ring_buffer(framework))
-            self.assertEqual(source.read_bytes(), configured)
+            self.assertEqual(source.read_bytes(), original)
 
         ring_bytes = 32 * 720 * 540 * 4
         self.assertEqual(ring_bytes, 49_766_400)
         self.assertLess(ring_bytes, 256 * 1024 * 1024)
-
     def test_external_video_trace_reports_bounded_mp4_frame_progress(self):
         provider = (ROOT / "runtime/external_fmv_media_foundation.cpp").read_text(encoding="utf-8")
         self.assertIn("call_number <= (capture_enabled ? 128u : 4u)", provider)

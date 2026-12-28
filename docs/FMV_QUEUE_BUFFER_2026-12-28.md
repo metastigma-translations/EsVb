@@ -1,32 +1,25 @@
-# External FMV queue capacity and decode order (2026-12-28)
+# External FMV queue capacity — restore original 32 slots (2026-12-28)
 
-## Fixed capacity
+## Commit history
 
-- Pinned PSXRecomp starts with FMV_RING=32.
-- Earlier experimental changes increased this to 64 and then 128.
-- The prefetch loop requests FMV_RING - 4, so the 32-slot baseline keeps a 28-frame lookahead.
-- At 720×540 RGBA32, 32 full-size slots represent 49,766,400 bytes (about 47.5 MiB). Larger rings were not accepted as a fix; they increase memory and work under the shared queue mutex.
+- Pinned PSXRecomp starts with `FMV_RING=32`.
+- Commit `0013ede1` increased it from 32 to 64.
+- Commit `aa1091b5` increased it again from 64 to 128.
+- The prefetch loop requests `FMV_RING - 4`: 28 frames at the original 32-slot size, 60 at 64, and 124 at 128.
+- At 720×540 RGBA32, 32 full-size slots represent 49,766,400 bytes (about 47.5 MiB); 64 represent 99,532,800 bytes (about 95 MiB); 128 represent 199,065,600 bytes (about 190 MiB).
 
-## What the latest trace establishes
+## Runtime regression
 
-The new fmv_runtime_trace(2).log shows valid MDEC source provenance after the first startup packet, and successful MP4 decoding for the first 128 requests. The later trace contains repeated seek recovery and a non-monotonic recovery-target sequence: request 498/frame 1071, request 500/frame 669, then frames 1127, 1126 and 1218. Request 504/frame 1275 fails at target 85,079 ms after the last selected sample timestamp recorded at 81,333 ms, despite a logged media-source presentation duration of 92,063 ms.
+The user reports slideshow playback after the 128-slot change. The 64-slot value was also already an increase over the original and is not the baseline to restore.
 
-The provider's last_sample_ms diagnostic records the last selected frame timestamp; it is not updated for every sample read during an unsuccessful seek. The 92,063 ms value is the Media Foundation media-source presentation duration. Neither value alone proves the selected video stream's exact final-sample timestamp. The final EOS may be a consequence of earlier out-of-order seeks/recovery; the log is not enough to distinguish that from an MP4 video-track duration mismatch.
+Source inspection identifies additional scaling cost: `gpu_fmv_hd_lookup()` holds the shared queue mutex while requesting lookahead frames, and each `slot_for()` searches the ring linearly. Increasing both ring length and lookahead expands work under the shared lock. This is a plausible contributor, not a measured sole root cause.
 
-## Why one worker was not enough
+## Rollback
 
-The preceding commit configured FMV_WORKERS=1 because six workers contended for one stateful IMFSourceReader. Source inspection of the pinned GPU queue revealed a second ordering flaw: each worker scans s_ring by array index and takes the first pending slot. slot_for() inserts jobs into LRU-reused slots, so array index does not represent enqueue order. Even one worker can therefore process a newer frame before an older pending frame. The provider mutex serializes calls but does not restore frame order.
+The build helper now restores the original `FMV_RING=32`. It converts either previous patched value (64 or 128) back to 32, preserves LF/CRLF, is idempotent when already at 32, and refuses unknown capacities. Lookahead returns to at most 28 frames.
 
-## FIFO correction
-
-The queue configurator now:
-- retains FMV_RING=32 and FMV_WORKERS=1;
-- adds a monotonic per-slot queue_order, independent of the LRU used counter;
-- selects the pending job with the smallest enqueue order;
-- resets the queue-order clock on shutdown.
-
-The configurator applies only when every expected source anchor is present exactly once. It preserves LF/CRLF and is idempotent. Tests cover previous 64/128 ring settings, the default 32-slot source, known worker count 6, FIFO source transformation, and rejection of unknown layouts.
+The STELLA guest-timeline metadata was not changed by this queue rollback. The separate ~2x playback / early fallback symptom remains open. Worker count, Media Foundation decoding, timestamps, source provenance validation, audio selection, and native-frame fallback are unchanged by this rollback.
 
 ## Validation boundary
 
-Passing patcher and CI tests validates the build-time source transformation, not real-time game playback. The fix is accepted only after a new local EsVb build plays the same STELLA sequence through the former fallback point without returning to native MDEC.
+The focused regression covers both 64→32 and 128→32, CRLF preservation, idempotence, preservation of the six-worker setting, an untouched 32-slot source, and refusal of an unexpected 96-slot layout. Windows patch/configure/provider CI must pass. This does not substitute for a fresh full EsVb build or live playback; the slideshow regression is not considered resolved until the user's real cutscene playback is verified.

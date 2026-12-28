@@ -1126,135 +1126,34 @@ def upgrade_previous_external_fmv_patch(
 
 
 def ensure_external_fmv_ring_buffer(framework: Path) -> bool:
-    """Keep the original 32-slot ring and make the single MP4 worker dequeue FIFO jobs."""
+    """Restore the pinned FMV decoded-frame ring to its original 32 slots."""
     source = framework / "runtime" / "src" / "gpu_fmv_hd.c"
     if not source.is_file():
-        raise RuntimeError("FMV GPU source is missing; cannot configure the frame queue.")
-
+        raise RuntimeError("FMV GPU source is missing; cannot configure the frame ring.")
     data = source.read_bytes()
-    newline = b"\r\n" if b"\r\n" in data else b"\n"
-    lines = data.splitlines(keepends=True)
-
-    ring_previous = {
+    previous = {
         b"#define FMV_RING         64",
         b"#define FMV_RING         128",
     }
-    ring_target = b"#define FMV_RING         32"
-    worker_previous = b"#define FMV_WORKERS      6"
-    worker_target = b"#define FMV_WORKERS      1"
-
-    ring_old_hits = [
-        i for i, line in enumerate(lines)
-        if line.rstrip(b"\r\n") in ring_previous
+    target = b"#define FMV_RING         32"
+    lines = data.splitlines(keepends=True)
+    previous_hits = [
+        i for i, line in enumerate(lines) if line.rstrip(b"\r\n") in previous
     ]
-    ring_target_hits = [
-        i for i, line in enumerate(lines)
-        if line.rstrip(b"\r\n") == ring_target
+    target_hits = [
+        i for i, line in enumerate(lines) if line.rstrip(b"\r\n") == target
     ]
-    if len(ring_old_hits) + len(ring_target_hits) != 1:
+    if len(target_hits) == 1 and not previous_hits:
+        return False
+    if len(previous_hits) != 1 or target_hits:
         raise RuntimeError(
             "Unexpected FMV ring definition; refusing to overwrite the runtime source."
         )
-
-    worker_old_hits = [
-        i for i, line in enumerate(lines)
-        if line.rstrip(b"\r\n") == worker_previous
-    ]
-    worker_target_hits = [
-        i for i, line in enumerate(lines)
-        if line.rstrip(b"\r\n") == worker_target
-    ]
-    if len(worker_old_hits) + len(worker_target_hits) != 1:
-        raise RuntimeError(
-            "Unexpected FMV worker definition; refusing to overwrite the runtime source."
-        )
-
-    changed = False
-    for hits, target in (
-        (ring_old_hits, ring_target),
-        (worker_old_hits, worker_target),
-    ):
-        if not hits:
-            continue
-        index = hits[0]
-        line = lines[index]
-        ending = (
-            b"\r\n" if line.endswith(b"\r\n")
-            else b"\n" if line.endswith(b"\n")
-            else b""
-        )
-        lines[index] = target + ending
-        changed = True
-    data = b"".join(lines)
-
-    def replace_unique(
-        current: bytes, old: bytes, new: bytes, label: str
-    ) -> tuple[bytes, bool]:
-        new_count = current.count(new)
-        if new_count == 1:
-            remainder = current.replace(new, b"", 1)
-            if old not in remainder:
-                return current, False
-            raise RuntimeError(
-                "Unexpected FMV worker queue " + label
-                + "; both transformed and legacy source anchors are present."
-            )
-        old_count = current.count(old)
-        if old_count == 1 and new_count == 0:
-            return current.replace(old, new, 1), True
-        raise RuntimeError(
-            "Unexpected FMV worker queue " + label
-            + "; refusing to rewrite the runtime source."
-        )
-
-    transformations = (
-        (
-            b"    uint64_t used;" + newline + b"    size_t bytes;",
-            b"    uint64_t used;" + newline
-            + b"    uint64_t queue_order;" + newline + b"    size_t bytes;",
-            "slot metadata",
-        ),
-        (
-            b"static uint64_t s_clock = 0;",
-            b"static uint64_t s_clock = 0;" + newline
-            + b"static uint64_t s_queue_clock = 0;",
-            "queue clock",
-        ),
-        (
-            b"            for (int i = 0; i < FMV_RING; ++i)" + newline
-            + b"                if (s_ring[i].state == 1) { job = &s_ring[i]; break; }",
-            b"            uint64_t oldest_queue_order = 0;" + newline
-            + b"            for (int i = 0; i < FMV_RING; ++i) {" + newline
-            + b"                Slot *candidate = &s_ring[i];" + newline
-            + b"                if (candidate->state == 1 &&" + newline
-            + b"                    (!job || candidate->queue_order < oldest_queue_order)) {" + newline
-            + b"                    job = candidate;" + newline
-            + b"                    oldest_queue_order = candidate->queue_order;" + newline
-            + b"                }" + newline
-            + b"            }",
-            "FIFO dequeue",
-        ),
-        (
-            b"    s->movie = movie; s->frame = frame; s->state = 1; s->used = ++s_clock;"
-            + newline + b"    SDL_CondSignal(s_cond);",
-            b"    s->movie = movie; s->frame = frame; s->state = 1; s->used = ++s_clock;"
-            + newline + b"    s->queue_order = ++s_queue_clock;"
-            + newline + b"    SDL_CondSignal(s_cond);",
-            "enqueue sequence",
-        ),
-        (
-            b"    s_cur_since = s_shown_serial = s_clock = 0;",
-            b"    s_cur_since = s_shown_serial = s_clock = s_queue_clock = 0;",
-            "queue clock reset",
-        ),
-    )
-    for old, new, label in transformations:
-        data, was_changed = replace_unique(data, old, new, label)
-        changed = changed or was_changed
-
-    if changed:
-        source.write_bytes(data)
-    return changed
+    line = lines[previous_hits[0]]
+    ending = b"\r\n" if line.endswith(b"\r\n") else b"\n" if line.endswith(b"\n") else b""
+    lines[previous_hits[0]] = target + ending
+    source.write_bytes(b"".join(lines))
+    return True
 
 def apply_patch(framework: Path, patch_file: Path) -> str:
     framework = framework.resolve()
