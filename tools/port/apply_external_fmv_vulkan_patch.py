@@ -117,7 +117,7 @@ def _matches_head_text(framework: Path, relative_path: str) -> bool:
         return False
     current = target.read_bytes().decode("utf-8", errors="strict")
     baseline = run_git(framework, "show", f"HEAD:{relative_path}").stdout
-    normalize = lambda value: value.replace("\\r\\n", "\\n").replace("\\r", "\\n")
+    normalize = lambda value: value.replace(chr(13) + chr(10), chr(10)).replace(chr(13), chr(10))
     return normalize(current) == normalize(baseline)
 
 
