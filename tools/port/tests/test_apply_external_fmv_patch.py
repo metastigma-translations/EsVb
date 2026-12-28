@@ -308,7 +308,8 @@ class ExternalFmvPatchTests(unittest.TestCase):
             with self.assertRaisesRegex(RuntimeError, "Unexpected FMV ring definition"):
                 MODULE.ensure_external_fmv_ring_buffer(framework)
 
-    def test_external_video_trace_reports_bounded_mp4_frame_progress(self):        provider = (ROOT / "runtime/external_fmv_media_foundation.cpp").read_text(encoding="utf-8")
+    def test_external_video_trace_reports_bounded_mp4_frame_progress(self):
+        provider = (ROOT / "runtime/external_fmv_media_foundation.cpp").read_text(encoding="utf-8")
         self.assertIn("call_number <= (capture_enabled ? 128u : 4u)", provider)
         self.assertIn("uint32_t video_request_count = 0;", provider)
         self.assertIn("uint32_t video_success_count = 0;", provider)
