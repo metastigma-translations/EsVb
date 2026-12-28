@@ -210,3 +210,48 @@ Re-read the available 6,092-byte resource directly and rechecked its SHA-256: `9
 ## Implementation constraint
 
 Do not choose a portrait animation technology from the current evidence. First establish record boundaries, function references, runtime update cadence, and dialogue/character mapping. Treat the current findings as a reverse-engineering checkpoint, not an implemented feature.
+
+## 2026-12-28 — PE file-offset to RVA/VA mapping
+
+The user ran the report-derived section mapping against the same executable and supplied the complete section table. The relevant strings all fall inside `.rdata`; none of the listed offsets is in the overlay.
+
+PE image base: `0x140000000`.
+
+| File offset | Section | RVA | VA |
+|---:|---|---:|---:|
+| `0x2EA6571` | `.rdata` | `0x02EA7771` | `0x142EA7771` |
+| `0x2EA6915` | `.rdata` | `0x02EA7B15` | `0x142EA7B15` |
+| `0x2EA6962` | `.rdata` | `0x02EA7B62` | `0x142EA7B62` |
+| `0x2EA6A39` | `.rdata` | `0x02EA7C39` | `0x142EA7C39` |
+| `0x2EA6D14` | `.rdata` | `0x02EA7F14` | `0x142EA7F14` |
+| `0x2F4D008` | `.rdata` | `0x02F4E208` | `0x142F4E208` |
+| `0x2F4D0AA` | `.rdata` | `0x02F4E2AA` | `0x142F4E2AA` |
+| `0x2F4D0FD` | `.rdata` | `0x02F4E2FD` | `0x142F4E2FD` |
+| `0x2F4D10B` | `.rdata` | `0x02F4E30B` | `0x142F4E30B` |
+| `0x2F5340F` | `.rdata` | `0x02F5460F` | `0x142F5460F` |
+| `0x2F53AAE` | `.rdata` | `0x02F54CAE` | `0x142F54CAE` |
+| `0x2F57163` | `.rdata` | `0x02F58363` | `0x142F58363` |
+| `0x2F57186` | `.rdata` | `0x02F58386` | `0x142F58386` |
+| `0x2F5726C` | `.rdata` | `0x02F5846C` | `0x142F5846C` |
+| `0x2F5757A` | `.rdata` | `0x02F5877A` | `0x142F5877A` |
+| `0x2F57925` | `.rdata` | `0x02F58B25` | `0x142F58B25` |
+| `0x2F876E4` | `.rdata` | `0x02F888E4` | `0x142F888E4` |
+| `0x2F87722` | `.rdata` | `0x02F88922` | `0x142F88922` |
+| `0x30EFA54` | `.rdata` | `0x030F0C54` | `0x1430F0C54` |
+| `0x30EFB3C` | `.rdata` | `0x030F0D3C` | `0x1430F0D3C` |
+| `0x30F01A4` | `.rdata` | `0x030F13A4` | `0x1430F13A4` |
+
+### Section layout relevant to the mapping
+
+- `.text`: RVA `0x1000`, raw offset `0x400`, raw size `0x2B3EA00`, virtual size `0x2B3E966`.
+- `.rdata`: RVA `0x02B40000`, raw offset `0x02B3EE00`, raw size `0x71C800`, virtual size `0x71C704`.
+- ImageBase `0x140000000`; the displayed VA values are `ImageBase + RVA`.
+- The target strings are therefore all mapped image data in `.rdata`, making RIP-relative code references and possible pointer-table indirections the next useful search targets.
+
+### Evidence boundary
+
+The mapping establishes the address translation and section membership only. It does **not** identify any referencing instruction, containing function, code path, or caller. Those require disassembly/xref evidence from the executable bytes.
+
+### Next action
+
+Run a read-only AMD64 string-xref scan over `.text` for the mapped `.rdata` addresses and check pointer-sized references in mapped data sections. Validate candidate instruction references with an x86-64 decoder before treating them as code xrefs. Keep the executable itself and raw report outside Git.
