@@ -13,6 +13,7 @@ on:
       - tools/port/tests/test_apply_external_fmv_vulkan_patch.py
       - tools/port/apply_external_fmv_patch.py
       - tools/port/apply_external_fmv_vulkan_patch.py
+      - patches/upstream/psxrecomp-external-fmv-vulkan-previous.patch
       - cmake/ApplyOverlayValidationPatch.cmake
       - cmake/ApplyExternalFMVPatch.cmake
       - cmake/ApplyExternalFMVVulkanPatch.cmake
