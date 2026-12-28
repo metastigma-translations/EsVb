@@ -71,7 +71,7 @@ class ExternalFmvVulkanPatchTests(unittest.TestCase):
         previous_path = PATCH_PATH.with_name(
             "psxrecomp-external-fmv-vulkan-previous.patch"
         )
-        raw = previous_path.read_bytes().replace(b"\\r\\n", b"\\n").replace(b"\\r", b"\\n")
+        raw = previous_path.read_bytes().replace(b"\r\n", b"\n").replace(b"\r", b"\n")
         self.assertEqual(
             hashlib.sha256(raw).hexdigest(),
             MODULE.PREVIOUS_PATCH_SHA256,
