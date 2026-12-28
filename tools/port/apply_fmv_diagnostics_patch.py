@@ -96,7 +96,7 @@ C_DEBUG_OLD = """int gpu_fmv_hd_debug_json(char *out, size_t cap) {
 C_DEBUG_NEW = """int gpu_fmv_hd_debug_json(char *out, size_t cap) {
     uint64_t exact, previous, native_underflows, decode_failures, request_drops, copy_failures;
     int requested, decoding, ready, failed;
-    int target_frame = s_dbg_requested_frame;
+    int target_frame = -1;
     exact = s_exact_frames;
     previous = s_previous_reuses;
     native_underflows = s_native_underflows;
@@ -180,15 +180,15 @@ TEST_PATCHES: List[Tuple[str, str]] = [
         "    auto two=header;two.frames=2;two.stream_lba_hi=0;index(two);\n"
         "    { std::ofstream broken(root/\"movie/frames/000001.png\",std::ios::binary|std::ios::trunc);\n"
         "      broken<<\"not a PNG frame\"; }\n"
-        "    timeline={1000,1,4,2,0,0,2};",
+        "    timeline={1000,1,4,2,0,0,2};\n"
+        "    const uint64_t previous_before=debug_value(\"previous_reuses\");\n"
+        "    const uint64_t decode_before=debug_value(\"decode_failures\");",
     ),
     (
         "    timeline.delivered_lba=10;timeline.decode_serial++;timeline.cycle+=1000;timeline.frame++;\n"
         "    bool mapped_second=false;\n"
         "    for(int i=0;i<200 && !mapped_second;++i){mapped_second=lookup() && output.rgba[0]==255;if(!mapped_second)SDL_Delay(2);}\n"
         "    check(mapped_second,\"identical source image selects second HD frame by delivered sector\");",
-        "    const uint64_t previous_before=debug_value(\"previous_reuses\");\n"
-        "    const uint64_t decode_before=debug_value(\"decode_failures\");\n"
         "    timeline.delivered_lba=10;timeline.decode_serial++;timeline.cycle+=1000;timeline.frame++;\n"
         "    bool mapped_second=false;\n"
         "    for(int i=0;i<200 && !mapped_second;++i){\n"
