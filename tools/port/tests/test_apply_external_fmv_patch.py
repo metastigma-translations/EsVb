@@ -296,8 +296,8 @@ class ExternalFmvPatchTests(unittest.TestCase):
         self.assertNotIn("runtime/src/cosim_state.c", MODULE.patch_paths(patch))
         self.assertNotIn("runtime/tests/test_raw_ram_writers.py", patch)
 
-    def test_external_fmv_ring_buffer_expansion_is_isolated_and_idempotent(self):
-        for previous_slots in (32, 64):
+    def test_external_fmv_ring_buffer_is_capped_at_64_and_idempotent(self):
+        for previous_slots in (32, 128):
             with self.subTest(previous_slots=previous_slots):
                 with tempfile.TemporaryDirectory() as temporary:
                     framework = Path(temporary)
@@ -314,7 +314,7 @@ class ExternalFmvPatchTests(unittest.TestCase):
                     self.assertTrue(MODULE.ensure_external_fmv_ring_buffer(framework))
                     expected = original.replace(
                         f"#define FMV_RING         {previous_slots}".encode("ascii"),
-                        b"#define FMV_RING         128",
+                        b"#define FMV_RING         64",
                     )
                     self.assertEqual(source.read_bytes(), expected)
                     self.assertIn(b"#define FMV_WORKERS      6\r\n", expected)
@@ -322,14 +322,14 @@ class ExternalFmvPatchTests(unittest.TestCase):
                     self.assertEqual(source.read_bytes(), expected)
 
                     source.write_bytes(expected.replace(
-                        b"#define FMV_RING         128",
+                        b"#define FMV_RING         64",
                         b"#define FMV_RING         96",
                     ))
                     with self.assertRaisesRegex(RuntimeError, "Unexpected FMV ring definition"):
                         MODULE.ensure_external_fmv_ring_buffer(framework)
 
-        ring_bytes = 128 * 720 * 540 * 4
-        self.assertEqual(ring_bytes, 199_065_600)
+        ring_bytes = 64 * 720 * 540 * 4
+        self.assertEqual(ring_bytes, 99_532_800)
         self.assertLess(ring_bytes, 256 * 1024 * 1024)
     def test_external_video_trace_reports_bounded_mp4_frame_progress(self):
         provider = (ROOT / "runtime/external_fmv_media_foundation.cpp").read_text(encoding="utf-8")

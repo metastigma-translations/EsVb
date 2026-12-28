@@ -1,24 +1,24 @@
-# External FMV queue buffer experiment — 2026-12-28
+# External FMV queue capacity regression and rollback — 2026-12-28
 
-## User observation
+## Commit history
 
-After changing the external MP4 to 30 FPS, the user observed alternating native/external frames and stutter. The first 64-slot expansion (60 requested frames ahead) was still insufficient in the user's test. This is a playback observation, not proof of the underlying cause.
+- The pinned runtime starts with `FMV_RING=32`.
+- Commit `0013ede1` raised it to 64. The prefetch loop requests `FMV_RING - 4`, so this means up to 60 frames ahead.
+- Commit `aa1091b5` raised it again to 128, allowing up to 124 frames ahead. It did not change the six workers or the 256 MiB decoded-image ceiling.
+- At 720×540 RGBA32, 64 full-size slots represent 99,532,800 bytes (about 95 MiB); 128 represent 199,065,600 bytes (about 190 MiB).
 
-## Source finding
+## Runtime regression
 
-- The base runtime had `FMV_RING=32`; the first buffer-only pass raised it to 64.
-- The existing prefetch loop requests `FMV_RING - 4`, so a 64-slot ring requests up to 60 frames.
-- At 30 FPS, 60 frames are about 2 seconds of lookahead.
-- The existing decoded-image memory ceiling is 256 MiB.
-- A full 128-slot ring of 720×540 RGBA32 images is 199,065,600 bytes (about 190 MiB), below that ceiling.
+The user reports that playback became a slideshow after the 128-slot change. This is a confirmed observation on the user's build, not proof that memory pressure is the only cause.
 
-## Current isolated change
+Source inspection identifies an additional scaling cost: `gpu_fmv_hd_lookup()` holds the shared queue mutex while it requests the lookahead frames, and each `slot_for()` searches the ring linearly. The maximum lookahead and ring-search work both grew when the capacity changed from 64 to 128. The workers still share that mutex while acquiring jobs and publishing decoded frames.
 
-The patch applicator now raises the pinned `FMV_RING` definition to 128. It accepts the pristine value 32 or the previously installed value 64, preserves line endings, is idempotent at 128, and rejects unexpected values. The unchanged prefetch loop then requests up to 124 frames (about 4.13 seconds at 30 FPS).
+## Rollback
 
-Worker count (6), memory ceiling (256 MiB), timestamps/FPS metadata, `sub`, Media Foundation decoding, AAC/XA audio, and native-frame fallback remain unchanged.
+The build helper now keeps `FMV_RING=64`. It changes either the pristine 32-slot source or an already-patched 128-slot source to 64, preserves LF/CRLF, is idempotent at 64, and refuses unknown capacities. The lookahead returns to at most 60 frames.
+
+The 15 fps STELLA guest-timeline correction is independent and remains unchanged. Worker count, Media Foundation decoding, timestamps, source provenance validation, audio selection, and native-frame fallback are unchanged by this rollback.
 
 ## Validation boundary
 
-The regression covers both 32→128 and 64→128, CRLF preservation, idempotence, rejection of an unexpected value, and the 720×540 RGBA memory bound. The existing prefetch loop is unchanged and derives its 124-frame request window from `FMV_RING - 4`. Repository CI and Windows provider compile must pass before treating the code change as ready. The user's full EsVb executable and actual playback still require separate verification.
-
+The focused regression covers 32→64 and 128→64, CRLF preservation, idempotence, preservation of the six-worker setting, and refusal of an unexpected 96-slot layout. Windows patch/configure/provider CI must pass. This does not substitute for a fresh full EsVb build or live playback; the slideshow regression is not considered resolved until the user's real cutscene playback is verified.
