@@ -1,3 +1,15 @@
+# Active technical checkpoint — 2026-12-28 (Face00 block inspection)
+
+## Newly confirmed resource observations
+
+- Rechecked the accessible Face00.pack bytes and SHA-256 `9f92c7e6bf4fe4165c124240911918eb0368bf613fe345b1adfe16616d97aae3`.
+- The first 64-byte interval contains 32 little-endian 16-bit words, with 28 distinct values. Interpreted as PS1-style RGB555 they form a coherent colour table. This is now a **strong CLUT/palette hypothesis**, not a confirmed format label; no consumer xref or second sample has proved its role.
+- The following six 4-byte-aligned intervals are 980/1040/952/1076/972/992 bytes and all start `05 80 07 00`.
+- Standard zlib/gzip/bzip2/xz/raw-DEFLATE trials did not decode these blocks at tested offsets 0–15. This is a bounded negative result, not proof of encryption or a custom codec.
+- Exact byte-level notes and evidence boundaries: [FACE_ANIMATION_PIPELINE_RESEARCH_2026-12-28.md](FACE_ANIMATION_PIPELINE_RESEARCH_2026-12-28.md).
+- The local `summary.json` output is not currently available in the accessible Library. Next: obtain its PE section table, map the relevant string file offsets to RVAs, then recover code xrefs. Also compare another individual Face package before generalizing the Face00 layout.
+
+---
 # Active technical checkpoint — 2026-12-28 (expanded report context)
 
 ## Portrait / cast / facial-state evidence update
