@@ -421,3 +421,15 @@ VBRBC's standard-library extractor `inputs/tools/face_transform_table_dump.py` n
 **P2b 13-knot pixel-pass structure recovered (2026-12-29):** the 13 triples are evaluated as piecewise-linear tapered contour controls. For knot `(v0,v1,v2)`, the main path derives `t=scan/(v2*scale)`, requires `0<=t<1`, interpolates `curve=v0+(v1-v0)*t`, and computes transverse offset `d=pixel_cross-curve`. Its main accepted band is `-5.8*(1-t) <= d <= 4.1*(1-t)`, with additional mode/edge clamps. The scale is selected from one of two pairs (`0.68/1.08` or `1.0/0.63`) according to `v0<95`. Accepted pixels get a local blend weight and interpolate RGB controls from the selected 9-entry mode row.
 
 This confirms the 13 knots form a 13-segment piecewise-linear tapered contour/ribbon mask in canonical raster coordinates; it does not identify the feature as eyes, mouth, eyelids or hairline. Next: derive the branch-specific clamps and exact blend-weight mapping from the knot strip to RGB-control indices, then validate against rendered bitmap samples. P2b remains open until an end-to-end synchronized expression transition is verified.
+
+## P2b next-step correction — 2026-12-29
+
+The 13-knot pass has progressed beyond the previous high-level contour description. The exact mode-dependent scales, transverse warp, principal signed band, one-sided positive extension and intermediate knot scalar are now documented in [the VBRBC pixel-pass report](https://github.com/metastigma-translations/VBRBC/blob/main/inputs/reports/face_knot_pixel_pass_2026-12-29.md) and mirrored in the EsVb face-pipeline research.
+
+**The next blocker is no longer merely discovering the knot equations.** It is to:
+1. Recover the remaining mode/edge clamps around the native pixel-pass branches and the exact routing of `knot_value` plus `channel_scalar = 0.3R+0.6G+0.1B`.
+2. Derive which endpoint indices from the nine-entry mode row are selected for each pixel, and the precise interpolation weights, including sparse modes 4/5.
+3. Build a deterministic reference renderer/trace for one known fingerprint, compare generated intermediate DIB pixels against the native output, and only then port the colour/contour pass.
+4. Continue the single-character trace from the selected fingerprint/Bastion state into Act28 choice/blink/lip update timing.
+
+Do not assign facial-part names to the contour or profile groups without bitmap/runtime correlation. Do not mark P2b complete based on a static HD portrait; synchronized animated expression change remains the acceptance gate.
