@@ -742,20 +742,38 @@ The code at VAs `0x14278FAEA`–`0x14279166B` then evaluates floating-point coor
 
 The integer mode controls actual resampling branches:
 
-- Mode 1 satisfies `mode | 4 == 5` and enters a dedicated branch at VA `0x142790034`.
-- Mode 2 takes a separate setup branch at VA `0x14278FFA0`.
-- Mode 4 selects coefficient `0.43` from the two-entry constant table near VA `0x142F529D8`; the other modes in that test select `0.36`.
-- Modes 0, 3 and 5 use the common coefficient branch.
-- All 33 mode-0 records have all five leading floats and the final float equal to zero.
+- Modes `1` and `5` both satisfy `mode | 4 == 5` and enter the dedicated branch at VA `0x142790034`.
+- Mode `2` takes a separate setup branch at VA `0x14278FFA0` and loads coefficient `0.26` from VA `0x142F529E8`.
+- Mode `4` selects coefficient `0.43` from the two-entry table near VA `0x142F529D8`.
+- Modes `0`, `1`, `3` and `5` start with coefficient `0.36`; modes `1` and `5` then take their additional dedicated branch, while modes `0` and `3` remain on the common path.
+- All 33 mode-0 records have all six floating-point fields equal to zero.
 
-Mode counts across the 232 records are `0:33, 1:63, 2:41, 3:79, 4:9, 5:7`. The five leading floats and final float are per-key transform parameters, not generic dimensions. Their exact semantic names remain open: the EXE proves they feed spatial mapping/interpolation, but the code alone does not yet justify labels such as eye center, mouth radius, scale, or expression strength.
+Mode counts across the 232 records are `0:33, 1:63, 2:41, 3:79, 4:9, 5:7`. The record fields feed source bounds and per-pixel spatial mapping/interpolation as detailed below; their semantic names as facial features remain unknown.
 
 **Confirmed:** bitmap object layout, fallback condition on HDC, four-band memmove repack, 384-pixel internal row pitch, opaque-alpha RGB interpolation, and the mode-dependent transform branches.
 
-**Still open:** symbolic meaning of individual float fields, full final output bounds/coordinate mapping, and the artistic/temporal meaning of each mode. Do not equate any mode number with a specific FaceNN slot, blink phase or dialogue expression until those mappings are separately proven.
+**Still open:** the semantic names of the source-space center/extent values, exact final display bounds, and the artistic/temporal meaning of each mode. Do not equate a mode number or transform value with a specific FaceNN slot, blink phase or dialogue expression until those mappings are separately proven.
 
 ## 2026-12-29 correction — source-region grid is 5×2 per ten-key group
 
 A final pass over the integer arithmetic at VA `0x14278F7FD`–`0x14278F872` corrected the source-row expression. The code computes `group=floor(ordinal/10)`, `remainder=ordinal-10*group`, `column=ordinal%5`, and `row=floor(remainder/5)`, equivalent to `floor((ordinal%10)/5)`. The row is calculated from `remainder*0x34 >> 8`, which yields 0 for remainder 0–4 and 1 for remainder 5–9. It is not `floor((ordinal%20)/5)`.
 
 Each shared `ink/cast` group therefore selects from a 5-column × 2-row base grid. For the 1920×1844 ink canvas, X positions remain 0/192/384/576/768 and the only selected Y positions are 0 and 461. The earlier four-row list (0/461/922/1383) was wrong for this loader. The Bastion table for ordinals 0–6 remains unchanged because both expressions happen to agree over that initial range.
+
+## 2026-12-29 follow-up — exact transform-record fields recovered
+
+The 232 records at `0x142F90DB0` are 28 bytes each and parse as five floats, a DWORD mode at `+0x14`, and one trailing float at `+0x18`:
+
+| Offset | Field | Use in the EXE |
+|---:|---|---|
+| `+0x00` | F0 | X center/anchor in canonical 144×173 coordinates |
+| `+0x04` | F1 | Y center/anchor in canonical 144×173 coordinates |
+| `+0x08` | F2 | Horizontal half-extent input, multiplied by 0.7 |
+| `+0x0C` | F3 | Vertical half-extent input, added to 18 |
+| `+0x10` | F4 | Absolute value added to that vertical half-extent |
+| `+0x14` | mode | Chooses the resampling branch |
+| `+0x18` | F5 | Quadratic warp coefficient in `base + F5*t²` |
+
+The renderer builds canonical extents `E=(0.7*F2, F3+18+abs(F4))`, forms `C-E`/`C+E`, scales X by source width/144 and Y by source height/173, then truncates/clips the rectangle to the selected source region. This is the region processed by the warp; the fields do not yet identify named features such as eyes or mouth.
+
+F5 is nonzero only in the two dedicated warp modes: mode 1 has 59/63 nonzero records (range -3.66…3.94), mode 5 has 7/7 (range -1.40…2.31). Modes 0, 2, 3, 4 have F5=0. All six floats in mode 0 are zero in all 33 records. The row/grid formula remains the corrected 5×2 layout per ten-key group.
