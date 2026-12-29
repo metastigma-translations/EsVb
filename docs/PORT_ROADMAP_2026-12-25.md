@@ -399,3 +399,18 @@ Three cases (44, 56, 172) have both 40-byte profiles disabled too; their custom 
 VBRBC now has the standard-library tool `inputs/tools/face_transform_table_dump.py`. It exports the fingerprint keys, both per-key transform tables, and special switch-table targets as CSV/JSON. The built-in self-test passed. Running it against the uploaded EXE SHA-256 `b00c052b5a68b5aae679e635230d7884d3ce7a947afdb32c2ecd0e3331b8e469` generated 232 rows which matched the independent extraction field-for-field. The manual `portrait-forensics.yml` workflow now runs the self-test and exports both table reports.
 
 **Next P2b action:** derive the remaining per-pixel mapping driven by each active G profile (including how the two passes write/read the intermediate raster), symbolically recover the 15 hard-coded presets, and compare the resulting regions against actual PNG output. Then trace one mapped portrait state through Act28 update timing. P2b remains open until an end-to-end animated portrait transition is demonstrated; do not mark a static HD replacement as completion.
+
+## P2b mode RGB-control table and final GDI presentation — 2026-12-29
+
+A final mode-indexed table follows the ordinal-specific spatial profiles:
+
+- VA `0x142F94CB0`, six mode rows × nine DWORDs, 36-byte row stride.
+- Selected by the 28-byte record's mode at VA `0x142793BAF`.
+- The per-pixel pass extracts low-24-bit RGB components from selected entries and blends R/G/B independently using floating-point weights. The high byte is not used by this interpolation; output alpha is forced to `0xFF`.
+- Modes 0–3 each have nine populated RGB values; mode 4 has four populated entries (indices 1/3/5/7); mode 5 has five (0/2/4/6/8). This is a separate color-control mechanism from the 28-byte and 40-byte spatial records. Do not assign named artistic/semantic regions to the nine values yet.
+
+The final GDI output sequence is confirmed: `GDI32!SetStretchBltMode(hdc, 4)` (`HALFTONE`) at VA `0x14279514A`, `SetBrushOrgEx(hdc,0,0,NULL)` at `0x142795170`, then `StretchBlt` at `0x1427951FB` with `SRCCOPY` (`0x00CC0020`) using computed source and destination rectangles. This proves that the internal raster is finally scaled into a caller-provided destination HDC rectangle; 36×44 is not necessarily the final displayed size.
+
+VBRBC's standard-library extractor `inputs/tools/face_transform_table_dump.py` now exports the six × nine RGB control words in JSON and `face_mode_rgb_controls.csv` (54 rows). Its 36-byte record/RGB extraction self-test passes; the uploaded EXE SHA-256 run recovered all 232 transform records, 15 special ordinal handlers and all 54 mode-control values. The workflow now emits the mode CSV in its artifact.
+
+**Next P2b action:** derive the exact coordinate-to-control selection function that chooses/blends the nine RGB controls for each pixel, then map the special mode4/5 sparse patterns and confirm them against output bitmaps. Retain the GDI HALFTONE destination scaling in any replacement path. The current evidence reconstructs the native pixel pipeline more completely, but does not yet prove the relationship between those control values and live Act28 blink/lip updates or establish an end-to-end animated HD replacement.
