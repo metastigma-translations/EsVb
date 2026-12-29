@@ -1514,6 +1514,1526 @@ Mode counts across the 232 records are `0:33, 1:63, 2:41, 3:79, 4:9, 5:7`. The r
 
 **Still open:** the semantic names of the source-space center/extent values, exact final display bounds, and the artistic/temporal meaning of each mode. Do not equate a mode number or transform value with a specific FaceNN slot, blink phase or dialogue expression until those mappings are separately proven.
 
+## 2026-12-29 correction — source-region row uses a 20-ordinal cycle
+
+The reciprocal multiply at VA `0x14278F803` uses `0xCCCCCCCD >> 36` to calculate `q20=floor(ordinal/20)`, then forms `rem20=ordinal-20*q20=ordinal%20`. The row is `floor(rem20/5)`, implemented with `rem20*0x34 >> 8`, yielding row indices 0–3. The column is calculated independently as `ordinal%5`.
+
+This produces five columns × four row bands per 20-ordinal cycle. The shared asset number is still `floor(ordinal/10)`, so each numbered 10-key image group occupies two adjacent bands: even groups use rows 0–1, odd groups use rows 2–3. On the 1920×1844 ink canvas, the four possible Y positions are 0, 461, 922 and 1383. The earlier `%10` row expression and 5×2 statement were incorrect. Bastion ordinals 0–6 remain unchanged (rows 0 and 1).
+
+## Scope
+
+This record captures a static binary/resource survey relevant to the port's portrait and character-face presentation requirements. It intentionally records only technical identifiers and observed bytes; it does not identify the provenance of the comparison executable or name the external product/build from which the observations were taken.
+
+The executable itself and the large source archive are not stored in Git. Findings below come from a locally generated PE triage report and the separately available small resource file. Offsets printed by the triage report are **file offsets**; they have not yet been converted to PE RVAs or virtual addresses.
+
+## Confirmed — executable string evidence
+
+The local executable contains the following game-specific strings at the file offsets reported by the triage script:
+
+| File offset | Exact string | What the string establishes |
+|---:|---|---|
+| `0x2EA6571` | `VB_PORTRAITS` | A portrait-specific identifier is present. |
+| `0x2F4D008` | `VB_PORTRAITS` | Second occurrence of the identifier. |
+| `0x30EFB3C` | `VB_PORTRAITS` | Third occurrence of the identifier. |
+| `0x2F4D0AA` | `VB_ANIME_FACES` | An identifier explicitly naming animated faces is present. |
+| `0x30EFA54` | `VB_ANIME_FACES` | Second occurrence of the identifier. |
+| `0x2F4D0FD` | `VB_FACE28_LOG` | A face-related diagnostic label is present. |
+| `0x2F5340F` | `VB_FACE_LOG` | A face-related diagnostic label is present. |
+| `0x2F57186` | `VB_BASTION_FACE` (UTF-16LE) | A character-specific face identifier is present. |
+| `0x2F4D10B` | `Dialogue` | A dialogue-related label is present in the same string cluster. |
+
+Additional diagnostic format strings:
+
+**`[Cast27]` at `0x2F53AAE`**
+```text
+[Cast27] f=%u slot=%d id=%08x cel=%08x view=%d action=%d phase=%d mirror=%d talk=%d walk=%d seq=%d ticksLeft=%d slotPhase=%d x=%d y=%d
+```
+
+The format exposes logged fields named `cel`, `action`, `phase`, `mirror`, `talk`, `walk`, `seq`, `ticksLeft`, and `slotPhase`. Their exact runtime semantics and ownership are not established by the string alone.
+
+**`[Act28]` at `0x2F5726C`**
+```text
+[Act28] f=%u lane=%d key=%08x n=%d glyph=%d new=%d choice=%d blink=%u lip=%u
+```
+
+The format explicitly logs fields named `blink` and `lip`. This is strong evidence that the associated diagnostic path tracks blink- and lip-named values, but does not yet prove how those values drive visible animation.
+
+Other relevant strings:
+
+- `[Workshop] Bastion expression %u` at `0x2F57163`.
+- `[Faces43] %d original portraits from the disc, %d different` at `0x2F876E4`.
+- `[Box43] picture letters %d faces %d asks` at `0x2F57925`.
+
+These establish that the executable has distinct portrait/face identifiers, expression-related diagnostics, counters referring to original portraits, and dialogue-adjacent face diagnostics. They do not independently establish the full settings/UI flow or the exact mapping between portrait records and dialogue commands.
+
+## 2026-12-28 — expanded string-cluster context
+
+The user supplied the surrounding output from a Select-String scan with 12 lines of context on each side. The windows overlap, so repeated printed excerpts are not additional occurrences. The notes below deduplicate the visible strings and preserve the report's file offsets.
+
+### Cluster A — portrait/render packet and preview labels
+
+- 0x2EA6571: VB_PORTRAITS.
+- Nearby labels in the same reported string region: 0x2EA6915 VB43_PACKETS_ALL, 0x2EA6962 VB43_PACKETS, and 0x2EA6A39 [Preview43] mark %d not found: frame %u ... tone %u.
+- 0x2EA6D14: vb-unit: no atlas.
+
+This gives a concrete lead between portrait-related naming and a packet/preview/atlas vocabulary. Proximity in a strings report is not a code cross-reference; it does not yet prove that these labels are consumed by the same function or that the packet records contain portraits.
+
+### Cluster B — dialogue, face identifiers, and scene assets
+
+- 0x2F4D008 VB_PORTRAITS, 0x2F4D0AA VB_ANIME_FACES, and 0x2F4D0FD VB_FACE28_LOG occur in one reported neighborhood.
+- 0x2F4D10B is the literal Dialogue.
+- Nearby asset names include tactical_walk.png, tactical.png, empty-speech, and several assets/story26-*.png / assets/next43art/*.jpg paths.
+
+This is evidence that the string region contains both face-related identifiers and dialogue/scene asset names. It does not by itself establish which assets are portraits, which are backdrops, or how the dialogue renderer selects them.
+
+### Cluster C — face logging and cast-state telemetry
+
+- 0x2F5340F: VB_FACE_LOG.
+- The same reported neighborhood contains several assets/next43art/* paths and 0x2F53AAE [Cast27].
+
+The complete [Cast27] format is:
+
+    [Cast27] f=%u slot=%d id=%08x cel=%08x view=%d action=%d phase=%d mirror=%d talk=%d walk=%d seq=%d ticksLeft=%d slotPhase=%d x=%d y=%d
+
+The field names make this a strong candidate for per-frame/per-slot cast presentation telemetry: it exposes an identity, cel/view, action/phase, mirror, talk/walk, sequence/tick state, and coordinates. Exact field meanings, update cadence, and whether this state drives a portrait, a map/battle actor, or both remain open.
+
+### Cluster D — expression/face-state telemetry and cast image path
+
+- 0x2F57163: [Workshop] Bastion expression %u.
+- 0x2F57186: UTF-16LE VB_BASTION_FACE.
+- 0x2F5726C: [Act28] f=%u lane=%d key=%08x n=%d glyph=%d new=%d choice=%d blink=%u lip=%u.
+- Nearby strings: 0x2F5757A Eink/%02d.png and 0x2F57925 [Box43] picture letters %d faces %d asks.
+- Later, 0x2F876E4 [Faces43] %d original portraits from the disc, %d different is followed nearby by 0x2F87722 cast/%02d.png.
+
+The [Act28] fields explicitly include blink and lip, alongside lane/key/glyph/choice fields. The adjacent Bastion expression label makes an expression-related path a plausible interpretation, but only xrefs and runtime observations can establish ownership. The literal cast/%02d.png is a useful candidate path for cast imagery; its exact relation to the [Faces43] counter and the FaceXX.pack records is not yet proven. [Box43] is only a counter format at this stage; do not assume it is a portrait-selection UI.
+
+### Cluster E — image-decoder boundary
+
+- 0x30EFA54 VB_ANIME_FACES and 0x30EFB3C VB_PORTRAITS are followed by generic texture-image validation messages.
+- One nearby decoder diagnostic is 0x30F01A4 animated WebP texture images are unsupported.
+
+This confirms a generic image-decoding path rejects animated WebP. It does not yet prove that the portrait/face loader uses that decoder. Do not select animated WebP as the external portrait animation format until the actual loader and its accepted formats have been traced.
+
+### Updated working model — still provisional
+
+The contextual scan now suggests at least two observable state/reporting areas worth tracing separately:
+
+1. Cast/cel presentation state: [Cast27], with slot/identity/cel/action/phase/talk/walk/sequence/tick/position fields, in the same string neighborhood as VB_FACE_LOG and scene-asset paths.
+2. Expression/face activity: [Act28], with lane/key/glyph/choice plus blink and lip, near the Bastion expression/face labels.
+
+Portrait/resource presentation has a further lead in VB_PORTRAITS, VB_ANIME_FACES, VB43_PACKETS, preview/atlas labels, [Faces43], and the cast/%02d.png path. These areas may be connected, but the strings alone do not prove a single shared animation system, a shared record format, or a direct FaceXX.pack mapping.
+
+A nearby string %u model %d faces %u triangles %u at 0x2F4CF66 is explicitly model/triangle-oriented context; its word faces must not be conflated with character portraits without further evidence.
+
+## Next analysis update
+
+1. Read the PE section table from the local triage summary.json and convert each relevant file offset to its containing section and RVA. Keep file offsets, RVAs, and VAs distinct.
+2. Recover xrefs to VB_PORTRAITS, VB_ANIME_FACES, VB_FACE_LOG, VB_FACE28_LOG, [Cast27], [Act28], [Faces43], and the cast/%02d.png path. Group xrefs by containing function rather than by string proximity.
+3. Trace the value producers for Cast27's cel/action/phase/seq/ticksLeft and Act28's blink/lip; determine whether the update clocks and identity keys converge.
+4. Trace the file-open/resource-lookup path for cast/%02d.png and FaceXX.pack; establish whether these are independent assets or alternate stages of one lookup.
+5. Keep the current binary-format boundary: no claim that the six large Face00.pack intervals are frames, expressions, or tracks until their schema is decoded.
+## Confirmed — small resource container
+
+The available `Face00.pack` has:
+
+- Size: **6,092 bytes**.
+- SHA-256: `9f92c7e6bf4fe4165c124240911918eb0368bf613fe345b1adfe16616d97aae3`.
+- Its first 16 bytes decode as eight little-endian 16-bit offsets:
+
+```text
+0x0010, 0x0050, 0x0424, 0x0834,
+0x0BEC, 0x1020, 0x13EC, 0x17CC
+```
+
+The offsets are monotonic, in range, and the final value equals the file length. They delimit seven data intervals:
+
+| Interval | Size | Observed bytes / notes |
+|---|---:|---|
+| `0x0010–0x0050` | 64 | 32 little-endian 16-bit values. Their meaning is unknown; do not label them a palette without further proof. |
+| `0x0050–0x0424` | 980 | Begins `05 80 07 00`. |
+| `0x0424–0x0834` | 1,040 | Begins `05 80 07 00`. |
+| `0x0834–0x0BEC` | 952 | Begins `05 80 07 00`. |
+| `0x0BEC–0x1020` | 1,076 | Begins `05 80 07 00`. |
+| `0x1020–0x13EC` | 972 | Begins `05 80 07 00`. |
+| `0x13EC–0x17CC` | 992 | Begins `05 80 07 00`. |
+
+The six larger intervals therefore share a four-byte prefix but have different lengths and high measured byte entropy (approximately 7.55–7.65 bits/byte). This is consistent with structured or encoded payloads, but does not identify a codec or semantic record type.
+
+The inventory file `made.json` lists paths `Portraits/Face00.pack` through `Portraits/Face49.pack`. That inventory is a path list only; it does not describe the internal records or prove that all 50 payloads have identical layout.
+
+## 2026-12-28 — direct inspection of Face00.pack block 0
+
+Re-read the available 6,092-byte resource directly and rechecked its SHA-256: `9f92c7e6bf4fe4165c124240911918eb0368bf613fe345b1adfe16616d97aae3`.
+
+### Confirmed byte layout
+
+- The eight little-endian 16-bit offsets are `0x0010, 0x0050, 0x0424, 0x0834, 0x0BEC, 0x1020, 0x13EC, 0x17CC`.
+- All eight offsets are 4-byte aligned. The first interval is exactly 64 bytes and consists of 32 little-endian 16-bit words.
+- Those 32 words contain 28 distinct values; the repeated values are `0x0460` (twice), `0x3400` (twice), and `0x0400` (three times).
+- Interpreted as 15-bit PS1-style RGB555 (`R` in bits 0–4, `G` in bits 5–9, `B` in bits 10–14), the values form a visually coherent colour ramp/table: light neutral and warm skin-like tones, darker red/brown and green tones, and a few very dark blue/near-black values. No word has bit 15 set.
+- This materially strengthens the hypothesis that the 64-byte interval is a colour lookup table/CLUT-like structure. It is still **not confirmed**: no loader xref, rendering use, or independent second resource has yet established that interpretation. Do not yet label it a proven palette in format documentation.
+
+### Confirmed payload observations
+
+- The six following intervals have sizes `980, 1040, 952, 1076, 972, 992` bytes; all sizes are multiples of four.
+- Each begins with the identical four bytes `05 80 07 00`.
+- Direct trials of zlib, gzip, bzip2, xz/lzma and raw DEFLATE at candidate starts within the first 16 bytes produced no successful decode. This only rules out those tested wrappers/streams at those offsets; it does not rule out LZ4, Zstandard, a custom codec, encryption, or an untested framing scheme.
+- The common prefix and high entropy remain unexplained. Do not infer frame count, image dimensions, expression count, or codec from these observations.
+
+### Evidence status
+
+- **Confirmed:** a 32-word/64-byte table-like interval; 28 distinct 16-bit values; RGB555 interpretation produces plausible coherent colours; six aligned payload intervals with a shared four-byte prefix.
+- **Inferred:** the first interval is likely a palette/CLUT or colour table.
+- **Open:** exact colour packing/orientation and alpha semantics; who consumes the table; meaning of `05 80 07 00`; payload codec and record type; whether the six payloads represent frames, parts, expressions, or something else.
+
+### Next
+
+1. Continue with the PE section table and code cross-references; the actual `summary.json` output is not currently present in the accessible Library.
+2. Get the local `summary.json` section rows (or the executable itself) so the relevant report offsets can be mapped to section/RVA/VA.
+3. Obtain at least one more individual Face package before treating the Face00 layout as a family-wide invariant.
+
+## Evidence boundaries
+
+### Confirmed
+
+- The executable contains identifiers for portraits, animated faces, face diagnostics, expressions, and dialogue-adjacent face reporting.
+- The `[Act28]` diagnostic format logs `blink` and `lip` fields.
+- The `[Cast27]` diagnostic format logs cel/action/phase/talk/walk/sequence/tick-related fields.
+- `Face00.pack` has an eight-entry little-endian offset table delimiting seven intervals, one 64-byte interval followed by six larger intervals with the same four-byte prefix.
+
+### Inferred — not yet accepted as format facts
+
+- The identifiers suggest separate but related portrait and animated-face code paths.
+- The `blink` and `lip` fields suggest face animation state is represented in a diagnostic data path.
+- The six larger intervals may be records belonging to one portrait/face resource. They must **not** yet be called six frames, six expressions, or six animation tracks.
+
+### Open
+
+- Which functions reference the strings and which code paths emit the diagnostic records.
+- Conversion of report file offsets to PE RVA/VA using the section table.
+- Whether `VB_PORTRAITS` and `VB_ANIME_FACES` are feature names, package names, log categories, or a mixture.
+- The exact binary schema of the seven `Face00.pack` intervals.
+- Whether the first 64-byte interval is a palette, index table, descriptor table, or another structure.
+- The role of the common `05 80 07 00` prefix.
+- The relationship between face records, speaker/dialogue identifiers, expression selection, blink/lip updates, and timing.
+- The mapping from the 50 inventory paths to character IDs and original source portrait/dialogue mapping.
+
+## Next analysis steps
+
+1. Read the PE section table from the local triage `summary.json` and map each listed file offset to its containing section and RVA. Do not treat raw file offsets as runtime addresses.
+2. Locate code/data cross-references to `VB_PORTRAITS`, `VB_ANIME_FACES`, `VB_FACE_LOG`, `VB_FACE28_LOG`, and the `[Act28]` / `[Cast27]` format strings. Recover the containing functions and call sites before assigning semantics.
+3. Inspect the local code around the `[Act28]` and `[Cast27]` emitters; trace producers of the logged `blink`, `lip`, `cel`, `action`, `phase`, and `seq` values.
+4. Parse the seven `Face00.pack` intervals independently. Compare another individual Face package only if it is already present locally; no full archive upload is required.
+5. Connect the executable's resource lookup and dialogue dispatch to the resource record schema. Only then choose an implementation representation (frame sequence, layered parts, skeletal animation, or other).
+6. Keep the port requirement explicit: HD character portraits must retain animation and expression changes; a static one-image-per-character replacement is not sufficient. Preserve an original/HD category switch and the established character/dialogue mapping.
+
+## Implementation constraint
+
+Do not choose a portrait animation technology from the current evidence. First establish record boundaries, function references, runtime update cadence, and dialogue/character mapping. Treat the current findings as a reverse-engineering checkpoint, not an implemented feature.
+
+## 2026-12-28 — PE file-offset to RVA/VA mapping
+
+The user ran the report-derived section mapping against the same executable and supplied the complete section table. The relevant strings all fall inside `.rdata`; none of the listed offsets is in the overlay.
+
+PE image base: `0x140000000`.
+
+| File offset | Section | RVA | VA |
+|---:|---|---:|---:|
+| `0x2EA6571` | `.rdata` | `0x02EA7771` | `0x142EA7771` |
+| `0x2EA6915` | `.rdata` | `0x02EA7B15` | `0x142EA7B15` |
+| `0x2EA6962` | `.rdata` | `0x02EA7B62` | `0x142EA7B62` |
+| `0x2EA6A39` | `.rdata` | `0x02EA7C39` | `0x142EA7C39` |
+| `0x2EA6D14` | `.rdata` | `0x02EA7F14` | `0x142EA7F14` |
+| `0x2F4D008` | `.rdata` | `0x02F4E208` | `0x142F4E208` |
+| `0x2F4D0AA` | `.rdata` | `0x02F4E2AA` | `0x142F4E2AA` |
+| `0x2F4D0FD` | `.rdata` | `0x02F4E2FD` | `0x142F4E2FD` |
+| `0x2F4D10B` | `.rdata` | `0x02F4E30B` | `0x142F4E30B` |
+| `0x2F5340F` | `.rdata` | `0x02F5460F` | `0x142F5460F` |
+| `0x2F53AAE` | `.rdata` | `0x02F54CAE` | `0x142F54CAE` |
+| `0x2F57163` | `.rdata` | `0x02F58363` | `0x142F58363` |
+| `0x2F57186` | `.rdata` | `0x02F58386` | `0x142F58386` |
+| `0x2F5726C` | `.rdata` | `0x02F5846C` | `0x142F5846C` |
+| `0x2F5757A` | `.rdata` | `0x02F5877A` | `0x142F5877A` |
+| `0x2F57925` | `.rdata` | `0x02F58B25` | `0x142F58B25` |
+| `0x2F876E4` | `.rdata` | `0x02F888E4` | `0x142F888E4` |
+| `0x2F87722` | `.rdata` | `0x02F88922` | `0x142F88922` |
+| `0x30EFA54` | `.rdata` | `0x030F0C54` | `0x1430F0C54` |
+| `0x30EFB3C` | `.rdata` | `0x030F0D3C` | `0x1430F0D3C` |
+| `0x30F01A4` | `.rdata` | `0x030F13A4` | `0x1430F13A4` |
+
+### Section layout relevant to the mapping
+
+- `.text`: RVA `0x1000`, raw offset `0x400`, raw size `0x2B3EA00`, virtual size `0x2B3E966`.
+- `.rdata`: RVA `0x02B40000`, raw offset `0x02B3EE00`, raw size `0x71C800`, virtual size `0x71C704`.
+- ImageBase `0x140000000`; the displayed VA values are `ImageBase + RVA`.
+- The target strings are therefore all mapped image data in `.rdata`, making RIP-relative code references and possible pointer-table indirections the next useful search targets.
+
+### Evidence boundary
+
+The mapping establishes the address translation and section membership only. It does **not** identify any referencing instruction, containing function, code path, or caller. Those require disassembly/xref evidence from the executable bytes.
+
+### Next action
+
+Run a read-only AMD64 string-xref scan over `.text` for the mapped `.rdata` addresses and check pointer-sized references in mapped data sections. Validate candidate instruction references with an x86-64 decoder before treating them as code xrefs. Keep the executable itself and raw report outside Git.
+
+## 2026-12-29 — complete 50-pack survey and cross-resource identity
+
+A complete binary survey was made of `Face00.pack` through `Face49.pack` from the connected private input corpus. All 50 files were read as actual binary blobs, not Git LFS pointer stubs. The detailed per-file inventory and Git blob IDs are recorded in `VBRBC/inputs/reports/face_pack_survey_2026-12-29.json`.
+
+### Common container structure — confirmed in all 50 files
+
+- File sizes range from 2,592 to 6,516 bytes.
+- Bytes `0x00–0x0F` are eight little-endian 16-bit offsets.
+- The first two offsets are always `0x10` and `0x50`.
+- The interval `[0x10, 0x50)` is 64 bytes / 32 little-endian 16-bit values. This remains a palette/CLUT candidate; the pixel/index interpretation has not yet been decoded.
+- The remaining table entries delimit exactly six payload blocks per file.
+- All offset tables are monotonic, remain within the file, and end exactly at EOF.
+- All 300 payload blocks begin with `05 80 07 00`.
+- Payload lengths range from 404 to **1,132** bytes. (The earlier preliminary maximum of 1,116 bytes was incorrect; `Face09` contains a 1,132-byte block.)
+
+### Six-block identity patterns
+
+The pattern digits below label byte-identical payload groups in slot order 0–5. For example, `010001` means A,B,A,A,A,B. These are exact byte comparisons, not visual similarity estimates.
+
+| Pattern | Unique payloads | Packs | Count |
+|---|---:|---|---:|
+| `012345` | 6 | All packs except those listed below | 35 |
+| `012002` | 3 | `Face15`, `Face35` | 2 |
+| `012304` | 5 | `Face27` | 1 |
+| `010002` | 3 | `Face36` | 1 |
+| `010001` | 2 | `Face37`, `Face39`, `Face41`, `Face47`, `Face48`, `Face49` | 6 |
+| `000000` | 1 | `Face38`, `Face40` | 2 |
+| `012001` | 3 | `Face43` | 1 |
+| `012221` | 3 | `Face44` | 1 |
+| `012341` | 5 | `Face46` | 1 |
+
+Overall unique-payload distribution: 35 packs have six unique blocks; 2 have five; 5 have three; 6 have two; and 2 have one.
+
+### Palette-candidate observations
+
+- 46 packs contain 32 unique 16-bit words in the 64-byte candidate region.
+- `Face00` contains 28 unique words.
+- `Face23`, `Face25`, and `Face32` contain 17 unique words.
+- The 32-word region is consistent with a small colour/index table, and the earlier RGB555 interpretation of `Face00` looks plausible, but it is not yet a decoded/confirmed CLUT. Keep that distinction in code and documentation.
+
+### Exact duplicates and cross-directory identity
+
+- `Face23.pack`, `Face25.pack`, and `Face32.pack` are byte-identical. Their Git blob SHA is `6b0b137bb34025546073e46ff63c9901c028268e`.
+- `Face29.pack` is byte-identical to `Game/Content/Effects/Pack410.lz` (both 5,696 bytes; Git blob SHA `d6cdd5334259c6d5f29198d90a8f0026d1b8cee5`). This is an exact cross-directory resource identity, not merely a matching header or size.
+- Comparing the 50 face-pack blob IDs against all 537 `.lz` files found exactly one cross-directory match: `Face29.pack` / `Effects/Pack410.lz`.
+
+The `Pack410.lz` identity is a significant new lead: the six-slot container bytes are not exclusive to files named as portraits. It may be a generic six-payload visual-resource format reused by another content category. The path name alone does not establish semantic ownership.
+
+### Codec status and evidence boundary
+
+- The four-byte block prefix `05 80 07 00` is common to all 300 blocks, but its meaning is unknown: record magic, codec header, dimensions/format marker, or part of the compressed stream are all still possible.
+- Common zlib/gzip/bzip2/xz/raw-DEFLATE attempts did not decode the inspected `Face00` block. No accepted pixel stream or image has yet been produced.
+- Six payload slots and exact reuse patterns are confirmed. They are **not yet proven to be six animation frames**, named expressions, or blink/lip states.
+- The cross-directory duplicate establishes byte identity and shared structure, not the role of `Pack410.lz`.
+
+### Next actions
+
+1. Decode one payload block from a six-unique pack and one from a fully repeated pack (`Face38` or `Face40`); try to identify the codec and output dimensions.
+2. Test the 32-word region as RGB555/RGB5551 or another palette format only after obtaining an index/pixel plane.
+3. Examine `Effects/Pack410.lz` in its surrounding effect-resource context; check whether its runtime path shares the same loader as the face-pack path.
+4. Once a visual decode exists, correlate the six slots against `[Act28]` `blink`/`lip` telemetry. Do not assign semantics before that.
+5. Continue to treat `[Cast27]` actor/cel state as a separate path until PE XREFs prove a relationship.
+
+### Candidate relationship to the `[Faces43]` counter
+
+The directory contains 50 numbered pack files but only 48 distinct complete-file byte sequences: `Face23`, `Face25`, and `Face32` are one exact duplicate group. This raises a testable hypothesis that the diagnostic `[Faces43] %d original portraits from the disc, %d different` may distinguish the number of original portrait IDs from the number of distinct underlying portrait records.
+
+Do **not** record the expected counter values as confirmed. The second count may be based on decoded image identity or a different runtime key, and the face-pack byte identity has not yet been visually correlated with the counter implementation. Confirm through the `[Faces43]` function or a runtime log capture.
+
+### 2026-12-29 — codec probes for the common block prefix
+
+The leading bytes `05 80 07 00` invite one possible interpretation: a type/version byte `05` followed by a little-endian 24-bit target size `0x0780` (1,920 bytes). This is only a hypothesis. A trial against the six `Face00` blocks tested a common PSX LZS variant with a 4-KiB ring, initial fill `0x20`, write index `0xFEE`, LSB-first control bits, and the usual 12-bit reference-position / 4-bit length token.
+
+With an artificial output stop at 1,920 bytes, the trial produced the following source consumption:
+
+| Face00 slot | Bytes after prefix | Source consumed at 1,920 output | Bytes left |
+|---:|---:|---:|---:|
+| 0 | 976 | 551 | 425 |
+| 1 | 1,036 | 569 | 467 |
+| 2 | 948 | 558 | 390 |
+| 3 | 1,072 | 557 | 515 |
+| 4 | 968 | 551 | 417 |
+| 5 | 988 | 554 | 434 |
+
+The output under this variant is dominated by the ring's initial `0x20` fill (about 90.7–91.7% of the first 1,920 output bytes). Continuing through the whole source yields inconsistent output lengths (3,218–3,834 bytes) and each block ends with an incomplete instruction. A provisional 4bpp 64×60 rendering of slot 0 was incoherent stripe/noise, not a recognisable face image.
+
+**Conclusion:** the standard LZS variant is not a valid complete decoder for this block format. Stopping at 1,920 bytes because `0x0780` suggests that size is circular reasoning, not proof. Do not mark the codec, dimensions, or palette as confirmed.
+
+A second, deliberately provisional attempt used the mixed RLE/LZS control ranges discussed for Front Mission 2 portraits. It also failed to parse a complete block consistently. That other format is only a comparison lead, not evidence that these packs use the same codec.
+
+Useful generic background references (not a format identification):
+
+- PSX compression-format survey: https://psx-spx.consoledev.net/dev/ps1/cdr/cdromfileformats/compression/
+- Front Mission 2 mixed RLE/LZS portrait-compression discussion: https://forums.qhimm.com/index.php?topic=7365.0
+
+Full numeric trial results are in `VBRBC/inputs/reports/face_pack_survey_2026-12-29.json`, under `compression_trials`.
+
+### 2026-12-29 — scope of the `Pack410.lz` cross-directory match
+
+The surrounding Effects resources were inspected at the top level: `Game/Content/Effects/Pack357.lz` through `Pack420.lz` (64 files). Only `Pack410.lz` has the same eight-offset outer table and it is byte-identical to `Face29.pack` (5,696 bytes; identical Git blob SHA). The other 63 files have different leading structures (examples include `Pack358` `00 88 ...`, `Pack408` `00 A6 ...`, `Pack411` `00 58 ...`, and `Pack412` `4A 10 BB C0`).
+
+This narrows the interpretation: there is one confirmed cross-directory duplicate, but the inspected Effects range does **not** show a broad family of the Face six-slot container. `Pack410.lz` may be a resource copied/reused in a second category; this one instance does not establish a generic Effects loader or common format usage across that directory.
+
+
+### 2026-12-29 — global payload-block comparison across all 50 packs
+
+A second pass indexed every one of the 300 payload blocks across the full `Face00`–`Face49` corpus. Each candidate fingerprint combines block length and 64-bit FNV-1a. The per-pack identity groups were already established by byte-for-byte comparison; the only cross-file fingerprint groups are accounted for by the known exact duplicate full-pack group.
+
+- 50 packs / 300 payload blocks.
+- 237 distinct block fingerprints.
+- 31 repeated fingerprint groups total: 25 occur only within a single pack; the remaining 6 occur across three filenames.
+- All six cross-file groups are the same slot numbers in `Face23.pack`, `Face25.pack`, and `Face32.pack`. Those three entire files are byte-identical (same Git blob SHA `6b0b137bb34025546073e46ff63c9901c028268e`).
+- After collapsing that duplicate-file group, no exact payload block is shared between two different unique Face pack files.
+
+This weighs against a design where common identical eye/mouth/face-part blocks are reused across many different character packs. It is consistent with the six payloads being character-specific states/frames or components, but does not tell us which. Do not assign semantics to slot 0–5 yet.
+
+Full index: `VBRBC/inputs/reports/face_block_cross_index_2026-12-29.json`. Per-pack block fingerprints: `VBRBC/inputs/reports/face_block_hashes_00-09.json` through `face_block_hashes_40-49.json`.
+
+### 2026-12-29 — entropy and direct FM2 codec rejection
+
+A 980-byte raw sample extracted as `Face00.pack` slot 0 was supplied for byte-level inspection. Its SHA-256 is `86db8fb4a3feeda631b5b5f1f53d259ee8fc220bf039723e6b282946dd1a12de`; its 64-bit FNV-1a variant matches the Face00 slot-0 fingerprint `1fdaad74b426b417` in the global block index.
+
+- Shannon byte entropy: 7.624223 bits/byte over the 980-byte block; 7.62791 bits/byte after excluding the four-byte prefix.
+- 242 distinct byte values; one-bit fraction 0.43686. Lagged byte correlations for lags 1/2/4/8/16 were approximately −0.0176 / 0.0191 / −0.0201 / −0.0043 / −0.0316.
+- Generic decompression probes rejected zlib, raw DEFLATE, gzip, bzip2, xz/LZMA auto, Brotli, LZ4 frame, and LZ4 block.
+- Recompressing the sample did not reduce it: zlib level 9 produced 991 bytes, bzip2 1,233 bytes, and LZMA preset 6 produced 1,040 bytes.
+- A separate entropy pass across all 300 payload blocks put the range at 7.35974–7.69756 bits/byte (`Face23` slot 2 minimum; `Face31` slot 2 maximum).
+
+These figures support treating the stored blocks as already transformed/high-entropy data, but do not distinguish custom entropy coding from encryption or another packed representation.
+
+#### Direct test of the published Front Mission 2 mixed RLE/LZS control rules
+
+The published FM2 portrait-compression analysis describes a `PB 00 00` file marker and token ranges for literal, RLE, one-byte back-reference, and two-byte back-reference records. Applying those token rules after the Face block's 4-byte prefix gives:
+
+1. First token `5D 97 24`: interpreted as an RLE run of 32 bytes of value `0x97`, followed by 36 literal bytes.
+2. Next token begins at compressed offset `0x27`: control `C4`, following bytes `9F 29` → little-endian distance `0x299F` (10,655), while only 68 output bytes have been produced.
+3. The back-reference is invalid and the stream cannot be decoded under that published scheme.
+
+The sample prefix is `05 80 07 00`, not `50 42 00 00` (`PB` plus two zero bytes). This is an additional mismatch, not proof that no related derivative exists. Result: **direct FM2 codec reuse is rejected**; a modified derivative remains open only if later code evidence supports it.
+
+Reference: https://forums.qhimm.com/index.php?topic=7365.0 (original control-range discussion and worked references).
+
+Full numeric evidence: `VBRBC/inputs/reports/face_pack_survey_2026-12-29.json`, field `entropy_and_format_tests`.
+
+
+## 2026-12-29 — original EXE XREF, Face codec recovered, all 300 blocks decoded
+
+The user supplied `VanguardGame.exe.zip`; the ZIP was extracted with Python's standard-library `zipfile` module. The analyzed EXE is PE32+ AMD64, 54,985,728 bytes, SHA-256:
+
+`b00c052b5a68b5aae679e635230d7884d3ce7a947afdb32c2ecd0e3331b8e469`
+
+**Provenance:** this uploaded ZIP is not byte-identical to the ZIP currently stored in the connected VBRBC `main` branch. Findings below apply to the uploaded EXE hash above. The original executable and extracted binary remain outside Git.
+
+### Confirmed Face loader and block format
+
+Static disassembly of VA `0x14278DD70` (RVA `0x0278DD70`) located the Face pack reader/decoder. It validates the six-slot offset table and the common block marker `05 80 07 00`, then expands each payload to `0x780` (1,920) palette indices.
+
+The token grammar recovered directly from the bit-extraction and back-reference branches is:
+
+- **Literal:** `0` control bit followed by a 5-bit palette index (6 bits total).
+- **Back-reference:** `1` control bit, 8-bit source position, then a 4-bit length code (13 bits total); decoded copy length is `length_code + 3`.
+- Bits are read MSB-first from little-endian 32-bit words. The reader's upper bound is `(block_length & ~3) * 8 - 32`.
+- The zero-initialized history is a 256-byte circular buffer. A decoded byte at output position `p` is written to `(p + 0xEE) & 0xFF`; a copy reads forward from `(source + i) & 0xFF`, including overlapping copies.
+
+This is the game's own compact palette-index LZ-style stream. The earlier entropy, generic-compression, and direct FM2 codec probes were useful exclusions, but they are superseded as the primary format investigation: the real decoder is now identified. The FM2 format is not used as the decoder.
+
+### Confirmed palette and image geometry
+
+- `[0x10,0x50)` is a table of 32 little-endian RGB555 words, not merely a palette candidate.
+- The decoder creates a 40×48 index canvas (`0x780` bytes).
+- The renderer removes a 2-pixel border on each side, leaving 36×44 visible pixels.
+- Each RGB555 component is expanded from 5 to 8 bits by `(v << 3) | (v >> 2)`; alpha is set to `0xFF`.
+- The visible RGBA buffer is `0x18C0` bytes.
+- The six Face00 slots were decoded and visually inspected. They are recognizable, distinct facial images.
+
+The six slots are therefore six full portrait variants. Their exact semantics remain **open**: the static decode alone does not prove that they are six chronological animation frames rather than expression/action alternatives.
+
+### Confirmed in-engine image cache
+
+After creating the visible image, the EXE computes a 32-bit FNV-1a key with initial value `0x811C9DC5` and multiplier `0x01000193`, hashing the 15-bit palette word for each visible pixel (the high bit of the palette's second byte is masked with `0x7F`). Cache entries allocate `0x18E0` bytes, store the key at `+0x1C`, and place the `0x18C0` RGBA buffer at `+0x20`. Matching keys reuse an existing image. The loader's diagnostic format is:
+
+`[Faces43] %d original portraits from the disc, %d different\n`
+
+The code iterates 50 pack records and six payload slots per record. The diagnostic's second runtime value is produced by the image cache; do not infer its number from the 300 payload count.
+
+### Optional numbered PNG override is called from the Face loader
+
+- `cast/%02d.png` is loaded by a helper at RVA `0x0278F210`–`0x027956D1`. It is a separate PNG decoder/override routine, but the Face-pack loader calls it directly at VA `0x14278E989` after creating the decoded-frame DIB. The Face loader passes dimensions plus a metadata/key value carried in its sixth argument; the helper returns a status that controls whether the optional override branch is used.
+- `VB_PORTRAITS`, `VB_ANIME_FACES`, and `VB_FACE28_LOG` are read in a configuration function at RVA `0x027D0120`–`0x027D0D02`; these are flags/configuration, not codec tokens.
+- `VB43_INK` and `ink/%02d.png` are constructed by a helper at VA `0x14273FDC0` that is called from the same numbered cast-image helper. Both `ink/%02d.png` and `cast/%02d.png` use the same computed 00–23 asset number; their relationship to Face slots 0–5 is still not established.
+- The Face loader → numbered cast-PNG override call is confirmed, and both Act28 and that helper are gated by the same `VB_ANIME_FACES` global. A direct call from the Act28 handler into either loader, or a mapping from its blink/lip values to Face slots 0–5, remains unproven. Do not assign blink, lip, or expression labels to slots 0–5 yet.
+
+### Corpus validation
+
+The recovered decoder was checked against the repository's full `Face00.pack`–`Face49.pack` set:
+
+- 50 six-slot packs and 300 payload blocks inspected.
+- All 50 outer offset tables passed validation.
+- All 300 blocks passed the marker check and decoded without bitstream underflow.
+- Every block emitted exactly 1,920 indices; every index was in `0..31`.
+- For all blocks, consumed bits fit the executable's bound; the unused tail ranged from 0 to 31 bits.
+- Face00's six visible outputs are recognizable portraits, confirming the index stream, palette expansion, and crop together.
+
+A Python standard-library decoder was added at `VBRBC/inputs/tools/face_pack_decode.py`. Its built-in self-test covers literal tokens, overlapping back-references through the circular history, and PNG signature/dimensions; the equivalent synthetic token/PNG checks passed independently. The 300-block corpus check passed using the recovered decoder logic. The VBRBC report `inputs/reports/face_codec_and_exe_xref_2026-12-29.md` records the EXE identity, code addresses, format, cache, and remaining questions.
+
+### Updated next actions
+
+1. Recover the mapping from the 50 pack indices to original character/portrait IDs and dialogue speaker identifiers.
+2. Trace the runtime state/command that selects each of the six slots; correlate it with `[Act28]` blink/lip telemetry before assigning semantics.
+3. Establish whether `VB_ANIME_FACES`, `VB_FACE28_LOG`, and the numbered `cast/%02d.png` override path converge on the same display layer or remain separate features.
+4. Capture the `[Faces43]` diagnostic at runtime and verify its two counts against the pack inventory and unique rendered-image cache.
+5. Keep P2b as a research/implementation blocker until one real dialogue sequence is mapped end-to-end. The decoder alone is not an implemented HD animated-portrait replacement.
+
+
+## 2026-12-29 follow-up — Act28 logger is gated by the same anime-face switch
+
+A second XREF pass tied the diagnostic format and the feature flags to exact globals and code sites:
+
+- `VB_PORTRAITS` is read at VA `0x1427D0268` and stored in global byte `0x1694A57AE`; the action/glyph processor and several related render paths check this global.
+- `VB_ANIME_FACES` is read at VA `0x1427D045C` and stored in global byte `0x1694A57BB`. That same global gates branches in the Act28 processor at VAs `0x1426C83CC` and `0x1426C84B4`, and the numbered cast-PNG loader at VA `0x14278F2C4`.
+- `VB_FACE28_LOG` is read at VA `0x1427D0B86` and stored in global byte `0x16952F6A4`; the Act28 handler tests that byte at VA `0x1426C8A39` immediately before emitting its diagnostic.
+
+The diagnostic format is:
+
+`[Act28] f=%u lane=%d key=%08x n=%d glyph=%d new=%d choice=%d blink=%u lip=%u\n`
+
+It is emitted at VA `0x1426C8A82` inside the handler at VA `0x1426C43D0` (RVA `0x026C43D0`). One direct caller is at VA `0x1425A85A6`, in caller function RVA `0x025A78F0`–`0x025AC626`.
+
+**Confirmed connection:** the same `VB_ANIME_FACES` feature flag controls an Act28 glyph/action-processing branch and the `cast/%02d.png` numbered image-loading path. The Act28 logger reports explicit `glyph`, `choice`, `blink`, and `lip` fields, so it is now the primary target for reconstructing state-to-image selection.
+
+**Still open:** this shared feature gate does not prove a direct link between the Act28 values and slot 0–5 of the Face pack decoder. No definitive slot-to-state mapping or direct static call between the Face decoder and Act28 handler has been identified yet. Do not equate the six Face pack variants with blink/lip states until that mapping is traced.
+
+
+## 2026-12-29 follow-up — Act28 blink/lip event packing
+
+A deeper disassembly of the Act28 handler at RVA `0x026C43D0` identified an 11-entry DWORD lookup table in `.rdata` at VA `0x142F608B0`:
+
+`[1, 4, 8, 10, 10, 9, 7, 5, 3, 2, 1]`
+
+The handler calculates an index in the range 0–10 and loads the corresponding table value into `edi` at VAs `0x1426C89EB`–`0x1426C89F4`. That value is passed as the `blink` field of the `[Act28]` diagnostic at VA `0x1426C8A5E`.
+
+A separate value is produced by converting a scaled double from `[r14+0x18]` and is retained in `r12d`; it is passed as the `lip` field at VA `0x1426C8A59`. Another independently calculated/interpolated value is shifted into bits 16–23. The handler builds an event dword in this layout:
+
+- bits 0–7: the selected table value logged as `blink`;
+- bits 8–15: the separately calculated value logged as `lip`;
+- bits 16–23: another calculated/interpolated component;
+- bit 24: set (`0x01000000`).
+
+The dword is stored in the per-item event array at `[rsp + 4*r13 + 0x1B24]` (VA `0x1426C8A31`).
+
+**Confirmed:** blink and lip are separate pieces of state in the Act28 handler's event record; the blink value is selected from an 11-entry lookup table, while lip is calculated separately.
+
+**Still open:** the table's temporal units/phase meaning have not been verified at runtime, and its 11 values are not the six Face pack slots. No direct mapping from these event fields to Face slot 0–5 has yet been established. Do not equate the table or event fields with the Face pack slot index.
+
+
+## 2026-12-29 follow-up — direct Face loader to cast-PNG call
+
+The call at VA `0x14278E989` inside the Face-pack loader directly invokes the numbered PNG helper at VA `0x14278F210`. The call occurs after the base DIB has been created. The Face loader passes `esi` in `edx`, `r14d` in `r8d`, and `ebx` in `r9d`; `ebx` is the metadata/key value supplied in the Face loader's sixth stack argument. Its caller at VA `0x1427808D0` loads that value from `[rdi + 4*r12 + 0x6B0]`. It is distinct from the Face loader's own six-slot loop counter `r12d`.
+
+The PNG helper takes the incoming key as `ebp`, checks `VB_ANIME_FACES` at VA `0x14278F2C4`, constructs `cast/%02d.png` using the lookup path, and returns a status consumed by the Face loader at VA `0x14278E99B`. The return selects between the override-image path and the fallback/cleanup path.
+
+**Updated conclusion:** numbered cast PNG is an optional replacement/overlay hook integrated into the Face-pack loading route, not a fully independent portrait system. Its lookup key and numbered filename are computed by the helper; they are not established as the Face pack index or the six-slot number. The relation between the Act28 state record and that key is still open.
+
+
+## 2026-12-29 follow-up — 232 metadata keys map to 24 paired cast/ink asset IDs
+
+The numbered image helper's lookup now resolves as follows:
+
+- A 232-entry DWORD key table is located at VA `0x142F5D040`; all 232 values are unique in the analyzed EXE.
+- The helper scans four keys at a time and compares the incoming metadata value passed from the Face loader.
+- On a match, it reconstructs the key's ordinal, `r10 = 0..231`.
+- It computes `r11 = floor(r10 / 10)` with the reciprocal-multiply sequence (`0xCCCCCCCD`, shift `0x24`), yielding an asset ID `00..23`. Ten key ordinals map to each ID; the final bucket has two keys.
+- If no key matches, the helper uses `r10 = 236`, which also resolves to asset ID `23`.
+- The same `r11d` is used by both the `ink/%02d.png` path builder (VA `0x14273FDC0`) and the `cast/%02d.png` path formatter (format VA `0x142F90D92`). The ink path helper also receives the configuration lookup key `VB43_INK` (VA `0x142F60C06`).
+
+**Confirmed:** Face metadata keys feed a shared 24-number namespace for the ink/cast PNG pair. This index is computed from a 232-entry lookup table and is distinct from both the FaceNN pack number and the Face loader's six-slot counter. The ten-key grouping does not, by itself, prove ten chronological animation frames.
+
+The current VBRBC tree contains 12 tracked ink files, `Game/assets/ink/00.png`–`11.png`, and no tracked `cast/*.png` files. This is a useful corpus lead, but the exact runtime asset root and fallback behavior remain to be checked.
+
+
+### Ink PNG sample metadata
+
+The first tracked file `Game/assets/ink/00.png` is 1920×1844, 8-bit RGB (PNG color type 2), non-interlaced, with no alpha channel. This header check applies to `00.png` only; the other 11 tracked ink PNGs have not yet been individually inspected. No visual or compositing role is inferred from this metadata alone.
+
+
+## 2026-12-29 follow-up — cast/ink lookup keys are image-content fingerprints
+
+The 232-entry table at VA `0x142F5D040` is a table of 32-bit image fingerprints, not an arbitrary sequence of metadata IDs. The EXE helper at VA `0x1426F90D0` computes a 32-bit FNV-1a fingerprint with seed `0x811C9DC5`, multiplier `0x01000193`, over the 36×44 visible image region (source rows 2–45 and columns 2–37). It masks each little-endian RGB555 pixel word with `0x7FFF` before hashing. This is the same construction used by the Face renderer/cache.
+
+The per-entry fingerprints are prepared by the function at VA `0x1426BA320`:
+1. It calls `0x1426F90D0` and stores the returned image fingerprint at indexed field `+0x6A0`.
+2. It compares descriptor byte `[r8+0x08]` against `[r8+0x10]`, storing the comparison result in indexed field `+0x6F8`.
+3. If the bytes differ in the tested direction, it calls the fingerprint helper again in mode `1` and stores that result at `+0x6B0`; otherwise it copies `+0x6A0` to `+0x6B0`.
+4. The Face draw/loader wrapper at VA `0x1427808D0` passes `+0x6B0` to the Face loader first; if that returns false, it retries with `+0x6A0`.
+
+Consequently, `+0x6A0` and `+0x6B0` are primary/alternate image-content fingerprint keys, distinct from the FaceNN pack ID and its six-slot loop counter. The alternate key is computed only when the two descriptor bytes satisfy the comparison; the semantic names of those fields and the meaning of helper mode 1 remain unverified.
+
+The numbered-image helper maps a matching fingerprint's ordinal in the 232-entry table to `floor(ordinal/10)`, yielding IDs `00`–`23`. Those same IDs are used for both `cast/%02d.png` and `ink/%02d.png`. This completes the code-level bridge from a decoded image's visual fingerprint to the optional numbered PNG assets.
+
+**Full corpus comparison completed — 2026-12-29:** the FNV-1a key was independently calculated for all 300 decoded FaceNN slots (50 packs × 6 slots) and compared with the 232-entry EXE table:
+
+- 286/300 slot occurrences matched an embedded key.
+- The 14 non-matching occurrences collapse to five distinct image fingerprints:
+  - EB39D16C: Face47 slots 1 and 5.
+  - 780CB83D: Face48 slots 0, 2, 3, 4.
+  - 9CC05FBD: Face48 slots 1 and 5.
+  - 64742C08: Face49 slots 0, 2, 3, 4.
+  - 3FF1429A: Face49 slots 1 and 5.
+- All slots in Face00–Face46 match. Face47 has four matches and two misses; Face48 and Face49 have no matches.
+- The unmatched-key branch at VA `0x14278F4B8`–`0x14278F4C4` sets ordinal 236 but accepts it only for the exact incoming fingerprint `3FF1429A`, which maps to asset number 23. Any other unmatched key jumps to VA `0x142795359`, where the helper returns false. Therefore the four other unmatched base fingerprints (`EB39D16C`, `780CB83D`, `9CC05FBD`, `64742C08`) are not generically assigned to number 23. The wrapper then retries the other per-entry fingerprint field (`+0x6A0` / `+0x6B0` ordering described above); whether that second key matches depends on the descriptor and has not yet been exhaustively computed for these 14 slot occurrences. `3FF1429A` is the only one of the five unmatched base hashes confirmed to take the number-23 exception path.
+
+This confirms the fingerprint lookup against the complete Face corpus. It does not assign semantic roles to the final three packs or prove whether the PNG path is replacement artwork or a complementary layer.
+
+
+## 2026-12-29 follow-up — fingerprint helper reads an 8bpp texture from the VRAM mirror
+
+The exact routine at VA 0x1426F90D0 resolves the earlier uncertainty about the mode argument. It does **not** select a separate byte lane or prove a second animation plane.
+
+- The EXE maintains a 0x100000-byte (1 MiB) VRAM mirror at VA 0x1446B4230. Initialization at VA 0x140029B30 clears exactly this size; accessor VA 0x14002A9E0 returns its base.
+- The fingerprint helper accepts a packed descriptor pointer. It tests bits 23–24 of the descriptor DWORD at +0x10 with mask 0x01800000 and proceeds only when the value is 0x00800000, matching the 8bpp mode in PSX GPU texture-page encoding.
+- From the descriptor at +0x08, it derives the U/V origin and CLUT base. From +0x10, it derives the second U coordinate, texture-page X base (64-word aligned), and texture-page Y bit.
+- The initial U is the smaller low-byte U coordinate from the two descriptor DWORDs. The helper adds its mode argument to that U.
+- For each visible output pixel (x=2..37, y=2..45), it locates the appropriate 16-bit word in the VRAM mirror, selects the low or high byte according to U parity, treats that byte as an 8-bit palette index, adds the descriptor's CLUT base, and reads the resulting RGB555 word.
+- The 15-bit RGB555 word is fed into FNV-1a (seed 0x811C9DC5, multiplier 0x01000193). If an optional output pointer is supplied, the routine also calculates a second FNV-1a value over the selected 8-bit palette indices and writes that value through the pointer.
+
+The caller at VA 0x1426BA320 calculates the primary fingerprint with mode 0. If descriptor byte [+0x08] is greater than byte [+0x10], it calculates the alternate fingerprint with mode 1; otherwise the alternate field duplicates the primary fingerprint.
+
+**Confirmed:** mode 1 increments the starting U coordinate by exactly one 8bpp texel in the same texture/CLUT sampling path. It does not choose another VRAM plane, a second interleaved byte lane, or a separately established animation frame.
+
+**Still open:** the exact semantic names of the descriptor fields and why the caller uses the U+1 sample when the first U coordinate exceeds the second. Treat this as a coordinate/sample variant until the descriptor producer and runtime presentation establish more. Do not label mode 0/1 as blink, lip, expression, or animation frames.
+
+
+## 2026-12-29 follow-up — ink-first, cast-fallback override order
+
+A focused disassembly of the Face loader's cache setup at VA 0x14278F5E1 shows that the numbered ink and cast paths are not proven to be two composited layers:
+
+1. The helper first builds ink/%02d.png with the shared group number and calls resource resolver VA 0x1427959E0.
+2. It stores that resource object in the per-group cache at VA 0x16957DEA0.
+3. It tests the cached object's qword at +0x08 (VA 0x14278F607).
+4. If +0x08 is nonzero, the code skips construction/loading of cast/%02d.png.
+5. If +0x08 is zero, it formats cast/%02d.png at VA 0x142F90D92 and submits it to the same resolver.
+
+Thus the observed order is ink-first, cast-fallback. The cached object's `+0x08` field is specifically its HDC: the resolver creates it with `CreateCompatibleDC(NULL)` at VA `0x142795EBC`, and cleanup releases it with `DeleteDC`; `+0x10` is the HBITMAP from `CreateDIBSection` and is released with `DeleteObject`. A non-null ink HDC therefore suppresses the cast fallback; a missing HDC causes the cast path to be attempted. There is no evidence that these two files are simultaneously alpha-composited as separate layers.
+
+Resource resolver VA 0x1427959E0 has a 12-entry fast path: it constructs and compares the caller's full path against canonical ink/00.png through ink/11.png, then selects the corresponding pre-indexed resource/cache entry. If none matches, it proceeds to the generic full-path cache/loader path rather than rejecting the path. Thus the 00..11 loop is not a hard cap on the shared 00..23 namespace or proof that ink/12..23.png cannot load; higher names use the general path.
+
+VB43_INK is consulted by the ink path builder at VA 0x14273FDC0. Whether the option is a path root, enable switch, or resolver hint remains unresolved.
+
+
+## 2026-12-29 follow-up — U+1 alternate key does not recover the five unmatched images
+
+The fingerprint helper's mode-1 behavior was tested against the five distinct base images absent from the 232-entry table. Mode 1 shifts the starting U coordinate one 8bpp texel to the right in the same texture/CLUT sample. Recomputing the visible 36×44 RGB555 FNV-1a key with that one-texel shift gives:
+
+| Face source | Base U key | U+1 key | U+1 present in 232-key table? |
+|---|---:|---:|---|
+| Face47 slots 1/5 | `EB39D16C` | `DE59402A` | No |
+| Face48 slots 0/2/3/4 | `780CB83D` | `3FF7EDD3` | No |
+| Face48 slots 1/5 | `9CC05FBD` | `FDFFA0A2` | No |
+| Face49 slots 0/2/3/4 | `64742C08` | `5FD502E7` | No |
+| Face49 slots 1/5 | `3FF1429A` | `2983CC30` | No |
+
+None of these alternate fingerprints occurs in the 232-entry table, and none equals the special no-match key `0x3FF1429A`. For Face00–Face09 and Face10–Face19, the base keys all match the embedded table (60/60 in each range), while none of the tested U+1 keys match. A full U+1 sweep of the remaining ordinary packs is unnecessary to explain the five missing base-image identities.
+
+**Interpretation:** the mode-1 U+1 key does not rescue any of the five unmatched Face images through the normal 232-key lookup. The base key `3FF1429A` remains the only one of the five that can take the explicit ordinal-236 / asset-23 exception. However, the caller only populates `+0x6B0` with the U+1 value when descriptor byte `[+0x08]` is greater than `[+0x10]`; this exact condition has not been runtime-captured for each Face entry. Therefore this is a confirmed key-table comparison, not proof of which key field is selected on every individual slot.
+
+
+## 2026-12-29 follow-up — eight hard-coded cast fingerprint aliases
+
+Before scanning the 232-entry hash table, the cast helper checks eight additional incoming fingerprint values. Each is rewritten to one of two existing table entries, with a separate stored tag:
+
+| Incoming fingerprint | Rewritten table entry | Table ordinal | Asset group | Stored tag |
+|---|---:|---:|---:|---:|
+| `EAAC5137`, `7E5DAF0A` | `B5C1AFAA` | 203 | 20 | 1 |
+| `04E761AC`, `B944E9C2` | `91F1913F` | 210 | 21 | 0 |
+| `A605B56B`, `16587F3B` | `91F1913F` | 210 | 21 | 3 |
+| `2509567E`, `6D5761E0` | `91F1913F` | 210 | 21 | 2 |
+
+The two target table words were read directly from the analyzed EXE's 232-entry table at VA `0x142F5D040`: entry 203 is `0xB5C1AFAA`; entry 210 is `0x91F1913F`. The helper resolves these to numbered asset groups 20 and 21. It carries the stored tag in a separate local value (the ordinary non-alias path starts with `r9d = -1`) and sets a separate alias flag in `dil`. The later branch at VA `0x14278F6EC` tests only this value's sign (`sets al`): it distinguishes ordinary `-1` from any nonnegative alias tag, but does not branch separately on 0/1/2/3 in this routine.
+
+**Confirmed:** the eight alias values are hard-coded remapping cases for groups 20 or 21. The stored tag integers 0–3 are separate from the asset group, hash ordinal, FaceNN pack number, and six-slot index; this routine consumes their sign only as an alias/non-alias marker.
+
+**Open:** the purpose of storing the exact tag values 0/1/2/3 is not established by this routine. Do not name them as animation frame, expression, orientation, or crop modes.
+
+
+## 2026-12-29 follow-up — VB_BASTION_FACE directly selects a portrait fingerprint
+
+The wide setting name `VB_BASTION_FACE` is read by the Act28/portrait handler at VA `0x1426C4540` (handler entry `0x1426C43D0`), gated by `VB_PORTRAITS`. Its value is a path to a control file, not a PNG filename.
+
+The handler rate-limits polling with `GetTickCount64` to once per 0xB4 ticks (180 ms), opens the configured path with `CreateFileW`, and accepts only a 12-byte command in the exact ASCII form `Bastion/1 N\n`, where N is 0–6. On a changed value it emits `[Workshop] Bastion expression %u\n` (format VA `0x142F607C3`).
+
+**Correction to the earlier diagnostic-only interpretation:** the parsed number is also used in portrait selection. It is retained in local `[rsp+0x13C]` (VA `0x1426C4AB1`), compared against current global `0x1695451F8` at VA `0x1426C8C2D`, and then written to that global at VA `0x1426C8F22`.
+
+The cast helper at VA `0x14278F210` recognizes special incoming key `0xF2C60660`. When it sees this sentinel at VA `0x14278F2AB`, it reads N from global `0x1695451F8` (VA `0x14278F2B3`) and substitutes DWORD `table[N]` from the 232-entry FNV fingerprint table at VA `0x142F5D040`. The chosen fingerprint then passes through the normal key lookup. The Face wrapper also incorporates the current Bastion state into its per-entry cache key (read at VA `0x14278E846`, stored at `+0x08` around VA `0x14278E9AF`). The sentinel substitution is performed before the helper checks `VB_ANIME_FACES` at VA `0x14278F2C4`; the flag-off branch still performs the standard 232-key fingerprint lookup, while the flag-on branch additionally processes eight hard-coded key aliases. Thus Bastion's special sentinel path is not inside that eight-alias-only conditional.
+
+The first seven table entries have exact matches among the decoded Face packs:
+
+| Bastion N | Table DWORD / FNV-1a | Exact decoded source | Asset group |
+|---:|---|---|---:|
+| 0 | `F2C60660` | `Face00.pack` slot 0 | 00 |
+| 1 | `B773CAF2` | `Face00.pack` slot 1 | 00 |
+| 2 | `A3222765` | `Face00.pack` slot 2 | 00 |
+| 3 | `59E732D1` | `Face00.pack` slot 3 | 00 |
+| 4 | `CDBB4E65` | `Face00.pack` slot 4 | 00 |
+| 5 | `A9224E20` | `Face00.pack` slot 5 | 00 |
+| 6 | `39D1AE5A` | `Face01.pack` slot 0 | 00 |
+
+The asset number is `floor(ordinal/10)`, so all seven Bastion states request group `00`. The ordinal N is retained after choosing the group cache: the helper indexes a 28-byte per-key metadata table at VA `0x142F90DB0` and uses N-derived row/column and image-dimension calculations in the subsequent source-region setup. Therefore Bastion N selects a content fingerprint and also participates in per-key image-region selection; it is not reduced to a cache group number alone.
+
+**Confirmed:** `VB_BASTION_FACE` is a file-driven selector for one of seven exact image-content keys. The first six values match all six Face00 slots, and value 6 matches Face01 slot 0. The setting is therefore directly connected to portrait asset selection, not merely Workshop logging.
+
+**Still open:** the semantic names for the seven Bastion states and their precise relationship to expressions or animation timing are not yet established. The exact atlas/source rectangle interpretation of the 28-byte table at `0x142F90DB0` also remains open; do not assign temporal blink/lip labels based only on key order.
+
+
+## 2026-12-29 follow-up — Bastion ordinal selects per-key source-region metadata
+
+The cast helper preserves the matched 232-table ordinal after using `floor(ordinal/10)` to select the shared ink/cast resource cache. It then uses the original ordinal to select a separate 28-byte per-key metadata record at VA `0x142F90DB0`:
+
+- Record address: `0x142F90DB0 + 28 * ordinal`.
+- The DWORD at record offset `+0x14` is read at VA `0x14278F6E7`; five preceding DWORDs are floats at offsets `+0x00..+0x10`, and the final DWORD at `+0x18` is also consumed as a float by the later transform path.
+- The integer at `+0x14` has values 0–5 across the 232 records (counts: 0→33, 1→63, 2→41, 3→79, 4→9, 5→7). It is used in a renderer branch selector (including a check equivalent to `mode + 4 == 5`); the semantic name of this mode field is not yet known.
+- The original ordinal also derives a base source region from the loaded image dimensions. It computes `column = ordinal % 5` and `row = floor((ordinal % 20) / 5)`. For image width W and height H, base source X is `column * floor(W/10)`, base source Y is `ceil(row*H/4)`, source width is `floor(W/10)`, and source height is `ceil((row+1)*H/4) - ceil(row*H/4)`. The code realizes vertical rounding with `(value + 3) >> 2` for nonnegative dimensions. The selected pixels are then copied/repacked by further buffer operations; this defines the input selection region, not the final displayed output geometry.
+
+For the seven Bastion indices, the current mapping is therefore:
+
+| Bastion N / ordinal | Asset group | Derived column | Derived row | Metadata +0x14 |
+|---:|---:|---:|---:|---:|
+| 0 | 00 | 0 | 0 | 1 |
+| 1 | 00 | 1 | 0 | 3 |
+| 2 | 00 | 2 | 0 | 2 |
+| 3 | 00 | 3 | 0 | 3 |
+| 4 | 00 | 4 | 0 | 4 |
+| 5 | 00 | 0 | 1 | 2 |
+| 6 | 00 | 1 | 1 | 1 |
+
+**Confirmed:** all seven Bastion choices use group asset 00 but retain separate ordinal-indexed metadata and source-region calculations. The 28-byte record also supplies transform parameters to later rendering code.
+
+**Base source rectangle now resolved:** for `ink/00.png` (1920×1844), the selection is 192×461 pixels. The five X positions are 0, 192, 384, 576, and 768; the four Y positions are 0, 461, 922, and 1383. This is the rectangle read from the resource before later copy/repack/transform operations, not a fully confirmed final atlas cell or screen-space output.
+
+**Still open:** the semantic names for the five floats, integer mode, and last float need labels from the downstream renderer or asset inspection. Do not equate the computed source grid positions to named expressions or animation frames yet.
+
+
+## 2026-12-29 follow-up — all twelve ink PNGs share the same 1920×1844 RGB canvas
+
+The PNG IHDR headers of all tracked files `Game/assets/ink/00.png`–`11.png` were checked. Every file is 1920×1844, 8-bit RGB (PNG color type 2), non-interlaced, with no alpha channel. This proves matching canvas/encoding but does not establish the images' visual semantics or whether they replace the base Face image.
+
+The `ink/00..11` loop in resolver VA `0x1427959E0` is a pre-indexed fast path: it constructs candidate names and compares them against the supplied full path. When no candidate matches, the function continues into a generic full-path cache/loader route. The generic path routine at VA `0x1426FA730` copies/normalizes the supplied path and constructs a module-relative path using `GetModuleFileNameW` (IAT VA `0x1431A9F90`) before continuing through general resource/file handling. Therefore the 12-entry fast path does not cap the hash-derived asset namespace at 11; higher IDs can continue through the generic path, subject to file availability.
+
+
+## 2026-12-29 follow-up — shared null callback exposes both VB43_ART and VB43_INK path hooks
+
+The generic path-normalization helper at VA `0x1426FA730` queries the same indirect configuration callback slot at VA `0x1432CF450`, but with UTF-16 key `VB43_ART` (string VA `0x142F5CC7C`). It scans path components for the literal `next43art` and contains a conditional prefix/path-rewrite branch when a nonempty string is returned. This is separate from the `VB43_INK` key used by the indexed ink path builder.
+
+Both keys call through the same callback slot. In the uploaded EXE that slot points to the null stub at VA `0x142842380` (`xor eax,eax; ret`), so neither path hook supplies a prefix in the unmodified binary. These are extension points in the path code, not evidence that the EXE reads active environment variables or ordinary config-file entries. The external mechanism that could replace the callback has not been identified.
+
+## 2026-12-29 follow-up — downstream portrait source warp and resampling recovered
+
+The renderer after the ordinal-specific source crop has now been traced beyond the earlier "copy/repack" boundary.
+
+### Bitmap wrapper object
+
+The 0x30-byte wrapper initialized by resolver VA `0x1427959E0` has the following confirmed fields:
+
+| Offset | Meaning | Evidence |
+|---:|---|---|
+| `+0x00` | DIB pixel-data pointer | Used as the base for pixel addressing |
+| `+0x08` | HDC | Created with `CreateCompatibleDC(NULL)`; destroyed with `DeleteDC` |
+| `+0x10` | HBITMAP | Created with `CreateDIBSection`; destroyed with `DeleteObject` |
+| `+0x18` | Loaded image width | Used in source row addressing and crop calculations |
+| `+0x1C` | Loaded image height | Used in vertical crop calculations |
+
+This also makes the earlier fallback condition precise: `cast/%02d.png` is attempted only when the ink resource did not produce an HDC.
+
+### Intermediate source repack
+
+After selecting the ordinal's base crop, the code calls `GdiFlush` at VA `0x14278F897`, calculates the cropped source pointer, then calls the wrapper at VA `0x142B46720`. That wrapper is a direct thunk to CRT `memmove` (IAT VA `0x1431AAEE0`).
+
+The code moves four source rows at a time into four destination bands at offsets `0x000`, `0x600`, `0xC00`, and `0x1200`; after each four-row group, it advances the destination base by `0x1800`. Each copied row is `4 * floor(image_width/10)` bytes. These are intermediate scratch-buffer bands, not four PNG layers.
+
+### Per-pixel spatial mapping
+
+The code at VAs `0x14278FAEA`–`0x14279166B` then evaluates floating-point coordinate functions for each destination pixel. It consumes all five leading floats from the 28-byte record (`+0x00..+0x10`), its mode DWORD at `+0x14`, and the final float at `+0x18`. The resulting coordinates select neighboring source 32-bit pixels; the routine interpolates their RGB channel values and writes a new 32-bit pixel. The write path ORs `0xFF000000` into every output word, forcing alpha opaque. The internal destination row pointer advances by `0x600` bytes (384 32-bit pixels) per row; this is a work-surface pitch, not a confirmed final screen size.
+
+### Confirmed branches for the +0x14 mode
+
+The integer mode controls actual resampling branches:
+
+- Modes `1` and `5` both satisfy `mode | 4 == 5` and enter the dedicated branch at VA `0x142790034`.
+- Mode `2` takes a separate setup branch at VA `0x14278FFA0` and loads coefficient `0.26` from VA `0x142F529E8`.
+- Mode `4` selects coefficient `0.43` from the two-entry table near VA `0x142F529D8`.
+- Modes `0`, `1`, `3` and `5` start with coefficient `0.36`; modes `1` and `5` then take their additional dedicated branch, while modes `0` and `3` remain on the common path.
+- All 33 mode-0 records have all six floating-point fields equal to zero.
+
+Mode counts across the 232 records are `0:33, 1:63, 2:41, 3:79, 4:9, 5:7`. The record fields feed source bounds and per-pixel spatial mapping/interpolation as detailed below; their semantic names as facial features remain unknown.
+
+**Confirmed:** bitmap object layout, fallback condition on HDC, four-band memmove repack, 384-pixel internal row pitch, opaque-alpha RGB interpolation, and the mode-dependent transform branches.
+
+**Still open:** the semantic names of the source-space center/extent values, exact final display bounds, and the artistic/temporal meaning of each mode. Do not equate a mode number or transform value with a specific FaceNN slot, blink phase or dialogue expression until those mappings are separately proven.
+
+## 2026-12-29 correction — source-region row uses a 20-ordinal cycle
+
+A final instruction-level check at VA `0x14278F7FD`–`0x14278F872` confirms that the reciprocal multiply `0xCCCCCCCD` followed by a 36-bit shift computes `q20 = floor(ordinal/20)`, not `floor(ordinal/10)`. The code then forms `rem20 = ordinal - 20*q20 = ordinal % 20` and calculates `row = floor(rem20/5)` via `rem20*0x34 >> 8`. The column is calculated separately as `ordinal % 5`. Therefore the source-coordinate system is five columns by four row bands over each 20-ordinal cycle.
+
+The shared resource group remains `floor(ordinal/10)`, so each numbered 10-key image group occupies two rows of that four-row cycle: even groups use rows 0–1, odd groups use rows 2–3. For the 1920×1844 ink canvas, the four possible Y positions are 0, 461, 922, and 1383. The earlier `%10` row expression and “5×2 per ten-key group” wording were incorrect. Bastion ordinals 0–6 remain unchanged (rows 0 and 1).
+
+## Scope
+
+This record captures a static binary/resource survey relevant to the port's portrait and character-face presentation requirements. It intentionally records only technical identifiers and observed bytes; it does not identify the provenance of the comparison executable or name the external product/build from which the observations were taken.
+
+The executable itself and the large source archive are not stored in Git. Findings below come from a locally generated PE triage report and the separately available small resource file. Offsets printed by the triage report are **file offsets**; they have not yet been converted to PE RVAs or virtual addresses.
+
+## Confirmed — executable string evidence
+
+The local executable contains the following game-specific strings at the file offsets reported by the triage script:
+
+| File offset | Exact string | What the string establishes |
+|---:|---|---|
+| `0x2EA6571` | `VB_PORTRAITS` | A portrait-specific identifier is present. |
+| `0x2F4D008` | `VB_PORTRAITS` | Second occurrence of the identifier. |
+| `0x30EFB3C` | `VB_PORTRAITS` | Third occurrence of the identifier. |
+| `0x2F4D0AA` | `VB_ANIME_FACES` | An identifier explicitly naming animated faces is present. |
+| `0x30EFA54` | `VB_ANIME_FACES` | Second occurrence of the identifier. |
+| `0x2F4D0FD` | `VB_FACE28_LOG` | A face-related diagnostic label is present. |
+| `0x2F5340F` | `VB_FACE_LOG` | A face-related diagnostic label is present. |
+| `0x2F57186` | `VB_BASTION_FACE` (UTF-16LE) | A character-specific face identifier is present. |
+| `0x2F4D10B` | `Dialogue` | A dialogue-related label is present in the same string cluster. |
+
+Additional diagnostic format strings:
+
+**`[Cast27]` at `0x2F53AAE`**
+```text
+[Cast27] f=%u slot=%d id=%08x cel=%08x view=%d action=%d phase=%d mirror=%d talk=%d walk=%d seq=%d ticksLeft=%d slotPhase=%d x=%d y=%d
+```
+
+The format exposes logged fields named `cel`, `action`, `phase`, `mirror`, `talk`, `walk`, `seq`, `ticksLeft`, and `slotPhase`. Their exact runtime semantics and ownership are not established by the string alone.
+
+**`[Act28]` at `0x2F5726C`**
+```text
+[Act28] f=%u lane=%d key=%08x n=%d glyph=%d new=%d choice=%d blink=%u lip=%u
+```
+
+The format explicitly logs fields named `blink` and `lip`. This is strong evidence that the associated diagnostic path tracks blink- and lip-named values, but does not yet prove how those values drive visible animation.
+
+Other relevant strings:
+
+- `[Workshop] Bastion expression %u` at `0x2F57163`.
+- `[Faces43] %d original portraits from the disc, %d different` at `0x2F876E4`.
+- `[Box43] picture letters %d faces %d asks` at `0x2F57925`.
+
+These establish that the executable has distinct portrait/face identifiers, expression-related diagnostics, counters referring to original portraits, and dialogue-adjacent face diagnostics. They do not independently establish the full settings/UI flow or the exact mapping between portrait records and dialogue commands.
+
+## 2026-12-28 — expanded string-cluster context
+
+The user supplied the surrounding output from a Select-String scan with 12 lines of context on each side. The windows overlap, so repeated printed excerpts are not additional occurrences. The notes below deduplicate the visible strings and preserve the report's file offsets.
+
+### Cluster A — portrait/render packet and preview labels
+
+- 0x2EA6571: VB_PORTRAITS.
+- Nearby labels in the same reported string region: 0x2EA6915 VB43_PACKETS_ALL, 0x2EA6962 VB43_PACKETS, and 0x2EA6A39 [Preview43] mark %d not found: frame %u ... tone %u.
+- 0x2EA6D14: vb-unit: no atlas.
+
+This gives a concrete lead between portrait-related naming and a packet/preview/atlas vocabulary. Proximity in a strings report is not a code cross-reference; it does not yet prove that these labels are consumed by the same function or that the packet records contain portraits.
+
+### Cluster B — dialogue, face identifiers, and scene assets
+
+- 0x2F4D008 VB_PORTRAITS, 0x2F4D0AA VB_ANIME_FACES, and 0x2F4D0FD VB_FACE28_LOG occur in one reported neighborhood.
+- 0x2F4D10B is the literal Dialogue.
+- Nearby asset names include tactical_walk.png, tactical.png, empty-speech, and several assets/story26-*.png / assets/next43art/*.jpg paths.
+
+This is evidence that the string region contains both face-related identifiers and dialogue/scene asset names. It does not by itself establish which assets are portraits, which are backdrops, or how the dialogue renderer selects them.
+
+### Cluster C — face logging and cast-state telemetry
+
+- 0x2F5340F: VB_FACE_LOG.
+- The same reported neighborhood contains several assets/next43art/* paths and 0x2F53AAE [Cast27].
+
+The complete [Cast27] format is:
+
+    [Cast27] f=%u slot=%d id=%08x cel=%08x view=%d action=%d phase=%d mirror=%d talk=%d walk=%d seq=%d ticksLeft=%d slotPhase=%d x=%d y=%d
+
+The field names make this a strong candidate for per-frame/per-slot cast presentation telemetry: it exposes an identity, cel/view, action/phase, mirror, talk/walk, sequence/tick state, and coordinates. Exact field meanings, update cadence, and whether this state drives a portrait, a map/battle actor, or both remain open.
+
+### Cluster D — expression/face-state telemetry and cast image path
+
+- 0x2F57163: [Workshop] Bastion expression %u.
+- 0x2F57186: UTF-16LE VB_BASTION_FACE.
+- 0x2F5726C: [Act28] f=%u lane=%d key=%08x n=%d glyph=%d new=%d choice=%d blink=%u lip=%u.
+- Nearby strings: 0x2F5757A Eink/%02d.png and 0x2F57925 [Box43] picture letters %d faces %d asks.
+- Later, 0x2F876E4 [Faces43] %d original portraits from the disc, %d different is followed nearby by 0x2F87722 cast/%02d.png.
+
+The [Act28] fields explicitly include blink and lip, alongside lane/key/glyph/choice fields. The adjacent Bastion expression label makes an expression-related path a plausible interpretation, but only xrefs and runtime observations can establish ownership. The literal cast/%02d.png is a useful candidate path for cast imagery; its exact relation to the [Faces43] counter and the FaceXX.pack records is not yet proven. [Box43] is only a counter format at this stage; do not assume it is a portrait-selection UI.
+
+### Cluster E — image-decoder boundary
+
+- 0x30EFA54 VB_ANIME_FACES and 0x30EFB3C VB_PORTRAITS are followed by generic texture-image validation messages.
+- One nearby decoder diagnostic is 0x30F01A4 animated WebP texture images are unsupported.
+
+This confirms a generic image-decoding path rejects animated WebP. It does not yet prove that the portrait/face loader uses that decoder. Do not select animated WebP as the external portrait animation format until the actual loader and its accepted formats have been traced.
+
+### Updated working model — still provisional
+
+The contextual scan now suggests at least two observable state/reporting areas worth tracing separately:
+
+1. Cast/cel presentation state: [Cast27], with slot/identity/cel/action/phase/talk/walk/sequence/tick/position fields, in the same string neighborhood as VB_FACE_LOG and scene-asset paths.
+2. Expression/face activity: [Act28], with lane/key/glyph/choice plus blink and lip, near the Bastion expression/face labels.
+
+Portrait/resource presentation has a further lead in VB_PORTRAITS, VB_ANIME_FACES, VB43_PACKETS, preview/atlas labels, [Faces43], and the cast/%02d.png path. These areas may be connected, but the strings alone do not prove a single shared animation system, a shared record format, or a direct FaceXX.pack mapping.
+
+A nearby string %u model %d faces %u triangles %u at 0x2F4CF66 is explicitly model/triangle-oriented context; its word faces must not be conflated with character portraits without further evidence.
+
+## Next analysis update
+
+1. Read the PE section table from the local triage summary.json and convert each relevant file offset to its containing section and RVA. Keep file offsets, RVAs, and VAs distinct.
+2. Recover xrefs to VB_PORTRAITS, VB_ANIME_FACES, VB_FACE_LOG, VB_FACE28_LOG, [Cast27], [Act28], [Faces43], and the cast/%02d.png path. Group xrefs by containing function rather than by string proximity.
+3. Trace the value producers for Cast27's cel/action/phase/seq/ticksLeft and Act28's blink/lip; determine whether the update clocks and identity keys converge.
+4. Trace the file-open/resource-lookup path for cast/%02d.png and FaceXX.pack; establish whether these are independent assets or alternate stages of one lookup.
+5. Keep the current binary-format boundary: no claim that the six large Face00.pack intervals are frames, expressions, or tracks until their schema is decoded.
+## Confirmed — small resource container
+
+The available `Face00.pack` has:
+
+- Size: **6,092 bytes**.
+- SHA-256: `9f92c7e6bf4fe4165c124240911918eb0368bf613fe345b1adfe16616d97aae3`.
+- Its first 16 bytes decode as eight little-endian 16-bit offsets:
+
+```text
+0x0010, 0x0050, 0x0424, 0x0834,
+0x0BEC, 0x1020, 0x13EC, 0x17CC
+```
+
+The offsets are monotonic, in range, and the final value equals the file length. They delimit seven data intervals:
+
+| Interval | Size | Observed bytes / notes |
+|---|---:|---|
+| `0x0010–0x0050` | 64 | 32 little-endian 16-bit values. Their meaning is unknown; do not label them a palette without further proof. |
+| `0x0050–0x0424` | 980 | Begins `05 80 07 00`. |
+| `0x0424–0x0834` | 1,040 | Begins `05 80 07 00`. |
+| `0x0834–0x0BEC` | 952 | Begins `05 80 07 00`. |
+| `0x0BEC–0x1020` | 1,076 | Begins `05 80 07 00`. |
+| `0x1020–0x13EC` | 972 | Begins `05 80 07 00`. |
+| `0x13EC–0x17CC` | 992 | Begins `05 80 07 00`. |
+
+The six larger intervals therefore share a four-byte prefix but have different lengths and high measured byte entropy (approximately 7.55–7.65 bits/byte). This is consistent with structured or encoded payloads, but does not identify a codec or semantic record type.
+
+The inventory file `made.json` lists paths `Portraits/Face00.pack` through `Portraits/Face49.pack`. That inventory is a path list only; it does not describe the internal records or prove that all 50 payloads have identical layout.
+
+## 2026-12-28 — direct inspection of Face00.pack block 0
+
+Re-read the available 6,092-byte resource directly and rechecked its SHA-256: `9f92c7e6bf4fe4165c124240911918eb0368bf613fe345b1adfe16616d97aae3`.
+
+### Confirmed byte layout
+
+- The eight little-endian 16-bit offsets are `0x0010, 0x0050, 0x0424, 0x0834, 0x0BEC, 0x1020, 0x13EC, 0x17CC`.
+- All eight offsets are 4-byte aligned. The first interval is exactly 64 bytes and consists of 32 little-endian 16-bit words.
+- Those 32 words contain 28 distinct values; the repeated values are `0x0460` (twice), `0x3400` (twice), and `0x0400` (three times).
+- Interpreted as 15-bit PS1-style RGB555 (`R` in bits 0–4, `G` in bits 5–9, `B` in bits 10–14), the values form a visually coherent colour ramp/table: light neutral and warm skin-like tones, darker red/brown and green tones, and a few very dark blue/near-black values. No word has bit 15 set.
+- This materially strengthens the hypothesis that the 64-byte interval is a colour lookup table/CLUT-like structure. It is still **not confirmed**: no loader xref, rendering use, or independent second resource has yet established that interpretation. Do not yet label it a proven palette in format documentation.
+
+### Confirmed payload observations
+
+- The six following intervals have sizes `980, 1040, 952, 1076, 972, 992` bytes; all sizes are multiples of four.
+- Each begins with the identical four bytes `05 80 07 00`.
+- Direct trials of zlib, gzip, bzip2, xz/lzma and raw DEFLATE at candidate starts within the first 16 bytes produced no successful decode. This only rules out those tested wrappers/streams at those offsets; it does not rule out LZ4, Zstandard, a custom codec, encryption, or an untested framing scheme.
+- The common prefix and high entropy remain unexplained. Do not infer frame count, image dimensions, expression count, or codec from these observations.
+
+### Evidence status
+
+- **Confirmed:** a 32-word/64-byte table-like interval; 28 distinct 16-bit values; RGB555 interpretation produces plausible coherent colours; six aligned payload intervals with a shared four-byte prefix.
+- **Inferred:** the first interval is likely a palette/CLUT or colour table.
+- **Open:** exact colour packing/orientation and alpha semantics; who consumes the table; meaning of `05 80 07 00`; payload codec and record type; whether the six payloads represent frames, parts, expressions, or something else.
+
+### Next
+
+1. Continue with the PE section table and code cross-references; the actual `summary.json` output is not currently present in the accessible Library.
+2. Get the local `summary.json` section rows (or the executable itself) so the relevant report offsets can be mapped to section/RVA/VA.
+3. Obtain at least one more individual Face package before treating the Face00 layout as a family-wide invariant.
+
+## Evidence boundaries
+
+### Confirmed
+
+- The executable contains identifiers for portraits, animated faces, face diagnostics, expressions, and dialogue-adjacent face reporting.
+- The `[Act28]` diagnostic format logs `blink` and `lip` fields.
+- The `[Cast27]` diagnostic format logs cel/action/phase/talk/walk/sequence/tick-related fields.
+- `Face00.pack` has an eight-entry little-endian offset table delimiting seven intervals, one 64-byte interval followed by six larger intervals with the same four-byte prefix.
+
+### Inferred — not yet accepted as format facts
+
+- The identifiers suggest separate but related portrait and animated-face code paths.
+- The `blink` and `lip` fields suggest face animation state is represented in a diagnostic data path.
+- The six larger intervals may be records belonging to one portrait/face resource. They must **not** yet be called six frames, six expressions, or six animation tracks.
+
+### Open
+
+- Which functions reference the strings and which code paths emit the diagnostic records.
+- Conversion of report file offsets to PE RVA/VA using the section table.
+- Whether `VB_PORTRAITS` and `VB_ANIME_FACES` are feature names, package names, log categories, or a mixture.
+- The exact binary schema of the seven `Face00.pack` intervals.
+- Whether the first 64-byte interval is a palette, index table, descriptor table, or another structure.
+- The role of the common `05 80 07 00` prefix.
+- The relationship between face records, speaker/dialogue identifiers, expression selection, blink/lip updates, and timing.
+- The mapping from the 50 inventory paths to character IDs and original source portrait/dialogue mapping.
+
+## Next analysis steps
+
+1. Read the PE section table from the local triage `summary.json` and map each listed file offset to its containing section and RVA. Do not treat raw file offsets as runtime addresses.
+2. Locate code/data cross-references to `VB_PORTRAITS`, `VB_ANIME_FACES`, `VB_FACE_LOG`, `VB_FACE28_LOG`, and the `[Act28]` / `[Cast27]` format strings. Recover the containing functions and call sites before assigning semantics.
+3. Inspect the local code around the `[Act28]` and `[Cast27]` emitters; trace producers of the logged `blink`, `lip`, `cel`, `action`, `phase`, and `seq` values.
+4. Parse the seven `Face00.pack` intervals independently. Compare another individual Face package only if it is already present locally; no full archive upload is required.
+5. Connect the executable's resource lookup and dialogue dispatch to the resource record schema. Only then choose an implementation representation (frame sequence, layered parts, skeletal animation, or other).
+6. Keep the port requirement explicit: HD character portraits must retain animation and expression changes; a static one-image-per-character replacement is not sufficient. Preserve an original/HD category switch and the established character/dialogue mapping.
+
+## Implementation constraint
+
+Do not choose a portrait animation technology from the current evidence. First establish record boundaries, function references, runtime update cadence, and dialogue/character mapping. Treat the current findings as a reverse-engineering checkpoint, not an implemented feature.
+
+## 2026-12-28 — PE file-offset to RVA/VA mapping
+
+The user ran the report-derived section mapping against the same executable and supplied the complete section table. The relevant strings all fall inside `.rdata`; none of the listed offsets is in the overlay.
+
+PE image base: `0x140000000`.
+
+| File offset | Section | RVA | VA |
+|---:|---|---:|---:|
+| `0x2EA6571` | `.rdata` | `0x02EA7771` | `0x142EA7771` |
+| `0x2EA6915` | `.rdata` | `0x02EA7B15` | `0x142EA7B15` |
+| `0x2EA6962` | `.rdata` | `0x02EA7B62` | `0x142EA7B62` |
+| `0x2EA6A39` | `.rdata` | `0x02EA7C39` | `0x142EA7C39` |
+| `0x2EA6D14` | `.rdata` | `0x02EA7F14` | `0x142EA7F14` |
+| `0x2F4D008` | `.rdata` | `0x02F4E208` | `0x142F4E208` |
+| `0x2F4D0AA` | `.rdata` | `0x02F4E2AA` | `0x142F4E2AA` |
+| `0x2F4D0FD` | `.rdata` | `0x02F4E2FD` | `0x142F4E2FD` |
+| `0x2F4D10B` | `.rdata` | `0x02F4E30B` | `0x142F4E30B` |
+| `0x2F5340F` | `.rdata` | `0x02F5460F` | `0x142F5460F` |
+| `0x2F53AAE` | `.rdata` | `0x02F54CAE` | `0x142F54CAE` |
+| `0x2F57163` | `.rdata` | `0x02F58363` | `0x142F58363` |
+| `0x2F57186` | `.rdata` | `0x02F58386` | `0x142F58386` |
+| `0x2F5726C` | `.rdata` | `0x02F5846C` | `0x142F5846C` |
+| `0x2F5757A` | `.rdata` | `0x02F5877A` | `0x142F5877A` |
+| `0x2F57925` | `.rdata` | `0x02F58B25` | `0x142F58B25` |
+| `0x2F876E4` | `.rdata` | `0x02F888E4` | `0x142F888E4` |
+| `0x2F87722` | `.rdata` | `0x02F88922` | `0x142F88922` |
+| `0x30EFA54` | `.rdata` | `0x030F0C54` | `0x1430F0C54` |
+| `0x30EFB3C` | `.rdata` | `0x030F0D3C` | `0x1430F0D3C` |
+| `0x30F01A4` | `.rdata` | `0x030F13A4` | `0x1430F13A4` |
+
+### Section layout relevant to the mapping
+
+- `.text`: RVA `0x1000`, raw offset `0x400`, raw size `0x2B3EA00`, virtual size `0x2B3E966`.
+- `.rdata`: RVA `0x02B40000`, raw offset `0x02B3EE00`, raw size `0x71C800`, virtual size `0x71C704`.
+- ImageBase `0x140000000`; the displayed VA values are `ImageBase + RVA`.
+- The target strings are therefore all mapped image data in `.rdata`, making RIP-relative code references and possible pointer-table indirections the next useful search targets.
+
+### Evidence boundary
+
+The mapping establishes the address translation and section membership only. It does **not** identify any referencing instruction, containing function, code path, or caller. Those require disassembly/xref evidence from the executable bytes.
+
+### Next action
+
+Run a read-only AMD64 string-xref scan over `.text` for the mapped `.rdata` addresses and check pointer-sized references in mapped data sections. Validate candidate instruction references with an x86-64 decoder before treating them as code xrefs. Keep the executable itself and raw report outside Git.
+
+## 2026-12-29 — complete 50-pack survey and cross-resource identity
+
+A complete binary survey was made of `Face00.pack` through `Face49.pack` from the connected private input corpus. All 50 files were read as actual binary blobs, not Git LFS pointer stubs. The detailed per-file inventory and Git blob IDs are recorded in `VBRBC/inputs/reports/face_pack_survey_2026-12-29.json`.
+
+### Common container structure — confirmed in all 50 files
+
+- File sizes range from 2,592 to 6,516 bytes.
+- Bytes `0x00–0x0F` are eight little-endian 16-bit offsets.
+- The first two offsets are always `0x10` and `0x50`.
+- The interval `[0x10, 0x50)` is 64 bytes / 32 little-endian 16-bit values. This remains a palette/CLUT candidate; the pixel/index interpretation has not yet been decoded.
+- The remaining table entries delimit exactly six payload blocks per file.
+- All offset tables are monotonic, remain within the file, and end exactly at EOF.
+- All 300 payload blocks begin with `05 80 07 00`.
+- Payload lengths range from 404 to **1,132** bytes. (The earlier preliminary maximum of 1,116 bytes was incorrect; `Face09` contains a 1,132-byte block.)
+
+### Six-block identity patterns
+
+The pattern digits below label byte-identical payload groups in slot order 0–5. For example, `010001` means A,B,A,A,A,B. These are exact byte comparisons, not visual similarity estimates.
+
+| Pattern | Unique payloads | Packs | Count |
+|---|---:|---|---:|
+| `012345` | 6 | All packs except those listed below | 35 |
+| `012002` | 3 | `Face15`, `Face35` | 2 |
+| `012304` | 5 | `Face27` | 1 |
+| `010002` | 3 | `Face36` | 1 |
+| `010001` | 2 | `Face37`, `Face39`, `Face41`, `Face47`, `Face48`, `Face49` | 6 |
+| `000000` | 1 | `Face38`, `Face40` | 2 |
+| `012001` | 3 | `Face43` | 1 |
+| `012221` | 3 | `Face44` | 1 |
+| `012341` | 5 | `Face46` | 1 |
+
+Overall unique-payload distribution: 35 packs have six unique blocks; 2 have five; 5 have three; 6 have two; and 2 have one.
+
+### Palette-candidate observations
+
+- 46 packs contain 32 unique 16-bit words in the 64-byte candidate region.
+- `Face00` contains 28 unique words.
+- `Face23`, `Face25`, and `Face32` contain 17 unique words.
+- The 32-word region is consistent with a small colour/index table, and the earlier RGB555 interpretation of `Face00` looks plausible, but it is not yet a decoded/confirmed CLUT. Keep that distinction in code and documentation.
+
+### Exact duplicates and cross-directory identity
+
+- `Face23.pack`, `Face25.pack`, and `Face32.pack` are byte-identical. Their Git blob SHA is `6b0b137bb34025546073e46ff63c9901c028268e`.
+- `Face29.pack` is byte-identical to `Game/Content/Effects/Pack410.lz` (both 5,696 bytes; Git blob SHA `d6cdd5334259c6d5f29198d90a8f0026d1b8cee5`). This is an exact cross-directory resource identity, not merely a matching header or size.
+- Comparing the 50 face-pack blob IDs against all 537 `.lz` files found exactly one cross-directory match: `Face29.pack` / `Effects/Pack410.lz`.
+
+The `Pack410.lz` identity is a significant new lead: the six-slot container bytes are not exclusive to files named as portraits. It may be a generic six-payload visual-resource format reused by another content category. The path name alone does not establish semantic ownership.
+
+### Codec status and evidence boundary
+
+- The four-byte block prefix `05 80 07 00` is common to all 300 blocks, but its meaning is unknown: record magic, codec header, dimensions/format marker, or part of the compressed stream are all still possible.
+- Common zlib/gzip/bzip2/xz/raw-DEFLATE attempts did not decode the inspected `Face00` block. No accepted pixel stream or image has yet been produced.
+- Six payload slots and exact reuse patterns are confirmed. They are **not yet proven to be six animation frames**, named expressions, or blink/lip states.
+- The cross-directory duplicate establishes byte identity and shared structure, not the role of `Pack410.lz`.
+
+### Next actions
+
+1. Decode one payload block from a six-unique pack and one from a fully repeated pack (`Face38` or `Face40`); try to identify the codec and output dimensions.
+2. Test the 32-word region as RGB555/RGB5551 or another palette format only after obtaining an index/pixel plane.
+3. Examine `Effects/Pack410.lz` in its surrounding effect-resource context; check whether its runtime path shares the same loader as the face-pack path.
+4. Once a visual decode exists, correlate the six slots against `[Act28]` `blink`/`lip` telemetry. Do not assign semantics before that.
+5. Continue to treat `[Cast27]` actor/cel state as a separate path until PE XREFs prove a relationship.
+
+### Candidate relationship to the `[Faces43]` counter
+
+The directory contains 50 numbered pack files but only 48 distinct complete-file byte sequences: `Face23`, `Face25`, and `Face32` are one exact duplicate group. This raises a testable hypothesis that the diagnostic `[Faces43] %d original portraits from the disc, %d different` may distinguish the number of original portrait IDs from the number of distinct underlying portrait records.
+
+Do **not** record the expected counter values as confirmed. The second count may be based on decoded image identity or a different runtime key, and the face-pack byte identity has not yet been visually correlated with the counter implementation. Confirm through the `[Faces43]` function or a runtime log capture.
+
+### 2026-12-29 — codec probes for the common block prefix
+
+The leading bytes `05 80 07 00` invite one possible interpretation: a type/version byte `05` followed by a little-endian 24-bit target size `0x0780` (1,920 bytes). This is only a hypothesis. A trial against the six `Face00` blocks tested a common PSX LZS variant with a 4-KiB ring, initial fill `0x20`, write index `0xFEE`, LSB-first control bits, and the usual 12-bit reference-position / 4-bit length token.
+
+With an artificial output stop at 1,920 bytes, the trial produced the following source consumption:
+
+| Face00 slot | Bytes after prefix | Source consumed at 1,920 output | Bytes left |
+|---:|---:|---:|---:|
+| 0 | 976 | 551 | 425 |
+| 1 | 1,036 | 569 | 467 |
+| 2 | 948 | 558 | 390 |
+| 3 | 1,072 | 557 | 515 |
+| 4 | 968 | 551 | 417 |
+| 5 | 988 | 554 | 434 |
+
+The output under this variant is dominated by the ring's initial `0x20` fill (about 90.7–91.7% of the first 1,920 output bytes). Continuing through the whole source yields inconsistent output lengths (3,218–3,834 bytes) and each block ends with an incomplete instruction. A provisional 4bpp 64×60 rendering of slot 0 was incoherent stripe/noise, not a recognisable face image.
+
+**Conclusion:** the standard LZS variant is not a valid complete decoder for this block format. Stopping at 1,920 bytes because `0x0780` suggests that size is circular reasoning, not proof. Do not mark the codec, dimensions, or palette as confirmed.
+
+A second, deliberately provisional attempt used the mixed RLE/LZS control ranges discussed for Front Mission 2 portraits. It also failed to parse a complete block consistently. That other format is only a comparison lead, not evidence that these packs use the same codec.
+
+Useful generic background references (not a format identification):
+
+- PSX compression-format survey: https://psx-spx.consoledev.net/dev/ps1/cdr/cdromfileformats/compression/
+- Front Mission 2 mixed RLE/LZS portrait-compression discussion: https://forums.qhimm.com/index.php?topic=7365.0
+
+Full numeric trial results are in `VBRBC/inputs/reports/face_pack_survey_2026-12-29.json`, under `compression_trials`.
+
+### 2026-12-29 — scope of the `Pack410.lz` cross-directory match
+
+The surrounding Effects resources were inspected at the top level: `Game/Content/Effects/Pack357.lz` through `Pack420.lz` (64 files). Only `Pack410.lz` has the same eight-offset outer table and it is byte-identical to `Face29.pack` (5,696 bytes; identical Git blob SHA). The other 63 files have different leading structures (examples include `Pack358` `00 88 ...`, `Pack408` `00 A6 ...`, `Pack411` `00 58 ...`, and `Pack412` `4A 10 BB C0`).
+
+This narrows the interpretation: there is one confirmed cross-directory duplicate, but the inspected Effects range does **not** show a broad family of the Face six-slot container. `Pack410.lz` may be a resource copied/reused in a second category; this one instance does not establish a generic Effects loader or common format usage across that directory.
+
+
+### 2026-12-29 — global payload-block comparison across all 50 packs
+
+A second pass indexed every one of the 300 payload blocks across the full `Face00`–`Face49` corpus. Each candidate fingerprint combines block length and 64-bit FNV-1a. The per-pack identity groups were already established by byte-for-byte comparison; the only cross-file fingerprint groups are accounted for by the known exact duplicate full-pack group.
+
+- 50 packs / 300 payload blocks.
+- 237 distinct block fingerprints.
+- 31 repeated fingerprint groups total: 25 occur only within a single pack; the remaining 6 occur across three filenames.
+- All six cross-file groups are the same slot numbers in `Face23.pack`, `Face25.pack`, and `Face32.pack`. Those three entire files are byte-identical (same Git blob SHA `6b0b137bb34025546073e46ff63c9901c028268e`).
+- After collapsing that duplicate-file group, no exact payload block is shared between two different unique Face pack files.
+
+This weighs against a design where common identical eye/mouth/face-part blocks are reused across many different character packs. It is consistent with the six payloads being character-specific states/frames or components, but does not tell us which. Do not assign semantics to slot 0–5 yet.
+
+Full index: `VBRBC/inputs/reports/face_block_cross_index_2026-12-29.json`. Per-pack block fingerprints: `VBRBC/inputs/reports/face_block_hashes_00-09.json` through `face_block_hashes_40-49.json`.
+
+### 2026-12-29 — entropy and direct FM2 codec rejection
+
+A 980-byte raw sample extracted as `Face00.pack` slot 0 was supplied for byte-level inspection. Its SHA-256 is `86db8fb4a3feeda631b5b5f1f53d259ee8fc220bf039723e6b282946dd1a12de`; its 64-bit FNV-1a variant matches the Face00 slot-0 fingerprint `1fdaad74b426b417` in the global block index.
+
+- Shannon byte entropy: 7.624223 bits/byte over the 980-byte block; 7.62791 bits/byte after excluding the four-byte prefix.
+- 242 distinct byte values; one-bit fraction 0.43686. Lagged byte correlations for lags 1/2/4/8/16 were approximately −0.0176 / 0.0191 / −0.0201 / −0.0043 / −0.0316.
+- Generic decompression probes rejected zlib, raw DEFLATE, gzip, bzip2, xz/LZMA auto, Brotli, LZ4 frame, and LZ4 block.
+- Recompressing the sample did not reduce it: zlib level 9 produced 991 bytes, bzip2 1,233 bytes, and LZMA preset 6 produced 1,040 bytes.
+- A separate entropy pass across all 300 payload blocks put the range at 7.35974–7.69756 bits/byte (`Face23` slot 2 minimum; `Face31` slot 2 maximum).
+
+These figures support treating the stored blocks as already transformed/high-entropy data, but do not distinguish custom entropy coding from encryption or another packed representation.
+
+#### Direct test of the published Front Mission 2 mixed RLE/LZS control rules
+
+The published FM2 portrait-compression analysis describes a `PB 00 00` file marker and token ranges for literal, RLE, one-byte back-reference, and two-byte back-reference records. Applying those token rules after the Face block's 4-byte prefix gives:
+
+1. First token `5D 97 24`: interpreted as an RLE run of 32 bytes of value `0x97`, followed by 36 literal bytes.
+2. Next token begins at compressed offset `0x27`: control `C4`, following bytes `9F 29` → little-endian distance `0x299F` (10,655), while only 68 output bytes have been produced.
+3. The back-reference is invalid and the stream cannot be decoded under that published scheme.
+
+The sample prefix is `05 80 07 00`, not `50 42 00 00` (`PB` plus two zero bytes). This is an additional mismatch, not proof that no related derivative exists. Result: **direct FM2 codec reuse is rejected**; a modified derivative remains open only if later code evidence supports it.
+
+Reference: https://forums.qhimm.com/index.php?topic=7365.0 (original control-range discussion and worked references).
+
+Full numeric evidence: `VBRBC/inputs/reports/face_pack_survey_2026-12-29.json`, field `entropy_and_format_tests`.
+
+
+## 2026-12-29 — original EXE XREF, Face codec recovered, all 300 blocks decoded
+
+The user supplied `VanguardGame.exe.zip`; the ZIP was extracted with Python's standard-library `zipfile` module. The analyzed EXE is PE32+ AMD64, 54,985,728 bytes, SHA-256:
+
+`b00c052b5a68b5aae679e635230d7884d3ce7a947afdb32c2ecd0e3331b8e469`
+
+**Provenance:** this uploaded ZIP is not byte-identical to the ZIP currently stored in the connected VBRBC `main` branch. Findings below apply to the uploaded EXE hash above. The original executable and extracted binary remain outside Git.
+
+### Confirmed Face loader and block format
+
+Static disassembly of VA `0x14278DD70` (RVA `0x0278DD70`) located the Face pack reader/decoder. It validates the six-slot offset table and the common block marker `05 80 07 00`, then expands each payload to `0x780` (1,920) palette indices.
+
+The token grammar recovered directly from the bit-extraction and back-reference branches is:
+
+- **Literal:** `0` control bit followed by a 5-bit palette index (6 bits total).
+- **Back-reference:** `1` control bit, 8-bit source position, then a 4-bit length code (13 bits total); decoded copy length is `length_code + 3`.
+- Bits are read MSB-first from little-endian 32-bit words. The reader's upper bound is `(block_length & ~3) * 8 - 32`.
+- The zero-initialized history is a 256-byte circular buffer. A decoded byte at output position `p` is written to `(p + 0xEE) & 0xFF`; a copy reads forward from `(source + i) & 0xFF`, including overlapping copies.
+
+This is the game's own compact palette-index LZ-style stream. The earlier entropy, generic-compression, and direct FM2 codec probes were useful exclusions, but they are superseded as the primary format investigation: the real decoder is now identified. The FM2 format is not used as the decoder.
+
+### Confirmed palette and image geometry
+
+- `[0x10,0x50)` is a table of 32 little-endian RGB555 words, not merely a palette candidate.
+- The decoder creates a 40×48 index canvas (`0x780` bytes).
+- The renderer removes a 2-pixel border on each side, leaving 36×44 visible pixels.
+- Each RGB555 component is expanded from 5 to 8 bits by `(v << 3) | (v >> 2)`; alpha is set to `0xFF`.
+- The visible RGBA buffer is `0x18C0` bytes.
+- The six Face00 slots were decoded and visually inspected. They are recognizable, distinct facial images.
+
+The six slots are therefore six full portrait variants. Their exact semantics remain **open**: the static decode alone does not prove that they are six chronological animation frames rather than expression/action alternatives.
+
+### Confirmed in-engine image cache
+
+After creating the visible image, the EXE computes a 32-bit FNV-1a key with initial value `0x811C9DC5` and multiplier `0x01000193`, hashing the 15-bit palette word for each visible pixel (the high bit of the palette's second byte is masked with `0x7F`). Cache entries allocate `0x18E0` bytes, store the key at `+0x1C`, and place the `0x18C0` RGBA buffer at `+0x20`. Matching keys reuse an existing image. The loader's diagnostic format is:
+
+`[Faces43] %d original portraits from the disc, %d different\n`
+
+The code iterates 50 pack records and six payload slots per record. The diagnostic's second runtime value is produced by the image cache; do not infer its number from the 300 payload count.
+
+### Optional numbered PNG override is called from the Face loader
+
+- `cast/%02d.png` is loaded by a helper at RVA `0x0278F210`–`0x027956D1`. It is a separate PNG decoder/override routine, but the Face-pack loader calls it directly at VA `0x14278E989` after creating the decoded-frame DIB. The Face loader passes dimensions plus a metadata/key value carried in its sixth argument; the helper returns a status that controls whether the optional override branch is used.
+- `VB_PORTRAITS`, `VB_ANIME_FACES`, and `VB_FACE28_LOG` are read in a configuration function at RVA `0x027D0120`–`0x027D0D02`; these are flags/configuration, not codec tokens.
+- `VB43_INK` and `ink/%02d.png` are constructed by a helper at VA `0x14273FDC0` that is called from the same numbered cast-image helper. Both `ink/%02d.png` and `cast/%02d.png` use the same computed 00–23 asset number; their relationship to Face slots 0–5 is still not established.
+- The Face loader → numbered cast-PNG override call is confirmed, and both Act28 and that helper are gated by the same `VB_ANIME_FACES` global. A direct call from the Act28 handler into either loader, or a mapping from its blink/lip values to Face slots 0–5, remains unproven. Do not assign blink, lip, or expression labels to slots 0–5 yet.
+
+### Corpus validation
+
+The recovered decoder was checked against the repository's full `Face00.pack`–`Face49.pack` set:
+
+- 50 six-slot packs and 300 payload blocks inspected.
+- All 50 outer offset tables passed validation.
+- All 300 blocks passed the marker check and decoded without bitstream underflow.
+- Every block emitted exactly 1,920 indices; every index was in `0..31`.
+- For all blocks, consumed bits fit the executable's bound; the unused tail ranged from 0 to 31 bits.
+- Face00's six visible outputs are recognizable portraits, confirming the index stream, palette expansion, and crop together.
+
+A Python standard-library decoder was added at `VBRBC/inputs/tools/face_pack_decode.py`. Its built-in self-test covers literal tokens, overlapping back-references through the circular history, and PNG signature/dimensions; the equivalent synthetic token/PNG checks passed independently. The 300-block corpus check passed using the recovered decoder logic. The VBRBC report `inputs/reports/face_codec_and_exe_xref_2026-12-29.md` records the EXE identity, code addresses, format, cache, and remaining questions.
+
+### Updated next actions
+
+1. Recover the mapping from the 50 pack indices to original character/portrait IDs and dialogue speaker identifiers.
+2. Trace the runtime state/command that selects each of the six slots; correlate it with `[Act28]` blink/lip telemetry before assigning semantics.
+3. Establish whether `VB_ANIME_FACES`, `VB_FACE28_LOG`, and the numbered `cast/%02d.png` override path converge on the same display layer or remain separate features.
+4. Capture the `[Faces43]` diagnostic at runtime and verify its two counts against the pack inventory and unique rendered-image cache.
+5. Keep P2b as a research/implementation blocker until one real dialogue sequence is mapped end-to-end. The decoder alone is not an implemented HD animated-portrait replacement.
+
+
+## 2026-12-29 follow-up — Act28 logger is gated by the same anime-face switch
+
+A second XREF pass tied the diagnostic format and the feature flags to exact globals and code sites:
+
+- `VB_PORTRAITS` is read at VA `0x1427D0268` and stored in global byte `0x1694A57AE`; the action/glyph processor and several related render paths check this global.
+- `VB_ANIME_FACES` is read at VA `0x1427D045C` and stored in global byte `0x1694A57BB`. That same global gates branches in the Act28 processor at VAs `0x1426C83CC` and `0x1426C84B4`, and the numbered cast-PNG loader at VA `0x14278F2C4`.
+- `VB_FACE28_LOG` is read at VA `0x1427D0B86` and stored in global byte `0x16952F6A4`; the Act28 handler tests that byte at VA `0x1426C8A39` immediately before emitting its diagnostic.
+
+The diagnostic format is:
+
+`[Act28] f=%u lane=%d key=%08x n=%d glyph=%d new=%d choice=%d blink=%u lip=%u\n`
+
+It is emitted at VA `0x1426C8A82` inside the handler at VA `0x1426C43D0` (RVA `0x026C43D0`). One direct caller is at VA `0x1425A85A6`, in caller function RVA `0x025A78F0`–`0x025AC626`.
+
+**Confirmed connection:** the same `VB_ANIME_FACES` feature flag controls an Act28 glyph/action-processing branch and the `cast/%02d.png` numbered image-loading path. The Act28 logger reports explicit `glyph`, `choice`, `blink`, and `lip` fields, so it is now the primary target for reconstructing state-to-image selection.
+
+**Still open:** this shared feature gate does not prove a direct link between the Act28 values and slot 0–5 of the Face pack decoder. No definitive slot-to-state mapping or direct static call between the Face decoder and Act28 handler has been identified yet. Do not equate the six Face pack variants with blink/lip states until that mapping is traced.
+
+
+## 2026-12-29 follow-up — Act28 blink/lip event packing
+
+A deeper disassembly of the Act28 handler at RVA `0x026C43D0` identified an 11-entry DWORD lookup table in `.rdata` at VA `0x142F608B0`:
+
+`[1, 4, 8, 10, 10, 9, 7, 5, 3, 2, 1]`
+
+The handler calculates an index in the range 0–10 and loads the corresponding table value into `edi` at VAs `0x1426C89EB`–`0x1426C89F4`. That value is passed as the `blink` field of the `[Act28]` diagnostic at VA `0x1426C8A5E`.
+
+A separate value is produced by converting a scaled double from `[r14+0x18]` and is retained in `r12d`; it is passed as the `lip` field at VA `0x1426C8A59`. Another independently calculated/interpolated value is shifted into bits 16–23. The handler builds an event dword in this layout:
+
+- bits 0–7: the selected table value logged as `blink`;
+- bits 8–15: the separately calculated value logged as `lip`;
+- bits 16–23: another calculated/interpolated component;
+- bit 24: set (`0x01000000`).
+
+The dword is stored in the per-item event array at `[rsp + 4*r13 + 0x1B24]` (VA `0x1426C8A31`).
+
+**Confirmed:** blink and lip are separate pieces of state in the Act28 handler's event record; the blink value is selected from an 11-entry lookup table, while lip is calculated separately.
+
+**Still open:** the table's temporal units/phase meaning have not been verified at runtime, and its 11 values are not the six Face pack slots. No direct mapping from these event fields to Face slot 0–5 has yet been established. Do not equate the table or event fields with the Face pack slot index.
+
+
+## 2026-12-29 follow-up — direct Face loader to cast-PNG call
+
+The call at VA `0x14278E989` inside the Face-pack loader directly invokes the numbered PNG helper at VA `0x14278F210`. The call occurs after the base DIB has been created. The Face loader passes `esi` in `edx`, `r14d` in `r8d`, and `ebx` in `r9d`; `ebx` is the metadata/key value supplied in the Face loader's sixth stack argument. Its caller at VA `0x1427808D0` loads that value from `[rdi + 4*r12 + 0x6B0]`. It is distinct from the Face loader's own six-slot loop counter `r12d`.
+
+The PNG helper takes the incoming key as `ebp`, checks `VB_ANIME_FACES` at VA `0x14278F2C4`, constructs `cast/%02d.png` using the lookup path, and returns a status consumed by the Face loader at VA `0x14278E99B`. The return selects between the override-image path and the fallback/cleanup path.
+
+**Updated conclusion:** numbered cast PNG is an optional replacement/overlay hook integrated into the Face-pack loading route, not a fully independent portrait system. Its lookup key and numbered filename are computed by the helper; they are not established as the Face pack index or the six-slot number. The relation between the Act28 state record and that key is still open.
+
+
+## 2026-12-29 follow-up — 232 metadata keys map to 24 paired cast/ink asset IDs
+
+The numbered image helper's lookup now resolves as follows:
+
+- A 232-entry DWORD key table is located at VA `0x142F5D040`; all 232 values are unique in the analyzed EXE.
+- The helper scans four keys at a time and compares the incoming metadata value passed from the Face loader.
+- On a match, it reconstructs the key's ordinal, `r10 = 0..231`.
+- It computes `r11 = floor(r10 / 10)` with the reciprocal-multiply sequence (`0xCCCCCCCD`, shift `0x24`), yielding an asset ID `00..23`. Ten key ordinals map to each ID; the final bucket has two keys.
+- If no key matches, the helper uses `r10 = 236`, which also resolves to asset ID `23`.
+- The same `r11d` is used by both the `ink/%02d.png` path builder (VA `0x14273FDC0`) and the `cast/%02d.png` path formatter (format VA `0x142F90D92`). The ink path helper also receives the configuration lookup key `VB43_INK` (VA `0x142F60C06`).
+
+**Confirmed:** Face metadata keys feed a shared 24-number namespace for the ink/cast PNG pair. This index is computed from a 232-entry lookup table and is distinct from both the FaceNN pack number and the Face loader's six-slot counter. The ten-key grouping does not, by itself, prove ten chronological animation frames.
+
+The current VBRBC tree contains 12 tracked ink files, `Game/assets/ink/00.png`–`11.png`, and no tracked `cast/*.png` files. This is a useful corpus lead, but the exact runtime asset root and fallback behavior remain to be checked.
+
+
+### Ink PNG sample metadata
+
+The first tracked file `Game/assets/ink/00.png` is 1920×1844, 8-bit RGB (PNG color type 2), non-interlaced, with no alpha channel. This header check applies to `00.png` only; the other 11 tracked ink PNGs have not yet been individually inspected. No visual or compositing role is inferred from this metadata alone.
+
+
+## 2026-12-29 follow-up — cast/ink lookup keys are image-content fingerprints
+
+The 232-entry table at VA `0x142F5D040` is a table of 32-bit image fingerprints, not an arbitrary sequence of metadata IDs. The EXE helper at VA `0x1426F90D0` computes a 32-bit FNV-1a fingerprint with seed `0x811C9DC5`, multiplier `0x01000193`, over the 36×44 visible image region (source rows 2–45 and columns 2–37). It masks each little-endian RGB555 pixel word with `0x7FFF` before hashing. This is the same construction used by the Face renderer/cache.
+
+The per-entry fingerprints are prepared by the function at VA `0x1426BA320`:
+1. It calls `0x1426F90D0` and stores the returned image fingerprint at indexed field `+0x6A0`.
+2. It compares descriptor byte `[r8+0x08]` against `[r8+0x10]`, storing the comparison result in indexed field `+0x6F8`.
+3. If the bytes differ in the tested direction, it calls the fingerprint helper again in mode `1` and stores that result at `+0x6B0`; otherwise it copies `+0x6A0` to `+0x6B0`.
+4. The Face draw/loader wrapper at VA `0x1427808D0` passes `+0x6B0` to the Face loader first; if that returns false, it retries with `+0x6A0`.
+
+Consequently, `+0x6A0` and `+0x6B0` are primary/alternate image-content fingerprint keys, distinct from the FaceNN pack ID and its six-slot loop counter. The alternate key is computed only when the two descriptor bytes satisfy the comparison; the semantic names of those fields and the meaning of helper mode 1 remain unverified.
+
+The numbered-image helper maps a matching fingerprint's ordinal in the 232-entry table to `floor(ordinal/10)`, yielding IDs `00`–`23`. Those same IDs are used for both `cast/%02d.png` and `ink/%02d.png`. This completes the code-level bridge from a decoded image's visual fingerprint to the optional numbered PNG assets.
+
+**Full corpus comparison completed — 2026-12-29:** the FNV-1a key was independently calculated for all 300 decoded FaceNN slots (50 packs × 6 slots) and compared with the 232-entry EXE table:
+
+- 286/300 slot occurrences matched an embedded key.
+- The 14 non-matching occurrences collapse to five distinct image fingerprints:
+  - EB39D16C: Face47 slots 1 and 5.
+  - 780CB83D: Face48 slots 0, 2, 3, 4.
+  - 9CC05FBD: Face48 slots 1 and 5.
+  - 64742C08: Face49 slots 0, 2, 3, 4.
+  - 3FF1429A: Face49 slots 1 and 5.
+- All slots in Face00–Face46 match. Face47 has four matches and two misses; Face48 and Face49 have no matches.
+- The unmatched-key branch at VA `0x14278F4B8`–`0x14278F4C4` sets ordinal 236 but accepts it only for the exact incoming fingerprint `3FF1429A`, which maps to asset number 23. Any other unmatched key jumps to VA `0x142795359`, where the helper returns false. Therefore the four other unmatched base fingerprints (`EB39D16C`, `780CB83D`, `9CC05FBD`, `64742C08`) are not generically assigned to number 23. The wrapper then retries the other per-entry fingerprint field (`+0x6A0` / `+0x6B0` ordering described above); whether that second key matches depends on the descriptor and has not yet been exhaustively computed for these 14 slot occurrences. `3FF1429A` is the only one of the five unmatched base hashes confirmed to take the number-23 exception path.
+
+This confirms the fingerprint lookup against the complete Face corpus. It does not assign semantic roles to the final three packs or prove whether the PNG path is replacement artwork or a complementary layer.
+
+
+## 2026-12-29 follow-up — fingerprint helper reads an 8bpp texture from the VRAM mirror
+
+The exact routine at VA 0x1426F90D0 resolves the earlier uncertainty about the mode argument. It does **not** select a separate byte lane or prove a second animation plane.
+
+- The EXE maintains a 0x100000-byte (1 MiB) VRAM mirror at VA 0x1446B4230. Initialization at VA 0x140029B30 clears exactly this size; accessor VA 0x14002A9E0 returns its base.
+- The fingerprint helper accepts a packed descriptor pointer. It tests bits 23–24 of the descriptor DWORD at +0x10 with mask 0x01800000 and proceeds only when the value is 0x00800000, matching the 8bpp mode in PSX GPU texture-page encoding.
+- From the descriptor at +0x08, it derives the U/V origin and CLUT base. From +0x10, it derives the second U coordinate, texture-page X base (64-word aligned), and texture-page Y bit.
+- The initial U is the smaller low-byte U coordinate from the two descriptor DWORDs. The helper adds its mode argument to that U.
+- For each visible output pixel (x=2..37, y=2..45), it locates the appropriate 16-bit word in the VRAM mirror, selects the low or high byte according to U parity, treats that byte as an 8-bit palette index, adds the descriptor's CLUT base, and reads the resulting RGB555 word.
+- The 15-bit RGB555 word is fed into FNV-1a (seed 0x811C9DC5, multiplier 0x01000193). If an optional output pointer is supplied, the routine also calculates a second FNV-1a value over the selected 8-bit palette indices and writes that value through the pointer.
+
+The caller at VA 0x1426BA320 calculates the primary fingerprint with mode 0. If descriptor byte [+0x08] is greater than byte [+0x10], it calculates the alternate fingerprint with mode 1; otherwise the alternate field duplicates the primary fingerprint.
+
+**Confirmed:** mode 1 increments the starting U coordinate by exactly one 8bpp texel in the same texture/CLUT sampling path. It does not choose another VRAM plane, a second interleaved byte lane, or a separately established animation frame.
+
+**Still open:** the exact semantic names of the descriptor fields and why the caller uses the U+1 sample when the first U coordinate exceeds the second. Treat this as a coordinate/sample variant until the descriptor producer and runtime presentation establish more. Do not label mode 0/1 as blink, lip, expression, or animation frames.
+
+
+## 2026-12-29 follow-up — ink-first, cast-fallback override order
+
+A focused disassembly of the Face loader's cache setup at VA 0x14278F5E1 shows that the numbered ink and cast paths are not proven to be two composited layers:
+
+1. The helper first builds ink/%02d.png with the shared group number and calls resource resolver VA 0x1427959E0.
+2. It stores that resource object in the per-group cache at VA 0x16957DEA0.
+3. It tests the cached object's qword at +0x08 (VA 0x14278F607).
+4. If +0x08 is nonzero, the code skips construction/loading of cast/%02d.png.
+5. If +0x08 is zero, it formats cast/%02d.png at VA 0x142F90D92 and submits it to the same resolver.
+
+Thus the observed order is ink-first, cast-fallback. The cached object's `+0x08` field is specifically its HDC: the resolver creates it with `CreateCompatibleDC(NULL)` at VA `0x142795EBC`, and cleanup releases it with `DeleteDC`; `+0x10` is the HBITMAP from `CreateDIBSection` and is released with `DeleteObject`. A non-null ink HDC therefore suppresses the cast fallback; a missing HDC causes the cast path to be attempted. There is no evidence that these two files are simultaneously alpha-composited as separate layers.
+
+Resource resolver VA 0x1427959E0 has a 12-entry fast path: it constructs and compares the caller's full path against canonical ink/00.png through ink/11.png, then selects the corresponding pre-indexed resource/cache entry. If none matches, it proceeds to the generic full-path cache/loader path rather than rejecting the path. Thus the 00..11 loop is not a hard cap on the shared 00..23 namespace or proof that ink/12..23.png cannot load; higher names use the general path.
+
+VB43_INK is consulted by the ink path builder at VA 0x14273FDC0. Whether the option is a path root, enable switch, or resolver hint remains unresolved.
+
+
+## 2026-12-29 follow-up — U+1 alternate key does not recover the five unmatched images
+
+The fingerprint helper's mode-1 behavior was tested against the five distinct base images absent from the 232-entry table. Mode 1 shifts the starting U coordinate one 8bpp texel to the right in the same texture/CLUT sample. Recomputing the visible 36×44 RGB555 FNV-1a key with that one-texel shift gives:
+
+| Face source | Base U key | U+1 key | U+1 present in 232-key table? |
+|---|---:|---:|---|
+| Face47 slots 1/5 | `EB39D16C` | `DE59402A` | No |
+| Face48 slots 0/2/3/4 | `780CB83D` | `3FF7EDD3` | No |
+| Face48 slots 1/5 | `9CC05FBD` | `FDFFA0A2` | No |
+| Face49 slots 0/2/3/4 | `64742C08` | `5FD502E7` | No |
+| Face49 slots 1/5 | `3FF1429A` | `2983CC30` | No |
+
+None of these alternate fingerprints occurs in the 232-entry table, and none equals the special no-match key `0x3FF1429A`. For Face00–Face09 and Face10–Face19, the base keys all match the embedded table (60/60 in each range), while none of the tested U+1 keys match. A full U+1 sweep of the remaining ordinary packs is unnecessary to explain the five missing base-image identities.
+
+**Interpretation:** the mode-1 U+1 key does not rescue any of the five unmatched Face images through the normal 232-key lookup. The base key `3FF1429A` remains the only one of the five that can take the explicit ordinal-236 / asset-23 exception. However, the caller only populates `+0x6B0` with the U+1 value when descriptor byte `[+0x08]` is greater than `[+0x10]`; this exact condition has not been runtime-captured for each Face entry. Therefore this is a confirmed key-table comparison, not proof of which key field is selected on every individual slot.
+
+
+## 2026-12-29 follow-up — eight hard-coded cast fingerprint aliases
+
+Before scanning the 232-entry hash table, the cast helper checks eight additional incoming fingerprint values. Each is rewritten to one of two existing table entries, with a separate stored tag:
+
+| Incoming fingerprint | Rewritten table entry | Table ordinal | Asset group | Stored tag |
+|---|---:|---:|---:|---:|
+| `EAAC5137`, `7E5DAF0A` | `B5C1AFAA` | 203 | 20 | 1 |
+| `04E761AC`, `B944E9C2` | `91F1913F` | 210 | 21 | 0 |
+| `A605B56B`, `16587F3B` | `91F1913F` | 210 | 21 | 3 |
+| `2509567E`, `6D5761E0` | `91F1913F` | 210 | 21 | 2 |
+
+The two target table words were read directly from the analyzed EXE's 232-entry table at VA `0x142F5D040`: entry 203 is `0xB5C1AFAA`; entry 210 is `0x91F1913F`. The helper resolves these to numbered asset groups 20 and 21. It carries the stored tag in a separate local value (the ordinary non-alias path starts with `r9d = -1`) and sets a separate alias flag in `dil`. The later branch at VA `0x14278F6EC` tests only this value's sign (`sets al`): it distinguishes ordinary `-1` from any nonnegative alias tag, but does not branch separately on 0/1/2/3 in this routine.
+
+**Confirmed:** the eight alias values are hard-coded remapping cases for groups 20 or 21. The stored tag integers 0–3 are separate from the asset group, hash ordinal, FaceNN pack number, and six-slot index; this routine consumes their sign only as an alias/non-alias marker.
+
+**Open:** the purpose of storing the exact tag values 0/1/2/3 is not established by this routine. Do not name them as animation frame, expression, orientation, or crop modes.
+
+
+## 2026-12-29 follow-up — VB_BASTION_FACE directly selects a portrait fingerprint
+
+The wide setting name `VB_BASTION_FACE` is read by the Act28/portrait handler at VA `0x1426C4540` (handler entry `0x1426C43D0`), gated by `VB_PORTRAITS`. Its value is a path to a control file, not a PNG filename.
+
+The handler rate-limits polling with `GetTickCount64` to once per 0xB4 ticks (180 ms), opens the configured path with `CreateFileW`, and accepts only a 12-byte command in the exact ASCII form `Bastion/1 N\n`, where N is 0–6. On a changed value it emits `[Workshop] Bastion expression %u\n` (format VA `0x142F607C3`).
+
+**Correction to the earlier diagnostic-only interpretation:** the parsed number is also used in portrait selection. It is retained in local `[rsp+0x13C]` (VA `0x1426C4AB1`), compared against current global `0x1695451F8` at VA `0x1426C8C2D`, and then written to that global at VA `0x1426C8F22`.
+
+The cast helper at VA `0x14278F210` recognizes special incoming key `0xF2C60660`. When it sees this sentinel at VA `0x14278F2AB`, it reads N from global `0x1695451F8` (VA `0x14278F2B3`) and substitutes DWORD `table[N]` from the 232-entry FNV fingerprint table at VA `0x142F5D040`. The chosen fingerprint then passes through the normal key lookup. The Face wrapper also incorporates the current Bastion state into its per-entry cache key (read at VA `0x14278E846`, stored at `+0x08` around VA `0x14278E9AF`). The sentinel substitution is performed before the helper checks `VB_ANIME_FACES` at VA `0x14278F2C4`; the flag-off branch still performs the standard 232-key fingerprint lookup, while the flag-on branch additionally processes eight hard-coded key aliases. Thus Bastion's special sentinel path is not inside that eight-alias-only conditional.
+
+The first seven table entries have exact matches among the decoded Face packs:
+
+| Bastion N | Table DWORD / FNV-1a | Exact decoded source | Asset group |
+|---:|---|---|---:|
+| 0 | `F2C60660` | `Face00.pack` slot 0 | 00 |
+| 1 | `B773CAF2` | `Face00.pack` slot 1 | 00 |
+| 2 | `A3222765` | `Face00.pack` slot 2 | 00 |
+| 3 | `59E732D1` | `Face00.pack` slot 3 | 00 |
+| 4 | `CDBB4E65` | `Face00.pack` slot 4 | 00 |
+| 5 | `A9224E20` | `Face00.pack` slot 5 | 00 |
+| 6 | `39D1AE5A` | `Face01.pack` slot 0 | 00 |
+
+The asset number is `floor(ordinal/10)`, so all seven Bastion states request group `00`. The ordinal N is retained after choosing the group cache: the helper indexes a 28-byte per-key metadata table at VA `0x142F90DB0` and uses N-derived row/column and image-dimension calculations in the subsequent source-region setup. Therefore Bastion N selects a content fingerprint and also participates in per-key image-region selection; it is not reduced to a cache group number alone.
+
+**Confirmed:** `VB_BASTION_FACE` is a file-driven selector for one of seven exact image-content keys. The first six values match all six Face00 slots, and value 6 matches Face01 slot 0. The setting is therefore directly connected to portrait asset selection, not merely Workshop logging.
+
+**Still open:** the semantic names for the seven Bastion states and their precise relationship to expressions or animation timing are not yet established. The exact atlas/source rectangle interpretation of the 28-byte table at `0x142F90DB0` also remains open; do not assign temporal blink/lip labels based only on key order.
+
+
+## 2026-12-29 follow-up — Bastion ordinal selects per-key source-region metadata
+
+The cast helper preserves the matched 232-table ordinal after using `floor(ordinal/10)` to select the shared ink/cast resource cache. It then uses the original ordinal to select a separate 28-byte per-key metadata record at VA `0x142F90DB0`:
+
+- Record address: `0x142F90DB0 + 28 * ordinal`.
+- The DWORD at record offset `+0x14` is read at VA `0x14278F6E7`; five preceding DWORDs are floats at offsets `+0x00..+0x10`, and the final DWORD at `+0x18` is also consumed as a float by the later transform path.
+- The integer at `+0x14` has values 0–5 across the 232 records (counts: 0→33, 1→63, 2→41, 3→79, 4→9, 5→7). It is used in a renderer branch selector (including a check equivalent to `mode + 4 == 5`); the semantic name of this mode field is not yet known.
+- The original ordinal also derives a base source region from the loaded image dimensions. It computes `column = ordinal % 5` and `row = floor((ordinal % 20) / 5)`. For image width W and height H, base source X is `column * floor(W/10)`, base source Y is `ceil(row*H/4)`, source width is `floor(W/10)`, and source height is `ceil((row+1)*H/4) - ceil(row*H/4)`. The code realizes vertical rounding with `(value + 3) >> 2` for nonnegative dimensions. The selected pixels are then copied/repacked by further buffer operations; this defines the input selection region, not the final displayed output geometry.
+
+For the seven Bastion indices, the current mapping is therefore:
+
+| Bastion N / ordinal | Asset group | Derived column | Derived row | Metadata +0x14 |
+|---:|---:|---:|---:|---:|
+| 0 | 00 | 0 | 0 | 1 |
+| 1 | 00 | 1 | 0 | 3 |
+| 2 | 00 | 2 | 0 | 2 |
+| 3 | 00 | 3 | 0 | 3 |
+| 4 | 00 | 4 | 0 | 4 |
+| 5 | 00 | 0 | 1 | 2 |
+| 6 | 00 | 1 | 1 | 1 |
+
+**Confirmed:** all seven Bastion choices use group asset 00 but retain separate ordinal-indexed metadata and source-region calculations. The 28-byte record also supplies transform parameters to later rendering code.
+
+**Base source rectangle now resolved:** for `ink/00.png` (1920×1844), the selection is 192×461 pixels. The five X positions are 0, 192, 384, 576, and 768; the four Y positions are 0, 461, 922, and 1383. This is the rectangle read from the resource before later copy/repack/transform operations, not a fully confirmed final atlas cell or screen-space output.
+
+**Still open:** the semantic names for the five floats, integer mode, and last float need labels from the downstream renderer or asset inspection. Do not equate the computed source grid positions to named expressions or animation frames yet.
+
+
+## 2026-12-29 follow-up — all twelve ink PNGs share the same 1920×1844 RGB canvas
+
+The PNG IHDR headers of all tracked files `Game/assets/ink/00.png`–`11.png` were checked. Every file is 1920×1844, 8-bit RGB (PNG color type 2), non-interlaced, with no alpha channel. This proves matching canvas/encoding but does not establish the images' visual semantics or whether they replace the base Face image.
+
+The `ink/00..11` loop in resolver VA `0x1427959E0` is a pre-indexed fast path: it constructs candidate names and compares them against the supplied full path. When no candidate matches, the function continues into a generic full-path cache/loader route. The generic path routine at VA `0x1426FA730` copies/normalizes the supplied path and constructs a module-relative path using `GetModuleFileNameW` (IAT VA `0x1431A9F90`) before continuing through general resource/file handling. Therefore the 12-entry fast path does not cap the hash-derived asset namespace at 11; higher IDs can continue through the generic path, subject to file availability.
+
+
+## 2026-12-29 follow-up — shared null callback exposes both VB43_ART and VB43_INK path hooks
+
+The generic path-normalization helper at VA `0x1426FA730` queries the same indirect configuration callback slot at VA `0x1432CF450`, but with UTF-16 key `VB43_ART` (string VA `0x142F5CC7C`). It scans path components for the literal `next43art` and contains a conditional prefix/path-rewrite branch when a nonempty string is returned. This is separate from the `VB43_INK` key used by the indexed ink path builder.
+
+Both keys call through the same callback slot. In the uploaded EXE that slot points to the null stub at VA `0x142842380` (`xor eax,eax; ret`), so neither path hook supplies a prefix in the unmodified binary. These are extension points in the path code, not evidence that the EXE reads active environment variables or ordinary config-file entries. The external mechanism that could replace the callback has not been identified.
+
+## 2026-12-29 follow-up — downstream portrait source warp and resampling recovered
+
+The renderer after the ordinal-specific source crop has now been traced beyond the earlier "copy/repack" boundary.
+
+### Bitmap wrapper object
+
+The 0x30-byte wrapper initialized by resolver VA `0x1427959E0` has the following confirmed fields:
+
+| Offset | Meaning | Evidence |
+|---:|---|---|
+| `+0x00` | DIB pixel-data pointer | Used as the base for pixel addressing |
+| `+0x08` | HDC | Created with `CreateCompatibleDC(NULL)`; destroyed with `DeleteDC` |
+| `+0x10` | HBITMAP | Created with `CreateDIBSection`; destroyed with `DeleteObject` |
+| `+0x18` | Loaded image width | Used in source row addressing and crop calculations |
+| `+0x1C` | Loaded image height | Used in vertical crop calculations |
+
+This also makes the earlier fallback condition precise: `cast/%02d.png` is attempted only when the ink resource did not produce an HDC.
+
+### Intermediate source repack
+
+After selecting the ordinal's base crop, the code calls `GdiFlush` at VA `0x14278F897`, calculates the cropped source pointer, then calls the wrapper at VA `0x142B46720`. That wrapper is a direct thunk to CRT `memmove` (IAT VA `0x1431AAEE0`).
+
+The code moves four source rows at a time into four destination bands at offsets `0x000`, `0x600`, `0xC00`, and `0x1200`; after each four-row group, it advances the destination base by `0x1800`. Each copied row is `4 * floor(image_width/10)` bytes. These are intermediate scratch-buffer bands, not four PNG layers.
+
+### Per-pixel spatial mapping
+
+The code at VAs `0x14278FAEA`–`0x14279166B` then evaluates floating-point coordinate functions for each destination pixel. It consumes all five leading floats from the 28-byte record (`+0x00..+0x10`), its mode DWORD at `+0x14`, and the final float at `+0x18`. The resulting coordinates select neighboring source 32-bit pixels; the routine interpolates their RGB channel values and writes a new 32-bit pixel. The write path ORs `0xFF000000` into every output word, forcing alpha opaque. The internal destination row pointer advances by `0x600` bytes (384 32-bit pixels) per row; this is a work-surface pitch, not a confirmed final screen size.
+
+### Confirmed branches for the +0x14 mode
+
+The integer mode controls actual resampling branches:
+
+- Modes `1` and `5` both satisfy `mode | 4 == 5` and enter the dedicated branch at VA `0x142790034`.
+- Mode `2` takes a separate setup branch at VA `0x14278FFA0` and loads coefficient `0.26` from VA `0x142F529E8`.
+- Mode `4` selects coefficient `0.43` from the two-entry table near VA `0x142F529D8`.
+- Modes `0`, `1`, `3` and `5` start with coefficient `0.36`; modes `1` and `5` then take their additional dedicated branch, while modes `0` and `3` remain on the common path.
+- All 33 mode-0 records have all six floating-point fields equal to zero.
+
+Mode counts across the 232 records are `0:33, 1:63, 2:41, 3:79, 4:9, 5:7`. The record fields feed source bounds and per-pixel spatial mapping/interpolation as detailed below; their semantic names as facial features remain unknown.
+
+**Confirmed:** bitmap object layout, fallback condition on HDC, four-band memmove repack, 384-pixel internal row pitch, opaque-alpha RGB interpolation, and the mode-dependent transform branches.
+
+**Still open:** the semantic names of the source-space center/extent values, exact final display bounds, and the artistic/temporal meaning of each mode. Do not equate a mode number or transform value with a specific FaceNN slot, blink phase or dialogue expression until those mappings are separately proven.
+
 ## 2026-12-29 correction — source-region grid is 5×2 per ten-key group
 
 A final pass over the integer arithmetic at VA `0x14278F7FD`–`0x14278F872` corrected the source-row expression. The code computes `group=floor(ordinal/10)`, `remainder=ordinal-10*group`, `column=ordinal%5`, and `row=floor(remainder/5)`, equivalent to `floor((ordinal%10)/5)`. The row is calculated from `remainder*0x34 >> 8`, which yields 0 for remainder 0–4 and 1 for remainder 5–9. It is not `floor((ordinal%20)/5)`.
