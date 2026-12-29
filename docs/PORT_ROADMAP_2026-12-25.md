@@ -466,3 +466,6 @@ VBRBC now has a standalone, dependency-free partial model at `inputs/tools/face_
 This is not yet a full image renderer and has not been compared against a native Cast-helper DIB. The exact final composition of all knot passes and the remaining common mode/edge gates remain open. The next acceptance gate is a one-fingerprint DIB fixture and pixel-for-pixel comparison. Do not treat local self-test as native-output validation or CI PASS. The first run after enabling the new CI step is [52583041438](https://github.com/metastigma-translations/VBRBC/actions/runs/52583041438); it was queued at the last check.
 
 **Supersedes earlier interim next-step notes in this roadmap:** the blue s>=1.9 continuation and mode-0 green patch are already reduced and recorded in the later 2026-12-29 sections. The current blocker is reference-vs-native DIB equivalence, then Act28 synchronization.
+
+
+**Additional shared guard recovered (2026-12-29):** after the knot pass, the native helper preserves the original pixel when `L=0.3R+0.6G+0.1B > 241` and `R-B < 19` (both strict). This bypass is implemented as `high_luma_preserve()` in the partial VBRBC reference module and has synthetic boundary checks. It is not a full renderer or native-DIB validation.
