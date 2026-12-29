@@ -304,3 +304,6 @@ This confirms a file-driven Workshop/diagnostic hook with an unresolved external
 
 
 **P2b path configuration clarified (2026-12-29):** `VB43_INK` is not a boolean. Path builder VA `0x14273FDC0` creates `ink/%02d.png`, queries the runtime configuration accessor with UTF-16 key `VB43_INK` (VA `0x142F60C06`), and, when the returned string is nonempty, inserts that string at position 0 via helper VA `0x142861F10`. Therefore it supplies a text prefix to the ink resource path. The exact source/provider of that setting remains unknown. `cast/%02d.png` is a separate literal fallback template and is not shown to consume the same prefix.
+
+
+**P2b ink fallback condition resolved (2026-12-29):** the 0x30-byte bitmap wrapper returned by resolver VA `0x1427959E0` stores its DIB pixel pointer at `+0x00`, HDC at `+0x08`, HBITMAP at `+0x10`, width/height at `+0x18/+0x1C`. `+0x08` is the HDC returned by `CreateCompatibleDC(NULL)`; `+0x10` is the HBITMAP from `CreateDIBSection`. The Face helper tests the ink wrapper's HDC: if non-null it skips `cast/%02d.png`; if null it tries cast fallback. Thus the branch tests successful creation of an ink memory DC, not an unexplained flag. The resolver converts source RGB to a 32-bit DIB and forces alpha to `0xFF`; that still does not prove a simultaneous layer/compositing role.
