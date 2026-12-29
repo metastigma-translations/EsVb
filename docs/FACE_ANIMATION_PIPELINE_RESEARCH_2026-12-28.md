@@ -847,6 +847,8 @@ Activation by 28-byte mode:
 
 This confirms that the six-field 28-byte record is not the full transform description: up to two independently enabled spatial profiles also exist for every fingerprint ordinal. Their exact visual semantics are not yet established; do not name them as eye/mouth/eyebrow regions without asset/runtime correlation.
 
+**Geometric interpretation clue (hypothesis only):** across the 140 ordinals where both 40-byte profiles are active, profile A's median canonical center is `(40.78,69.31)` and profile B's is `(91.41,67.62)`. Their median horizontal separation is `47.81`, while median vertical offset is only `-1.69`. This strongly resembles a bilateral pair of same-height facial feature regions and is consistent with left/right eye or eyelid zones. The executable does not name these features, and no final bitmap overlay has confirmed the guess; preserve this as a testable hypothesis, not a label.
+
 ### Two ordinal dispatch tables: 15 hard-coded per-image presets
 
 After the first transform pass, the Cast helper dispatches the original ordinal at VA `0x142790F60`:
