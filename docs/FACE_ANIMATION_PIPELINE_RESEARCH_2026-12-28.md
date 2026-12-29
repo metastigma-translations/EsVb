@@ -600,7 +600,7 @@ A focused disassembly of the Face loader's cache setup at VA 0x14278F5E1 shows t
 
 Thus the observed order is ink-first, cast-fallback. The exact semantic type of the cached object's +0x08 field is not named yet; the branch condition itself is confirmed. There is no evidence that these two files are simultaneously alpha-composited as separate layers.
 
-Resource resolver VA 0x1427959E0 also enumerates ink/%02d.png candidates for indices 00–11 (loop counter ebx=0..11). This is a 12-entry scan in that resolver, not proof that the full shared cast/ink asset namespace ends at 11; the direct image-key helper still computes groups 00–23.
+Resource resolver VA 0x1427959E0 has a 12-entry fast path: it constructs and compares the caller's full path against canonical ink/00.png through ink/11.png, then selects the corresponding pre-indexed resource/cache entry. If none matches, it proceeds to the generic full-path cache/loader path rather than rejecting the path. Thus the 00..11 loop is not a hard cap on the shared 00..23 namespace or proof that ink/12..23.png cannot load; higher names use the general path.
 
 VB43_INK is consulted by the ink path builder at VA 0x14273FDC0. Whether the option is a path root, enable switch, or resolver hint remains unresolved.
 
@@ -693,3 +693,10 @@ For the seven Bastion indices, the current mapping is therefore:
 **Confirmed:** all seven Bastion choices use group asset 00 but retain separate ordinal-indexed metadata and source-region calculations. The 28-byte record also supplies transform parameters to later rendering code.
 
 **Still open:** the complete atlas layout and exact rectangle width are not yet established; the `width/10` X stride does not by itself prove how the entire image is partitioned. The five floats, integer mode, and last float need semantic labels from the downstream renderer or asset inspection. Do not equate the computed grid positions to named expressions or animation frames yet.
+
+
+## 2026-12-29 follow-up — all twelve ink PNGs share the same 1920×1844 RGB canvas
+
+The PNG IHDR headers of all tracked files `Game/assets/ink/00.png`–`11.png` were checked. Every file is 1920×1844, 8-bit RGB (PNG color type 2), non-interlaced, with no alpha channel; individual sizes are approximately 3.1–4.4 MB. This proves matching canvas/encoding but does not establish the images' visual semantics or whether they replace the base Face image.
+
+The `ink/00..11` loop in resolver VA `0x1427959E0` is a pre-indexed fast path: it constructs candidate names and compares them against the supplied full path. When no candidate matches, the function continues into a generic full-path cache/loader route. The generic path routine at VA `0x1426FA730` copies/normalizes the supplied path and constructs a module-relative path using `GetModuleFileNameW` (IAT VA `0x1431A9F90`) before continuing through general resource/file handling. Therefore the 12-entry fast path does not cap the hash-derived asset namespace at 11; higher IDs can continue through the generic path, subject to file availability.
