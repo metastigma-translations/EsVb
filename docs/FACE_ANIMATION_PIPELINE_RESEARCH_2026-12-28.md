@@ -255,3 +255,41 @@ The mapping establishes the address translation and section membership only. It 
 ### Next action
 
 Run a read-only AMD64 string-xref scan over `.text` for the mapped `.rdata` addresses and check pointer-sized references in mapped data sections. Validate candidate instruction references with an x86-64 decoder before treating them as code xrefs. Keep the executable itself and raw report outside Git.
+
+## 2026-12-29 — full 50-pack structural survey
+
+A complete set of 50 files (`Face00.pack` through `Face49.pack`) was read directly as binary data from the connected input repository. All 50 were ordinary Git blobs, not LFS pointer stubs.
+
+### Common container structure — confirmed across all 50 files
+
+- File sizes range from 2,592 to 6,516 bytes.
+- The first 16 bytes contain eight little-endian 16-bit offsets.
+- Offset 0 is `0x0010` and offset 1 is `0x0050` in every file.
+- The 64-byte interval `[0x10, 0x50)` consists of 32 little-endian 16-bit values. This is a strong palette/CLUT candidate, but visual decoding is still required before treating it as confirmed colour data.
+- The remaining offset entries partition the file into exactly six payload blocks: `[offset[1], offset[2])` through `[offset[6], offset[7])`.
+- All eight offsets are monotonically increasing, and the final offset equals EOF in every file.
+- Every one of the 300 payload blocks starts with the four bytes `05 80 07 00`.
+- Individual payload-block lengths range from 404 to 1,116 bytes.
+
+### Exact duplicates and repeated block sequences
+
+- `Face23.pack`, `Face25.pack`, and `Face32.pack` are byte-identical (same Git blob SHA `6b0b137bb34025546073e46ff63c9901c028268e`).
+- `Face38.pack` contains six byte-identical payload blocks.
+- `Face40.pack` contains six byte-identical payload blocks.
+- `Face39.pack` and `Face41.pack` each contain a two-block sequence repeated in the order `A, B, A, A, A, B`.
+- `Face43.pack` contains three distinct payloads arranged `A, B, C, A, A, B`.
+- `Face44.pack` contains three distinct payloads arranged `A, B, C, C, C, B`.
+
+These are byte-for-byte comparisons within the listed packs, not visual equivalence estimates. They establish six payload slots and concrete reuse patterns, but they do not yet establish whether a slot is a rendered frame, expression, mouth/blink state, or another image variant.
+
+### Updated interpretation boundary
+
+The consistent 16-byte offset table, 64-byte palette-like region, six payload blocks, and repeated four-byte block prefix strongly support a structured six-slot image container. The evidence now justifies prioritizing payload decoding over further string-only speculation. Do not yet label the six slots as six animation frames or map them to `blink`/`lip` fields without decoding and runtime correlation.
+
+### Next actions
+
+1. Decode one payload block from a representative pack into candidate pixel/index data; test the 32-word palette region against the result.
+2. Compare decoded blocks for `Face38` and `Face40` (all six payloads byte-identical) against a pack with multiple unique payloads such as `Face43` or `Face44`.
+3. Determine whether the four-byte prefix `05 80 07 00` is a record header, dimensions/format marker, or part of the compressed stream.
+4. Correlate pack slot order with the `[Act28]` `blink`/`lip` fields only after establishing what each decoded payload depicts.
+5. Preserve the separate `Cast27` actor/cel investigation; do not assume it owns this portrait-pack format.
