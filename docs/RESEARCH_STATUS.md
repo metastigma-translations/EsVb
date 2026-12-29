@@ -7552,3 +7552,11 @@ Build a standalone Windows x64 diagnostic executable against the exact SDL 3.4.1
 - 25 repeated groups are contained within a single file. The 6 cross-file groups occur only at matching slots in Face23/Face25/Face32, which are whole-file byte-identical duplicates.
 - After collapsing those duplicate filenames, no exact block is shared between two different unique Face pack files. This argues against shared identical face-part blocks being reused across many characters, but does not distinguish frame sequences from character-specific expression/component records.
 - Full report: `VBRBC/inputs/reports/face_block_cross_index_2026-12-29.json`.
+
+## 2026-12-29 — entropy and direct FM2 codec test
+
+- Raw Face00 slot-0 sample (`face00_block0.bin`): 980 bytes, SHA-256 `86db8fb4a3feeda631b5b5f1f53d259ee8fc220bf039723e6b282946dd1a12de`; its FNV64 candidate matches the global Face00 slot-0 index.
+- Shannon byte entropy is 7.624223 bits/byte (7.62791 after the 4-byte prefix). The 300-block corpus ranges from 7.35974 to 7.69756 bits/byte.
+- zlib/raw-deflate/gzip/bzip2/xz-LZMA/Brotli/LZ4 probes all reject this sample. Recompression expands it (zlib 991 B, bzip2 1,233 B, LZMA 1,040 B versus 980 B input).
+- Applying the published FM2 token ranges after the Face prefix parses `5D 97 24` as 32×`0x97` plus 36 literals, then hits `C4 9F 29` = back-reference distance `0x299F` while only 68 output bytes exist. Direct FM2 decoding is invalid; the FM2 sample's documented `PB 00 00` marker also differs from `05 80 07 00` here.
+- No decoded image, palette/CLUT, or animation-slot semantics are established. Prefer the actual executable loader/XREF over another codec guess. Full figures: `VBRBC/inputs/reports/face_pack_survey_2026-12-29.json` → `entropy_and_format_tests`.
