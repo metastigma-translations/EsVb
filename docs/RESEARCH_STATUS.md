@@ -7624,3 +7624,27 @@ Continue by completing the reference renderer, then perform the native DIB captu
 4. Optionally trace present/flip timing if the acceptance criterion includes exact visible-frame latency.
 
 CI run 24 (`52625398343`) still failed before any runner step (`runner_id=0`, `steps=[]`). No GitHub Actions self-test PASS is claimed.
+
+
+---
+
+# Active technical checkpoint — 2026-12-30 (integrated per-pixel reference candidate)
+
+## Confirmed / implemented in the reference candidate
+
+- The current VBRBC `face_pixel_reference.py` contains all 13 knot triples and all six 9-DWORD control rows extracted from the verified EXE.
+- `reference_pixel(rgb, mode, scan, cross)` composes the known green, blue, preserve, high-luma, knot/default-K, mode-specific guard and shared L/K ramp branches.
+- Shared composition is `lerp(ramp(L), ramp(K), alpha)`, with `L=0.3R+0.6G+0.1B`, `K=last accepted knot or 2*scan+117`, and `alpha=clamp(.2*(cross-32))*clamp(.22*(21-scan))`.
+- Exact knot gate is `scan<21 && mode!=1 && cross>32`; positive extension requires `v2>13` and `d<=6.8*q).
+- A local 21-case strict branch-boundary fixture passed. Current source assertions were corrected so no stale tests expect knot entry for scan>21 or mode 1.
+
+## Remaining
+
+1. Integrate the upstream per-key spatial/profile transform with source-pixel sampling to produce a whole-image candidate.
+2. Capture the native DIB before final GDI scaling for a known ordinal/mode and matching EXE SHA.
+3. Run pixel-for-pixel DIB comparison using `face_dib_compare.py`.
+4. Only then mark P2b complete. The current model is an integrated per-pixel candidate, not a verified native renderer.
+
+## CI
+
+No CI pass is claimed. Recent GitHub Actions jobs ended before runner allocation with `runner_id=0` and `steps=[]`; the local gate fixture is not a substitute for CI or a native DIB diff.
