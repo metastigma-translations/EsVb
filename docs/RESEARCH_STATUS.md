@@ -7514,13 +7514,15 @@ Build a standalone Windows x64 diagnostic executable against the exact SDL 3.4.1
 - This confirms address translation and section membership, not code references or function ownership.
 - Next: read-only AMD64 xref scan of `.text` and pointer-table scan of mapped data; verify each candidate with a decoder before recording it as a true xref.
 
-## 2026-12-29 — 50-pack binary structure confirmed
+## 2026-12-29 — complete 50-pack survey and cross-resource identity
 
-- Read all 50 `Face00.pack`–`Face49.pack` files directly from the connected input repository as binary data; they are not LFS pointers.
-- All 50 share an eight-entry LE16 offset table in the first 16 bytes. The first two offsets are always `0x10` and `0x50`; the 64-byte range between them is 32 LE16 values and is a palette/CLUT candidate.
-- The remaining offsets delimit exactly six payload blocks per file. All offset tables are monotonic and end exactly at EOF.
-- All 300 payload blocks share the four-byte prefix `05 80 07 00`. Pack sizes range 2,592–6,516 bytes; payload lengths range 404–1,116 bytes.
-- `Face23.pack`, `Face25.pack`, and `Face32.pack` are exact duplicates. `Face38` and `Face40` each repeat one identical payload six times. `Face39` and `Face41` use `A,B,A,A,A,B`; `Face43` uses `A,B,C,A,A,B`; `Face44` uses `A,B,C,C,C,B`.
-- This proves a common six-slot container and payload reuse, not that slots are animation frames or correspond to blink/lip states. Palette identification and pixel decode remain open.
-- Detailed evidence and next decode tests: [FACE_ANIMATION_PIPELINE_RESEARCH_2026-12-28.md](FACE_ANIMATION_PIPELINE_RESEARCH_2026-12-28.md).
+- Read all 50 `Face00.pack`–`Face49.pack` files as actual binary blobs through the connected private repository; none was an LFS pointer.
+- Every file has an eight-entry LE16 offset table in bytes `0x00–0x0F`; offsets 0/1 are always `0x10` / `0x50`; the final offset equals EOF; all offsets are monotonic.
+- `[0x10,0x50)` is a 64-byte / 32-word palette candidate. Unique-word counts: 32 in 46 packs, 28 in Face00, and 17 in Face23/25/32.
+- Each file contains exactly six payload blocks. All 300 blocks start `05 80 07 00`; payload lengths range 404–1,132 bytes; total pack sizes range 2,592–6,516 bytes.
+- Six-block pattern counts: `012345` 35 packs; `012002` 2; `012304` 1; `010002` 1; `010001` 6; `000000` 2; `012001` 1; `012221` 1; `012341` 1.
+- Exact duplicates: Face23/Face25/Face32. Cross-directory identity: Face29.pack is byte-identical to `Game/Content/Effects/Pack410.lz` (5,696 bytes, same Git blob SHA `d6cdd5334259c6d5f29198d90a8f0026d1b8cee5`). This was the sole exact match among the 50 face packs and 537 `.lz` files checked.
+- This establishes a common six-slot container with byte reuse and at least one exact instance in another resource category. It does not yet prove that the slots are animation frames or correspond to blink/lip states.
+- The maximum block length is 1,132 bytes (`Face09`); the previous preliminary 1,116-byte maximum is superseded.
+- Detailed per-pack rows: `VBRBC/inputs/reports/face_pack_survey_2026-12-29.json`.
 
