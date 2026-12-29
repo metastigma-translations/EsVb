@@ -180,6 +180,11 @@ The `VB_FACE28_LOG` variable controls a diagnostic branch in handler RVA `0x026C
 
 **Revised next action:** trace how the Act28 handler's `glyph/new/choice/blink/lip` values produce a selected numbered cast image, then correlate that selection with the six decoded Face-pack slots. This is now a narrower target than a generic scan of all UI or portrait code. The exact slot mapping remains open; the shared feature flag is not proof that the Face pack slots and cast PNG indices are interchangeable.
 
+**Confirmed Face → cast override call (2026-12-29):** the Face-pack loader at VA `0x14278E989` directly calls the `cast/%02d.png` helper at VA `0x14278F210`, after creating the base decoded-frame DIB. It passes a metadata/key value carried in its sixth argument (loaded by the caller from `[rdi + 4*r12 + 0x6B0]`); this is separate from the decoder's six-slot loop counter. The helper checks `VB_ANIME_FACES` and returns a status that selects an optional override-image path or fallback. Thus `cast/%02d.png` is integrated into the Face-pack loading route, although the computed PNG number is not yet proven to equal a Face pack index or one of slots 0–5.
+
+**Revised next action:** trace the caller's per-entry metadata key into the cast helper's numbered PNG lookup, then connect that key to the Act28 `glyph/choice/blink/lip` event record. Do not equate any current indices until the mapping is demonstrated.
+
+
 A further static pass recovered the Act28 event fields. The handler at RVA `0x026C43D0` selects a value from an 11-entry `blink` lookup table at VA `0x142F608B0` (values `1,4,8,10,10,9,7,5,3,2,1`), computes a separate `lip` value, and packs them into bits 0–7 and 8–15 of an event dword at VA `0x1426C8A31`; another interpolated component occupies bits 16–23 and bit 24 is set. The same values are passed to the `[Act28]` diagnostic.
 
 This confirms separate blink/lip state fields and a compact per-item update record. It does **not** establish the units or timing semantics of the 11-value lookup, nor a mapping to the six Face pack slots. The next step remains tracing how the Act28 event values reach a selected image/slot.
