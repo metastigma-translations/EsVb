@@ -7513,3 +7513,14 @@ Build a standalone Windows x64 diagnostic executable against the exact SDL 3.4.1
 - High-priority mappings: `[Cast27]` RVA `0x02F54CAE`, `[Act28]` RVA `0x02F5846C`, `[Faces43]` RVA `0x02F888E4`, `cast/%02d.png` RVA `0x02F88922`.
 - This confirms address translation and section membership, not code references or function ownership.
 - Next: read-only AMD64 xref scan of `.text` and pointer-table scan of mapped data; verify each candidate with a decoder before recording it as a true xref.
+
+## 2026-12-29 — 50-pack binary structure confirmed
+
+- Read all 50 `Face00.pack`–`Face49.pack` files directly from the connected input repository as binary data; they are not LFS pointers.
+- All 50 share an eight-entry LE16 offset table in the first 16 bytes. The first two offsets are always `0x10` and `0x50`; the 64-byte range between them is 32 LE16 values and is a palette/CLUT candidate.
+- The remaining offsets delimit exactly six payload blocks per file. All offset tables are monotonic and end exactly at EOF.
+- All 300 payload blocks share the four-byte prefix `05 80 07 00`. Pack sizes range 2,592–6,516 bytes; payload lengths range 404–1,116 bytes.
+- `Face23.pack`, `Face25.pack`, and `Face32.pack` are exact duplicates. `Face38` and `Face40` each repeat one identical payload six times. `Face39` and `Face41` use `A,B,A,A,A,B`; `Face43` uses `A,B,C,A,A,B`; `Face44` uses `A,B,C,C,C,B`.
+- This proves a common six-slot container and payload reuse, not that slots are animation frames or correspond to blink/lip states. Palette identification and pixel decode remain open.
+- Detailed evidence and next decode tests: [FACE_ANIMATION_PIPELINE_RESEARCH_2026-12-28.md](FACE_ANIMATION_PIPELINE_RESEARCH_2026-12-28.md).
+
