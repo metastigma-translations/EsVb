@@ -555,4 +555,16 @@ Consequently, `+0x6A0` and `+0x6B0` are primary/alternate image-content fingerpr
 
 The numbered-image helper maps a matching fingerprint's ordinal in the 232-entry table to `floor(ordinal/10)`, yielding IDs `00`–`23`. Those same IDs are used for both `cast/%02d.png` and `ink/%02d.png`. This completes the code-level bridge from a decoded image's visual fingerprint to the optional numbered PNG assets.
 
-**Validation boundary:** the hash-generation code and primary/alternate-key selection are confirmed. A value-by-value comparison of all 232 embedded hashes against all 300 decoded FaceNN slots has not been completed, so do not claim every table entry has been matched to a particular pack/slot.
+**Full corpus comparison completed — 2026-12-29:** the FNV-1a key was independently calculated for all 300 decoded FaceNN slots (50 packs × 6 slots) and compared with the 232-entry EXE table:
+
+- 286/300 slot occurrences matched an embedded key.
+- The 14 non-matching occurrences collapse to five distinct image fingerprints:
+  - EB39D16C: Face47 slots 1 and 5.
+  - 780CB83D: Face48 slots 0, 2, 3, 4.
+  - 9CC05FBD: Face48 slots 1 and 5.
+  - 64742C08: Face49 slots 0, 2, 3, 4.
+  - 3FF1429A: Face49 slots 1 and 5.
+- All slots in Face00–Face46 match. Face47 has four matches and two misses; Face48 and Face49 have no matches.
+- The loader's explicit missing-key ordinal 236 maps to asset number 23. These five unmatched fingerprints therefore use the number-23 fallback route for the optional cast/ink pair when overrides are enabled.
+
+This confirms the fingerprint lookup against the complete Face corpus. It does not assign semantic roles to the final three packs or prove whether the PNG path is replacement artwork or a complementary layer.
