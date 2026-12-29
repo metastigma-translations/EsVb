@@ -3387,3 +3387,38 @@ When s < 1.9, the code performs an additional fixed blend of the intermediate re
 The blue-route constants are loaded from .rdata at 0x142F52990 (0.41), 0x142F53300 (16.52), 0x142F53308 (11.8), 0x142F53310 (-25), 0x142F53190 (0.14), and 0x142F52DA8 (0.86). The entry-8 spatial selector uses 0.29, -66, -77, 72 and 1.9 from the neighbouring constant pool.
 
 This reduces substantial parts of both secondary routes but does not close every exit branch or the final DIB comparison. The neutral semantic rule still applies: these are pixel-class-dependent colour transforms, not yet identified facial features.
+
+
+## 2026-12-29 follow-up — resolved blue continuation and mode-0 green special patch
+
+### Blue route: both spatial outcomes
+
+The continuation for the blue branch is now reduced. After the entry-7 affine stage and the weight wB described above, the code evaluates:
+
+- s = abs(cross + 0.29*scan - 66), when cross < 72;
+- s = abs(cross - 0.29*scan - 77), otherwise.
+
+It chooses exactly one of two final colour paths:
+
+1. If s < 1.9: output = 0.14*C7_stage + 0.86*RGB(row[8]).
+2. If s >= 1.9: let wB2 = clamp((L - 9) / 23, 0, 1); output = lerp((23,15,24), C7_stage, wB2).
+
+The equality case s == 1.9 takes the second path. The byte calculations add 0.5 before truncation. This closes the blue branch's previously unknown s >= 1.9 continuation.
+
+### Mode-0 green route: lower-region geometric special patch
+
+Mode 0 adds a geometric override before its normal entries-5/6 interpolation. The special area is entered only when all three tests hold:
+- scan > 156;
+- 40 < cross < 79.
+
+Inside that area it calculates:
+- g = abs(cross - 62) + 1.45*abs(scan - 166).
+
+When g < 6.8, it does not use the normal green pair for that pixel. Instead:
+- g > 5.1: output fixed RGB (54,29,32), packed value 0x00361D20;
+- g < 2.2: output fixed RGB (255,237,158), packed value 0x00FFED9E;
+- 2.2 <= g <= 5.1: output RGB(row[8]).
+
+The threshold comparisons are strict at 6.8, 5.1 and 2.2 as stated above; equality at 2.2 uses row[8], and equality at 5.1 also uses row[8]. If the outer region condition fails or g >= 6.8, execution falls through to the regular green route.
+
+This is a mode-0-only pixel override, not a general label for a facial feature. P2b still needs native DIB comparison and Act28 time/state correlation.
