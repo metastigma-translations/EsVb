@@ -7531,3 +7531,11 @@ Build a standalone Windows x64 diagnostic executable against the exact SDL 3.4.1
 
 - There are 50 numbered `FaceNN.pack` files but 48 distinct complete-file byte sequences because Face23/Face25/Face32 are identical.
 - This could relate to the diagnostic that reports original portrait count versus distinct count, but its runtime values and deduplication key are not yet known. Treat this as a testable hypothesis, not a decoded meaning.
+
+## 2026-12-29 — codec trial status
+
+- The common `05 80 07 00` prefix could be read as a type byte plus a little-endian `0x0780` (1,920-byte) target, but this is not confirmed.
+- A standard PSX/FF7-style LZS trial (4-KiB ring, initial fill `0x20`, write position `0xFEE`, LSB-first flags) reaches 1,920 output bytes after consuming only 551–569 bytes from each Face00 block and leaves 390–515 bytes unused. Decoding the full block produces inconsistent lengths and truncated final tokens.
+- A provisional 4bpp 64×60 view of the trial output is incoherent; this LZS variant is therefore **not accepted as a decoder**.
+- A separate provisional mixed RLE/LZS parser inspired by a different PSX portrait format also fails to parse a complete Face00 block. Do not transfer that format's semantics to these resources.
+- Full test figures: `VBRBC/inputs/reports/face_pack_survey_2026-12-29.json` → `compression_trials`. Next: trace the actual block consumer in the executable and identify the codec there, rather than choosing a codec from prefix resemblance.
