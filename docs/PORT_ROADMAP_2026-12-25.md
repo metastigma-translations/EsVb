@@ -180,6 +180,11 @@ The `VB_FACE28_LOG` variable controls a diagnostic branch in handler RVA `0x026C
 
 **Revised next action:** trace how the Act28 handler's `glyph/new/choice/blink/lip` values produce a selected numbered cast image, then correlate that selection with the six decoded Face-pack slots. This is now a narrower target than a generic scan of all UI or portrait code. The exact slot mapping remains open; the shared feature flag is not proof that the Face pack slots and cast PNG indices are interchangeable.
 
+A further static pass recovered the Act28 event fields. The handler at RVA `0x026C43D0` selects a value from an 11-entry `blink` lookup table at VA `0x142F608B0` (values `1,4,8,10,10,9,7,5,3,2,1`), computes a separate `lip` value, and packs them into bits 0–7 and 8–15 of an event dword at VA `0x1426C8A31`; another interpolated component occupies bits 16–23 and bit 24 is set. The same values are passed to the `[Act28]` diagnostic.
+
+This confirms separate blink/lip state fields and a compact per-item update record. It does **not** establish the units or timing semantics of the 11-value lookup, nor a mapping to the six Face pack slots. The next step remains tracing how the Act28 event values reach a selected image/slot.
+
+
 
 ### P3 — External MP4 cutscenes (bounded vertical slice; no longer blocks P0–P2)
 
