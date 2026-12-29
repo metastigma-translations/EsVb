@@ -11888,3 +11888,11 @@ A direct indexed byte check confirms command start `0x22D` / absolute decoded pa
 - The 6-byte row writer is directly called by `0x1426AD560` at `0x1426B73B1` and `0x1426B745E`; it writes packet DWORD + selector WORD. The selector is a geometry-cache key `0..6` stored in nodes at `+0x20`, with render scale `+0x24` and coordinate `+0x28`; do not equate it to Bastion ordinal.
 - Act28 copies the selected table-backed object (`0x1694A87D0 + slot*0x43520 + 4`) into `rsp+0x1460` with `memcpy(...,0xA110)` at `0x1426C7E47`. It updates `0x1695451F8` before calling `0x142741310` at `0x1426C9177`; that render parent preserves the same pointer and calls `0x142768C40` at `0x14274F60A`.
 - Static same-invocation update-to-render visibility is established when the conditional path executes. Monitor scanout/present timing and native pixel equality remain unmeasured.
+
+
+## Per-pixel renderer progress — 2026-12-30
+
+- VBRBC source `face_pixel_reference.py` now includes exact 13-knot and 6×9 RGB-control tables and the unified `reference_pixel(rgb, mode, scan, cross)` candidate. The branch order and shared L/K ramp blend are documented in the VBRBC knot report.
+- Exact knot gate: `scan<21 && mode!=1 && cross>32`. Positive extension: `d>4.1*q && v2>13 && d<=6.8*q). Alternate selector uses `clamp(.2*(cross-32))*clamp(.22*(21-scan))`.
+- Stale assertions from intermediate reverse-engineering corrections were fixed in the current GitHub source. The local 21-case strict-boundary fixture passed.
+- Remaining work: integrate upstream per-key spatial/profile mapping into a whole-image renderer, get an actual native DIB with matching EXE/ordinal/mode identity, and run exact pixel diff. P2b is not complete.
