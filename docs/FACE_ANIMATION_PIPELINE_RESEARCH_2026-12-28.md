@@ -3435,3 +3435,24 @@ The resulting push run is `52582142283`:
 - the connector returned no step summaries, logs or artifacts.
 
 Therefore the job failed before an executable runner/step sequence was recorded. No self-test or extraction step result is available, so this run is **not** a code-level test failure and is **not** a CI PASS. The exact platform-side startup reason was not exposed by the available job metadata/log endpoint. Preserve this distinction until a run with actual steps completes.
+
+
+## Partial executable reference model — 2026-12-29
+
+VBRBC now contains `inputs/tools/face_pixel_reference.py`, a dependency-free Python reference module for the equations whose control/data flow has been recovered:
+
+- centered canonical 144×173 scan/cross coordinates and the mode-dependent transverse warp;
+- exact 13-knot per-mode scan scales, principal band, positive extension and intermediate knot scalar;
+- the main five-control luminance ramp;
+- lower-image route classification, green two-stage interpolation, mode-0 lower-region patch, and both blue spatial outcomes;
+- low-24-bit RGB unpacking and the EXE-style positive-channel +0.5/truncate rounding.
+
+The module is intentionally **partial**. It does not claim a complete final-pixel renderer: the remaining shared mode/edge guards and the full composition/ordering of the global knot passes are not yet integrated. It is not yet validated against the helper's native output DIB.
+
+Local validation performed against the authored file:
+- `python -m py_compile face_pixel_reference.py` — passed.
+- `python face_pixel_reference.py --self-test` — passed, including synthetic coordinate, mode-threshold, contour-boundary, RGB-ramp, green/blue routing and special-patch assertions.
+
+Workflow `.github/workflows/portrait-forensics.yml` now runs both checks. The push-triggered run for workflow-update commit `d2ae4f31399a7c02a25d62d81ee4fd4a05499588` was created as run `52583041438` and was queued at the last status check; no CI result is claimed yet.
+
+**Next gate:** add the remaining common guards without guessing, then expose a single-fingerprint native DIB capture/fixture and compare the reference implementation pixel-for-pixel. Only after that should it be adapted into the runtime renderer. Act28 expression timing remains a separate end-to-end acceptance gate.
