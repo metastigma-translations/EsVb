@@ -474,3 +474,16 @@ This is not yet a full image renderer and has not been compared against a native
 ## CI status update — 2026-12-29
 
 The retry of run [52583041438](https://github.com/metastigma-translations/VBRBC/actions/runs/52583041438) (attempt 2) and the newer push run [52583408783](https://github.com/metastigma-translations/VBRBC/actions/runs/52583408783) both failed before runner allocation: runner_id 0, empty runner name, zero steps, no artifacts; the log endpoint returned no retrievable log. No workflow tests executed. The exact platform-side reason is unknown. The local Python compile and synthetic reference self-test pass, but CI PASS remains open. Do not change working code based solely on these runner-allocation failures.
+
+
+## P2b control-flow correction — direct register trace — 2026-12-29
+
+The latest direct disassembly pass supersedes contradictory interim notes:
+
+- The 13-knot loop entry is `scan>21 && mode!=1 && cross>32`, **not** `scan<21`.
+- Its scalar starts at `2*scan+117`; each matching knot overwrites it in table order, so the last match wins.
+- The positive extension requires `v2>13` and `d<=6.8*(1-t)`; the former `13*(1-t)` bound was wrong.
+- The mode-0 independent geometry/color override is `scan>156 && 40<cross<79`; the earlier `cross<85` correction was a misattribution. It is not part of the green-dominance route.
+- The blue affine branch adds the upstream XMM13 state, which is 0.5 on one direct edge entry or the transverse warp after the knot-coordinate setup. It must not be reconstructed unconditionally from the pixel coordinates. The affine stage uses truncation and no explicit byte clamp.
+
+These corrections are recorded in the VBRBC pixel-pass report and reflected in `face_pixel_reference.py`. The current model is still partial, and its 58 authored synthetic assertions have not yet been run against the latest GitHub file; the available Actions attempts have failed before runner allocation. The next acceptance gate remains native DIB capture/fixture and pixel-for-pixel differential validation, followed by Act28 timing correlation.
