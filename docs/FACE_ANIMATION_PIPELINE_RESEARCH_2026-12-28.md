@@ -3773,21 +3773,23 @@ The per-item packed event remains at `rsp+0x1B24+4*item`. Its bit/byte fields ar
 **Status:** producer-side rectangle extraction and the record layout are now confirmed. Remaining static work is to trace the upstream construction/lifetime of the command packet and map the two descriptor entries and four lane-state updates to fingerprint/FaceNN transitions without guessing facial-part semantics. P2b remains open pending native pixel comparison and an end-to-end Act28-to-HD-expression transition.
 
 
-## 2026-12-29 — Act28 filter descriptor provenance correction
+## 2026-12-29 — Act28 descriptor producer confirmed in bounded GPR1 reader
 
-The prior paragraph incorrectly connected generic bounded reader VA `0x1400338E0` to the 32-byte object passed to the Act28 filter. A direct instruction-level trace shows that they are separate.
+The previous statement that generic reader 0x1400338E0 does not write the Act28 descriptor was incorrect. The earlier inspection covered only the reader's initial output stores. Its later block at input offsets +0x90..+0xAC writes directly into the descriptor at 0x1446A53E0..0x1446A53FC.
 
-The Act28 rectangle filter at `0x1426AD560` is called from `0x1400363DF` with `R9=0x1446A53E0`. This is a global object of at least 32 bytes, read by the filter as its packet/descriptor. Its initializing producer remains unresolved. One confirmed update immediately before the filter call occurs at `0x1400362E0..0x1400362F0`: the code reads DWORD `0x1446A53E4`, adds the current value from `0x144810C3C`, and writes the low 16 bits back to `0x1446A53E4`. The meaning of this low-word adjustment is not established.
+Resource dispatcher thunk 0x14230A7C9 tail-jumps into wrapper 0x140033430, passing the input pointer and byte length. The wrapper first calls GPR1 validator/parser 0x140032A20 at 0x140033441; that routine separately calls GSQ1 parser 0x140032E50 at 0x140032AF8. The wrapper then constructs a bounded cursor over the original input and calls reader 0x1400338E0 at 0x140033464.
 
-The generic bounded reader `0x1400338E0` belongs to a separate input/restore path:
+Within the reader, the eight sequential source DWORDs at offsets +0x90,+0x94,+0x98,+0x9C,+0xA0,+0xA4,+0xA8,+0xAC are stored respectively at global descriptor offsets 0x1446A53E0,+4,+8,+0xC,+0x10,+0x14,+0x18,+0x1C. This confirms the producer and source range of the 32-byte object later passed to Act28 filter 0x1426AD560. The wrapper later invokes GSQ1 parser 0x140032E50 again at 0x1400334BA on a remaining subrange. GSQ1 validation is therefore a separate check in the same wrapper path; the eight DWORDs are confirmed as offsets in the wrapper's input stream, but not yet semantically classified as GSQ1 fields.
 
-- Wrapper `0x140033430` calls GPR1 validator/parser `0x140032A20`; that validator independently invokes GSQ1 parser `0x140032E50`.
-- The wrapper then sets a bounded cursor and calls `0x1400338E0` at `0x140033464), followed by another `0x140032E50` call at `0x1400334BA`.
-- The reader writes configuration globals including `0x1446B14C4) and adjacent locations. It does **not** write `0x1446A53E0`.
-- The reader's second observed caller is restore routine `0x1400348E0) at `0x14003490E), which reads a saved stream at `0x14480C9D0) with length `0x14480CBD0), then restores multiple unrelated global buffers/state areas. No direct link from this route to the Act28 descriptor is established.
+A second caller, restore routine 0x1400348E0, invokes the same bounded reader at 0x14003490E over saved bytes at 0x14480C9D0, with length 0x14480CBD0. This restores the same reader-managed global state from a saved stream.
 
-Confirmed Act28 chain:
+Additional descriptor lifecycle facts:
+- 0x140029C1E..0x140029C36 zeros four consecutive 16-byte vectors starting at 0x1446A53E0, 0x1446A53F0, 0x1446A5400, and 0x1446A5410.
+- Handler sites 0x14002EA61 and 0x14002ECB2 also replace descriptor DWORD +0x00 from ESI; their triggering conditions are distinct and not yet semantically named.
+- Immediately before calling filter 0x1426AD560, caller code 0x1400362E0..0x1400362F0 adds the current value at 0x144810C3C to descriptor DWORD +0x04 and writes back the low 16 bits.
 
-`0x1446A53E0 descriptor (producer unresolved) -> 0x1426AD560 filter -> 0x1426BA320 rectangle appender -> 0x1426C43D0 four-lane dispatcher`.
+Current confirmed route:
 
-Keep GPR1/GSQ1 validation, generic bounded-reader/state restore, and Act28 descriptor provenance as separate evidence tracks until a direct write/data-flow xref proves a connection. P2b remains open; do not infer facial-part semantics from descriptor fields or lane IDs.
+GPR1 input -> 0x140033430 / 0x140032A20 wrapper and validation -> 0x1400338E0 bounded reader (input +0x90..+0xAC -> descriptor 0x1446A53E0..+0x1C) -> 0x1426AD560 filter -> 0x1426BA320 rectangle appender -> 0x1426C43D0 four-lane handler.
+
+The GSQ1 parser calls remain separate validation stages. Semantic names for the eight DWORDs, the relation of individual fields to family selectors, and the mapping from four state lanes to FaceNN slots remain open. P2b remains open pending native pixel comparison and one end-to-end Act28-driven HD-expression transition.
