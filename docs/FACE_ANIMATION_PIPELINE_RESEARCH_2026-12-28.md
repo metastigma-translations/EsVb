@@ -352,3 +352,10 @@ Useful generic background references (not a format identification):
 - Front Mission 2 mixed RLE/LZS portrait-compression discussion: https://forums.qhimm.com/index.php?topic=7365.0
 
 Full numeric trial results are in `VBRBC/inputs/reports/face_pack_survey_2026-12-29.json`, under `compression_trials`.
+
+### 2026-12-29 — scope of the `Pack410.lz` cross-directory match
+
+The surrounding Effects resources were inspected at the top level: `Game/Content/Effects/Pack357.lz` through `Pack420.lz` (64 files). Only `Pack410.lz` has the same eight-offset outer table and it is byte-identical to `Face29.pack` (5,696 bytes; identical Git blob SHA). The other 63 files have different leading structures (examples include `Pack358` `00 88 ...`, `Pack408` `00 A6 ...`, `Pack411` `00 58 ...`, and `Pack412` `4A 10 BB C0`).
+
+This narrows the interpretation: there is one confirmed cross-directory duplicate, but the inspected Effects range does **not** show a broad family of the Face six-slot container. `Pack410.lz` may be a resource copied/reused in a second category; this one instance does not establish a generic Effects loader or common format usage across that directory.
+
