@@ -3773,23 +3773,23 @@ The per-item packed event remains at `rsp+0x1B24+4*item`. Its bit/byte fields ar
 **Status:** producer-side rectangle extraction and the record layout are now confirmed. Remaining static work is to trace the upstream construction/lifetime of the command packet and map the two descriptor entries and four lane-state updates to fingerprint/FaceNN transitions without guessing facial-part semantics. P2b remains open pending native pixel comparison and an end-to-end Act28-to-HD-expression transition.
 
 
-## 2026-12-29 — Act28 descriptor producer confirmed in bounded GPR1 reader
+## 2026-12-29 — Act28 64-byte descriptor producer and filter signatures
 
-The previous statement that generic reader 0x1400338E0 does not write the Act28 descriptor was incorrect. The earlier inspection covered only the reader's initial output stores. Its later block at input offsets +0x90..+0xAC writes directly into the descriptor at 0x1446A53E0..0x1446A53FC.
+The complete bounded-reader body confirms that the Act28 descriptor is 64 bytes, not 32 bytes. Reader `0x1400338E0` copies 16 sequential DWORDs from input offsets `+0x90..+0xCC` into `0x1446A53E0..0x1446A541C`, at four-byte intervals. Initialization code `0x140029C1E..0x140029C36` clears four 16-byte vectors beginning at `0x1446A53E0`, `0x1446A53F0`, `0x1446A5400), and `0x1446A5410`, confirming a 64-byte region.
 
-Resource dispatcher thunk 0x14230A7C9 tail-jumps into wrapper 0x140033430, passing the input pointer and byte length. The wrapper first calls GPR1 validator/parser 0x140032A20 at 0x140033441; that routine separately calls GSQ1 parser 0x140032E50 at 0x140032AF8. The wrapper then constructs a bounded cursor over the original input and calls reader 0x1400338E0 at 0x140033464.
+Resource thunk `0x14230A7C9` enters wrapper `0x140033430`. The wrapper calls GPR1 validator `0x140032A20), which separately calls GSQ1 parser `0x140032E50); it then invokes the bounded reader. The wrapper later calls GSQ1 parser again on a remaining subrange. The 16 copied DWORDs are confirmed as input-stream offsets, but their semantic membership in a GSQ1 structure is not established. Restore routine `0x1400348E0` also invokes the reader over saved bytes at `0x14480C9D0), length `0x14480CBD0`.
 
-Within the reader, the eight sequential source DWORDs at offsets +0x90,+0x94,+0x98,+0x9C,+0xA0,+0xA4,+0xA8,+0xAC are stored respectively at global descriptor offsets 0x1446A53E0,+4,+8,+0xC,+0x10,+0x14,+0x18,+0x1C. This confirms the producer and source range of the 32-byte object later passed to Act28 filter 0x1426AD560. The wrapper later invokes GSQ1 parser 0x140032E50 again at 0x1400334BA on a remaining subrange. GSQ1 validation is therefore a separate check in the same wrapper path; the eight DWORDs are confirmed as offsets in the wrapper's input stream, but not yet semantically classified as GSQ1 fields.
+The Act28 filter `0x1426AD560` receives the descriptor pointer as `R9=0x1446A53E0`. It has these directly observed raw-field predicates:
 
-A second caller, restore routine 0x1400348E0, invokes the same bounded reader at 0x14003490E over saved bytes at 0x14480C9D0, with length 0x14480CBD0. This restores the same reader-managed global state from a saved stream.
+- **Family 0x200 / subtype 9, broad form:** `+0x00 == 0x2C808080`; `(+0x10 & 0x01800000) == 0x01000000` and low 16 bits of `+0x10 == 0x40`; WORD `+0x08 == 0`; DWORD `+0x04 <= 0xFFFF`; high 16 bits of `+0x1C == 0x00F0`; signed low word of `+0x1C` minus DWORD `+0x04 == 0x28).
+- **Family 0x200 / subtype 9, exact special signature:** DWORDs `+0x00..+0x14` are respectively `2C808080, 00D000D0, 3F39A0A0, 00D0012F, 000EA0FF, 00E000D0`; WORD `+0x18 == B0A0`; DWORD `+0x1C == 00E0012F`; WORD `+0x20 == B0FF`. This predicate reads beyond the first eight DWORDs.
+- **Family 0x200 / subtype 5, computed form:** DWORD `+0x00 == 2A101010`, `+0x04 == 0`; `+0x08 < 0x141` and is 16-byte aligned; `+0x0C == 3 * (+0x08 << 14)` (32-bit arithmetic); `+0x10 == (+0x0C | +0x08)`. The branch also requires context field `[context+0x751A8] == 5` and applies time/state guards.
+- A related subtype-5 fallback requires top byte `0x2A` in DWORD `+0x00`, `+0x04 == 0`, `+0x08 == 0x140`, `+0x0C == 0x00F00000`, and `+0x10 == 0x00F00140`, followed by further context/time checks.
 
-Additional descriptor lifecycle facts:
-- 0x140029C1E..0x140029C36 zeros four consecutive 16-byte vectors starting at 0x1446A53E0, 0x1446A53F0, 0x1446A5400, and 0x1446A5410.
-- Handler sites 0x14002EA61 and 0x14002ECB2 also replace descriptor DWORD +0x00 from ESI; their triggering conditions are distinct and not yet semantically named.
-- Immediately before calling filter 0x1426AD560, caller code 0x1400362E0..0x1400362F0 adds the current value at 0x144810C3C to descriptor DWORD +0x04 and writes back the low 16 bits.
+Two separate handlers (`0x14002EA61` and `0x14002ECB2`) can replace DWORD `+0x00` from `ESI`. Immediately before the main filter call, `0x1400362E0..0x1400362F0` adds the current value at `0x144810C3C` to DWORD `+0x04` and writes back its low 16 bits. These are raw access facts only; semantic field names are not yet proven.
 
 Current confirmed route:
 
-GPR1 input -> 0x140033430 / 0x140032A20 wrapper and validation -> 0x1400338E0 bounded reader (input +0x90..+0xAC -> descriptor 0x1446A53E0..+0x1C) -> 0x1426AD560 filter -> 0x1426BA320 rectangle appender -> 0x1426C43D0 four-lane handler.
+`GPR1 input -> 0x140033430 / 0x140032A20 wrapper -> 0x1400338E0 reader (+0x90..+0xCC -> 64-byte descriptor) -> 0x1426AD560 filter -> 0x1426BA320 appender -> 0x1426C43D0 four-lane handler`.
 
-The GSQ1 parser calls remain separate validation stages. Semantic names for the eight DWORDs, the relation of individual fields to family selectors, and the mapping from four state lanes to FaceNN slots remain open. P2b remains open pending native pixel comparison and one end-to-end Act28-driven HD-expression transition.
+The exact schema of the 16 DWORDs, the relation between these signatures and the four 48-byte lane states, and the mapping from lanes to FaceNN slots remain open. P2b remains open pending native pixel comparison and one end-to-end Act28-driven HD-expression transition.
