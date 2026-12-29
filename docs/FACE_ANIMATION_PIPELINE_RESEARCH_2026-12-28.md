@@ -787,8 +787,17 @@ The auxiliary DWORD consumed by the cast helper's mode-1/5 branch is not an unkn
 The `+0x6C4` field itself is filled by the Act28 handler from global DWORD `0x1432CF18C`:
 
 - VA `0x1426C4C50` reads the global into EAX; VA `0x1426C4C56` writes it to `[r13+0x6C4]`.
-- The global is initialized to 1 in the PE `.data` image, but it is mutable. Atomic increments occur at VA `0x1426A7610` during shared renderer/resource-registry update/cleanup, at VA `0x1426A7AC5` when runtime boolean `0x1694A579C` changes, and at VA `0x1426D1401` before the state-reset tail-call to `0x142803FF0`.
+- The global is initialized to 1 in the PE `.data` image, but it is mutable. Atomic increments occur at VA `0x1426A7610` during shared renderer/object-registry mutation/cleanup; at VA `0x1426A7AC5` when the `VB_HUD` boolean at global `0x1694A579C` changes; and through wrapper VA `0x1426D1400` when the cached parsed values for `VB43_MIXES` or `VB43_CLASSIC` change (the increment instruction is at VA `0x1426D1401`).
 - An independent consumer at VA `0x1426ABC04` compares this global with cached revision `0x169547108`. On mismatch, it stores the new revision and clears dependent cache pointers/fields at `0x169547110`, `0x169547118`, `0x169547120`, `0x1695470F8`, and `0x169547128`.
 - The Act28 handler compares the entry snapshot with another cached revision at `0x16957E804` (VAs `0x1426C6D82` and `0x1426C6FEA`), then updates that cached version at VA `0x1426C70E1` and clears related state when the revision/cache branch requires it.
 
 **Conclusion:** `+0x6C4` is a process-wide renderer/resource/configuration generation snapshot attached to each entry. It is not a FaceNN slot ID, character ID, `blink`, `lip`, or time counter. Modes 1/5 do consume its high byte in their interpolation path, but this is generation-dependent behavior; do not assign it animation semantics without new evidence.
+### Exact configuration keys mapped to the revision counter
+
+- `VB_HUD` is the key at VA `0x142F5664A`. The initializer at VA `0x1427D01D6` reads it and stores whether the first character is `'1'` into `0x1694A579C`. Runtime settings application calls setter `0x1426A7AB0` (call site `0x142547D37`); it atomically exchanges the boolean and increments revision only on a real value change.
+- `VB43_MIXES` is read using key VA `0x142EACF96` and parsed with format `" %d@%u%n"` at VA `0x142EACFA1`. The selected parsed integer is compared with cached global `0x167D03B34`; on change, call site `0x1425426AB` invokes revision wrapper `0x1426D1400`.
+- `VB43_CLASSIC` is read using key VA `0x142E95E19`. When its associated setting state at `0x167E4A388` is active, the value pointer at `0x167E4A380` is parsed through imported `atoi` (IAT VA `0x1431AAE20`). A changed parsed integer updates the same cached global `0x167D03B34` and calls wrapper `0x1426D1400` at `0x1425484F6`.
+
+Wrapper `0x1426D1400` atomically increments `0x1432CF18C` and jumps to reset helper `0x142803FF0`, which clears sentinels `0x1432CF3A8`, `0x1432CF3AC`, `0x1432CF3B0` and writes `-1` to `0x1432CF3B4`.
+
+**Interpretation:** entry `+0x6C4` is a broad renderer/configuration generation snapshot advanced by `VB_HUD`, `VB43_MIXES`, `VB43_CLASSIC` or shared registry mutation. The special warp branch's use of bits 16–23 is a byte of that generation token, not a blink/lip/frame parameter.
