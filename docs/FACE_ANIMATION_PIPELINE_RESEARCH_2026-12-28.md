@@ -3952,12 +3952,12 @@ Exact text comparisons and the resulting fingerprint DWORDs:
 |---|---:|---:|---|
 | `Bastion` | `F2C60660` sentinel | dynamic 0..6 | Face00 slots 0..5 and Face01 slot 0 via Act28 ordinal |
 | `Kamorge` | `86BBC2B2` | 54 | Face09 slot 0 |
-| `Ione` | `E5DBF936` | 119 | source FaceNN slot unresolved |
-| `Reyna` | `A670FCF5` | 74 | source FaceNN slot unresolved |
-| `Devlin` | `7CA55E9A` | 79 | source FaceNN slot unresolved |
-| `Barlow` | `1C7D3C24` | 88 | source FaceNN slot unresolved |
+| `Ione` | `E5DBF936` | 119 | Face20 slot 2 |
+| `Reyna` | `A670FCF5` | 74 | Face12 slot 2 |
+| `Devlin` | `7CA55E9A` | 79 | Face13 slot 1 |
+| `Barlow` | `1C7D3C24` | 88 | Face14 slot 4 |
 
-All five fixed DWORDs were checked directly against the 232-entry key table at `0x142F5D040`. Only Kamorge ordinal 54 is in the existing 15-special-handler source-frame table and maps to Face09 slot 0. The remaining ordinals are not special-handler rows; do not infer their FaceNN slots from their numeric ordinal or asset group. A direct RGB555 hash scan of the decoded Face blocks is still required.
+All five fixed DWORDs were checked directly against the 232-entry key table at `0x142F5D040`. A full exact RGB555 FNV-1a scan of all 300 decoded FaceNN slots now maps Kamorge 54 -> Face09 slot0, Reyna 74 -> Face12 slot2, Devlin 79 -> Face13 slot1, Barlow 88 -> Face14 slot4, and Ione 119 -> Face20 slot2.
 
 Bastion's string fallback deliberately emits sentinel `0xF2C60660`; cast helper `0x14278F210` reads current Act28 global `0x1695451F8` and substitutes the selected table key. Thus the literal Bastion fallback connects the text-tag path to the live Act28 ordinal state.
 
@@ -3979,4 +3979,37 @@ The five fixed fallback keys have exact 232-table ordinals and corresponding tra
 | Barlow | 88 | 08 | (3,1) | 3 | shared |
 | Ione | 119 | 11 | (4,3) | 2 | shared |
 
-“Shared” is the normal transform continuation, not a bypass of the 28-byte/40-byte profile tables. These group/cell coordinates refer to the Remade HD cast/ink atlas; they are not FaceNN source-pack slots. Only Kamorge currently has an independently confirmed FaceNN source association (Face09 slot0). The other four pack/slot matches remain open.
+“Shared” is the normal transform continuation, not a bypass of the 28-byte/40-byte profile tables. These group/cell coordinates refer to the Remade HD cast/ink atlas; they are not FaceNN source-pack slots. The exact FaceNN source slots are now independently confirmed by the full-corpus RGB555 hash scan: Kamorge Face09/0, Reyna Face12/2, Devlin Face13/1, Barlow Face14/4, Ione Face20/2.
+
+
+## 2026-12-30 — Complete named fallback fingerprints matched to FaceNN slots
+
+The full original corpus was checked rather than inferring source slots from transform ordinals. All 50 FaceNN packs were fetched from VBRBC, six payloads per pack were decoded using the recovered 0x00078005 codec, and the engine's 32-bit FNV-1a key was recomputed over each exact 36x44 RGB555 crop. All 300 decoded slots were inspected; compressed-block FNV64 hashes were not used.
+
+| Name tag | Fingerprint | Table ordinal | Exact FaceNN source |
+|---|---:|---:|---|
+| Bastion N0 | `F2C60660` | dynamic 0 | Face00 slot 0 |
+| Bastion N1 | `B773CAF2` | dynamic 1 | Face00 slot 1 |
+| Bastion N2 | `A3222765` | dynamic 2 | Face00 slot 2 |
+| Bastion N3 | `59E732D1` | dynamic 3 | Face00 slot 3 |
+| Bastion N4 | `CDBB4E65` | dynamic 4 | Face00 slot 4 |
+| Bastion N5 | `A9224E20` | dynamic 5 | Face00 slot 5 |
+| Bastion N6 | `39D1AE5A` | dynamic 6 | Face01 slot 0 |
+| Kamorge | `86BBC2B2` | 54 | Face09 slot 0 |
+| Reyna | `A670FCF5` | 74 | Face12 slot 2 |
+| Devlin | `7CA55E9A` | 79 | Face13 slot 1 |
+| Barlow | `1C7D3C24` | 88 | Face14 slot 4 |
+| Ione | `E5DBF936` | 119 | Face20 slot 2 |
+
+Each fixed name fallback has exactly one source-slot match in the 300 decoded blocks. The seven Bastion matches independently reproduce its previously confirmed slot sequence; Kamorge independently reproduces special-transform ordinal 54 -> Face09 slot0. The source matches therefore close the four remaining name-to-source mappings.
+
+The corresponding HD cast/ink atlas placements remain separate from FaceNN source IDs:
+- Kamorge: group05, cell (4,2), mode0;
+- Reyna: group07, cell (4,2), mode1;
+- Devlin: group07, cell (4,3), mode3;
+- Barlow: group08, cell (3,1), mode3;
+- Ione: group11, cell (4,3), mode2.
+
+A reproducible tool was added at VBRBC `inputs/tools/face_fingerprint_slot_map.py`; it checks the exact EXE SHA and emits all 232 table-to-source matches as `face_fingerprint_slot_map.json`. Its local syntax/self-test passes. The accompanying GitHub Actions run 23 (ID `52620543270`) failed before runner allocation (`runner_id=0`, empty runner name, `steps=[]`), so no CI artifact was produced in that attempt. The direct full-corpus binary analysis above was completed independently in this session and saved as `inputs/reports/face_named_fallback_source_map_2026-12-30.json`.
+
+These mappings prove pixel-content identity, not semantic expression names. The source slots remain numbered; do not assign blink/lip/emotion labels without further evidence.
