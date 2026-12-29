@@ -1,3 +1,21 @@
+# Active technical checkpoint — 2026-12-29 (six-slot pack survey)
+
+- Complete `Face00.pack`–`Face49.pack` corpus surveyed as binary data. Common layout: eight LE16 offsets, first two `0x10` / `0x50`, 32-word palette candidate, six payload blocks, monotonic offsets ending at EOF.
+- All 300 blocks start `05 80 07 00`; lengths 404–1,132 bytes. Pack file sizes 2,592–6,516 bytes.
+- Six-block sequence distribution: 35 packs `012345`; 2 `012002`; 1 `012304`; 1 `010002`; 6 `010001`; 2 `000000`; 1 `012001`; 1 `012221`; 1 `012341`.
+- Exact duplicates: Face23/Face25/Face32. Important cross-category match: Face29.pack == `Game/Content/Effects/Pack410.lz` byte-for-byte, SHA `d6cdd5334259c6d5f29198d90a8f0026d1b8cee5`.
+- Do not label the six slots as frames or map them to blink/lip until a pixel decode and runtime correlation exist. The shared `Pack410.lz` identity makes a generic six-payload visual-resource format a better working hypothesis than a portrait-exclusive format.
+- Detailed per-file result: `VBRBC/inputs/reports/face_pack_survey_2026-12-29.json`.
+
+## XREF automation status
+
+- Added read-only scanner `inputs/tools/pe_string_xrefs.py`, which uses Capstone and maps decoded RIP-relative references to `.pdata` runtime-function ranges.
+- Added `inputs/tools/face_pack_survey.py` and a GitHub Actions workflow in the private input repository.
+- The two automatic push runs (`52517299211`, `52517331321`) failed before runner allocation (`runner_id=0`, empty runner name, no steps/artifacts). No XREF result was produced and no Capstone result is claimed.
+- The workflow was changed to `workflow_dispatch` only to avoid repeated failed push runs. It can be started from the repository Actions tab after hosted runner availability is confirmed.
+- Next research work should continue with payload decoding while keeping the decoded PE XREF task open.
+
+---
 # Active technical checkpoint — 2026-12-29 (50-pack structure)
 
 - The complete `Face00.pack`–`Face49.pack` set is accessible from the connected input repository; all 50 files were read as binary, not LFS pointers.
