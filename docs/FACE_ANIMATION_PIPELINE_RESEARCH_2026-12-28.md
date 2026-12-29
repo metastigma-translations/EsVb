@@ -676,7 +676,7 @@ The cast helper preserves the matched 232-table ordinal after using `floor(ordin
 - Record address: `0x142F90DB0 + 28 * ordinal`.
 - The DWORD at record offset `+0x14` is read at VA `0x14278F6E7`; five preceding DWORDs are floats at offsets `+0x00..+0x10`, and the final DWORD at `+0x18` is also consumed as a float by the later transform path.
 - The integer at `+0x14` has values 0–5 across the 232 records (counts: 0→33, 1→63, 2→41, 3→79, 4→9, 5→7). It is used in a renderer branch selector (including a check equivalent to `mode + 4 == 5`); the semantic name of this mode field is not yet known.
-- The original ordinal also derives a base source region from the loaded image dimensions. It computes `column = ordinal % 5` and `row = floor((ordinal % 20) / 5)`. For image width W and height H, base source X is `column * floor(W/10)`, base source Y is `ceil(row*H/4)`, source width is `floor(W/10)`, and source height is `ceil((row+1)*H/4) - ceil(row*H/4)`. The code realizes vertical rounding with `(value + 3) >> 2` for nonnegative dimensions. The selected pixels are then copied/repacked by further buffer operations; this defines the input selection region, not the final displayed output geometry.
+- The original ordinal also derives a base source region from the loaded image dimensions. It computes `column = ordinal % 5` and `row = floor((ordinal % 10) / 5)`. For image width W and height H, base source X is `column * floor(W/10)`, base source Y is `ceil(row*H/4)`, source width is `floor(W/10)`, and source height is `ceil((row+1)*H/4) - ceil(row*H/4)`. The code realizes vertical rounding with `(value + 3) >> 2` for nonnegative dimensions. The selected pixels are then copied/repacked by further buffer operations; this defines the input selection region, not the final displayed output geometry.
 
 For the seven Bastion indices, the current mapping is therefore:
 
@@ -692,7 +692,7 @@ For the seven Bastion indices, the current mapping is therefore:
 
 **Confirmed:** all seven Bastion choices use group asset 00 but retain separate ordinal-indexed metadata and source-region calculations. The 28-byte record also supplies transform parameters to later rendering code.
 
-**Base source rectangle now resolved:** for `ink/00.png` (1920×1844), the selection is 192×461 pixels. The five X positions are 0, 192, 384, 576, and 768; the four Y positions are 0, 461, 922, and 1383. This is the rectangle read from the resource before later copy/repack/transform operations, not a fully confirmed final atlas cell or screen-space output.
+**Base source rectangle now resolved:** for `ink/00.png` (1920×1844), the selection is 192×461 pixels. The five X positions are 0, 192, 384, 576, and 768; the two Y positions are 0 and 461. This is the rectangle read from the resource before later copy/repack/transform operations, not a fully confirmed final atlas cell or screen-space output.
 
 **Still open:** the semantic names for the five floats, integer mode, and last float need labels from the downstream renderer or asset inspection. Do not equate the computed source grid positions to named expressions or animation frames yet.
 
@@ -753,3 +753,9 @@ Mode counts across the 232 records are `0:33, 1:63, 2:41, 3:79, 4:9, 5:7`. The f
 **Confirmed:** bitmap object layout, fallback condition on HDC, four-band memmove repack, 384-pixel internal row pitch, opaque-alpha RGB interpolation, and the mode-dependent transform branches.
 
 **Still open:** symbolic meaning of individual float fields, full final output bounds/coordinate mapping, and the artistic/temporal meaning of each mode. Do not equate any mode number with a specific FaceNN slot, blink phase or dialogue expression until those mappings are separately proven.
+
+## 2026-12-29 correction — source-region grid is 5×2 per ten-key group
+
+A final pass over the integer arithmetic at VA `0x14278F7FD`–`0x14278F872` corrected the source-row expression. The code computes `group=floor(ordinal/10)`, `remainder=ordinal-10*group`, `column=ordinal%5`, and `row=floor(remainder/5)`, equivalent to `floor((ordinal%10)/5)`. The row is calculated from `remainder*0x34 >> 8`, which yields 0 for remainder 0–4 and 1 for remainder 5–9. It is not `floor((ordinal%20)/5)`.
+
+Each shared `ink/cast` group therefore selects from a 5-column × 2-row base grid. For the 1920×1844 ink canvas, X positions remain 0/192/384/576/768 and the only selected Y positions are 0 and 461. The earlier four-row list (0/461/922/1383) was wrong for this loader. The Bastion table for ordinals 0–6 remains unchanged because both expressions happen to agree over that initial range.
