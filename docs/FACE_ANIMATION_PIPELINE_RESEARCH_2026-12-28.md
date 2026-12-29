@@ -568,3 +568,20 @@ The numbered-image helper maps a matching fingerprint's ordinal in the 232-entry
 - The unmatched-key branch at VA `0x14278F4B8`–`0x14278F4C4` sets ordinal 236 but accepts it only for the exact incoming fingerprint `3FF1429A`, which maps to asset number 23. Any other unmatched key jumps to VA `0x142795359`, where the helper returns false. Therefore the four other unmatched base fingerprints (`EB39D16C`, `780CB83D`, `9CC05FBD`, `64742C08`) are not generically assigned to number 23. The wrapper then retries the other per-entry fingerprint field (`+0x6A0` / `+0x6B0` ordering described above); whether that second key matches depends on the descriptor and has not yet been exhaustively computed for these 14 slot occurrences. `3FF1429A` is the only one of the five unmatched base hashes confirmed to take the number-23 exception path.
 
 This confirms the fingerprint lookup against the complete Face corpus. It does not assign semantic roles to the final three packs or prove whether the PNG path is replacement artwork or a complementary layer.
+
+
+## 2026-12-29 follow-up — alternate fingerprint samples the adjacent packed byte lane
+
+The fingerprint helper at VA 0x1426F90D0 clarifies what the caller's mode argument means. It obtains a shared packed-image/index base from helper 0x14002A9E0 (global base VA 0x1446B4230). From descriptor DWORDs at +0x08 and +0x10 it derives a packed horizontal starting offset; the helper's edx mode is added to that offset.
+
+For every visible pixel coordinate, it selects a 16-bit word using floor((initial_offset + x) / 2), then uses the corresponding parity bit to choose that word's low or high byte. The selected byte is used as an index, combined with a descriptor-derived palette base, and resolved to an RGB555 colour word. The 15-bit colour is then fed to the FNV-1a accumulator over the same 36×44 output region.
+
+Consequently:
+- mode 0 fingerprints the packed byte stream beginning at the descriptor's base lane;
+- mode 1 begins one byte later and fingerprints the adjacent interleaved byte lane.
+
+The caller at VA 0x1426BA320 calculates +0x6A0 with mode 0. If descriptor byte [r8+0x08] is greater than [r8+0x10], it calculates +0x6B0 with mode 1; otherwise +0x6B0 is copied from +0x6A0.
+
+**Confirmed:** +0x6B0 is a second image-content fingerprint from the adjacent byte lane of the same packed indexed-image representation, not an arbitrary identifier. The Face wrapper tries this alternate-lane fingerprint first, then +0x6A0 if it fails.
+
+**Open:** the semantic meanings of descriptor bytes +0x08/+0x10 and the actual presentation role of the two lanes remain unresolved. They may be related visible image planes/variants, but they must not yet be named as animation frames, expressions, blink states, or lip states.
