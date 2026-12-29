@@ -3908,3 +3908,28 @@ This confirms a real temporal state mechanism:
 - `false -> CE7D0 uses previously validated baseline to filter/compact current records, then CE240 rechecks`.
 
 The exact meaning of the selected record fields, the relationship to the 4-lane TLS state table, and the mapping to FaceNN slots remain open. The gate at `0x1695451F0` must not be mislabeled as `VB_ANIME_FACES`; that separate flag is `0x1694A57BB`. The current evidence proves temporal geometry normalization, not an end-to-end facial-expression transition.
+
+
+## 2026-12-30 — Act28 Bastion ordinal directly selects the Face sentinel fingerprint
+
+The previously identified global `0x1695451F8` is now joined end-to-end to the Face PNG key lookup.
+
+Act28 handler `0x1426C43D0` keeps the accepted `VB_BASTION_FACE` digit in local `[rsp+0x13C]` (protocol range 0..6). At `0x1426C8C2D`, it compares this candidate against global `0x1695451F8`. It also compares the current local object with the previous Bastion snapshot at `0x169530FC0): current count `[rsp+0x1824]` must match saved count `0x169531384`, then `memcmp` compares from local object base `rsp+0x1460` against snapshot base for `0x6510 + 24*count` bytes. This is the entire object prefix through the current 24-byte record list, not only the list. Other cached state/handle fields also participate in the refresh decision.
+
+On the refresh path at `0x1426C8EFE..0x1426C8F22`, the handler copies the full `0xA110)-byte local object to Bastion snapshot `0x169530FC0), then stores `[rsp+0x13C]` into `0x1695451F8`. This Bastion snapshot is distinct from `0x16953B0E0`, the previous-valid-object baseline used by CE7D0 for geometry normalization.
+
+Face cast helper `0x14278F210` checks whether the incoming fingerprint equals sentinel `0xF2C60660`. On that exact value it reads `N` from `0x1695451F8` and substitutes `DWORD[0x142F5D040 + 4*N]`; the result then follows the ordinary 232-key fingerprint lookup and numbered ink-first/cast-fallback asset path. The first seven table entries independently match the decoded Face corpus:
+
+| N | Fingerprint | Decoded source | Group |
+|---:|---|---|---:|
+| 0 | `F2C60660` | Face00 slot 0 | 00 |
+| 1 | `B773CAF2` | Face00 slot 1 | 00 |
+| 2 | `A3222765` | Face00 slot 2 | 00 |
+| 3 | `59E732D1` | Face00 slot 3 | 00 |
+| 4 | `CDBB4E65` | Face00 slot 4 | 00 |
+| 5 | `A9224E20` | Face00 slot 5 | 00 |
+| 6 | `39D1AE5A` | Face01 slot 0 | 00 |
+
+All seven keys map to numbered asset group `floor(N/10)=0`; the ordinal is retained for the helper's per-key atlas-region calculations. The per-entry Face wrapper also incorporates the current Bastion ordinal into its cache identity at entry `+0x08), so changing N changes the cached presentation identity.
+
+This is a direct static chain from the Act28 file-driven state into the Face image-content key and then the PNG override lookup. It proves which decoded source slot each ordinal selects. It does not yet prove the exact visual frame order or native pixel-level timing of the transition. No facial-expression names are assigned to ordinals 0..6.
