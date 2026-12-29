@@ -3964,3 +3964,19 @@ Bastion's string fallback deliberately emits sentinel `0xF2C60660`; cast helper 
 The per-entry parent separately calls `0x1427BB820` at seven sites with `R9D=0..6), plus at `0x14276BB0F`. This is not the named resolver: that helper processes geometry/cache information. The 6-byte object rows at `+0x790` are also separate from the resolver's transient 0x18-stride string-metadata records. This distinction corrects the earlier address attribution; the string comparisons are at `0x1427BB3C0), not `0x1427BB820`.
 
 The exact name-to-key fallback mapping and Bastion's dynamic key path are established. The four unresolved source mappings and the exact frame ordering of the selected key to visible draw remain open.
+
+
+## 2026-12-30 — Name-fallback keys also resolve to HD atlas profile coordinates
+
+The five fixed fallback keys have exact 232-table ordinals and corresponding transform-table records. For the per-key cast/ink atlas, the same ordinal selects:
+`group=floor(N/10)`, `column=N%5`, `row=floor((N%20)/5)`.
+
+| Name | Ordinal | Asset group | Atlas cell | Mode | Special handler |
+|---|---:|---:|---:|---:|---|
+| Kamorge | 54 | 05 | (4,2) | 0 | `0x142791092` |
+| Reyna | 74 | 07 | (4,2) | 1 | shared |
+| Devlin | 79 | 07 | (4,3) | 3 | shared |
+| Barlow | 88 | 08 | (3,1) | 3 | shared |
+| Ione | 119 | 11 | (4,3) | 2 | shared |
+
+“Shared” is the normal transform continuation, not a bypass of the 28-byte/40-byte profile tables. These group/cell coordinates refer to the Remade HD cast/ink atlas; they are not FaceNN source-pack slots. Only Kamorge currently has an independently confirmed FaceNN source association (Face09 slot0). The other four pack/slot matches remain open.
