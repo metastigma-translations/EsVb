@@ -570,18 +570,19 @@ The numbered-image helper maps a matching fingerprint's ordinal in the 232-entry
 This confirms the fingerprint lookup against the complete Face corpus. It does not assign semantic roles to the final three packs or prove whether the PNG path is replacement artwork or a complementary layer.
 
 
-## 2026-12-29 follow-up — alternate fingerprint samples the adjacent packed byte lane
+## 2026-12-29 follow-up — fingerprint helper reads an 8bpp texture from the VRAM mirror
 
-The fingerprint helper at VA 0x1426F90D0 clarifies what the caller's mode argument means. It obtains a shared packed-image/index base from helper 0x14002A9E0 (global base VA 0x1446B4230). From descriptor DWORDs at +0x08 and +0x10 it derives a packed horizontal starting offset; the helper's edx mode is added to that offset.
+The exact routine at VA 0x1426F90D0 resolves the earlier uncertainty about the mode argument. It does **not** select a separate byte lane or prove a second animation plane.
 
-For every visible pixel coordinate, it selects a 16-bit word using floor((initial_offset + x) / 2), then uses the corresponding parity bit to choose that word's low or high byte. The selected byte is used as an index, combined with a descriptor-derived palette base, and resolved to an RGB555 colour word. The 15-bit colour is then fed to the FNV-1a accumulator over the same 36×44 output region.
+- The EXE maintains a 0x100000-byte (1 MiB) VRAM mirror at VA 0x1446B4230. Initialization at VA 0x140029B30 clears exactly this size; accessor VA 0x14002A9E0 returns its base.
+- The fingerprint helper accepts a packed descriptor pointer. It tests bits 23–24 of the descriptor DWORD at +0x10 with mask 0x01800000 and proceeds only when the value is 0x00800000, matching the 8bpp mode in PSX GPU texture-page encoding.
+- From the descriptor at +0x08, it derives the U/V origin and CLUT base. From +0x10, it derives the second U coordinate, texture-page X base (64-word aligned), and texture-page Y bit.
+- The initial U is the smaller low-byte U coordinate from the two descriptor DWORDs. The helper adds its mode argument to that U.
+- For each visible output pixel (x=2..37, y=2..45), it locates the appropriate 16-bit word in the VRAM mirror, selects the low or high byte according to U parity, treats that byte as an 8-bit palette index, adds the descriptor's CLUT base, and reads the resulting RGB555 word.
+- The 15-bit RGB555 word is fed into FNV-1a (seed 0x811C9DC5, multiplier 0x01000193). If an optional output pointer is supplied, the routine also calculates a second FNV-1a value over the selected 8-bit palette indices and writes that value through the pointer.
 
-Consequently:
-- mode 0 fingerprints the packed byte stream beginning at the descriptor's base lane;
-- mode 1 begins one byte later and fingerprints the adjacent interleaved byte lane.
+The caller at VA 0x1426BA320 calculates the primary fingerprint with mode 0. If descriptor byte [+0x08] is greater than byte [+0x10], it calculates the alternate fingerprint with mode 1; otherwise the alternate field duplicates the primary fingerprint.
 
-The caller at VA 0x1426BA320 calculates +0x6A0 with mode 0. If descriptor byte [r8+0x08] is greater than [r8+0x10], it calculates +0x6B0 with mode 1; otherwise +0x6B0 is copied from +0x6A0.
+**Confirmed:** mode 1 increments the starting U coordinate by exactly one 8bpp texel in the same texture/CLUT sampling path. It does not choose another VRAM plane, a second interleaved byte lane, or a separately established animation frame.
 
-**Confirmed:** +0x6B0 is a second image-content fingerprint from the adjacent byte lane of the same packed indexed-image representation, not an arbitrary identifier. The Face wrapper tries this alternate-lane fingerprint first, then +0x6A0 if it fails.
-
-**Open:** the semantic meanings of descriptor bytes +0x08/+0x10 and the actual presentation role of the two lanes remain unresolved. They may be related visible image planes/variants, but they must not yet be named as animation frames, expressions, blink states, or lip states.
+**Still open:** the exact semantic names of the descriptor fields and why the caller uses the U+1 sample when the first U coordinate exceeds the second. Treat this as a coordinate/sample variant until the descriptor producer and runtime presentation establish more. Do not label mode 0/1 as blink, lip, expression, or animation frames.
