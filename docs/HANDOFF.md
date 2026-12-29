@@ -1,3 +1,11 @@
+## Codec checkpoint — 2026-12-29
+
+- `05 80 07 00` may be a type byte plus an LE24 `0x0780` target-size field, but this remains unproven.
+- Standard FF7-style PSX LZS trial does not decode a complete Face00 block: at a conditional 1,920-byte output stop it leaves 390–515 source bytes unused; full-input runs end in truncated tokens with output lengths 3,218–3,834. A 4bpp 64×60 preview was not coherent.
+- A provisional Front Mission 2 mixed RLE/LZS parser also failed to parse the block consistently. Treat it as a comparison only.
+- No pixel decode, CLUT confirmation, or frame/blink/lip mapping is established. The next valid route is to recover the actual block loader/decoder from code, once the PE XREF workflow can run on a hosted or local runner.
+
+---
 # Active technical checkpoint — 2026-12-29 (six-slot pack survey)
 
 - Complete `Face00.pack`–`Face49.pack` corpus surveyed as binary data. Common layout: eight LE16 offsets, first two `0x10` / `0x50`, 32-word palette candidate, six payload blocks, monotonic offsets ending at EOF.
