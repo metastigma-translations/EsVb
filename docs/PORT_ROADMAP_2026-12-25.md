@@ -574,3 +574,28 @@ The previous "Next concrete action: run native DIB capture on Windows" is supers
 4. Keep a native DIB fixture as the later pixel-exact acceptance gate. Do not request a new EXE upload or make a Windows debugger session the next step.
 
 P2b remains open: the four-lane event parser is now better constrained, but a complete reference-renderer/native-DIB comparison and a verified Act28-to-HD-expression transition are still not established.
+
+
+## P2b producer/layout findings — 2026-12-29
+
+The previous next action to “trace the producer of the four parallel arrays” is complete at the record-appender level, and the “parallel arrays” description is corrected: the consumer reads a 16-byte array-of-structures record.
+
+### Confirmed
+
+- Producer helper VA `0x1426BA320`, called from `0x1426B73B1` and `0x1426B745E`, receives the destination object in `RCX` and a command packet in `R8`.
+- It extracts two signed 16-bit coordinate pairs from packet offsets `+0x04` and `+0x1C), forming `{x1,y1,x2,y2}`.
+- The append filter requires an X span of `0x28` or `0x40`, a Y span of `0x30`, and `([r8+0x10] & 0x01800000) == 0x00800000`. The object counter at `+0x3CC` limits the list to four records, written at `+0x538 + index*0x10`.
+- Consumer VA `0x1426C8550) computes `base + item*0x10` and loads the four DWORD fields contiguously. This is AoS, not four SoA arrays.
+- TLS `+0x1131F0) is a distinct two-entry, 24-byte descriptor/match block. Its `+0x0C` field can provide a candidate image key and `+0x14` is the float used by the descriptor-matching interpolation path.
+- The four animation state lanes start separately at TLS `+0x113220), with a 48-byte stride. Their observed state includes clock/counter values, the validated key at `+0x10), current/target doubles at `+0x18/+0x20), and a mode-dependent value at `+0x28). No facial-part names are justified by these offsets.
+
+This resolves the local record producer and distinguishes the two TLS structures, but does not yet explain how upstream code constructs the command packet or how a lane/event maps to FaceNN slots 0–5.
+
+### Next repository-side work
+
+1. Trace the upstream writer and lifetime of the command packet passed in `R8), plus the owner/initialization path of the destination object passed in `RCX`.
+2. Trace the source of the two TLS descriptor entries at `+0x1131F0) and correlate their neutral fields/key/float with the 232-entry fingerprint namespace.
+3. Continue the four 48-byte lane records from their state writes through the event-word consumer, then correlate resulting keys and events with the already decoded 300 Face blocks and the original/Remade portrait mapping.
+4. Keep native DIB capture as the later pixel-exact acceptance gate; do not make a user debugger session or another EXE upload the next task.
+
+P2b remains open: static structure is better constrained, but native DIB equivalence and a verified Act28-driven HD portrait expression transition are still not established.
