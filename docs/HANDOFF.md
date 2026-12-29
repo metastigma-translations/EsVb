@@ -1,3 +1,13 @@
+# Active technical checkpoint — 2026-12-29 (50-pack structure)
+
+- The complete `Face00.pack`–`Face49.pack` set is accessible from the connected input repository; all 50 files were read as binary, not LFS pointers.
+- Common format: 8 little-endian 16-bit offsets in the first 16 bytes; first offsets `0x10` / `0x50`; 64-byte palette-like range; exactly six payload blocks; all 300 blocks start `05 80 07 00`.
+- Every offset table is monotonic and ends at EOF. Pack sizes: 2,592–6,516 bytes; payload lengths: 404–1,116 bytes.
+- Exact duplicates: Face23/Face25/Face32. Face38 and Face40 have six identical payloads each. Face39/Face41 use A,B,A,A,A,B; Face43 uses A,B,C,A,A,B; Face44 uses A,B,C,C,C,B.
+- These facts establish six payload slots and exact reuse patterns, but not animation-frame semantics. Next: decode one block plus its 32×16-bit palette candidate, then compare static/repeated packs with multi-unique packs. Only then correlate with blink/lip telemetry.
+- Full evidence: [FACE_ANIMATION_PIPELINE_RESEARCH_2026-12-28.md](FACE_ANIMATION_PIPELINE_RESEARCH_2026-12-28.md).
+
+---
 # Active technical checkpoint — 2026-12-28 (PE address mapping)
 
 - User supplied the PE section table and verified mappings for 21 string/path/diagnostic offsets. All 21 resolve into `.rdata`; none is overlay.
