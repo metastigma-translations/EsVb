@@ -3468,3 +3468,14 @@ The shared pass has an additional strict bypass before the mode-specific lower-r
 The branch jumps to the original-pixel write path, where RGB is retained and output alpha is forced to 0xFF. Equality at L=241 or R-B=19 does not trigger this bypass.
 
 The partial reference module now exposes `high_luma_preserve()` and includes strict-boundary tests for both comparisons. This is a confirmed shared guard, not a facial-part label. Other mode/edge filters remain open.
+
+
+## CI follow-up — run attempts and runner assignment — 2026-12-29
+
+After the partial reference module was added to the workflow, push run `52583041438` was retried once (attempt 2). Both attempt 1 and attempt 2 concluded failure with:
+- `runner_id=0`;
+- empty `runner_name`;
+- `steps=[]`;
+- no artifacts, and the available log-download endpoint returned BlobNotFound.
+
+A subsequent push run `52583408783` for the high-luminance guard update also concluded failure with the same runner/steps metadata. Thus none of the GitHub-hosted test steps ran in these attempts. The exact platform-side reason is not available in the returned metadata; do not infer a billing, permission, quota or YAML cause from this evidence. Local `py_compile` and reference self-test remain separate, successful checks. CI PASS is still **not** established.
