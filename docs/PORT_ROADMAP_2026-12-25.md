@@ -262,6 +262,13 @@ After P0 is visibly functional, validate the already-working HD texture replacem
 
 The state-preparation function at VA `0x1426BA320` writes a primary fingerprint to per-item field `+0x6A0`; it conditionally calculates an alternate mode-1 fingerprint into `+0x6B0` when descriptor byte `[r8+0x08]` is greater than `[r8+0x10]`, otherwise copies the primary key. Face wrapper VA `0x1427808D0` tries `+0x6B0` first and retries `+0x6A0` if the Face load/override path fails. The alternate flag's exact semantic name remains unknown.
 
-This means the cast/ink mapping is keyed by original image content, not opaque sequential metadata. The 232 hashes are divided into 24 numbered asset groups via `floor(ordinal/10)`. A direct value-by-value comparison of all 232 embedded hashes with all 300 decoded slots remains to be done; do not claim every hash has been assigned to a specific FaceNN slot.
+This means the cast/ink mapping is keyed by original image content, not opaque sequential metadata. The 232 hashes are divided into 24 numbered asset groups via floor(ordinal/10).
 
-**Narrowed next action:** correlate the primary/alternate fingerprints against the 300 decoded slots and 24 numbered assets, then trace which Act28 state condition selects the alternate key. Only after this should the six Face slots be assigned animation/expression semantics or an HD replacement be implemented.
+**Full corpus comparison completed — 2026-12-29:** 286 of the 300 FaceNN slot occurrences matched an embedded key. The 14 unmatched occurrences are only five distinct fingerprints:
+- Face47 slots 1 and 5: EB39D16C.
+- Face48 slots 0, 2, 3, 4: 780CB83D; slots 1 and 5: 9CC05FBD.
+- Face49 slots 0, 2, 3, 4: 64742C08; slots 1 and 5: 3FF1429A.
+
+All slots in Face00–Face46 match. Face47 has four matches; Face48 and Face49 have none. The helper's missing-key ordinal 236 maps to asset number 23, so the five unmatched image fingerprints follow the cast/ink 23 fallback route when overrides are enabled. This comparison checks slot fingerprints against table membership; it does not prove that every one of the 232 table entries occurs in the Face corpus.
+
+**Narrowed next action:** determine the meaning of the final three packs and the five unlisted fingerprints, inspect the cast/ink fallback asset 23 and available ink assets, and trace the Act28 condition that selects the alternate fingerprint. Then map the six slots' actual expression/animation semantics before implementing an HD replacement.
