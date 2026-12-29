@@ -3651,3 +3651,57 @@ Dump `row_count * 0x600` bytes from the base pointer. The valid pixel data in ea
 **Validation boundary:** this is a statically derived capture recipe, not a captured fixture. A native Windows run/debugger is still required to obtain the bytes. The dump must be associated with the selected fingerprint/ordinal, mode, source bitmap identity, and the dimensions/counts observed at the breakpoint; do not compare unrelated frames or a final HALFTONE-scaled window capture as if it were the internal DIB.
 
 The first differential test should compare the reference implementation's candidate output against the captured DIB at identical row/column coordinates, reporting exact-match count, per-channel absolute error, maximum error, and first differing pixel. Only then should the remaining route composition be ported.
+
+
+
+## Alternate ramp entry and final XMM13 reset — direct disassembly correction — 2026-12-29
+
+A closer instruction trace of `0x142794540`–`0x14279488D` and the XMM13 assignments corrects two important model details. This section supersedes earlier statements about a variable output offset and the mode-1 scan threshold.
+
+### Alternate route at VA 0x142794790
+
+The branch to the alternate ramp is selected when any of these predicates is true:
+
+1. `G < B` (strict unsigned channel comparison);
+2. `scan < 16 && L < 40`;
+3. `clamp(0.2*(cross-32),0,1) * clamp(0.22*(0.29*scan-scan),0,1) > 0`.
+
+The third expression is preserved as emitted by the SIMD setup. For normal raster coordinates `scan >= 0`, its second factor is `clamp(-0.1562*scan,0,1)=0`; therefore it cannot select this route in the ordinary positive scan domain. In practice the active selectors are `G<B` or `scan<16 && L<40`.
+
+This route does **not** select another color palette. It enters the same five-control luminance ramp at VA `0x142794D09`:
+- `L<67`: row 0→1 with `clamp((L-14)*0.01887)`;
+- `67<=L<146`: row 1→2 with `clamp((L-67)/79)`;
+- `146<=L<209`: row 2→3 with `clamp((L-146)/63)`;
+- `L>=209`: row 3→4 with `clamp((L-209)/25)`.
+
+### XMM13 lifecycle: geometry value is reset before RGB output
+
+The earlier interpretation that the warped transverse coordinate survives into final RGB conversion was incorrect. The actual register lifecycle is:
+
+- XMM13 is initialized to 0.5 in the per-pixel setup.
+- When the 13-knot path is entered, VA `0x14279410F`–`0x142794130` assigns the computed warped transverse coordinate to XMM13. This value is used by the knot/contour math.
+- At VA `0x14279457B`, after the ordered knot loop and before alternate/main color routing, EXE unconditionally reloads XMM13 with the constant 0.5.
+- No later assignment to XMM13 occurs before the final RGB-channel blend/store sequence.
+
+Therefore all final output blends use the same fixed conversion:
+`channel_out = CVTTSD2SI(channel_a*(1-w) + channel_b*w + 0.5)`.
+The 0.41 entry-7 affine stage in the blue branch likewise adds the fixed 0.5, not the warped coordinate. The model's previous per-route affine-offset parameter was removed.
+
+### Mode-1 branch threshold correction
+
+The mode-1 dispatch at VA `0x14279482F` compares scan with 76, not 64:
+- `scan < 76` goes directly to the ordinary luminance ramp route.
+- At `scan >= 76`, the additional scan<85 / cross<26 or cross>108 / channel-difference exceptions can send the pixel to the ramp.
+- Otherwise the later preserve-original tests apply (scan>=135, cross in [39,111], R<=G, G<=B, or L>=105).
+
+The former scan<64 shorthand was a misread and is superseded.
+
+### Reference module
+
+VBRBC `inputs/tools/face_pixel_reference.py` now models:
+- the alternate ramp selector and its literal SIMD product term;
+- the fixed XMM13=0.5 for all output RGB blends;
+- the exact mode-1 scan threshold of 76;
+- the same five-control ramp for the alternate path.
+
+Local synchronized-copy validation: `py_compile` and the synthetic self-test pass with 85 assertions. This is still not a native DIB comparison; P2b remains open until the capture recipe above yields a fixture and the reference output matches it pixel-for-pixel.
