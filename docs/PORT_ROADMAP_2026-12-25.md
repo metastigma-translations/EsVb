@@ -452,3 +452,8 @@ The branch equations and thresholds are now recorded in [the VBRBC pixel-pass re
 **2026-12-29 closure of two branch questions:** the blue route now has both outcomes documented: s < 1.9 uses the 14% entry-7-stage / 86% entry-8 mix; s >= 1.9 mixes the entry-7 stage toward (23,15,24) with clamp((L-9)/23). Mode 0's green route also has a specific lower-region patch: scan>156 and 40<cross<79, then g=abs(cross-62)+1.45*abs(scan-166); g<6.8 selects fixed RGB (54,29,32) for g>5.1, fixed RGB (255,237,158) for g<2.2, or entry 8 between those boundaries. See the report for the strict comparisons.
 
 **Next P2b action:** implement these proven pixel-class equations as a deterministic reference model, enumerate the still-unresolved shared contour/mode-1 edge guards, and compare the model's full DIB against the native helper. Then connect the selected fingerprint and output update to Act28 timing. Do not mark the portrait port complete before the animated HD expression transition is verified.
+
+
+## CI status note — 2026-12-29
+
+The VBRBC portrait-forensics workflow now has a narrow push trigger in addition to manual dispatch. The first triggered run, [52582142283](https://github.com/metastigma-translations/VBRBC/actions/runs/52582142283), concluded failure before a runner was assigned: job 162701531968 has runner_id 0, no runner name, zero steps and no artifacts/log output. No test command executed, so this is not evidence that the extractor tests failed, but it is also not a passing CI run. The platform-side startup cause remains unknown. Keep CI validation open until a run produces step-level results.
