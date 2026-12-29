@@ -620,3 +620,21 @@ The fingerprint helper's mode-1 behavior was tested against the five distinct ba
 None of these alternate fingerprints occurs in the 232-entry table, and none equals the special no-match key `0x3FF1429A`. For Face00–Face09 and Face10–Face19, the base keys all match the embedded table (60/60 in each range), while none of the tested U+1 keys match. A full U+1 sweep of the remaining ordinary packs is unnecessary to explain the five missing base-image identities.
 
 **Interpretation:** the mode-1 U+1 key does not rescue any of the five unmatched Face images through the normal 232-key lookup. The base key `3FF1429A` remains the only one of the five that can take the explicit ordinal-236 / asset-23 exception. However, the caller only populates `+0x6B0` with the U+1 value when descriptor byte `[+0x08]` is greater than `[+0x10]`; this exact condition has not been runtime-captured for each Face entry. Therefore this is a confirmed key-table comparison, not proof of which key field is selected on every individual slot.
+
+
+## 2026-12-29 follow-up — eight hard-coded cast fingerprint aliases
+
+Before scanning the 232-entry hash table, the cast helper checks eight additional incoming fingerprint values. Each is rewritten to one of two existing table entries, with a separate internal selector:
+
+| Incoming fingerprint | Rewritten table entry | Table ordinal | Asset group | Internal selector |
+|---|---:|---:|---:|---:|
+| `EAAC5137`, `7E5DAF0A` | `B5C1AFAA` | 203 | 20 | 1 |
+| `04E761AC`, `B944E9C2` | `91F1913F` | 210 | 21 | 0 |
+| `A605B56B`, `16587F3B` | `91F1913F` | 210 | 21 | 3 |
+| `2509567E`, `6D5761E0` | `91F1913F` | 210 | 21 | 2 |
+
+The two target table words were read directly from the analyzed EXE's 232-entry table at VA `0x142F5D040`: entry 203 is `0xB5C1AFAA`; entry 210 is `0x91F1913F`. The helper resolves these to numbered asset groups 20 and 21. It carries the selector in a separate local value (the ordinary non-alias path starts with `r9d = -1`) and sets a separate alias flag in `dil`.
+
+**Confirmed:** the eight alias values are hard-coded compatibility/remapping cases for groups 20 or 21, and selector values 0–3 are separate from the asset group, hash ordinal, FaceNN pack number, and six-slot index.
+
+**Open:** the downstream semantic meaning of selector values 0/1/2/3 is not yet established. Do not name them as animation frame, expression, orientation, or crop modes until the later branch is mapped.
