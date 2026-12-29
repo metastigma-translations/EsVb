@@ -7526,3 +7526,8 @@ Build a standalone Windows x64 diagnostic executable against the exact SDL 3.4.1
 - The maximum block length is 1,132 bytes (`Face09`); the previous preliminary 1,116-byte maximum is superseded.
 - Detailed per-pack rows: `VBRBC/inputs/reports/face_pack_survey_2026-12-29.json`.
 
+
+## 2026-12-29 — `[Faces43]` distinct-count hypothesis
+
+- There are 50 numbered `FaceNN.pack` files but 48 distinct complete-file byte sequences because Face23/Face25/Face32 are identical.
+- This could relate to the diagnostic that reports original portrait count versus distinct count, but its runtime values and deduplication key are not yet known. Treat this as a testable hypothesis, not a decoded meaning.
