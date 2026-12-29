@@ -624,17 +624,17 @@ None of these alternate fingerprints occurs in the 232-entry table, and none equ
 
 ## 2026-12-29 follow-up — eight hard-coded cast fingerprint aliases
 
-Before scanning the 232-entry hash table, the cast helper checks eight additional incoming fingerprint values. Each is rewritten to one of two existing table entries, with a separate internal selector:
+Before scanning the 232-entry hash table, the cast helper checks eight additional incoming fingerprint values. Each is rewritten to one of two existing table entries, with a separate stored tag:
 
-| Incoming fingerprint | Rewritten table entry | Table ordinal | Asset group | Internal selector |
+| Incoming fingerprint | Rewritten table entry | Table ordinal | Asset group | Stored tag |
 |---|---:|---:|---:|---:|
 | `EAAC5137`, `7E5DAF0A` | `B5C1AFAA` | 203 | 20 | 1 |
 | `04E761AC`, `B944E9C2` | `91F1913F` | 210 | 21 | 0 |
 | `A605B56B`, `16587F3B` | `91F1913F` | 210 | 21 | 3 |
 | `2509567E`, `6D5761E0` | `91F1913F` | 210 | 21 | 2 |
 
-The two target table words were read directly from the analyzed EXE's 232-entry table at VA `0x142F5D040`: entry 203 is `0xB5C1AFAA`; entry 210 is `0x91F1913F`. The helper resolves these to numbered asset groups 20 and 21. It carries the selector in a separate local value (the ordinary non-alias path starts with `r9d = -1`) and sets a separate alias flag in `dil`.
+The two target table words were read directly from the analyzed EXE's 232-entry table at VA `0x142F5D040`: entry 203 is `0xB5C1AFAA`; entry 210 is `0x91F1913F`. The helper resolves these to numbered asset groups 20 and 21. It carries the stored tag in a separate local value (the ordinary non-alias path starts with `r9d = -1`) and sets a separate alias flag in `dil`. The later branch at VA `0x14278F6EC` tests only this value's sign (`sets al`): it distinguishes ordinary `-1` from any nonnegative alias tag, but does not branch separately on 0/1/2/3 in this routine.
 
-**Confirmed:** the eight alias values are hard-coded compatibility/remapping cases for groups 20 or 21, and selector values 0–3 are separate from the asset group, hash ordinal, FaceNN pack number, and six-slot index.
+**Confirmed:** the eight alias values are hard-coded remapping cases for groups 20 or 21. The stored tag integers 0–3 are separate from the asset group, hash ordinal, FaceNN pack number, and six-slot index; this routine consumes their sign only as an alias/non-alias marker.
 
-**Open:** the downstream semantic meaning of selector values 0/1/2/3 is not yet established. Do not name them as animation frame, expression, orientation, or crop modes until the later branch is mapped.
+**Open:** the purpose of storing the exact tag values 0/1/2/3 is not established by this routine. Do not name them as animation frame, expression, orientation, or crop modes.
