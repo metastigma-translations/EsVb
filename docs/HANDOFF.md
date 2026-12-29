@@ -1,3 +1,9 @@
+## Scope clarification — Pack410
+
+- Compared `Effects/Pack357.lz`–`Pack420.lz` (64 files). Only `Pack410.lz` is an exact Face-container match; it is identical to `Face29.pack`.
+- The other 63 files have different top-level headers. Record this as one duplicate/reuse case, not a generic Effects format family.
+
+---
 ## Codec checkpoint — 2026-12-29
 
 - `05 80 07 00` may be a type byte plus an LE24 `0x0780` target-size field, but this remains unproven.
