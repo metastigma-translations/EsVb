@@ -491,3 +491,6 @@ These corrections are recorded in the VBRBC pixel-pass report and reflected in `
 
 
 **Blue secondary mix direction corrected (2026-12-29):** for s>=1.9 the exact operation is `stage*(1-w) + (21,15,24)*w`, with `w=clamp((L-9)/23)`. Low luminance retains the entry-7 stage; high luminance tends to the constant baseline. The reference implementation's prior blend direction was reversed and has been corrected. The s<1.9 route remains 14% stage +86% row[8]. XMM13 is now an explicit upstream affine-offset argument because its value differs between direct-edge and knot-prepared entries.
+
+
+**Green-branch nesting clarified (2026-12-29):** the mode-0 colour patch is inside the green-dominant route, not a standalone pixel class. Entry requires either `G>R+4 && G>B+3`, or (for modes other than 1) `G>R+3 && G>=B-2`. Only then does mode 0 run the `scan>156 && 40<cross<79` local override. VBRBC's reference module now mirrors that nesting. This supersedes the earlier note calling the patch independent of green classification.
