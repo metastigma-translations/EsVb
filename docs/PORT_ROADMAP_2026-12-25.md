@@ -798,6 +798,28 @@ The fixed fallback ordinals also select concrete Remade HD atlas positions and t
 
 Coordinates are from `group=N//10`, `column=N%5), `row=(N%20)//5`. They reproduce the HD atlas key placement and must not be mistaken for original FaceNN pack IDs/slots. The 28-byte mode and separate 40-byte transform profiles still apply even where the special-handler target is the common continuation.
 
-### Remaining source-mapping task
+### Source-mapping task — complete
 
-Match ordinals 74, 79, 88, and 119 against the 300 decoded FaceNN frames using the exact engine RGB555 FNV-1a key produced by `face_pack_decode.py`. Do not use compressed-block FNV64 values for this join; those are hashes of a different representation.
+Ordinals 74, 79, 88, and 119 were matched against all 300 decoded FaceNN frames using the exact engine RGB555 FNV-1a key from the 36x44 crop. No compressed-block FNV64 values were used. The result is recorded in `VBRBC/inputs/reports/face_named_fallback_source_map_2026-12-30.json`.
+
+
+## P2b name-fallback source mapping complete — 2026-12-30
+
+The four previously unresolved fixed fallback keys have now been joined to exact FaceNN source blocks by recalculating the executable's engine cache key from the decoded RGB555 crop across all 300 slots (50 packs × 6). No compressed-block FNV64 values were used.
+
+| Tag | Fingerprint / ordinal | Source FaceNN slot |
+|---|---|---|
+| Bastion N0..N6 | dynamic 0..6 | Face00 slots0..5; Face01 slot0 |
+| Kamorge | `86BBC2B2` / 54 | Face09 slot0 |
+| Reyna | `A670FCF5` / 74 | Face12 slot2 |
+| Devlin | `7CA55E9A` / 79 | Face13 slot1 |
+| Barlow | `1C7D3C24` / 88 | Face14 slot4 |
+| Ione | `E5DBF936` / 119 | Face20 slot2 |
+
+Each fixed name key has one exact source match in the complete 300-slot corpus. Bastion's seven dynamic key values reproduce the previously known Face00/Face01 mapping; Kamorge also matches the independent special-handler mapping.
+
+The Remade HD atlas group/cell placements are separate: Kamorge group05 cell(4,2), Reyna group07 (4,2), Devlin group07 (4,3), Barlow group08 (3,1), Ione group11 (4,3).
+
+A reproducible mapper is committed at VBRBC `inputs/tools/face_fingerprint_slot_map.py`; it writes every ordinal-to-source match to JSON and checks the verified EXE SHA. Local `py_compile` and self-test pass. CI workflow run 23 (ID `52620543270`) did not execute: job runner_id=0, no runner name, zero steps. The direct full corpus analysis was completed in this session and saved in `inputs/reports/face_named_fallback_source_map_2026-12-30.json`.
+
+Source pixel identity is confirmed; semantic expression labels and frame-order behaviour are still not established.
