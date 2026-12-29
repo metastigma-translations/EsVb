@@ -534,3 +534,17 @@ The VBRBC partial reference module includes these corrections and 85 authored sy
 
 
 **Latest CI check (2026-12-29):** push run [52589782653](https://github.com/metastigma-translations/VBRBC/actions/runs/52589782653) ended before runner allocation (job 162727984190: runner_id 0, no runner name, zero steps). No tests executed. The local synchronized reference copy passes `py_compile` and 85 synthetic assertions, but CI PASS remains open. Do not treat this environment failure as a code-test failure.
+
+
+
+## Next concrete action: run native DIB capture on Windows — 2026-12-29
+
+The VBRBC capture kit and exact procedure are committed in [face_native_dib_capture_guide_2026-12-29.md](https://github.com/metastigma-translations/VBRBC/blob/main/inputs/reports/face_native_dib_capture_guide_2026-12-29.md). This is now the next external operation, not another speculative formula task.
+
+Acceptance for the capture handoff:
+1. Break at `VanguardGame+0x279514A` while the selected portrait helper call is active.
+2. Dump `rows*0x600` bytes from `[rsp+0x208]`, with row count from DWORD `[rsp+0x230]` and width from `ebp`.
+3. Run `face_dib_capture.py` to validate the raw byte count and BGRA alpha and produce PNG/JSON hashes.
+4. Preserve the exact runtime EXE hash and fingerprint/ordinal/mode/source-pack identity.
+
+Do not use a final window screenshot instead of the internal DIB. No native fixture has been produced yet; once the raw dump and identity metadata are available, the next model operation is a coordinate-exact pixel comparison. P2b remains open.
