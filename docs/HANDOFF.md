@@ -1,3 +1,13 @@
+## Raw-block and entropy checkpoint — 2026-12-29
+
+- `face00_block0.bin` is the 980-byte Face00 slot-0 sample (SHA-256 `86db8fb4a3feeda631b5b5f1f53d259ee8fc220bf039723e6b282946dd1a12de`; FNV64 candidate matches the global block index).
+- Entropy is 7.624223 bits/byte for this block, 7.62791 after the 4-byte prefix. Across all 300 payload blocks the observed range is 7.35974–7.69756 bits/byte.
+- Generic zlib/raw-deflate/gzip/bzip2/xz-LZMA/Brotli/LZ4 decoders reject it; zlib/bzip2/LZMA recompression all expand the sample.
+- Direct published FM2 mixed RLE/LZS token rules fail: `5D 97 24` expands to 32×`0x97` + 36 literals, then `C4 9F 29` requests distance `0x299F` after only 68 output bytes. The sample prefix also differs from the FM2 `PB 00 00` marker. Do not reuse the FM2 parser directly.
+- This confirms no supported decompressor yet. Codec, 32-word CLUT semantics, and six-slot animation mapping remain open. Next decisive evidence is the real loader/XREF.
+- Numeric test record: `VBRBC/inputs/reports/face_pack_survey_2026-12-29.json` → `entropy_and_format_tests`.
+
+---
 ## Cross-pack payload reuse checkpoint
 
 - All 300 Face payload blocks indexed across 50 files: 237 distinct fingerprints; 31 repeated groups.
