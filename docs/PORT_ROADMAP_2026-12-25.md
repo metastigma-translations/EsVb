@@ -835,3 +835,23 @@ This prevents a prior cached Face presentation for one Bastion N from satisfying
 ### Remaining frame-order question
 
 The static paths do not yet prove that Act28's write to `0x1695451F8` at `0x1426C8F22` precedes the Face wrapper's next draw in the same rendered frame. The wrapper samples a live global at multiple points, but there is no verified shared top-level call sequence/native capture yet. Continue by tracing the two parent render/update entry points and their frame dispatch order; keep the same-frame vs next-frame result explicitly open until proven.
+
+
+## P2b update — six-byte geometry rows are now known to be produced — 2026-12-30
+
+VBRBC's executable report now records a writer at `0x1426BAC54..0x1426BAC6A`: it increments object count `+0x9D0) and writes a six-byte row at `object+0x790+6*i` (DWORD +0, WORD +4). This closes the question of whether the list is dynamically built. The producer's source operands and the object-ownership/copy edge to Act28's local/global state are still open.
+
+Do not conflate the independent counters:
+- `+0x9D0`: six-byte rows at `+0x790`;
+- `+0x3CC`: per-entry Face fingerprint/rectangle count;
+- `+0x3C8`: separate CE240 state gate.
+
+### Frame ordering
+
+The static paths now identify Act28 as `0x1425A78F0 -> 0x1426C43D0` (global Bastion ordinal write at `0x1426C8F22`), and the per-entry route as the larger render path around `0x14274F...` calling `0x142768C40`. Face cache lookup samples the live ordinal at `0x14278E846`, sentinel resolution reads it again in `0x14278F210`, and the successful wrapper path stores/re-mixes it later. These facts establish dynamic selection and cache rekey, but not whether the Act28 write precedes the Face draw in the same presented frame. Keep same-frame/next-frame unresolved until a shared top-level dispatch order or frame trace is proven.
+
+### Native comparison status
+
+The WinDbg capture path is documented at VBRBC `inputs/reports/face_native_dib_capture_guide_2026-12-29.md`; breakpoint RVA `0x0279514A`, raw BGRA32 DIB pitch `0x600). The exporter is not a renderer or pixel-diff test. `face_pixel_reference.py` remains partial and must first be completed across all mode/edge exits and ordered composition. No native raw DIB or pixel-for-pixel pass is currently recorded.
+
+**P2b status:** source-slot map and Bastion cache rekey complete; six-byte list producer identified; source operands/object ownership, parent frame order, complete reference renderer and native DIB comparison remain open. No user EXE re-upload is required: all static findings refer to the committed VBRBC executable corpus.
