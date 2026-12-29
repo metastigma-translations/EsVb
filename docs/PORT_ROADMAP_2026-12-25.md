@@ -782,3 +782,22 @@ Correct the function distinction in implementation notes: `0x1427BB3C0) performs
 2. Trace how the parent builds its transient key and string-metadata arrays, and whether the same index drives a separate geometry helper or a separate face fallback draw.
 3. Confirm cache invalidation and frame ordering from Act28's update of `0x1695451F8` to the fallback key resolution and visible Face draw.
 4. Keep semantic facial labels neutral until source-frame pixels or a runtime comparison identifies them. P2b still needs a frame-matched visible transition and native pixel verification.
+
+
+## P2b fixed name-key atlas profile coordinates — 2026-12-30
+
+The fixed fallback ordinals also select concrete Remade HD atlas positions and transform modes:
+
+| Tag | Ordinal | Group | Cell | Mode | Special handler |
+|---|---:|---:|---:|---:|---|
+| Kamorge | 54 | 05 | (4,2) | 0 | `0x142791092` |
+| Reyna | 74 | 07 | (4,2) | 1 | shared |
+| Devlin | 79 | 07 | (4,3) | 3 | shared |
+| Barlow | 88 | 08 | (3,1) | 3 | shared |
+| Ione | 119 | 11 | (4,3) | 2 | shared |
+
+Coordinates are from `group=N//10`, `column=N%5), `row=(N%20)//5`. They reproduce the HD atlas key placement and must not be mistaken for original FaceNN pack IDs/slots. The 28-byte mode and separate 40-byte transform profiles still apply even where the special-handler target is the common continuation.
+
+### Remaining source-mapping task
+
+Match ordinals 74, 79, 88, and 119 against the 300 decoded FaceNN frames using the exact engine RGB555 FNV-1a key produced by `face_pack_decode.py`. Do not use compressed-block FNV64 values for this join; those are hashes of a different representation.
