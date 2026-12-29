@@ -752,36 +752,33 @@ Two snapshots must remain distinct: `0x169530FC0` is the Bastion object/cache sn
 4. Keep expression labels neutral: the ordinal-to-slot mapping is exact, but semantic labels for states 0..6 are not proven.
 
 
-## P2b named per-entry Face fallback resolver — fixed key ordinals — 2026-12-30
+## P2b named per-entry Face fallback resolver — fixed key ordinals and source slots — 2026-12-30
 
-The per-entry renderer's text fallback path is now resolved to function `0x1427BB3C0) (range `0x1427BB3C0..0x1427BB813`). It is a different function from adjacent geometry/cache helper `0x1427BB820).
+The per-entry renderer's text fallback path is resolved to function `0x1427BB3C0` (range `0x1427BB3C0..0x1427BB813`), distinct from adjacent geometry/cache helper `0x1427BB820`.
 
-Parent `0x142768C40) calls it at `0x142769E71) and `0x14276AC80). A transient context at `rsp+0x380` passes:
-- key array pointer at `+0x00);
-- 0x18-byte-stride string metadata array pointer at `+0x08);
-- render context/object pointer at `+0x10).
+Parent `0x142768C40` calls the named resolver at `0x142769E71` and `0x14276AC80`. It passes a key array, an 0x18-byte-stride string-metadata array and a render context/object pointer. The resolver first tries the indexed fingerprint key through Face loader `0x14278DD70`; if the key is zero or load fails, it resolves the exact text tag from its metadata record and chooses a fallback fingerprint.
 
-For each selected index, the resolver first tries the key array entry with Face loader `0x14278DD70). If the key is zero or the load fails, it resolves the exact text tag from the 0x18-byte metadata record and chooses a fallback fingerprint:
-
-| Tag | Fallback key | 232-table ordinal | Source |
+| Tag | Fallback key | 232-table ordinal | Exact source FaceNN slot |
 |---|---:|---:|---|
-| Bastion | `F2C60660` dynamic sentinel | N=0..6 | Face00 slots 0..5 / Face01 slot0 |
+| Bastion N0..N6 | dynamic sentinel | 0..6 | Face00 slots0..5; Face01 slot0 |
 | Kamorge | `86BBC2B2` | 54 | Face09 slot0 |
-| Ione | `E5DBF936` | 119 | FaceNN slot not yet mapped |
-| Reyna | `A670FCF5` | 74 | FaceNN slot not yet mapped |
-| Devlin | `7CA55E9A` | 79 | FaceNN slot not yet mapped |
-| Barlow | `1C7D3C24` | 88 | FaceNN slot not yet mapped |
+| Reyna | `A670FCF5` | 74 | Face12 slot2 |
+| Devlin | `7CA55E9A` | 79 | Face13 slot1 |
+| Barlow | `1C7D3C24` | 88 | Face14 slot4 |
+| Ione | `E5DBF936` | 119 | Face20 slot2 |
 
-The five constants are confirmed table entries at `0x142F5D040). Kamorge is independently mapped by the special transform/source-frame report to Face09 slot0. Bastion remains dynamic: the sentinel is replaced in cast helper `0x14278F210` using global ordinal `0x1695451F8`. Do not infer the four unresolved FaceNN sources from table ordinal alone.
+The four previously unmapped source slots were resolved by recalculating the exact engine RGB555 FNV-1a key over every 36x44 visible crop from all 50 FaceNN packs (300 slots total). Every fixed name key has exactly one source-slot match. Compressed-block FNV64 values were not used. Bastion remains dynamic: sentinel `0xF2C60660` is replaced by the current ordinal in global `0x1695451F8`.
 
-Correct the function distinction in implementation notes: `0x1427BB3C0) performs named fallback resolution; `0x1427BB820) is the separate geometry/cache helper invoked for accepted geometry records from the `+0x790` object list. The named resolver's 0x18-stride string metadata is not the same as the object's 6-byte `+0x790` rows.
+The exact per-entry text resolver is `0x1427BB3C0); geometry/cache helper `0x1427BB820` is separate and processes accepted object geometry. The named resolver's 0x18-stride string metadata is not the same as the object's 6-byte `+0x790` rows.
 
-### Next repository-side work
+The full-corpus result is machine-readable at `VBRBC/inputs/reports/face_named_fallback_source_map_2026-12-30.json`. A reproducible mapper is committed at `VBRBC/inputs/tools/face_fingerprint_slot_map.py`; local `py_compile` and self-test pass. CI run 23 failed before runner allocation (`runner_id=0`, empty runner name, `steps=[]`), so the CI artifact was not produced in that attempt; the direct 50-pack analysis above was completed in this session.
 
-1. Recompute the rendered RGB555 FNV-1a fingerprints for all 300 decoded Face blocks (using `face_pack_decode.py`) and match fixed ordinals 74, 79, 88, and 119 to exact FaceNN slots. Do not substitute compressed-block FNV64 for this engine cache hash.
-2. Trace how the parent builds its transient key and string-metadata arrays, and whether the same index drives a separate geometry helper or a separate face fallback draw.
-3. Confirm cache invalidation and frame ordering from Act28's update of `0x1695451F8` to the fallback key resolution and visible Face draw.
-4. Keep semantic facial labels neutral until source-frame pixels or a runtime comparison identifies them. P2b still needs a frame-matched visible transition and native pixel verification.
+### Remaining P2b work
+
+1. Confirm frame ordering from Act28 ordinal changes through Face cache refresh and visible draw.
+2. Compare the seven Bastion atlas source-region calculations against an actual render.
+3. Produce the native DIB/reference pixel-for-pixel comparison.
+4. Keep expression labels neutral: exact source pixels are mapped, but artistic meanings and timing remain unproven.
 
 
 ## P2b fixed name-key atlas profile coordinates — 2026-12-30
