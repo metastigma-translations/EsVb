@@ -457,3 +457,12 @@ The branch equations and thresholds are now recorded in [the VBRBC pixel-pass re
 ## CI status note — 2026-12-29
 
 The VBRBC portrait-forensics workflow now has a narrow push trigger in addition to manual dispatch. The first triggered run, [52582142283](https://github.com/metastigma-translations/VBRBC/actions/runs/52582142283), concluded failure before a runner was assigned: job 162701531968 has runner_id 0, no runner name, zero steps and no artifacts/log output. No test command executed, so this is not evidence that the extractor tests failed, but it is also not a passing CI run. The platform-side startup cause remains unknown. Keep CI validation open until a run produces step-level results.
+
+
+## Partial reference-model implementation — 2026-12-29
+
+VBRBC now has a standalone, dependency-free partial model at `inputs/tools/face_pixel_reference.py`. It covers centered canonical coordinates, the mode-specific knot scan/warp formulas, the main luminance ramp, the known green and blue colour routes, the mode-0 patch and channel/route classification. Its synthetic self-test and `py_compile` pass locally. The VBRBC workflow now invokes both, in addition to the existing decoder/table tests.
+
+This is not yet a full image renderer and has not been compared against a native Cast-helper DIB. The exact final composition of all knot passes and the remaining common mode/edge gates remain open. The next acceptance gate is a one-fingerprint DIB fixture and pixel-for-pixel comparison. Do not treat local self-test as native-output validation or CI PASS. The first run after enabling the new CI step is [52583041438](https://github.com/metastigma-translations/VBRBC/actions/runs/52583041438); it was queued at the last check.
+
+**Supersedes earlier interim next-step notes in this roadmap:** the blue s>=1.9 continuation and mode-0 green patch are already reduced and recorded in the later 2026-12-29 sections. The current blocker is reference-vs-native DIB equivalence, then Act28 synchronization.
