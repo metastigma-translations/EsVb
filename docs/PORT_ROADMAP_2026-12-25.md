@@ -150,6 +150,28 @@ Provide high-definition character portraits without reducing them to static one-
 - Direct FM2 mixed RLE/LZS token interpretation fails at an invalid `0x299F` back-reference after only 68 output bytes; the sample prefix also differs from the documented FM2 `PB 00 00` signature. No frame or image decode has been accepted.
 - The next decisive step remains obtaining decoded code references to the resource loader; Actions attempts on the private repository have not obtained a hosted runner.
 
+**P2b evidence update — 2026-12-29 (EXE decoder recovered)**
+
+The earlier checkpoint above is historical and has been superseded by direct static analysis of the user-supplied executable. The analyzed PE32+ AMD64 EXE SHA-256 is `b00c052b5a68b5aae679e635230d7884d3ce7a947afdb32c2ecd0e3331b8e469`. The uploaded ZIP differs from the ZIP currently stored in the VBRBC repository; conclusions are tied to the analyzed EXE hash.
+
+**Confirmed**
+- The Face pack parser/decoder is at EXE RVA `0x0278DD70`.
+- All 50 `FaceNN.pack` files contain six payload slots, and all 300 blocks decode successfully with the game’s custom bitstream.
+- The block grammar is a six-bit literal (`0 + 5-bit palette index`) or a 13-bit back-reference (`1 + 8-bit ring source + 4-bit length code`, copy length = code + 3).
+- The history is a zero-initialized 256-byte ring with destination index `(output_position + 0xEE) & 0xFF`; the bit reader consumes MSB-first bits from little-endian 32-bit words.
+- Each block produces 1,920 indices for a 40×48 canvas. The 32 little-endian RGB555 words at `[0x10,0x50)` are the palette. The engine crops a 2-pixel edge to 36×44, expands to RGBA8888, and caches images using an FNV-1a key.
+- Corpus validation: 300/300 blocks produced exactly 1,920 indices, each in the 0..31 palette range, without bitstream underflow. Face00's six images are recognizable facial pictures.
+- A standard-library decoder and report are committed in VBRBC: `inputs/tools/face_pack_decode.py` and `inputs/reports/face_codec_and_exe_xref_2026-12-29.md`.
+
+**Separate paths / still open**
+- `cast/%02d.png` is a distinct numbered PNG image-loading path; it is not the Face pack decoder.
+- `VB_PORTRAITS`, `VB_ANIME_FACES`, and `VB_FACE28_LOG` are runtime configuration flags.
+- The six Face slots are confirmed as distinct decoded portrait variants, but their semantics are not yet proven to be chronological frames or specific blink/lip/expression states.
+- The mapping from Face00–Face49 to original portrait/speaker IDs, and the runtime slot-selection/update link to `[Act28]` telemetry, remain open.
+- No animated HD portrait implementation is accepted yet. P2b must stay open until one real dialogue sequence is mapped and a correctly synchronized visible expression/animation transition is demonstrated.
+
+**Next P2b action:** trace the slot-selection state from dialogue/action processing into the Face cache, correlate one character's six slots with `[Act28]` events, then implement a single-character vertical slice. Do not select an animation representation or assign slot names before that mapping is confirmed.
+
 ### P3 — External MP4 cutscenes (bounded vertical slice; no longer blocks P0–P2)
 
 **Current diagnosis**
