@@ -7576,10 +7576,10 @@ Build a standalone Windows x64 diagnostic executable against the exact SDL 3.4.1
 
 ## Open
 
-1. Trace the source operands of the six-byte row writer and establish whether Act28's list is copied/aliased into the per-entry Face object.
-2. Recover the common parent/frame dispatch order to determine whether the Act28 ordinal write is visible before Face draw in the same frame or the next frame.
-3. Complete the reference renderer across all remaining mode/edge exits and ordered pass composition.
-4. Capture native DIB bytes before final GDI scaling and compare against a complete reference output. The current capture/exporter does not constitute that diff.
+1. Complete `face_pixel_reference.py` across all remaining mode/edge exits and ordered pass composition.
+2. Capture native DIB bytes before final GDI scaling with the exact executable/ordinal/mode identity.
+3. Run pixel-for-pixel comparison against the completed reference output.
+4. If exact displayed-frame timing is required, correlate the updated raster with the present/flip or scanout path; static order of the synchronous Act28 render invocation is established. The current capture/exporter does not constitute that diff.
 
 ## Validation / CI
 
@@ -7589,7 +7589,7 @@ Build a standalone Windows x64 diagnostic executable against the exact SDL 3.4.1
 
 ## Next concrete step
 
-Continue static tracing of the `+0x790` producer's source values and object transfer to per-entry rendering. Preserve the native DIB capture as a separate runtime acceptance test. Do not mark P2b complete until both frame-order and pixel-diff gates pass.
+Continue by completing the reference renderer, then perform the native DIB capture and pixel diff. Do not mark P2b complete until the native comparison gate passes; the table-object ownership and synchronous update-to-render order are already closed statically.
 
 
 ---
@@ -7601,4 +7601,26 @@ Continue static tracing of the `+0x790` producer's source values and object tran
 - Workflow test wired in: commit `ec9151d3152b5cb1b9df7c85f391c64fe47cd2b0`, blob `2c674b6754b0b152768d46e17b9452d7f7f2b758`.
 - Run 24 (`52625398343`) ended with failure before step execution; the job reports no steps/runner logs. Do not claim CI success or a code failure from this run.
 - VBRBC report / EsVb roadmap record the tool and status. VBRBC report commit `82d257222733fba872e173eec4e4c7711ed7b2fa`; EsVb roadmap commit `f0a7f57c9bb035a29e5e54f5d0a793c3dfd1807b`.
-- This closes the diff utility only. P2b remains open until the reference model is complete and a real native DIB is captured and compared; frame order and object ownership remain static-analysis blockers.
+- This closes the diff utility only. P2b remains open until the reference model is complete and a real native DIB is captured and compared; static object ownership and same-invocation Act28/Face order are now closed.
+
+
+---
+
+# Superseding P2b checkpoint — 2026-12-30 (Act28/Face copy and synchronous render)
+
+## Closed static questions
+
+- `0x1426AD560` contains direct calls to `0x1426BA320` at `0x1426B73B1` and `0x1426B745E`; the previous assertion that there was no direct caller is withdrawn.
+- The writer appends a six-byte row at `object+0x790+6*i`: packet DWORD at `+0` and a validated geometry-cache selector WORD 0..6 at `+4`. The selector becomes `R9D` at `0x14276BB0F`; `0x1427BB820` stores it in cache node `+0x20`, alongside scale `+0x24` and coordinate `+0x28`. It is not the Bastion ordinal.
+- Act28 selects a slot from table `0x1694A87D0` with stride `0x43520`; it copies `0xA110` bytes from slot+4 to local `rsp+0x1460` at `0x1426C7E47`.
+- After copying its Bastion change-detection snapshot, Act28 writes the accepted ordinal at `0x1426C8F22`, then calls `0x142741310` at `0x1426C9177` with the local candidate pointer. Parent `0x142741310` preserves it and calls `0x142768C40` at `0x14274F60A`. The downstream Face sentinel path reads the current global ordinal.
+- This confirms same-invocation renderer visibility when the conditional branch executes. It does not prove monitor scanout timing or pixel-level correctness.
+
+## Remaining gates
+
+1. Finish the partial reference renderer.
+2. Capture raw native DIB before GDI scaling with matching EXE SHA/ordinal/mode metadata.
+3. Compare against the complete reference output using `face_dib_compare.py`.
+4. Optionally trace present/flip timing if the acceptance criterion includes exact visible-frame latency.
+
+CI run 24 (`52625398343`) still failed before any runner step (`runner_id=0`, `steps=[]`). No GitHub Actions self-test PASS is claimed.
