@@ -618,3 +618,25 @@ The reader wrapper keeps GPR1 validation and GSQ1 validation as distinct calls; 
 2. Trace the appender input packet and relate its packed rectangle coordinates/selectors to the 64-byte descriptor.
 3. Continue the four 48-byte lane records through the packed event-word consumer, then correlate keys and event changes with decoded FaceNN blocks and the 232-entry fingerprint namespace.
 4. Keep native DIB capture as the later pixel-exact acceptance gate. P2b remains open until both native pixel equivalence and one end-to-end Act28-driven HD-expression transition are demonstrated.
+
+
+## P2b descriptor length and second writer — 2026-12-29
+
+The GPR1 wrapper is selected by external resource-dispatch selector **7**. The common dispatcher decrements the selector, and table index 6 resolves to thunk `0x14230A7BD), which tail-jumps to wrapper `0x140033430). Keep this as a numeric dispatch fact; do not assign a semantic animation name.
+
+There is also a second, independent writer of descriptor base `0x1446A53E0`:
+- Initialization registers callback `0x140029790` at global function pointer `0x144A76E20).
+- Pump routines `0x140048640` and `0x140049280` invoke it with pending record `0x144A770A8` when the record's first DWORD is nonzero.
+- The record layout used by the callback is selector `+0x00`, DWORD count `+0x04`, payload `+0x08`. It copies `count*4` bytes to descriptor base, updates count globals `0x1447EC9A8/0x1447EC9A4), and dispatches selector values 1..4.
+- This is not the GPR1 reader: it is a separate pending-record callback path, with multiple queue producers not yet fully mapped.
+
+The cache helper `0x140028A50` reads count at `0x1447EC9A8` and hashes exactly `count*4` bytes from descriptor base. Hash basis is `0x14650FB0739D0383`, byte step is XOR then multiply by `0x100000001B3`, followed by XOR with count and one final multiply. It is an FNV-prime-style custom hash, not standard FNV-1a. The cache uses 0x38-byte entries at `0x1444C1310` and probes up to eight entries.
+
+GPR1 reader source offset `+0xD4` sets the current count; pending-record callback uses its record `+0x04` value. The 64-byte descriptor allocation is therefore distinct from its variable hash prefix. Preserve the count/length explicitly in the port.
+
+### Next repository-side work
+
+1. Trace the pending-record producers that populate `0x144A770A8..+`, map each raw selector 1..4 to its exact writes, and determine whether any selector path feeds portrait-specific state or a broader shared graphics subsystem.
+2. Recover the GPR1 input producer/resource contents at selector 7 and align the 16 descriptor DWORDs with the filter's raw pattern checks.
+3. Continue the descriptor cache-hit/miss path through the graphics consumers and the four 48-byte Act28 lanes; establish the link to FaceNN slots/fingerprints without assigning unproven feature names.
+4. Keep native DIB capture as the later pixel-exact acceptance gate. P2b remains open until native pixel equivalence and one end-to-end Act28-driven HD-expression transition are demonstrated.
