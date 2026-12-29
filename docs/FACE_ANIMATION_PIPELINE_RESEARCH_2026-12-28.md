@@ -921,3 +921,32 @@ After the transformed scratch pixels have been built, the helper transfers the r
 The imported function names were verified against the uploaded PE's GDI32 import table: IAT slots `0x1431A9CA0`, `0x1431A9C80`, and `0x1431A9CB8` respectively. The 36×44 decoded Face raster and 384-pixel scratch pitch are intermediate surfaces; the final presentation rectangle is supplied by the caller and is not established by those dimensions alone.
 
 The VBRBC extractor `inputs/tools/face_transform_table_dump.py` now exports the six control rows into JSON plus `face_mode_rgb_controls.csv` (54 rows). Its 36-byte row / packed RGB self-test passes, and the extractor was rerun against the uploaded executable SHA-256 with 232 records, 15 special handlers and all 54 mode-control values.
+## 2026-12-29 follow-up — shared 13-knot spatial control path
+
+A further shared constant table is traversed by the same mode-dependent per-pixel pass:
+
+- Base VA `0x142F94D40`.
+- Exactly 13 triples, each `<3d>` / 24 bytes.
+- The loop advances by `0x18` and stops at offset `0x148` after 13 iterations.
+- The first two values enter coordinate difference/projection calculations. The third enters per-knot normalization/threshold math. That result participates in selecting/interpolating packed RGB controls from the mode row at `0x142F94CB0`.
+- This table is global to the renderer path, not per-Face ordinal metadata.
+
+| Knot | value_0 | value_1 | value_2 |
+|---:|---:|---:|---:|
+| 0 | 31 | 39 | 13 |
+| 1 | 42 | 49 | 19 |
+| 2 | 51 | 59 | 15 |
+| 3 | 59 | 66 | 11 |
+| 4 | 67 | 70 | 18 |
+| 5 | 75 | 74 | 14 |
+| 6 | 82 | 79 | 18 |
+| 7 | 91 | 85 | 11 |
+| 8 | 99 | 91 | 16 |
+| 9 | 110 | 99 | 13 |
+| 10 | 120 | 112 | 20 |
+| 11 | 133 | 124 | 16 |
+| 12 | 146 | 139 | 19 |
+
+The ordered first two components run from `(31,39)` to `(146,139)`; the third field is 11–20. Their code use is confirmed as part of the per-pixel coordinate/weight calculation, but their exact semantic interpretation is not yet resolved. Keep these names neutral; do not identify them as facial landmarks, radii, widths or mask feather values based only on their numeric shape.
+
+VBRBC's `face_transform_table_dump.py` now exports this table as `path_knots` in JSON and `face_path_knots.csv` (13 rows). The self-test covers the 24-byte `<3d>` entry layout, and the manual forensic workflow exports the CSV.
