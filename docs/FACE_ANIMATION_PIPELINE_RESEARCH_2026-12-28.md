@@ -676,7 +676,7 @@ The cast helper preserves the matched 232-table ordinal after using `floor(ordin
 - Record address: `0x142F90DB0 + 28 * ordinal`.
 - The DWORD at record offset `+0x14` is read at VA `0x14278F6E7`; five preceding DWORDs are floats at offsets `+0x00..+0x10`, and the final DWORD at `+0x18` is also consumed as a float by the later transform path.
 - The integer at `+0x14` has values 0–5 across the 232 records (counts: 0→33, 1→63, 2→41, 3→79, 4→9, 5→7). It is used in a renderer branch selector (including a check equivalent to `mode + 4 == 5`); the semantic name of this mode field is not yet known.
-- The original ordinal also contributes to source-region calculations. The code derives `column = ordinal % 5` and `row = floor((ordinal % 20) / 5)`; source X uses a `resource_width / 10` stride, and Y bounds are calculated from quarter-height row boundaries. These feed subsequent image source/output buffer operations.
+- The original ordinal also derives a base source region from the loaded image dimensions. It computes `column = ordinal % 5` and `row = floor((ordinal % 20) / 5)`. For image width W and height H, base source X is `column * floor(W/10)`, base source Y is `ceil(row*H/4)`, source width is `floor(W/10)`, and source height is `ceil((row+1)*H/4) - ceil(row*H/4)`. The code realizes vertical rounding with `(value + 3) >> 2` for nonnegative dimensions. The selected pixels are then copied/repacked by further buffer operations; this defines the input selection region, not the final displayed output geometry.
 
 For the seven Bastion indices, the current mapping is therefore:
 
@@ -692,7 +692,9 @@ For the seven Bastion indices, the current mapping is therefore:
 
 **Confirmed:** all seven Bastion choices use group asset 00 but retain separate ordinal-indexed metadata and source-region calculations. The 28-byte record also supplies transform parameters to later rendering code.
 
-**Still open:** the complete atlas layout and exact rectangle width are not yet established; the `width/10` X stride does not by itself prove how the entire image is partitioned. The five floats, integer mode, and last float need semantic labels from the downstream renderer or asset inspection. Do not equate the computed grid positions to named expressions or animation frames yet.
+**Base source rectangle now resolved:** for `ink/00.png` (1920×1844), the selection is 192×461 pixels. The five X positions are 0, 192, 384, 576, and 768; the four Y positions are 0, 461, 922, and 1383. This is the rectangle read from the resource before later copy/repack/transform operations, not a fully confirmed final atlas cell or screen-space output.
+
+**Still open:** the semantic names for the five floats, integer mode, and last float need labels from the downstream renderer or asset inspection. Do not equate the computed source grid positions to named expressions or animation frames yet.
 
 
 ## 2026-12-29 follow-up — all twelve ink PNGs share the same 1920×1844 RGB canvas
