@@ -3479,3 +3479,64 @@ After the partial reference module was added to the workflow, push run `52583041
 - no artifacts, and the available log-download endpoint returned BlobNotFound.
 
 A subsequent push run `52583408783` for the high-luminance guard update also concluded failure with the same runner/steps metadata. Thus none of the GitHub-hosted test steps ran in these attempts. The exact platform-side reason is not available in the returned metadata; do not infer a billing, permission, quota or YAML cause from this evidence. Local `py_compile` and reference self-test remain separate, successful checks. CI PASS is still **not** established.
+
+
+## Direct-disassembly correction — ordered knot gate and branch context — 2026-12-29
+
+A fresh register/data-flow trace of the exact pixel loop corrects several interim statements in this report and in the partial model. This section supersedes earlier contradictory notes.
+
+### 13-knot loop entry gate
+
+The native branch at VAs `0x142793D78`–`0x142794110` enters the 13-knot table only when all three conditions hold:
+
+- `scan > 21.0`;
+- `mode != 1`;
+- `cross > 32.0`.
+
+The code constructs the skip flag as NOT(`scan>21 && mode!=1`), ORs it with the `cross<=32` test, and branches around the knot loop when true. The earlier `scan<21` wording was reversed and is incorrect.
+
+The per-pixel default intermediate scalar is `2*scan + 117` (initialized before the 13-entry loop). The loop visits entries in ascending table order, and each accepted knot overwrites that scalar. Therefore the final value is from the **last matching knot**; when none matches, the default survives. The knots are not accumulated or averaged.
+
+### Positive-side knot extension
+
+The one-sided extension is exactly:
+- principal upper edge: `d > 4.1*(1-t)`;
+- `v2 > 13` (strict);
+- `d <= 6.8*(1-t)` (inclusive).
+
+Its intermediate scalar is `165 + 18*(1-t)`. The earlier `13*(1-t)` upper bound is incorrect; 13 is the strict `v2` threshold, while 6.8 is the extension multiplier.
+
+### Mode-0 special geometry/color override
+
+The override is independent of the green-dominant classifier. It is entered only for mode 0, with:
+- `scan > 156`;
+- `40 < cross < 79` (both strict).
+
+It evaluates `g = abs(cross-62) + 1.45*abs(scan-166)`. If `g <= 6.8`, the result is:
+- `g > 5.1`: fixed RGB (54,29,32);
+- else `g < 2.2`: fixed RGB (255,237,158);
+- otherwise mode-row entry 8.
+
+The earlier cross upper bound 85 was a register/branch misattribution; 85 belongs to a different guard. It is **79**, confirmed by the mode-0 branch at VA `0x142793EFB` comparing the canonical cross coordinate against constant VA `0x142F53438`.
+
+### Blue affine-offset branch context
+
+The blue helper's affine colour stage adds the live value in XMM13 to each channel:
+`int(0.41*C7 + channel_offset + XMM13)`, using `CVTTSD2SI` truncation. The affine stage does not clamp the resulting integer to 0..255.
+
+XMM13 is not universally equal to the computed transverse warp:
+- the direct edge entry into the helper retains the initialized value 0.5;
+- the path which has executed the knot-coordinate setup replaces it with the computed warped transverse coordinate.
+
+The helper therefore has two upstream entry contexts. The partial reference function now takes `affine_offset` explicitly rather than assuming it can always reconstruct XMM13 from (scan,cross,mode). The canonical `cross` remains a separate input for the blue branch's spatial selector.
+
+### Reference implementation update
+
+VBRBC `inputs/tools/face_pixel_reference.py` now:
+- uses the corrected `scan>21` knot gate;
+- exposes last-match-wins sequence semantics and the default scalar;
+- uses the 6.8 extension bound;
+- restores the mode-0 patch's verified `40<cross<79` gate and keeps it separate from green dominance;
+- takes the blue affine XMM13 value as an explicit input and models the native truncation without a synthetic byte clamp.
+
+The module remains partial. Its file has been updated and its 58 synthetic assertions are authored, but the latest source has not yet been executed locally from the GitHub copy because the available CI runner has repeatedly failed before allocating a runner. Do not treat authored assertion count as a test pass. There is still no pixel-for-pixel native DIB comparison.
