@@ -4013,3 +4013,17 @@ The corresponding HD cast/ink atlas placements remain separate from FaceNN sourc
 A reproducible tool was added at VBRBC `inputs/tools/face_fingerprint_slot_map.py`; it checks the exact EXE SHA and emits all 232 table-to-source matches as `face_fingerprint_slot_map.json`. Its local syntax/self-test passes. The accompanying GitHub Actions run 23 (ID `52620543270`) failed before runner allocation (`runner_id=0`, empty runner name, `steps=[]`), so no CI artifact was produced in that attempt. The direct full-corpus binary analysis above was completed independently in this session and saved as `inputs/reports/face_named_fallback_source_map_2026-12-30.json`.
 
 These mappings prove pixel-content identity, not semantic expression names. The source slots remain numbered; do not assign blink/lip/emotion labels without further evidence.
+
+
+## 2026-12-30 — Bastion ordinal is part of the Face cache identity
+
+The per-entry Face wrapper samples the dynamic Bastion ordinal at multiple points:
+
+- At `0x14278E846`, it reads `0x1695451F8` before scanning 0x38-byte cache entries. Each candidate entry's DWORD `+0x08` must match this ordinal in addition to the other key/size/flag comparisons.
+- On a cache miss, the wrapper calls `0x14278F210`; sentinel `0xF2C60660` is replaced there using a fresh read of `0x1695451F8`.
+- After successful loading, `0x14278E9AF` reads the global ordinal again and writes it to the selected cache entry `+0x08`.
+- A subsequent read at `0x14278EA08) is folded into the later 64-bit identity mixing sequence at `0x14278EB01..0x14278EB55).
+
+This establishes cache invalidation/rekey by Bastion ordinal: a Face presentation cached for N cannot be treated as the same entry for a different N. It also confirms that the resolver uses the current global value, not just a filename/asset-group key.
+
+The exact update-to-draw frame timing is still open. Static callsite evidence does not yet establish whether Act28's global write at `0x1426C8F22` precedes the next Face-wrapper invocation in the same frame or is observed in the following frame. The actual wrapper samples the ordinal before cache search, again during sentinel substitution, and after load; this is strong state-coupling evidence but not a native frame-order capture.
