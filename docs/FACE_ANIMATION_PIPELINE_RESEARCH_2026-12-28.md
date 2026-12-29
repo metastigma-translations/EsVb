@@ -445,7 +445,7 @@ The code iterates 50 pack records and six payload slots per record. The diagnost
 
 - `cast/%02d.png` is loaded by a helper at RVA `0x0278F210`–`0x027956D1`. It is a separate PNG decoder/override routine, but the Face-pack loader calls it directly at VA `0x14278E989` after creating the decoded-frame DIB. The Face loader passes dimensions plus a metadata/key value carried in its sixth argument; the helper returns a status that controls whether the optional override branch is used.
 - `VB_PORTRAITS`, `VB_ANIME_FACES`, and `VB_FACE28_LOG` are read in a configuration function at RVA `0x027D0120`–`0x027D0D02`; these are flags/configuration, not codec tokens.
-- `VB43_INK` and `ink/%02d.png` occur in a separate optional image-loading path. Its relationship to the original six slots is not yet demonstrated.
+- `VB43_INK` and `ink/%02d.png` are constructed by a helper at VA `0x14273FDC0` that is called from the same numbered cast-image helper. Both `ink/%02d.png` and `cast/%02d.png` use the same computed 00–23 asset number; their relationship to Face slots 0–5 is still not established.
 - The Face loader → numbered cast-PNG override call is confirmed, and both Act28 and that helper are gated by the same `VB_ANIME_FACES` global. A direct call from the Act28 handler into either loader, or a mapping from its blink/lip values to Face slots 0–5, remains unproven. Do not assign blink, lip, or expression labels to slots 0–5 yet.
 
 ### Corpus validation
@@ -534,3 +534,8 @@ The numbered image helper's lookup now resolves as follows:
 **Confirmed:** Face metadata keys feed a shared 24-number namespace for the ink/cast PNG pair. This index is computed from a 232-entry lookup table and is distinct from both the FaceNN pack number and the Face loader's six-slot counter. The ten-key grouping does not, by itself, prove ten chronological animation frames.
 
 The current VBRBC tree contains 12 tracked ink files, `Game/assets/ink/00.png`–`11.png`, and no tracked `cast/*.png` files. This is a useful corpus lead, but the exact runtime asset root and fallback behavior remain to be checked.
+
+
+### Ink PNG sample metadata
+
+The first tracked file `Game/assets/ink/00.png` is 1920×1844, 8-bit RGB (PNG color type 2), non-interlaced, with no alpha channel. This header check applies to `00.png` only; the other 11 tracked ink PNGs have not yet been individually inspected. No visual or compositing role is inferred from this metadata alone.
