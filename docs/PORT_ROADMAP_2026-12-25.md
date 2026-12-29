@@ -136,11 +136,13 @@ Provide high-definition character portraits without reducing them to static one-
 - Missing or invalid HD data falls back to the original portrait without affecting dialogue progression.
 - Character/dialogue mapping remains correct through scene transitions and save/load.
 
-**Current evidence checkpoint (2026-12-28)**
+**Current evidence checkpoint (2026-12-29)**
 
-- The contextual string scan adds a VB43_PACKETS / [Preview43] / atlas lead near VB_PORTRAITS, and a candidate cast/%02d.png path near the [Faces43] original-portrait counter.
-- [Cast27] exposes cast-slot/cel/action/phase/talk/walk/sequence/tick/position fields. [Act28] separately exposes lane/key/glyph/choice plus blink and lip, near the Bastion expression/face labels.
-- Treat these as separate telemetry candidates until PE xrefs show which functions own them. The generic texture decoder rejects animated WebP, but its connection to the portrait loader is not established.
+- The complete 50-pack survey confirms a shared six-slot container: 8 LE16 offsets, a 64-byte palette candidate, six payload blocks, and the common block prefix `05 80 07 00`.
+- Exact block-reuse patterns are now known across all 50 packs. 35 packs have six distinct payloads; other packs repeat two to five payload identities.
+- `Face29.pack` is byte-identical to `Game/Content/Effects/Pack410.lz`, showing that the container bytes are reused outside the portrait-named directory.
+- The 32-word region is still only a palette/CLUT candidate; the six payloads are not yet proven to be animation frames or blink/lip states.
+- PE XREF automation is prepared but not yet run: the private repo's automatic workflow runs failed before hosted-runner allocation, so no decoded code references or function ownership are claimed.
 - The active P0 16:9 priority is unchanged; this remains a separate P2b research track. See [FACE_ANIMATION_PIPELINE_RESEARCH_2026-12-28.md](FACE_ANIMATION_PIPELINE_RESEARCH_2026-12-28.md).
 
 ### P3 — External MP4 cutscenes (bounded vertical slice; no longer blocks P0–P2)
