@@ -3214,7 +3214,7 @@ A further shared constant table is traversed by the same mode-dependent per-pixe
 - Base VA `0x142F94D40`.
 - Exactly 13 triples, each `<3d>` / 24 bytes.
 - The loop advances by `0x18` and stops at offset `0x148` after 13 iterations.
-- The first two values enter coordinate difference/projection calculations. The third enters per-knot normalization/threshold math. That result participates in selecting/interpolating packed RGB controls from the mode row at `0x142F94CB0`.
+- The first two values enter coordinate difference/projection calculations. The third enters per-knot normalization/threshold math. That result participates in selecting/interpolating packed RGB controls from the mode row at `0x142F94CB0`. The register flow shows the outer destination-row coordinate is the scan/progress axis, while the inner pixel-column coordinate is transverse. For knot `(v0,v1,v2)`, the code computes `t=scan/(v2*scale)`; if `0<=t<1`, it interpolates `curve=v0+(v1-v0)*t` and tests the transverse offset `d=pixel_cross-curve`. The main tapered band is `-5.8*(1-t) <= d <= 4.1*(1-t)`, with additional mode/edge clamps. Accepted pixels get a local blend weight which selects/interpolates RGB controls from the mode row. The scale comes from one of two mode-dependent pairs, selected according to `v0<95`: `0.68/1.08` or `1.0/0.63`.
 - This table is global to the renderer path, not per-Face ordinal metadata.
 
 | Knot | value_0 | value_1 | value_2 |
@@ -3236,3 +3236,15 @@ A further shared constant table is traversed by the same mode-dependent per-pixe
 The ordered first two components run from `(31,39)` to `(146,139)`; the third field is 11–20. Their code use is confirmed as part of the per-pixel coordinate/weight calculation, but their exact semantic interpretation is not yet resolved. Keep these names neutral; do not identify them as facial landmarks, radii, widths or mask feather values based only on their numeric shape.
 
 VBRBC's `face_transform_table_dump.py` now exports this table as `path_knots` in JSON and `face_path_knots.csv` (13 rows). The self-test covers the 24-byte `<3d>` entry layout, and the manual forensic workflow exports the CSV.
+
+### 13-knot loop reduced to a tapered contour calculation
+
+The pixel pass now has a structural formula rather than only a table inventory. For each destination pixel, the routine derives a canonical scan coordinate from the outer raster-row loop and a transverse coordinate from the inner pixel-column loop. For knot `(v0,v1,v2)` it:
+
+1. Selects a mode-dependent scan scale using the condition `v0 < 95` (the recovered pairs are `0.68/1.08` and `1.0/0.63`).
+2. Calculates `t = scan / (v2 * scale)` and ignores that knot once `t >= 1`.
+3. Interpolates the transverse center `curve(t)=v0+(v1-v0)*t`.
+4. Computes `d=pixel_cross-curve(t)` and tests the main tapered band `-5.8*(1-t) <= d <= 4.1*(1-t)`.
+5. Applies additional mode/edge clamps; accepted pixels receive a local normalized blend weight and interpolate packed RGB controls from the selected mode row.
+
+Mathematically, the shared table defines a **13-segment piecewise-linear tapered contour/ribbon mask** in canonical raster coordinates. The first two values define the transverse center at the ends of each segment; the third controls the span along the scan axis. This is a structural description, not an artistic label: the EXE does not establish that the contour is an eye, mouth, eyelid, hairline or another named facial feature. Keep that mapping open until compared against actual output bitmaps.
