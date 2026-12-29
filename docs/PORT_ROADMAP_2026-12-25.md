@@ -469,3 +469,8 @@ This is not yet a full image renderer and has not been compared against a native
 
 
 **Additional shared guard recovered (2026-12-29):** after the knot pass, the native helper preserves the original pixel when `L=0.3R+0.6G+0.1B > 241` and `R-B < 19` (both strict). This bypass is implemented as `high_luma_preserve()` in the partial VBRBC reference module and has synthetic boundary checks. It is not a full renderer or native-DIB validation.
+
+
+## CI status update — 2026-12-29
+
+The retry of run [52583041438](https://github.com/metastigma-translations/VBRBC/actions/runs/52583041438) (attempt 2) and the newer push run [52583408783](https://github.com/metastigma-translations/VBRBC/actions/runs/52583408783) both failed before runner allocation: runner_id 0, empty runner name, zero steps, no artifacts; the log endpoint returned no retrievable log. No workflow tests executed. The exact platform-side reason is unknown. The local Python compile and synthetic reference self-test pass, but CI PASS remains open. Do not change working code based solely on these runner-allocation failures.
