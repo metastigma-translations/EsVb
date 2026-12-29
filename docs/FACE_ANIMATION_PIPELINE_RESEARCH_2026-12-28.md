@@ -3620,3 +3620,34 @@ Mode 1 bypasses the previous predicate chain and has its own guard:
 The functions describe the gate only; they do not choose a full image output on their own. Local validation on the synchronized working copy passed `py_compile` and the synthetic self-test with 79 assertions. GitHub Actions run `52587980294` was queued at the last status check, so no CI result is claimed here.
 
 **Still open:** the complete mode-specific coordinate interpolation route before these gates (including the alternate `0x142794790` path), the remainder of the blue-helper output composition, and a native DIB capture/fixture. P2b remains open until a reference renderer matches native output and the Act28 expression transition is verified end-to-end.
+
+
+
+## Native DIB capture point for differential validation — 2026-12-29
+
+The pixel loop's output surface can be identified directly from the store sequence, giving a concrete capture target for a Windows debugger or instrumentation hook.
+
+### Surface layout and write formula
+
+- The DIB pixel base is loaded from the render object field at `[object+0x18]` and saved in the current helper stack frame at `[rsp+0x208]` (setup at VA `0x142793B7B`–`0x142793B8F`).
+- The outer row index is converted into a byte offset as `row_index * 0x600` (VA `0x142793DD5`–`0x142793DE5`).
+- Thus the row pointer is `base + row_index*0x600`.
+- Each pixel is written as a 32-bit DWORD at `row_pointer + 4*column_index` (VA `0x142793E00`–`0x142793E06`).
+- The high alpha byte is forced to `0xFF` immediately before the store.
+- `0x600` bytes is a 384-pixel BGRA32 row pitch. The actual loop column count is held in `ebp`; the outer row count is saved at `[rsp+0x230]`.
+
+The stride is confirmed by the instruction sequence `lea r15,[rcx+2*rcx]` followed by `shl r15,9`, i.e. `row_index*3*512 = row_index*1536 = row_index*0x600`.
+
+### Recommended capture point
+
+Set a breakpoint at the helper's call to `GDI32!SetStretchBltMode(hdc,4)`, VA `0x14279514A` (RVA `0x0279514A`). This call occurs after the nested row/column pixel-writing loops and before the final HALFTONE/StretchBlt transfer. At that breakpoint, in the same helper stack frame, inspect:
+
+- `[rsp+0x208]`: DIB pixel base pointer;
+- `[rsp+0x230]`: row count;
+- `ebp`: column count (loop bound retained from the helper's column dimension).
+
+Dump `row_count * 0x600` bytes from the base pointer. The valid pixel data in each row occupies the first `column_count * 4` bytes; the remainder is row padding if column_count is less than 384. Interpret each DWORD as `0xFFRRGGBB` (little-endian memory byte order BGRA).
+
+**Validation boundary:** this is a statically derived capture recipe, not a captured fixture. A native Windows run/debugger is still required to obtain the bytes. The dump must be associated with the selected fingerprint/ordinal, mode, source bitmap identity, and the dimensions/counts observed at the breakpoint; do not compare unrelated frames or a final HALFTONE-scaled window capture as if it were the internal DIB.
+
+The first differential test should compare the reference implementation's candidate output against the captured DIB at identical row/column coordinates, reporting exact-match count, per-channel absolute error, maximum error, and first differing pixel. Only then should the remaining route composition be ported.
