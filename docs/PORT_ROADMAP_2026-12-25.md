@@ -146,6 +146,10 @@ Provide high-definition character portraits without reducing them to static one-
 - PE XREF automation is prepared but not yet run: the private repo's automatic workflow runs failed before hosted-runner allocation, so no decoded code references or function ownership are claimed.
 - The active P0 16:9 priority is unchanged; this remains a separate P2b research track. See [FACE_ANIMATION_PIPELINE_RESEARCH_2026-12-28.md](FACE_ANIMATION_PIPELINE_RESEARCH_2026-12-28.md).
 
+- The slot-0 sample has high Shannon entropy (7.624223 bits/byte); across all 300 payloads the range is 7.35974–7.69756. Generic compression decoders reject it.
+- Direct FM2 mixed RLE/LZS token interpretation fails at an invalid `0x299F` back-reference after only 68 output bytes; the sample prefix also differs from the documented FM2 `PB 00 00` signature. No frame or image decode has been accepted.
+- The next decisive step remains obtaining decoded code references to the resource loader; Actions attempts on the private repository have not obtained a hosted runner.
+
 ### P3 — External MP4 cutscenes (bounded vertical slice; no longer blocks P0–P2)
 
 **Current diagnosis**
