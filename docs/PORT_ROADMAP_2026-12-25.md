@@ -530,3 +530,7 @@ Direct register-flow tracing resolved two previous ambiguities:
 - Mode 1's initial scan threshold is 76, not 64: scan<76 routes directly to the normal ramp; scan>=76 enters the edge/channel/preserve tests.
 
 The VBRBC partial reference module includes these corrections and 85 authored synthetic assertions. The synchronized local copy passes `py_compile` and `--self-test`. The Actions runner has previously failed before allocation, so CI PASS is not inferred. Native DIB capture remains the next acceptance gate.
+
+
+
+**Latest CI check (2026-12-29):** push run [52589782653](https://github.com/metastigma-translations/VBRBC/actions/runs/52589782653) ended before runner allocation (job 162727984190: runner_id 0, no runner name, zero steps). No tests executed. The local synchronized reference copy passes `py_compile` and 85 synthetic assertions, but CI PASS remains open. Do not treat this environment failure as a code-test failure.
