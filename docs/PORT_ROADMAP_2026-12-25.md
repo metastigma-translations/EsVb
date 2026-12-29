@@ -442,3 +442,8 @@ The nine mode-row DWORDs are not a single nine-stop palette. Current disassembly
 The branch equations and thresholds are now recorded in [the VBRBC pixel-pass report](https://github.com/metastigma-translations/VBRBC/blob/main/inputs/reports/face_knot_pixel_pass_2026-12-29.md) and mirrored in the face-pipeline research. The blue route and the post-interpolation shaping of both secondary routes are still incomplete.
 
 **Next P2b sequence:** fully reduce blue entries 7/8 transform; finish the later shaping after green entries 5/6; enumerate the mode/edge bypass gates; then build a one-fingerprint reference renderer and compare the DIB pixel-for-pixel before porting. Live Act28 synchronization remains a separate acceptance gate.
+
+
+**Further secondary-route reduction (2026-12-29):** the green route's two-stage equation is now partly explicit: entries 5/6 are blended with clamp((L-27)/(37 for mode 1, otherwise 65)), then mixed against constant RGB (29,21,33) using clamp((L-9)/29). The blue route transforms entry 7 by an affine RGB map, uses clamp((L-25)/(60 for mode 1, otherwise 34)), and has a narrow entry-8 assist selected by a spatial scalar; the s >= 1.9 continuation is still open. See the linked VBRBC report for formulas and constants.
+
+**Immediate next action:** finish the blue route's s >= 1.9 continuation and the mode-0 green geometry gate, then encode all three colour routes as a pure reference function with synthetic boundary tests. Only after that, compare the function with native DIB output for an actual fingerprint.
