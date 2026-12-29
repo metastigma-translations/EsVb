@@ -3743,3 +3743,31 @@ The selected lane is a 48-byte record in a thread-local table whose base is reso
 **Implementation consequence:** Act28 has four independently indexed state lanes. They are not the six compressed Face pack slots. The parser's structural signatures and key-validation namespace can now be implemented as separate stages, while the relationship between each lane/event and FaceNN slot 0–5 remains open. Do not assign facial-part names to lanes based only on these selectors.
 
 **Next static analysis:** trace the producer of the four parallel arrays and the consumers of the 48-byte lane record fields. This is the current next operation from the repository EXE; a WinDbg/native-DIB capture is reserved for later pixel-exact validation and is not being assigned to the user as the next step.
+
+
+## 2026-12-29 — Act28 rectangle producer and TLS layout correction
+
+A deeper trace of the Act28 producer and consumer supersedes the earlier description of four parallel scratch arrays.
+
+### Producer and input packet
+
+The record appender is VA `0x1426BA320`, called at `0x1426B73B1` and `0x1426B745E`. `RCX` is the destination object and `R8` is the current command packet. The helper decodes signed 16-bit coordinate pairs from packet DWORDs `+0x04` and `+0x1C`:
+
+`{x1,y1,x2,y2} = {sx16([r8+4]), sy16([r8+4]), sx16([r8+1C]), sy16([r8+1C])}`
+
+The common append path accepts only `x2-x1 == 0x28` or `0x40`, `y2-y1 == 0x30`, and packet flag condition `([r8+0x10] & 0x01800000) == 0x00800000`. It rejects appends once the existing count at object `+0x3CC` exceeds 3. Accepted entries increment that count and are written as four contiguous DWORDs at `object+0x538+index*0x10`. This is a maximum of four 16-byte rectangle-coordinate records. Coordinate units and the higher-level semantic meaning of these rectangles are not yet identified.
+
+### Consumer is an array of structures
+
+At `0x1426C8550`, the consumer computes `rsp+0x1998+item*0x10` and loads the four DWORD fields at `+0,+4,+8,+0xC`. The loop advances by one 16-byte record. Therefore the four offsets `rsp+0x1998/+0x199C/+0x19A0/+0x19A4` are not four independently indexed SoA arrays; they are the four fields of each AoS record. The previous “parallel arrays” wording is corrected. The record counter is object `+0x3CC`, distinct from the adjacent counter at `+0x3C8`.
+
+### TLS layout: descriptors are separate from animation lanes
+
+Two TLS blocks are used by this handler:
+
+- `TEB-slot+0x1131F0) holds two 24-byte descriptor entries. The active record family selects one entry. Matching compares DWORD fields at offsets `+0,+4,+8,+0x10`; `+0x0C` can provide the candidate key and `+0x14` supplies a float for interpolation. This is a small per-family descriptor/match cache.
+- `TEB-slot+0x113220) starts the distinct four-entry state table. Each state record has a 48-byte stride (`lane*0x30`). In the observed handler, offsets `+0,+4,+8,+0xC` carry clock/baseline/counter values used by the update predicates; `+0x10` stores the validated image key; `+0x18` and `+0x20` are current/target double values updated by interpolation; `+0x28` carries a mode-dependent double/qword used in the packed event output. Offset `+0x14` must not be confused with the descriptor float: the interpolation float described above is read from the separate 24-byte descriptor entry.
+
+The per-item packed event remains at `rsp+0x1B24+4*item`. Its bit/byte fields are assembled from a lookup result, a converted value, a mode-dependent contribution and marker bit `0x01000000`; their semantic labels are not established.
+
+**Status:** producer-side rectangle extraction and the record layout are now confirmed. Remaining static work is to trace the upstream construction/lifetime of the command packet and map the two descriptor entries and four lane-state updates to fingerprint/FaceNN transitions without guessing facial-part semantics. P2b remains open pending native pixel comparison and an end-to-end Act28-to-HD-expression transition.
