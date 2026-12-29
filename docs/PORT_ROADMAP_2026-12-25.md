@@ -848,13 +848,13 @@ Do not conflate the independent counters:
 
 ### Frame ordering
 
-The static paths now identify Act28 as `0x1425A78F0 -> 0x1426C43D0` (global Bastion ordinal write at `0x1426C8F22`), and the per-entry route as the larger render path around `0x14274F...` calling `0x142768C40`. Face cache lookup samples the live ordinal at `0x14278E846`, sentinel resolution reads it again in `0x14278F210`, and the successful wrapper path stores/re-mixes it later. These facts establish dynamic selection and cache rekey, but not whether the Act28 write precedes the Face draw in the same presented frame. Keep same-frame/next-frame unresolved until a shared top-level dispatch order or frame trace is proven.
+The call order is now statically closed for the qualifying Act28 branch: it writes the accepted ordinal at `0x1426C8F22`, then calls `0x142741310` at `0x1426C9177` with the same local candidate pointer. That parent preserves `RDX` and calls `0x142768C40` at `0x14274F60A`; downstream named fallback/Face resolution reads the live ordinal. The renderer can therefore observe the update in the same synchronous invocation, subject to CE240 and downstream branch guards. Monitor scanout/present timing remains a runtime question.
 
 ### Native comparison status
 
 The WinDbg capture path is documented at VBRBC `inputs/reports/face_native_dib_capture_guide_2026-12-29.md`; breakpoint RVA `0x0279514A`, raw BGRA32 DIB pitch `0x600). The exporter is not a renderer or pixel-diff test. `face_pixel_reference.py` remains partial and must first be completed across all mode/edge exits and ordered composition. No native raw DIB or pixel-for-pixel pass is currently recorded.
 
-**P2b status:** source-slot map and Bastion cache rekey complete; six-byte list producer identified; source operands/object ownership, parent frame order, complete reference renderer and native DIB comparison remain open. No user EXE re-upload is required: all static findings refer to the committed VBRBC executable corpus.
+**P2b status:** source-slot map, Bastion cache rekey, six-byte producer inputs, Act28 table-object copy, and same-invocation renderer ordering are statically established. Remaining: complete reference renderer, capture native DIB for a known ordinal/mode, run pixel diff, and optionally trace final present/scanout timing. No user EXE re-upload is required.
 
 
 ### Native DIB pixel comparator — 2026-12-30
@@ -862,3 +862,12 @@ The WinDbg capture path is documented at VBRBC `inputs/reports/face_native_dib_c
 VBRBC now contains `inputs/tools/face_dib_compare.py` (tool commit `fb5a198cef6b044a45115950032c8b2da38adeb4`, blob `b6e2e142b47f8b82ae32df6026d42edf84b0f29e`). It compares raw BGRA32 DIB active pixels at row pitch `0x600` with an 8-bit RGB/RGBA PNG and reports exact pixels, per-channel errors, mean absolute error, hashes and mismatch coordinates. The VBRBC workflow includes syntax compilation and a self-test (workflow commit `ec9151d3152b5cb1b9df7c85f391c64fe47cd2b0`).
 
 Run 24 (`52625398343`) was queued at last check; no runner step or CI result is confirmed. The comparator is not the renderer and does not replace the required native capture or complete reference model. P2b remains open.
+
+
+### Superseding static integration closure — 2026-12-30
+
+- The previous `source operands/object ownership/frame order open` status is superseded by the VBRBC correction report commit `8bd0841cbebeb17748261a7c02d40815bec6a308` (report blob `7e825b71dd948106daef4697f79b36bbc966a531`).
+- Exact static chain: `0x1426AD560 -> 0x1426BA320` (two callsites); table-backed object `0x1694A87D0 + slot*0x43520 + 4`; Act28 copies `0xA110` bytes to local `rsp+0x1460`; writes Bastion ordinal to `0x1695451F8`; calls `0x142741310`; that parent passes the same object to `0x142768C40`; conditional Face fallback resolves the sentinel using the current ordinal.
+- `+0x790` rows are `{packet DWORD, geometry-cache WORD 0..6}`; this WORD is not the Bastion ordinal. The object counters `+0x9D0`, `+0x3CC`, and `+0x3C8` remain independent.
+- Static same-invocation order is closed; visible monitor timing and pixel equality are not.
+- Remaining hard gates: finish `face_pixel_reference.py`; capture raw native DIB + matching WinDbg identity/log; compare with the complete reference render. CI run 24 remains infrastructure-failed before steps (`runner_id=0`, `steps=[]`), not a code-level failure and not a PASS.
