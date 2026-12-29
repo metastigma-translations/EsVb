@@ -3933,3 +3933,34 @@ Face cast helper `0x14278F210` checks whether the incoming fingerprint equals se
 All seven keys map to numbered asset group `floor(N/10)=0`; the ordinal is retained for the helper's per-key atlas-region calculations. The per-entry Face wrapper also incorporates the current Bastion ordinal into its cache identity at entry `+0x08), so changing N changes the cached presentation identity.
 
 This is a direct static chain from the Act28 file-driven state into the Face image-content key and then the PNG override lookup. It proves which decoded source slot each ordinal selects. It does not yet prove the exact visual frame order or native pixel-level timing of the transition. No facial-expression names are assigned to ordinals 0..6.
+
+
+## 2026-12-30 — Per-entry named fallback keys join text tags to the Face fingerprint table
+
+A correction of adjacent function boundaries separates the named-key resolver from the geometry helper. Exact string comparisons and fallback constants belong to function `0x1427BB3C0..0x1427BB813`; the adjacent `0x1427BB820..0x1427BD627` is a different geometry/cache helper.
+
+Parent renderer `0x142768C40..0x14276DBD6` calls the named resolver at `0x142769E71` and `0x14276AC80`. It builds a transient adapter at `rsp+0x380` with:
+- `+0x00`: pointer to DWORD key array at `rsp+0x4A0`;
+- `+0x08`: pointer to string-metadata records at `rsp+0x260`;
+- `+0x10`: render-context/object pointer.
+
+The resolver's `EDX) argument is an array index. It first tries `key_array[index]` through Face load helper `0x14278DD70`; on zero key or load failure, it falls back to the corresponding string record at metadata base + `index*0x18`. That record is 0x18 bytes; the low bit of its first byte selects an inline string at `+0x01) or an external string pointer at `+0x10).
+
+Exact text comparisons and the resulting fingerprint DWORDs:
+
+| Text tag | Fallback DWORD | Ordinal in 232-key table | Confirmed source |
+|---|---:|---:|---|
+| `Bastion` | `F2C60660` sentinel | dynamic 0..6 | Face00 slots 0..5 and Face01 slot 0 via Act28 ordinal |
+| `Kamorge` | `86BBC2B2` | 54 | Face09 slot 0 |
+| `Ione` | `E5DBF936` | 119 | source FaceNN slot unresolved |
+| `Reyna` | `A670FCF5` | 74 | source FaceNN slot unresolved |
+| `Devlin` | `7CA55E9A` | 79 | source FaceNN slot unresolved |
+| `Barlow` | `1C7D3C24` | 88 | source FaceNN slot unresolved |
+
+All five fixed DWORDs were checked directly against the 232-entry key table at `0x142F5D040`. Only Kamorge ordinal 54 is in the existing 15-special-handler source-frame table and maps to Face09 slot 0. The remaining ordinals are not special-handler rows; do not infer their FaceNN slots from their numeric ordinal or asset group. A direct RGB555 hash scan of the decoded Face blocks is still required.
+
+Bastion's string fallback deliberately emits sentinel `0xF2C60660`; cast helper `0x14278F210` reads current Act28 global `0x1695451F8` and substitutes the selected table key. Thus the literal Bastion fallback connects the text-tag path to the live Act28 ordinal state.
+
+The per-entry parent separately calls `0x1427BB820` at seven sites with `R9D=0..6), plus at `0x14276BB0F`. This is not the named resolver: that helper processes geometry/cache information. The 6-byte object rows at `+0x790` are also separate from the resolver's transient 0x18-stride string-metadata records. This distinction corrects the earlier address attribution; the string comparisons are at `0x1427BB3C0), not `0x1427BB820`.
+
+The exact name-to-key fallback mapping and Bastion's dynamic key path are established. The four unresolved source mappings and the exact frame ordering of the selected key to visible draw remain open.
