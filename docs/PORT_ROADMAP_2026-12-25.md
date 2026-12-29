@@ -433,3 +433,12 @@ The 13-knot pass has progressed beyond the previous high-level contour descripti
 4. Continue the single-character trace from the selected fingerprint/Bastion state into Act28 choice/blink/lip update timing.
 
 Do not assign facial-part names to the contour or profile groups without bitmap/runtime correlation. Do not mark P2b complete based on a static HD portrait; synchronized animated expression change remains the acceptance gate.
+
+
+## P2b RGB-row routing correction — 2026-12-29
+
+The nine mode-row DWORDs are not a single nine-stop palette. Current disassembly separates them into the main luminance ramp (indices 0–4), a green-dominant first-stage route (5–6), and a blue-dominant route (7–8). The five-control ramp uses scalar `L=0.3R+0.6G+0.1B` with pair transitions at 67, 146 and 209; the lower image portion has explicit channel-dominance dispatch and additional mode/edge gates.
+
+The branch equations and thresholds are now recorded in [the VBRBC pixel-pass report](https://github.com/metastigma-translations/VBRBC/blob/main/inputs/reports/face_knot_pixel_pass_2026-12-29.md) and mirrored in the face-pipeline research. The blue route and the post-interpolation shaping of both secondary routes are still incomplete.
+
+**Next P2b sequence:** fully reduce blue entries 7/8 transform; finish the later shaping after green entries 5/6; enumerate the mode/edge bypass gates; then build a one-fingerprint reference renderer and compare the DIB pixel-for-pixel before porting. Live Act28 synchronization remains a separate acceptance gate.
