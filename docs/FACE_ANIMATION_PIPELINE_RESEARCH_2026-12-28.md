@@ -3728,3 +3728,18 @@ Operator instructions: [VBRBC native DIB capture guide](https://github.com/metas
 ## Capture-kit CI note — 2026-12-29
 
 The workflow was extended to compile and self-test `inputs/tools/face_dib_capture.py`. The push run for the workflow update, [52593243795](https://github.com/metastigma-translations/VBRBC/actions/runs/52593243795), again failed before runner allocation: job 162739904237 reports `runner_id=0`, empty runner name and `steps=[]`. Therefore the exporter CI test did not execute. The equivalent local synthetic capture/export prototype passed `py_compile` and `--self-test`; this remains distinct from GitHub CI PASS and from a real Windows DIB capture.
+
+## 2026-12-29 — Act28 static dispatcher resolves four state lanes
+
+The Act28 handler was disassembled directly from the repository-available executable at VA `0x1426C43D0`, focusing on `0x1426C8550`–`0x1426C8C0C`. No live-process capture was required.
+
+The parser reads four DWORD fields from parallel scratch arrays (`rsp+0x1998`, `+0x199C`, `+0x19A0`, `+0x19A4`) and selects a record family through `[rsp+0x1ADC]`:
+
+- Family `0x140`: `field2-field0 == 0x28`, `field3-field1 == 0x30`, selector in `{0x10,0x14,0x1A,0xB0,0xB2}`. The first three selectors choose lane 0; `0xB0/0xB2` choose lane 1.
+- Family `0x200`: `field2-field0 == 0x40`, `field1 == 0xB2`, and `field0` is `0x0C` or `0x1B4`. These choose lane 2 or lane 3 respectively.
+
+The selected lane is a 48-byte record in a thread-local table whose base is resolved as `TEB-slot + 0x113220`; the active record is `base + lane*0x30`. Per-item portrait key selection prefers the item array at `rsp+0x1B10` and falls back to `rsp+0x1B00` when zero. Helper `0x1426C3410` validates that key against the 232-entry image-fingerprint table at `0x142F5D040`. The handler then updates the lane state and emits the per-item packed event at `rsp+0x1B24 + 4*item`.
+
+**Implementation consequence:** Act28 has four independently indexed state lanes. They are not the six compressed Face pack slots. The parser's structural signatures and key-validation namespace can now be implemented as separate stages, while the relationship between each lane/event and FaceNN slot 0–5 remains open. Do not assign facial-part names to lanes based only on these selectors.
+
+**Next static analysis:** trace the producer of the four parallel arrays and the consumers of the 48-byte lane record fields. This is the current next operation from the repository EXE; a WinDbg/native-DIB capture is reserved for later pixel-exact validation and is not being assigned to the user as the next step.
