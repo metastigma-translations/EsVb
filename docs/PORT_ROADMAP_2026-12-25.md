@@ -494,3 +494,17 @@ These corrections are recorded in the VBRBC pixel-pass report and reflected in `
 
 
 **Green-branch nesting clarified (2026-12-29):** the mode-0 colour patch is inside the green-dominant route, not a standalone pixel class. Entry requires either `G>R+4 && G>B+3`, or (for modes other than 1) `G>R+3 && G>=B-2`. Only then does mode 0 run the `scan>156 && 40<cross<79` local override. VBRBC's reference module now mirrors that nesting. This supersedes the earlier note calling the patch independent of green classification.
+
+
+
+## P2b shared fallback guard recovery — 2026-12-29
+
+The post-knot shared guard block at `0x142794619`–`0x142794785` is now reduced. Modes 0/2/3/4/5 use a chained S/X/L/RGB predicate, a B<23 conditional allow flag, a lower-right B<33 rescue, and a narrow preserve-original island at scan 65–89 / cross 123–133 with an R/G brightness relationship. Mode 1 has a separate path with scan thresholds 64/85/135, cross bounds 26/108 and 39/111, and channel-order/luminance checks. Exact formulas are in the VBRBC report and mirrored in the face research.
+
+The reference module now exposes both guard functions and has 79 synthetic boundary assertions. Its local `py_compile` and self-test pass on the synchronized copy. The newly triggered GitHub Actions run 52587980294 was queued at the last check; CI PASS is not yet established.
+
+**Next P2b actions:**
+1. Resolve the alternate spatial/color route at `0x142794790` and how its table-row interpolation differs from the shared main path.
+2. Finish the blue-helper's remaining output and routing details, including entry-context/XMM13 handling.
+3. Capture the native intermediate/final DIB for one fingerprint on Windows and compare pixel-for-pixel against the reference.
+4. Continue the same fingerprint into Act28 choice/blink/lip updates and demonstrate a synchronized HD expression transition.
