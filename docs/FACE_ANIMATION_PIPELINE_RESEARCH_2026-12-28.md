@@ -3302,3 +3302,54 @@ The detailed instruction-derived formula and constant addresses are recorded in 
 **Supersedes:** the earlier single-condition shorthand in the 13-knot section. The neutral semantic boundary remains unchanged: this is a shared 13-knot contour/coordinate and colour-control pass; no eye/mouth/eyelid label is established.
 
 **Next P2b work:** reverse the remaining mode/edge clamps and the exact mapping from `knot_value` plus `channel_scalar` to selected endpoint indices/weights in the nine-DWORD mode row; then validate a predicted DIB pixel-for-pixel against the native helper. After that, trace a selected Bastion/fingerprint state through Act28 cadence. P2b remains open until a synchronized animated HD portrait transition is demonstrated.
+
+
+## 2026-12-29 follow-up — nine RGB controls are routed by pixel class
+
+The 9-DWORD mode row at `0x142F94CB0` is not one flat nine-stop palette. The disassembly uses its offsets in three distinct routes:
+
+| Row indices | Native route | Confirmed use |
+|---|---|---|
+| 0–4 | Main luminance route | Four adjacent endpoint pairs for a five-control intensity ramp |
+| 5–6 | Green-dominant route | Separate first-stage interpolation between two packed controls |
+| 7–8 | Blue-dominant route | Separate transform route; it uses both controls but includes additional channel/spatial math not yet fully reduced |
+
+The source pixel channels are extracted as `R=(pixel>>16)&255`, `G=(pixel>>8)&255`, `B=pixel&255`. The independent scalar used in these paths is `L=0.3R+0.6G+0.1B`.
+
+### Main 0–4 luminance ramp
+
+When execution reaches the shared ramp sub-branches, the selected pair and normalized parameter are:
+
+| Scalar interval | Endpoint pair | Parameter before clamp |
+|---|---|---|
+| `L < 67` | `row[0] → row[1]` | `(L - 14) * 0.01887` |
+| `67 <= L < 146` | `row[1] → row[2]` | `(L - 67) / 79` |
+| `146 <= L < 209` | `row[2] → row[3]` | `(L - 146) / 63` |
+| `L >= 209` | `row[3] → row[4]` | `(L - 209) / 25` |
+
+Each branch clamps its parameter to `[0,1]`, then blends each RGB byte independently as `A*(1-w)+B*w` with integer conversion. The first interval uses the executable's literal multiplier `0.01887`; do not silently replace it with exact `1/53`.
+
+These endpoint pairs are established by the saved row pointers and the loads at the common interpolation block around VA `0x142794D09`. There are still mode/edge gates which decide whether a pixel reaches a given ramp branch; the table above describes the selected ramp once that branch is entered, not an unconditional per-pixel rule.
+
+### Green/blue routing for the lower image portion
+
+The outer scan coordinate is compared with 127 before channel-dominance dispatch:
+
+- `scan <= 127`: bypass the green/blue dominance classifier and continue to the contour path.
+- `scan > 127`: test the source RGB channel relationships.
+
+The green route (row entries 5 and 6) is entered when either:
+- `G > R + 4` and `G > B + 3`; or
+- `mode != 1`, `G > R + 3`, and `G >= B - 2`.
+
+Its first-stage parameter is `wG = clamp((L - 27) / Dg, 0, 1)`, where `Dg=37` for mode 1 and `Dg=65` for the other modes. The code reads packed DWORDs at row offsets `+0x14` and `+0x18` (entries 5 and 6) and blends their RGB components with this parameter. This is a confirmed first stage; additional colour shaping later in the same branch is not yet fully documented.
+
+If the green route is not selected, the blue route (row entries 7 and 8) is entered when both `B > G + 5` and `B >= R + 3`. Its initial normalized scalar is `wB = clamp((L - 25) / Db, 0, 1)`, with `Db=60` for mode 1 and `Db=34` for other modes. The branch reads entries 7 and 8 and applies additional affine RGB and spatial calculations. Do not reduce this branch to a simple linear interpolation yet; its full output equation remains open.
+
+If neither channel-dominance route is selected in this lower portion, the helper skips the contour path for `scan >= 141`; otherwise it continues through the knot contour and subsequent mode/edge filters.
+
+### Why modes 4 and 5 are sparse
+
+The raw mode-4 row has nonzero values only at indices 1,3,5,7; mode 5 only at 0,2,4,6,8. The branch routing above explains why all nine slots must be retained and why the row cannot be treated as a conventional nine-stop gradient. The opposite parity of the sparse rows is consistent with the separate pair slots being used by branch-specific interpolation. Do not infer named artistic roles from this pattern alone.
+
+**Still open:** the complete output equation for the blue branch (entries 7/8), the later shaping stage after the green 5/6 interpolation, and the remaining per-mode geometry/edge guards. The next verification target remains a deterministic DIB comparison against the native helper for one known fingerprint. P2b remains open.
