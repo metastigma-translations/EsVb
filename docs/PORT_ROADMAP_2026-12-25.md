@@ -367,6 +367,8 @@ For either active tuple `(P0..P4)`, the code forms center `(P0,P1)` and half-ext
 
 Out of 232 records, profile A is enabled for 143, B for 148, both for 140, only A for 3, only B for 8, and neither for 81. These counts span every 28-byte mode, including mode 0, so the mode field alone does not describe the complete portrait transform. Do not assign named facial-part semantics to the two profiles yet.
 
+**Geometric clue (hypothesis, not a decoded label):** among the 140 ordinals where both profiles are active, profile A has median canonical center `(40.78,69.31)` and profile B `(91.41,67.62)`. Their median horizontal separation is `47.81` and vertical offset `-1.69` in 144×173 coordinates. This resembles a bilateral pair of same-height facial-feature regions, plausibly left/right eye or eyelid zones. The disassembly does not name these features and no final bitmap overlay has confirmed the interpretation; treat this as a testable hypothesis only.
+
 ### Ordinal-specific setup dispatch
 
 At VA `0x142790F60`, two switch tables provide extra per-image setup:
