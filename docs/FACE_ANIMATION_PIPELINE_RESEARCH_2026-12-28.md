@@ -539,3 +539,20 @@ The current VBRBC tree contains 12 tracked ink files, `Game/assets/ink/00.png`�
 ### Ink PNG sample metadata
 
 The first tracked file `Game/assets/ink/00.png` is 1920×1844, 8-bit RGB (PNG color type 2), non-interlaced, with no alpha channel. This header check applies to `00.png` only; the other 11 tracked ink PNGs have not yet been individually inspected. No visual or compositing role is inferred from this metadata alone.
+
+
+## 2026-12-29 follow-up — cast/ink lookup keys are image-content fingerprints
+
+The 232-entry table at VA `0x142F5D040` is a table of 32-bit image fingerprints, not an arbitrary sequence of metadata IDs. The EXE helper at VA `0x1426F90D0` computes a 32-bit FNV-1a fingerprint with seed `0x811C9DC5`, multiplier `0x01000193`, over the 36×44 visible image region (source rows 2–45 and columns 2–37). It masks each little-endian RGB555 pixel word with `0x7FFF` before hashing. This is the same construction used by the Face renderer/cache.
+
+The per-entry fingerprints are prepared by the function at VA `0x1426BA320`:
+1. It calls `0x1426F90D0` and stores the returned image fingerprint at indexed field `+0x6A0`.
+2. It compares descriptor byte `[r8+0x08]` against `[r8+0x10]`, storing the comparison result in indexed field `+0x6F8`.
+3. If the bytes differ in the tested direction, it calls the fingerprint helper again in mode `1` and stores that result at `+0x6B0`; otherwise it copies `+0x6A0` to `+0x6B0`.
+4. The Face draw/loader wrapper at VA `0x1427808D0` passes `+0x6B0` to the Face loader first; if that returns false, it retries with `+0x6A0`.
+
+Consequently, `+0x6A0` and `+0x6B0` are primary/alternate image-content fingerprint keys, distinct from the FaceNN pack ID and its six-slot loop counter. The alternate key is computed only when the two descriptor bytes satisfy the comparison; the semantic names of those fields and the meaning of helper mode 1 remain unverified.
+
+The numbered-image helper maps a matching fingerprint's ordinal in the 232-entry table to `floor(ordinal/10)`, yielding IDs `00`–`23`. Those same IDs are used for both `cast/%02d.png` and `ink/%02d.png`. This completes the code-level bridge from a decoded image's visual fingerprint to the optional numbered PNG assets.
+
+**Validation boundary:** the hash-generation code and primary/alternate-key selection are confirmed. A value-by-value comparison of all 232 embedded hashes against all 300 decoded FaceNN slots has not been completed, so do not claim every table entry has been matched to a particular pack/slot.
