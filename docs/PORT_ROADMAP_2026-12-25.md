@@ -301,3 +301,6 @@ None of the five U+1 keys matches the 232-entry table or the special no-match ke
 This confirms a file-driven Workshop/diagnostic hook with an unresolved external consumer; it does not explain the Face47–Face49 fingerprint misses or prove that Bastion values map to Face slots 0–5. Keep this hook separate from the decoded Face format and Act28 blink table until a runtime trace or external Workshop component demonstrates a consumer.
 
 **P2b next blocker:** inspect the special asset-23 fallback and its missing-key case, trace the producer of the Face descriptors for Face47–Face49, and map actual slot-state transitions. The Bastion file protocol is documented but is not itself the implementation route.
+
+
+**P2b path configuration clarified (2026-12-29):** `VB43_INK` is not a boolean. Path builder VA `0x14273FDC0` creates `ink/%02d.png`, queries the runtime configuration accessor with UTF-16 key `VB43_INK` (VA `0x142F60C06`), and, when the returned string is nonempty, inserts that string at position 0 via helper VA `0x142861F10`. Therefore it supplies a text prefix to the ink resource path. The exact source/provider of that setting remains unknown. `cast/%02d.png` is a separate literal fallback template and is not shown to consume the same prefix.
