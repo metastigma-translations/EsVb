@@ -871,3 +871,14 @@ Run 24 (`52625398343`) was queued at last check; no runner step or CI result is 
 - `+0x790` rows are `{packet DWORD, geometry-cache WORD 0..6}`; this WORD is not the Bastion ordinal. The object counters `+0x9D0`, `+0x3CC`, and `+0x3C8` remain independent.
 - Static same-invocation order is closed; visible monitor timing and pixel equality are not.
 - Remaining hard gates: finish `face_pixel_reference.py`; capture raw native DIB + matching WinDbg identity/log; compare with the complete reference render. CI run 24 remains infrastructure-failed before steps (`runner_id=0`, `steps=[]`), not a code-level failure and not a PASS.
+
+
+### Unified per-pixel reference candidate — 2026-12-30
+
+VBRBC `inputs/tools/face_pixel_reference.py` now embeds the exact 13-knot table (`0x142F94D40`) and all six 9-DWORD RGB control rows (`0x142F94CB0)), then composes the recovered per-pixel routes in `reference_pixel(rgb, mode, scan, cross)`.
+
+The model covers green/blue route processing, mode-0 green patch, preserve exits, high-luma bypass, exact knot gate/default K, mode-specific shared guards and the two five-control ramps. Shared output uses `lerp(ramp(L), ramp(K), alpha)`, where `L=0.3R+0.6G+0.1B`, `K) is the last accepted knot scalar or `2*scan+117`, and `alpha=clamp(.2*(cross-32))*clamp(.22*(21-scan))).
+
+The exact knot gate is `scan<21 && mode!=1 && cross>32`; positive extension is bounded by `6.8*q` and separately requires `v2>13`. Earlier contradictory intermediate formulas are withdrawn.
+
+**Status:** this is now a unified per-pixel candidate, not a fully integrated asset renderer. Upstream per-key spatial/profile sampling still needs to feed the source RGB stream, and native DIB pixel comparison remains outstanding. The independent 21-case local gate fixture passed; no GitHub Actions PASS is claimed because recent jobs failed before runner allocation.
