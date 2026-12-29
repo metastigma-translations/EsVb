@@ -3793,3 +3793,17 @@ Current confirmed route:
 `GPR1 input -> 0x140033430 / 0x140032A20 wrapper -> 0x1400338E0 reader (+0x90..+0xCC -> 64-byte descriptor) -> 0x1426AD560 filter -> 0x1426BA320 appender -> 0x1426C43D0 four-lane handler`.
 
 The exact schema of the 16 DWORDs, the relation between these signatures and the four 48-byte lane states, and the mapping from lanes to FaceNN slots remain open. P2b remains open pending native pixel comparison and one end-to-end Act28-driven HD-expression transition.
+
+
+## 2026-12-29 — Descriptor dispatch selector, alternate writer, and hash length
+
+The resource dispatch path confirms that GPR1 wrapper `0x140033430` is reached through external selector **7**: dispatcher `0x14230A6A0` decrements the selector, index 6 in table `0x142E577A0` resolves to thunk `0x14230A7BD`, and that thunk rearranges arguments before tail-jumping to the wrapper. This numeric selector is not a semantic animation label.
+
+The same descriptor base `0x1446A53E0` has a second producer path, separate from GPR1:
+- Initialization at `0x14002974C` registers callback `0x140029790` through `0x1400472C0`, which stores the callback pointer at `0x144A76E20`.
+- Queue/pump routines `0x140048640` and `0x140049280` call this pointer with pending record `0x144A770A8` when its first DWORD is nonzero; the pending marker is then cleared.
+- Callback `0x140029790` reads selector at record `+0x00`, count at `+0x04), and payload at `+0x08). It copies `count*4` bytes into `0x1446A53E0`, stores count at `0x1447EC9A8) and `0x1447EC9A4), then dispatches selector values 1..4 through a four-entry jump table. Multiple functions write the pending record; the complete producer schema is still under investigation.
+
+The content-key helper `0x140028A50` uses `0x1447EC9A8` as a DWORD count and hashes exactly `count*4` bytes beginning at `0x1446A53E0`. Its bytewise 64-bit algorithm starts with `0x14650FB0739D0383`; each byte is XORed into the state and followed by multiplication by `0x100000001B3), then the count is XORed and the state multiplied once more. This is an FNV-prime-style custom hash with a non-standard basis, not standard FNV-1a. It probes the cache at `0x1444C1310), stride `0x38), for up to eight slots; count at entry `+0x18) and hash at `+0x20) are part of the match, alongside identity/age/active-state conditions.
+
+The GPR1 reader separately sets count from source offset `+0xD4` into `0x1447EC9A8), while storing preceding source DWORD `+0xD0` at `0x1447EC9A4`. Therefore 64 bytes is the descriptor storage extent, not a guarantee that every hash covers all 64 bytes. Model the prefix length explicitly and keep the GPR1 and pending-callback producers separate. The maximum safe count and full semantics of the count field remain open.
