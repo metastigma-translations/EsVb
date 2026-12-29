@@ -586,3 +586,20 @@ The caller at VA 0x1426BA320 calculates the primary fingerprint with mode 0. If 
 **Confirmed:** mode 1 increments the starting U coordinate by exactly one 8bpp texel in the same texture/CLUT sampling path. It does not choose another VRAM plane, a second interleaved byte lane, or a separately established animation frame.
 
 **Still open:** the exact semantic names of the descriptor fields and why the caller uses the U+1 sample when the first U coordinate exceeds the second. Treat this as a coordinate/sample variant until the descriptor producer and runtime presentation establish more. Do not label mode 0/1 as blink, lip, expression, or animation frames.
+
+
+## 2026-12-29 follow-up — ink-first, cast-fallback override order
+
+A focused disassembly of the Face loader's cache setup at VA 0x14278F5E1 shows that the numbered ink and cast paths are not proven to be two composited layers:
+
+1. The helper first builds ink/%02d.png with the shared group number and calls resource resolver VA 0x1427959E0.
+2. It stores that resource object in the per-group cache at VA 0x16957DEA0.
+3. It tests the cached object's qword at +0x08 (VA 0x14278F607).
+4. If +0x08 is nonzero, the code skips construction/loading of cast/%02d.png.
+5. If +0x08 is zero, it formats cast/%02d.png at VA 0x142F90D92 and submits it to the same resolver.
+
+Thus the observed order is ink-first, cast-fallback. The exact semantic type of the cached object's +0x08 field is not named yet; the branch condition itself is confirmed. There is no evidence that these two files are simultaneously alpha-composited as separate layers.
+
+Resource resolver VA 0x1427959E0 also enumerates ink/%02d.png candidates for indices 00–11 (loop counter ebx=0..11). This is a 12-entry scan in that resolver, not proof that the full shared cast/ink asset namespace ends at 11; the direct image-key helper still computes groups 00–23.
+
+VB43_INK is consulted by the ink path builder at VA 0x14273FDC0. Whether the option is a path root, enable switch, or resolver hint remains unresolved.
