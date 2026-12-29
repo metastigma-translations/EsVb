@@ -565,6 +565,6 @@ The numbered-image helper maps a matching fingerprint's ordinal in the 232-entry
   - 64742C08: Face49 slots 0, 2, 3, 4.
   - 3FF1429A: Face49 slots 1 and 5.
 - All slots in Face00–Face46 match. Face47 has four matches and two misses; Face48 and Face49 have no matches.
-- The loader's explicit missing-key ordinal 236 maps to asset number 23. These five unmatched fingerprints therefore use the number-23 fallback route for the optional cast/ink pair when overrides are enabled.
+- The loader accepts missing-key ordinal 236 only for the specific incoming fingerprint `3FF1429A`, which maps to asset number 23. The other four unmatched fingerprints (`EB39D16C`, `780CB83D`, `9CC05FBD`, `64742C08`) take the helper's false-return path when passed as the lookup key. The wrapper then retries the alternate/primary fingerprint field (`+0x6A0` / `+0x6B0`); whether that second key matches depends on the descriptor and has not yet been exhaustively computed for these 14 slot occurrences.
 
 This confirms the fingerprint lookup against the complete Face corpus. It does not assign semantic roles to the final three packs or prove whether the PNG path is replacement artwork or a complementary layer.
