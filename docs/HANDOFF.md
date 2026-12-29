@@ -11863,11 +11863,11 @@ A direct indexed byte check confirms command start `0x22D` / absolute decoded pa
 - The per-entry object remains a separate pointer from the Act28 local/global working objects. They share CE240's validation contract, but this alone is not pointer identity or proof of a copied object.
 - The six-byte row list at `+0x790` has its own count at `+0x9D0`; `+0x3CC` indexes Face key/rectangle entries; `+0x3C8` is an independent CE240 gate. Do not mix these counters.
 - VBRBC report update: commit `423ce408a92c0dc1a346f0a64492b69e6c0fd1dd`, blob `d0e025b90462c923cb8f486fee770f6136a3e734`. EsVb roadmap update: commit `0f63f073386a23e14af4987aea6b690b714a49ec`, blob `b20629088466de838535b4c91735328783dd5193`. Both files were fetched again; the returned blob SHAs match.
-- Current P2b blockers: source-operand trace for the six-byte writer and object ownership/copy join; top-level order of Act28 update vs per-entry Face draw; completion of the partial pixel reference model; native DIB capture and exact diff.
+- Static P2b joins now closed in VBRBC commit `8bd0841cbebeb17748261a7c02d40815bec6a308`: writer callers/inputs, `+0x790` record schema, shared table layout, `0xA110` Act28 copy and same-invocation render call. Remaining blockers are full reference renderer, native DIB capture/pixel diff, and final present/scanout timing if needed.
 - The native capture is a live Windows/WinDbg operation at RVA `0x0279514A`; no raw DIB/log is present in Git. Do not report the pixel diff as run.
 - GitHub Actions run 23 attempt 2 was retried and again failed before runner assignment (`runner_id=0`, `steps=[]`). This is not a code-level failure and not a CI pass.
 
-**Next action:** continue the static object-producer/ownership trace from the committed executable corpus; in parallel, retain the native DIB capture as the runtime-only gate. No EXE re-upload is required.
+**Next action:** complete the missing reference-render equations/ordered pass composition. Then capture the real DIB at RVA `0x0279514A` on the exact binary and run the already-added comparator. No EXE re-upload is required.
 
 
 ## Native DIB comparator and CI retry — 2026-12-30
@@ -11877,6 +11877,14 @@ A direct indexed byte check confirms command start `0x22D` / absolute decoded pa
 - VBRBC report update: commit `82d257222733fba872e173eec4e4c7711ed7b2fa`, blob `a88fd1eb946408e1da882f94546c8465417b2929`. EsVb roadmap update: commit `f0a7f57c9bb035a29e5e54f5d0a793c3dfd1807b`, blob `138a43f22bf38aa6869b1443ae4b3d2cae0e4eb3`.
 - Workflow run 24 (`52625398343`) did not execute a step: job ended in failure with an empty step list and no runner logs. This is not a code-level failure and is not a self-test PASS.
 - Comparator contract: raw native BGRA32, pitch `0x600`, compare active pixels with a same-size, non-interlaced 8-bit RGB/RGBA PNG; no resampling. It emits per-channel metrics and mismatch coordinates. It does not generate the reference render.
-- Remaining hard gates are unchanged: complete reference renderer; prove the Act28/per-entry object ownership and frame order; obtain a native DIB capture plus identity metadata; run the diff against the completed reference output.
+- Remaining hard gates: complete reference renderer; capture native DIB plus identity metadata; run pixel diff against the complete reference output; optionally correlate final present/scanout timing. Act28/per-entry ownership and same-invocation ordering are statically closed.
 
-**Next action:** resume static tracing from the producer's input operands and object transfer. Do not retry more empty-runner Actions attempts as a substitute for analysis.
+**Next action:** finish the reference renderer and then perform the native DIB capture/diff. The empty-runner Actions failures are infrastructure issues; do not treat them as code test results.
+
+
+## Superseding Act28/Face static trace — 2026-12-30
+
+- VBRBC correction report commit `8bd0841cbebeb17748261a7c02d40815bec6a308`, blob `7e825b71dd948106daef4697f79b36bbc966a531`, records the complete table-object transfer and same-invocation render order.
+- The 6-byte row writer is directly called by `0x1426AD560` at `0x1426B73B1` and `0x1426B745E`; it writes packet DWORD + selector WORD. The selector is a geometry-cache key `0..6` stored in nodes at `+0x20`, with render scale `+0x24` and coordinate `+0x28`; do not equate it to Bastion ordinal.
+- Act28 copies the selected table-backed object (`0x1694A87D0 + slot*0x43520 + 4`) into `rsp+0x1460` with `memcpy(...,0xA110)` at `0x1426C7E47`. It updates `0x1695451F8` before calling `0x142741310` at `0x1426C9177`; that render parent preserves the same pointer and calls `0x142768C40` at `0x14274F60A`.
+- Static same-invocation update-to-render visibility is established when the conditional path executes. Monitor scanout/present timing and native pixel equality remain unmeasured.
