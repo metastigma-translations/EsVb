@@ -3562,3 +3562,61 @@ The green route condition is:
 - `(mode != 1 && G > R+3 && G >= B-2)`.
 
 Only after this dispatch does the helper load row entries 5/6 and, for mode 0, test `scan>156 && 40<cross<79` and the local metric. The reference model now calls `mode0_green_patch()` from `green_route()`; it no longer exposes this as an independent top-level route.
+
+
+
+## Post-knot shared colour gates — direct branch reconstruction — 2026-12-29
+
+The previously open block at VAs `0x142794619`–`0x142794785` is now reduced to explicit predicates. These execute after the separate green/blue dominance routes and after the high-luminance original-pixel check at `0x1427945F0`. They are not facial-part masks.
+
+Let `S=scan`, `X=cross`, and source channels `R,G,B`, with `L=0.3R+0.6G+0.1B`.
+
+### Modes 0, 2, 3, 4 and 5
+
+The initial allow flag is true. The code short-circuits around its conditional B<23 reset when any of these is true:
+
+- `S < 56`;
+- `X < 25 && S < 87`;
+- `S < 76 && (L < 95 || (B < 37 && G-B >= 19) || (S < 67 && X > 118))`.
+
+If no short-circuit applies, then for `S < 94 && X > 125` the allow flag becomes `B < 23`; otherwise it remains true.
+
+A lower-right rescue ORs the allow flag back to true when all conditions hold:
+- `S < 138`;
+- `X > 110`;
+- `X + 0.22*S > 156`;
+- `S < 93`;
+- `B < 33`.
+
+There is a separate preserve-original island, evaluated before the final allow test:
+- `65 < S < 89`;
+- `123 < X < 133`;
+- original 24-bit RGB DWORD `>= 0x00470000` (equivalent to R>=71 for a 24-bit RGB word);
+- `0.75*R > G`.
+
+If this island matches, the source pixel is copied. Otherwise, a false allow flag copies the source; a true flag continues to the shared RGB-control transform.
+
+### Mode 1
+
+Mode 1 bypasses the previous predicate chain and has its own guard:
+
+1. If `S < 64`, continue to the main luminance-control path.
+2. Else, if `S < 85` and either `X < 26` or `X > 108`, continue to the main path.
+3. Else, if `S < 85`, `G-B >= 18` and `R-G < (G-B)+12`, continue to the main path.
+4. Otherwise, preserve the original pixel when any of these is true:
+   - `S >= 135`;
+   - `39 <= X <= 111` (inclusive);
+   - `R <= G`;
+   - `G <= B`;
+   - `L >= 105`.
+5. Only pixels that survive all five late preserve tests continue to the main luminance-control path.
+
+### Reference coverage
+
+`inputs/tools/face_pixel_reference.py` now exposes:
+- `shared_color_branch_passes()` for modes 0/2/3/4/5;
+- `mode1_color_branch_passes()` for the separate mode-1 path.
+
+The functions describe the gate only; they do not choose a full image output on their own. Local validation on the synchronized working copy passed `py_compile` and the synthetic self-test with 79 assertions. GitHub Actions run `52587980294` was queued at the last status check, so no CI result is claimed here.
+
+**Still open:** the complete mode-specific coordinate interpolation route before these gates (including the alternate `0x142794790` path), the remainder of the blue-helper output composition, and a native DIB capture/fixture. P2b remains open until a reference renderer matches native output and the Act28 expression transition is verified end-to-end.
