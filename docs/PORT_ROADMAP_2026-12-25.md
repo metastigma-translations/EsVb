@@ -312,3 +312,10 @@ The first seven table entries have exact FNV-1a matches to decoded source images
 
 
 **P2b VB43_INK callback status (2026-12-29):** the indirect callback slot at VA `0x1432CF450` points in the uploaded EXE to stub `0x142842380` (`xor eax,eax; ret`), which always returns null. A full-disassembly scan found 21 indirect calls through the slot and no in-image store replacing it. The path-prefix insertion code exists but is inactive by default in this binary; an external runtime hook/patch would be required to supply a nonempty prefix. There is no evidence that the EXE reads `VB43_INK` directly from an environment variable or normal config file.
+
+
+**P2b per-key region metadata recovered (2026-12-29):** after the cast helper derives the shared resource group `floor(ordinal/10)`, it retains the original 232-table ordinal and indexes a separate 28-byte record at VA `0x142F90DB0 + 28*ordinal`. The record includes five floats, a DWORD mode field at `+0x14` (values 0–5 across the table), and a final float at `+0x18`. The mode field gates a renderer branch; semantic names remain unknown. The ordinal is also used to derive source-region coordinates: `column = ordinal % 5`, `row = floor((ordinal % 20)/5)`; source X uses a `resource_width/10` stride and Y bounds use quarter-height row boundaries.
+
+For Bastion N0–6, group is 00, with derived (column,row) values (0,0), (1,0), (2,0), (3,0), (4,0), (0,1), (1,1); the +0x14 mode values are 1,3,2,3,4,2,1. This proves that the image group lookup does not erase the selected portrait identity: the ordinal carries per-key transform/region metadata into rendering. It does **not** yet prove that the resulting positions correspond to named expressions or a chronological animation strip.
+
+**Next P2b action:** establish the exact source rectangle and role of the 28-byte record by following the image-to-output buffer routine and checking the expected asset dimensions. Then compare one Bastion value change across the generated source region and the Act28 choice/blink/lip event data. Keep the existing Original/HD requirement; do not implement a static replacement as completion.
