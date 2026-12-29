@@ -552,3 +552,25 @@ Do not use a final window screenshot instead of the internal DIB. No native fixt
 
 
 **Capture exporter CI:** the workflow now includes `face_dib_capture.py --self-test`, but run [52593243795](https://github.com/metastigma-translations/VBRBC/actions/runs/52593243795) failed before runner allocation (runner_id 0, no steps). The local synthetic exporter prototype passed compile/self-test; neither GitHub CI PASS nor a real Windows DIB capture is established.
+
+## P2b direction update — continue repository-side Act28 reconstruction — 2026-12-29
+
+The previous "Next concrete action: run native DIB capture on Windows" is superseded as the immediate next step. It describes a possible later acceptance test, not a task to hand back to the user while the repository contains the EXE and complete resource corpus.
+
+### Newly confirmed from static disassembly
+
+- Act28 parses two structural record families, `0x140` and `0x200`, with strict field-difference and selector checks.
+- Those checks route accepted records into four 48-byte state lanes (lane IDs 0–3) in a thread-local table at `TEB-slot + 0x113220`.
+- Family `0x140` selectors `0x10/0x14/0x1A` route to lane 0; `0xB0/0xB2` route to lane 1.
+- Family `0x200` with selector field `0x0C` routes to lane 2; selector `0x1B4` routes to lane 3.
+- Each event item selects a nonzero candidate fingerprint from its `+0x1B10` array, falling back to `+0x1B00`, then validates it against the same 232-entry fingerprint table used by the Face/cast/ink image path.
+- These four Act28 lanes are **not** Face pack slots 0–5. The lane-to-Face-slot mapping and temporal meaning remain open.
+
+### Current next actions — repository-side, no user operation
+
+1. Trace the producer of the four parallel Act28 record arrays and identify where their fields originate.
+2. Trace the consumers of the 48-byte lane record (`+0x00..+0x2C`) and map how blink/lip scalars update between frames.
+3. Join the resulting image keys to the already decoded 300 Face slot fingerprints and 232-entry cast/ink key table. Preserve explicit unknowns rather than guessing slot semantics.
+4. Keep a native DIB fixture as the later pixel-exact acceptance gate. Do not request a new EXE upload or make a Windows debugger session the next step.
+
+P2b remains open: the four-lane event parser is now better constrained, but a complete reference-renderer/native-DIB comparison and a verified Act28-to-HD-expression transition are still not established.
