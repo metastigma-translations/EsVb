@@ -518,3 +518,15 @@ The native helper's intermediate 32-bit surface now has an exact static capture 
 For a native fixture, break at VA `0x14279514A` immediately before `GDI32!SetStretchBltMode(hdc,4)`, then dump `row_count*0x600` bytes from `[rsp+0x208]`. Valid pixel bytes per row are `column_count*4`; little-endian DWORD output is BGRA bytes. This breakpoint is after the pixel loops and before final HALFTONE/StretchBlt scaling.
 
 This is a recipe, not an actual fixture: the present Linux analysis session cannot execute the Windows GDI helper. The next comparison must pair the dump with its exact fingerprint/ordinal/mode/source identity and compare the unscaled DIB pixel-for-pixel against the reference model.
+
+
+
+## P2b alternate ramp and output conversion correction — 2026-12-29
+
+Direct register-flow tracing resolved two previous ambiguities:
+
+- The alternate branch at `0x142794790` is selected by `G<B`, or `scan<16 && L<40`, or the literal SIMD mask product. Its second factor is `clamp(0.22*(0.29*scan-scan),0,1)`, which is always zero for normal nonnegative raster scan coordinates. This route uses the same five-control row0..4 luminance ramp, not a separate palette.
+- XMM13 is temporarily set to the warped cross coordinate for the 13-knot calculation, but is unconditionally reset to 0.5 at VA `0x14279457B` before the final color paths. Every final output RGB blend, including blue's entry-7 affine stage, therefore uses +0.5 before `CVTTSD2SI`. The reference's previous variable output-offset parameter has been removed.
+- Mode 1's initial scan threshold is 76, not 64: scan<76 routes directly to the normal ramp; scan>=76 enters the edge/channel/preserve tests.
+
+The VBRBC partial reference module includes these corrections and 85 authored synthetic assertions. The synchronized local copy passes `py_compile` and `--self-test`. The Actions runner has previously failed before allocation, so CI PASS is not inferred. Native DIB capture remains the next acceptance gate.
