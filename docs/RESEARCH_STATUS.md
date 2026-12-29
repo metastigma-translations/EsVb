@@ -7590,3 +7590,15 @@ Build a standalone Windows x64 diagnostic executable against the exact SDL 3.4.1
 ## Next concrete step
 
 Continue static tracing of the `+0x790` producer's source values and object transfer to per-entry rendering. Preserve the native DIB capture as a separate runtime acceptance test. Do not mark P2b complete until both frame-order and pixel-diff gates pass.
+
+
+---
+
+# Active technical checkpoint — 2026-12-30 (native DIB diff harness)
+
+- VBRBC now has `inputs/tools/face_dib_compare.py`: commit `fb5a198cef6b044a45115950032c8b2da38adeb4`, verified blob `b6e2e142b47f8b82ae32df6026d42edf84b0f29e`.
+- It compares raw BGRA32 DIB active pixels (row pitch `0x600`) with a same-size non-interlaced 8-bit RGB/RGBA PNG. It does not rescale or synthesize output. Metrics include exact pixels, per-channel error, MAE, hashes and largest mismatch coordinates.
+- Workflow test wired in: commit `ec9151d3152b5cb1b9df7c85f391c64fe47cd2b0`, blob `2c674b6754b0b152768d46e17b9452d7f7f2b758`.
+- Run 24 (`52625398343`) ended with failure before step execution; the job reports no steps/runner logs. Do not claim CI success or a code failure from this run.
+- VBRBC report / EsVb roadmap record the tool and status. VBRBC report commit `82d257222733fba872e173eec4e4c7711ed7b2fa`; EsVb roadmap commit `f0a7f57c9bb035a29e5e54f5d0a793c3dfd1807b`.
+- This closes the diff utility only. P2b remains open until the reference model is complete and a real native DIB is captured and compared; frame order and object ownership remain static-analysis blockers.
