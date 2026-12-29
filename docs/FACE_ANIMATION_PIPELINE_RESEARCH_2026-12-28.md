@@ -3248,3 +3248,57 @@ The pixel pass now has a structural formula rather than only a table inventory. 
 5. Applies additional mode/edge clamps; accepted pixels receive a local normalized blend weight and interpolate packed RGB controls from the selected mode row.
 
 Mathematically, the shared table defines a **13-segment piecewise-linear tapered contour/ribbon mask** in canonical raster coordinates. The first two values define the transverse center at the ends of each segment; the third controls the span along the scan axis. This is a structural description, not an artistic label: the EXE does not establish that the contour is an eye, mouth, eyelid, hairline or another named facial feature. Keep that mapping open until compared against actual output bitmaps.
+
+## 2026-12-29 follow-up — exact shared 13-knot pixel gates
+
+A second-pass disassembly of the verified EXE refines the earlier shorthand above. The previous description that the knot scale is chosen from two pairs by a single `v0 < 95` condition was incomplete. The exact dispatch is mode-dependent:
+
+| 28-byte record mode | Knot scale |
+|---:|---|
+| 0 | 0.63 when `v0 < 70`, otherwise 1.0 |
+| 1, 2, 4, 5 | 1.0 |
+| 3 | 1.08 when `v0 < 95`, otherwise 0.68 |
+
+The canonical raster coordinates are centered:
+- `scan = (row_index + 0.5) * 173 / row_count`
+- `cross = (column_index + 0.5) * 144 / column_count`
+
+Before applying the knot contour, the transverse coordinate is warped:
+```text
+x_scale = 1.16 - 0.0115 * scan
+cross_warped = (cross - 75) * x_scale + 75 + (18 - scan) * kappa[mode]
+```
+where `kappa` is 0.03 for modes 0,1,4,5; 0.23 for mode 2; and -0.56 for mode 3.
+
+For each tuple `(v0,v1,v2)`:
+```text
+t = scan / (v2 * knot_scale)
+q = 1 - t
+curve = v0 + (v1 - v0) * t
+d = cross_warped - curve
+```
+The knot is ignored when `t >= 1`. Its principal accepted strip is inclusive:
+```text
+-5.8*q <= d <= 4.1*q
+```
+
+There is a one-sided positive extension: where `d > 4.1*q`, the code continues only if `v2 > 13` and `d <= 13*q`; that branch writes intermediate value `165 + 18*q`. No symmetric extension below `-5.8*q` was found in the loop bodies.
+
+Inside the principal strip the intermediate value is:
+```text
+side_coefficient = 13 if d <= 0 else -27
+knot_value = (1 - d/(4.1*q)) * side_coefficient + 83 + 37*t
+```
+This is an intermediate value, not proven to be the final colour blend alpha or weight.
+
+The source pixel also has a separate brightness-like scalar:
+```text
+channel_scalar = 0.3*R + 0.6*G + 0.1*B
+```
+The knot result and this RGB scalar feed subsequent mode/edge and colour-selection branches. They must not be collapsed into one assumed blend weight.
+
+The detailed instruction-derived formula and constant addresses are recorded in [the VBRBC pixel-pass report](https://github.com/metastigma-translations/VBRBC/blob/main/inputs/reports/face_knot_pixel_pass_2026-12-29.md). The report is based on EXE SHA-256 `b00c052b5a68b5aae679e635230d7884d3ce7a947afdb32c2ecd0e3331b8e469`.
+
+**Supersedes:** the earlier single-condition shorthand in the 13-knot section. The neutral semantic boundary remains unchanged: this is a shared 13-knot contour/coordinate and colour-control pass; no eye/mouth/eyelid label is established.
+
+**Next P2b work:** reverse the remaining mode/edge clamps and the exact mapping from `knot_value` plus `channel_scalar` to selected endpoint indices/weights in the nine-DWORD mode row; then validate a predicted DIB pixel-for-pixel against the native helper. After that, trace a selected Bastion/fingerprint state through Act28 cadence. P2b remains open until a synchronized animated HD portrait transition is demonstrated.
