@@ -3705,3 +3705,9 @@ VBRBC `inputs/tools/face_pixel_reference.py` now models:
 - the same five-control ramp for the alternate path.
 
 Local synchronized-copy validation: `py_compile` and the synthetic self-test pass with 85 assertions. This is still not a native DIB comparison; P2b remains open until the capture recipe above yields a fixture and the reference output matches it pixel-for-pixel.
+
+
+
+## Latest workflow attempt — 2026-12-29
+
+The push triggered by the reference update produced run [52589782653](https://github.com/metastigma-translations/VBRBC/actions/runs/52589782653). It ended with workflow conclusion `failure`; job `162727984190` reports `runner_id=0`, empty runner name and `steps=[]`. No test step ran. This is the same pre-runner failure pattern as the earlier attempts, not evidence that the source self-tests failed. The exact platform-side startup reason remains unavailable. Local synchronized-copy `py_compile` and the 85-assertion self-test pass; CI PASS remains unverified.
