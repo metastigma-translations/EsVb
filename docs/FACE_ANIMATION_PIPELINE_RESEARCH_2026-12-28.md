@@ -487,3 +487,25 @@ It is emitted at VA `0x1426C8A82` inside the handler at VA `0x1426C43D0` (RVA `0
 **Confirmed connection:** the same `VB_ANIME_FACES` feature flag controls an Act28 glyph/action-processing branch and the `cast/%02d.png` numbered image-loading path. The Act28 logger reports explicit `glyph`, `choice`, `blink`, and `lip` fields, so it is now the primary target for reconstructing state-to-image selection.
 
 **Still open:** this shared feature gate does not prove a direct link between the Act28 values and slot 0–5 of the Face pack decoder. No definitive slot-to-state mapping or direct static call between the Face decoder and Act28 handler has been identified yet. Do not equate the six Face pack variants with blink/lip states until that mapping is traced.
+
+
+## 2026-12-29 follow-up — Act28 blink/lip event packing
+
+A deeper disassembly of the Act28 handler at RVA `0x026C43D0` identified an 11-entry DWORD lookup table in `.rdata` at VA `0x142F608B0`:
+
+`[1, 4, 8, 10, 10, 9, 7, 5, 3, 2, 1]`
+
+The handler calculates an index in the range 0–10 and loads the corresponding table value into `edi` at VAs `0x1426C89EB`–`0x1426C89F4`. That value is passed as the `blink` field of the `[Act28]` diagnostic at VA `0x1426C8A5E`.
+
+A separate value is produced by converting a scaled double from `[r14+0x18]` and is retained in `r12d`; it is passed as the `lip` field at VA `0x1426C8A59`. Another independently calculated/interpolated value is shifted into bits 16–23. The handler builds an event dword in this layout:
+
+- bits 0–7: the selected table value logged as `blink`;
+- bits 8–15: the separately calculated value logged as `lip`;
+- bits 16–23: another calculated/interpolated component;
+- bit 24: set (`0x01000000`).
+
+The dword is stored in the per-item event array at `[rsp + 4*r13 + 0x1B24]` (VA `0x1426C8A31`).
+
+**Confirmed:** blink and lip are separate pieces of state in the Act28 handler's event record; the blink value is selected from an 11-entry lookup table, while lip is calculated separately.
+
+**Still open:** the table's temporal units/phase meaning have not been verified at runtime, and its 11 values are not the six Face pack slots. No direct mapping from these event fields to Face slot 0–5 has yet been established. Do not equate the table or event fields with the Face pack slot index.
