@@ -603,3 +603,20 @@ Thus the observed order is ink-first, cast-fallback. The exact semantic type of 
 Resource resolver VA 0x1427959E0 also enumerates ink/%02d.png candidates for indices 00–11 (loop counter ebx=0..11). This is a 12-entry scan in that resolver, not proof that the full shared cast/ink asset namespace ends at 11; the direct image-key helper still computes groups 00–23.
 
 VB43_INK is consulted by the ink path builder at VA 0x14273FDC0. Whether the option is a path root, enable switch, or resolver hint remains unresolved.
+
+
+## 2026-12-29 follow-up — U+1 alternate key does not recover the five unmatched images
+
+The fingerprint helper's mode-1 behavior was tested against the five distinct base images absent from the 232-entry table. Mode 1 shifts the starting U coordinate one 8bpp texel to the right in the same texture/CLUT sample. Recomputing the visible 36×44 RGB555 FNV-1a key with that one-texel shift gives:
+
+| Face source | Base U key | U+1 key | U+1 present in 232-key table? |
+|---|---:|---:|---|
+| Face47 slots 1/5 | `EB39D16C` | `DE59402A` | No |
+| Face48 slots 0/2/3/4 | `780CB83D` | `3FF7EDD3` | No |
+| Face48 slots 1/5 | `9CC05FBD` | `FDFFA0A2` | No |
+| Face49 slots 0/2/3/4 | `64742C08` | `5FD502E7` | No |
+| Face49 slots 1/5 | `3FF1429A` | `2983CC30` | No |
+
+None of these alternate fingerprints occurs in the 232-entry table, and none equals the special no-match key `0x3FF1429A`. For Face00–Face09 and Face10–Face19, the base keys all match the embedded table (60/60 in each range), while none of the tested U+1 keys match. A full U+1 sweep of the remaining ordinary packs is unnecessary to explain the five missing base-image identities.
+
+**Interpretation:** the mode-1 U+1 key does not rescue any of the five unmatched Face images through the normal 232-key lookup. The base key `3FF1429A` remains the only one of the five that can take the explicit ordinal-236 / asset-23 exception. However, the caller only populates `+0x6B0` with the U+1 value when descriptor byte `[+0x08]` is greater than `[+0x10]`; this exact condition has not been runtime-captured for each Face entry. Therefore this is a confirmed key-table comparison, not proof of which key field is selected on every individual slot.
