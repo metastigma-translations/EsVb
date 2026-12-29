@@ -335,3 +335,17 @@ For Bastion N0–6, group is 00, with derived (column,row) values (0,0), (1,0), 
 **P2b cast-helper branch order (2026-12-29):** the special Bastion sentinel `0xF2C60660` is substituted from global `0x1695451F8` before the `VB_ANIME_FACES` branch at VA `0x14278F2C4`. With the flag off, the helper still performs the ordinary 232-key fingerprint lookup; with the flag on, it additionally processes eight explicit hard-coded key aliases. This is separate from Bastion selection.
 
 **P2b output transform boundary:** the helper reads the ordinal-selected base region (192×461 px on the verified 1920×1844 ink canvas), but that is not copied straight to the final display. It uses repeated band/row copy operations and then consumes the per-key float fields and mode from the 28-byte record. The source rectangle formula is now confirmed; the final transform/output mapping and semantic labels for the record are still open.
+
+## P2b downstream transform update — 2026-12-29
+
+The PNG override resource object and the transform after source-region selection are now partly decoded:
+
+- The 0x30-byte bitmap wrapper has `+0x00` DIB bits pointer, `+0x08` HDC (`CreateCompatibleDC` / `DeleteDC`), `+0x10` HBITMAP (`CreateDIBSection` / `DeleteObject`), and loaded width/height at `+0x18/+0x1C`. Thus ink-first/cast-fallback is specifically based on whether the ink image produced a memory DC.
+- After selecting the ordinal crop, the code calls `GdiFlush` and uses CRT `memmove` to repack four source rows into four scratch bands at offsets `0`, `0x600`, `0xC00`, `0x1200`, advancing the destination base by `0x1800` every four source rows.
+- The next pass (`0x14278FAEA`–`0x14279166B`) evaluates floating-point source coordinates from all five float fields at record `+0x00..+0x10` and the trailing float at `+0x18`, uses the mode at `+0x14` to select a transform branch, interpolates RGB values from neighboring source pixels, and forces output alpha to `0xFF`.
+- The internal destination row pitch is `0x600` bytes (384 32-bit pixels). This is an intermediate work-surface pitch, not a confirmed final on-screen width.
+- Mode counts remain 0→33, 1→63, 2→41, 3→79, 4→9, 5→7. Mode 1 enters a dedicated branch (`mode|4 == 5`); mode 2 has a separate setup branch; mode 4 selects coefficient 0.43 instead of 0.36; modes 0/3/5 share the common coefficient branch. All 33 mode-0 records have all six float fields zero.
+
+**Evidence boundary:** we now know this is a per-key spatial remap/resampling pipeline, not a direct crop-and-display. The fields' semantic names, complete output bounds, and the temporal/visual meaning of each mode are still unresolved. Do not equate any mode to a named expression, blink/lip state or Face slot.
+
+**Next P2b action:** derive the formulas represented by the record's five floats and trailing float (first establish which values feed source X/Y and curvature/weight), recover the destination work-surface bounds and the four-band scratch layout, then correlate one known Bastion state change with Act28 choice/blink/lip values. Keep a single-character end-to-end trace as the implementation gate; do not mark P2b complete on the basis of static transform recovery alone.
