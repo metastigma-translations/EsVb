@@ -359,3 +359,17 @@ The surrounding Effects resources were inspected at the top level: `Game/Content
 
 This narrows the interpretation: there is one confirmed cross-directory duplicate, but the inspected Effects range does **not** show a broad family of the Face six-slot container. `Pack410.lz` may be a resource copied/reused in a second category; this one instance does not establish a generic Effects loader or common format usage across that directory.
 
+
+### 2026-12-29 — global payload-block comparison across all 50 packs
+
+A second pass indexed every one of the 300 payload blocks across the full `Face00`–`Face49` corpus. Each candidate fingerprint combines block length and 64-bit FNV-1a. The per-pack identity groups were already established by byte-for-byte comparison; the only cross-file fingerprint groups are accounted for by the known exact duplicate full-pack group.
+
+- 50 packs / 300 payload blocks.
+- 237 distinct block fingerprints.
+- 31 repeated fingerprint groups total: 25 occur only within a single pack; the remaining 6 occur across three filenames.
+- All six cross-file groups are the same slot numbers in `Face23.pack`, `Face25.pack`, and `Face32.pack`. Those three entire files are byte-identical (same Git blob SHA `6b0b137bb34025546073e46ff63c9901c028268e`).
+- After collapsing that duplicate-file group, no exact payload block is shared between two different unique Face pack files.
+
+This weighs against a design where common identical eye/mouth/face-part blocks are reused across many different character packs. It is consistent with the six payloads being character-specific states/frames or components, but does not tell us which. Do not assign semantics to slot 0–5 yet.
+
+Full index: `VBRBC/inputs/reports/face_block_cross_index_2026-12-29.json`. Per-pack block fingerprints: `VBRBC/inputs/reports/face_block_hashes_00-09.json` through `face_block_hashes_40-49.json`.
