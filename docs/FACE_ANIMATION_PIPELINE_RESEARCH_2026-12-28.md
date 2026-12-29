@@ -3807,3 +3807,19 @@ The same descriptor base `0x1446A53E0` has a second producer path, separate from
 The content-key helper `0x140028A50` uses `0x1447EC9A8` as a DWORD count and hashes exactly `count*4` bytes beginning at `0x1446A53E0`. Its bytewise 64-bit algorithm starts with `0x14650FB0739D0383`; each byte is XORed into the state and followed by multiplication by `0x100000001B3), then the count is XORed and the state multiplied once more. This is an FNV-prime-style custom hash with a non-standard basis, not standard FNV-1a. It probes the cache at `0x1444C1310), stride `0x38), for up to eight slots; count at entry `+0x18) and hash at `+0x20) are part of the match, alongside identity/age/active-state conditions.
 
 The GPR1 reader separately sets count from source offset `+0xD4` into `0x1447EC9A8), while storing preceding source DWORD `+0xD0` at `0x1447EC9A4`. Therefore 64 bytes is the descriptor storage extent, not a guarantee that every hash covers all 64 bytes. Model the prefix length explicitly and keep the GPR1 and pending-callback producers separate. The maximum safe count and full semantics of the count field remain open.
+
+
+## 2026-12-29 — Pending-record selector flow reaches the shared mode state machine
+
+Callback `0x140029790` copies the pending record payload to descriptor base `0x1446A53E0`, using `record[+4]*4` bytes, and sets both current index `0x1447EC9A4` and target count `0x1447EC9A8` to `record[+4]`. Its selector DWORD at record `+0` dispatches through table `0x142B49598`:
+
+- Selector 1 -> `0x140029808`: top-byte/flag classification and local 72-byte conversion structure; helpers `0x140048A90`, `0x140064360). This path is not semantically identified as portrait-specific.
+- Selector 2 -> `0x1400299C6`: counter update from payload byte `+3), then `0x1400358C0(payload,0)`.
+- Selector 3 -> `0x1400299A5`: optional descriptor diagnostic through `0x140035760), then `0x1400358C0(payload,1)`.
+- Selector 4 -> `0x1400299BB`: passes payload DWORD 0 to shared mode dispatcher `0x14002E830`.
+
+The dispatcher switches on primary mode global `0x1446B1440` (values 1–4, table at `0x142B49A60`). In mode 1, code at `0x14002E863` increments current index `0x1447EC9A4`, writes the input DWORD to descriptor base plus the old index times four, and compares the incremented index to target `0x1447EC9A8`. When the target is reached, mode is cleared and execution jumps through `0x14002EA90` to finalizer `0x140035FC0`. Because the callback sets current index and target to the same record count before selector 4, this particular mode-1 call writes one further DWORD at the next index before the completion branch; its semantic role is unknown.
+
+Finalizer `0x140035FC0` reads descriptor DWORD 0 and the dynamic count, performs class/counter and special-case checks, and on a qualified route calls filter `0x1426AD560` at `0x1400363DF` with descriptor base in R9. The filter result then controls the accepted/common path versus subsequent special handling. This establishes a concrete conditional bridge from pending callback selector 4 through mode-1 accumulation to the Act28 filter, but not a claim that every selector/mode/finalizer call represents a face animation.
+
+A separate caller `0x14002E190` drains a scheduled queue stored as three parallel DWORD streams at `0x1446B1520`, `0x1446B1560`, and `0x1446B15A0`, count at `0x1446B15E0`, and invokes the same mode dispatcher under a temporary guard value of 4. Keep this queue/replay structure distinct from the 16-byte Act28 rectangle records.
