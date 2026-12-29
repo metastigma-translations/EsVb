@@ -459,7 +459,7 @@ The recovered decoder was checked against the repository's full `Face00.pack`–
 - For all blocks, consumed bits fit the executable's bound; the unused tail ranged from 0 to 31 bits.
 - Face00's six visible outputs are recognizable portraits, confirming the index stream, palette expansion, and crop together.
 
-A Python standard-library decoder was added at `VBRBC/inputs/tools/face_pack_decode.py`; a synthetic literal-only self-test passes. The VBRBC report `inputs/reports/face_codec_and_exe_xref_2026-12-29.md` records the EXE identity, code addresses, format, cache, and remaining questions.
+A Python standard-library decoder was added at `VBRBC/inputs/tools/face_pack_decode.py`. Its built-in self-test covers literal tokens, overlapping back-references through the circular history, and PNG signature/dimensions; the equivalent synthetic token/PNG checks passed independently. The 300-block corpus check passed using the recovered decoder logic. The VBRBC report `inputs/reports/face_codec_and_exe_xref_2026-12-29.md` records the EXE identity, code addresses, format, cache, and remaining questions.
 
 ### Updated next actions
 
