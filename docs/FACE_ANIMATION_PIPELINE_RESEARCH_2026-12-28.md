@@ -678,3 +678,10 @@ The resource resolver at VA `0x1427959E0` returns a bitmap wrapper whose observe
 The resolver creates a 32-bit DIB, copies decoded source RGB bytes into it, forces destination alpha to `0xFF`, creates a compatible memory DC, and selects the HBITMAP into that DC (VAs `0x142795E44`–`0x142795ED8`). Cleanup calls `DeleteDC` for `+0x08` and `DeleteObject` for `+0x10`.
 
 Therefore the cast-fallback condition at VA `0x14278F607` tests whether the ink resource produced a non-null memory HDC. If the HDC exists, `cast/%02d.png` is skipped; if it is null, the cast path is attempted. This is a more precise description than an opaque `+0x08` flag and supports ink-first/cast-fallback as an availability test. It still does not establish that ink and cast are alpha-composited layers; the resolver's conversion forces opaque alpha and the asset's visible semantic role remains open.
+
+
+## 2026-12-29 follow-up — VB43_INK callback is null by default in the analyzed EXE
+
+The indirect callback used by the `VB43_INK` path builder is stored at VA `0x1432CF450`. In the uploaded EXE this data slot points to VA `0x142842380`, whose entire implementation is `xor eax,eax; ret` (returns null). A scan of the full disassembly found 21 references to the slot, all indirect calls; no in-image store replacing the slot was found.
+
+Therefore the path-prefix insertion code exists, but the callback wired into the analyzed EXE is a null-returning stub. The `VB43_INK` prefix path is inactive by default in this static binary and would require an external runtime hook/patch to replace the callback or the data slot. The external mechanism, if any, has not been identified. Do not describe this as reading a process environment variable or an ordinary config file.
