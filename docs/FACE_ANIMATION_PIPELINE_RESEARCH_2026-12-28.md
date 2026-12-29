@@ -3040,7 +3040,7 @@ The reciprocal multiply at VA `0x14278F803` uses `0xCCCCCCCD >> 36` to calculate
 
 This produces five columns × four row bands per 20-ordinal cycle. The shared asset number is still `floor(ordinal/10)`, so each numbered 10-key image group occupies two adjacent bands: even groups use rows 0–1, odd groups use rows 2–3. On the 1920×1844 ink canvas, the four possible Y positions are 0, 461, 922 and 1383. The earlier `%10` row expression and 5×2 statement were incorrect. Bastion ordinals 0–6 remain unchanged (rows 0 and 1).
 
-A final pass over the integer arithmetic at VA `0x14278F7FD`–`0x14278F872` corrected the source-row expression. The code computes `group=floor(ordinal/10)`, `remainder=ordinal-10*group`, `column=ordinal%5`, and `row=floor(remainder/5)`, equivalent to `floor((ordinal%10)/5)`. The row is calculated from `remainder*0x34 >> 8`, which yields 0 for remainder 0–4 and 1 for remainder 5–9. It is not `floor((ordinal%20)/5)`.
+The exact arithmetic is `q20=floor(ordinal/20)` from the reciprocal multiply `ordinal*0xCCCCCCCD >> 36`, then `rem20=ordinal-20*q20=ordinal%20`; `row=floor(rem20/5)` via `rem20*0x34 >> 8`, and `column=ordinal%5` independently. This gives row indices 0–3. The shared image group remains `floor(ordinal/10)`, so even 10-key groups use rows 0–1 and odd groups use rows 2–3.
 
 Each shared `ink/cast` group therefore selects from a 5-column × 2-row base grid. For the 1920×1844 ink canvas, X positions remain 0/192/384/576/768 and the only selected Y positions are 0 and 461. The earlier four-row list (0/461/922/1383) was wrong for this loader. The Bastion table for ordinals 0–6 remains unchanged because both expressions happen to agree over that initial range.
 
