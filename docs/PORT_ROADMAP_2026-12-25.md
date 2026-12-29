@@ -601,19 +601,21 @@ This resolves the local record producer and distinguishes the two TLS structures
 P2b remains open: static structure is better constrained, but native DIB equivalence and a verified Act28-driven HD portrait expression transition are still not established.
 
 
-## P2b filter descriptor provenance correction — 2026-12-29
+## P2b Act28 descriptor producer confirmed — 2026-12-29
 
-The Act28 filter `0x1426AD560` is called from `0x1400363DF` with `R9=0x1446A53E0`, a global descriptor of at least 32 bytes. Its initializing producer remains unidentified. One confirmed update immediately before the call changes the low 16 bits of DWORD `0x1446A53E4` by adding the current value from `0x144810C3C` (`0x1400362E0..0x1400362F0)); the semantic meaning of this adjustment is unknown.
+The Act28 descriptor is now directly connected to the GPR1 input reader. Generic reader 0x1400338E0 writes eight sequential DWORDs from source offsets +0x90..+0xAC into global descriptor 0x1446A53E0..0x1446A53FC. This was missed in the earlier partial read of the helper; the reader's later store block confirms the data flow.
 
-The generic bounded reader `0x1400338E0` is **not** the producer of this descriptor. Its wrapper path validates GPR1 via `0x140032A20), which independently calls GSQ1 parser `0x140032E50); the wrapper then invokes the generic reader at `0x140033464) and later calls the GSQ1 parser again at `0x1400334BA). The reader writes configuration globals such as `0x1446B14C4), not `0x1446A53E0`. A second caller, restore routine `0x1400348E0), invokes the reader over saved bytes at `0x14480C9D0` with length `0x14480CBD0`, then restores multiple other global buffers. No direct link from either reader path to the Act28 descriptor is proven.
+The dispatch thunk at 0x14230A7C9 tail-jumps into wrapper 0x140033430. The wrapper calls GPR1 validator/parser 0x140032A20, which separately calls GSQ1 parser 0x140032E50; after validation, the wrapper invokes the bounded reader. It later invokes GSQ1 parser again on a remaining subrange. The eight DWORDs are confirmed as GPR1-wrapper input offsets, but their semantic membership in a GSQ1 structure is not established.
 
-The Act28 chain confirmed so far is only:
+The same reader is reused by restore routine 0x1400348E0, which reads the saved stream from 0x14480C9D0 with length 0x14480CBD0. The descriptor lifecycle also includes a 64-byte zeroing operation at 0x140029C1E..0x140029C36, two additional writes to descriptor DWORD +0x00 from ESI at 0x14002EA61 and 0x14002ECB2, and a runtime low-word adjustment to DWORD +0x04 at 0x1400362F0 immediately before the Act28 filter call.
 
-`0x1446A53E0 descriptor (producer unresolved) -> 0x1426AD560 filter -> 0x1426BA320 rectangle appender -> 0x1426C43D0 four-lane dispatcher`.
+Confirmed route:
+
+GPR1 input -> 0x140033430 / 0x140032A20 validation wrapper -> 0x1400338E0 reader (+0x90..+0xAC -> 0x1446A53E0..+0x1C) -> 0x1426AD560 filter -> 0x1426BA320 rectangle appender -> 0x1426C43D0 four-lane dispatcher.
 
 ### Next repository-side work
 
-1. Resolve the writer/initializer for `0x1446A53E0..0x1446A53FC` and its data lifecycle. Track direct and indirect writes separately; the one low-word update at `0x1400362F0` is not a full producer.
-2. Determine how the packet pointer passed to rectangle appender `0x1426BA320` is formed, and whether it is directly derived from the filter descriptor or another per-item structure.
-3. Continue the four 48-byte lane records through the packed event-word consumer, then correlate keys and event changes with the decoded FaceNN blocks and the 232-entry fingerprint namespace.
+1. Recover semantic names/roles for descriptor DWORDs +0x00..+0x1C by tracing the GPR1 resource producer, downstream filter field tests, and the two ESI rewrite branches. Preserve raw offsets where meaning is not proven.
+2. Trace how the rectangle appender receives the source packet and how its record coordinates/selector values relate to the eight descriptor fields.
+3. Continue the four 48-byte lane records through the packed event-word consumer, then correlate keys and event changes with the decoded FaceNN blocks and 232-entry fingerprint namespace.
 4. Keep native DIB capture as the later pixel-exact acceptance gate. P2b remains open until both native pixel equivalence and one end-to-end Act28-driven HD-expression transition are demonstrated.
