@@ -353,3 +353,49 @@ The PNG override resource object and the transform after source-region selection
 **P2b source-row formula corrected (2026-12-29):** the source crop uses `group=floor(ordinal/10)`, then `remainder=ordinal-10*group`; `column=ordinal%5`, `row=floor(remainder/5)=floor((ordinal%10)/5)`. The instruction sequence `remainder*0x34 >> 8` yields only row 0 or 1. Each image group is therefore a 5×2 selection grid, not 5×4. On 1920×1844, selected Y positions are only 0 and 461; the earlier 922 and 1383 entries were incorrect. Bastion indices 0–6 are unaffected.
 
 **P2b 28-byte transform record algebra (2026-12-29):** the 232-entry table has layout `<5 floats, uint32 mode, float F5>`. F0/F1 are center/anchor coordinates in canonical 144×173 space; F2 gives horizontal half-extent `0.7*F2`; vertical half-extent is `F3+18+abs(F4)`. The renderer forms center±extent, scales X by source width/144 and Y by source height/173, then clips/truncates to the selected source region. F5 participates in the quadratic per-pixel term `base + F5*t²`. It is nonzero only for modes 1 and 5 (mode1: 59/63 nonzero, -3.66…3.94; mode5: 7/7 nonzero, -1.40…2.31); modes 0/2/3/4 have zero F5. All 33 mode-0 records have all six float values zero. The fields' visual semantics (eye/mouth etc.) remain unassigned. The mode-1/5 branch also reads bits 16–23 of a DWORD at `[rsp+0x668]`, divides the byte by 10, and uses it in clamped interpolation parameters (including `0.09*v+0.29` and `0.85*v+0.12`). Wrapper VA `0x1427808D0` reads that DWORD from the current entry's `+0x6C4` field and forwards it through the Face loader as the cast helper's sixth argument. This field is now identified as a snapshot of global renderer/config revision counter `0x1432CF18C`, not an animation selector or Act28 blink/lip value. The counter starts at 1 and advances on actual changes to `VB_HUD` (key VA `0x142F5664A`), `VB43_MIXES` (key VA `0x142EACF96`, parsed with `" %d@%u%n"`), and `VB43_CLASSIC` (key VA `0x142E95E19`, parsed via `atoi` when its associated enable state is active), as well as shared renderer/object-registry mutation. `VB_HUD` uses setter `0x1426A7AB0` and increments only when its boolean changes; the `VB43_MIXES` and `VB43_CLASSIC` paths invoke wrapper `0x1426D1400`, which atomically increments the counter and clears revision sentinels. Therefore the high byte consumed in mode 1/5 is a byte of the configuration/resource generation token, not animation time, a blink phase, or lip state.
+
+
+## P2b second profile table and special ordinal dispatch — 2026-12-29
+
+The previous 28-byte transform table is only one part of the Cast pipeline. A second table at VA `0x142F927A0` contains 232 records of 40 bytes (`<10f>`), i.e. two optional five-float profiles per fingerprint ordinal.
+
+Each profile is independently active when its third float is nonzero:
+- A = `G0..G4`, activation `G2 != 0`.
+- B = `G5..G9`, activation `G7 != 0`.
+
+For either active tuple `(P0..P4)`, the code forms center `(P0,P1)` and half-extent `(0.78*P2, P3+4+abs(P4))`, then scales/clips the bounds against the selected image region and sends them into the next per-pixel mapping pass. This is separate from the 28-byte record's `0.7*F2` and `F3+18+abs(F4)` formula.
+
+Out of 232 records, profile A is enabled for 143, B for 148, both for 140, only A for 3, only B for 8, and neither for 81. These counts span every 28-byte mode, including mode 0, so the mode field alone does not describe the complete portrait transform. Do not assign named facial-part semantics to the two profiles yet.
+
+### Ordinal-specific setup dispatch
+
+At VA `0x142790F60`, two switch tables provide extra per-image setup:
+- `0x142F534B0`: ordinal range 42–90, with 9 real special targets.
+- `0x142F53574`: ordinal range 164–205, with 6 real special targets.
+- All other switch slots use common continuation VA `0x142791674`; this is not a failure/invalid-image branch.
+- The 15 special ordinals are all mode-0 entries in the 28-byte table. Their code branches load hard-coded .rdata constants and rejoin common processing.
+
+Exact Face-frame mapping:
+- 42 / BDDEB497 → Face07 slot 0
+- 44 / 9B2C2EBA → Face07 slot 2
+- 54 / 86BBC2B2 → Face09 slot 0
+- 56 / 4CCD3FBA → Face09 slot 2
+- 66 / 9CF504E1 → Face11 slot 0
+- 68 / 6797A2D0 → Face11 slot 2
+- 85 / AA333AB5 → Face14 slot 1
+- 87 / C2543005 → Face14 slot 3
+- 90 / 524EA385 → Face15 slots 0/3/4 (identical decoded image)
+- 164 / D26A275A → Face29 slot 0
+- 170 / AD7F46CF → Face30 slot 0
+- 172 / 09F8865E → Face30 slot 2
+- 194 / CA6A5E3D → Face35 slots 0/3/4 (identical decoded image)
+- 197 / DCFB4850 → Face36 slots 0/2/3/4 (identical decoded image)
+- 205 / 8FDB7CD1 → Face40 slots 0–5 (all six decode identically)
+
+Three cases (44, 56, 172) have both 40-byte profiles disabled too; their custom setup therefore comes from the hard-coded handler branch. The other twelve special ordinals have at least one active 40-byte profile as well. This combination of table profiles and ordinal-specific constants must be retained in any replacement implementation.
+
+### Reproducibility
+
+VBRBC now has the standard-library tool `inputs/tools/face_transform_table_dump.py`. It exports the fingerprint keys, both per-key transform tables, and special switch-table targets as CSV/JSON. The built-in self-test passed. Running it against the uploaded EXE SHA-256 `b00c052b5a68b5aae679e635230d7884d3ce7a947afdb32c2ecd0e3331b8e469` generated 232 rows which matched the independent extraction field-for-field. The manual `portrait-forensics.yml` workflow now runs the self-test and exports both table reports.
+
+**Next P2b action:** derive the remaining per-pixel mapping driven by each active G profile (including how the two passes write/read the intermediate raster), symbolically recover the 15 hard-coded presets, and compare the resulting regions against actual PNG output. Then trace one mapped portrait state through Act28 update timing. P2b remains open until an end-to-end animated portrait transition is demonstrated; do not mark a static HD replacement as completion.
