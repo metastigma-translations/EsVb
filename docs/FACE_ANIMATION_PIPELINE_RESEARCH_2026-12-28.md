@@ -318,3 +318,9 @@ The `Pack410.lz` identity is a significant new lead: the six-slot container byte
 3. Examine `Effects/Pack410.lz` in its surrounding effect-resource context; check whether its runtime path shares the same loader as the face-pack path.
 4. Once a visual decode exists, correlate the six slots against `[Act28]` `blink`/`lip` telemetry. Do not assign semantics before that.
 5. Continue to treat `[Cast27]` actor/cel state as a separate path until PE XREFs prove a relationship.
+
+### Candidate relationship to the `[Faces43]` counter
+
+The directory contains 50 numbered pack files but only 48 distinct complete-file byte sequences: `Face23`, `Face25`, and `Face32` are one exact duplicate group. This raises a testable hypothesis that the diagnostic `[Faces43] %d original portraits from the disc, %d different` may distinguish the number of original portrait IDs from the number of distinct underlying portrait records.
+
+Do **not** record the expected counter values as confirmed. The second count may be based on decoded image identity or a different runtime key, and the face-pack byte identity has not yet been visually correlated with the counter implementation. Confirm through the `[Faces43]` function or a runtime log capture.
