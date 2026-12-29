@@ -640,48 +640,30 @@ The two target table words were read directly from the analyzed EXE's 232-entry 
 **Open:** the purpose of storing the exact tag values 0/1/2/3 is not established by this routine. Do not name them as animation frame, expression, orientation, or crop modes.
 
 
-## 2026-12-29 follow-up — VB_BASTION_FACE is a file-driven Workshop expression diagnostic
+## 2026-12-29 follow-up — VB_BASTION_FACE directly selects a portrait fingerprint
 
-The ASCII/wide setting name `VB_BASTION_FACE` is referenced by the Act28/portrait handler at VA `0x1426C4540` (handler entry VA `0x1426C43D0`), not by the Face block decompressor or the numbered cast-PNG lookup. The environment value is stored as a process-wide string at global VA `0x16957B520`, and the handler only enters this path when `VB_PORTRAITS` is enabled.
+The wide setting name `VB_BASTION_FACE` is read by the Act28/portrait handler at VA `0x1426C4540` (handler entry `0x1426C43D0`), gated by `VB_PORTRAITS`. Its value is a path to a control file, not a PNG filename.
 
-The handler rate-limits its file polling with `GetTickCount64` to once per 0xB4 (180 ms), opens the configured path with `CreateFileW` for read access, and reads up to 13 bytes. A command is accepted only when the file returns exactly 12 bytes and has the exact ASCII form:
+The handler rate-limits polling with `GetTickCount64` to once per 0xB4 ticks (180 ms), opens the configured path with `CreateFileW`, and accepts only a 12-byte command in the exact ASCII form `Bastion/1N\n`, where N is 0–6. On a changed value it emits `[Workshop] Bastion expression %u\n` (format VA `0x142F607C3`).
 
-`Bastion/1N\n`
+**Correction to the earlier diagnostic-only interpretation:** the parsed number is also used in portrait selection. It is retained in local `[rsp+0x13C]` (VA `0x1426C4AB1`), compared against current global `0x1695451F8` at VA `0x1426C8C2D`, and then written to that global at VA `0x1426C8F22`.
 
-where `N` is one digit from `0` through `6`. The parser verifies the eight-byte `Bastion/` prefix, the two bytes `1 `, the digit, and the final LF. It converts the digit to integer 0–6.
+The cast helper at VA `0x14278F210` recognizes special incoming key `0xF2C60660`. When it sees this sentinel at VA `0x14278F2AB`, it reads N from global `0x1695451F8` (VA `0x14278F2B3`) and substitutes DWORD `table[N]` from the 232-entry FNV fingerprint table at VA `0x142F5D040`. The chosen fingerprint then passes through the normal key lookup. The Face wrapper also incorporates the current Bastion state into its per-entry cache key (read at VA `0x14278E846`, stored at `+0x08` around VA `0x14278E9AF`).
 
-When this integer changes from the previous value stored at global VA `0x16957B548`, the code emits:
+The first seven table entries have exact matches among the decoded Face packs:
 
-`[Workshop] Bastion expression %u\n`
+| Bastion N | Table DWORD / FNV-1a | Exact decoded source | Asset group |
+|---:|---|---|---:|
+| 0 | `F2C60660` | `Face00.pack` slot 0 | 00 |
+| 1 | `B773CAF2` | `Face00.pack` slot 1 | 00 |
+| 2 | `A3222765` | `Face00.pack` slot 2 | 00 |
+| 3 | `59E732D1` | `Face00.pack` slot 3 | 00 |
+| 4 | `CDBB4E65` | `Face00.pack` slot 4 | 00 |
+| 5 | `A9224E20` | `Face00.pack` slot 5 | 00 |
+| 6 | `39D1AE5A` | `Face01.pack` slot 0 | 00 |
 
-(format string VA `0x142F607C3`) and updates the remembered value. The global is used in this polling/duplicate-log suppression path; no direct read of it by the Face decoder, cast helper, or image-slot renderer was found in the complete disassembly.
+The asset number is `floor(ordinal/10)`, so all seven Bastion states request group `00`. The ordinal N is retained after choosing the group cache: the helper indexes a 28-byte per-key metadata table at VA `0x142F90DB0` and uses N-derived row/column and image-dimension calculations in the subsequent source-region setup. Therefore Bastion N selects a content fingerprint and also participates in per-key image-region selection; it is not reduced to a cache group number alone.
 
-**Conclusion:** `VB_BASTION_FACE` is a file-driven Workshop/IPC-style expression diagnostic hook. It is not a direct PNG path and its 0–6 command value is not passed to the six-slot Face decoder or the 232-key cast/ink lookup in this code path. Do not equate `Bastion/10..16` with Face slots 0–5, nor with the 11-entry blink lookup. Whether an external Workshop component consumes this diagnostic is outside the evidence in this executable.
+**Confirmed:** `VB_BASTION_FACE` is a file-driven selector for one of seven exact image-content keys. The first six values match all six Face00 slots, and value 6 matches Face01 slot 0. The setting is therefore directly connected to portrait asset selection, not merely Workshop logging.
 
-
-## 2026-12-29 follow-up — VB43_INK supplies a string prefix for the ink path
-
-The path builder at VA `0x14273FDC0` first creates the UTF-16 template `ink/%02d.png` (literal VA `0x142F60BEC`). It then queries the runtime configuration accessor with the UTF-16 key `VB43_INK` (VA `0x142F60C06`). If the returned pointer is non-null and its first UTF-16 code unit is nonzero, the code calls the string-insert routine at VA `0x142861F10` with insertion position 0 and the returned string. That routine computes the source length and inserts the text at the beginning of the destination path.
-
-**Confirmed:** `VB43_INK` supplies a text prefix prepended to `ink/%02d.png`; it is not read as a boolean enable/disable flag. The exact provider of the configuration string (environment, config file, launcher state, or another source) is not identified by this call site. The `cast/%02d.png` path remains a separate literal fallback template and is not shown to use the same prefix key.
-
-
-## 2026-12-29 follow-up — ink wrapper +0x08 is the created memory HDC
-
-The resource resolver at VA `0x1427959E0` returns a bitmap wrapper whose observed layout is:
-
-- `+0x00`: DIB pixel pointer returned through the `CreateDIBSection` bits-output argument;
-- `+0x08`: HDC returned by `CreateCompatibleDC(NULL)` (import VA `0x1431A9B88`);
-- `+0x10`: HBITMAP returned by `CreateDIBSection` (import VA `0x1431A9B98`);
-- `+0x18/+0x1C`: width and height.
-
-The resolver creates a 32-bit DIB, copies decoded source RGB bytes into it, forces destination alpha to `0xFF`, creates a compatible memory DC, and selects the HBITMAP into that DC (VAs `0x142795E44`–`0x142795ED8`). Cleanup calls `DeleteDC` for `+0x08` and `DeleteObject` for `+0x10`.
-
-Therefore the cast-fallback condition at VA `0x14278F607` tests whether the ink resource produced a non-null memory HDC. If the HDC exists, `cast/%02d.png` is skipped; if it is null, the cast path is attempted. This is a more precise description than an opaque `+0x08` flag and supports ink-first/cast-fallback as an availability test. It still does not establish that ink and cast are alpha-composited layers; the resolver's conversion forces opaque alpha and the asset's visible semantic role remains open.
-
-
-## 2026-12-29 follow-up — VB43_INK callback is null by default in the analyzed EXE
-
-The indirect callback used by the `VB43_INK` path builder is stored at VA `0x1432CF450`. In the uploaded EXE this data slot points to VA `0x142842380`, whose entire implementation is `xor eax,eax; ret` (returns null). A scan of the full disassembly found 21 references to the slot, all indirect calls; no in-image store replacing the slot was found.
-
-Therefore the path-prefix insertion code exists, but the callback wired into the analyzed EXE is a null-returning stub. The `VB43_INK` prefix path is inactive by default in this static binary and would require an external runtime hook/patch to replace the callback or the data slot. The external mechanism, if any, has not been identified. Do not describe this as reading a process environment variable or an ordinary config file.
+**Still open:** the semantic names for the seven Bastion states and their precise relationship to expressions or animation timing are not yet established. The exact atlas/source rectangle interpretation of the 28-byte table at `0x142F90DB0` also remains open; do not assign temporal blink/lip labels based only on key order.
