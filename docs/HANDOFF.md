@@ -11815,3 +11815,9 @@ A direct indexed byte check confirms command start `0x22D` / absolute decoded pa
 - The 96-, 94- and 128-slot variants are rejected for use. The 48/48/48 glyph-staging experiment is withdrawn. Do not continue atlas-layout or scratch-capacity experiments in the normal build path.
 - Keep this exact package/source combination as the baseline. Any future investigation must be separate, opt-in and must never overwrite this working kit.
 - Exact archive audit: ZIP integrity PASS; 60 files; only the two expected root BATs; no nested BAT. The packaged patcher contains `NEW_RING_WORD = 0x24040040` and `NEW_BACKING_COUNTS = (257, 257, 129)`.
+## Additional check — portrait ID count vs unique data
+
+- The 50 numbered `FaceNN.pack` files reduce to 48 distinct complete-file byte sequences (one exact three-file duplicate group: Face23/25/32).
+- This may be relevant to `[Faces43]`'s “original portraits from the disc / different” counter, but no runtime count was captured. Verify the counter's actual values and deduplication key before drawing a conclusion.
+
+---
