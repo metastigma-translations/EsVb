@@ -3422,3 +3422,16 @@ When g < 6.8, it does not use the normal green pair for that pixel. Instead:
 The threshold comparisons are strict at 6.8, 5.1 and 2.2 as stated above; equality at 2.2 uses row[8], and equality at 5.1 also uses row[8]. If the outer region condition fails or g >= 6.8, execution falls through to the regular green route.
 
 This is a mode-0-only pixel override, not a general label for a facial feature. P2b still needs native DIB comparison and Act28 time/state correlation.
+
+
+## CI execution record — 2026-12-29
+
+The workflow was updated to retain manual dispatch and also run on pushes affecting the forensic tools, input executable/portrait corpus, or the workflow itself (commit `b450f979d239c169be36cbe5556cdfe52d0c2be9`).
+
+The resulting push run is `52582142283`:
+- workflow conclusion: `failure`;
+- job `162701531968`: completed after approximately 6 seconds;
+- GitHub job metadata reports `runner_id=0`, empty runner name and `steps=[]`;
+- the connector returned no step summaries, logs or artifacts.
+
+Therefore the job failed before an executable runner/step sequence was recorded. No self-test or extraction step result is available, so this run is **not** a code-level test failure and is **not** a CI PASS. The exact platform-side startup reason was not exposed by the available job metadata/log endpoint. Preserve this distinction until a run with actual steps completes.
