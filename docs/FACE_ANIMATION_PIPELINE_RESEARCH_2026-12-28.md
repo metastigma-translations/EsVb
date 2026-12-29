@@ -664,3 +664,17 @@ When this integer changes from the previous value stored at global VA `0x16957B5
 The path builder at VA `0x14273FDC0` first creates the UTF-16 template `ink/%02d.png` (literal VA `0x142F60BEC`). It then queries the runtime configuration accessor with the UTF-16 key `VB43_INK` (VA `0x142F60C06`). If the returned pointer is non-null and its first UTF-16 code unit is nonzero, the code calls the string-insert routine at VA `0x142861F10` with insertion position 0 and the returned string. That routine computes the source length and inserts the text at the beginning of the destination path.
 
 **Confirmed:** `VB43_INK` supplies a text prefix prepended to `ink/%02d.png`; it is not read as a boolean enable/disable flag. The exact provider of the configuration string (environment, config file, launcher state, or another source) is not identified by this call site. The `cast/%02d.png` path remains a separate literal fallback template and is not shown to use the same prefix key.
+
+
+## 2026-12-29 follow-up — ink wrapper +0x08 is the created memory HDC
+
+The resource resolver at VA `0x1427959E0` returns a bitmap wrapper whose observed layout is:
+
+- `+0x00`: DIB pixel pointer returned through the `CreateDIBSection` bits-output argument;
+- `+0x08`: HDC returned by `CreateCompatibleDC(NULL)` (import VA `0x1431A9B88`);
+- `+0x10`: HBITMAP returned by `CreateDIBSection` (import VA `0x1431A9B98`);
+- `+0x18/+0x1C`: width and height.
+
+The resolver creates a 32-bit DIB, copies decoded source RGB bytes into it, forces destination alpha to `0xFF`, creates a compatible memory DC, and selects the HBITMAP into that DC (VAs `0x142795E44`–`0x142795ED8`). Cleanup calls `DeleteDC` for `+0x08` and `DeleteObject` for `+0x10`.
+
+Therefore the cast-fallback condition at VA `0x14278F607` tests whether the ink resource produced a non-null memory HDC. If the HDC exists, `cast/%02d.png` is skipped; if it is null, the cast path is attempted. This is a more precise description than an opaque `+0x08` flag and supports ink-first/cast-fallback as an availability test. It still does not establish that ink and cast are alpha-composited layers; the resolver's conversion forces opaque alpha and the asset's visible semantic role remains open.
