@@ -7539,3 +7539,9 @@ Build a standalone Windows x64 diagnostic executable against the exact SDL 3.4.1
 - A provisional 4bpp 64×60 view of the trial output is incoherent; this LZS variant is therefore **not accepted as a decoder**.
 - A separate provisional mixed RLE/LZS parser inspired by a different PSX portrait format also fails to parse a complete Face00 block. Do not transfer that format's semantics to these resources.
 - Full test figures: `VBRBC/inputs/reports/face_pack_survey_2026-12-29.json` → `compression_trials`. Next: trace the actual block consumer in the executable and identify the codec there, rather than choosing a codec from prefix resemblance.
+
+## 2026-12-29 — scope check for the Pack410 identity
+
+- Inspected the top-level headers of `Effects/Pack357.lz`–`Pack420.lz` (64 files). Only `Pack410.lz` shares the Face eight-offset/six-slot outer layout; it is byte-identical to `Face29.pack`.
+- The other 63 files show different leading structures. Treat the cross-directory match as one isolated exact duplicate, not evidence that the Effects directory broadly uses the Face container.
+- Representative header examples and exact offsets are in `VBRBC/inputs/reports/face_pack_survey_2026-12-29.json` → `effects_pack_comparison`.
