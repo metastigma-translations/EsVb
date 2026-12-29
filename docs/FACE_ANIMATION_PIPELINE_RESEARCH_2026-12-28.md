@@ -324,3 +324,31 @@ The `Pack410.lz` identity is a significant new lead: the six-slot container byte
 The directory contains 50 numbered pack files but only 48 distinct complete-file byte sequences: `Face23`, `Face25`, and `Face32` are one exact duplicate group. This raises a testable hypothesis that the diagnostic `[Faces43] %d original portraits from the disc, %d different` may distinguish the number of original portrait IDs from the number of distinct underlying portrait records.
 
 Do **not** record the expected counter values as confirmed. The second count may be based on decoded image identity or a different runtime key, and the face-pack byte identity has not yet been visually correlated with the counter implementation. Confirm through the `[Faces43]` function or a runtime log capture.
+
+### 2026-12-29 — codec probes for the common block prefix
+
+The leading bytes `05 80 07 00` invite one possible interpretation: a type/version byte `05` followed by a little-endian 24-bit target size `0x0780` (1,920 bytes). This is only a hypothesis. A trial against the six `Face00` blocks tested a common PSX LZS variant with a 4-KiB ring, initial fill `0x20`, write index `0xFEE`, LSB-first control bits, and the usual 12-bit reference-position / 4-bit length token.
+
+With an artificial output stop at 1,920 bytes, the trial produced the following source consumption:
+
+| Face00 slot | Bytes after prefix | Source consumed at 1,920 output | Bytes left |
+|---:|---:|---:|---:|
+| 0 | 976 | 551 | 425 |
+| 1 | 1,036 | 569 | 467 |
+| 2 | 948 | 558 | 390 |
+| 3 | 1,072 | 557 | 515 |
+| 4 | 968 | 551 | 417 |
+| 5 | 988 | 554 | 434 |
+
+The output under this variant is dominated by the ring's initial `0x20` fill (about 90.7–91.7% of the first 1,920 output bytes). Continuing through the whole source yields inconsistent output lengths (3,218–3,834 bytes) and each block ends with an incomplete instruction. A provisional 4bpp 64×60 rendering of slot 0 was incoherent stripe/noise, not a recognisable face image.
+
+**Conclusion:** the standard LZS variant is not a valid complete decoder for this block format. Stopping at 1,920 bytes because `0x0780` suggests that size is circular reasoning, not proof. Do not mark the codec, dimensions, or palette as confirmed.
+
+A second, deliberately provisional attempt used the mixed RLE/LZS control ranges discussed for Front Mission 2 portraits. It also failed to parse a complete block consistently. That other format is only a comparison lead, not evidence that these packs use the same codec.
+
+Useful generic background references (not a format identification):
+
+- PSX compression-format survey: https://psx-spx.consoledev.net/dev/ps1/cdr/cdromfileformats/compression/
+- Front Mission 2 mixed RLE/LZS portrait-compression discussion: https://forums.qhimm.com/index.php?topic=7365.0
+
+Full numeric trial results are in `VBRBC/inputs/reports/face_pack_survey_2026-12-29.json`, under `compression_trials`.
