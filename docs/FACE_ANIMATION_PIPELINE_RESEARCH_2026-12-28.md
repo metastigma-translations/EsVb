@@ -884,3 +884,40 @@ For ordinals 44, 56, and 172, both 40-byte profiles are also inactive (all ten G
 A standard-library-only utility was added to VBRBC at `inputs/tools/face_transform_table_dump.py`. It extracts all 232 fingerprints, 28-byte records, 40-byte records and both switch tables. Its synthetic self-test passes, and its CSV output was compared with the independent local extraction: all 232 rows and all fields matched for EXE SHA-256 `b00c052b5a68b5aae679e635230d7884d3ce7a947afdb32c2ecd0e3331b8e469`. The manual forensic workflow now runs this self-test and exports the CSV/JSON when dispatched.
 
 **Evidence boundary:** the record layouts, activation fields, geometric equations, special ordinal handlers and source fingerprint mappings are confirmed. The artistic semantics of the profiles/handler constants and their exact relationship to live Act28 state are still open. Keep P2b active; this is transform reconstruction, not yet proof of a synchronized animated-portrait replacement.
+
+## 2026-12-29 follow-up — mode-indexed RGB controls and final HALFTONE transfer
+
+The final shared per-pixel pass uses an additional mode-indexed control table at VA `0x142F94CB0`, selected by the same mode DWORD from the 28-byte per-key record.
+
+- Six rows, modes 0–5.
+- Nine DWORD entries per row; stride `0x24` (36 bytes). The row pointer is built at VA `0x142793BAF` as `base + mode*36`.
+- The loop reads entries across offsets `+0x00..+0x20`; the first five are also retained as pointers for separate color-selection branches.
+- The pixel code extracts bytes 16–23, 8–15 and 0–7 as R/G/B, blends the selected endpoint colors channel-by-channel using floating-point weights, converts the result back to integer channels and recombines a 24-bit RGB word.
+- The upper DWORD byte is not used by those RGB calculations. The output path forces alpha to `0xFF` (`or 0xFF000000`).
+
+This is a mode-specific set of nine packed RGB control values used by the final color interpolation path, separate from the 28-byte spatial record and the two 5-float profiles in the 40-byte table. It is not the Face00 RGB555 source palette. The exact geometric/semantic organization of the nine controls has not been proved; do not call it a 3×3 mesh, a named gradient, or an eye/mouth palette without further correlation.
+
+### Raw PE DWORD values (`mode 0` through `5`)
+
+| Mode | Entry 0 | Entry 1 | Entry 2 | Entry 3 | Entry 4 | Entry 5 | Entry 6 | Entry 7 | Entry 8 |
+|---:|---|---|---|---|---|---|---|---|---|
+| 0 | `00180D0C` | `0045201A` | `008B492B` | `00C2824E` | `00FFD392` | `00092447` | `00115593` | `00D7C395` | `00E7B343` |
+| 1 | `00241108` | `00875317` | `00E8A42B` | `00FFDE72` | `00FFF7BB` | `00273415` | `0066793A` | `00C3995C` | `00F0D29A` |
+| 2 | `00111322` | `00323447` | `0077839D` | `00BDC8DF` | `00F5F8FE` | `00302F32` | `00918164` | `00A74326` | `00E4A34D` |
+| 3 | `00070920` | `000E1649` | `00223B8C` | `004A6AC2` | `0091A6FA` | `0073563C` | `00D5B67D` | `00F9EFD9` | `00FFE4A8` |
+| 4 | `00000000` | `403F0000` | `00000000` | `40438000` | `00000000` | `402A0000` | `00000000` | `40450000` | `00000000` |
+| 5 | `40488000` | `00000000` | `40330000` | `00000000` | `40498000` | `00000000` | `404D8000` | `00000000` | `402E0000` |
+
+Modes 0–3 have nine nonzero low-24-bit RGB values each. Mode 4 has four nonzero values at indices 1/3/5/7; mode 5 has five at 0/2/4/6/8. In modes 4/5, populated DWORDs carry upper byte `0x40`, but the inspected RGB interpolator ignores that byte and the output alpha is later forced opaque.
+
+### Final GDI output path
+
+After the transformed scratch pixels have been built, the helper transfers the result into the destination DC:
+
+- VA `0x14279514A` calls imported `GDI32!SetStretchBltMode` with mode 4 (`HALFTONE`).
+- VA `0x142795170` calls `GDI32!SetBrushOrgEx` with origin (0,0).
+- VA `0x1427951FB` calls `GDI32!StretchBlt` using the calculated source and destination rectangles and ROP `0x00CC0020` (`SRCCOPY`).
+
+The imported function names were verified against the uploaded PE's GDI32 import table: IAT slots `0x1431A9CA0`, `0x1431A9C80`, and `0x1431A9CB8` respectively. The 36×44 decoded Face raster and 384-pixel scratch pitch are intermediate surfaces; the final presentation rectangle is supplied by the caller and is not established by those dimensions alone.
+
+The VBRBC extractor `inputs/tools/face_transform_table_dump.py` now exports the six control rows into JSON plus `face_mode_rgb_controls.csv` (54 rows). Its 36-byte row / packed RGB self-test passes, and the extractor was rerun against the uploaded executable SHA-256 with 232 records, 15 special handlers and all 54 mode-control values.
