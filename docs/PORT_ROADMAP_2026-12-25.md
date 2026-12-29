@@ -279,3 +279,15 @@ All slots in Face00–Face46 match. Face47 has four matches; Face48 and Face49 h
 The exact semantic names of the descriptor fields and the reason for selecting U+1 remain open. P2b should now trace the producer of this descriptor and correlate U ordering with the associated action/Face state before assigning any animation semantics.
 
 **P2b override-path order clarified (2026-12-29):** the Face helper requests the indexed ink/%02d.png resource first through resolver VA 0x1427959E0, stores it in the per-group cache, then tests the cached object's qword at +0x08 (VA 0x14278F607). A nonzero field skips the cast/%02d.png load; a zero field triggers cast/%02d.png as fallback. This is evidence for an ink-first/cast-fallback path, not two proven composited layers. The exact meaning of cached-object +0x08 and the VB43_INK configuration key remain open. The resolver also loops over ink IDs 00–11, but that does not cap the common hash-derived asset namespace, which is 00–23.
+
+
+**P2b U+1 alternate-key test (2026-12-29):** the helper's mode-1 coordinate adjustment was applied to the five distinct base fingerprints missing from the 232-entry table. The resulting keys are:
+- Face47 slots 1/5: base EB39D16C → U+1 DE59402A.
+- Face48 slots 0/2/3/4: base 780CB83D → U+1 3FF7EDD3.
+- Face48 slots 1/5: base 9CC05FBD → U+1 FDFFA0A2.
+- Face49 slots 0/2/3/4: base 64742C08 → U+1 5FD502E7.
+- Face49 slots 1/5: base 3FF1429A → U+1 2983CC30.
+
+None of the five U+1 keys matches the 232-entry table or the special no-match key 3FF1429A. Therefore mode 1 does not recover the four other missing base images, and does not create an alternate route for the special Face49 key. The only established number-23 exception remains the base fingerprint 3FF1429A. The actual field selected per Face record still depends on the descriptor comparison (byte +0x08 greater than byte +0x10); no runtime capture for every Face slot is available.
+
+**Next P2b blocker:** identify the descriptor producer and its U ordering for Face47–Face49, then inspect the special asset-23 path and correlate those records with Act28 state. Do not equate U+1 with blink/lip or a second animation frame.
