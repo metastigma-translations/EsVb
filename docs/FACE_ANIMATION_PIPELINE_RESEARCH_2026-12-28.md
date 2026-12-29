@@ -468,3 +468,22 @@ A Python standard-library decoder was added at `VBRBC/inputs/tools/face_pack_dec
 3. Establish whether `VB_ANIME_FACES`, `VB_FACE28_LOG`, and the numbered `cast/%02d.png` override path converge on the same display layer or remain separate features.
 4. Capture the `[Faces43]` diagnostic at runtime and verify its two counts against the pack inventory and unique rendered-image cache.
 5. Keep P2b as a research/implementation blocker until one real dialogue sequence is mapped end-to-end. The decoder alone is not an implemented HD animated-portrait replacement.
+
+
+## 2026-12-29 follow-up — Act28 logger is gated by the same anime-face switch
+
+A second XREF pass tied the diagnostic format and the feature flags to exact globals and code sites:
+
+- `VB_PORTRAITS` is read at VA `0x1427D0268` and stored in global byte `0x1694A57AE`; the action/glyph processor and several related render paths check this global.
+- `VB_ANIME_FACES` is read at VA `0x1427D045C` and stored in global byte `0x1694A57BB`. That same global gates branches in the Act28 processor at VAs `0x1426C83CC` and `0x1426C84B4`, and the numbered cast-PNG loader at VA `0x14278F2C4`.
+- `VB_FACE28_LOG` is read at VA `0x1427D0B86` and stored in global byte `0x16952F6A4`; the Act28 handler tests that byte at VA `0x1426C8A39` immediately before emitting its diagnostic.
+
+The diagnostic format is:
+
+`[Act28] f=%u lane=%d key=%08x n=%d glyph=%d new=%d choice=%d blink=%u lip=%u\n`
+
+It is emitted at VA `0x1426C8A82` inside the handler at VA `0x1426C43D0` (RVA `0x026C43D0`). One direct caller is at VA `0x1425A85A6`, in caller function RVA `0x025A78F0`–`0x025AC626`.
+
+**Confirmed connection:** the same `VB_ANIME_FACES` feature flag controls an Act28 glyph/action-processing branch and the `cast/%02d.png` numbered image-loading path. The Act28 logger reports explicit `glyph`, `choice`, `blink`, and `lip` fields, so it is now the primary target for reconstructing state-to-image selection.
+
+**Still open:** this shared feature gate does not prove a direct link between the Act28 values and slot 0–5 of the Face pack decoder. No definitive slot-to-state mapping or direct static call between the Face decoder and Act28 handler has been identified yet. Do not equate the six Face pack variants with blink/lip states until that mapping is traced.
