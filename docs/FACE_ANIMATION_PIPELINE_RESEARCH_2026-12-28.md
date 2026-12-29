@@ -3540,3 +3540,13 @@ VBRBC `inputs/tools/face_pixel_reference.py` now:
 - takes the blue affine XMM13 value as an explicit input and models the native truncation without a synthetic byte clamp.
 
 The module remains partial. Its file has been updated and its 58 synthetic assertions are authored, but the latest source has not yet been executed locally from the GitHub copy because the available CI runner has repeatedly failed before allocating a runner. Do not treat authored assertion count as a test pass. There is still no pixel-for-pixel native DIB comparison.
+
+
+
+### Blue branch final mix orientation and affine conversion
+
+The `s >= 1.9` blue continuation computes `w = clamp((L-9)/23,0,1)` and blends the stage colour **toward** the constant RGB baseline:
+`output = stage*(1-w) + (21,15,24)*w`.
+Thus low L keeps the entry-7 affine stage; high L approaches (21,15,24). The earlier partial reference draft had this interpolation direction reversed and is now corrected. The `s < 1.9` path remains `0.14*stage + 0.86*row[8]`.
+
+The same helper's affine input is the live XMM13 value, not always a recomputed coordinate. The reference signature now accepts that value explicitly, and the affine channel conversion matches `CVTTSD2SI` truncation without imposing an extra 0..255 clamp.
