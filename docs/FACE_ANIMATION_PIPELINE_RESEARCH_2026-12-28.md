@@ -657,3 +657,10 @@ When this integer changes from the previous value stored at global VA `0x16957B5
 (format string VA `0x142F607C3`) and updates the remembered value. The global is used in this polling/duplicate-log suppression path; no direct read of it by the Face decoder, cast helper, or image-slot renderer was found in the complete disassembly.
 
 **Conclusion:** `VB_BASTION_FACE` is a file-driven Workshop/IPC-style expression diagnostic hook. It is not a direct PNG path and its 0–6 command value is not passed to the six-slot Face decoder or the 232-key cast/ink lookup in this code path. Do not equate `Bastion/10..16` with Face slots 0–5, nor with the 11-entry blink lookup. Whether an external Workshop component consumes this diagnostic is outside the evidence in this executable.
+
+
+## 2026-12-29 follow-up — VB43_INK supplies a string prefix for the ink path
+
+The path builder at VA `0x14273FDC0` first creates the UTF-16 template `ink/%02d.png` (literal VA `0x142F60BEC`). It then queries the runtime configuration accessor with the UTF-16 key `VB43_INK` (VA `0x142F60C06`). If the returned pointer is non-null and its first UTF-16 code unit is nonzero, the code calls the string-insert routine at VA `0x142861F10` with insertion position 0 and the returned string. That routine computes the source length and inserts the text at the beginning of the destination path.
+
+**Confirmed:** `VB43_INK` supplies a text prefix prepended to `ink/%02d.png`; it is not read as a boolean enable/disable flag. The exact provider of the configuration string (environment, config file, launcher state, or another source) is not identified by this call site. The `cast/%02d.png` path remains a separate literal fallback template and is not shown to use the same prefix key.
