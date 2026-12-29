@@ -3885,3 +3885,26 @@ When called from per-entry renderer `0x142768C40`, a true result enables later i
 When called from Act28, the arguments are different instances: a handler-managed global working area at `0x1432C0494` or a local scratch object at `rsp+0x1460). Those calls gate per-item state updates or special-record geometry normalization. The handler does not pass the per-entry Face-render object at these sites.
 
 This establishes **shared validator logic and compatible object layout**, not pointer identity or a proven copy from the Act28 object to the per-entry Face object. Because the helper also has non-Act28/non-Face-render callers, it must be treated as a general graphics predicate. The next join is to trace the writers and values of the `+0x790` and `+0x6510` lists in all three instances (global, local scratch, per-entry), then prove or reject an actual data-flow link.
+
+
+## 2026-12-30 — Act28 previous-object snapshot and normalization fallback
+
+The special family-0x140 Act28 branch contains a confirmed previous-state mechanism around the shared object predicate CE240 and normalizer CE7D0.
+
+At handler VA `0x1426C7F80`–`0x1426C7FE8`, entry requires record fields `[rsp+0x199C] == 0xB3`, `[rsp+0x1998] == 0x108` or `0x10`, and nonzero gate byte `0x1695451F0). This gate byte is not the `VB_ANIME_FACES` flag at `0x1694A57BB`; its precise configuration name remains unknown. The candidate object is local at `rsp+0x1460`.
+
+The handler first calls CE240 on that local object:
+- **CE240 true:** imported CRT `memcpy` thunk `0x142B46710` copies `0xA110` bytes from `rsp+0x1460` to global snapshot base `0x16953B0E0`. This refreshes the saved object used by later Act28 passes.
+- **CE240 false:** the handler calls CE7D0 `0x1426CE7D0` with the local object.
+
+CE7D0 first checks that the saved global snapshot at `0x16953B0E0` itself passes CE240. It then reads baseline count at `0x16953B4A4` (snapshot offset `+0x13C4`) and baseline coordinate DWORD at `0x16953B6F8` (snapshot offset `+0x618`). Against those baseline values it processes the current local object's 24-byte records at `+0x6510`, selecting tag `+0x0C == 0x0F` and applying coordinate limits. Selected/normalized entries are assembled in temporary TLS scratch at `TEB-slot+0x10F5F0`, then copied back to the local array using imported `memmove` thunk `0x142B46720`.
+
+The same normalizer filters/compacts the local 6-byte rows at `+0x790) in place, updates counts `+0x9D0` and `+0x3C4`, updates auxiliary value `+0x9D8), adjusts local bounds `+0x61C/+0x624` when the required span is met, and finally tail-jumps to CE240 to revalidate the transformed local object.
+
+This confirms a real temporal state mechanism:
+
+`current local object -> CE240`
+- `true -> memcpy(0xA110) into saved global baseline`;
+- `false -> CE7D0 uses previously validated baseline to filter/compact current records, then CE240 rechecks`.
+
+The exact meaning of the selected record fields, the relationship to the 4-lane TLS state table, and the mapping to FaceNN slots remain open. The gate at `0x1695451F0` must not be mislabeled as `VB_ANIME_FACES`; that separate flag is `0x1694A57BB`. The current evidence proves temporal geometry normalization, not an end-to-end facial-expression transition.
