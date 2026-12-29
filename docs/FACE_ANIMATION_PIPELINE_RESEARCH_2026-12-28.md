@@ -3034,7 +3034,11 @@ Mode counts across the 232 records are `0:33, 1:63, 2:41, 3:79, 4:9, 5:7`. The r
 
 **Still open:** the semantic names of the source-space center/extent values, exact final display bounds, and the artistic/temporal meaning of each mode. Do not equate a mode number or transform value with a specific FaceNN slot, blink phase or dialogue expression until those mappings are separately proven.
 
-## 2026-12-29 correction — source-region grid is 5×2 per ten-key group
+## 2026-12-29 correction — source-region row uses a 20-ordinal cycle
+
+The reciprocal multiply at VA `0x14278F803` uses `0xCCCCCCCD >> 36` to calculate `q20=floor(ordinal/20)`, then forms `rem20=ordinal-20*q20=ordinal%20`. The row is `floor(rem20/5)`, implemented with `rem20*0x34 >> 8`, yielding row indices 0–3. The column is calculated independently as `ordinal%5`.
+
+This produces five columns × four row bands per 20-ordinal cycle. The shared asset number is still `floor(ordinal/10)`, so each numbered 10-key image group occupies two adjacent bands: even groups use rows 0–1, odd groups use rows 2–3. On the 1920×1844 ink canvas, the four possible Y positions are 0, 461, 922 and 1383. The earlier `%10` row expression and 5×2 statement were incorrect. Bastion ordinals 0–6 remain unchanged (rows 0 and 1).
 
 A final pass over the integer arithmetic at VA `0x14278F7FD`–`0x14278F872` corrected the source-row expression. The code computes `group=floor(ordinal/10)`, `remainder=ordinal-10*group`, `column=ordinal%5`, and `row=floor(remainder/5)`, equivalent to `floor((ordinal%10)/5)`. The row is calculated from `remainder*0x34 >> 8`, which yields 0 for remainder 0–4 and 1 for remainder 5–9. It is not `floor((ordinal%20)/5)`.
 
