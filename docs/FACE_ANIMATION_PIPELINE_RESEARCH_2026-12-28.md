@@ -3550,3 +3550,15 @@ The `s >= 1.9` blue continuation computes `w = clamp((L-9)/23,0,1)` and blends t
 Thus low L keeps the entry-7 affine stage; high L approaches (21,15,24). The earlier partial reference draft had this interpolation direction reversed and is now corrected. The `s < 1.9` path remains `0.14*stage + 0.86*row[8]`.
 
 The same helper's affine input is the live XMM13 value, not always a recomputed coordinate. The reference signature now accepts that value explicitly, and the affine channel conversion matches `CVTTSD2SI` truncation without imposing an extra 0..255 clamp.
+
+
+
+### Mode-0 patch placement within the green-dominant branch
+
+Control-flow reconstruction of VAs `0x142793EAE`–`0x142793EFB` corrects the placement note above: the mode-0 geometry/color override is **nested inside the green-dominant route**, after the green-vs-red/blue channel comparisons succeed. It is not a free-standing per-pixel override for every channel class.
+
+The green route condition is:
+- `(G > R+4 && G > B+3)`, or
+- `(mode != 1 && G > R+3 && G >= B-2)`.
+
+Only after this dispatch does the helper load row entries 5/6 and, for mode 0, test `scan>156 && 40<cross<79` and the local metric. The reference model now calls `mode0_green_patch()` from `green_route()`; it no longer exposes this as an independent top-level route.
