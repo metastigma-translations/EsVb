@@ -662,5 +662,30 @@ The separate scheduled replay function `0x14002E190` also calls the same dispatc
 
 1. Trace the producers of pending record `0x144A770A8` and correlate raw selectors 1..4 and their payload shapes with the descriptor patterns accepted by the Act28 filter.
 2. Determine how the extra mode-1 DWORD at index=target is used by finalizer/filter and whether this path populates a GPR1-style 64-byte descriptor or a separate variable-length command packet.
-3. Trace the filter's qualified return path at `0x140037041` through to the lane-record updates and fingerprint-key selection; this is the next critical join toward a synchronized HD-expression transition.
+3. Keep the GPR1 finalizer/filter path separate from the framebuffer/Act28 handler. The accepted return at `0x140037041` is not a call edge to the four lane records; trace only its own downstream consumer until a direct xref proves otherwise.
 4. Keep the native DIB capture as the later pixel-exact acceptance gate. P2b remains open until native pixel equivalence and one end-to-end Act28-driven HD-expression transition are both demonstrated.
+
+
+## P2b per-entry Face rendering bridge confirmed — 2026-12-30
+
+The per-entry object now has a directly traced writer-to-renderer path.
+
+- Writer `0x1426BA320` populates a shared per-entry object. For index `i = object[+0x3CC]`, it writes a primary fingerprint to `+0x6A0+4*i`, alternate fingerprint to `+0x6B0+4*i), alternate-needed flag to `+0x6F8+4*i), and rectangle `{x1,y1,x2,y2}` to `+0x538+16*i). It then increments the same count.
+- Consumer `0x142768B00` iterates that count, checks the matching rectangle row and per-entry suppression bit, and calls `0x1427808D0(render_context, object, i)` for that same index.
+- Face wrapper `0x1427808D0` tries `+0x6B0+4*i` first and then `+0x6A0+4*i` through loader/override helper `0x14278DD70`. On success it draws via `0x14277AFE0` and marks the render context as having drawn.
+- Four direct callers of the consumer have been found: `0x1427473A2`, `0x14274C7C5`, `0x142755655`, and `0x142759E89`.
+
+This establishes a concrete per-entry Face path with shared indexing of fingerprints and rectangles. It is an implementation-relevant bridge, not yet an end-to-end Act28 animation transition.
+
+### Correct separation of evidence tracks
+
+1. **Per-entry Face render path:** `0x1426BA320 -> object (+0x6A0/+0x6B0/+0x6F8 and +0x538) -> 0x142768B00 -> 0x1427808D0 -> 0x14278DD70 -> 0x14277AFE0`.
+2. **Framebuffer/Act28 path:** `0x1425A78F0 -> 0x1426C43D0`; caller passes framebuffer-derived scalar arguments and a stack output pointer, not the per-entry object pointer.
+3. **GPR1 path:** `0x140033430 / 0x140032A20 -> 0x1400338E0 -> 64-byte descriptor -> 0x1426AD560`; no direct edge to the other two paths is established.
+
+### Next repository-side work
+
+1. Trace whether the renderer's per-entry context/object is consumed by a caller that also invokes the framebuffer/Act28 handler; preserve call-stack/data-flow evidence rather than joining paths by shared image hashes.
+2. Trace the Face loader's success/failure return semantics and determine what the alternate-needed flag and metadata at `+0x6C4` change in the load call.
+3. Correlate the 4-lane handler's 232-key validation and emitted event words with the just-confirmed indexed Face draw path; establish whether an event causes a particular indexed draw or whether it is a separate overlay path.
+4. Keep native DIB capture as the later pixel-exact acceptance gate. P2b remains open until a frame-matched Act28-driven expression change is demonstrated.
