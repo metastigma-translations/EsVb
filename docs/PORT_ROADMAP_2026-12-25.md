@@ -640,3 +640,27 @@ GPR1 reader source offset `+0xD4` sets the current count; pending-record callbac
 2. Recover the GPR1 input producer/resource contents at selector 7 and align the 16 descriptor DWORDs with the filter's raw pattern checks.
 3. Continue the descriptor cache-hit/miss path through the graphics consumers and the four 48-byte Act28 lanes; establish the link to FaceNN slots/fingerprints without assigning unproven feature names.
 4. Keep native DIB capture as the later pixel-exact acceptance gate. P2b remains open until native pixel equivalence and one end-to-end Act28-driven HD-expression transition are demonstrated.
+
+
+## P2b callback selector -> mode dispatcher -> Act28 filter — 2026-12-29
+
+The pending-record callback selector mapping is now confirmed:
+- selector 1: class/flag parsing plus local conversion structure (not identified as face-specific);
+- selector 2: counter update, then helper `0x1400358C0(payload,0));
+- selector 3: optional diagnostic log of descriptor, then `0x1400358C0(payload,1));
+- selector 4: first payload DWORD enters mode dispatcher `0x14002E830`.
+
+The callback first copies `record[+4]*4` bytes from `record+8` to descriptor base `0x1446A53E0`, setting both current index `0x1447EC9A4` and target count `0x1447EC9A8` to the record count.
+
+The shared dispatcher selects modes 1..4 through `0x142B49A60`. Mode 1 appends its argument DWORD at descriptor base + current-index*4, increments the index, and when the target count is reached clears the primary mode global and jumps to finalizer `0x140035FC0`. Since callback has set index and target to the same count, selector 4 during active mode 1 appends one additional DWORD before immediately taking the complete/finalizer branch. The semantic role of this additional word remains unknown.
+
+Finalizer `0x140035FC0` performs descriptor/class checks and reaches Act28 filter `0x1426AD560` on a qualified path, with descriptor base in R9. This closes a static conditional path from callback selector 4 through state assembly to the Act28 filter, but does not show that every callback selector or dispatcher mode is a portrait operation.
+
+The separate scheduled replay function `0x14002E190` also calls the same dispatcher while draining three parallel queues at `0x1446B1520/0x1446B1560/0x1446B15A0` (count `0x1446B15E0`). Keep it distinct from the Act28 rectangle-record AoS.
+
+### Next repository-side work
+
+1. Trace the producers of pending record `0x144A770A8` and correlate raw selectors 1..4 and their payload shapes with the descriptor patterns accepted by the Act28 filter.
+2. Determine how the extra mode-1 DWORD at index=target is used by finalizer/filter and whether this path populates a GPR1-style 64-byte descriptor or a separate variable-length command packet.
+3. Trace the filter's qualified return path at `0x140037041` through to the lane-record updates and fingerprint-key selection; this is the next critical join toward a synchronized HD-expression transition.
+4. Keep the native DIB capture as the later pixel-exact acceptance gate. P2b remains open until native pixel equivalence and one end-to-end Act28-driven HD-expression transition are both demonstrated.
