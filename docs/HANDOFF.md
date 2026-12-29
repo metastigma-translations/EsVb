@@ -1,3 +1,11 @@
+## Cross-pack payload reuse checkpoint
+
+- All 300 Face payload blocks indexed across 50 files: 237 distinct fingerprints; 31 repeated groups.
+- There are no exact payload-block matches between different unique pack files. Every cross-file match is explained by Face23/Face25/Face32 being byte-identical full-pack duplicates.
+- This makes shared cross-character face-part reuse less likely, but does not prove that the six slots are animation frames. Slot meaning remains open until decoded and correlated with runtime updates.
+- Full index: `VBRBC/inputs/reports/face_block_cross_index_2026-12-29.json`.
+
+---
 ## Scope clarification — Pack410
 
 - Compared `Effects/Pack357.lz`–`Pack420.lz` (64 files). Only `Pack410.lz` is an exact Face-container match; it is identical to `Face29.pack`.
