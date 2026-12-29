@@ -3353,3 +3353,37 @@ If neither channel-dominance route is selected in this lower portion, the helper
 The raw mode-4 row has nonzero values only at indices 1,3,5,7; mode 5 only at 0,2,4,6,8. The branch routing above explains why all nine slots must be retained and why the row cannot be treated as a conventional nine-stop gradient. The opposite parity of the sparse rows is consistent with the separate pair slots being used by branch-specific interpolation. Do not infer named artistic roles from this pattern alone.
 
 **Still open:** the complete output equation for the blue branch (entries 7/8), the later shaping stage after the green 5/6 interpolation, and the remaining per-mode geometry/edge guards. The next verification target remains a deterministic DIB comparison against the native helper for one known fingerprint. P2b remains open.
+
+
+## 2026-12-29 follow-up — secondary colour routes reduced further
+
+### Green route: two-stage output
+
+After the scan/channel dispatch described above, the green route first interpolates entries 5 and 6:
+- Dg = 37 if mode == 1, otherwise 65.
+- wG = clamp((L - 27) / Dg, 0, 1).
+- C56 = lerp(RGB(row[5]), RGB(row[6]), wG).
+
+It then applies a second mix toward a fixed low-level colour:
+- wG2 = clamp((L - 9) / 29, 0, 1).
+- Cout = lerp((29, 21, 33), C56, wG2).
+
+The register sequence independently computes all three bytes and adds 0.5 before truncating to integer. Mode 0 has additional scan/cross geometry checks before the first interpolation; the equations above describe the common green-route colour math after that gate.
+
+### Blue route: entry-7 normalization and entry-8 spatial assist
+
+For the blue route, let C7 be RGB(row[7]). The code first constructs an affine-adjusted version:
+- C7_affine = round(0.41*C7 + (16.52, 11.8, 16.52)).
+- Db = 60 if mode == 1, otherwise 34.
+- wB = clamp((L - 25) / Db, 0, 1).
+- C7_stage = lerp(C7_affine, C7, wB).
+
+It then computes a separate spatial selector using the same canonical coordinates:
+- s = abs(cross + 0.29*scan - 66), if cross < 72.
+- s = abs(cross - 0.29*scan - 77), otherwise.
+
+When s < 1.9, the code performs an additional fixed blend of the intermediate result with RGB(row[8]): 14% of the current intermediate value plus 86% of entry 8, channel by channel. For s >= 1.9, execution takes a different continuation; that branch's full resulting equation is not yet reduced.
+
+The blue-route constants are loaded from .rdata at 0x142F52990 (0.41), 0x142F53300 (16.52), 0x142F53308 (11.8), 0x142F53310 (-25), 0x142F53190 (0.14), and 0x142F52DA8 (0.86). The entry-8 spatial selector uses 0.29, -66, -77, 72 and 1.9 from the neighbouring constant pool.
+
+This reduces substantial parts of both secondary routes but does not close every exit branch or the final DIB comparison. The neutral semantic rule still applies: these are pixel-class-dependent colour transforms, not yet identified facial features.
