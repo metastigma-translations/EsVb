@@ -779,3 +779,16 @@ The renderer builds canonical extents `E=(0.7*F2, F3+18+abs(F4))`, forms `C-E`/`
 F5 is nonzero only in the two dedicated warp modes: mode 1 has 59/63 nonzero records (range -3.66…3.94), mode 5 has 7/7 (range -1.40…2.31). Modes 0, 2, 3, 4 have F5=0. All six floats in mode 0 are zero in all 33 records. The row/grid formula remains the corrected 5×2 layout per ten-key group.
 
 The mode-1/5 branch additionally reads bits 16–23 of a DWORD argument at `[rsp+0x668]` (VA `0x142790034`), divides that byte by 10, and uses the normalized value in clamped interpolation parameters. The visible equations include `0.09*v + 0.29` and `0.85*v + 0.12`, followed by further clamps and scale factors. Its call-chain source is now identified: wrapper VA `0x1427808D0` reads the DWORD from the current per-entry field `+0x6C4`, passes it to the Face loader as a stack argument, and the Face loader forwards it as the Cast-helper's sixth argument. The producer and semantic name of `+0x6C4` remain unknown. This call site does not read the Act28 blink/lip event fields directly.
+
+## 2026-12-29 follow-up — `entry +0x6C4` is a cache/config revision snapshot
+
+The auxiliary DWORD consumed by the cast helper's mode-1/5 branch is not an unknown animation parameter after all. The wrapper at VA `0x1427808D0` reads it from the current per-entry `+0x6C4` field, forwards it to the Face loader, and the Face loader forwards it as the cast helper's sixth argument. The high byte (bits 16–23) is the value divided by 10 and used in the special interpolation equations.
+
+The `+0x6C4` field itself is filled by the Act28 handler from global DWORD `0x1432CF18C`:
+
+- VA `0x1426C4C50` reads the global into EAX; VA `0x1426C4C56` writes it to `[r13+0x6C4]`.
+- The global is initialized to 1 in the PE `.data` image, but it is mutable. Atomic increments occur at VA `0x1426A7610` during shared renderer/resource-registry update/cleanup, at VA `0x1426A7AC5` when runtime boolean `0x1694A579C` changes, and at VA `0x1426D1401` before the state-reset tail-call to `0x142803FF0`.
+- An independent consumer at VA `0x1426ABC04` compares this global with cached revision `0x169547108`. On mismatch, it stores the new revision and clears dependent cache pointers/fields at `0x169547110`, `0x169547118`, `0x169547120`, `0x1695470F8`, and `0x169547128`.
+- The Act28 handler compares the entry snapshot with another cached revision at `0x16957E804` (VAs `0x1426C6D82` and `0x1426C6FEA`), then updates that cached version at VA `0x1426C70E1` and clears related state when the revision/cache branch requires it.
+
+**Conclusion:** `+0x6C4` is a process-wide renderer/resource/configuration generation snapshot attached to each entry. It is not a FaceNN slot ID, character ID, `blink`, `lip`, or time counter. Modes 1/5 do consume its high byte in their interpolation path, but this is generation-dependent behavior; do not assign it animation semantics without new evidence.
