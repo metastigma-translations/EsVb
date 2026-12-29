@@ -3773,15 +3773,15 @@ The per-item packed event remains at `rsp+0x1B24+4*item`. Its bit/byte fields ar
 **Status:** producer-side rectangle extraction and the record layout are now confirmed. Remaining static work is to trace the upstream construction/lifetime of the command packet and map the two descriptor entries and four lane-state updates to fingerprint/FaceNN transitions without guessing facial-part semantics. P2b remains open pending native pixel comparison and an end-to-end Act28-to-HD-expression transition.
 
 
-## 2026-12-29 — Act28 packet source reaches the GSQ1 decoder
+## 2026-12-29 — Act28 packet source reaches GPR1/GSQ1 validation and a bounded reader
 
 The eight-DWORD command workspace used by the Act28 rectangle filter is now connected to its serialized input path.
 
 The only direct callsite found for filter entry VA `0x1426AD560` is VA `0x1400363DF`. It passes `R9=0x1446A53E0`, a global 32-byte workspace (`0x1446A53E0..0x1446A53FC`). The workspace is filled by reader helper VA `0x1400338E0`: source DWORD offsets `+0x90..+0xAC), stepping by four, are copied into workspace offsets `+0..+0x1C), also stepping by four.
 
-One caller of the reader is the GSQ1 parser VA `0x140032E50` at `0x140033464`; another reader call is at `0x14003490E`. The parser validates the little-endian signature DWORD `0x31515347` (ASCII `GSQ1`) and checks the relevant 16-bit coordinate/range fields. The resulting 8-DWORD global record is then consumed by the packet filter and appender. In that workspace, the appender reads packed coordinate pairs at `+0x04) and `+0x1C), and flags at `+0x10).
+The reader call at `0x140033464` is made by wrapper `0x140033430`, not by the GSQ1 parser. The wrapper first calls GPR1 validator/parser `0x140032A20` at `0x140033441`; that validator invokes the separate GSQ1 parser `0x140032E50` at `0x140032AF8`. After the GPR1 check, the wrapper establishes a bounded cursor over its input buffer and calls generic reader `0x1400338E0`; it later invokes `0x140032E50` again at `0x1400334BA` for a second-stage check. A separate caller at `0x14003490E` invokes the same bounded reader over global source buffer `0x14480C9D0..0x14480C9D0+[0x14480CBD0]`. The GSQ1 parser independently validates signature DWORD `0x31515347` (ASCII `GSQ1`) and its own range fields. Do not equate the reader's eight copied DWORDs to GSQ1 fields yet. The appender reads packed coordinate pairs from workspace `+0x04` and `+0x1C`, and flags from `+0x10`.
 
 Current traced chain:
-`GSQ1 record -> 0x1400338E0 bounded reader -> 0x1446A53E0 8-DWORD workspace -> 0x1426AD560 filter -> 0x1426BA320 rectangle appender -> 0x1426C43D0 Act28 dispatcher`.
+`GPR1 wrapper/validator (0x140033430 / 0x140032A20; associated GSQ1 checks at 0x140032E50) -> 0x1400338E0 bounded reader -> 0x1446A53E0 8-DWORD workspace -> 0x1426AD560 filter -> 0x1426BA320 rectangle appender -> 0x1426C43D0 Act28 dispatcher`.
 
-This closes the command-workspace producer step at the binary-decoder boundary, but not the higher-level owner or origin of the GSQ1 records. Their complete 8-DWORD semantics are intentionally left unnamed pending the remaining xrefs and resource correlation.
+This closes the command-workspace producer step at the generic bounded-reader boundary, but not the higher-level owner or origin of the command records. GPR1 validation, GSQ1 validation, and the eight-DWORD reader copy are separate stages in the observed call sequence. The exact semantic schema of those eight DWORDs is intentionally left unnamed pending the remaining xrefs and resource correlation.
