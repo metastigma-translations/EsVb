@@ -3722,3 +3722,9 @@ The VBRBC repository now contains the Windows capture scripts and raw-DIB export
 - Python exporter verifies row pitch/size and alpha, writes lossless PNG plus JSON/SHA metadata.
 
 Operator instructions: [VBRBC native DIB capture guide](https://github.com/metastigma-translations/VBRBC/blob/main/inputs/reports/face_native_dib_capture_guide_2026-12-29.md). The exporter includes a synthetic self-test in the forensic workflow. The native fixture itself still has to be captured from the Windows game process.
+
+
+
+## Capture-kit CI note — 2026-12-29
+
+The workflow was extended to compile and self-test `inputs/tools/face_dib_capture.py`. The push run for the workflow update, [52593243795](https://github.com/metastigma-translations/VBRBC/actions/runs/52593243795), again failed before runner allocation: job 162739904237 reports `runner_id=0`, empty runner name and `steps=[]`. Therefore the exporter CI test did not execute. The equivalent local synthetic capture/export prototype passed `py_compile` and `--self-test`; this remains distinct from GitHub CI PASS and from a real Windows DIB capture.
