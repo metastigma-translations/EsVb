@@ -820,3 +820,18 @@ The Remade HD atlas group/cell placements are separate: Kamorge group05 cell(4,2
 A reproducible mapper is committed at VBRBC `inputs/tools/face_fingerprint_slot_map.py`; it writes every ordinal-to-source match to JSON and checks the verified EXE SHA. Local `py_compile` and self-test pass. CI workflow run 23 (ID `52620543270`) did not execute: job runner_id=0, no runner name, zero steps. The direct full corpus analysis was completed in this session and saved in `inputs/reports/face_named_fallback_source_map_2026-12-30.json`.
 
 Source pixel identity is confirmed; semantic expression labels and frame-order behaviour are still not established.
+
+
+## P2b Bastion ordinal cache rekey confirmed — frame timing remains open — 2026-12-30
+
+The Face wrapper's cache key includes the dynamic ordinal from `0x1695451F8`:
+- pre-search sample at `0x14278E846) is compared with cache entry `+0x08`;
+- sentinel resolution at `0x14278F210) reads the current ordinal again;
+- successful load stores a fresh ordinal at cache entry `+0x08) at `0x14278E9AF);
+- another read at `0x14278EA08) is folded into the 64-bit cache identity.
+
+This prevents a prior cached Face presentation for one Bastion N from satisfying the cache lookup for a different N. The source mapping and cache rekey are statically confirmed.
+
+### Remaining frame-order question
+
+The static paths do not yet prove that Act28's write to `0x1695451F8` at `0x1426C8F22` precedes the Face wrapper's next draw in the same rendered frame. The wrapper samples a live global at multiple points, but there is no verified shared top-level call sequence/native capture yet. Continue by tracing the two parent render/update entry points and their frame dispatch order; keep the same-frame vs next-frame result explicitly open until proven.
