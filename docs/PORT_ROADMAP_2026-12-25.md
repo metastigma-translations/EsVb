@@ -487,3 +487,7 @@ The latest direct disassembly pass supersedes contradictory interim notes:
 - The blue affine branch adds the upstream XMM13 state, which is 0.5 on one direct edge entry or the transverse warp after the knot-coordinate setup. It must not be reconstructed unconditionally from the pixel coordinates. The affine stage uses truncation and no explicit byte clamp.
 
 These corrections are recorded in the VBRBC pixel-pass report and reflected in `face_pixel_reference.py`. The current model is still partial, and its 58 authored synthetic assertions have not yet been run against the latest GitHub file; the available Actions attempts have failed before runner allocation. The next acceptance gate remains native DIB capture/fixture and pixel-for-pixel differential validation, followed by Act28 timing correlation.
+
+
+
+**Blue secondary mix direction corrected (2026-12-29):** for s>=1.9 the exact operation is `stage*(1-w) + (21,15,24)*w`, with `w=clamp((L-9)/23)`. Low luminance retains the entry-7 stage; high luminance tends to the constant baseline. The reference implementation's prior blend direction was reversed and has been corrected. The s<1.9 route remains 14% stage +86% row[8]. XMM13 is now an explicit upstream affine-offset argument because its value differs between direct-edge and knot-prepared entries.
