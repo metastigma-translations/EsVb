@@ -325,3 +325,8 @@ For Bastion N0–6, group is 00, with derived (column,row) values (0,0), (1,0), 
 
 
 **P2b shared path-hook clarification (2026-12-29):** the generic path normalizer at VA `0x1426FA730` also queries the same null callback slot (`0x1432CF450`) using key `VB43_ART` (string VA `0x142F5CC7C`) and has a conditional rewrite branch for paths containing the `next43art` component. `VB43_INK` is queried by the ink path builder. Both keys use the same callback, whose uploaded-EXE target is the null stub `0x142842380`; neither prefix hook is active in the unmodified binary. The actual provider or external hook is still unidentified.
+
+
+**P2b source rectangle geometry recovered (2026-12-29):** the 28-byte per-key metadata lookup at `0x142F90DB0` is followed by explicit source-region arithmetic. For ordinal `n`, `column=n%5`, `row=floor((n%20)/5)`. For image width W and height H, the base source rectangle is X=`column*floor(W/10)`, Y=`ceil(row*H/4)`, width=`floor(W/10)`, height=`ceil((row+1)*H/4)-ceil(row*H/4)` (implemented as `(value+3)>>2` for nonnegative dimensions). On the verified 1920×1844 ink canvas this is 192×461 px; X positions 0/192/384/576/768 and Y positions 0/461/922/1383. The downstream function copies/repackages these pixels and uses additional record transforms; this is the input selection region, not yet a proof of final screen output or semantic atlas cells.
+
+**Bastion/helper control-flow detail:** sentinel `0xF2C60660` is replaced from global `0x1695451F8` before the cast helper checks `VB_ANIME_FACES` at `0x14278F2C4`. The normal 232-key lookup occurs in either branch; the flag-on branch additionally processes eight hard-coded key aliases. This is separate from Bastion key selection.
