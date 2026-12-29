@@ -855,3 +855,10 @@ The static paths now identify Act28 as `0x1425A78F0 -> 0x1426C43D0` (global Bast
 The WinDbg capture path is documented at VBRBC `inputs/reports/face_native_dib_capture_guide_2026-12-29.md`; breakpoint RVA `0x0279514A`, raw BGRA32 DIB pitch `0x600). The exporter is not a renderer or pixel-diff test. `face_pixel_reference.py` remains partial and must first be completed across all mode/edge exits and ordered composition. No native raw DIB or pixel-for-pixel pass is currently recorded.
 
 **P2b status:** source-slot map and Bastion cache rekey complete; six-byte list producer identified; source operands/object ownership, parent frame order, complete reference renderer and native DIB comparison remain open. No user EXE re-upload is required: all static findings refer to the committed VBRBC executable corpus.
+
+
+### Native DIB pixel comparator — 2026-12-30
+
+VBRBC now contains `inputs/tools/face_dib_compare.py` (tool commit `fb5a198cef6b044a45115950032c8b2da38adeb4`, blob `b6e2e142b47f8b82ae32df6026d42edf84b0f29e`). It compares raw BGRA32 DIB active pixels at row pitch `0x600` with an 8-bit RGB/RGBA PNG and reports exact pixels, per-channel errors, mean absolute error, hashes and mismatch coordinates. The VBRBC workflow includes syntax compilation and a self-test (workflow commit `ec9151d3152b5cb1b9df7c85f391c64fe47cd2b0`).
+
+Run 24 (`52625398343`) was queued at last check; no runner step or CI result is confirmed. The comparator is not the renderer and does not replace the required native capture or complete reference model. P2b remains open.
