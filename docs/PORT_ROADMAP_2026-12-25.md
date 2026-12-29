@@ -730,3 +730,23 @@ This is a concrete previous-frame/previous-valid-object continuity mechanism for
 3. Identify the semantic owner of gate byte `0x1695451F0` and its relationship, if any, to `VB_BASTION_FACE` and `VB_ANIME_FACES`.
 4. Continue the join from the normalized Act28 object to the four 48-byte lane states and the 232-entry fingerprint table. Do not equate state lanes with FaceNN slots until the exact key/index transition is visible.
 5. Keep native DIB capture as the later pixel-exact acceptance gate. P2b remains open until a frame-matched Act28-driven HD-expression transition and native pixel comparison are both demonstrated.
+
+
+## P2b direct Act28-to-Face key bridge confirmed — 2026-12-30
+
+The Act28 handler now has a directly proven state-to-image-key path through the existing Bastion sentinel:
+
+- Accepted `VB_BASTION_FACE` ordinal 0..6 is kept at `[rsp+0x13C]).
+- Handler compares it with global `0x1695451F8`, checks previous Bastion object snapshot `0x169530FC0` (current object prefix through `+0x6510+24*count`), and on refresh copies the full `0xA110)-byte current object to that snapshot before storing the new ordinal.
+- Face helper `0x14278F210` sees sentinel `0xF2C60660), loads the ordinal from `0x1695451F8`, and replaces the sentinel with entry `N` from fingerprint table `0x142F5D040`.
+- Exact table matches: N0..5 -> Face00 slots0..5; N6 -> Face01 slot0. All seven map to asset group 00, while N remains available to select per-key image-region metadata.
+- Face wrapper cache identity includes the current Bastion ordinal at per-entry `+0x08).
+
+Two snapshots must remain distinct: `0x169530FC0` is the Bastion object/cache snapshot associated with ordinal updates; `0x16953B0E0` is the prior-valid-object baseline used by CE7D0 geometry normalization.
+
+### What remains for P2b closure
+
+1. Confirm exact frame ordering from Act28 ordinal update through the subsequent Face draw/cache refresh, including whether the update is visible in the same frame or next frame.
+2. Trace the seven ordinal-specific image-region calculations and compare the actual source rectangles used for Face00 slots 0..5 / Face01 slot0.
+3. Produce the later native DIB/reference comparison; this is still the pixel-exact acceptance gate, not a prerequisite for the static key bridge.
+4. Keep expression labels neutral: the ordinal-to-slot mapping is exact, but semantic labels for states 0..6 are not proven.
