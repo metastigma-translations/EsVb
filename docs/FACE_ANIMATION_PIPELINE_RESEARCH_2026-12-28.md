@@ -518,3 +518,19 @@ The call at VA `0x14278E989` inside the Face-pack loader directly invokes the nu
 The PNG helper takes the incoming key as `ebp`, checks `VB_ANIME_FACES` at VA `0x14278F2C4`, constructs `cast/%02d.png` using the lookup path, and returns a status consumed by the Face loader at VA `0x14278E99B`. The return selects between the override-image path and the fallback/cleanup path.
 
 **Updated conclusion:** numbered cast PNG is an optional replacement/overlay hook integrated into the Face-pack loading route, not a fully independent portrait system. Its lookup key and numbered filename are computed by the helper; they are not established as the Face pack index or the six-slot number. The relation between the Act28 state record and that key is still open.
+
+
+## 2026-12-29 follow-up — 232 metadata keys map to 24 paired cast/ink asset IDs
+
+The numbered image helper's lookup now resolves as follows:
+
+- A 232-entry DWORD key table is located at VA `0x142F5D040`; all 232 values are unique in the analyzed EXE.
+- The helper scans four keys at a time and compares the incoming metadata value passed from the Face loader.
+- On a match, it reconstructs the key's ordinal, `r10 = 0..231`.
+- It computes `r11 = floor(r10 / 10)` with the reciprocal-multiply sequence (`0xCCCCCCCD`, shift `0x24`), yielding an asset ID `00..23`. Ten key ordinals map to each ID; the final bucket has two keys.
+- If no key matches, the helper uses `r10 = 236`, which also resolves to asset ID `23`.
+- The same `r11d` is used by both the `ink/%02d.png` path builder (VA `0x14273FDC0`) and the `cast/%02d.png` path formatter (format VA `0x142F90D92`). The ink path helper also receives the configuration lookup key `VB43_INK` (VA `0x142F60C06`).
+
+**Confirmed:** Face metadata keys feed a shared 24-number namespace for the ink/cast PNG pair. This index is computed from a 232-entry lookup table and is distinct from both the FaceNN pack number and the Face loader's six-slot counter. The ten-key grouping does not, by itself, prove ten chronological animation frames.
+
+The current VBRBC tree contains 12 tracked ink files, `Game/assets/ink/00.png`–`11.png`, and no tracked `cast/*.png` files. This is a useful corpus lead, but the exact runtime asset root and fallback behavior remain to be checked.
