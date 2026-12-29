@@ -709,3 +709,24 @@ This is a real common-code integration, but not proof that Act28 directly mutate
 2. Trace the population and lifetime of global working area `0x1432C0494` and the local Act28 scratch at `rsp+0x1460`; determine which events populate each list and when CE240 is called.
 3. Join the Act28 lane event/fingerprint-key path to the per-entry renderer only where the same row/key/index is demonstrated. Do not equate lane IDs, Face pack slots, or CE240 predicate success.
 4. Keep native DIB capture as the later pixel-exact acceptance gate. P2b remains open until a frame-matched Act28-driven HD-expression transition and native pixel comparison are both demonstrated.
+
+
+## P2b Act28 temporal object baseline confirmed — 2026-12-30
+
+The special family-0x140 Act28 branch maintains a previous-valid-object snapshot:
+
+- Candidate local object: `rsp+0x1460).
+- Branch gate: `[rsp+0x199C] == 0xB3), `[rsp+0x1998] == 0x108 or 0x10), and gate byte `0x1695451F0 != 0). This gate is not the `VB_ANIME_FACES` global (`0x1694A57BB)); its semantic name remains unknown.
+- The handler calls CE240 on the local object. On success, it copies `0xA110` bytes into saved global baseline `0x16953B0E0` using imported `memcpy`.
+- On failure, it calls CE7D0. CE7D0 first requires the saved global baseline to pass CE240, then filters/compacts the current object's 24-byte records (`+0x6510), normalizes its 6-byte rows (`+0x790)), updates counts/bounds, and rechecks the local object with CE240.
+- TLS `TEB-slot+0x10F5F0` is only a temporary compaction buffer; the filtered 24-byte records are moved back to the current object using `memmove`.
+
+This is a concrete previous-frame/previous-valid-object continuity mechanism for the Act28 structured geometry state. It is not yet a FaceNN slot mapping and does not by itself prove a visible facial change.
+
+### Next repository-side work
+
+1. Trace the lifecycle/reset of global snapshot `0x16953B0E0` and identify consumers beyond CE240/CE7D0; determine whether snapshot refresh is once per event, per frame, or tied to a specific control-file state.
+2. Correlate CE7D0's 24-byte tag-`0x0F` records and 6-byte normalized rows with the same per-entry object lists written by `0x1426BA320`; prove matching row values or producer callsites rather than inferring from the shared layout.
+3. Identify the semantic owner of gate byte `0x1695451F0` and its relationship, if any, to `VB_BASTION_FACE` and `VB_ANIME_FACES`.
+4. Continue the join from the normalized Act28 object to the four 48-byte lane states and the 232-entry fingerprint table. Do not equate state lanes with FaceNN slots until the exact key/index transition is visible.
+5. Keep native DIB capture as the later pixel-exact acceptance gate. P2b remains open until a frame-matched Act28-driven HD-expression transition and native pixel comparison are both demonstrated.
