@@ -399,3 +399,72 @@ The sample prefix is `05 80 07 00`, not `50 42 00 00` (`PB` plus two zero bytes)
 Reference: https://forums.qhimm.com/index.php?topic=7365.0 (original control-range discussion and worked references).
 
 Full numeric evidence: `VBRBC/inputs/reports/face_pack_survey_2026-12-29.json`, field `entropy_and_format_tests`.
+
+
+## 2026-12-29 — original EXE XREF, Face codec recovered, all 300 blocks decoded
+
+The user supplied `VanguardGame.exe.zip`; the ZIP was extracted with Python's standard-library `zipfile` module. The analyzed EXE is PE32+ AMD64, 54,985,728 bytes, SHA-256:
+
+`b00c052b5a68b5aae679e635230d7884d3ce7a947afdb32c2ecd0e3331b8e469`
+
+**Provenance:** this uploaded ZIP is not byte-identical to the ZIP currently stored in the connected VBRBC `main` branch. Findings below apply to the uploaded EXE hash above. The original executable and extracted binary remain outside Git.
+
+### Confirmed Face loader and block format
+
+Static disassembly of VA `0x14278DD70` (RVA `0x0278DD70`) located the Face pack reader/decoder. It validates the six-slot offset table and the common block marker `05 80 07 00`, then expands each payload to `0x780` (1,920) palette indices.
+
+The token grammar recovered directly from the bit-extraction and back-reference branches is:
+
+- **Literal:** `0` control bit followed by a 5-bit palette index (6 bits total).
+- **Back-reference:** `1` control bit, 8-bit source position, then a 4-bit length code (13 bits total); decoded copy length is `length_code + 3`.
+- Bits are read MSB-first from little-endian 32-bit words. The reader's upper bound is `(block_length & ~3) * 8 - 32`.
+- The zero-initialized history is a 256-byte circular buffer. A decoded byte at output position `p` is written to `(p + 0xEE) & 0xFF`; a copy reads forward from `(source + i) & 0xFF`, including overlapping copies.
+
+This is the game's own compact palette-index LZ-style stream. The earlier entropy, generic-compression, and direct FM2 codec probes were useful exclusions, but they are superseded as the primary format investigation: the real decoder is now identified. The FM2 format is not used as the decoder.
+
+### Confirmed palette and image geometry
+
+- `[0x10,0x50)` is a table of 32 little-endian RGB555 words, not merely a palette candidate.
+- The decoder creates a 40×48 index canvas (`0x780` bytes).
+- The renderer removes a 2-pixel border on each side, leaving 36×44 visible pixels.
+- Each RGB555 component is expanded from 5 to 8 bits by `(v << 3) | (v >> 2)`; alpha is set to `0xFF`.
+- The visible RGBA buffer is `0x18C0` bytes.
+- The six Face00 slots were decoded and visually inspected. They are recognizable, distinct facial images.
+
+The six slots are therefore six full portrait variants. Their exact semantics remain **open**: the static decode alone does not prove that they are six chronological animation frames rather than expression/action alternatives.
+
+### Confirmed in-engine image cache
+
+After creating the visible image, the EXE computes a 32-bit FNV-1a key with initial value `0x811C9DC5` and multiplier `0x01000193`, hashing the 15-bit palette word for each visible pixel (the high bit of the palette's second byte is masked with `0x7F`). Cache entries allocate `0x18E0` bytes, store the key at `+0x1C`, and place the `0x18C0` RGBA buffer at `+0x20`. Matching keys reuse an existing image. The loader's diagnostic format is:
+
+`[Faces43] %d original portraits from the disc, %d different\n`
+
+The code iterates 50 pack records and six payload slots per record. The diagnostic's second runtime value is produced by the image cache; do not infer its number from the 300 payload count.
+
+### Other portrait paths are separate until proven otherwise
+
+- `cast/%02d.png` is referenced by a different image-loading function at RVA `0x0278F210`–`0x027956D1`. It builds a numbered PNG path and hands it to a bitmap/image creation path. This is not the Face pack decompressor.
+- `VB_PORTRAITS`, `VB_ANIME_FACES`, and `VB_FACE28_LOG` are read in a configuration function at RVA `0x027D0120`–`0x027D0D02`; these are flags/configuration, not codec tokens.
+- `VB43_INK` and `ink/%02d.png` occur in a separate optional image-loading path. Its relationship to the original six slots is not yet demonstrated.
+- The `[Act28]`/blink/lip telemetry and the `[Faces43]` pack/cache path have not yet been tied together by a confirmed call or state mapping. Do not assign blink, lip, or expression labels to slots 0–5 yet.
+
+### Corpus validation
+
+The recovered decoder was checked against the repository's full `Face00.pack`–`Face49.pack` set:
+
+- 50 six-slot packs and 300 payload blocks inspected.
+- All 50 outer offset tables passed validation.
+- All 300 blocks passed the marker check and decoded without bitstream underflow.
+- Every block emitted exactly 1,920 indices; every index was in `0..31`.
+- For all blocks, consumed bits fit the executable's bound; the unused tail ranged from 0 to 31 bits.
+- Face00's six visible outputs are recognizable portraits, confirming the index stream, palette expansion, and crop together.
+
+A Python standard-library decoder was added at `VBRBC/inputs/tools/face_pack_decode.py`; a synthetic literal-only self-test passes. The VBRBC report `inputs/reports/face_codec_and_exe_xref_2026-12-29.md` records the EXE identity, code addresses, format, cache, and remaining questions.
+
+### Updated next actions
+
+1. Recover the mapping from the 50 pack indices to original character/portrait IDs and dialogue speaker identifiers.
+2. Trace the runtime state/command that selects each of the six slots; correlate it with `[Act28]` blink/lip telemetry before assigning semantics.
+3. Establish whether `VB_ANIME_FACES`, `VB_FACE28_LOG`, and the numbered `cast/%02d.png` override path converge on the same display layer or remain separate features.
+4. Capture the `[Faces43]` diagnostic at runtime and verify its two counts against the pack inventory and unique rendered-image cache.
+5. Keep P2b as a research/implementation blocker until one real dialogue sequence is mapped end-to-end. The decoder alone is not an implemented HD animated-portrait replacement.
