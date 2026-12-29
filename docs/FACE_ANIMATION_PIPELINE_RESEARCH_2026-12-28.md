@@ -441,12 +441,12 @@ After creating the visible image, the EXE computes a 32-bit FNV-1a key with init
 
 The code iterates 50 pack records and six payload slots per record. The diagnostic's second runtime value is produced by the image cache; do not infer its number from the 300 payload count.
 
-### Other portrait paths are separate until proven otherwise
+### Optional numbered PNG override is called from the Face loader
 
-- `cast/%02d.png` is referenced by a different image-loading function at RVA `0x0278F210`–`0x027956D1`. It builds a numbered PNG path and hands it to a bitmap/image creation path. This is not the Face pack decompressor.
+- `cast/%02d.png` is loaded by a helper at RVA `0x0278F210`–`0x027956D1`. It is a separate PNG decoder/override routine, but the Face-pack loader calls it directly at VA `0x14278E989` after creating the decoded-frame DIB. The Face loader passes dimensions plus a metadata/key value carried in its sixth argument; the helper returns a status that controls whether the optional override branch is used.
 - `VB_PORTRAITS`, `VB_ANIME_FACES`, and `VB_FACE28_LOG` are read in a configuration function at RVA `0x027D0120`–`0x027D0D02`; these are flags/configuration, not codec tokens.
 - `VB43_INK` and `ink/%02d.png` occur in a separate optional image-loading path. Its relationship to the original six slots is not yet demonstrated.
-- The `[Act28]`/blink/lip telemetry and the `[Faces43]` pack/cache path have not yet been tied together by a confirmed call or state mapping. Do not assign blink, lip, or expression labels to slots 0–5 yet.
+- The Face loader → numbered cast-PNG override call is confirmed, and both Act28 and that helper are gated by the same `VB_ANIME_FACES` global. A direct call from the Act28 handler into either loader, or a mapping from its blink/lip values to Face slots 0–5, remains unproven. Do not assign blink, lip, or expression labels to slots 0–5 yet.
 
 ### Corpus validation
 
@@ -509,3 +509,12 @@ The dword is stored in the per-item event array at `[rsp + 4*r13 + 0x1B24]` (VA 
 **Confirmed:** blink and lip are separate pieces of state in the Act28 handler's event record; the blink value is selected from an 11-entry lookup table, while lip is calculated separately.
 
 **Still open:** the table's temporal units/phase meaning have not been verified at runtime, and its 11 values are not the six Face pack slots. No direct mapping from these event fields to Face slot 0–5 has yet been established. Do not equate the table or event fields with the Face pack slot index.
+
+
+## 2026-12-29 follow-up — direct Face loader to cast-PNG call
+
+The call at VA `0x14278E989` inside the Face-pack loader directly invokes the numbered PNG helper at VA `0x14278F210`. The call occurs after the base DIB has been created. The Face loader passes `esi` in `edx`, `r14d` in `r8d`, and `ebx` in `r9d`; `ebx` is the metadata/key value supplied in the Face loader's sixth stack argument. Its caller at VA `0x1427808D0` loads that value from `[rdi + 4*r12 + 0x6B0]`. It is distinct from the Face loader's own six-slot loop counter `r12d`.
+
+The PNG helper takes the incoming key as `ebp`, checks `VB_ANIME_FACES` at VA `0x14278F2C4`, constructs `cast/%02d.png` using the lookup path, and returns a status consumed by the Face loader at VA `0x14278E99B`. The return selects between the override-image path and the fallback/cleanup path.
+
+**Updated conclusion:** numbered cast PNG is an optional replacement/overlay hook integrated into the Face-pack loading route, not a fully independent portrait system. Its lookup key and numbered filename are computed by the helper; they are not established as the Face pack index or the six-slot number. The relation between the Act28 state record and that key is still open.
