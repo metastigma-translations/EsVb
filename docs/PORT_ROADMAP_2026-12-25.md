@@ -508,3 +508,13 @@ The reference module now exposes both guard functions and has 79 synthetic bound
 2. Finish the blue-helper's remaining output and routing details, including entry-context/XMM13 handling.
 3. Capture the native intermediate/final DIB for one fingerprint on Windows and compare pixel-for-pixel against the reference.
 4. Continue the same fingerprint into Act28 choice/blink/lip updates and demonstrate a synchronized HD expression transition.
+
+
+
+## Native DIB fixture acquisition route — 2026-12-29
+
+The native helper's intermediate 32-bit surface now has an exact static capture recipe. It writes each pixel to `base + row*0x600 + column*4`; row pitch is 0x600 bytes (384 pixels), alpha is forced to FF, and the base pointer is stored in `[rsp+0x208]`. The row count is saved at `[rsp+0x230]`; the column loop bound is `ebp`.
+
+For a native fixture, break at VA `0x14279514A` immediately before `GDI32!SetStretchBltMode(hdc,4)`, then dump `row_count*0x600` bytes from `[rsp+0x208]`. Valid pixel bytes per row are `column_count*4`; little-endian DWORD output is BGRA bytes. This breakpoint is after the pixel loops and before final HALFTONE/StretchBlt scaling.
+
+This is a recipe, not an actual fixture: the present Linux analysis session cannot execute the Windows GDI helper. The next comparison must pair the dump with its exact fingerprint/ordinal/mode/source identity and compare the unscaled DIB pixel-for-pixel against the reference model.
