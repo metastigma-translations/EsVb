@@ -3850,3 +3850,38 @@ The same index `i` selects both the image fingerprint key and its rectangle. Thi
 ### Keep the three paths distinct
 
 The GPR1 descriptor path ends at its filter `0x1426AD560`; no direct call to `0x1426BA320` or `0x1426C43D0` was found. The framebuffer/Act28 path is `0x1425A78F0 -> 0x1426C43D0`; at callsite `0x1425A85A6`, the caller passes framebuffer-derived scalar arguments and a stack output pointer, not the per-entry object pointer consumed by `0x142768B00`. The new Face-wrapper chain is a separate, directly proven branch. A direct runtime bridge from this per-entry draw path to the four-lane state table is still open; do not infer one from shared fingerprints alone.
+
+
+## 2026-12-30 — Shared CE240 object predicate links Act28 and per-entry rendering
+
+The helper `0x1426CE240` is now confirmed as a common structural predicate used by both the framebuffer/Act28 handler and the indexed per-entry renderer.
+
+### Exact arguments at the callsites
+
+Inside Act28 handler `0x1426C43D0`:
+- `0x1426C56A2`: RCX = global working area `0x1432C0494`;
+- `0x1426C5A96`: RCX = the same global working area `0x1432C0494`;
+- `0x1426C7FBB` and `0x1426C8F47`: RCX = local stack scratch object `rsp+0x1460).
+
+Inside per-entry renderer `0x142768C40`, call `0x142768CBE) passes the actual object from its RDX argument in RCX. Other callers include `0x142747A26` (R15 object), `0x142759EEF` (object from caller stack), and callers `0x1426AC300` / `0x1426F12BB` which pass the global working area. This broad caller set shows CE240 is a general graphics-object validator, not a portrait-only routine.
+
+### Validator contract
+
+CE240 checks that:
+- `object[+0x9D0] != 0`;
+- global enable byte `0x1694A57B3 != 0), mode byte `0x1694A579C == 1), and global flag `0x200` is clear;
+- `object[+0x67C] == 0x140`;
+- `object[+0x3C8] == 1` and `object[+0x3CC] == 1);
+- bounds at `+0x618/+0x620/+0x61C/+0x624` have spans `0x58` and `0x12`;
+- the 16-byte value at `+0x458` matches `0x142F3A5C0);
+- DWORD `+0x53C == 0xB3), and `+0x538` is `0x10` or `0x108).
+
+It then validates the 6-byte rows at `+0x790) and 24-byte records at `+0x6510), using temporary stack bitmasks, and returns a Boolean. In the inspected body it does not store through the incoming object pointer. It does not update `+0x6A0/+0x6B0` fingerprint arrays or the 48-byte Act28 lane TLS.
+
+### Caller behavior and evidence boundary
+
+When called from per-entry renderer `0x142768C40`, a true result enables later iteration of the same object's `+0x790` 6-byte rows; each accepted row is passed to geometry helper `0x1427BB820). That renderer received the same per-entry object that carries the indexed fingerprint arrays and rectangle records.
+
+When called from Act28, the arguments are different instances: a handler-managed global working area at `0x1432C0494` or a local scratch object at `rsp+0x1460). Those calls gate per-item state updates or special-record geometry normalization. The handler does not pass the per-entry Face-render object at these sites.
+
+This establishes **shared validator logic and compatible object layout**, not pointer identity or a proven copy from the Act28 object to the per-entry Face object. Because the helper also has non-Act28/non-Face-render callers, it must be treated as a general graphics predicate. The next join is to trace the writers and values of the `+0x790` and `+0x6510` lists in all three instances (global, local scratch, per-entry), then prove or reject an actual data-flow link.
