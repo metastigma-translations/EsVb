@@ -294,3 +294,10 @@ None of the five U+1 keys matches the 232-entry table or the special no-match ke
 
 
 **P2b special cast-hash aliases (2026-12-29):** the cast helper has eight explicit fingerprint aliases before the 232-entry table scan. `EAAC5137` and `7E5DAF0A` remap to table word `B5C1AFAA` (ordinal 203 → asset group 20) with stored tag 1. `04E761AC` and `B944E9C2` remap to `91F1913F` (ordinal 210 → group 21) with stored tag 0. `A605B56B` and `16587F3B` remap to the same entry 210/group 21 with stored tag 3. `2509567E` and `6D5761E0` remap to entry 210/group 21 with stored tag 2. These are explicit remaps; tag 0–3 is stored independently of the asset group. The later branch at VA `0x14278F6EC` tests only its sign (`-1` ordinary path vs. nonnegative alias tag); it does not branch separately on 0/1/2/3 here. Do not call these tag values frame/pose/crop modes.
+
+
+**P2b VB_BASTION_FACE checked (2026-12-29):** this setting is not a direct portrait path or Face-slot selector. The Act28 handler at VA `0x1426C4540` treats the environment value as a path to a file, polls it at 180 ms intervals, and expects exactly 12 bytes in the form `Bastion/1N\n`, where N is 0–6. On a changed value it emits `[Workshop] Bastion expression %u\n` and stores the last observed number to suppress duplicate logs. No direct read of that stored number by the Face decoder, cast helper, or slot renderer was found.
+
+This confirms a file-driven Workshop/diagnostic hook with an unresolved external consumer; it does not explain the Face47–Face49 fingerprint misses or prove that Bastion values map to Face slots 0–5. Keep this hook separate from the decoded Face format and Act28 blink table until a runtime trace or external Workshop component demonstrates a consumer.
+
+**P2b next blocker:** inspect the special asset-23 fallback and its missing-key case, trace the producer of the Face descriptors for Face47–Face49, and map actual slot-state transitions. The Bastion file protocol is documented but is not itself the implementation route.
