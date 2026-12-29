@@ -7560,3 +7560,33 @@ Build a standalone Windows x64 diagnostic executable against the exact SDL 3.4.1
 - zlib/raw-deflate/gzip/bzip2/xz-LZMA/Brotli/LZ4 probes all reject this sample. Recompression expands it (zlib 991 B, bzip2 1,233 B, LZMA 1,040 B versus 980 B input).
 - Applying the published FM2 token ranges after the Face prefix parses `5D 97 24` as 32×`0x97` plus 36 literals, then hits `C4 9F 29` = back-reference distance `0x299F` while only 68 output bytes exist. Direct FM2 decoding is invalid; the FM2 sample's documented `PB 00 00` marker also differs from `05 80 07 00` here.
 - No decoded image, palette/CLUT, or animation-slot semantics are established. Prefer the actual executable loader/XREF over another codec guess. Full figures: `VBRBC/inputs/reports/face_pack_survey_2026-12-29.json` → `entropy_and_format_tests`.
+
+
+---
+
+# Active technical checkpoint — 2026-12-30 (Act28/Face render bridge and P2b)
+
+## Confirmed
+
+- Act28 accepted Bastion ordinal is written to global `0x1695451F8`; the Face sentinel resolver reads it and substitutes fingerprint table entry N. The first seven entries correspond to Face00 slots 0–5 and Face01 slot 0.
+- The Face wrapper samples Bastion ordinal before cache lookup and folds it into the cache identity after load. This confirms re-keying on N change, not the exact same-frame display timing.
+- The large render object has three independent fields: `+0x9D0` counts six-byte rows at `+0x790`; `+0x3CC` counts indexed Face key/rectangle entries; `+0x3C8` is an independent validator gate.
+- The shared CE240 predicate is read-only. Act28 callsites pass its global working object or local stack object; the per-entry renderer passes its own Face object. Shared helper/layout is not proof of pointer identity.
+- VBRBC report and EsVb roadmap were updated and re-read. VBRBC commit `423ce408a92c0dc1a346f0a64492b69e6c0fd1dd`; EsVb roadmap commit `0f63f073386a23e14af4987aea6b690b714a49ec`.
+
+## Open
+
+1. Trace the source operands of the six-byte row writer and establish whether Act28's list is copied/aliased into the per-entry Face object.
+2. Recover the common parent/frame dispatch order to determine whether the Act28 ordinal write is visible before Face draw in the same frame or the next frame.
+3. Complete the reference renderer across all remaining mode/edge exits and ordered pass composition.
+4. Capture native DIB bytes before final GDI scaling and compare against a complete reference output. The current capture/exporter does not constitute that diff.
+
+## Validation / CI
+
+- VBRBC Actions run 23 attempt 2 was retried; it again ended before runner assignment with `runner_id=0` and no steps. No CI pass is claimed.
+- The exact analyzed executable is in the repository's `Game/bin/VanguardGame.exe.zip` corpus; the unrelated root-level EXEs are different PE images and must not be substituted.
+- No raw native DIB or WinDbg trace has been committed; live capture remains required for visual frame timing and pixel comparison.
+
+## Next concrete step
+
+Continue static tracing of the `+0x790` producer's source values and object transfer to per-entry rendering. Preserve the native DIB capture as a separate runtime acceptance test. Do not mark P2b complete until both frame-order and pixel-diff gates pass.
