@@ -256,3 +256,12 @@ After P0 is visibly functional, validate the already-working HD texture replacem
 **P2b metadata lookup resolved (2026-12-29):** the cast helper scans a 232-entry unique DWORD key table at VA `0x142F5D040`. A matched key's ordinal (0–231) is divided by 10 to produce shared image number 0–23. A missing key falls back through ordinal 236, which also yields image 23. The same number is used to request both `ink/%02d.png` and `cast/%02d.png`; the ink path builder receives the `VB43_INK` configuration key. This mapping is separate from FaceNN pack index and the six-slot counter. Current VBRBC assets include `ink/00.png`–`ink/11.png`, but no tracked cast PNGs.
 
 **Next implementation-relevant research:** determine what the 232 metadata keys correspond to in the caller's source table, inspect the available 12 ink PNGs against the image loader's expected dimensions/layer format, and trace the generated image-number pair into the Act28 update/render path. The ten keys per image number are grouping only, not evidence of ten animation frames.
+
+
+**P2b key derivation resolved (2026-12-29):** the 232-entry table at VA `0x142F5D040` contains 32-bit image fingerprints. EXE helper VA `0x1426F90D0` calculates a 36×44 visible-region FNV-1a hash (seed `0x811C9DC5`, multiplier `0x01000193`, each RGB555 word masked with `0x7FFF`). This is the same fingerprint construction used by the Face renderer/cache.
+
+The state-preparation function at VA `0x1426BA320` writes a primary fingerprint to per-item field `+0x6A0`; it conditionally calculates an alternate mode-1 fingerprint into `+0x6B0` when descriptor byte `[r8+0x08]` is greater than `[r8+0x10]`, otherwise copies the primary key. Face wrapper VA `0x1427808D0` tries `+0x6B0` first and retries `+0x6A0` if the Face load/override path fails. The alternate flag's exact semantic name remains unknown.
+
+This means the cast/ink mapping is keyed by original image content, not opaque sequential metadata. The 232 hashes are divided into 24 numbered asset groups via `floor(ordinal/10)`. A direct value-by-value comparison of all 232 embedded hashes with all 300 decoded slots remains to be done; do not claim every hash has been assigned to a specific FaceNN slot.
+
+**Narrowed next action:** correlate the primary/alternate fingerprints against the 300 decoded slots and 24 numbered assets, then trace which Act28 state condition selects the alternate key. Only after this should the six Face slots be assigned animation/expression semantics or an HD replacement be implemented.
