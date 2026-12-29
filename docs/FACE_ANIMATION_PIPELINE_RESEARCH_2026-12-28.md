@@ -700,3 +700,10 @@ For the seven Bastion indices, the current mapping is therefore:
 The PNG IHDR headers of all tracked files `Game/assets/ink/00.png`–`11.png` were checked. Every file is 1920×1844, 8-bit RGB (PNG color type 2), non-interlaced, with no alpha channel; individual sizes are approximately 3.1–4.4 MB. This proves matching canvas/encoding but does not establish the images' visual semantics or whether they replace the base Face image.
 
 The `ink/00..11` loop in resolver VA `0x1427959E0` is a pre-indexed fast path: it constructs candidate names and compares them against the supplied full path. When no candidate matches, the function continues into a generic full-path cache/loader route. The generic path routine at VA `0x1426FA730` copies/normalizes the supplied path and constructs a module-relative path using `GetModuleFileNameW` (IAT VA `0x1431A9F90`) before continuing through general resource/file handling. Therefore the 12-entry fast path does not cap the hash-derived asset namespace at 11; higher IDs can continue through the generic path, subject to file availability.
+
+
+## 2026-12-29 follow-up — shared null callback exposes both VB43_ART and VB43_INK path hooks
+
+The generic path-normalization helper at VA `0x1426FA730` queries the same indirect configuration callback slot at VA `0x1432CF450`, but with UTF-16 key `VB43_ART` (string VA `0x142F5CC7C`). It scans path components for the literal `next43art` and contains a conditional prefix/path-rewrite branch when a nonempty string is returned. This is separate from the `VB43_INK` key used by the indexed ink path builder.
+
+Both keys call through the same callback slot. In the uploaded EXE that slot points to the null stub at VA `0x142842380` (`xor eax,eax; ret`), so neither path hook supplies a prefix in the unmodified binary. These are extension points in the path code, not evidence that the EXE reads active environment variables or ordinary config-file entries. The external mechanism that could replace the callback has not been identified.
