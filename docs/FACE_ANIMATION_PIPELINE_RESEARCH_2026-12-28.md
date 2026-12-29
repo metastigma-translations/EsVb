@@ -598,7 +598,7 @@ A focused disassembly of the Face loader's cache setup at VA 0x14278F5E1 shows t
 4. If +0x08 is nonzero, the code skips construction/loading of cast/%02d.png.
 5. If +0x08 is zero, it formats cast/%02d.png at VA 0x142F90D92 and submits it to the same resolver.
 
-Thus the observed order is ink-first, cast-fallback. The exact semantic type of the cached object's +0x08 field is not named yet; the branch condition itself is confirmed. There is no evidence that these two files are simultaneously alpha-composited as separate layers.
+Thus the observed order is ink-first, cast-fallback. The cached object's `+0x08` field is specifically its HDC: the resolver creates it with `CreateCompatibleDC(NULL)` at VA `0x142795EBC`, and cleanup releases it with `DeleteDC`; `+0x10` is the HBITMAP from `CreateDIBSection` and is released with `DeleteObject`. A non-null ink HDC therefore suppresses the cast fallback; a missing HDC causes the cast path to be attempted. There is no evidence that these two files are simultaneously alpha-composited as separate layers.
 
 Resource resolver VA 0x1427959E0 has a 12-entry fast path: it constructs and compares the caller's full path against canonical ink/00.png through ink/11.png, then selects the corresponding pre-indexed resource/cache entry. If none matches, it proceeds to the generic full-path cache/loader path rather than rejecting the path. Thus the 00..11 loop is not a hard cap on the shared 00..23 namespace or proof that ink/12..23.png cannot load; higher names use the general path.
 
@@ -709,3 +709,47 @@ The `ink/00..11` loop in resolver VA `0x1427959E0` is a pre-indexed fast path: i
 The generic path-normalization helper at VA `0x1426FA730` queries the same indirect configuration callback slot at VA `0x1432CF450`, but with UTF-16 key `VB43_ART` (string VA `0x142F5CC7C`). It scans path components for the literal `next43art` and contains a conditional prefix/path-rewrite branch when a nonempty string is returned. This is separate from the `VB43_INK` key used by the indexed ink path builder.
 
 Both keys call through the same callback slot. In the uploaded EXE that slot points to the null stub at VA `0x142842380` (`xor eax,eax; ret`), so neither path hook supplies a prefix in the unmodified binary. These are extension points in the path code, not evidence that the EXE reads active environment variables or ordinary config-file entries. The external mechanism that could replace the callback has not been identified.
+
+## 2026-12-29 follow-up — downstream portrait source warp and resampling recovered
+
+The renderer after the ordinal-specific source crop has now been traced beyond the earlier "copy/repack" boundary.
+
+### Bitmap wrapper object
+
+The 0x30-byte wrapper initialized by resolver VA `0x1427959E0` has the following confirmed fields:
+
+| Offset | Meaning | Evidence |
+|---:|---|---|
+| `+0x00` | DIB pixel-data pointer | Used as the base for pixel addressing |
+| `+0x08` | HDC | Created with `CreateCompatibleDC(NULL)`; destroyed with `DeleteDC` |
+| `+0x10` | HBITMAP | Created with `CreateDIBSection`; destroyed with `DeleteObject` |
+| `+0x18` | Loaded image width | Used in source row addressing and crop calculations |
+| `+0x1C` | Loaded image height | Used in vertical crop calculations |
+
+This also makes the earlier fallback condition precise: `cast/%02d.png` is attempted only when the ink resource did not produce an HDC.
+
+### Intermediate source repack
+
+After selecting the ordinal's base crop, the code calls `GdiFlush` at VA `0x14278F897`, calculates the cropped source pointer, then calls the wrapper at VA `0x142B46720`. That wrapper is a direct thunk to CRT `memmove` (IAT VA `0x1431AAEE0`).
+
+The code moves four source rows at a time into four destination bands at offsets `0x000`, `0x600`, `0xC00`, and `0x1200`; after each four-row group, it advances the destination base by `0x1800`. Each copied row is `4 * floor(image_width/10)` bytes. These are intermediate scratch-buffer bands, not four PNG layers.
+
+### Per-pixel spatial mapping
+
+The code at VAs `0x14278FAEA`–`0x14279166B` then evaluates floating-point coordinate functions for each destination pixel. It consumes all five leading floats from the 28-byte record (`+0x00..+0x10`), its mode DWORD at `+0x14`, and the final float at `+0x18`. The resulting coordinates select neighboring source 32-bit pixels; the routine interpolates their RGB channel values and writes a new 32-bit pixel. The write path ORs `0xFF000000` into every output word, forcing alpha opaque. The internal destination row pointer advances by `0x600` bytes (384 32-bit pixels) per row; this is a work-surface pitch, not a confirmed final screen size.
+
+### Confirmed branches for the +0x14 mode
+
+The integer mode controls actual resampling branches:
+
+- Mode 1 satisfies `mode | 4 == 5` and enters a dedicated branch at VA `0x142790034`.
+- Mode 2 takes a separate setup branch at VA `0x14278FFA0`.
+- Mode 4 selects coefficient `0.43` from the two-entry constant table near VA `0x142F529D8`; the other modes in that test select `0.36`.
+- Modes 0, 3 and 5 use the common coefficient branch.
+- All 33 mode-0 records have all five leading floats and the final float equal to zero.
+
+Mode counts across the 232 records are `0:33, 1:63, 2:41, 3:79, 4:9, 5:7`. The five leading floats and final float are per-key transform parameters, not generic dimensions. Their exact semantic names remain open: the EXE proves they feed spatial mapping/interpolation, but the code alone does not yet justify labels such as eye center, mouth radius, scale, or expression strength.
+
+**Confirmed:** bitmap object layout, fallback condition on HDC, four-band memmove repack, 384-pixel internal row pitch, opaque-alpha RGB interpolation, and the mode-dependent transform branches.
+
+**Still open:** symbolic meaning of individual float fields, full final output bounds/coordinate mapping, and the artistic/temporal meaning of each mode. Do not equate any mode number with a specific FaceNN slot, blink phase or dialogue expression until those mappings are separately proven.
