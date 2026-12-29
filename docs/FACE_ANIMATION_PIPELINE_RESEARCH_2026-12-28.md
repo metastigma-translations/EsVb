@@ -3456,3 +3456,15 @@ Local validation performed against the authored file:
 Workflow `.github/workflows/portrait-forensics.yml` now runs both checks. The push-triggered run for workflow-update commit `d2ae4f31399a7c02a25d62d81ee4fd4a05499588` was created as run `52583041438` and was queued at the last status check; no CI result is claimed yet.
 
 **Next gate:** add the remaining common guards without guessing, then expose a single-fingerprint native DIB capture/fixture and compare the reference implementation pixel-for-pixel. Only after that should it be adapted into the runtime renderer. Act28 expression timing remains a separate end-to-end acceptance gate.
+
+
+### Post-knot high-luminance preserve branch — 2026-12-29
+
+The shared pass has an additional strict bypass before the mode-specific lower-region dispatch. With source channels extracted as R/G/B, it preserves the original pixel when both conditions are true:
+
+- `L = 0.3R + 0.6G + 0.1B > 241`;
+- `R - B < 19`.
+
+The branch jumps to the original-pixel write path, where RGB is retained and output alpha is forced to 0xFF. Equality at L=241 or R-B=19 does not trigger this bypass.
+
+The partial reference module now exposes `high_luma_preserve()` and includes strict-boundary tests for both comparisons. This is a confirmed shared guard, not a facial-part label. Other mode/edge filters remain open.
