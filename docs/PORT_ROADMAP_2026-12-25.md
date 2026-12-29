@@ -689,3 +689,23 @@ This establishes a concrete per-entry Face path with shared indexing of fingerpr
 2. Trace the Face loader's success/failure return semantics and determine what the alternate-needed flag and metadata at `+0x6C4` change in the load call.
 3. Correlate the 4-lane handler's 232-key validation and emitted event words with the just-confirmed indexed Face draw path; establish whether an event causes a particular indexed draw or whether it is a separate overlay path.
 4. Keep native DIB capture as the later pixel-exact acceptance gate. P2b remains open until a frame-matched Act28-driven expression change is demonstrated.
+
+
+## P2b shared graphics-object validator — Act28/per-entry connection narrowed — 2026-12-30
+
+A common helper at `0x1426CE240` is called by both Act28 and the per-entry renderer, but callsite arguments show that the object instances differ.
+
+- Act28 calls with global working area `0x1432C0494` at `0x1426C56A2` and `0x1426C5A96`, and with local stack scratch `rsp+0x1460` at `0x1426C7FBB` and `0x1426C8F47`.
+- Per-entry renderer `0x142768C40` calls it at `0x142768CBE` with its actual object pointer (original RDX).
+- Additional callers `0x142747A26`, `0x142759EEF`, `0x1426AC300), and `0x1426F12BB` establish that this is a shared graphics helper, not a portrait-specific function.
+- CE240 checks a constrained object layout: `+0x9D0` nonzero, `+0x67C=0x140), counts `+0x3C8/+0x3CC=1), bounds at `+0x618..+0x624) with spans `0x58/0x12), a 16-byte constant at `+0x458), and fields `+0x538/+0x53C) matching `0x10|0x108` and `0xB3`. It also validates the lists at `+0x790) (6-byte rows) and `+0x6510) (24-byte records).
+- The helper is read-only with respect to its input object and returns Boolean. Per-entry renderer uses a true result to continue processing the same `+0x790) list and call `0x1427BB820`. Act28 uses the result to gate separate global/local scratch branches.
+
+This is a real common-code integration, but not proof that Act28 directly mutates the Face-render per-entry object or its `+0x6A0/+0x6B0` fingerprint entries. The object identity/data-flow join remains open.
+
+### Next repository-side work
+
+1. Trace writers for the 6-byte list `+0x790) and the 24-byte records `+0x6510) in the Act28 global object, local scratch object, and per-entry Face object. Look for actual copies/aliases and compare row layouts.
+2. Trace the population and lifetime of global working area `0x1432C0494` and the local Act28 scratch at `rsp+0x1460`; determine which events populate each list and when CE240 is called.
+3. Join the Act28 lane event/fingerprint-key path to the per-entry renderer only where the same row/key/index is demonstrated. Do not equate lane IDs, Face pack slots, or CE240 predicate success.
+4. Keep native DIB capture as the later pixel-exact acceptance gate. P2b remains open until a frame-matched Act28-driven HD-expression transition and native pixel comparison are both demonstrated.
