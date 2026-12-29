@@ -307,3 +307,6 @@ This confirms a file-driven Workshop/diagnostic hook with an unresolved external
 
 
 **P2b ink fallback condition resolved (2026-12-29):** the 0x30-byte bitmap wrapper returned by resolver VA `0x1427959E0` stores its DIB pixel pointer at `+0x00`, HDC at `+0x08`, HBITMAP at `+0x10`, width/height at `+0x18/+0x1C`. `+0x08` is the HDC returned by `CreateCompatibleDC(NULL)`; `+0x10` is the HBITMAP from `CreateDIBSection`. The Face helper tests the ink wrapper's HDC: if non-null it skips `cast/%02d.png`; if null it tries cast fallback. Thus the branch tests successful creation of an ink memory DC, not an unexplained flag. The resolver converts source RGB to a 32-bit DIB and forces alpha to `0xFF`; that still does not prove a simultaneous layer/compositing role.
+
+
+**P2b VB43_INK callback status (2026-12-29):** the indirect callback slot at VA `0x1432CF450` points in the uploaded EXE to stub `0x142842380` (`xor eax,eax; ret`), which always returns null. A full-disassembly scan found 21 indirect calls through the slot and no in-image store replacing it. The path-prefix insertion code exists but is inactive by default in this binary; an external runtime hook/patch would be required to supply a nonempty prefix. There is no evidence that the EXE reads `VB43_INK` directly from an environment variable or normal config file.
