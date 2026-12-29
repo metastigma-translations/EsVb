@@ -172,6 +172,15 @@ The earlier checkpoint above is historical and has been superseded by direct sta
 
 **Next P2b action:** trace the slot-selection state from dialogue/action processing into the Face cache, correlate one character's six slots with `[Act28]` events, then implement a single-character vertical slice. Do not select an animation representation or assign slot names before that mapping is confirmed.
 
+**P2b follow-up — Act28/PNG feature link (2026-12-29)**
+
+A second XREF pass found that `VB_ANIME_FACES` is read at RVA `0x027D045C` and stored in global byte `0x1694A57BB`. The same byte gates both the Act28 glyph/action handler (`0x1426C83CC`, `0x1426C84B4`) and the numbered cast-PNG loader (`0x14278F2C4`). This confirms that the per-glyph/action processing path and `cast/%02d.png` overrides are controlled by the same anime-face feature flag.
+
+The `VB_FACE28_LOG` variable controls a diagnostic branch in handler RVA `0x026C43D0). Its format exposes `f`, `lane`, `key`, `n`, `glyph`, `new`, `choice`, `blink`, and `lip`. The handler has one identified direct caller at VA `0x1425A85A6`.
+
+**Revised next action:** trace how the Act28 handler's `glyph/new/choice/blink/lip` values produce a selected numbered cast image, then correlate that selection with the six decoded Face-pack slots. This is now a narrower target than a generic scan of all UI or portrait code. The exact slot mapping remains open; the shared feature flag is not proof that the Face pack slots and cast PNG indices are interchangeable.
+
+
 ### P3 — External MP4 cutscenes (bounded vertical slice; no longer blocks P0–P2)
 
 **Current diagnosis**
