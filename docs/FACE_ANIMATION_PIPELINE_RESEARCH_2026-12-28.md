@@ -3788,9 +3788,8 @@ The Act28 filter `0x1426AD560` receives the descriptor pointer as `R9=0x1446A53E
 
 Two separate handlers (`0x14002EA61` and `0x14002ECB2`) can replace DWORD `+0x00` from `ESI`. Immediately before the main filter call, `0x1400362E0..0x1400362F0` adds the current value at `0x144810C3C` to DWORD `+0x04` and writes back its low 16 bits. These are raw access facts only; semantic field names are not yet proven.
 
-Current confirmed route:
+The exact schema of the 16 DWORDs and the relationship between these GPR1 filter signatures and the four 48-byte lane states remain open. The earlier implication that the GPR1 filter calls the rectangle appender and four-lane handler is withdrawn: these are separate call paths. P2b remains open pending native pixel comparison and one end-to-end Act28-driven HD-expression transition.
 
-`GPR1 input -> 0x140033430 / 0x140032A20 wrapper -> 0x1400338E0 reader (+0x90..+0xCC -> 64-byte descriptor) -> 0x1426AD560 filter -> 0x1426BA320 appender -> 0x1426C43D0 four-lane handler`.
 
 The exact schema of the 16 DWORDs, the relation between these signatures and the four 48-byte lane states, and the mapping from lanes to FaceNN slots remain open. P2b remains open pending native pixel comparison and one end-to-end Act28-driven HD-expression transition.
 
@@ -3823,3 +3822,31 @@ The dispatcher switches on primary mode global `0x1446B1440` (values 1–4, tabl
 Finalizer `0x140035FC0` reads descriptor DWORD 0 and the dynamic count, performs class/counter and special-case checks, and on a qualified route calls filter `0x1426AD560` at `0x1400363DF` with descriptor base in R9. The filter result then controls the accepted/common path versus subsequent special handling. This establishes a concrete conditional bridge from pending callback selector 4 through mode-1 accumulation to the Act28 filter, but not a claim that every selector/mode/finalizer call represents a face animation.
 
 A separate caller `0x14002E190` drains a scheduled queue stored as three parallel DWORD streams at `0x1446B1520`, `0x1446B1560`, and `0x1446B15A0`, count at `0x1446B15E0`, and invokes the same mode dispatcher under a temporary guard value of 4. Keep this queue/replay structure distinct from the 16-byte Act28 rectangle records.
+
+
+## 2026-12-30 — Per-entry fingerprint and rectangle records reach the Face wrapper
+
+The data flow from the common writer helper to the Face renderer is now established.
+
+Writer `0x1426BA320` is called from `0x1426B73B1` and `0x1426B745E`; it receives the per-entry object in `RCX) (caller passes `rbp+4`) and packed command packet in `R8`. For accepted rectangle commands it validates X span `0x28` or `0x40`, Y span `0x30), the packet flag mask `([r8+0x10] & 0x01800000) == 0x00800000), and the four-entry limit at object `+0x3CC).
+
+For current index `i=object[+0x3CC]`, the same helper:
+- writes packed descriptor metadata to `+0x690+4*i`;
+- computes primary RGB555 fingerprint using `0x1426F90D0(mode=0)` and stores it at `+0x6A0+4*i`;
+- stores the alternate-needed flag at `+0x6F8+4*i`, from the comparison `byte[r8+8] > byte[r8+0x10]`;
+- computes mode-1/U+1 fingerprint into `+0x6B0+4*i` only when needed; otherwise duplicates the primary key;
+- writes `{x1,y1,x2,y2}` as four DWORDs at `+0x538+0x10*i), then increments count `+0x3CC`.
+
+Renderer `0x142768B00` receives the drawing context in `RCX) and this same object in `RDX). Its four direct callers are `0x1427473A2`, `0x14274C7C5`, `0x142755655`, and `0x142759E89`. It iterates the object count at `+0x3CC); for each enabled index it checks the corresponding rectangle row at `+0x538+16*i` against X/Y clip limits and the suppression bit at `render_context+0x12B4). It then calls `0x1427808D0(render_context, object, i)` with the same index.
+
+Face wrapper `0x1427808D0` reads the alternate fingerprint from `+0x6B0+4*i`, primary fingerprint from `+0x6A0+4*i), and alternate-needed flag from `+0x6F8+4*i` (plus metadata at `+0x6C4+4*i)). It first tries loader/override helper `0x14278DD70` with the alternate key; on false, it retries with the primary key. On success it transforms coordinates with `render_context[+0x20]`, calls draw helper `0x14277AFE0`, sets `render_context[+0x2C]=1), and returns success.
+
+This confirms the complete indexed relationship:
+
+`0x1426BA320 writer -> indexed primary/alternate keys + matching rectangle -> 0x142768B00 consumer -> 0x1427808D0 -> 0x14278DD70 Face load/override -> 0x14277AFE0 draw`.
+
+The same index `i` selects both the image fingerprint key and its rectangle. This is a concrete implementation bridge for the per-entry Face rendering path.
+
+### Keep the three paths distinct
+
+The GPR1 descriptor path ends at its filter `0x1426AD560`; no direct call to `0x1426BA320` or `0x1426C43D0` was found. The framebuffer/Act28 path is `0x1425A78F0 -> 0x1426C43D0`; at callsite `0x1425A85A6`, the caller passes framebuffer-derived scalar arguments and a stack output pointer, not the per-entry object pointer consumed by `0x142768B00`. The new Face-wrapper chain is a separate, directly proven branch. A direct runtime bridge from this per-entry draw path to the four-lane state table is still open; do not infer one from shared fingerprints alone.
