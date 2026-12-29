@@ -801,3 +801,86 @@ The `+0x6C4` field itself is filled by the Act28 handler from global DWORD `0x14
 Wrapper `0x1426D1400` atomically increments `0x1432CF18C` and jumps to reset helper `0x142803FF0`, which clears sentinels `0x1432CF3A8`, `0x1432CF3AC`, `0x1432CF3B0` and writes `-1` to `0x1432CF3B4`.
 
 **Interpretation:** entry `+0x6C4` is a broad renderer/configuration generation snapshot advanced by `VB_HUD`, `VB43_MIXES`, `VB43_CLASSIC` or shared registry mutation. The special warp branch's use of bits 16–23 is a byte of that generation token, not a blink/lip/frame parameter.
+
+## 2026-12-29 follow-up — second per-key profile table and ordinal-specific handlers
+
+A further pass after the 28-byte transform identified an independent 40-byte table and two ordinal dispatch tables.
+
+### Second table at VA 0x142F927A0
+
+The EXE reads a second 232-entry table at VA `0x142F927A0`, using a 40-byte stride. Each entry is exactly ten float32 values, interpreted as two consecutive five-float profiles:
+
+- Profile A: `G0..G4`
+- Profile B: `G5..G9`
+
+The common continuation at VA `0x142791674` copies the 40-byte record into a local buffer and iterates twice with a 0x14-byte step (VA `0x142791960` onward). Profile A is skipped when `G2 == 0`; profile B is skipped when `G7 == 0`. The table scan found no cases where the activation float was zero while another float in that same profile was nonzero.
+
+Each active profile feeds a separate source-space center/extent calculation. For a profile `(P0,P1,P2,P3,P4)`:
+
+`center = (P0, P1)`
+
+`half_extent = (0.78 * P2, P3 + 4 + abs(P4))`
+
+For A, P0–P4 are G0–G4; for B they are G5–G9. The 0.78 factor is loaded from VA `0x142F52E60`; the vertical addition 4.0 is loaded from VA `0x142F52E50`. The calculated bounds are scaled against the selected source region/canonical coordinate dimensions (144×173), converted to integer coordinates and clipped before the subsequent pixel mapping. This is a separate profile scheme from the 28-byte table (0.7 horizontal factor and +18 vertical base).
+
+Corpus counts across 232 records:
+
+| Profile status | Count |
+|---|---:|
+| A active (`G2 != 0`) | 143 |
+| B active (`G7 != 0`) | 148 |
+| Both active | 140 |
+| A only | 3 |
+| B only | 8 |
+| Neither active | 81 |
+
+Activation by 28-byte mode:
+
+| Mode | Records | A active | B active | Both | Neither |
+|---:|---:|---:|---:|---:|---:|
+| 0 | 33 | 18 | 17 | 17 | 15 |
+| 1 | 63 | 37 | 37 | 37 | 26 |
+| 2 | 41 | 27 | 30 | 25 | 9 |
+| 3 | 79 | 48 | 50 | 48 | 29 |
+| 4 | 9 | 6 | 7 | 6 | 2 |
+| 5 | 7 | 7 | 7 | 7 | 0 |
+
+This confirms that the six-field 28-byte record is not the full transform description: up to two independently enabled spatial profiles also exist for every fingerprint ordinal. Their exact visual semantics are not yet established; do not name them as eye/mouth/eyebrow regions without asset/runtime correlation.
+
+### Two ordinal dispatch tables: 15 hard-coded per-image presets
+
+After the first transform pass, the Cast helper dispatches the original ordinal at VA `0x142790F60`:
+
+- Jump table `0x142F534B0`: 49 slots for ordinals 42–90. Nine slots jump to individual setup handlers; the others go to common continuation VA `0x142791674`.
+- Jump table `0x142F53574`: 42 slots for ordinals 164–205. Six slots jump to individual setup handlers; the others go to the same common continuation.
+- The common target is not an error path. These ordinary slots continue through the shared second-table/profile processing.
+- Each of the 15 unique special handlers loads hard-coded constants from .rdata and rejoins shared processing (principally at VA `0x142791253`).
+- All 15 special ordinals have mode 0 and zero values in the six floats of the 28-byte table. Their specific parameters are supplied by hard-coded code branches and/or the second 40-byte profile table.
+
+The 15 special ordinals were matched by exact image fingerprint to the decoded Face corpus:
+
+| Ordinal | Key | Exact Face source | Special handler VA |
+|---:|---|---|---:|
+| 42 | `BDDEB497` | Face07 slot 0 | `0x142790FB8` |
+| 44 | `9B2C2EBA` | Face07 slot 2 | `0x142791070` |
+| 54 | `86BBC2B2` | Face09 slot 0 | `0x142791092` |
+| 56 | `4CCD3FBA` | Face09 slot 2 | `0x142791009` |
+| 66 | `9CF504E1` | Face11 slot 0 | `0x142791026` |
+| 68 | `6797A2D0` | Face11 slot 2 | `0x1427910C1` |
+| 85 | `AA333AB5` | Face14 slot 1 | `0x1427910E7` |
+| 87 | `C2543005` | Face14 slot 3 | `0x14279111E` |
+| 90 | `524EA385` | Face15 slots 0, 3, 4 (duplicate decoded image) | `0x142791052` |
+| 164 | `D26A275A` | Face29 slot 0 | `0x142790FEB` |
+| 170 | `AD7F46CF` | Face30 slot 0 | `0x14279121B` |
+| 172 | `09F8865E` | Face30 slot 2 | `0x1427911B3` |
+| 194 | `CA6A5E3D` | Face35 slots 0, 3, 4 (duplicate decoded image) | `0x1427911E7` |
+| 197 | `DCFB4850` | Face36 slots 0, 2, 3, 4 (duplicate decoded image) | `0x14279117C` |
+| 205 | `8FDB7CD1` | Face40 slots 0–5 (all six decode identically) | `0x14279114D` |
+
+For ordinals 44, 56, and 172, both 40-byte profiles are also inactive (all ten G fields are zero). The other twelve special ordinals have at least one active profile in the 40-byte table as well as a hard-coded dispatch handler.
+
+### Reproducible table extraction
+
+A standard-library-only utility was added to VBRBC at `inputs/tools/face_transform_table_dump.py`. It extracts all 232 fingerprints, 28-byte records, 40-byte records and both switch tables. Its synthetic self-test passes, and its CSV output was compared with the independent local extraction: all 232 rows and all fields matched for EXE SHA-256 `b00c052b5a68b5aae679e635230d7884d3ce7a947afdb32c2ecd0e3331b8e469`. The manual forensic workflow now runs this self-test and exports the CSV/JSON when dispatched.
+
+**Evidence boundary:** the record layouts, activation fields, geometric equations, special ordinal handlers and source fingerprint mappings are confirmed. The artistic semantics of the profiles/handler constants and their exact relationship to live Act28 state are still open. Keep P2b active; this is transform reconstruction, not yet proof of a synchronized animated-portrait replacement.
