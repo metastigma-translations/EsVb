@@ -638,3 +638,22 @@ The two target table words were read directly from the analyzed EXE's 232-entry 
 **Confirmed:** the eight alias values are hard-coded remapping cases for groups 20 or 21. The stored tag integers 0–3 are separate from the asset group, hash ordinal, FaceNN pack number, and six-slot index; this routine consumes their sign only as an alias/non-alias marker.
 
 **Open:** the purpose of storing the exact tag values 0/1/2/3 is not established by this routine. Do not name them as animation frame, expression, orientation, or crop modes.
+
+
+## 2026-12-29 follow-up — VB_BASTION_FACE is a file-driven Workshop expression diagnostic
+
+The ASCII/wide setting name `VB_BASTION_FACE` is referenced by the Act28/portrait handler at VA `0x1426C4540` (handler entry VA `0x1426C43D0`), not by the Face block decompressor or the numbered cast-PNG lookup. The environment value is stored as a process-wide string at global VA `0x16957B520`, and the handler only enters this path when `VB_PORTRAITS` is enabled.
+
+The handler rate-limits its file polling with `GetTickCount64` to once per 0xB4 (180 ms), opens the configured path with `CreateFileW` for read access, and reads up to 13 bytes. A command is accepted only when the file returns exactly 12 bytes and has the exact ASCII form:
+
+`Bastion/1N\n`
+
+where `N` is one digit from `0` through `6`. The parser verifies the eight-byte `Bastion/` prefix, the two bytes `1 `, the digit, and the final LF. It converts the digit to integer 0–6.
+
+When this integer changes from the previous value stored at global VA `0x16957B548`, the code emits:
+
+`[Workshop] Bastion expression %u\n`
+
+(format string VA `0x142F607C3`) and updates the remembered value. The global is used in this polling/duplicate-log suppression path; no direct read of it by the Face decoder, cast helper, or image-slot renderer was found in the complete disassembly.
+
+**Conclusion:** `VB_BASTION_FACE` is a file-driven Workshop/IPC-style expression diagnostic hook. It is not a direct PNG path and its 0–6 command value is not passed to the six-slot Face decoder or the 232-key cast/ink lookup in this code path. Do not equate `Bastion/10..16` with Face slots 0–5, nor with the 11-entry blink lookup. Whether an external Workshop component consumes this diagnostic is outside the evidence in this executable.
