@@ -3711,3 +3711,14 @@ Local synchronized-copy validation: `py_compile` and the synthetic self-test pas
 ## Latest workflow attempt — 2026-12-29
 
 The push triggered by the reference update produced run [52589782653](https://github.com/metastigma-translations/VBRBC/actions/runs/52589782653). It ended with workflow conclusion `failure`; job `162727984190` reports `runner_id=0`, empty runner name and `steps=[]`. No test step ran. This is the same pre-runner failure pattern as the earlier attempts, not evidence that the source self-tests failed. The exact platform-side startup reason remains unavailable. Local synchronized-copy `py_compile` and the 85-assertion self-test pass; CI PASS remains unverified.
+
+
+
+## Native DIB capture kit — 2026-12-29
+
+The VBRBC repository now contains the Windows capture scripts and raw-DIB exporter:
+- deferred WinDbg breakpoint at `VanguardGame+0x279514A` / RVA `0x0279514A`;
+- dump command reads `[rsp+0x208]`, DWORD `[rsp+0x230]`, and `ebp`, then writes exactly `rows*0x600` bytes;
+- Python exporter verifies row pitch/size and alpha, writes lossless PNG plus JSON/SHA metadata.
+
+Operator instructions: [VBRBC native DIB capture guide](https://github.com/metastigma-translations/VBRBC/blob/main/inputs/reports/face_native_dib_capture_guide_2026-12-29.md). The exporter includes a synthetic self-test in the forensic workflow. The native fixture itself still has to be captured from the Windows game process.
