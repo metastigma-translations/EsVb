@@ -644,7 +644,7 @@ The two target table words were read directly from the analyzed EXE's 232-entry 
 
 The wide setting name `VB_BASTION_FACE` is read by the Act28/portrait handler at VA `0x1426C4540` (handler entry `0x1426C43D0`), gated by `VB_PORTRAITS`. Its value is a path to a control file, not a PNG filename.
 
-The handler rate-limits polling with `GetTickCount64` to once per 0xB4 ticks (180 ms), opens the configured path with `CreateFileW`, and accepts only a 12-byte command in the exact ASCII form `Bastion/1N\n`, where N is 0–6. On a changed value it emits `[Workshop] Bastion expression %u\n` (format VA `0x142F607C3`).
+The handler rate-limits polling with `GetTickCount64` to once per 0xB4 ticks (180 ms), opens the configured path with `CreateFileW`, and accepts only a 12-byte command in the exact ASCII form `Bastion/1 N\n`, where N is 0–6. On a changed value it emits `[Workshop] Bastion expression %u\n` (format VA `0x142F607C3`).
 
 **Correction to the earlier diagnostic-only interpretation:** the parsed number is also used in portrait selection. It is retained in local `[rsp+0x13C]` (VA `0x1426C4AB1`), compared against current global `0x1695451F8` at VA `0x1426C8C2D`, and then written to that global at VA `0x1426C8F22`.
 
