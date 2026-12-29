@@ -11853,3 +11853,18 @@ A direct indexed byte check confirms command start `0x22D` / absolute decoded pa
 - This may be relevant to `[Faces43]`'s “original portraits from the disc / different” counter, but no runtime count was captured. Verify the counter's actual values and deduplication key before drawing a conclusion.
 
 ---
+
+
+---
+
+## P2b portrait-render checkpoint — 2026-12-30
+
+- Bastion ordinal-to-Face lookup is confirmed: Act28 writes the accepted ordinal to `0x1695451F8`; the Face sentinel resolver substitutes one of the first seven 232-table fingerprints; the source mapping is N0–5 → Face00 slots 0–5, N6 → Face01 slot 0. The Face wrapper also includes the current ordinal in cache identity, so a change in N forces a different presentation cache key.
+- The per-entry object remains a separate pointer from the Act28 local/global working objects. They share CE240's validation contract, but this alone is not pointer identity or proof of a copied object.
+- The six-byte row list at `+0x790` has its own count at `+0x9D0`; `+0x3CC` indexes Face key/rectangle entries; `+0x3C8` is an independent CE240 gate. Do not mix these counters.
+- VBRBC report update: commit `423ce408a92c0dc1a346f0a64492b69e6c0fd1dd`, blob `d0e025b90462c923cb8f486fee770f6136a3e734`. EsVb roadmap update: commit `0f63f073386a23e14af4987aea6b690b714a49ec`, blob `b20629088466de838535b4c91735328783dd5193`. Both files were fetched again; the returned blob SHAs match.
+- Current P2b blockers: source-operand trace for the six-byte writer and object ownership/copy join; top-level order of Act28 update vs per-entry Face draw; completion of the partial pixel reference model; native DIB capture and exact diff.
+- The native capture is a live Windows/WinDbg operation at RVA `0x0279514A`; no raw DIB/log is present in Git. Do not report the pixel diff as run.
+- GitHub Actions run 23 attempt 2 was retried and again failed before runner assignment (`runner_id=0`, `steps=[]`). This is not a code-level failure and not a CI pass.
+
+**Next action:** continue the static object-producer/ownership trace from the committed executable corpus; in parallel, retain the native DIB capture as the runtime-only gate. No EXE re-upload is required.
