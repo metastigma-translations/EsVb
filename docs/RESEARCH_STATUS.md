@@ -7545,3 +7545,10 @@ Build a standalone Windows x64 diagnostic executable against the exact SDL 3.4.1
 - Inspected the top-level headers of `Effects/Pack357.lz`–`Pack420.lz` (64 files). Only `Pack410.lz` shares the Face eight-offset/six-slot outer layout; it is byte-identical to `Face29.pack`.
 - The other 63 files show different leading structures. Treat the cross-directory match as one isolated exact duplicate, not evidence that the Effects directory broadly uses the Face container.
 - Representative header examples and exact offsets are in `VBRBC/inputs/reports/face_pack_survey_2026-12-29.json` → `effects_pack_comparison`.
+
+## 2026-12-29 — cross-pack block reuse survey
+
+- Indexed all 300 payload blocks across 50 Face packs: 237 distinct block fingerprints, 31 repeated groups.
+- 25 repeated groups are contained within a single file. The 6 cross-file groups occur only at matching slots in Face23/Face25/Face32, which are whole-file byte-identical duplicates.
+- After collapsing those duplicate filenames, no exact block is shared between two different unique Face pack files. This argues against shared identical face-part blocks being reused across many characters, but does not distinguish frame sequences from character-specific expression/component records.
+- Full report: `VBRBC/inputs/reports/face_block_cross_index_2026-12-29.json`.
