@@ -3773,15 +3773,21 @@ The per-item packed event remains at `rsp+0x1B24+4*item`. Its bit/byte fields ar
 **Status:** producer-side rectangle extraction and the record layout are now confirmed. Remaining static work is to trace the upstream construction/lifetime of the command packet and map the two descriptor entries and four lane-state updates to fingerprint/FaceNN transitions without guessing facial-part semantics. P2b remains open pending native pixel comparison and an end-to-end Act28-to-HD-expression transition.
 
 
-## 2026-12-29 — Act28 packet source reaches GPR1/GSQ1 validation and a bounded reader
+## 2026-12-29 — Act28 filter descriptor provenance correction
 
-The eight-DWORD command workspace used by the Act28 rectangle filter is now connected to its serialized input path.
+The prior paragraph incorrectly connected generic bounded reader VA `0x1400338E0` to the 32-byte object passed to the Act28 filter. A direct instruction-level trace shows that they are separate.
 
-The only direct callsite found for filter entry VA `0x1426AD560` is VA `0x1400363DF`. It passes `R9=0x1446A53E0`, a global 32-byte workspace (`0x1446A53E0..0x1446A53FC`). The workspace is filled by reader helper VA `0x1400338E0`: source DWORD offsets `+0x90..+0xAC), stepping by four, are copied into workspace offsets `+0..+0x1C), also stepping by four.
+The Act28 rectangle filter at `0x1426AD560` is called from `0x1400363DF` with `R9=0x1446A53E0`. This is a global object of at least 32 bytes, read by the filter as its packet/descriptor. Its initializing producer remains unresolved. One confirmed update immediately before the filter call occurs at `0x1400362E0..0x1400362F0`: the code reads DWORD `0x1446A53E4`, adds the current value from `0x144810C3C`, and writes the low 16 bits back to `0x1446A53E4`. The meaning of this low-word adjustment is not established.
 
-The reader call at `0x140033464` is made by wrapper `0x140033430`, not by the GSQ1 parser. The wrapper first calls GPR1 validator/parser `0x140032A20` at `0x140033441`; that validator invokes the separate GSQ1 parser `0x140032E50` at `0x140032AF8`. After the GPR1 check, the wrapper establishes a bounded cursor over its input buffer and calls generic reader `0x1400338E0`; it later invokes `0x140032E50` again at `0x1400334BA` for a second-stage check. A separate caller at `0x14003490E` invokes the same bounded reader over global source buffer `0x14480C9D0..0x14480C9D0+[0x14480CBD0]`. The GSQ1 parser independently validates signature DWORD `0x31515347` (ASCII `GSQ1`) and its own range fields. Do not equate the reader's eight copied DWORDs to GSQ1 fields yet. The appender reads packed coordinate pairs from workspace `+0x04` and `+0x1C`, and flags from `+0x10`.
+The generic bounded reader `0x1400338E0` belongs to a separate input/restore path:
 
-Current traced chain:
-`GPR1 wrapper/validator (0x140033430 / 0x140032A20; associated GSQ1 checks at 0x140032E50) -> 0x1400338E0 bounded reader -> 0x1446A53E0 8-DWORD workspace -> 0x1426AD560 filter -> 0x1426BA320 rectangle appender -> 0x1426C43D0 Act28 dispatcher`.
+- Wrapper `0x140033430` calls GPR1 validator/parser `0x140032A20`; that validator independently invokes GSQ1 parser `0x140032E50`.
+- The wrapper then sets a bounded cursor and calls `0x1400338E0` at `0x140033464), followed by another `0x140032E50` call at `0x1400334BA`.
+- The reader writes configuration globals including `0x1446B14C4) and adjacent locations. It does **not** write `0x1446A53E0`.
+- The reader's second observed caller is restore routine `0x1400348E0) at `0x14003490E), which reads a saved stream at `0x14480C9D0) with length `0x14480CBD0), then restores multiple unrelated global buffers/state areas. No direct link from this route to the Act28 descriptor is established.
 
-This closes the command-workspace producer step at the generic bounded-reader boundary, but not the higher-level owner or origin of the command records. GPR1 validation, GSQ1 validation, and the eight-DWORD reader copy are separate stages in the observed call sequence. The exact semantic schema of those eight DWORDs is intentionally left unnamed pending the remaining xrefs and resource correlation.
+Confirmed Act28 chain:
+
+`0x1446A53E0 descriptor (producer unresolved) -> 0x1426AD560 filter -> 0x1426BA320 rectangle appender -> 0x1426C43D0 four-lane dispatcher`.
+
+Keep GPR1/GSQ1 validation, generic bounded-reader/state restore, and Act28 descriptor provenance as separate evidence tracks until a direct write/data-flow xref proves a connection. P2b remains open; do not infer facial-part semantics from descriptor fields or lane IDs.
