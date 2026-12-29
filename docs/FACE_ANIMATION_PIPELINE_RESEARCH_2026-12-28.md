@@ -699,7 +699,7 @@ For the seven Bastion indices, the current mapping is therefore:
 
 ## 2026-12-29 follow-up — all twelve ink PNGs share the same 1920×1844 RGB canvas
 
-The PNG IHDR headers of all tracked files `Game/assets/ink/00.png`–`11.png` were checked. Every file is 1920×1844, 8-bit RGB (PNG color type 2), non-interlaced, with no alpha channel; individual sizes are approximately 3.1–4.4 MB. This proves matching canvas/encoding but does not establish the images' visual semantics or whether they replace the base Face image.
+The PNG IHDR headers of all tracked files `Game/assets/ink/00.png`–`11.png` were checked. Every file is 1920×1844, 8-bit RGB (PNG color type 2), non-interlaced, with no alpha channel. This proves matching canvas/encoding but does not establish the images' visual semantics or whether they replace the base Face image.
 
 The `ink/00..11` loop in resolver VA `0x1427959E0` is a pre-indexed fast path: it constructs candidate names and compares them against the supplied full path. When no candidate matches, the function continues into a generic full-path cache/loader route. The generic path routine at VA `0x1426FA730` copies/normalizes the supplied path and constructs a module-relative path using `GetModuleFileNameW` (IAT VA `0x1431A9F90`) before continuing through general resource/file handling. Therefore the 12-entry fast path does not cap the hash-derived asset namespace at 11; higher IDs can continue through the generic path, subject to file availability.
 
