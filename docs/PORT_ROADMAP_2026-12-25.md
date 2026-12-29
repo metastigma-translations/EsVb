@@ -548,3 +548,7 @@ Acceptance for the capture handoff:
 4. Preserve the exact runtime EXE hash and fingerprint/ordinal/mode/source-pack identity.
 
 Do not use a final window screenshot instead of the internal DIB. No native fixture has been produced yet; once the raw dump and identity metadata are available, the next model operation is a coordinate-exact pixel comparison. P2b remains open.
+
+
+
+**Capture exporter CI:** the workflow now includes `face_dib_capture.py --self-test`, but run [52593243795](https://github.com/metastigma-translations/VBRBC/actions/runs/52593243795) failed before runner allocation (runner_id 0, no steps). The local synthetic exporter prototype passed compile/self-test; neither GitHub CI PASS nor a real Windows DIB capture is established.
