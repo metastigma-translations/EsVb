@@ -11868,3 +11868,15 @@ A direct indexed byte check confirms command start `0x22D` / absolute decoded pa
 - GitHub Actions run 23 attempt 2 was retried and again failed before runner assignment (`runner_id=0`, `steps=[]`). This is not a code-level failure and not a CI pass.
 
 **Next action:** continue the static object-producer/ownership trace from the committed executable corpus; in parallel, retain the native DIB capture as the runtime-only gate. No EXE re-upload is required.
+
+
+## Native DIB comparator and CI retry — 2026-12-30
+
+- VBRBC tool `inputs/tools/face_dib_compare.py`: commit `fb5a198cef6b044a45115950032c8b2da38adeb4`, verified blob `b6e2e142b47f8b82ae32df6026d42edf84b0f29e`.
+- VBRBC workflow includes `py_compile` and `face_dib_compare.py --self-test): commit `ec9151d3152b5cb1b9df7c85f391c64fe47cd2b0`, verified blob `2c674b6754b0b152768d46e17b9452d7f7f2b758`.
+- VBRBC report update: commit `82d257222733fba872e173eec4e4c7711ed7b2fa`, blob `a88fd1eb946408e1da882f94546c8465417b2929`. EsVb roadmap update: commit `f0a7f57c9bb035a29e5e54f5d0a793c3dfd1807b`, blob `138a43f22bf38aa6869b1443ae4b3d2cae0e4eb3`.
+- Workflow run 24 (`52625398343`) did not execute a step: job ended in failure with an empty step list and no runner logs. This is not a code-level failure and is not a self-test PASS.
+- Comparator contract: raw native BGRA32, pitch `0x600`, compare active pixels with a same-size, non-interlaced 8-bit RGB/RGBA PNG; no resampling. It emits per-channel metrics and mismatch coordinates. It does not generate the reference render.
+- Remaining hard gates are unchanged: complete reference renderer; prove the Act28/per-entry object ownership and frame order; obtain a native DIB capture plus identity metadata; run the diff against the completed reference output.
+
+**Next action:** resume static tracing from the producer's input operands and object transfer. Do not retry more empty-runner Actions attempts as a substitute for analysis.
