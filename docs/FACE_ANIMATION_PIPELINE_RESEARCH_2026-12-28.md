@@ -373,3 +373,29 @@ A second pass indexed every one of the 300 payload blocks across the full `Face0
 This weighs against a design where common identical eye/mouth/face-part blocks are reused across many different character packs. It is consistent with the six payloads being character-specific states/frames or components, but does not tell us which. Do not assign semantics to slot 0–5 yet.
 
 Full index: `VBRBC/inputs/reports/face_block_cross_index_2026-12-29.json`. Per-pack block fingerprints: `VBRBC/inputs/reports/face_block_hashes_00-09.json` through `face_block_hashes_40-49.json`.
+
+### 2026-12-29 — entropy and direct FM2 codec rejection
+
+A 980-byte raw sample extracted as `Face00.pack` slot 0 was supplied for byte-level inspection. Its SHA-256 is `86db8fb4a3feeda631b5b5f1f53d259ee8fc220bf039723e6b282946dd1a12de`; its 64-bit FNV-1a variant matches the Face00 slot-0 fingerprint `1fdaad74b426b417` in the global block index.
+
+- Shannon byte entropy: 7.624223 bits/byte over the 980-byte block; 7.62791 bits/byte after excluding the four-byte prefix.
+- 242 distinct byte values; one-bit fraction 0.43686. Lagged byte correlations for lags 1/2/4/8/16 were approximately −0.0176 / 0.0191 / −0.0201 / −0.0043 / −0.0316.
+- Generic decompression probes rejected zlib, raw DEFLATE, gzip, bzip2, xz/LZMA auto, Brotli, LZ4 frame, and LZ4 block.
+- Recompressing the sample did not reduce it: zlib level 9 produced 991 bytes, bzip2 1,233 bytes, and LZMA preset 6 produced 1,040 bytes.
+- A separate entropy pass across all 300 payload blocks put the range at 7.35974–7.69756 bits/byte (`Face23` slot 2 minimum; `Face31` slot 2 maximum).
+
+These figures support treating the stored blocks as already transformed/high-entropy data, but do not distinguish custom entropy coding from encryption or another packed representation.
+
+#### Direct test of the published Front Mission 2 mixed RLE/LZS control rules
+
+The published FM2 portrait-compression analysis describes a `PB 00 00` file marker and token ranges for literal, RLE, one-byte back-reference, and two-byte back-reference records. Applying those token rules after the Face block's 4-byte prefix gives:
+
+1. First token `5D 97 24`: interpreted as an RLE run of 32 bytes of value `0x97`, followed by 36 literal bytes.
+2. Next token begins at compressed offset `0x27`: control `C4`, following bytes `9F 29` → little-endian distance `0x299F` (10,655), while only 68 output bytes have been produced.
+3. The back-reference is invalid and the stream cannot be decoded under that published scheme.
+
+The sample prefix is `05 80 07 00`, not `50 42 00 00` (`PB` plus two zero bytes). This is an additional mismatch, not proof that no related derivative exists. Result: **direct FM2 codec reuse is rejected**; a modified derivative remains open only if later code evidence supports it.
+
+Reference: https://forums.qhimm.com/index.php?topic=7365.0 (original control-range discussion and worked references).
+
+Full numeric evidence: `VBRBC/inputs/reports/face_pack_survey_2026-12-29.json`, field `entropy_and_format_tests`.
