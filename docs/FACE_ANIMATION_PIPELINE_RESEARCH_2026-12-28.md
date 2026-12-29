@@ -667,3 +667,29 @@ The asset number is `floor(ordinal/10)`, so all seven Bastion states request gro
 **Confirmed:** `VB_BASTION_FACE` is a file-driven selector for one of seven exact image-content keys. The first six values match all six Face00 slots, and value 6 matches Face01 slot 0. The setting is therefore directly connected to portrait asset selection, not merely Workshop logging.
 
 **Still open:** the semantic names for the seven Bastion states and their precise relationship to expressions or animation timing are not yet established. The exact atlas/source rectangle interpretation of the 28-byte table at `0x142F90DB0` also remains open; do not assign temporal blink/lip labels based only on key order.
+
+
+## 2026-12-29 follow-up — Bastion ordinal selects per-key source-region metadata
+
+The cast helper preserves the matched 232-table ordinal after using `floor(ordinal/10)` to select the shared ink/cast resource cache. It then uses the original ordinal to select a separate 28-byte per-key metadata record at VA `0x142F90DB0`:
+
+- Record address: `0x142F90DB0 + 28 * ordinal`.
+- The DWORD at record offset `+0x14` is read at VA `0x14278F6E7`; five preceding DWORDs are floats at offsets `+0x00..+0x10`, and the final DWORD at `+0x18` is also consumed as a float by the later transform path.
+- The integer at `+0x14` has values 0–5 across the 232 records (counts: 0→33, 1→63, 2→41, 3→79, 4→9, 5→7). It is used in a renderer branch selector (including a check equivalent to `mode + 4 == 5`); the semantic name of this mode field is not yet known.
+- The original ordinal also contributes to source-region calculations. The code derives `column = ordinal % 5` and `row = floor((ordinal % 20) / 5)`; source X uses a `resource_width / 10` stride, and Y bounds are calculated from quarter-height row boundaries. These feed subsequent image source/output buffer operations.
+
+For the seven Bastion indices, the current mapping is therefore:
+
+| Bastion N / ordinal | Asset group | Derived column | Derived row | Metadata +0x14 |
+|---:|---:|---:|---:|---:|
+| 0 | 00 | 0 | 0 | 1 |
+| 1 | 00 | 1 | 0 | 3 |
+| 2 | 00 | 2 | 0 | 2 |
+| 3 | 00 | 3 | 0 | 3 |
+| 4 | 00 | 4 | 0 | 4 |
+| 5 | 00 | 0 | 1 | 2 |
+| 6 | 00 | 1 | 1 | 1 |
+
+**Confirmed:** all seven Bastion choices use group asset 00 but retain separate ordinal-indexed metadata and source-region calculations. The 28-byte record also supplies transform parameters to later rendering code.
+
+**Still open:** the complete atlas layout and exact rectangle width are not yet established; the `width/10` X stride does not by itself prove how the entire image is partitioned. The five floats, integer mode, and last float need semantic labels from the downstream renderer or asset inspection. Do not equate the computed grid positions to named expressions or animation frames yet.
