@@ -21,6 +21,7 @@ set(PSX_NETPLAY OFF CACHE BOOL "Netplay is not part of this single-player port" 
 include("${CMAKE_CURRENT_SOURCE_DIR}/cmake/ApplyControllerInputPatch.cmake")
 include("${CMAKE_CURRENT_SOURCE_DIR}/cmake/ApplyOverlayValidationPatch.cmake")
 include("${CMAKE_CURRENT_SOURCE_DIR}/cmake/ApplyFmvDiagnosticsPatch.cmake")
+include("${CMAKE_CURRENT_SOURCE_DIR}/cmake/ApplyVulkanHdTexturesPatch.cmake")
 
 include("${PSXRECOMP_ROOT}/runtime/runtime.cmake")
 
