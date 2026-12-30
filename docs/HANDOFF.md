@@ -12000,3 +12000,13 @@ This closes horizontal interpolation/addressing only for the inspected common mo
 - The dump records RCX/EDX/R8D/R9D, outgoing stack args +0x20/+0x28 and XMM0/XMM1/XMM3. These are the exact inputs needed to resolve the vertical row-slope value and the packed source/output bounds after the preceding GDI API calls.
 - Added docs/REMADE_FACE_RESAMPLER_INPUT_CAPTURE_2026-12-30.md. Scripts are capture instructions only; no live WinDbg values have been captured or checked into Git.
 - Keep the existing finding bounded: same-X vertical interpolation is confirmed for the common mode-1/5 inner loop only. Alternate mode branches and whole-DIB composition remain open.
+
+
+## Remade resampler live-register capture gate — 2026-12-30
+
+- Added WinDbg capture scripts in `metastigma-translations/VBRBC`: `inputs/tools/capture_face_resampler_set_breakpoint.wds` (callsite `VanguardGame+0x278E989`) and `inputs/tools/capture_face_resampler_inputs_here.wds` (full XMM0–XMM5 and caller GPR/stack capture before the CALL to `0x14278F210`).
+- Added `inputs/reports/face_resampler_call_boundary_capture_guide_2026-12-30.md`, pairing the call input capture with the existing native DIB breakpoint `VanguardGame+0x279514A`.
+- Verified all three new files plus the tools/report indexes are present in VBRBC/main. Latest documentation commit: `c37e8bf522400de4c3038b35ff737103510f7b1e`.
+- The boundary remains open until a real WinDbg session produces XMM0–XMM5 and a matching DIB for the same portrait call. Do not infer the row-slope value or X bounds from earlier instructions across GDI calls.
+
+**Next exact step:** collect one same-invocation call-input + DIB capture from the exact Remade EXE SHA recorded in the guide, then compare the instruction-derived reference renderer against that raw DIB.
