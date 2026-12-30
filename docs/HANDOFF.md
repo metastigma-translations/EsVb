@@ -11933,3 +11933,11 @@ A direct indexed byte check confirms command start `0x22D` / absolute decoded pa
 - Usage requires enabling Original Face Frame Trace and the framework TCP Debug Server. Query with {"cmd":"mod_cmd","name":"esvb_face_trace","args":"12"}; counters are available via {"cmd":"mod_counters"}.
 
 **Next exact step:** build the Windows runtime with the package available, enable the two diagnostic packages, capture live calls for multiple Face indices/selectors, and correlate the slot records with the 0x80081E1C upload and display cadence. This is read-only instrumentation, not the HD replacement renderer or native-DIB pixel acceptance.
+
+
+## Face frame VRAM placement resolved — 2026-12-30
+
+- Resource-3 function 0x8007A19C copies $a0 (character index) to $a2 before calling 0x80081E1C. The helper chooses VRAM placement by index==0 versus index!=0; this is a placement lane, not a second animation selector.
+- Lane 0: indexed frame rectangle (0x388,0xC8,0x14,0x30), palette rectangle (0x380,0xF8,0x20,1). Lane 1: frame x=0x39C, palette x=0x3A0; y/width/height unchanged.
+- 0x80081E1C invokes main-EXE decoder 0x80015770 into one of two 0x780-byte buffers at manager+0x4D58C / manager+0x4DD0C, toggled by 0x80085EB4. It then uses LoadImage 0x80031348 for frame and palette.
+- The trace output now exposes lane and both VRAM rectangles. Regression harness covers index 0 and nonzero placement. This is disassembly/host-test evidence only; live in-game hook results remain open.
