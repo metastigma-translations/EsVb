@@ -921,3 +921,11 @@ The read-only Face trace now observes the original main-EXE LoadImage entry at 0
 The hook list in game.toml now covers all three guest entries. The standalone harness passes for both lanes and both scratch buffers, including SELECT -> UPLOAD -> FRAME -> CLUT order and read-only state checks. GitHub Actions on this third-hook revision is not yet confirmed. This is LoadImage argument capture, not GPU completion/VRAM readback or present/scanout proof.
 
 Next: validate CI, capture live traces in Windows EsVb, and compare the actual source pointers/RECTs against the frame/CLUT model before integrating HD replacement.
+
+
+### CI confirmation — 2026-12-30
+
+- Face trace workflow run #8 (source commit 814fd261fc4600517cbb8d758d7200c83da482a8) completed success.
+- Face trace workflow run #9 (test commit 554ecb0b5e63d80f99d7b39eb96c4cfa3b2aef02) completed success. The job step "Compile and run the read-only hook harness" passed.
+- The checked GitHub blobs include the three callbacks at 0x8007A19C, 0x80081E1C and 0x80031348; game.toml opts in all three. Test coverage includes both lanes, both 0x780-byte staging buffers, expected frame/CLUT RECTs, source pointers, event order and read-only state checks.
+- This remains an automated host harness. No Windows runtime build, in-game mod activation, live game trace, GPU VRAM readback or scanout capture is claimed.
