@@ -220,16 +220,20 @@ int face_trace_command(const char* args, char* reply, int capacity) {
             ? 215u + static_cast<unsigned>(record.face_index) : 0u;
         const unsigned map_resource = record.face_index >= 0 && record.face_index < 50
             ? 357u + static_cast<unsigned>(record.face_index) : 0u;
+        const bool secondary_lane = record.character_index != 0u;
+        const unsigned image_x = secondary_lane ? 0x39Cu : 0x388u;
+        const unsigned palette_x = secondary_lane ? 0x3A0u : 0x380u;
         const int remaining = capacity - used;
         if (remaining <= 1) break;
         const int line = std::snprintf(reply + used, static_cast<size_t>(remaining),
-            "#%llu char=%u face=%d(faceRes=%u mapRes=%u) selector=%u off=0x%04X slot=%u pack=0x%08X map=0x%08X entry=0x%08X slotAddr=0x%08X status=%s\n",
+            "#%llu char=%u lane=%u face=%d(faceRes=%u mapRes=%u) selector=%u off=0x%04X slot=%u image=(0x%03X,0x0C8,0x14,0x30) palette=(0x%03X,0x0F8,0x20,0x01) pack=0x%08X map=0x%08X entry=0x%08X slotAddr=0x%08X status=%s\n",
             static_cast<unsigned long long>(record.sequence),
-            record.character_index, record.face_index, face_resource, map_resource,
+            record.character_index, secondary_lane ? 1u : 0u,
+            record.face_index, face_resource, map_resource,
             record.logical_selector, static_cast<unsigned>(record.descriptor_offset),
-            static_cast<unsigned>(record.frame_slot), record.face_pack_address,
-            record.character_base + kSelectorMapOffset, record.selector_entry_address,
-            record.selected_slot_address, status);
+            static_cast<unsigned>(record.frame_slot), image_x, palette_x,
+            record.face_pack_address, record.character_base + kSelectorMapOffset,
+            record.selector_entry_address, record.selected_slot_address, status);
         if (line < 0 || line >= remaining) break;
         used += line;
     }
