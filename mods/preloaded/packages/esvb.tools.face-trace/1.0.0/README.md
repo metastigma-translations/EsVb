@@ -17,3 +17,8 @@ The server listens on localhost according to the framework's TCP Debug Server se
 ## Safety boundary
 
 The hook reads guest state only. It does not modify CPU registers, guest RAM, VRAM, draw packets, the original Face selector or animation cadence. The feature is disabled by default. It is a capture tool for validating the native frame path before the HD replacement renderer is attached.
+
+
+## Optional texture-key capture
+
+For a runtime dump-to-FaceNN correlation pass, also enable the framework HD Texture Packs package, turn on Dump textures and leave Load replacements off while capturing. Keep this Face trace package enabled alongside TCP Debug Server. The default PNG output folder is mods/texture-packs/SLPS-01465/dumps beside EsVb.exe. After exiting the game cleanly, run tools/port/correlate_face_texture_dumps.py against the original EPICA.BIN and that dumps folder. See docs/FACE_TEXTURE_DUMP_CORRELATION_2026-12-30.md.
