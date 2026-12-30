@@ -31,8 +31,14 @@ enum class TraceStatus : uint8_t {
     BadCharacterAddress, BadMapOffset, BadSlot,
 };
 
+enum class TraceEvent : uint8_t {
+    Selector = 0,
+    Upload = 1,
+};
+
 struct TraceRecord {
     uint64_t sequence = 0;
+    TraceEvent event = TraceEvent::Selector;
     uint32_t character_index = 0;
     uint32_t logical_selector = 0;
     uint32_t manager = 0;
