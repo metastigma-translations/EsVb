@@ -9,7 +9,6 @@ and waits before the slot or image is reused.
 from __future__ import annotations
 
 import argparse
-import hashlib
 import subprocess
 import sys
 from pathlib import Path
@@ -25,7 +24,6 @@ CACHE_MARKER = "ESVB_VULKAN_HD_TEXTURE_RESOLVER_V1"
 
 RENDERER_INCLUDE = '#include "gpu_vk_renderer.h"\n'
 RENDERER_GLOBALS = '''static VkDescriptorSet s_ds_tex;
-static VkDescriptorSet s_ds_pack;
 /* HD replacements use one immutable image/descriptor per cache entry. The
  * fallback image is permanently shader-readable, including native-only draws. */
 #define VK_HD_CACHE_MAX 64
@@ -246,7 +244,33 @@ FRAGMENT_HD_HELPER = r'''vec4 hd_texel(vec2 uv) {
 }
 '''
 
-FRAGMENT_HD_BRANCH = r'''    if (v_hd_mode != 0) {
+FRAGMENT_HD_BRANCH = r'''    if (v_hd_mode == 5) {
+        /* Indexed Beetle replacements store live CLUT indices in red. Resolve
+         * every tap through the current palette; index data must never be
+         * bilinearly interpolated. This is the OpenGL renderer's 1..4 tap
+         * footprint, preserving coverage and STP classification. */
+        vec2 dx = dFdx(uv), dy = dFdy(uv);
+        vec2 scale = vec2(textureSize(u_hd_texture, 0)) / v_hd_source.zw;
+        vec2 fx = abs(dx) * scale, fy = abs(dy) * scale;
+        int n = clamp(int(ceil(max(max(fx.x + fy.x, fx.y + fy.y), 1.0))), 1, 4);
+        vec3 sum = vec3(0.0);
+        int hit = 0;
+        stp = 0;
+        for (int j = 0; j < n; ++j) for (int i = 0; i < n; ++i) {
+            vec2 offset = dx * ((float(i) + 0.5) / float(n) - 0.5)
+                        + dy * ((float(j) + 0.5) / float(n) - 0.5);
+            vec4 indexed = hd_texel(uv + offset);
+            int raw = indexed.a < 0.5 ? 0
+                : vram_at(v_clut.x + int(indexed.r * 255.0 + 0.5), v_clut.y);
+            if (raw != 0) {
+                sum += col5(raw);
+                if (hit == 0) stp = (raw >> 15) & 1;
+                ++hit;
+            }
+        }
+        if (hit * 2 < n * n) discard;
+        rgb = sum / float(hit);
+    } else if (v_hd_mode != 0) {
         vec4 hd = hd_texel(uv);
         rgb = hd.rgb;
         if (v_hd_mode == 1) {
@@ -260,13 +284,6 @@ FRAGMENT_HD_BRANCH = r'''    if (v_hd_mode != 0) {
         } else if (v_hd_mode == 4) {
             if (hd.a == 0.0) discard;
             stp = hd.a < 1.0 ? 1 : 0;
-        } else if (v_hd_mode == 5) {
-            /* Indexed Beetle replacement: red is a live CLUT index. */
-            if (hd.a < 0.5) discard;
-            int raw = vram_at(v_clut.x + int(hd.r * 255.0 + 0.5), v_clut.y);
-            if (raw == 0) discard;
-            rgb = col5(raw);
-            stp = (raw >> 15) & 1;
         } else {
             /* Duck ST-alpha mode: alpha classifies STP, not opacity alone. */
             stp = hd.a <= 242.0 / 255.0 ? 1 : 0;
@@ -390,13 +407,8 @@ def patch_renderer(path: Path) -> bool:
         "#define TEXV 24\n",
         "Vulkan HD vertex stride",
     )
-    # Give each open texture batch the descriptor for its immutable HD image.
-    text = replace_once(
-        text,
-        "static int            s_tb_twin[4] = {0,0,0,0};\n",
-        "static int            s_tb_twin[4] = {0,0,0,0};\n",
-        "Vulkan HD batch state",
-    )
+    # The descriptor for the open texture batch is tracked separately so a
+    # batch never mixes two different HD images.
     text = replace_once(
         text,
         "    VkVertexInputAttributeDescription attrs[9]; uint32_t nattr;\n",
