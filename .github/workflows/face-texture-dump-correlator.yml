@@ -1,0 +1,23 @@
+name: Face texture dump correlator
+
+on:
+  push:
+    branches:
+      - feature/animated-hd-portraits
+    paths:
+      - "tools/port/correlate_face_texture_dumps.py"
+      - ".github/workflows/face-texture-dump-correlator.yml"
+  pull_request:
+    paths:
+      - "tools/port/correlate_face_texture_dumps.py"
+      - ".github/workflows/face-texture-dump-correlator.yml"
+
+jobs:
+  face-texture-dump-correlator:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Compile Python source
+        run: python -m py_compile tools/port/correlate_face_texture_dumps.py
+      - name: Run Face decoder, P8 crop and PNG correlation fixtures
+        run: python tools/port/correlate_face_texture_dumps.py --self-test
