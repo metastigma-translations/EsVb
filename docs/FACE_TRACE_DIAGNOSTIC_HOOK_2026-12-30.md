@@ -70,3 +70,21 @@ The plugin now registers a second read-only function-entry callback at Resource-
 The command emits adjacent SELECT and UPLOAD event lines. This lets a live trace compare the selector table's result with the helper's actual arguments, instead of trusting only the duplicated observer calculation. It also exposes a separate upload counter set. The test harness calls both entries for index 0 and index 2 and verifies that the observed pack, slot and VRAM lane agree while CPU registers and guest RAM remain unchanged.
 
 game.toml now opts in both function entries (0x8007A19C and 0x80081E1C). This is still a host-harness and disassembly checkpoint; no actual gameplay capture or GPU scanout sample is claimed.
+
+
+## Actual LoadImage transfer observation — 2026-12-30
+
+The original Face helper calls main-EXE function 0x80031348 twice. Its MIPS entry saves a0 as the RECT pointer and a1 as the source pointer before dispatching the upload request. The plugin now registers a third read-only callback at that function entry.
+
+On entry to 0x80081E1C, the plugin snapshots the source-buffer choice implied by global toggle 0x80085EB4:
+- flag 0 -> manager + 0x4D58C;
+- flag 1 -> manager + 0x4DD0C.
+The helper toggles the flag after selecting its 0x780-byte staging buffer. The pending trace also records the palette source as FacePack + 0x10 and the lane-specific frame/palette X coordinates.
+
+At LoadImage entry, the callback only records a transfer when both the source pointer and all four RECT fields match the pending Face operation:
+- FRAME: lane-specific X, Y=0xC8, W=0x14, H=0x30, source is the expected ping-pong staging buffer.
+- CLUT: lane-specific X, Y=0xF8, W=0x20, H=1, source is FacePack+0x10.
+
+A non-matching RECT with one of the pending source pointers increments a mismatch counter; unrelated LoadImage calls are ignored. The pending Face context is cleared after the matching CLUT transfer. The host regression harness exercises both lanes and both staging buffers and verifies the event sequence SELECT -> UPLOAD -> FRAME -> CLUT, with no CPU-register or guest-RAM mutation.
+
+game.toml now lists all three opt-in function entries: 0x8007A19C, 0x80081E1C and 0x80031348. This confirms the arguments handed to LoadImage at the host-hook boundary; it is not yet a capture of GPU completion, VRAM contents after the transfer, present/scanout timing, or HD replacement output.
