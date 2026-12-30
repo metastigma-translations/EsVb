@@ -10,7 +10,7 @@ This is an opt-in, read-only diagnostic plugin for the original EPICA portrait p
 
    `{"cmd":"mod_cmd","name":"esvb_face_trace","args":"12"}`
 
-The command returns the latest selector calls. It reports the per-character index, FaceNN index/resource IDs, logical selector, descriptor offset, selected frame slot and guest-memory addresses. The latest 128 calls are retained; the query returns at most 12.
+The command returns interleaved SELECT and UPLOAD events. SELECT reports the per-character index, FaceNN resource IDs, logical selector, descriptor offset and table-selected frame slot. UPLOAD independently reports the actual pack pointer, slot and lane received by the original frame decoder. The latest 128 calls are retained; the query returns at most 12.
 
 The server listens on localhost according to the framework's TCP Debug Server settings. Keep it local; it is a debugging interface, not a remote network service.
 
