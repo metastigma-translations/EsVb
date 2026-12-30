@@ -75,7 +75,7 @@ This closes one address-generation question in the common loop. It does not comp
 The unresolved caller-register boundary now has an executable capture procedure in `metastigma-translations/VBRBC` (main):
 
 - `inputs/tools/capture_face_resampler_set_breakpoint.wds` stops at `VanguardGame+0x278E989` (RVA `0x0278E989`), immediately before the CALL to VA `0x14278F210`.
-- `inputs/tools/capture_face_resampler_inputs_here.wds` records full XMM0–XMM5 values, volatile GPR context, caller stack and the call instruction before execution.
+- `inputs/tools/capture_face_resampler_inputs_here.wds` records full XMM0–XMM5, all x64 GPRs (RAX–R15), raw caller-stack qwords plus a symbolized view, and the call instruction before execution.
 - `inputs/reports/face_resampler_call_boundary_capture_guide_2026-12-30.md` explains how to pair this log with the existing DIB breakpoint `VanguardGame+0x279514A` and preserve outputs from the same portrait invocation.
 
 The scripts and guide are committed and verified in VBRBC/main (latest documentation commit `c37e8bf522400de4c3038b35ff737103510f7b1e`). This adds capture tooling only. No live XMM values or DIB capture have been observed yet.
