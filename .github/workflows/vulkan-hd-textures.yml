@@ -55,6 +55,8 @@ jobs:
           grep -Fq "ESVB_VULKAN_HD_TEXTURE_RESOLVER_V1" psxrecomp/runtime/src/gpu_vk_renderer.c
           grep -Fq "v_hd_mode == 5" psxrecomp/runtime/shaders/geo_tex.frag
           grep -Fq "hd_texel_filtered" psxrecomp/runtime/shaders/geo_tex.frag
+          grep -Fq "OpenGL and Vulkan display replacements" psxrecomp/mods/builtin/packages/psx.enhancement.hd-textures/1.0.0/manifest.toml
+          grep -Fq "Use **OpenGL** or **Vulkan** to display replacements" psxrecomp/docs/HD_TEXTURE_PACKS.md
 
       - name: Install Linux runtime and Vulkan shader dependencies
         run: |
