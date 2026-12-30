@@ -70,14 +70,14 @@ static void vk_hd_cache_bind(int slot, VkImageView view) {
 
 static void vk_hd_cache_destroy_slot(int slot, int reset_descriptor) {
     VkHdCacheEntry *entry = &s_hd_cache[slot];
+    if (reset_descriptor && s_hd_desc[slot])
+        vk_hd_cache_bind(slot, s_hd_fallback_view);
     if (entry->view) p_vkDestroyImageView(s_dev, entry->view, NULL);
     if (entry->image) p_vkDestroyImage(s_dev, entry->image, NULL);
     if (entry->memory) p_vkFreeMemory(s_dev, entry->memory, NULL);
     if (entry->valid && s_hd_cache_bytes >= entry->bytes)
         s_hd_cache_bytes -= entry->bytes;
     memset(entry, 0, sizeof(*entry));
-    if (reset_descriptor && s_hd_desc[slot])
-        vk_hd_cache_bind(slot, s_hd_fallback_view);
 }
 
 /* Shutdown is called after queue/device idle. Open, unsubmitted textured
@@ -440,12 +440,17 @@ def patch_renderer(path: Path) -> bool:
         "        VkDescriptorSetLayoutBinding b = { 0, VK_DESCRIPTOR_TYPE_COMBINED_IMAGE_SAMPLER, 1,\n"
         "                                           VK_SHADER_STAGE_FRAGMENT_BIT, NULL };\n"
         "        VkDescriptorSetLayoutCreateInfo ci = { VK_STRUCTURE_TYPE_DESCRIPTOR_SET_LAYOUT_CREATE_INFO };\n"
-        "        ci.bindingCount = 1; ci.pBindings = &b;\n",
+        "        ci.bindingCount = 1; ci.pBindings = &b;\n"
+        "        if (p_vkCreateDescriptorSetLayout(s_dev, &ci, NULL, &s_dsl_tex) != VK_SUCCESS) return vk_die(\"dsl tex\");\n"
+        "        if (p_vkCreateDescriptorSetLayout(s_dev, &ci, NULL, &s_dsl_blit) != VK_SUCCESS) return vk_die(\"dsl blit\");\n",
         "        VkDescriptorSetLayoutBinding b[2] = {\n"
         "            { 0, VK_DESCRIPTOR_TYPE_COMBINED_IMAGE_SAMPLER, 1, VK_SHADER_STAGE_FRAGMENT_BIT, NULL },\n"
         "            { 1, VK_DESCRIPTOR_TYPE_COMBINED_IMAGE_SAMPLER, 1, VK_SHADER_STAGE_FRAGMENT_BIT, NULL } };\n"
         "        VkDescriptorSetLayoutCreateInfo ci = { VK_STRUCTURE_TYPE_DESCRIPTOR_SET_LAYOUT_CREATE_INFO };\n"
-        "        ci.bindingCount = 2; ci.pBindings = b;\n",
+        "        ci.bindingCount = 2; ci.pBindings = b;\n"
+        "        if (p_vkCreateDescriptorSetLayout(s_dev, &ci, NULL, &s_dsl_tex) != VK_SUCCESS) return vk_die(\"dsl tex\");\n"
+        "        ci.bindingCount = 1; ci.pBindings = &b[0];\n"
+        "        if (p_vkCreateDescriptorSetLayout(s_dev, &ci, NULL, &s_dsl_blit) != VK_SUCCESS) return vk_die(\"dsl blit\");\n",
         "Vulkan HD texture descriptor layout",
     )
     old_descriptor_block = '''    /* Descriptor pool + sets: ds_tex (1) + ds_pack (1) + blit ring (BLIT_DESC_RING). */
