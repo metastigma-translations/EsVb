@@ -11,6 +11,7 @@
 
 namespace {
 constexpr uint32_t kFunction = 0x8007A19Cu;
+constexpr uint32_t kUploadFunction = 0x80081E1Cu;
 constexpr uint32_t kManagerGlobal = 0x80086148u;
 constexpr uint32_t kManager = 0x800A0000u;
 constexpr uint32_t kIndex = 2u;
@@ -21,8 +22,14 @@ std::vector<uint8_t>& ram() { static std::vector<uint8_t> value(0x200000u, 0); r
 std::map<std::string, uint64_t>& counters() { static std::map<std::string, uint64_t> value; return value; }
 std::string& registered_plugin() { static std::string value; return value; }
 std::string& registered_command() { static std::string value; return value; }
-uint32_t& registered_address() { static uint32_t value = 0; return value; }
-PSXModFunctionEntryCallback& registered_hook() { static PSXModFunctionEntryCallback value = nullptr; return value; }
+std::map<uint32_t, PSXModFunctionEntryCallback>& registered_hooks() {
+    static std::map<uint32_t, PSXModFunctionEntryCallback> value;
+    return value;
+}
+PSXModFunctionEntryCallback registered_hook(uint32_t address) {
+    const auto found = registered_hooks().find(address);
+    return found == registered_hooks().end() ? nullptr : found->second;
+}
 PSXModCommandFn& registered_command_fn() { static PSXModCommandFn value = nullptr; return value; }
 
 void put_byte(uint32_t address, uint8_t value) { ram()[address & 0x1FFFFFu] = value; }
@@ -39,7 +46,9 @@ uint32_t character_base(uint32_t index = kIndex) { return kManager + 0x4D48u + i
 
 extern "C" int psx_mod_register_function_entry_plugin(const char* id, uint32_t address, PSXModFunctionEntryCallback cb) {
     assert(registered_plugin().empty() || registered_plugin() == id);
-    registered_plugin() = id; registered_address() = address; registered_hook() = cb; return cb ? 1 : 0;
+    registered_plugin() = id;
+    registered_hooks()[address] = cb;
+    return cb ? 1 : 0;
 }
 extern "C" int psx_mod_register_command(const char* name, PSXModCommandFn cb) {
     registered_command() = name; registered_command_fn() = cb; return cb ? 1 : 0;
@@ -55,7 +64,8 @@ extern "C" uint32_t psx_mod_read_word(uint32_t address) {
 
 int main() {
     assert(registered_plugin() == "esvb.face-trace");
-    assert(registered_address() == kFunction && registered_hook());
+    assert(registered_hook(kFunction));
+    assert(registered_hook(kUploadFunction));
     assert(registered_command() == "esvb_face_trace" && registered_command_fn());
 
     put_word_le(kManagerGlobal, kManager);
@@ -71,7 +81,7 @@ int main() {
     CPUState cpu{};
     cpu.gpr[4] = kIndex;
     cpu.gpr[5] = kSelector;
-    registered_hook()(&cpu, kFunction);
+    registered_hook(kFunction)(&cpu, kFunction);
     assert(cpu.gpr[4] == kIndex && cpu.gpr[5] == kSelector);
     assert(ram() == ram_before); // the observer must not change guest RAM
     assert(counters()["esvb.face-trace.calls"] == 1);
@@ -80,7 +90,21 @@ int main() {
 
     char reply[4096]{};
     assert(registered_command_fn()("8", reply, sizeof(reply)) == 0);
-    assert(std::strstr(reply, "#1 char=2 lane=1 face=17(faceRes=232 mapRes=374) selector=37 off=0x0090 slot=4 image=(0x39C,0x0C8,0x14,0x30) palette=(0x3A0,0x0F8,0x20,0x01)") != nullptr);
+    assert(std::strstr(reply, "#1 SELECT char=2 lane=1 face=17(faceRes=232 mapRes=374) selector=37 off=0x0090 slot=4 image=(0x39C,0x0C8,0x14,0x30) palette=(0x3A0,0x0F8,0x20,0x01)") != nullptr);
+
+    // The next native entry receives the actual pack pointer, slot and placement index.
+    cpu.gpr[4] = character_base() + 0x2C00u;
+    cpu.gpr[5] = kSlot;
+    cpu.gpr[6] = kIndex;
+    const auto ram_before_upload = ram();
+    registered_hook(kUploadFunction)(&cpu, kUploadFunction);
+    assert(cpu.gpr[4] == character_base() + 0x2C00u && cpu.gpr[5] == kSlot && cpu.gpr[6] == kIndex);
+    assert(ram() == ram_before_upload);
+    assert(counters()["esvb.face-trace.upload_calls"] == 1);
+    assert(counters()["esvb.face-trace.upload_valid"] == 1);
+    assert(counters()["esvb.face-trace.upload_slot4"] == 1);
+    assert(registered_command_fn()("8", reply, sizeof(reply)) == 0);
+    assert(std::strstr(reply, "#2 UPLOAD char=2 lane=1 face=17(faceRes=232 mapRes=374) slot=4 image=(0x39C,0x0C8,0x14,0x30) palette=(0x3A0,0x0F8,0x20,0x01)") != nullptr);
 
     // The native helper uses a second VRAM placement only for index zero.
     const uint32_t first_character = character_base(0);
@@ -92,18 +116,29 @@ int main() {
     put_byte(first_map + kOffset, 2u);
     cpu.gpr[4] = 0u;
     cpu.gpr[5] = kSelector;
-    registered_hook()(&cpu, kFunction);
+    registered_hook(kFunction)(&cpu, kFunction);
     assert(cpu.gpr[4] == 0u && cpu.gpr[5] == kSelector);
     assert(counters()["esvb.face-trace.slot2"] == 1);
     assert(registered_command_fn()("8", reply, sizeof(reply)) == 0);
-    assert(std::strstr(reply, "#2 char=0 lane=0 face=18(faceRes=233 mapRes=375) selector=37 off=0x0090 slot=2 image=(0x388,0x0C8,0x14,0x30) palette=(0x380,0x0F8,0x20,0x01)") != nullptr);
+    assert(std::strstr(reply, "#3 SELECT char=0 lane=0 face=18(faceRes=233 mapRes=375) selector=37 off=0x0090 slot=2 image=(0x388,0x0C8,0x14,0x30) palette=(0x380,0x0F8,0x20,0x01)") != nullptr);
+
+    cpu.gpr[4] = first_character + 0x2C00u;
+    cpu.gpr[5] = 2u;
+    cpu.gpr[6] = 0u;
+    const auto ram_before_first_upload = ram();
+    registered_hook(kUploadFunction)(&cpu, kUploadFunction);
+    assert(cpu.gpr[4] == first_character + 0x2C00u && cpu.gpr[5] == 2u && cpu.gpr[6] == 0u);
+    assert(ram() == ram_before_first_upload);
+    assert(counters()["esvb.face-trace.upload_slot2"] == 1);
+    assert(registered_command_fn()("8", reply, sizeof(reply)) == 0);
+    assert(std::strstr(reply, "#4 UPLOAD char=0 lane=0 face=18(faceRes=233 mapRes=375) slot=2 image=(0x388,0x0C8,0x14,0x30) palette=(0x380,0x0F8,0x20,0x01)") != nullptr);
 
     cpu.gpr[5] = 68;
-    registered_hook()(&cpu, kFunction);
+    registered_hook(kFunction)(&cpu, kFunction);
     assert(counters()["esvb.face-trace.bad_selector"] == 1);
     assert(registered_command_fn()("8", reply, sizeof(reply)) == 0);
     assert(std::strstr(reply, "selector=68") != nullptr);
 
-    std::puts("face_trace_plugin test: PASS (registration, selector decoding, slot lookup, read-only, guard)");
+    std::puts("face_trace_plugin test: PASS (both entry hooks, selector-to-upload agreement, both VRAM lanes, read-only, guards)");
     return 0;
 }
