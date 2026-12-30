@@ -47,6 +47,7 @@ static VkImageView s_hd_fallback_view;
 static VkImageLayout s_hd_fallback_layout = VK_IMAGE_LAYOUT_UNDEFINED;
 static size_t s_hd_cache_bytes;
 static uint64_t s_hd_cache_clock, s_hd_cache_generation;
+static int s_hd_cache_generation_valid;
 static void vk_hd_cache_destroy_all(void);
 '''
 
@@ -85,19 +86,21 @@ static void vk_hd_cache_destroy_all(void) {
         vk_hd_cache_destroy_slot(i, 0);
     s_hd_cache_bytes = 0;
     s_hd_cache_generation = 0;
+    s_hd_cache_generation_valid = 0;
     s_hd_cache_clock = 0;
     s_tb_desc = s_ds_tex;
 }
 
 static void vk_hd_cache_reset_generation(uint64_t generation) {
-    if (s_hd_cache_generation == generation) return;
-    if (s_hd_cache_generation != 0) {
+    if (s_hd_cache_generation_valid && s_hd_cache_generation == generation) return;
+    if (s_hd_cache_generation_valid) {
         flush_tex_batch();
         gpu_sync();
         for (int i = 0; i < VK_HD_CACHE_MAX; ++i)
             vk_hd_cache_destroy_slot(i, 1);
     }
     s_hd_cache_generation = generation;
+    s_hd_cache_generation_valid = 1;
 }
 
 /* Return a descriptor for an already-decoded CPU image. Uploads share the
@@ -664,7 +667,7 @@ def apply(framework: Path) -> str:
     paths = [framework / item for item in TARGETS]
     if any(not p.is_file() for p in paths):
         raise RuntimeError("Pinned runtime is missing one or more Vulkan renderer sources.")
-    if all(CACHE_MARKER in (framework / TARGETS[0]).read_text(encoding="utf-8") for _ in [0]):
+    if CACHE_MARKER in (framework / TARGETS[0]).read_text(encoding="utf-8"):
         return "already applied"
 
     # Validate every source anchor before the first write. This makes failure
@@ -710,18 +713,16 @@ def apply(framework: Path) -> str:
         if patch_renderer(paths[0]): changed.append(TARGETS[0])
         if patch_vertex_shader(paths[1]): changed.append(TARGETS[1])
         if patch_fragment_shader(paths[2]): changed.append(TARGETS[2])
+        if len(changed) != len(TARGETS):
+            raise RuntimeError(f"Partial patch result: {changed}")
+        run_git(framework, "diff", "--check")
     except Exception:
         for path, contents in snapshots.items():
             path.write_text(contents, encoding="utf-8", newline="")
         raise
 
-    if len(changed) != len(TARGETS):
-        for path, contents in snapshots.items():
-            path.write_text(contents, encoding="utf-8", newline="")
-        raise RuntimeError(f"Partial patch result; restored all files: {changed}")
     patched_renderer = paths[0].read_text(encoding="utf-8")
     paths[0].write_text(patched_renderer + "\n/* " + CACHE_MARKER + " */\n", encoding="utf-8", newline="")
-    run_git(framework, "diff", "--check")
     return "applied"
 
 def main() -> int:
