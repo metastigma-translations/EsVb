@@ -11981,3 +11981,14 @@ A direct indexed byte check confirms command start `0x22D` / absolute decoded pa
 - No real in-game dump has yet been correlated; the report must not claim any runtime texture key match until that capture exists.
 
 **Next exact step:** collect the real DuckStation texupload PNGs and a few esvb_face_trace SELECT/UPLOAD/FRAME/CLUT records from the same play session, run the correlator, then build replacement PNGs under the exact runtime filenames. The original game selector remains the animation clock; no custom timer is needed.
+
+
+## Remade resampler horizontal-address result — 2026-12-30
+
+- Exact Remade EXE SHA-256: b00c052b5a68b5aae679e635230d7884d3ce7a947afdb32c2ecd0e3331b8e469.
+- In the common mode-1/5 path at 0x14278F210, X starts from the low DWORD of XMM1 and ends at the low DWORD of XMM3. The loop increments integer X one column at a time; it reads source[row0*stride+x] and source[row1*stride+x], then writes output at the same X. There is no horizontal interpolation in this loop; interpolation is vertical between adjacent source rows.
+- Higher DWORDs of XMM1/XMM3 are loaded into the row-bound registers. The alternate path at 0x1427909D7 and other transform modes remain separate.
+- Open runtime boundary: caller 0x14278E989 reaches the resampler after CreateDIBSection and GdiFlush; it does not reload XMM0/XMM1/XMM3 immediately before the call. Since they are volatile under Windows x64, the earlier PXOR XMM0 does not prove a zero row slope. Capture XMM0/XMM1/XMM3 at the actual call boundary before assigning values.
+- Technical record: docs/REMADE_FACE_RESAMPLER_HORIZONTAL_AXIS_2026-12-30.md.
+
+This closes horizontal interpolation/addressing only for the inspected common mode-1/5 loop. It does not complete the full-image renderer, the alternate branch, native DIB pixel diff, or HD replacement acceptance.
