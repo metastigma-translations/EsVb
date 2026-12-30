@@ -12,6 +12,10 @@ constexpr char kPluginId[] = "esvb.face-trace";
 constexpr char kCommandName[] = "esvb_face_trace";
 constexpr uint32_t kFunctionEntry = 0x8007A19Cu;
 constexpr uint32_t kUploadFunctionEntry = 0x80081E1Cu;
+constexpr uint32_t kLoadImageFunctionEntry = 0x80031348u;
+constexpr uint32_t kStagingTogglePointer = 0x80085EB4u;
+constexpr uint32_t kFrameStagingOffset = 0x4D58Cu;
+constexpr uint32_t kSecondFrameStagingOffset = 0x4DD0Cu;
 constexpr uint32_t kManagerPointer = 0x80086148u;
 constexpr uint32_t kCharacterArrayOffset = 0x4D48u;
 constexpr uint32_t kCharacterStride = 0x5C00u;
@@ -34,6 +38,8 @@ enum class TraceStatus : uint8_t {
 enum class TraceEvent : uint8_t {
     Selector = 0,
     Upload = 1,
+    FrameImage = 2,
+    PaletteImage = 3,
 };
 
 struct TraceRecord {
@@ -49,16 +55,36 @@ struct TraceRecord {
     int16_t face_index = -1;
     int16_t descriptor_offset = -1;
     uint8_t frame_slot = 0xFF;
+    uint32_t image_source_address = 0;
+    uint16_t rect_x = 0;
+    uint16_t rect_y = 0;
+    uint16_t rect_width = 0;
+    uint16_t rect_height = 0;
     TraceStatus status = TraceStatus::NullCpu;
+};
+
+struct PendingUpload {
+    bool valid = false;
+    uint32_t character_index = 0;
+    uint32_t character_base = 0;
+    uint32_t face_pack_address = 0;
+    uint32_t frame_source_address = 0;
+    uint32_t palette_source_address = 0;
+    int16_t face_index = -1;
+    uint8_t frame_slot = 0xFF;
+    uint16_t frame_x = 0;
+    uint16_t palette_x = 0;
 };
 
 std::mutex g_trace_mutex;
 std::array<TraceRecord, kTraceCapacity> g_trace_records{};
+PendingUpload g_pending_upload{};
 uint64_t g_next_sequence = 1;
 uint64_t g_total_calls = 0;
 uint64_t g_valid_calls = 0;
 int g_hook_registered = 0;
 int g_upload_hook_registered = 0;
+int g_load_image_hook_registered = 0;
 int g_command_registered = 0;
 
 bool is_main_ram_range(uint64_t address, uint32_t bytes) {
@@ -264,7 +290,89 @@ void face_upload_entry(CPUState* cpu, uint32_t address) {
         case 4: psx_mod_counter_add("esvb.face-trace.upload_slot4", 1); break;
         case 5: psx_mod_counter_add("esvb.face-trace.upload_slot5", 1); break;
     }
+
+    // The helper reads this flag before toggling it and uses it to choose
+    // manager+0x4D58C or manager+0x4DD0C as the 0x780-byte frame staging area.
+    const uint32_t staging_toggle = psx_mod_read_word(kStagingTogglePointer);
+    PendingUpload pending{};
+    pending.valid = true;
+    pending.character_index = record.character_index;
+    pending.character_base = record.character_base;
+    pending.face_pack_address = record.face_pack_address;
+    pending.face_index = record.face_index;
+    pending.frame_slot = record.frame_slot;
+    pending.frame_source_address = record.manager +
+        (staging_toggle == 1u ? kSecondFrameStagingOffset : kFrameStagingOffset);
+    pending.palette_source_address = record.face_pack_address + 0x10u;
+    pending.frame_x = record.character_index == 0u ? 0x388u : 0x39Cu;
+    pending.palette_x = record.character_index == 0u ? 0x380u : 0x3A0u;
+    {
+        std::lock_guard<std::mutex> lock(g_trace_mutex);
+        g_pending_upload = pending;
+    }
     store_record(record);
+}
+
+void face_load_image_entry(CPUState* cpu, uint32_t address) {
+    (void)address;
+    if (!cpu) return;
+
+    // LoadImage ABI: a0 = RECT*, a1 = source data pointer.
+    const uint32_t rect_address = cpu->gpr[4];
+    const uint32_t source_address = cpu->gpr[5];
+    if (!is_main_ram_range(rect_address, 8)) return;
+
+    PendingUpload pending{};
+    {
+        std::lock_guard<std::mutex> lock(g_trace_mutex);
+        pending = g_pending_upload;
+    }
+    if (!pending.valid) return;
+
+    TraceEvent event;
+    if (source_address == pending.frame_source_address) {
+        event = TraceEvent::FrameImage;
+    } else if (source_address == pending.palette_source_address) {
+        event = TraceEvent::PaletteImage;
+    } else {
+        return;
+    }
+
+    const uint16_t x = psx_mod_read_half(rect_address + 0u);
+    const uint16_t y = psx_mod_read_half(rect_address + 2u);
+    const uint16_t width = psx_mod_read_half(rect_address + 4u);
+    const uint16_t height = psx_mod_read_half(rect_address + 6u);
+    const bool frame_rect = x == pending.frame_x && y == 0xC8u &&
+                            width == 0x14u && height == 0x30u;
+    const bool palette_rect = x == pending.palette_x && y == 0xF8u &&
+                              width == 0x20u && height == 1u;
+    if ((event == TraceEvent::FrameImage && !frame_rect) ||
+        (event == TraceEvent::PaletteImage && !palette_rect)) {
+        psx_mod_counter_add("esvb.face-trace.loadimage_rect_mismatch", 1);
+        return;
+    }
+
+    TraceRecord image_record{};
+    image_record.event = event;
+    image_record.character_index = pending.character_index;
+    image_record.character_base = pending.character_base;
+    image_record.face_pack_address = pending.face_pack_address;
+    image_record.face_index = pending.face_index;
+    image_record.frame_slot = pending.frame_slot;
+    image_record.image_source_address = source_address;
+    image_record.rect_x = x;
+    image_record.rect_y = y;
+    image_record.rect_width = width;
+    image_record.rect_height = height;
+    image_record.status = TraceStatus::Ok;
+    psx_mod_counter_add(event == TraceEvent::FrameImage
+        ? "esvb.face-trace.loadimage_frame" : "esvb.face-trace.loadimage_palette", 1);
+    store_record(image_record);
+
+    if (event == TraceEvent::PaletteImage) {
+        std::lock_guard<std::mutex> lock(g_trace_mutex);
+        g_pending_upload.valid = false;
+    }
 }
 
 int face_trace_command(const char* args, char* reply, int capacity) {
@@ -286,8 +394,8 @@ int face_trace_command(const char* args, char* reply, int capacity) {
     const uint64_t first = latest >= requested ? latest - requested + 1u : 1u;
 
     int used = std::snprintf(reply, static_cast<size_t>(capacity),
-        "registered: selector_hook=%d upload_hook=%d command=%d; events=%llu valid=%llu; showing=%llu\n",
-        g_hook_registered, g_upload_hook_registered, g_command_registered,
+        "registered: selector_hook=%d upload_hook=%d loadimage_hook=%d command=%d; events=%llu valid=%llu; showing=%llu\n",
+        g_hook_registered, g_upload_hook_registered, g_load_image_hook_registered, g_command_registered,
         static_cast<unsigned long long>(g_total_calls),
         static_cast<unsigned long long>(g_valid_calls),
         static_cast<unsigned long long>(latest >= first ? latest - first + 1u : 0u));
@@ -317,7 +425,7 @@ int face_trace_command(const char* args, char* reply, int capacity) {
                 static_cast<unsigned>(record.frame_slot), image_x, palette_x,
                 record.face_pack_address, record.character_base + kSelectorMapOffset,
                 record.selector_entry_address, record.selected_slot_address, status);
-        } else {
+        } else if (record.event == TraceEvent::Upload) {
             line = std::snprintf(reply + used, static_cast<size_t>(remaining),
                 "#%llu UPLOAD char=%u lane=%u face=%d(faceRes=%u mapRes=%u) slot=%u image=(0x%03X,0x0C8,0x14,0x30) palette=(0x%03X,0x0F8,0x20,0x01) pack=0x%08X status=%s\n",
                 static_cast<unsigned long long>(record.sequence),
@@ -325,6 +433,17 @@ int face_trace_command(const char* args, char* reply, int capacity) {
                 record.face_index, face_resource, map_resource,
                 static_cast<unsigned>(record.frame_slot), image_x, palette_x,
                 record.face_pack_address, status);
+        } else {
+            const char* kind = record.event == TraceEvent::FrameImage ? "FRAME" : "CLUT";
+            line = std::snprintf(reply + used, static_cast<size_t>(remaining),
+                "#%llu %s char=%u lane=%u face=%d(faceRes=%u mapRes=%u) slot=%u rect=(0x%03X,0x%03X,0x%02X,0x%02X) source=0x%08X pack=0x%08X status=%s\n",
+                static_cast<unsigned long long>(record.sequence), kind,
+                record.character_index, secondary_lane ? 1u : 0u,
+                record.face_index, face_resource, map_resource,
+                static_cast<unsigned>(record.frame_slot),
+                static_cast<unsigned>(record.rect_x), static_cast<unsigned>(record.rect_y),
+                static_cast<unsigned>(record.rect_width), static_cast<unsigned>(record.rect_height),
+                record.image_source_address, record.face_pack_address, status);
         }
         if (line < 0 || line >= remaining) break;
         used += line;
@@ -338,6 +457,8 @@ PSX_MOD_CONSTRUCTOR(esvb_register_face_trace_plugin) {
         kPluginId, kFunctionEntry, face_trace_entry);
     g_upload_hook_registered = psx_mod_register_function_entry_plugin(
         kPluginId, kUploadFunctionEntry, face_upload_entry);
+    g_load_image_hook_registered = psx_mod_register_function_entry_plugin(
+        kPluginId, kLoadImageFunctionEntry, face_load_image_entry);
     g_command_registered = psx_mod_register_command(
         kCommandName, face_trace_command);
 }
