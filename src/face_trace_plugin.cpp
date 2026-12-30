@@ -11,6 +11,7 @@ namespace {
 constexpr char kPluginId[] = "esvb.face-trace";
 constexpr char kCommandName[] = "esvb_face_trace";
 constexpr uint32_t kFunctionEntry = 0x8007A19Cu;
+constexpr uint32_t kUploadFunctionEntry = 0x80081E1Cu;
 constexpr uint32_t kManagerPointer = 0x80086148u;
 constexpr uint32_t kCharacterArrayOffset = 0x4D48u;
 constexpr uint32_t kCharacterStride = 0x5C00u;
@@ -51,6 +52,7 @@ uint64_t g_next_sequence = 1;
 uint64_t g_total_calls = 0;
 uint64_t g_valid_calls = 0;
 int g_hook_registered = 0;
+int g_upload_hook_registered = 0;
 int g_command_registered = 0;
 
 bool is_main_ram_range(uint64_t address, uint32_t bytes) {
@@ -186,6 +188,79 @@ void face_trace_entry(CPUState* cpu, uint32_t address) {
     store_record(record);
 }
 
+
+void face_upload_entry(CPUState* cpu, uint32_t address) {
+    (void)address;
+    psx_mod_counter_add("esvb.face-trace.upload_calls", 1);
+
+    TraceRecord record{};
+    record.event = TraceEvent::Upload;
+    record.logical_selector = 0xFFFFFFFFu;
+    record.descriptor_offset = -1;
+    record.status = TraceStatus::NullCpu;
+    if (!cpu) {
+        add_failure_counter(record.status);
+        store_record(record);
+        return;
+    }
+
+    // Verified helper ABI at 0x80081E1C: a0 = Face pack, a1 = frame slot,
+    // a2 = character index. This is the actual argument set consumed by the
+    // decoder/LoadImage path, independently of the earlier selector lookup.
+    record.face_pack_address = cpu->gpr[4];
+    record.frame_slot = cpu->gpr[5] <= 0xFFu
+        ? static_cast<uint8_t>(cpu->gpr[5]) : 0xFFu;
+    record.character_index = cpu->gpr[6];
+    if (record.frame_slot > 5u) {
+        record.status = TraceStatus::BadSlot;
+        add_failure_counter(record.status);
+        store_record(record);
+        return;
+    }
+
+    record.manager = psx_mod_read_word(kManagerPointer);
+    if (!is_main_ram_range(record.manager, 4)) {
+        record.status = TraceStatus::BadManager;
+        add_failure_counter(record.status);
+        store_record(record);
+        return;
+    }
+
+    const uint64_t character_base =
+        static_cast<uint64_t>(record.manager) + kCharacterArrayOffset +
+        static_cast<uint64_t>(record.character_index) * kCharacterStride;
+    if (!is_main_ram_range(character_base, kFacePackOffset + 0x800u)) {
+        record.status = TraceStatus::BadCharacterAddress;
+        add_failure_counter(record.status);
+        store_record(record);
+        return;
+    }
+    record.character_base = static_cast<uint32_t>(character_base);
+    const uint64_t expected_pack = character_base + kFacePackOffset;
+    if (expected_pack != record.face_pack_address) {
+        record.status = TraceStatus::BadCharacterAddress;
+        add_failure_counter(record.status);
+        store_record(record);
+        return;
+    }
+
+    record.face_index = static_cast<int16_t>(
+        psx_mod_read_half(record.character_base + kFaceIndexOffset));
+    record.status = TraceStatus::Ok;
+    psx_mod_counter_add("esvb.face-trace.upload_valid", 1);
+    psx_mod_counter_add(record.character_index == 0u
+        ? "esvb.face-trace.upload_lane0" : "esvb.face-trace.upload_lane1", 1);
+    switch (record.frame_slot) {
+        case 0: psx_mod_counter_add("esvb.face-trace.upload_slot0", 1); break;
+        case 1: psx_mod_counter_add("esvb.face-trace.upload_slot1", 1); break;
+        case 2: psx_mod_counter_add("esvb.face-trace.upload_slot2", 1); break;
+        case 3: psx_mod_counter_add("esvb.face-trace.upload_slot3", 1); break;
+        case 4: psx_mod_counter_add("esvb.face-trace.upload_slot4", 1); break;
+        case 5: psx_mod_counter_add("esvb.face-trace.upload_slot5", 1); break;
+    }
+    store_record(record);
+}
+
 int face_trace_command(const char* args, char* reply, int capacity) {
     if (!reply || capacity <= 0) return -1;
     reply[0] = '\0';
@@ -205,8 +280,8 @@ int face_trace_command(const char* args, char* reply, int capacity) {
     const uint64_t first = latest >= requested ? latest - requested + 1u : 1u;
 
     int used = std::snprintf(reply, static_cast<size_t>(capacity),
-        "registered: hook=%d command=%d; calls=%llu valid=%llu; showing=%llu\n",
-        g_hook_registered, g_command_registered,
+        "registered: selector_hook=%d upload_hook=%d command=%d; events=%llu valid=%llu; showing=%llu\n",
+        g_hook_registered, g_upload_hook_registered, g_command_registered,
         static_cast<unsigned long long>(g_total_calls),
         static_cast<unsigned long long>(g_valid_calls),
         static_cast<unsigned long long>(latest >= first ? latest - first + 1u : 0u));
@@ -225,15 +300,26 @@ int face_trace_command(const char* args, char* reply, int capacity) {
         const unsigned palette_x = secondary_lane ? 0x3A0u : 0x380u;
         const int remaining = capacity - used;
         if (remaining <= 1) break;
-        const int line = std::snprintf(reply + used, static_cast<size_t>(remaining),
-            "#%llu char=%u lane=%u face=%d(faceRes=%u mapRes=%u) selector=%u off=0x%04X slot=%u image=(0x%03X,0x0C8,0x14,0x30) palette=(0x%03X,0x0F8,0x20,0x01) pack=0x%08X map=0x%08X entry=0x%08X slotAddr=0x%08X status=%s\n",
-            static_cast<unsigned long long>(record.sequence),
-            record.character_index, secondary_lane ? 1u : 0u,
-            record.face_index, face_resource, map_resource,
-            record.logical_selector, static_cast<unsigned>(record.descriptor_offset),
-            static_cast<unsigned>(record.frame_slot), image_x, palette_x,
-            record.face_pack_address, record.character_base + kSelectorMapOffset,
-            record.selector_entry_address, record.selected_slot_address, status);
+        int line = 0;
+        if (record.event == TraceEvent::Selector) {
+            line = std::snprintf(reply + used, static_cast<size_t>(remaining),
+                "#%llu SELECT char=%u lane=%u face=%d(faceRes=%u mapRes=%u) selector=%u off=0x%04X slot=%u image=(0x%03X,0x0C8,0x14,0x30) palette=(0x%03X,0x0F8,0x20,0x01) pack=0x%08X map=0x%08X entry=0x%08X slotAddr=0x%08X status=%s\n",
+                static_cast<unsigned long long>(record.sequence),
+                record.character_index, secondary_lane ? 1u : 0u,
+                record.face_index, face_resource, map_resource,
+                record.logical_selector, static_cast<unsigned>(record.descriptor_offset),
+                static_cast<unsigned>(record.frame_slot), image_x, palette_x,
+                record.face_pack_address, record.character_base + kSelectorMapOffset,
+                record.selector_entry_address, record.selected_slot_address, status);
+        } else {
+            line = std::snprintf(reply + used, static_cast<size_t>(remaining),
+                "#%llu UPLOAD char=%u lane=%u face=%d(faceRes=%u mapRes=%u) slot=%u image=(0x%03X,0x0C8,0x14,0x30) palette=(0x%03X,0x0F8,0x20,0x01) pack=0x%08X status=%s\n",
+                static_cast<unsigned long long>(record.sequence),
+                record.character_index, secondary_lane ? 1u : 0u,
+                record.face_index, face_resource, map_resource,
+                static_cast<unsigned>(record.frame_slot), image_x, palette_x,
+                record.face_pack_address, status);
+        }
         if (line < 0 || line >= remaining) break;
         used += line;
     }
@@ -244,6 +330,8 @@ int face_trace_command(const char* args, char* reply, int capacity) {
 PSX_MOD_CONSTRUCTOR(esvb_register_face_trace_plugin) {
     g_hook_registered = psx_mod_register_function_entry_plugin(
         kPluginId, kFunctionEntry, face_trace_entry);
+    g_upload_hook_registered = psx_mod_register_function_entry_plugin(
+        kPluginId, kUploadFunctionEntry, face_upload_entry);
     g_command_registered = psx_mod_register_command(
         kCommandName, face_trace_command);
 }
