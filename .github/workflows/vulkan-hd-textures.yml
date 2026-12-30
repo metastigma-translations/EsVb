@@ -57,7 +57,7 @@ jobs:
           grep -Fq "hd_texel_filtered" psxrecomp/runtime/shaders/geo_tex.frag
           grep -Fq "window, semi >= 0, &hd_image" tools/port/apply_vulkan_hd_textures_patch.py
           grep -Fq "s_tw_mask_x | (s_tw_mask_y << 5)" tools/port/apply_vulkan_hd_textures_patch.py
-          grep -Fq "(pc.u_filter & 15) == 0" tools/port/apply_vulkan_hd_textures_patch.py
+          grep -Fq "int filter_mode = pc.u_filter & 15;" tools/port/apply_vulkan_hd_textures_patch.py
           grep -Fq "OpenGL and Vulkan display replacements" psxrecomp/mods/builtin/packages/psx.enhancement.hd-textures/1.0.0/manifest.toml
           grep -Fq "Use **OpenGL** or **Vulkan** to display replacements" psxrecomp/docs/HD_TEXTURE_PACKS.md
 
