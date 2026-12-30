@@ -11896,3 +11896,16 @@ A direct indexed byte check confirms command start `0x22D` / absolute decoded pa
 - Exact knot gate: `scan<21 && mode!=1 && cross>32`. Positive extension: `d>4.1*q && v2>13 && d<=6.8*q). Alternate selector uses `clamp(.2*(cross-32))*clamp(.22*(21-scan))`.
 - Stale assertions from intermediate reverse-engineering corrections were fixed in the current GitHub source. The local 21-case strict-boundary fixture passed.
 - Remaining work: integrate upstream per-key spatial/profile mapping into a whole-image renderer, get an actual native DIB with matching EXE/ordinal/mode identity, and run exact pixel diff. P2b is not complete.
+
+
+## Original EPICA Face pack ownership — 2026-12-30
+
+- **Confirmed complete source mapping:** original Japanese \`EPICA.BIN\` resources 215–264 are byte-for-byte identical to \`Face00.pack\`–\`Face49.pack\` in the Remade source corpus. Formula: \`face_index = resource_id - 215\`. Original EPICA SHA-256: \`cc3ad5580d3705cf428abd9058a35ffab08f8f61a61d2399e48874c789b5236e\`.
+- All 50 containers validate: eight LE16 offsets, 32-word palette candidate region at \`[0x10,0x50)\`, six non-empty payload blocks, and marker \`0x00078005\` on all 300 blocks. This validates container boundaries and identity only; it does not assign semantic expression labels.
+- Resource 3's corrected MIPS layout uses \`.text\` VMA \`0x8006BDB8\`. Function \`0x8007684C\`, called from \`0x8007FD30\`, calls the original raw-resource loader \`0x8001479C\` for IDs \`0xD7\` (215 / Face00) and \`0xD8\` (216 / Face01). Destination pointers derive from the active object pointer plus \`0x43948\` and \`0x49548\`, respectively.
+- This proves the original game preloads Face00 and Face01 through Resource 3. It does **not** yet prove the decode routine, consumers of those destination buffers, the selector for IDs 217–264, or the visible portrait draw/update cadence.
+- The separate Resource 3 TIM path uses IDs 265, 267, …, 337 and is not the FaceNN pack family. Its state byte path must not be relabelled as blink/lip without a direct semantic producer.
+- Added \`tools/port/audit_epica_face_packs.py\` (standard-library only) with a synthetic self-test, strict source SHA guard, pack-boundary/marker validation, Git blob SHA-1 reporting, optional source-file comparison, and extraction.
+- Added \`docs/EPICA_FACE_PACK_RESOURCE_MAP_2026-12-30.md\` with the full 50-resource map, offsets, sizes, blob hashes and original MIPS load path. The local audit reports 50 packs / 300 frame blocks; the synthetic self-test passes.
+
+**Next exact implementation step:** trace reads and writes through the destination object fields \`+0x43948\` / \`+0x49548\`, identify the shared decoder/consumer for FaceNN, then locate the upload/OT packet builder. In parallel, identify the callsite and runtime state selecting resource IDs 217–264. Do not start a static texture replacement or call P2b complete until the original per-frame update-to-draw path is established.
