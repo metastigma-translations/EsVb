@@ -1,0 +1,11 @@
+$$ Capture the actual Remade Face resampler call boundary.
+$$ Attach 64-bit WinDbg to the exact VanguardGame.exe build first.
+$$ Exact image SHA-256: b00c052b5a68b5aae679e635230d7884d3ce7a947afdb32c2ecd0e3331b8e469
+$$ Call instruction VA 0x14278E989; expected image base 0x140000000; RVA 0x0278E989.
+$$
+$$ Load:
+$$   $$><<absolute-repo-path>\tools\port\windbg\set_face_resampler_input_breakpoint.wds
+
+bu VanguardGame+0x278e989
+.echo FACE_RESAMPLER_INPUT_BREAKPOINT_SET: VanguardGame+0x278E989 (RVA 0x0278E989)
+bl
