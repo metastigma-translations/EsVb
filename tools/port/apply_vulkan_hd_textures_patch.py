@@ -246,7 +246,7 @@ FRAGMENT_HD_HELPER = r'''vec4 hd_texel(vec2 uv) {
                      ivec2(0), size - ivec2(1));
     return texelFetch(u_hd_texture, at, 0);
 }
-vec4 hd_texel_filtered(vec2 uv) {
+vec4 hd_texel_filtered(vec2 uv, vec2 dx, vec2 dy) {
     if ((pc.u_twin.x | pc.u_twin.y) != 0 ||
         any(lessThan(uv, vec2(0.0))) || any(greaterThanEqual(uv, vec2(256.0))))
         return hd_texel(uv);
@@ -254,7 +254,7 @@ vec4 hd_texel_filtered(vec2 uv) {
     vec2 lo = (vec2(v_limits.xy) - v_hd_source.xy) / v_hd_source.zw + 0.5 / size;
     vec2 hi = (vec2(v_limits.zw) + 1.0 - v_hd_source.xy) / v_hd_source.zw - 0.5 / size;
     vec2 t = clamp((uv - v_hd_source.xy) / v_hd_source.zw, lo, max(lo, hi));
-    return texture(u_hd_texture, t);
+    return textureGrad(u_hd_texture, t, dx / v_hd_source.zw, dy / v_hd_source.zw);
 }
 '''
 
@@ -285,7 +285,9 @@ FRAGMENT_HD_BRANCH = r'''    if (v_hd_mode == 5) {
         if (hit * 2 < n * n) discard;
         rgb = sum / float(hit);
     } else if (v_hd_mode != 0) {
-        vec4 hd = pc.u_filter == 0 ? hd_texel(uv) : hd_texel_filtered(uv);
+        int filter_mode = pc.u_filter & 15;
+        vec4 hd = filter_mode == 0 ? hd_texel(uv)
+                                   : hd_texel_filtered(uv, dFdx(uv), dFdy(uv));
         rgb = hd.rgb;
         if (v_hd_mode == 1) {
             /* Beetle replacement alpha owns coverage; native STP owns blending. */
