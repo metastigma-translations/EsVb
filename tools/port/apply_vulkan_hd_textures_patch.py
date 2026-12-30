@@ -543,9 +543,9 @@ def patch_renderer(path: Path) -> bool:
     )
     text = replace_once(
         text,
-        "        (s_texfilter != s_tb_filter ||\n"
+        "         s_texfilter != s_tb_filter ||\n"
         "         twx != s_tb_twin[0] || twy != s_tb_twin[1] || tox != s_tb_twin[2] || toy != s_tb_twin[3]))\n",
-        "        (s_texfilter != s_tb_filter || hd_set != s_tb_desc ||\n"
+        "         s_texfilter != s_tb_filter || hd_set != s_tb_desc ||\n"
         "         twx != s_tb_twin[0] || twy != s_tb_twin[1] || tox != s_tb_twin[2] || toy != s_tb_twin[3]))\n",
         "Vulkan HD batch key",
     )
@@ -670,7 +670,7 @@ def apply(framework: Path) -> str:
     require(renderer, old_descriptor_block, "descriptor allocation block")
     require(renderer, "        attrs[8] = (VkVertexInputAttributeDescription){ 8, 0, VK_FORMAT_R32_SFLOAT, 72 };  /* a_q */\n", "vertex attribute insertion")
     require(renderer, "    p_vkCmdBindDescriptorSets(cb, VK_PIPELINE_BIND_POINT_GRAPHICS, s_pl_tex, 0, 1, &s_ds_tex, 0, NULL);\n", "batch descriptor binding")
-    require(renderer, "        (s_texfilter != s_tb_filter ||\n", "batch texture key")
+    require(renderer, "         s_texfilter != s_tb_filter ||\n", "batch texture key")
     require(renderer, "    if (s_tcount == 0) {\n        s_tb_semi = semi;", "batch descriptor selection")
     require(renderer, "static void free_staging(VkBuffer buf, VkDeviceMemory mem) {\n    staging_release(buf, mem);\n}\n\n/* hr -> raw mirror: pack the dirty rect via the compute pass (top-left sample of\n", "HD cache helper insertion")
     require(renderer, "        vp[18] = s_pq_valid ? s_pq[i] : 0.0f;   /* a_q; 0 = affine */\n", "vertex hd metadata")
