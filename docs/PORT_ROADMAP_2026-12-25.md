@@ -969,3 +969,12 @@ WinDbg capture support is committed in `metastigma-translations/VBRBC` main:
 - guide that pairs this with the existing native DIB capture breakpoint at `VanguardGame+0x279514A`.
 
 The exact capture procedure is documented in `inputs/reports/face_resampler_call_boundary_capture_guide_2026-12-30.md`. This is tooling, not runtime evidence. Next gate: produce a same-invocation register log and raw DIB from the exact executable, then validate the mode-1/5 reference. Other modes and the Act28 blink/lip consumer remain separate open questions.
+
+
+## 2026-12-30 — call-boundary capture completeness correction
+
+VBRBC's `capture_face_resampler_inputs_here.wds` now records every x64 GPR (RAX–R15), full XMM0–XMM5, raw caller-stack qwords and a separate symbolized stack view before the call to `0x14278F210`. The EsVb technical note was synchronized. Source blobs were re-read from GitHub and checked for all required register/stack commands.
+
+This closes only a capture-tool completeness issue. There is still no live WinDbg capture, no matched native DIB, and no pixel-diff result. The next acceptance gate remains one exact-binary, same-invocation input+DIB capture followed by the reference comparison; alternate mode paths and the Act28 blink/lip consumer remain separate.
+
+VBRBC commits: `a286fa819e54a5568708795ad08b2bc2ec0fd7be`, `b515c291d0055f9061c4e6893050e9057d49db7f`, `4441718dfe3143909600948f7c54c360b5d89022`. EsVb note commit: `a6b1cce39cd6d587804e254a21651beba4dc2dde`.
