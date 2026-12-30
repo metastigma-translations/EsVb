@@ -12010,3 +12010,13 @@ This closes horizontal interpolation/addressing only for the inspected common mo
 - The boundary remains open until a real WinDbg session produces XMM0–XMM5 and a matching DIB for the same portrait call. Do not infer the row-slope value or X bounds from earlier instructions across GDI calls.
 
 **Next exact step:** collect one same-invocation call-input + DIB capture from the exact Remade EXE SHA recorded in the guide, then compare the instruction-derived reference renderer against that raw DIB.
+
+
+## Remade resampler call-boundary capture strengthened — 2026-12-30
+
+- Corrected the VBRBC WinDbg input script after checking its committed contents: it now records RIP/RSP plus all 15 x64 GPRs (RAX, RBX, RCX, RDX, RSI, RDI, RBP, R8–R15), full XMM0–XMM5, raw stack qwords (`dq @rsp L10`), a separate symbolized stack view (`dps @rsp L10`), and the call instruction.
+- VBRBC commits: `a286fa819e54a5568708795ad08b2bc2ec0fd7be` (all GPRs), `4441718dfe3143909600948f7c54c360b5d89022` (raw stack). The guide update is `b515c291d0055f9061c4e6893050e9057d49db7f`.
+- EsVb renderer note synchronized in `docs/REMADE_FACE_RESAMPLER_HORIZONTAL_AXIS_2026-12-30.md` at commit `a6b1cce39cd6d587804e254a21651beba4dc2dde`.
+- Verified by re-fetching the committed blobs: all GPR operands, XMM0–XMM5, `dq` and `dps` are present. This is a source-content check only; the WinDbg script has not been executed and there are still no live register/DIB artifacts. No renderer or HD replacement acceptance is claimed.
+
+**Next gate:** run the corrected capture against the exact Remade executable SHA in the guide, preserving the call-input log and matching native DIB from one invocation. Then feed those observed values into the mode-1/5 reference and run the pixel comparator. Keep the alternate resampler path and Act28 consumer independently scoped.
