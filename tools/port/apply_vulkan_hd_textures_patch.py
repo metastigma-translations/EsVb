@@ -441,12 +441,12 @@ def patch_renderer(path: Path) -> bool:
     )
     text = replace_once(
         text,
+        "    if (p_vkCreateSampler(s_dev, &sci, NULL, &s_samp) != VK_SUCCESS) return vk_die(\"sampler failed\");\n",
         "    if (p_vkCreateSampler(s_dev, &sci, NULL, &s_samp) != VK_SUCCESS) return vk_die(\"sampler failed\");\n"
         "    VkSamplerCreateInfo hd_sci = sci;\n"
         "    hd_sci.magFilter = hd_sci.minFilter = VK_FILTER_LINEAR;\n"
         "    hd_sci.maxLod = 0.0f;\n"
-        "    if (p_vkCreateSampler(s_dev, &hd_sci, NULL, &s_hd_samp) != VK_SUCCESS) return vk_die(\"HD sampler failed\");\n",
-        "    if (p_vkCreateSampler(s_dev, &sci, NULL, &s_samp) != VK_SUCCESS) return vk_die(\"sampler failed\");\n"
+        "    if (p_vkCreateSampler(s_dev, &hd_sci, NULL, &s_hd_samp) != VK_SUCCESS) return vk_die(\"HD sampler failed\");\n"
         "\n"
         "    /* Permanent transparent fallback keeps binding 1 valid for native draws. */\n"
         "    if (!make_image(VK_FORMAT_R8G8B8A8_UNORM, 1, 1,\n"
