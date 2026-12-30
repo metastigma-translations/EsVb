@@ -11909,3 +11909,15 @@ A direct indexed byte check confirms command start `0x22D` / absolute decoded pa
 - Added `docs/EPICA_FACE_PACK_RESOURCE_MAP_2026-12-30.md` with the full 50-resource map, offsets, sizes, blob hashes and original MIPS load path. The local audit reports 50 packs / 300 frame blocks; the synthetic self-test passes.
 
 **Next exact implementation step:** trace reads and writes through the destination object fields `+0x43948` / `+0x49548`, identify the shared decoder/consumer for FaceNN, then locate the upload/OT packet builder. In parallel, identify the callsite and runtime state selecting resource IDs 217–264. Do not start a static texture replacement or call P2b complete until the original per-frame update-to-draw path is established.
+
+
+## Original Face selector-to-frame map — 2026-12-30
+
+- Confirmed paired resources: Face pack `215+n` and selector descriptor `357+n`, `n=0..49`. Resource 3 loads the descriptor to per-character block `+0x1C00` and Face pack to `+0x2C00` with block stride `0x5C00`.
+- `0x8007A19C` is the native map consumer: logical selector `a1` indexes a 68-entry BE16 offset table; the byte at the resolved offset is the Face frame slot (0..5), then `0x80081E1C` performs native decode/VRAM upload.
+- Full EPICA audit: all 50 descriptor resources validate; all 68 offsets per descriptor are monotonic and in bounds; all 3,400 resolved values are slots 0..5. Aggregate counts: slot0=720, slot1=1736, slot2=58, slot3=214, slot4=28, slot5=644. Tool self-test and full source run pass locally; CI not claimed.
+- Selector sources include `0x8007A24C`, `0x8007A310`, `0x8007A3B4`, and the cyclic 0..63 caller at `0x8007FBFC`. These select descriptor entries; they are not expression names.
+- Field `+0x22CE` chooses the paired FaceNN/selector resources. `+0x22B6` is a separate logical selector counter. Field `+0x1D2` is coordinate-derived grid data, so `0x2B6/0x2B7/0x2B9/0x2BA` are grid-cell comparisons, not animation command IDs.
+- Added `tools/port/audit_epica_face_selector_maps.py` and `docs/ORIGINAL_FACE_SELECTOR_TO_FRAME_MAP_2026-12-30.md`.
+
+**Next exact step:** implement a read-only EsVb runtime hook/probe at `0x8007A19C` or its caller. Log per-character index, logical selector, selected Face resource index, descriptor offset, resolved frame slot, and placement `a2`; confirm the cadence against present/scanout before inserting HD replacement pixels.
