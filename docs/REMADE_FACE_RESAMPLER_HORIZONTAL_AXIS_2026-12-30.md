@@ -60,3 +60,11 @@ Under the Windows x64 calling convention XMM0–XMM5 are volatile across calls. 
 - The complete image renderer is still open: profile selection/order, alternate mode branches, full-raster composition and native DIB equality have not been completed.
 
 This closes one address-generation question in the common loop. It does not complete P2b or establish HD replacement acceptance.
+
+
+## Remade resampler live-input capture prepared — 2026-12-30
+
+- Added WinDbg breakpoint/dump scripts under tools/port/windbg for the call boundary at VA 0x14278E989 (RVA 0x0278E989), immediately before the call into 0x14278F210.
+- The dump records RCX/EDX/R8D/R9D, outgoing stack args +0x20/+0x28 and XMM0/XMM1/XMM3. These are the exact inputs needed to resolve the vertical row-slope value and the packed source/output bounds after the preceding GDI API calls.
+- Added docs/REMADE_FACE_RESAMPLER_INPUT_CAPTURE_2026-12-30.md. Scripts are capture instructions only; no live WinDbg values have been captured or checked into Git.
+- Keep the existing finding bounded: same-X vertical interpolation is confirmed for the common mode-1/5 inner loop only. Alternate mode branches and whole-DIB composition remain open.
