@@ -11962,3 +11962,11 @@ A direct indexed byte check confirms command start `0x22D` / absolute decoded pa
 - This proves the function-entry arguments used for the indexed texture and palette transfers; it does not prove GPU completion, final VRAM pixel contents, scanout timing or HD replacement correctness.
 
 **Next exact step:** validate this third-hook revision on GitHub Actions, then run the opt-in diagnostic in an actual Windows EsVb session and collect SELECT/UPLOAD/FRAME/CLUT pairs for more than one Face pack. Use those measured transfer events to choose the actual HD replacement seam.
+
+
+### CI confirmation — 2026-12-30
+
+- Face trace workflow run #8 (source commit 814fd261fc4600517cbb8d758d7200c83da482a8) completed success.
+- Face trace workflow run #9 (test commit 554ecb0b5e63d80f99d7b39eb96c4cfa3b2aef02) completed success. The job step "Compile and run the read-only hook harness" passed.
+- The checked GitHub blobs include the three callbacks at 0x8007A19C, 0x80081E1C and 0x80031348; game.toml opts in all three. Test coverage includes both lanes, both 0x780-byte staging buffers, expected frame/CLUT RECTs, source pointers, event order and read-only state checks.
+- This remains an automated host harness. No Windows runtime build, in-game mod activation, live game trace, GPU VRAM readback or scanout capture is claimed.
