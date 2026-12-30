@@ -78,6 +78,16 @@ The unresolved caller-register boundary now has an executable capture procedure 
 - `inputs/tools/capture_face_resampler_inputs_here.wds` records full XMM0–XMM5, all x64 GPRs (RAX–R15), raw caller-stack qwords plus a symbolized view, and the call instruction before execution.
 - `inputs/reports/face_resampler_call_boundary_capture_guide_2026-12-30.md` explains how to pair this log with the existing DIB breakpoint `VanguardGame+0x279514A` and preserve outputs from the same portrait invocation.
 
-The scripts and guide are committed and verified in VBRBC/main: capture-script updates `a286fa819e54a5568708795ad08b2bc2ec0fd7be` and `4441718dfe3143909600948f7c54c360b5d89022`; guide update `b515c291d0055f9061c4e6893050e9057d49db7f`. The call-input script captures all x64 GPRs, XMM0–XMM5, raw stack qwords and a symbolized stack view. This adds capture tooling only. No live XMM values or DIB capture have been observed yet.
+The scripts and guide are committed and verified in VBRBC/main: capture-script updates `a286fa819e54a5568708795ad08b2bc2ec0fd7be`, `4441718dfe3143909600948f7c54c360b5d89022` and `1d093d3ea1113e9e5d5c6d21efdc3a5310ea04b3`; guide update `b515c291d0055f9061c4e6893050e9057d49db7f`. A workflow regression guard was added in VBRBC commit `ef29fcecc235d3127cc19ac716710d1a72166ea5` (run `52682742110` queued at last check). The call-input script captures all x64 GPRs, XMM0–XMM5, raw stack qwords and a symbolized stack view. This adds capture tooling only. No live XMM values or DIB capture have been observed yet.
 
 **Next gate:** run the exact-hash Remade executable under WinDbg, collect one call-boundary log plus its matching native DIB, then use those real values to validate/fix the mode-1/5 reference. Keep the alternate path at `0x1427909D7`, other transform modes, and Act28 blink/lip consumer separate until each is independently traced.
+
+
+## Capture script regression guard — 2026-12-30
+
+- Corrected the symbolized-stack separator in `capture_face_resampler_inputs_here.wds` to use the WinDbg `$$` comment syntax; re-fetched source confirms no malformed single-dollar comment lines.
+- VBRBC correction commit: `1d093d3ea1113e9e5d5c6d21efdc3a5310ea04b3` (blob `1c983ba24dd35195342581393fe8ffa3aa78ac87`).
+- Added a push-triggered contract check in `act28-state-model.yml` for every GPR, XMM0–XMM5, raw/symbolized stack commands, call instruction and comment syntax. Workflow commit: `ef29fcecc235d3127cc19ac716710d1a72166ea5`; run `52682742110` is queued, not yet a PASS.
+- This validates capture-script content only. It does not execute WinDbg or produce live XMM/DIB data.
+
+**Current gate remains:** a same-invocation call-input log and native DIB from the exact-hash Remade executable, followed by the mode-1/5 reference render and pixel comparison.
