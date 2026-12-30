@@ -34,7 +34,7 @@ void put_word_le(uint32_t address, uint32_t value) {
     put_half_le(address, static_cast<uint16_t>(value));
     put_half_le(address + 2u, static_cast<uint16_t>(value >> 16u));
 }
-uint32_t character_base() { return kManager + 0x4D48u + kIndex * 0x5C00u; }
+uint32_t character_base(uint32_t index = kIndex) { return kManager + 0x4D48u + index * 0x5C00u; }
 }
 
 extern "C" int psx_mod_register_function_entry_plugin(const char* id, uint32_t address, PSXModFunctionEntryCallback cb) {
