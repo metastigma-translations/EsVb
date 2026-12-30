@@ -136,21 +136,24 @@ static int vk_hd_cache_get(const GpuHdTextureImage *source,
         if (!s_hd_cache[i].valid) { slot = i; break; }
     }
     if (slot < 0 || s_hd_cache_bytes + bytes > VK_HD_CACHE_BUDGET) {
-        uint64_t oldest = UINT64_MAX;
-        int victim = -1;
-        for (int i = 0; i < VK_HD_CACHE_MAX; ++i) {
-            if (s_hd_cache[i].valid && s_hd_cache[i].last_used < oldest) {
-                oldest = s_hd_cache[i].last_used;
-                victim = i;
-            }
-        }
-        if (victim < 0) return 0;
-        /* The descriptor may still be referenced by an earlier batch. Retire
-         * that batch and wait before changing the descriptor or destroying it. */
+        /* Any selected victim may still be referenced by an earlier batch.
+         * Flush once, then evict least-recently-used entries until both a slot
+         * and the byte budget are available. */
         flush_tex_batch();
         gpu_sync();
-        vk_hd_cache_destroy_slot(victim, 1);
-        slot = victim;
+        while (slot < 0 || s_hd_cache_bytes + bytes > VK_HD_CACHE_BUDGET) {
+            uint64_t oldest = UINT64_MAX;
+            int victim = -1;
+            for (int i = 0; i < VK_HD_CACHE_MAX; ++i) {
+                if (s_hd_cache[i].valid && s_hd_cache[i].last_used < oldest) {
+                    oldest = s_hd_cache[i].last_used;
+                    victim = i;
+                }
+            }
+            if (victim < 0) return 0;
+            vk_hd_cache_destroy_slot(victim, 1);
+            if (slot < 0) slot = victim;
+        }
     }
 
     VkHdCacheEntry *entry = &s_hd_cache[slot];
@@ -607,7 +610,7 @@ def patch_renderer(path: Path) -> bool:
         "    int twx = s_tw_mask_x, twy = s_tw_mask_y, tox = s_tw_off_x, toy = s_tw_off_y;\n",
         "Vulkan HD resolver acquisition",
     )
-    # Destroy cached VkImages after device idle but before the descriptor pool/device.
+    # Destroy cached VkImages after device idle and descriptor-set retirement.
     text = replace_once(
         text,
         "    if (s_dpool)    p_vkDestroyDescriptorPool(s_dev, s_dpool, NULL);\n",
