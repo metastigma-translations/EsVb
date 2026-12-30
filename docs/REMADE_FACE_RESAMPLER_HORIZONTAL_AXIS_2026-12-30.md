@@ -1,0 +1,62 @@
+# Remade Face resampler: horizontal axis and caller-register boundary — 2026-12-30
+
+## Binary identity
+
+The Remade executable used for this focused disassembly has SHA-256:
+
+b00c052b5a68b5aae679e635230d7884d3ce7a947afdb32c2ecd0e3331b8e469
+
+The inspected function is at VA 0x14278F210. Its common mode-1/5 per-pixel loop occupies code around 0x142790183..0x1427905xx. This is a source-assembly result for that exact executable, not a native DIB pixel comparison.
+
+## Confirmed horizontal addressing in the common mode-1/5 loop
+
+The function consumes two packed rectangle-like values from incoming SIMD registers:
+
+- 0x14278FFBF: movd %xmm1, %r11d — low DWORD of XMM1.
+- 0x14278FFC4: movd %xmm3, %ecx — low DWORD of XMM3.
+- 0x14278FFCD: pshufd $0x55, %xmm1, %xmm0; 0x14278FFDC copies the selected DWORD to R14D.
+- 0x14278FFD2: pshufd $0x55, %xmm3, %xmm0; 0x14278FFD7 copies the selected DWORD to R8D.
+
+The loop initializes its current column from the low-XMM1 value:
+
+- 0x1427901DD: movq %r11, %r10.
+- At 0x1427902F5, it writes the result at output_row_base + R10*4.
+- At 0x1427902F9, it increments R10; 0x1427902FC..2FF stops at the low-XMM3 bound.
+
+For each output pixel, the recovered vertical sampler computes row0 and row1, then reads:
+
+    0x1427904F3  EAX = source_stride * row0
+    0x1427904F8  EAX += R10D
+    0x142790505  source[row0 * stride + x]
+    0x142790508  row1 = row0 + 1
+    0x14279050A  EDX = source_stride * row1
+    0x14279050D  EDX += R10D
+    0x14279051D  source[row1 * stride + x]
+
+Both source reads use the same current X (R10D), and the destination store also uses that same X. The fractional blend is between adjacent rows only. Therefore, this common mode-1/5 path performs vertical resampling without horizontal interpolation or X-coordinate warping inside the pixel loop. Horizontal coverage is a bounded integer-column range.
+
+This finding is intentionally limited to the inspected common mode-1/5 loop. The alternate path beginning at 0x1427909D7 and other modes must be assessed separately before generalizing it to every transform mode.
+
+## Important caller-register uncertainty
+
+The outer caller at 0x14278E989 calls 0x14278F210. Immediately before that call it makes these API calls:
+
+- 0x14278E945: IAT 0x1431A9B98, CreateDIBSection.
+- 0x14278E963: IAT 0x1431A9C70, GdiFlush.
+- 0x14278E995: IAT 0x1431A9BE8, SelectObject (after the resampler call).
+
+The caller clears XMM0 at 0x14278E8DB, but does not reload XMM0, XMM1 or XMM3 immediately before 0x14278E989. The callee later reads:
+
+- XMM0 at 0x14278FFA8 into the neutral row_slope_xmm0 value used by the vertical formula.
+- XMM1/XMM3 as the packed column/row bounds described above.
+
+Under the Windows x64 calling convention XMM0–XMM5 are volatile across calls. Consequently, the earlier PXOR XMM0 does not prove that the callee receives a zero row slope, and the initial XMM1/XMM3 values cannot be asserted from this static sequence. The imported GDI routines may leave useful values in practice, but that is a runtime observation, not an ABI guarantee. Capture XMM0/XMM1/XMM3 at the actual call boundary in WinDbg before assigning their values or semantic meaning.
+
+## Consequence for the reference renderer
+
+- Do not add a guessed horizontal interpolation stage.
+- Preserve the exact X column through the common mode-1/5 per-pixel loop while blending the vertically adjacent source rows.
+- Treat the incoming X bounds and row_slope_xmm0 as runtime-captured inputs until measured at the real call boundary.
+- The complete image renderer is still open: profile selection/order, alternate mode branches, full-raster composition and native DIB equality have not been completed.
+
+This closes one address-generation question in the common loop. It does not complete P2b or establish HD replacement acceptance.
