@@ -11970,3 +11970,14 @@ A direct indexed byte check confirms command start `0x22D` / absolute decoded pa
 - Face trace workflow run #9 (test commit 554ecb0b5e63d80f99d7b39eb96c4cfa3b2aef02) completed success. The job step "Compile and run the read-only hook harness" passed.
 - The checked GitHub blobs include the three callbacks at 0x8007A19C, 0x80081E1C and 0x80031348; game.toml opts in all three. Test coverage includes both lanes, both 0x780-byte staging buffers, expected frame/CLUT RECTs, source pointers, event order and read-only state checks.
 - This remains an automated host harness. No Windows runtime build, in-game mod activation, live game trace, GPU VRAM readback or scanout capture is claimed.
+
+
+## Face runtime dump correlator added — 2026-12-30
+
+- Confirmed source data geometry: 300 Face blocks from the exact EPICA decode to 1,920 one-byte indices each, all in 0..31; there are 237 unique decoded frame payloads across the 50 packs.
+- Added tools/port/correlate_face_texture_dumps.py. It reads original EPICA, decodes all Face blocks, parses DuckStation texupload-P8/STP8 filenames, and exact-matches the dumped PNG crop to the RGB555-expanded source pixels. It retains the runtime's 64-bit texture/palette hashes and the exact crop/used palette range from the filename. It does not recompute hashes.
+- Added CI workflow .github/workflows/face-texture-dump-correlator.yml. Run #2 (52679409162) completed success: py_compile and the self-test both passed.
+- The default runtime capture folder for game ID SLPS-01465 is mods/texture-packs/SLPS-01465/dumps beside EsVb.exe. Enable HD Texture Packs -> Dump textures, disable Load replacements while capturing, keep the Face trace plugin and TCP Debug Server enabled, play several Face packs/expressions, then exit cleanly before running the correlator.
+- No real in-game dump has yet been correlated; the report must not claim any runtime texture key match until that capture exists.
+
+**Next exact step:** collect the real DuckStation texupload PNGs and a few esvb_face_trace SELECT/UPLOAD/FRAME/CLUT records from the same play session, run the correlator, then build replacement PNGs under the exact runtime filenames. The original game selector remains the animation clock; no custom timer is needed.
