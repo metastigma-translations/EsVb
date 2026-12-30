@@ -48,3 +48,16 @@ This is source and host-harness validation, not a full EsVb Windows build or in-
 ## Next step
 
 Capture live traces for more than one character and multiple logical selectors. Correlate slot changes with the actual 0x80081E1C uploads and presentation cadence. Then attach the HD expression renderer to the verified frame selection rather than introducing an independent timer.
+
+ 
+## Confirmed original VRAM upload geometry — 2026-12-30
+
+A fresh disassembly around Resource-3 entry 0x8007A19C and helper 0x80081E1C resolves the upload path:
+
+- 0x8007A19C explicitly copies its original $a0 character index to $a2 before calling 0x80081E1C. The helper uses this argument only as a zero/nonzero placement selector.
+- Character index 0 uses the indexed frame rectangle (x=0x388, y=0xC8, w=0x14 VRAM words, h=0x30 rows) and palette rectangle (x=0x380, y=0xF8, w=0x20 words, h=1).
+- Any nonzero character index uses frame x=0x39C and palette x=0x3A0; the other rectangle dimensions remain unchanged. These are two VRAM placement lanes; do not infer actor names or left/right semantics from the branch alone.
+- The frame block offset is read from the Face pack's offset table at 2 + 2*slot, and the compressed bytes are passed to main-EXE function 0x80015770. The decoded output is staged at manager+0x4D58C or manager+0x4DD0C, alternating by the flag at 0x80085EB4 (the flag is XORed with 1 after choosing the buffer). These are two 0x780-byte staging buffers, not two expression states.
+- The subsequent LoadImage at 0x80031348 uploads the staged frame. A second LoadImage uploads the palette from the pack's first offset (0x10) using the lane-specific palette rectangle.
+
+The trace command now prints lane=0|1 plus both exact VRAM rectangles. The host test checks both index-zero and nonzero placement branches. This remains source-disassembly plus host-harness verification; no live game capture or pixel-equality result is claimed.
