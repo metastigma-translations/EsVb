@@ -11951,3 +11951,14 @@ A direct indexed byte check confirms command start `0x22D` / absolute decoded pa
 - Host regression harness calls both entries for character index zero and nonzero and checks that selector-derived and helper-received slots/lanes agree, with CPU registers and simulated guest RAM unchanged. This host test is locally PASS; the new commit's GitHub Actions run must be checked before calling it CI PASS.
 
 **Next exact step:** collect live SELECT/UPLOAD pairs during game play, then attach the HD renderer to the original helper's actual slot and VRAM lane. The next GPU-level question is whether a renderer-specific upload override should replace the decoded indexed payload or the subsequent LoadImage transfer; do not make a static texture substitution before that trace.
+
+
+## Face LoadImage frame/CLUT transfer trace added — 2026-12-30
+
+- Added third read-only hook at main-EXE function 0x80031348; verified ABI is a0=RECT*, a1=source pointer. game.toml now lists 0x8007A19C, 0x80081E1C and 0x80031348 in mod_function_entry_funcs.
+- The 0x80081E1C observer snapshots the ping-pong frame source selected by the pre-toggle value at 0x80085EB4: flag 0 -> manager+0x4D58C, flag 1 -> manager+0x4DD0C. Palette source is FacePack+0x10.
+- LoadImage observer ignores unrelated transfers; it logs FRAME only when source pointer and RECT both match the expected frame transfer (lane-specific X, y=0xC8,w=0x14,h=0x30), and CLUT only when source and RECT match (lane-specific X,y=0xF8,w=0x20,h=1). Pending context clears after CLUT.
+- Regression harness exercises both lanes and both staging buffers, verifies SELECT -> UPLOAD -> FRAME -> CLUT event order, exact rect/source pointers and unchanged CPU/RAM. Local Clang C++11 -Wall -Wextra -Werror PASS. Latest GitHub Actions for the third hook still needs checking.
+- This proves the function-entry arguments used for the indexed texture and palette transfers; it does not prove GPU completion, final VRAM pixel contents, scanout timing or HD replacement correctness.
+
+**Next exact step:** validate this third-hook revision on GitHub Actions, then run the opt-in diagnostic in an actual Windows EsVb session and collect SELECT/UPLOAD/FRAME/CLUT pairs for more than one Face pack. Use those measured transfer events to choose the actual HD replacement seam.
