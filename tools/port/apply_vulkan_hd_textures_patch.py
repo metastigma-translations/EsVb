@@ -564,6 +564,18 @@ def patch_renderer(path: Path) -> bool:
         RENDERER_APPEND_HD,
         "Vulkan HD vertex metadata",
     )
+    text = replace_once(
+        text,
+        "static void free_staging(VkBuffer buf, VkDeviceMemory mem) {\n"
+        "    staging_release(buf, mem);\n"
+        "}\n\n"
+        "/* hr -> raw mirror: pack the dirty rect via the compute pass (top-left sample of\n",
+        "static void free_staging(VkBuffer buf, VkDeviceMemory mem) {\n"
+        "    staging_release(buf, mem);\n"
+        "}\n\n" + RENDERER_CACHE_HELPERS + "\n"
+        "/* hr -> raw mirror: pack the dirty rect via the compute pass (top-left sample of\n",
+        "Vulkan HD cache helper insertion",
+    )
     # Resolve replacement after all pending CPU uploads have been made visible.
     text = replace_once(
         text,
@@ -598,10 +610,8 @@ def patch_renderer(path: Path) -> bool:
     # Destroy cached VkImages after device idle but before the descriptor pool/device.
     text = replace_once(
         text,
-        "    cpres_cache_free();       /* FMV CPU-present cached image + staging */\n"
-        "    osd_staging_free();       /* host toast OSD staging */\n",
-        "    cpres_cache_free();       /* FMV CPU-present cached image + staging */\n"
-        "    osd_staging_free();       /* host toast OSD staging */\n"
+        "    if (s_dpool)    p_vkDestroyDescriptorPool(s_dev, s_dpool, NULL);\n",
+        "    if (s_dpool)    p_vkDestroyDescriptorPool(s_dev, s_dpool, NULL);\n"
         "    vk_hd_cache_destroy_all();\n",
         "Vulkan HD cache shutdown",
     )
@@ -662,6 +672,7 @@ def apply(framework: Path) -> str:
     require(renderer, "    p_vkCmdBindDescriptorSets(cb, VK_PIPELINE_BIND_POINT_GRAPHICS, s_pl_tex, 0, 1, &s_ds_tex, 0, NULL);\n", "batch descriptor binding")
     require(renderer, "        (s_texfilter != s_tb_filter ||\n", "batch texture key")
     require(renderer, "    if (s_tcount == 0) {\n        s_tb_semi = semi;", "batch descriptor selection")
+    require(renderer, "static void free_staging(VkBuffer buf, VkDeviceMemory mem) {\n    staging_release(buf, mem);\n}\n\n/* hr -> raw mirror: pack the dirty rect via the compute pass (top-left sample of\n", "HD cache helper insertion")
     require(renderer, "        vp[18] = s_pq_valid ? s_pq[i] : 0.0f;   /* a_q; 0 = affine */\n", "vertex hd metadata")
     require(renderer, "    flush_pack_if_sampling(base_x, base_y, depth, clut_x, clut_y);\n\n    int twx =", "resolver insertion")
     require(renderer, "    cpres_cache_free();       /* FMV CPU-present cached image + staging */\n", "shutdown cache")
