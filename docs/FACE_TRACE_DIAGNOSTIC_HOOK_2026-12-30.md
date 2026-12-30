@@ -96,3 +96,10 @@ game.toml now lists all three opt-in function entries: 0x8007A19C, 0x80081E1C an
 - Face trace workflow run #9 (test commit 554ecb0b5e63d80f99d7b39eb96c4cfa3b2aef02) completed success. The job step "Compile and run the read-only hook harness" passed.
 - The checked GitHub blobs include the three callbacks at 0x8007A19C, 0x80081E1C and 0x80031348; game.toml opts in all three. Test coverage includes both lanes, both 0x780-byte staging buffers, expected frame/CLUT RECTs, source pointers, event order and read-only state checks.
 - This remains an automated host harness. No Windows runtime build, in-game mod activation, live game trace, GPU VRAM readback or scanout capture is claimed.
+
+
+## Face-to-DuckStation dump correlation tool — 2026-12-30
+
+Added tools/port/correlate_face_texture_dumps.py. It decodes the original EPICA FaceNN packs, accepts the native 20x48-word P8/STP8 upload family, parses the runtime texture/palette hash and crop from the DuckStation filename, then exact-compares RGBA pixels using the original 32-word RGB555 palette. It supports partial draw crops and the force-alpha capture option; it does not invent or recalculate texture keys.
+
+Default EsVb capture folder: mods/texture-packs/SLPS-01465/dumps beside EsVb.exe. See docs/FACE_TEXTURE_DUMP_CORRELATION_2026-12-30.md for capture and invocation steps. Correlator CI run #2 passed. Live dump correlation remains pending.
