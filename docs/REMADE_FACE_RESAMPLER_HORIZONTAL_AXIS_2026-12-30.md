@@ -68,3 +68,16 @@ This closes one address-generation question in the common loop. It does not comp
 - The dump records RCX/EDX/R8D/R9D, outgoing stack args +0x20/+0x28 and XMM0/XMM1/XMM3. These are the exact inputs needed to resolve the vertical row-slope value and the packed source/output bounds after the preceding GDI API calls.
 - Added docs/REMADE_FACE_RESAMPLER_INPUT_CAPTURE_2026-12-30.md. Scripts are capture instructions only; no live WinDbg values have been captured or checked into Git.
 - Keep the existing finding bounded: same-X vertical interpolation is confirmed for the common mode-1/5 inner loop only. Alternate mode branches and whole-DIB composition remain open.
+
+
+## WinDbg call-boundary capture tooling added in Remade source repo — 2026-12-30
+
+The unresolved caller-register boundary now has an executable capture procedure in `metastigma-translations/VBRBC` (main):
+
+- `inputs/tools/capture_face_resampler_set_breakpoint.wds` stops at `VanguardGame+0x278E989` (RVA `0x0278E989`), immediately before the CALL to VA `0x14278F210`.
+- `inputs/tools/capture_face_resampler_inputs_here.wds` records full XMM0–XMM5 values, volatile GPR context, caller stack and the call instruction before execution.
+- `inputs/reports/face_resampler_call_boundary_capture_guide_2026-12-30.md` explains how to pair this log with the existing DIB breakpoint `VanguardGame+0x279514A` and preserve outputs from the same portrait invocation.
+
+The scripts and guide are committed and verified in VBRBC/main (latest documentation commit `c37e8bf522400de4c3038b35ff737103510f7b1e`). This adds capture tooling only. No live XMM values or DIB capture have been observed yet.
+
+**Next gate:** run the exact-hash Remade executable under WinDbg, collect one call-boundary log plus its matching native DIB, then use those real values to validate/fix the mode-1/5 reference. Keep the alternate path at `0x1427909D7`, other transform modes, and Act28 blink/lip consumer separate until each is independently traced.
