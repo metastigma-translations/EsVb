@@ -19,6 +19,8 @@ TARGETS = (
     "runtime/src/gpu_vk_renderer.c",
     "runtime/shaders/geo_tex.vert",
     "runtime/shaders/geo_tex.frag",
+    "mods/builtin/packages/psx.enhancement.hd-textures/1.0.0/manifest.toml",
+    "docs/HD_TEXTURE_PACKS.md",
 )
 CACHE_MARKER = "ESVB_VULKAN_HD_TEXTURE_RESOLVER_V1"
 
@@ -672,6 +674,77 @@ def patch_renderer(path: Path) -> bool:
         return True
     return False
 
+
+def patch_hd_manifest(path: Path) -> bool:
+    text = path.read_text(encoding="utf-8")
+    original = text
+    text = replace_once(
+        text,
+        'description = "Load compatible DuckStation PNG/JPEG/WebP packs with OpenGL or capture originals during gameplay. Exit the game to finish capture PNGs. No artwork is bundled."',
+        'description = "Load compatible DuckStation PNG/JPEG/WebP packs with OpenGL or Vulkan, or capture originals during gameplay. Exit the game to finish capture PNGs. No artwork is bundled."',
+        "HD texture mod manifest description",
+    )
+    text = replace_once(
+        text,
+        'description = "Disabled by default. Install PNG/JPEG/WebP artwork in replacements, or enable Dump textures to collect originals. Exit the game to finish capture PNGs in dumps. Options apply on Play. OpenGL displays replacements; other backends retain original artwork."',
+        'description = "Disabled by default. Install PNG/JPEG/WebP artwork in replacements, or enable Dump textures to collect originals. Exit the game to finish capture PNGs in dumps. Options apply on Play. OpenGL and Vulkan display replacements; software retains original artwork."',
+        "HD texture feature description",
+    )
+    text = replace_once(
+        text,
+        'description = "Display matching PNG/JPEG/WebP artwork from replacements in OpenGL. Unsupported or missing replacements retain the original artwork."',
+        'description = "Display matching PNG/JPEG/WebP artwork from replacements in OpenGL or Vulkan. Unsupported or missing replacements retain the original artwork."',
+        "HD texture replacement option description",
+    )
+    if text != original:
+        path.write_text(text, encoding="utf-8", newline="")
+        return True
+    return False
+
+
+def patch_hd_docs(path: Path) -> bool:
+    text = path.read_text(encoding="utf-8")
+    original = text
+    text = replace_once(
+        text,
+        "Use **OpenGL** to display replacements. Software and Vulkan can collect dumps\n"
+        "but continue to display the original artwork.",
+        "Use **OpenGL** or **Vulkan** to display replacements. Software can collect dumps\n"
+        "but continues to display the original artwork.",
+        "HD texture backend support paragraph",
+    )
+    text = replace_once(
+        text,
+        "and select OpenGL to see the example title textures.",
+        "and select OpenGL or Vulkan to see the example title textures.",
+        "HD texture example backend instruction",
+    )
+    text = replace_once(
+        text,
+        "5. Select **OpenGL** in Settings, then click **Play**.",
+        "5. Select **OpenGL** or **Vulkan** in Settings, then click **Play**.",
+        "HD texture install backend instruction",
+    )
+    text = replace_once(
+        text,
+        "using OpenGL to check the artwork.",
+        "using OpenGL or Vulkan to check the artwork.",
+        "HD texture replacement check instruction",
+    )
+    text = replace_once(
+        text,
+        "## Dump and edit textures\n",
+        "Vulkan replacement draws use the same texture and palette lookup as OpenGL\n"
+        "and preserve native PS1 STP blending. The current Vulkan upload cache uses\n"
+        "a single mip level, so strong minification can look different from OpenGL.\n\n"
+        "## Dump and edit textures\n",
+        "HD texture Vulkan sampling note",
+    )
+    if text != original:
+        path.write_text(text, encoding="utf-8", newline="")
+        return True
+    return False
+
 def apply(framework: Path) -> str:
     framework = framework.resolve()
     if not (framework / ".git").exists():
@@ -684,63 +757,70 @@ def apply(framework: Path) -> str:
 
     paths = [framework / item for item in TARGETS]
     if any(not p.is_file() for p in paths):
-        raise RuntimeError("Pinned runtime is missing one or more Vulkan renderer sources.")
-    if CACHE_MARKER in (framework / TARGETS[0]).read_text(encoding="utf-8"):
-        return "already applied"
-
-    # Validate every source anchor before the first write. This makes failure
-    # atomic rather than leaving a half-patched submodule.
+        raise RuntimeError("Pinned runtime is missing one or more Vulkan HD texture sources.")
     snapshots = {p: p.read_text(encoding="utf-8") for p in paths}
-    # Transform in memory first by using temporary, exact one-shot replacements.
-    renderer = snapshots[paths[0]]
-    vert = snapshots[paths[1]]
-    frag = snapshots[paths[2]]
 
-    # The patcher below delegates to the same functions, but only after a
-    # validation dry-run has shown that every required insertion point exists.
-    def require(source: str, anchor: str, label: str) -> None:
-        if source.count(anchor) != 1:
-            raise RuntimeError(f"{label}: expected one source anchor, found {source.count(anchor)}")
-
-    require(renderer, RENDERER_INCLUDE, "Vulkan HD include")
-    require(renderer, "static VkDescriptorSet s_ds_tex;\nstatic VkDescriptorSet s_ds_pack;\n", "descriptor globals")
-    require(renderer, "#define TEXV 19\n", "textured vertex stride")
-    require(renderer, "VkVertexInputAttributeDescription attrs[9]; uint32_t nattr;", "vertex attribute array")
-    require(renderer, "    if (p_vkCreateSampler(s_dev, &sci, NULL, &s_samp) != VK_SUCCESS) return vk_die(\"sampler failed\");\n", "fallback image insertion")
-    require(renderer, "        VkDescriptorSetLayoutBinding b = { 0, VK_DESCRIPTOR_TYPE_COMBINED_IMAGE_SAMPLER, 1,\n", "texture descriptor layout")
-    require(renderer, "        attrs[8] = (VkVertexInputAttributeDescription){ 8, 0, VK_FORMAT_R32_SFLOAT, 72 };  /* a_q */\n", "vertex attribute insertion")
-    require(renderer, "    p_vkCmdBindDescriptorSets(cb, VK_PIPELINE_BIND_POINT_GRAPHICS, s_pl_tex, 0, 1, &s_ds_tex, 0, NULL);\n", "batch descriptor binding")
-    require(renderer, "         s_texfilter != s_tb_filter ||\n", "batch texture key")
-    require(renderer, "    if (s_tcount == 0) {\n        s_tb_semi = semi;", "batch descriptor selection")
-    require(renderer, "static void free_staging(VkBuffer buf, VkDeviceMemory mem) {\n    staging_release(buf, mem);\n}\n\n/* hr -> raw mirror: pack the dirty rect via the compute pass (top-left sample of\n", "HD cache helper insertion")
-    require(renderer, "        vp[18] = s_pq_valid ? s_pq[i] : 0.0f;   /* a_q; 0 = affine */\n", "vertex hd metadata")
-    require(renderer, "    flush_pack_if_sampling(base_x, base_y, depth, clut_x, clut_y);\n\n    int twx =", "resolver insertion")
-    require(renderer, "    cpres_cache_free();       /* FMV CPU-present cached image + staging */\n", "shutdown cache")
-    require(renderer, "    if (s_dsl_blit) p_vkDestroyDescriptorSetLayout(s_dev, s_dsl_blit, NULL);\n", "fallback image cleanup")
-    require(vert, "layout(location = 8) in float a_q;\n", "vertex shader attributes")
-    require(vert, "layout(location = 8) flat   out int  v_persp;\n", "vertex shader outputs")
-    require(vert, "    v_limits = ivec4(floor(a_limits + 0.5));\n", "vertex shader assignments")
-    require(frag, "layout(location = 8) flat   in int  v_persp;  /* 1 = use v_uv_p, else affine */\n", "fragment shader varyings")
-    require(frag, "layout(set = 0, binding = 0) uniform usampler2D u_vram;\n", "fragment shader descriptors")
-    require(frag, "vec3 col5(int raw) {\n    return vec3(float(raw & 31), float((raw >> 5) & 31), float((raw >> 10) & 31)) / 31.0;\n}\n", "fragment shader helper")
-    require(frag, "    if (pc.u_filter == 0) {\n", "fragment shader branch")
-
+    # A previous configure may already have patched the renderer but not yet
+    # updated the UI package metadata. Keep metadata migration idempotent.
+    renderer_already_patched = CACHE_MARKER in snapshots[paths[0]]
     changed = []
     try:
+        if renderer_already_patched:
+            if patch_hd_manifest(paths[3]): changed.append(TARGETS[3])
+            if patch_hd_docs(paths[4]): changed.append(TARGETS[4])
+            run_git(framework, "diff", "--check")
+            return "already applied" if not changed else "updated HD texture UI metadata"
+        
+        renderer = snapshots[paths[0]]
+        vert = snapshots[paths[1]]
+        frag = snapshots[paths[2]]
+
+        # Validate source anchors before the first write. This makes failure
+        # atomic rather than leaving a half-patched submodule.
+        def require(source: str, anchor: str, label: str) -> None:
+            if source.count(anchor) != 1:
+                raise RuntimeError(f"{label}: expected one source anchor, found {source.count(anchor)}")
+
+        require(renderer, RENDERER_INCLUDE, "Vulkan HD include")
+        require(renderer, "static VkDescriptorSet s_ds_tex;\nstatic VkDescriptorSet s_ds_pack;\n", "descriptor globals")
+        require(renderer, "#define TEXV 19\n", "textured vertex stride")
+        require(renderer, "VkVertexInputAttributeDescription attrs[9]; uint32_t nattr;", "vertex attribute array")
+        require(renderer, "    if (p_vkCreateSampler(s_dev, &sci, NULL, &s_samp) != VK_SUCCESS) return vk_die(\"sampler failed\");\n", "fallback image insertion")
+        require(renderer, "        VkDescriptorSetLayoutBinding b = { 0, VK_DESCRIPTOR_TYPE_COMBINED_IMAGE_SAMPLER, 1,\n", "texture descriptor layout")
+        require(renderer, "        attrs[8] = (VkVertexInputAttributeDescription){ 8, 0, VK_FORMAT_R32_SFLOAT, 72 };  /* a_q */\n", "vertex attribute insertion")
+        require(renderer, "    p_vkCmdBindDescriptorSets(cb, VK_PIPELINE_BIND_POINT_GRAPHICS, s_pl_tex, 0, 1, &s_ds_tex, 0, NULL);\n", "batch descriptor binding")
+        require(renderer, "         s_texfilter != s_tb_filter ||\n", "batch texture key")
+        require(renderer, "    if (s_tcount == 0) {\n        s_tb_semi = semi;", "batch descriptor selection")
+        require(renderer, "static void free_staging(VkBuffer buf, VkDeviceMemory mem) {\n    staging_release(buf, mem);\n}\n\n/* hr -> raw mirror: pack the dirty rect via the compute pass (top-left sample of\n", "HD cache helper insertion")
+        require(renderer, "        vp[18] = s_pq_valid ? s_pq[i] : 0.0f;   /* a_q; 0 = affine */\n", "vertex hd metadata")
+        require(renderer, "    flush_pack_if_sampling(base_x, base_y, depth, clut_x, clut_y);\n\n    int twx =", "resolver insertion")
+        require(renderer, "    cpres_cache_free();       /* FMV CPU-present cached image + staging */\n", "shutdown cache")
+        require(renderer, "    if (s_dsl_blit) p_vkDestroyDescriptorSetLayout(s_dev, s_dsl_blit, NULL);\n", "fallback image cleanup")
+        require(vert, "layout(location = 8) in float a_q;\n", "vertex shader attributes")
+        require(vert, "layout(location = 8) flat   out int  v_persp;\n", "vertex shader outputs")
+        require(vert, "    v_limits = ivec4(floor(a_limits + 0.5));\n", "vertex shader assignments")
+        require(frag, "layout(location = 8) flat   in int  v_persp;  /* 1 = use v_uv_p, else affine */\n", "fragment shader varyings")
+        require(frag, "layout(set = 0, binding = 0) uniform usampler2D u_vram;\n", "fragment shader descriptors")
+        require(frag, "vec3 col5(int raw) {\n    return vec3(float(raw & 31), float((raw >> 5) & 31), float((raw >> 10) & 31)) / 31.0;\n}\n", "fragment shader helper")
+        require(frag, "    if (pc.u_filter == 0) {\n", "fragment shader branch")
+        require(snapshots[paths[3]], 'description = "Load compatible DuckStation PNG/JPEG/WebP packs with OpenGL or capture originals during gameplay.', "HD texture manifest")
+        require(snapshots[paths[4]], "Use **OpenGL** to display replacements. Software and Vulkan can collect dumps", "HD texture documentation")
+
         if patch_renderer(paths[0]): changed.append(TARGETS[0])
         if patch_vertex_shader(paths[1]): changed.append(TARGETS[1])
         if patch_fragment_shader(paths[2]): changed.append(TARGETS[2])
-        if len(changed) != len(TARGETS):
-            raise RuntimeError(f"Partial patch result: {changed}")
+        if patch_hd_manifest(paths[3]): changed.append(TARGETS[3])
+        if patch_hd_docs(paths[4]): changed.append(TARGETS[4])
+
+        patched_renderer = paths[0].read_text(encoding="utf-8")
+        paths[0].write_text(patched_renderer + "\n/* " + CACHE_MARKER + " */\n", encoding="utf-8", newline="")
         run_git(framework, "diff", "--check")
     except Exception:
         for path, contents in snapshots.items():
             path.write_text(contents, encoding="utf-8", newline="")
         raise
 
-    patched_renderer = paths[0].read_text(encoding="utf-8")
-    paths[0].write_text(patched_renderer + "\n/* " + CACHE_MARKER + " */\n", encoding="utf-8", newline="")
-    return "applied"
+    return "applied" if changed else "already applied"
 
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__)
