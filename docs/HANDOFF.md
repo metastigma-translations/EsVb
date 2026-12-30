@@ -11941,3 +11941,13 @@ A direct indexed byte check confirms command start `0x22D` / absolute decoded pa
 - Lane 0: indexed frame rectangle (0x388,0xC8,0x14,0x30), palette rectangle (0x380,0xF8,0x20,1). Lane 1: frame x=0x39C, palette x=0x3A0; y/width/height unchanged.
 - 0x80081E1C invokes main-EXE decoder 0x80015770 into one of two 0x780-byte buffers at manager+0x4D58C / manager+0x4DD0C, toggled by 0x80085EB4. It then uses LoadImage 0x80031348 for frame and palette.
 - The trace output now exposes lane and both VRAM rectangles. Regression harness covers index 0 and nonzero placement. This is disassembly/host-test evidence only; live in-game hook results remain open.
+
+
+## Independent Face decoder-entry observation added — 2026-12-30
+
+- Added a second optional read-only function-entry hook at 0x80081E1C. Verified helper ABI: a0=Face pack pointer, a1=slot 0..5, a2=character index.
+- The callback validates the actual pack pointer against manager + 0x4D48 + index*0x5C00 + 0x2C00, reads the current +0x22CE Face index, and records the slot/lane received by the decoder/upload helper.
+- The debug command now emits paired SELECT (0x8007A19C) and UPLOAD (0x80081E1C) events. Separate upload counters are available. game.toml lists both function-entry addresses.
+- Host regression harness calls both entries for character index zero and nonzero and checks that selector-derived and helper-received slots/lanes agree, with CPU registers and simulated guest RAM unchanged. This host test is locally PASS; the new commit's GitHub Actions run must be checked before calling it CI PASS.
+
+**Next exact step:** collect live SELECT/UPLOAD pairs during game play, then attach the HD renderer to the original helper's actual slot and VRAM lane. The next GPU-level question is whether a renderer-specific upload override should replace the decoded indexed payload or the subsequent LoadImage transfer; do not make a static texture substitution before that trace.
