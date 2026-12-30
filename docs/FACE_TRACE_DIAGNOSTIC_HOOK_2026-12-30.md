@@ -61,3 +61,12 @@ A fresh disassembly around Resource-3 entry 0x8007A19C and helper 0x80081E1C res
 - The subsequent LoadImage at 0x80031348 uploads the staged frame. A second LoadImage uploads the palette from the pack's first offset (0x10) using the lane-specific palette rectangle.
 
 The trace command now prints lane=0|1 plus both exact VRAM rectangles. The host test checks both index-zero and nonzero placement branches. This remains source-disassembly plus host-harness verification; no live game capture or pixel-equality result is claimed.
+
+
+## Independent decoder-entry cross-check — 2026-12-30
+
+The plugin now registers a second read-only function-entry callback at Resource-3 address 0x80081E1C. Its verified ABI is a0=Face pack pointer, a1=resolved frame slot and a2=character index. The hook reconstructs the per-character base from the global manager and index, checks that a0 equals character+0x2C00, reads the current Face index, and records the actual slot/lane passed into the decoder/upload helper.
+
+The command emits adjacent SELECT and UPLOAD event lines. This lets a live trace compare the selector table's result with the helper's actual arguments, instead of trusting only the duplicated observer calculation. It also exposes a separate upload counter set. The test harness calls both entries for index 0 and index 2 and verifies that the observed pack, slot and VRAM lane agree while CPU registers and guest RAM remain unchanged.
+
+game.toml now opts in both function entries (0x8007A19C and 0x80081E1C). This is still a host-harness and disassembly checkpoint; no actual gameplay capture or GPU scanout sample is claimed.
