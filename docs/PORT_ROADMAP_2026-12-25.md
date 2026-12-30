@@ -882,3 +882,10 @@ The model covers green/blue route processing, mode-0 green patch, preserve exits
 The exact knot gate is `scan<21 && mode!=1 && cross>32`; positive extension is bounded by `6.8*q` and separately requires `v2>13`. Earlier contradictory intermediate formulas are withdrawn.
 
 **Status:** this is now a unified per-pixel candidate, not a fully integrated asset renderer. Upstream per-key spatial/profile sampling still needs to feed the source RGB stream, and native DIB pixel comparison remains outstanding. The independent 21-case local gate fixture passed; no GitHub Actions PASS is claimed because recent jobs failed before runner allocation.
+
+
+## P2b — original selector-to-frame bridge closed — 2026-12-30
+
+The original EPICA now has a complete paired mapping for all 50 Face packs: resource `215+n` is the six-frame pack and `357+n` is its 68-entry big-endian selector descriptor. Native `0x8007A19C` maps a logical selector through this descriptor to a concrete frame slot 0..5, then calls `0x80081E1C` for the original decoder/VRAM upload. All 3,400 descriptor entries were validated against the original EPICA SHA-256. See `docs/ORIGINAL_FACE_SELECTOR_TO_FRAME_MAP_2026-12-30.md` and `tools/port/audit_epica_face_selector_maps.py`.
+
+This closes the static resource/selector/decode bridge, not the runtime proof of visible animation timing. Next: add a read-only runtime hook at `0x8007A19C` (or its callers), record per-character index, selector, Face index, resolved slot, and VRAM placement, then correlate with presentation. HD pixel replacement remains open.
