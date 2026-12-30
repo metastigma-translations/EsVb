@@ -18,6 +18,8 @@ stack_base = "0x801FFF00" # SYSTEM.CNF STACK; BIOS boot override
 seeds = "seeds/ghidra_funcs.txt"
 out_dir = "generated"
 strict = true
+# Diagnostic-only observer for the original EPICA Face selector path.
+mod_function_entry_funcs = ["0x8007A19C"]
 
 [runtime]
 window_title = "EsVb"

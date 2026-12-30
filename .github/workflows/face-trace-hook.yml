@@ -1,0 +1,31 @@
+name: Face trace hook
+
+on:
+  push:
+    branches:
+      - feature/animated-hd-portraits
+    paths:
+      - "src/face_trace_plugin.cpp"
+      - "tools/port/tests/face_trace_stubs/**"
+      - "tools/port/tests/test_face_trace_plugin.cpp"
+      - ".github/workflows/face-trace-hook.yml"
+  pull_request:
+    paths:
+      - "src/face_trace_plugin.cpp"
+      - "tools/port/tests/face_trace_stubs/**"
+      - "tools/port/tests/test_face_trace_plugin.cpp"
+      - ".github/workflows/face-trace-hook.yml"
+
+jobs:
+  face-trace-hook:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Compile and run the read-only hook harness
+        run: |
+          c++ -std=c++11 -Wall -Wextra -Werror \
+            -I tools/port/tests/face_trace_stubs \
+            src/face_trace_plugin.cpp \
+            tools/port/tests/test_face_trace_plugin.cpp \
+            -o /tmp/esvb-face-trace-test
+          /tmp/esvb-face-trace-test

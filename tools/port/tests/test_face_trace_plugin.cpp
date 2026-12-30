@@ -1,0 +1,93 @@
+#include "cpu_state.h"
+#include "mod_plugins.h"
+
+#include <cassert>
+#include <cstdint>
+#include <cstdio>
+#include <cstring>
+#include <map>
+#include <string>
+#include <vector>
+
+namespace {
+constexpr uint32_t kFunction = 0x8007A19Cu;
+constexpr uint32_t kManagerGlobal = 0x80086148u;
+constexpr uint32_t kManager = 0x800A0000u;
+constexpr uint32_t kIndex = 2u;
+constexpr uint32_t kSelector = 37u;
+constexpr uint32_t kOffset = 0x0090u;
+constexpr uint32_t kSlot = 4u;
+std::vector<uint8_t>& ram() { static std::vector<uint8_t> value(0x200000u, 0); return value; }
+std::map<std::string, uint64_t>& counters() { static std::map<std::string, uint64_t> value; return value; }
+std::string& registered_plugin() { static std::string value; return value; }
+std::string& registered_command() { static std::string value; return value; }
+uint32_t& registered_address() { static uint32_t value = 0; return value; }
+PSXModFunctionEntryCallback& registered_hook() { static PSXModFunctionEntryCallback value = nullptr; return value; }
+PSXModCommandFn& registered_command_fn() { static PSXModCommandFn value = nullptr; return value; }
+
+void put_byte(uint32_t address, uint8_t value) { ram()[address & 0x1FFFFFu] = value; }
+void put_half_le(uint32_t address, uint16_t value) {
+    put_byte(address, static_cast<uint8_t>(value));
+    put_byte(address + 1u, static_cast<uint8_t>(value >> 8u));
+}
+void put_word_le(uint32_t address, uint32_t value) {
+    put_half_le(address, static_cast<uint16_t>(value));
+    put_half_le(address + 2u, static_cast<uint16_t>(value >> 16u));
+}
+uint32_t character_base() { return kManager + 0x4D48u + kIndex * 0x5C00u; }
+}
+
+extern "C" int psx_mod_register_function_entry_plugin(const char* id, uint32_t address, PSXModFunctionEntryCallback cb) {
+    assert(registered_plugin().empty() || registered_plugin() == id);
+    registered_plugin() = id; registered_address() = address; registered_hook() = cb; return cb ? 1 : 0;
+}
+extern "C" int psx_mod_register_command(const char* name, PSXModCommandFn cb) {
+    registered_command() = name; registered_command_fn() = cb; return cb ? 1 : 0;
+}
+extern "C" void psx_mod_counter_add(const char* name, uint32_t delta) { counters()[name] += delta; }
+extern "C" uint8_t psx_mod_read_byte(uint32_t address) { return ram()[address & 0x1FFFFFu]; }
+extern "C" uint16_t psx_mod_read_half(uint32_t address) {
+    return static_cast<uint16_t>(psx_mod_read_byte(address) | (uint16_t(psx_mod_read_byte(address + 1u)) << 8u));
+}
+extern "C" uint32_t psx_mod_read_word(uint32_t address) {
+    return uint32_t(psx_mod_read_half(address)) | (uint32_t(psx_mod_read_half(address + 2u)) << 16u);
+}
+
+int main() {
+    assert(registered_plugin() == "esvb.face-trace");
+    assert(registered_address() == kFunction && registered_hook());
+    assert(registered_command() == "esvb_face_trace" && registered_command_fn());
+
+    put_word_le(kManagerGlobal, kManager);
+    put_half_le(character_base() + 0x22CEu, 17u);
+    const uint32_t map_base = character_base() + 0x1C00u;
+    const uint32_t entry_address = map_base + kSelector * 2u;
+    // The guest LHU sees these bytes as 0x9000 and byte-swaps to 0x0090.
+    put_byte(entry_address, static_cast<uint8_t>(kOffset >> 8u));
+    put_byte(entry_address + 1u, static_cast<uint8_t>(kOffset));
+    put_byte(map_base + kOffset, static_cast<uint8_t>(kSlot));
+
+    const auto ram_before = ram();
+    CPUState cpu{};
+    cpu.gpr[4] = kIndex;
+    cpu.gpr[5] = kSelector;
+    registered_hook()(&cpu, kFunction);
+    assert(cpu.gpr[4] == kIndex && cpu.gpr[5] == kSelector);
+    assert(ram() == ram_before); // the observer must not change guest RAM
+    assert(counters()["esvb.face-trace.calls"] == 1);
+    assert(counters()["esvb.face-trace.valid"] == 1);
+    assert(counters()["esvb.face-trace.slot4"] == 1);
+
+    char reply[4096]{};
+    assert(registered_command_fn()("8", reply, sizeof(reply)) == 0);
+    assert(std::strstr(reply, "#1 char=2 face=17(faceRes=232 mapRes=374) selector=37 off=0x0090 slot=4") != nullptr);
+
+    cpu.gpr[5] = 68;
+    registered_hook()(&cpu, kFunction);
+    assert(counters()["esvb.face-trace.bad_selector"] == 1);
+    assert(registered_command_fn()("8", reply, sizeof(reply)) == 0);
+    assert(std::strstr(reply, "selector=68") != nullptr);
+
+    std::puts("face_trace_plugin test: PASS (registration, selector decoding, slot lookup, read-only, guard)");
+    return 0;
+}

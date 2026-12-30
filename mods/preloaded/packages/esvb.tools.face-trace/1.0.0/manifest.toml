@@ -1,0 +1,22 @@
+format_version = 5
+id = "esvb.tools.face-trace"
+version = "1.0.0"
+name = "Original Face Frame Trace"
+author = "EsVb"
+description = "Read-only trace of the original PS1 FaceNN selector-to-frame path."
+resolver = "declarative"
+save_compatibility = "shared"
+
+[[target]]
+game_id = "SLPS-01465"
+
+[[feature]]
+id = "frame-trace"
+name = "Original Face Frame Trace"
+description = "Capture the selected FaceNN pack, logical selector, descriptor offset and decoded frame slot. Diagnostic only; does not replace graphics."
+group = "Advanced"
+default_enabled = false
+
+[[plugin]]
+feature = "frame-trace"
+id = "esvb.face-trace"

@@ -889,3 +889,10 @@ The exact knot gate is `scan<21 && mode!=1 && cross>32`; positive extension is b
 The original EPICA now has a complete paired mapping for all 50 Face packs: resource `215+n` is the six-frame pack and `357+n` is its 68-entry big-endian selector descriptor. Native `0x8007A19C` maps a logical selector through this descriptor to a concrete frame slot 0..5, then calls `0x80081E1C` for the original decoder/VRAM upload. All 3,400 descriptor entries were validated against the original EPICA SHA-256. See `docs/ORIGINAL_FACE_SELECTOR_TO_FRAME_MAP_2026-12-30.md` and `tools/port/audit_epica_face_selector_maps.py`.
 
 This closes the static resource/selector/decode bridge, not the runtime proof of visible animation timing. Next: add a read-only runtime hook at `0x8007A19C` (or its callers), record per-character index, selector, Face index, resolved slot, and VRAM placement, then correlate with presentation. HD pixel replacement remains open.
+
+
+## P2b — read-only original Face selector hook implemented — 2026-12-30
+
+src/face_trace_plugin.cpp now registers an optional function-entry hook at original Resource-3 address 0x8007A19C. It resolves the per-character object, 68-entry BE16 selector table, current Face index (+0x22CE) and selected slot exactly as the MIPS path does, then keeps a 128-record host-side trace. It performs guest reads only. The package is disabled by default and exposes esvb_face_trace through the framework TCP Debug Server.
+
+The local C++11 read-only harness passes (registration, endian/offset arithmetic, slot lookup, selector bounds, unchanged CPU/RAM). GitHub Actions and full Windows/gameplay validation remain unverified. Next: collect live traces and match them to 0x80081E1C uploads/presentation cadence; only then attach the HD expression renderer.

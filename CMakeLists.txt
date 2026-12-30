@@ -38,6 +38,7 @@ psxrecomp_add_game_runtime(psx-runtime
     # Keep before GEN_FULL_GLOB, which the game-runtime wrapper parses as a
     # multi-value argument.
     GAME_OVERLAY_STATIC_C "${CMAKE_CURRENT_SOURCE_DIR}/generated/overlays/overlays_static.c"
+    EXTRAS_SOURCES "${CMAKE_CURRENT_SOURCE_DIR}/src/face_trace_plugin.cpp"
     GEN_FULL_GLOB "generated/SLPS_014.65_full_*.c"
 )
 

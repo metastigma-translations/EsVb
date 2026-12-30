@@ -11921,3 +11921,15 @@ A direct indexed byte check confirms command start `0x22D` / absolute decoded pa
 - Added `tools/port/audit_epica_face_selector_maps.py` and `docs/ORIGINAL_FACE_SELECTOR_TO_FRAME_MAP_2026-12-30.md`.
 
 **Next exact step:** implement a read-only EsVb runtime hook/probe at `0x8007A19C` or its caller. Log per-character index, logical selector, selected Face resource index, descriptor offset, resolved frame slot, and placement `a2`; confirm the cadence against present/scanout before inserting HD replacement pixels.
+
+
+## Read-only Face selector runtime hook — 2026-12-30
+
+- Fresh disassembly of original Resource 3 (base 0x8006BDB8) confirms function 0x8007A19C is a real entry at payload offset 0xE3E4. $a0 is the per-character index and $a1 is the logical selector (0..67). The manager global is 0x80086148; object base is manager + 0x4D48 + index*0x5C00.
+- The callback reproduces the native lookup without changing game state: BE16 table entry at object +0x1C00 + 2*selector; byte-swap and sign-extend; selected slot byte at object +0x1C00 + offset; Face pack at object +0x2C00. $a2 forwarded to 0x80081E1C is the character index. Current Face index is the signed halfword at +0x22CE.
+- Implemented src/face_trace_plugin.cpp, registered under optional esvb.face-trace. It stores the latest 128 calls in a host-side mutex-protected ring, exposes esvb_face_trace, and adds aggregate call/valid/slot counters. All guest access is through psx_mod_read_*; no GPR, RAM, VRAM, packet or animation writes.
+- Added disabled-by-default title-local package esvb.tools.face-trace; added EXTRAS_SOURCES to the root runtime target and configured mod_function_entry_funcs = ["0x8007A19C"] so generated overlay code uses the same hook contract. Active function-entry hooks cause the pinned overlay loader to bypass cached native shards at that entry and use the interpreter path; this prevents an existing static shard from bypassing the probe.
+- Added a standalone C++11 host harness and .github/workflows/face-trace-hook.yml. Local Clang build/run passed with -Wall -Wextra -Werror; it checks registration, the BE16 lookup, frame slot, derived resource IDs, bad-selector guard, and unchanged CPU/RAM. GitHub Actions has not yet been observed completing.
+- Usage requires enabling Original Face Frame Trace and the framework TCP Debug Server. Query with {"cmd":"mod_cmd","name":"esvb_face_trace","args":"12"}; counters are available via {"cmd":"mod_counters"}.
+
+**Next exact step:** build the Windows runtime with the package available, enable the two diagnostic packages, capture live calls for multiple Face indices/selectors, and correlate the slot records with the 0x80081E1C upload and display cadence. This is read-only instrumentation, not the HD replacement renderer or native-DIB pixel acceptance.
