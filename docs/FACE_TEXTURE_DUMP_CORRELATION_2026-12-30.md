@@ -39,3 +39,14 @@ The synthetic self-test validates the 0x78005 decoder, 32-entry RGB555 expansion
 - GitHub Actions correlator run #2 (52679409162) passed both py_compile and the Face/P8/STP8/PNG/crop self-test.
 - Independently against the actual original Japanese EPICA.BIN (verified SHA-256), the 0x78005 decoder decoded 50 packs / 300 frame blocks, with all source indices in 0..31 and 237 unique decoded frame payloads. No real game dump has yet been supplied/captured, so the exact runtime match count remains open.
 
+
+
+## Remade resampler horizontal-address result — 2026-12-30
+
+- Exact Remade EXE SHA-256: b00c052b5a68b5aae679e635230d7884d3ce7a947afdb32c2ecd0e3331b8e469.
+- In the common mode-1/5 path at 0x14278F210, X starts from the low DWORD of XMM1 and ends at the low DWORD of XMM3. The loop increments integer X one column at a time; it reads source[row0*stride+x] and source[row1*stride+x], then writes output at the same X. There is no horizontal interpolation in this loop; interpolation is vertical between adjacent source rows.
+- Higher DWORDs of XMM1/XMM3 are loaded into the row-bound registers. The alternate path at 0x1427909D7 and other transform modes remain separate.
+- Open runtime boundary: caller 0x14278E989 reaches the resampler after CreateDIBSection and GdiFlush; it does not reload XMM0/XMM1/XMM3 immediately before the call. Since they are volatile under Windows x64, the earlier PXOR XMM0 does not prove a zero row slope. Capture XMM0/XMM1/XMM3 at the actual call boundary before assigning values.
+- Technical record: docs/REMADE_FACE_RESAMPLER_HORIZONTAL_AXIS_2026-12-30.md.
+
+This closes horizontal interpolation/addressing only for the inspected common mode-1/5 loop. It does not complete the full-image renderer, the alternate branch, native DIB pixel diff, or HD replacement acceptance.
