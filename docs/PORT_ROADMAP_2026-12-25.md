@@ -910,3 +910,14 @@ Next: add an upload-entry observation at 0x80081E1C or LoadImage 0x80031348 and 
 The face trace plugin now also observes original Resource-3 entry 0x80081E1C. It independently records the helper's actual a0 Face-pack pointer, a1 frame slot and a2 character index, validates the pack pointer against the manager-derived per-character object, and prints interleaved SELECT and UPLOAD events. Both original entry addresses are opted into game.toml.
 
 The local C++11 harness passes for both VRAM placement lanes and validates that the selector-table slot equals the slot received by the upload helper, with CPU registers and guest RAM unchanged. GitHub Actions result for this latest change is not yet confirmed. Next: collect live pairs, then trace the 0x80031348 LoadImage arguments / GPU write path before choosing the HD replacement seam.
+
+
+## P2b — actual Face LoadImage transfer arguments traced — 2026-12-30
+
+The read-only Face trace now observes the original main-EXE LoadImage entry at 0x80031348 in addition to selector lookup 0x8007A19C and Face decoder/upload helper 0x80081E1C. For each valid pending Face helper call, the third observer records only:
+- FRAME when a1 equals the flag-selected ping-pong buffer (manager+0x4D58C or manager+0x4DD0C) and RECT equals the expected lane-specific (x,0xC8,0x14,0x30);
+- CLUT when a1 equals FacePack+0x10 and RECT equals (palette_x,0xF8,0x20,1).
+
+The hook list in game.toml now covers all three guest entries. The standalone harness passes for both lanes and both scratch buffers, including SELECT -> UPLOAD -> FRAME -> CLUT order and read-only state checks. GitHub Actions on this third-hook revision is not yet confirmed. This is LoadImage argument capture, not GPU completion/VRAM readback or present/scanout proof.
+
+Next: validate CI, capture live traces in Windows EsVb, and compare the actual source pointers/RECTs against the frame/CLUT model before integrating HD replacement.
