@@ -88,3 +88,11 @@ At LoadImage entry, the callback only records a transfer when both the source po
 A non-matching RECT with one of the pending source pointers increments a mismatch counter; unrelated LoadImage calls are ignored. The pending Face context is cleared after the matching CLUT transfer. The host regression harness exercises both lanes and both staging buffers and verifies the event sequence SELECT -> UPLOAD -> FRAME -> CLUT, with no CPU-register or guest-RAM mutation.
 
 game.toml now lists all three opt-in function entries: 0x8007A19C, 0x80081E1C and 0x80031348. This confirms the arguments handed to LoadImage at the host-hook boundary; it is not yet a capture of GPU completion, VRAM contents after the transfer, present/scanout timing, or HD replacement output.
+
+
+### CI confirmation — 2026-12-30
+
+- Face trace workflow run #8 (source commit 814fd261fc4600517cbb8d758d7200c83da482a8) completed success.
+- Face trace workflow run #9 (test commit 554ecb0b5e63d80f99d7b39eb96c4cfa3b2aef02) completed success. The job step "Compile and run the read-only hook harness" passed.
+- The checked GitHub blobs include the three callbacks at 0x8007A19C, 0x80081E1C and 0x80031348; game.toml opts in all three. Test coverage includes both lanes, both 0x780-byte staging buffers, expected frame/CLUT RECTs, source pointers, event order and read-only state checks.
+- This remains an automated host harness. No Windows runtime build, in-game mod activation, live game trace, GPU VRAM readback or scanout capture is claimed.
