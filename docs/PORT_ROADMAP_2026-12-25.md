@@ -896,3 +896,10 @@ This closes the static resource/selector/decode bridge, not the runtime proof of
 src/face_trace_plugin.cpp now registers an optional function-entry hook at original Resource-3 address 0x8007A19C. It resolves the per-character object, 68-entry BE16 selector table, current Face index (+0x22CE) and selected slot exactly as the MIPS path does, then keeps a 128-record host-side trace. It performs guest reads only. The package is disabled by default and exposes esvb_face_trace through the framework TCP Debug Server.
 
 The local C++11 read-only harness passes (registration, endian/offset arithmetic, slot lookup, selector bounds, unchanged CPU/RAM). GitHub Actions and full Windows/gameplay validation remain unverified. Next: collect live traces and match them to 0x80081E1C uploads/presentation cadence; only then attach the HD expression renderer.
+
+
+## P2b — original Face VRAM lanes resolved — 2026-12-30
+
+The native Face uploader at 0x80081E1C uses character index (copied to $a2 by 0x8007A19C) to choose between two VRAM placement lanes. Lane 0 uploads frame at (0x388,0xC8,0x14,0x30) and palette at (0x380,0xF8,0x20,1); nonzero index uses frame x=0x39C and palette x=0x3A0 with the same dimensions. The compressed frame data is decoded by main-EXE function 0x80015770 into alternating 0x780-byte scratch buffers manager+0x4D58C / manager+0x4DD0C, toggled by 0x80085EB4. The trace command records the lane and rectangles, and its host harness tests both branches. See docs/FACE_TRACE_DIAGNOSTIC_HOOK_2026-12-30.md.
+
+Next: add an upload-entry observation at 0x80081E1C or LoadImage 0x80031348 and compare it with the selector-entry log; then use the resolved placement lanes as the interface for the HD frame renderer. Live in-game capture remains open.
