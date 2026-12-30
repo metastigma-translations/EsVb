@@ -80,7 +80,23 @@ int main() {
 
     char reply[4096]{};
     assert(registered_command_fn()("8", reply, sizeof(reply)) == 0);
-    assert(std::strstr(reply, "#1 char=2 face=17(faceRes=232 mapRes=374) selector=37 off=0x0090 slot=4") != nullptr);
+    assert(std::strstr(reply, "#1 char=2 lane=1 face=17(faceRes=232 mapRes=374) selector=37 off=0x0090 slot=4 image=(0x39C,0x0C8,0x14,0x30) palette=(0x3A0,0x0F8,0x20,0x01)") != nullptr);
+
+    // The native helper uses a second VRAM placement only for index zero.
+    const uint32_t first_character = character_base(0);
+    put_half_le(first_character + 0x22CEu, 18u);
+    const uint32_t first_map = first_character + 0x1C00u;
+    const uint32_t first_entry = first_map + kSelector * 2u;
+    put_byte(first_entry, static_cast<uint8_t>(kOffset >> 8u));
+    put_byte(first_entry + 1u, static_cast<uint8_t>(kOffset));
+    put_byte(first_map + kOffset, 2u);
+    cpu.gpr[4] = 0u;
+    cpu.gpr[5] = kSelector;
+    registered_hook()(&cpu, kFunction);
+    assert(cpu.gpr[4] == 0u && cpu.gpr[5] == kSelector);
+    assert(counters()["esvb.face-trace.slot2"] == 1);
+    assert(registered_command_fn()("8", reply, sizeof(reply)) == 0);
+    assert(std::strstr(reply, "#2 char=0 lane=0 face=18(faceRes=233 mapRes=375) selector=37 off=0x0090 slot=2 image=(0x388,0x0C8,0x14,0x30) palette=(0x380,0x0F8,0x20,0x01)") != nullptr);
 
     cpu.gpr[5] = 68;
     registered_hook()(&cpu, kFunction);
