@@ -929,3 +929,14 @@ Next: validate CI, capture live traces in Windows EsVb, and compare the actual s
 - Face trace workflow run #9 (test commit 554ecb0b5e63d80f99d7b39eb96c4cfa3b2aef02) completed success. The job step "Compile and run the read-only hook harness" passed.
 - The checked GitHub blobs include the three callbacks at 0x8007A19C, 0x80081E1C and 0x80031348; game.toml opts in all three. Test coverage includes both lanes, both 0x780-byte staging buffers, expected frame/CLUT RECTs, source pointers, event order and read-only state checks.
 - This remains an automated host harness. No Windows runtime build, in-game mod activation, live game trace, GPU VRAM readback or scanout capture is claimed.
+
+
+## P2b — original Face runtime dump correlator implemented — 2026-12-30
+
+The native Face texture upload is 20x48 VRAM words carrying a 40x48 byte-index canvas with indices 0..31 and a 32-word RGB555 palette upload. The exact Japanese EPICA source was decoded locally: 50 Face packs, 300 blocks and 237 unique index payloads.
+
+Added tools/port/correlate_face_texture_dumps.py and CI workflow face-texture-dump-correlator.yml. The script reads original EPICA, decodes FaceNN slots and exact-compares RGB555-expanded source crops with DuckStation texupload-P8/STP8 PNG dumps. It reads the 64-bit texture and palette hashes, upload geometry, crop and used palette range from the runtime filenames; it does not invent the keys. The crop comparison respects that Pmin-max can be narrower than the full uploaded canvas.
+
+CI run #2 (52679409162) passed the Python compile and full synthetic codec/PNG/crop test. The expected dump directory is mods/texture-packs/SLPS-01465/dumps beside EsVb.exe, unless the pack folder is customized.
+
+Remaining gate: obtain a real gameplay dump and the corresponding SELECT/UPLOAD/FRAME/CLUT trace. Then the decoded Remade HD renderer output can be emitted under those exact dynamic keys. No live match count or HD visual acceptance is claimed.
