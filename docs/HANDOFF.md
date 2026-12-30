@@ -12020,3 +12020,13 @@ This closes horizontal interpolation/addressing only for the inspected common mo
 - Verified by re-fetching the committed blobs: all GPR operands, XMM0–XMM5, `dq` and `dps` are present. This is a source-content check only; the WinDbg script has not been executed and there are still no live register/DIB artifacts. No renderer or HD replacement acceptance is claimed.
 
 **Next gate:** run the corrected capture against the exact Remade executable SHA in the guide, preserving the call-input log and matching native DIB from one invocation. Then feed those observed values into the mode-1/5 reference and run the pixel comparator. Keep the alternate resampler path and Act28 consumer independently scoped.
+
+
+## Capture script regression guard — 2026-12-30
+
+- Corrected the symbolized-stack separator in `capture_face_resampler_inputs_here.wds` to use the WinDbg `$$` comment syntax; re-fetched source confirms no malformed single-dollar comment lines.
+- VBRBC correction commit: `1d093d3ea1113e9e5d5c6d21efdc3a5310ea04b3` (blob `1c983ba24dd35195342581393fe8ffa3aa78ac87`).
+- Added a push-triggered contract check in `act28-state-model.yml` for every GPR, XMM0–XMM5, raw/symbolized stack commands, call instruction and comment syntax. Workflow commit: `ef29fcecc235d3127cc19ac716710d1a72166ea5`; run `52682742110` is queued, not yet a PASS.
+- This validates capture-script content only. It does not execute WinDbg or produce live XMM/DIB data.
+
+**Current gate remains:** a same-invocation call-input log and native DIB from the exact-hash Remade executable, followed by the mode-1/5 reference render and pixel comparison.
