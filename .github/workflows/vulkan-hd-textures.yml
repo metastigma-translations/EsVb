@@ -1,0 +1,103 @@
+name: Vulkan HD texture resolver integration
+
+on:
+  push:
+    branches: [feature/animated-hd-portraits]
+    paths:
+      - ".github/workflows/vulkan-hd-textures.yml"
+      - "CMakeLists.txt"
+      - "cmake/ApplyVulkanHdTexturesPatch.cmake"
+      - "tools/port/apply_vulkan_hd_textures_patch.py"
+  pull_request:
+    paths:
+      - ".github/workflows/vulkan-hd-textures.yml"
+      - "CMakeLists.txt"
+      - "cmake/ApplyVulkanHdTexturesPatch.cmake"
+      - "tools/port/apply_vulkan_hd_textures_patch.py"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  vulkan-hd-textures:
+    runs-on: ubuntu-latest
+    timeout-minutes: 50
+    steps:
+      - name: Checkout EsVb and exact recursive submodules
+        uses: actions/checkout@v4
+        with:
+          submodules: recursive
+          fetch-depth: 0
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Compile the guarded patcher
+        run: python -m py_compile tools/port/apply_vulkan_hd_textures_patch.py
+
+      - name: Verify the exact PSXRecomp source pin
+        shell: bash
+        run: |
+          set -euxo pipefail
+          test "$(git -C psxrecomp rev-parse HEAD)" = "b55dd44151ba76cc5c2d8ba8ee32cec34e527300"
+
+      - name: Apply through the EsVb CMake hook and verify idempotence
+        shell: bash
+        run: |
+          set -euxo pipefail
+          cmake -DPSXRECOMP_ROOT="$GITHUB_WORKSPACE/psxrecomp" -P cmake/ApplyVulkanHdTexturesPatch.cmake
+          python tools/port/apply_vulkan_hd_textures_patch.py --framework psxrecomp
+          git -C psxrecomp diff --check
+          git -C psxrecomp diff --stat
+          grep -Fq "ESVB_VULKAN_HD_TEXTURE_RESOLVER_V1" psxrecomp/runtime/src/gpu_vk_renderer.c
+          grep -Fq "v_hd_mode == 5" psxrecomp/runtime/shaders/geo_tex.frag
+          grep -Fq "hd_texel_filtered" psxrecomp/runtime/shaders/geo_tex.frag
+
+      - name: Install Linux runtime and Vulkan shader dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends \
+            build-essential cmake ninja-build pkg-config python3 \
+            zlib1g-dev libzstd-dev libpng-dev libjpeg-dev \
+            libsdl2-dev libgl1-mesa-dev libegl1-mesa-dev \
+            libx11-dev libxext-dev libxrandr-dev libxcursor-dev \
+            libxi-dev libxinerama-dev libxss-dev libxkbcommon-dev \
+            libwayland-dev libdecor-0-dev libasound2-dev libpulse-dev \
+            libudev-dev libdbus-1-dev libdrm-dev libgbm-dev libxtst-dev \
+            libssl-dev libcurl4-openssl-dev libarchive-dev libbz2-dev liblzma-dev \
+            libvulkan-dev glslc
+
+      - name: Configure the pinned Vulkan-enabled runtime
+        shell: bash
+        run: |
+          set -euxo pipefail
+          cmake -S psxrecomp/runtime -B psxrecomp/build-vulkan-hd-textures -G Ninja \
+            -DCMAKE_BUILD_TYPE=Debug \
+            -DBUILD_TESTING=ON \
+            -DPSX_OPENXR=OFF \
+            -DPSX_ENABLE_VULKAN=ON \
+            -DPSX_PGXP_VARIANT=OFF \
+            -DPSX_DEBUG_TOOLS=OFF \
+            -DPSX_RECOMP_UI=OFF
+          grep -F "PSX_HAVE_VULKAN" psxrecomp/build-vulkan-hd-textures/build.ninja
+
+      - name: Compile and link the production Vulkan runtime
+        shell: bash
+        run: |
+          set -euxo pipefail
+          cmake --build psxrecomp/build-vulkan-hd-textures --parallel 2 --target psx-runtime
+
+      - name: Upload Vulkan configure and build logs
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: esvb-vulkan-hd-texture-build-logs
+          path: |
+            psxrecomp/build-vulkan-hd-textures/CMakeCache.txt
+            psxrecomp/build-vulkan-hd-textures/build.ninja
+            psxrecomp/build-vulkan-hd-textures/psx-runtime
+          if-no-files-found: warn
+          retention-days: 7
