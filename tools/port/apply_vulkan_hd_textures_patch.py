@@ -706,7 +706,6 @@ def apply(framework: Path) -> str:
     require(renderer, "VkVertexInputAttributeDescription attrs[9]; uint32_t nattr;", "vertex attribute array")
     require(renderer, "    if (p_vkCreateSampler(s_dev, &sci, NULL, &s_samp) != VK_SUCCESS) return vk_die(\"sampler failed\");\n", "fallback image insertion")
     require(renderer, "        VkDescriptorSetLayoutBinding b = { 0, VK_DESCRIPTOR_TYPE_COMBINED_IMAGE_SAMPLER, 1,\n", "texture descriptor layout")
-    require(renderer, old_descriptor_block, "descriptor allocation block")
     require(renderer, "        attrs[8] = (VkVertexInputAttributeDescription){ 8, 0, VK_FORMAT_R32_SFLOAT, 72 };  /* a_q */\n", "vertex attribute insertion")
     require(renderer, "    p_vkCmdBindDescriptorSets(cb, VK_PIPELINE_BIND_POINT_GRAPHICS, s_pl_tex, 0, 1, &s_ds_tex, 0, NULL);\n", "batch descriptor binding")
     require(renderer, "         s_texfilter != s_tb_filter ||\n", "batch texture key")
