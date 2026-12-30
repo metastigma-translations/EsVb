@@ -45,6 +45,7 @@ static VkImage s_hd_fallback_img;
 static VkDeviceMemory s_hd_fallback_mem;
 static VkImageView s_hd_fallback_view;
 static VkImageLayout s_hd_fallback_layout = VK_IMAGE_LAYOUT_UNDEFINED;
+static VkSampler s_hd_samp;
 static size_t s_hd_cache_bytes;
 static uint64_t s_hd_cache_clock, s_hd_cache_generation;
 static int s_hd_cache_generation_valid;
@@ -55,7 +56,7 @@ RENDERER_CACHE_HELPERS = r'''
 /* ---- Vulkan HD replacement image cache --------------------------------- */
 static void vk_hd_cache_bind(int slot, VkImageView view) {
     VkDescriptorImageInfo info = {
-        s_samp, view ? view : s_hd_fallback_view,
+        s_hd_samp, view ? view : s_hd_fallback_view,
         VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL
     };
     VkWriteDescriptorSet write = { VK_STRUCTURE_TYPE_WRITE_DESCRIPTOR_SET };
@@ -245,6 +246,16 @@ FRAGMENT_HD_HELPER = r'''vec4 hd_texel(vec2 uv) {
                      ivec2(0), size - ivec2(1));
     return texelFetch(u_hd_texture, at, 0);
 }
+vec4 hd_texel_filtered(vec2 uv) {
+    if ((pc.u_twin.x | pc.u_twin.y) != 0 ||
+        any(lessThan(uv, vec2(0.0))) || any(greaterThanEqual(uv, vec2(256.0))))
+        return hd_texel(uv);
+    vec2 size = vec2(textureSize(u_hd_texture, 0));
+    vec2 lo = (vec2(v_limits.xy) - v_hd_source.xy) / v_hd_source.zw + 0.5 / size;
+    vec2 hi = (vec2(v_limits.zw) + 1.0 - v_hd_source.xy) / v_hd_source.zw - 0.5 / size;
+    vec2 t = clamp((uv - v_hd_source.xy) / v_hd_source.zw, lo, max(lo, hi));
+    return texture(u_hd_texture, t);
+}
 '''
 
 FRAGMENT_HD_BRANCH = r'''    if (v_hd_mode == 5) {
@@ -274,7 +285,7 @@ FRAGMENT_HD_BRANCH = r'''    if (v_hd_mode == 5) {
         if (hit * 2 < n * n) discard;
         rgb = sum / float(hit);
     } else if (v_hd_mode != 0) {
-        vec4 hd = hd_texel(uv);
+        vec4 hd = pc.u_filter == 0 ? hd_texel(uv) : hd_texel_filtered(uv);
         rgb = hd.rgb;
         if (v_hd_mode == 1) {
             /* Beetle replacement alpha owns coverage; native STP owns blending. */
@@ -430,7 +441,11 @@ def patch_renderer(path: Path) -> bool:
     )
     text = replace_once(
         text,
-        "    if (p_vkCreateSampler(s_dev, &sci, NULL, &s_samp) != VK_SUCCESS) return vk_die(\"sampler failed\");\n",
+        "    if (p_vkCreateSampler(s_dev, &sci, NULL, &s_samp) != VK_SUCCESS) return vk_die(\"sampler failed\");\n"
+        "    VkSamplerCreateInfo hd_sci = sci;\n"
+        "    hd_sci.magFilter = hd_sci.minFilter = VK_FILTER_LINEAR;\n"
+        "    hd_sci.maxLod = 0.0f;\n"
+        "    if (p_vkCreateSampler(s_dev, &hd_sci, NULL, &s_hd_samp) != VK_SUCCESS) return vk_die(\"HD sampler failed\");\n",
         "    if (p_vkCreateSampler(s_dev, &sci, NULL, &s_samp) != VK_SUCCESS) return vk_die(\"sampler failed\");\n"
         "\n"
         "    /* Permanent transparent fallback keeps binding 1 valid for native draws. */\n"
@@ -530,7 +545,7 @@ def patch_renderer(path: Path) -> bool:
             if (p_vkAllocateDescriptorSets(s_dev, &ai, &s_hd_desc[i]) != VK_SUCCESS) return vk_die("HD descriptor alloc");
         }
         VkDescriptorImageInfo raw_smp = { s_samp, s_raw_view, VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL };
-        VkDescriptorImageInfo fallback_smp = { s_samp, s_hd_fallback_view, VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL };
+        VkDescriptorImageInfo fallback_smp = { s_hd_samp, s_hd_fallback_view, VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL };
         VkDescriptorImageInfo hr_smp = { s_samp, s_vram_view, VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL };
         VkDescriptorImageInfo raw_st = { VK_NULL_HANDLE, s_raw_view, VK_IMAGE_LAYOUT_GENERAL };
         VkWriteDescriptorSet w[4] = {0};
@@ -644,6 +659,7 @@ def patch_renderer(path: Path) -> bool:
         "    if (s_samp)     p_vkDestroySampler(s_dev, s_samp, NULL);\n",
         "    if (s_dsl_blit) p_vkDestroyDescriptorSetLayout(s_dev, s_dsl_blit, NULL);\n"
         "    if (s_samp)     p_vkDestroySampler(s_dev, s_samp, NULL);\n"
+        "    if (s_hd_samp)  p_vkDestroySampler(s_dev, s_hd_samp, NULL);\n"
         "    if (s_hd_fallback_view) p_vkDestroyImageView(s_dev, s_hd_fallback_view, NULL);\n"
         "    if (s_hd_fallback_img) p_vkDestroyImage(s_dev, s_hd_fallback_img, NULL);\n"
         "    if (s_hd_fallback_mem) p_vkFreeMemory(s_dev, s_hd_fallback_mem, NULL);\n",
