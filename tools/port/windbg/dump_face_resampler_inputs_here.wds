@@ -1,0 +1,15 @@
+$$ Run only while stopped at VanguardGame+0x278E989 (the call to 0x14278F210).
+$$ Create C:\VBRBC_Capture before running this script.
+$$ This records register lanes as shown by WinDbg; do not infer them from earlier values.
+
+.logopen /t C:\VBRBC_Capture\face_resampler_inputs.log
+.printf "FACE_RESAMPLER_CALL_BOUNDARY RIP=%p RCX=%p EDX=%08x R8D=%08x R9D=%08x STACK20=%p STACK28=%p\n", @rip, @rcx, @edx, @r8d, @r9d, poi(@rsp+0x20), poi(@rsp+0x28)
+.echo --- XMM0 (row_slope_xmm0 input) ---
+r xmm0
+.echo --- XMM1 (packed left/top bounds) ---
+r xmm1
+.echo --- XMM3 (packed right/bottom bounds) ---
+r xmm3
+.echo --- Raw outgoing stack argument bytes ---
+dq @rsp+0x20 L4
+.logclose
