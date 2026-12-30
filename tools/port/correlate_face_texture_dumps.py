@@ -251,8 +251,9 @@ def correlate(epica: bytes, dump_dir: Path) -> dict[str, Any]:
             imin, imax = min(indices), max(indices)
             matches = []
             for key, rgba in candidates:
-                if imin < key.palette_min or imax > key.palette_max:
-                    continue
+                # The dump's Pmin-max is computed from texels actually used by
+                # draw commands. It need not span every index in the full upload
+                # canvas or even every unused pixel inside the union crop.
                 regular = render_rgba(indices, palette, semi=False)
                 if crop_rgba(regular, key) == rgba:
                     alpha_match = "native-p8"
@@ -352,7 +353,15 @@ def write_test_png(path: Path, width: int, height: int, rgba: bytes) -> None:
 
 def self_test() -> None:
     import tempfile
-    indices = bytes(i % 32 for i in range(INDEX_BYTES))
+    indices_data = bytearray(INDEX_BYTES)
+    for y in range(HEIGHT):
+        for x in range(WIDTH):
+            # The captured crop (x=4..39, y=2..45) uses only indices 0..15.
+            # Unused border texels use 16..31, so the full-frame range is wider
+            # than the DuckStation P0-15 range emitted for the actual draw.
+            value = (x + y) & 15 if x >= 4 and 2 <= y < 46 else 16 + ((x + y) & 15)
+            indices_data[y * WIDTH + x] = value
+    indices = bytes(indices_data)
     palette = tuple(0 if i == 0 else (0x8000 if i == 1 else 0) |
                     ((i * 3) & 31) | (((i * 5) & 31) << 5) | (((i * 7) & 31) << 10)
                     for i in range(32))
@@ -361,7 +370,7 @@ def self_test() -> None:
         raise AssertionError("Face block decoder fixture failed")
     full = render_rgba(indices, palette, semi=False)
     with tempfile.TemporaryDirectory() as temp:
-        path = Path(temp) / "texupload-P8-0123456789ABCDEF-FEDCBA9876543210-20x48-4-2-36x44-P0-31.png"
+        path = Path(temp) / "texupload-P8-0123456789ABCDEF-FEDCBA9876543210-20x48-4-2-36x44-P0-15.png"
         crop = bytearray(36 * 44 * 4)
         for y in range(44):
             start = ((y + 2) * 40 + 4) * 4
@@ -374,7 +383,7 @@ def self_test() -> None:
         if (w, h) != (36, 44) or crop_rgba(full, key) != readback:
             raise AssertionError("P8 exact partial-crop PNG match failed")
         stp = render_rgba(indices, palette, semi=True)
-        stp_path = Path(temp) / "texupload-STP8-0123456789ABCDEF-0123456789ABCDEF-20x48-4-2-36x44-P0-31.png"
+        stp_path = Path(temp) / "texupload-STP8-0123456789ABCDEF-0123456789ABCDEF-20x48-4-2-36x44-P0-15.png"
         stp_crop = bytearray(36 * 44 * 4)
         for y in range(44):
             start = ((y + 2) * 40 + 4) * 4
